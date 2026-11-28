@@ -1,0 +1,62 @@
+name: Measure on ordinary people
+
+# Both models on phone recordings of ordinary people (RetaSy/quranic_audio_dataset), each judged
+# by annotators as a correct recitation or not.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/eval-real.yml
+      - tool/sim_real.py
+
+permissions:
+  contents: write
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [ctc, fc]
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py') }}
+      - run: test -f assets/data/layout2.json.gz || python3 tool/build_data.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -q sherpa-onnx librosa numpy soundfile pyarrow huggingface_hub
+          gh release download asr-quran-${{ matrix.model }} -R www774475437-svg/smart-mushaf-store -D ${{ matrix.model }} -p '*.onnx' -p tokens.txt
+          python tool/sim_real.py ${{ matrix.model }} real-${{ matrix.model }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-${{ matrix.model }}
+          path: real-${{ matrix.model }}.json
+  keep:
+    needs: listen
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: eval-data
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - run: |
+          cp parts/*/*.json . && rm -rf parts
+          git config user.name www774475437-svg
+          git config user.email 338496743+www774475437-svg@users.noreply.github.com
+          git add real-*.json && git commit -qm "what the models heard from ordinary people" && git push -q

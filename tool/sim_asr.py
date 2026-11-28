@@ -96,37 +96,42 @@ def simulate(audio):
     return ev
 
 
-rng = np.random.default_rng(1)
-cases = []
-for p in PAGES:
-    ws = page_words(p)
-    gs = sorted({g for g, _ in ws})
-    # only ayahs that sit whole on this page
-    keep = [g for g in gs if count_in(p - 1, g) == 0 and count_in(p + 1, g) == 0]
-    ws = [(g, t) for g, t in ws if g in keep]
-    for folder in RECITERS:
-        try:
-            parts, ends, pos = [], {}, 0
-            for g in keep:
-                a = fetch(folder, rows[g][0], rows[g][1])
-                parts.append(a)
-                pos += len(a)
-                ends[str(g)] = round(pos / 16000, 2)
-            audio = np.concatenate(parts).astype(np.float32)
-        except Exception as e:
-            print('skip', p, folder, e)
-            continue
-        for v in VARIANTS:
-            x = audio
-            if v == 'room':
-                # a phone on the table in a quiet room: softer, with a little hiss
-                x = (audio * 0.5 + rng.normal(0, 0.003, len(audio))).astype(np.float32)
-            if v == 'noisy':
-                # far from the mouth with loud hiss: the hard case
-                x = (audio * 0.35 + rng.normal(0, 0.012, len(audio))).astype(np.float32)
-            t0 = time.time()
-            ev = simulate(x)
-            print(f'page {p} {folder} {v}: {len(audio) / 16000:.0f}s audio, {len(ev)} texts, {time.time() - t0:.0f}s')
-            cases.append({'name': f'{p} {folder.split("_")[0]} {v}', 'words': [{'g': g, 't': t} for g, t in ws],
-                          'clean': {str(g): clean[g] for g in keep}, 'ends': ends, 'events': ev})
-json.dump({'model': MODEL, 'cases': cases}, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
+def pages():
+    rng = np.random.default_rng(1)
+    cases = []
+    for p in PAGES:
+        ws = page_words(p)
+        gs = sorted({g for g, _ in ws})
+        # only ayahs that sit whole on this page
+        keep = [g for g in gs if count_in(p - 1, g) == 0 and count_in(p + 1, g) == 0]
+        ws = [(g, t) for g, t in ws if g in keep]
+        for folder in RECITERS:
+            try:
+                parts, ends, pos = [], {}, 0
+                for g in keep:
+                    a = fetch(folder, rows[g][0], rows[g][1])
+                    parts.append(a)
+                    pos += len(a)
+                    ends[str(g)] = round(pos / 16000, 2)
+                audio = np.concatenate(parts).astype(np.float32)
+            except Exception as e:
+                print('skip', p, folder, e)
+                continue
+            for v in VARIANTS:
+                x = audio
+                if v == 'room':
+                    # a phone on the table in a quiet room: softer, with a little hiss
+                    x = (audio * 0.5 + rng.normal(0, 0.003, len(audio))).astype(np.float32)
+                if v == 'noisy':
+                    # far from the mouth with loud hiss: the hard case
+                    x = (audio * 0.35 + rng.normal(0, 0.012, len(audio))).astype(np.float32)
+                t0 = time.time()
+                ev = simulate(x)
+                print(f'page {p} {folder} {v}: {len(audio) / 16000:.0f}s audio, {len(ev)} texts, {time.time() - t0:.0f}s')
+                cases.append({'name': f'{p} {folder.split("_")[0]} {v}', 'words': [{'g': g, 't': t} for g, t in ws],
+                              'clean': {str(g): clean[g] for g in keep}, 'ends': ends, 'events': ev})
+    json.dump({'model': MODEL, 'cases': cases}, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
+
+
+if __name__ == '__main__':
+    pages()
