@@ -1,0 +1,71 @@
+name: Measure tuned model
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  people:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py') }}
+      - run: test -f assets/data/layout2.json.gz || python3 tool/build_data.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -q sherpa-onnx librosa numpy soundfile pyarrow huggingface_hub
+          gh release download asr-quran-ctc2 -R www774475437-svg/smart-mushaf-store -D ctc2 -p '*.onnx' -p tokens.txt
+          python tool/sim_real.py ctc2 real-ctc2.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-ctc2
+          path: real-ctc2.json
+  reciters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py') }}
+      - run: test -f assets/data/layout2.json.gz || python3 tool/build_data.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: dart-lang/setup-dart@v1
+      - uses: actions/cache@v4
+        with:
+          path: aud
+          key: recitations-v1-${{ github.run_id }}
+          restore-keys: recitations-v1-
+      - run: |
+          pip install -q sherpa-onnx librosa numpy soundfile
+          gh release download asr-quran-ctc2 -R www774475437-svg/smart-mushaf-store -D ctc2 -p '*.onnx' -p tokens.txt
+      - env:
+          PAGES: '2,50,293,446,582,604'
+          RECITERS: 'Husary_64kbps,Alafasy_64kbps,Minshawy_Murattal_128kbps,Abu_Bakr_Ash-Shaatree_128kbps,Hudhaify_128kbps,Abdurrahmaan_As-Sudais_192kbps,Ghamadi_40kbps,MaherAlMuaiqly128kbps,Hani_Rifai_192kbps,Mohammad_al_Tablaway_128kbps,Ayman_Sowaid_64kbps,Nasser_Alqatami_128kbps,Yasser_Ad-Dussary_128kbps,Abdullah_Basfar_192kbps,Abdul_Basit_Murattal_64kbps,Husary_Muallim_128kbps'
+        run: python tool/sim_asr.py ctc2 ctc2.json
+      - name: Count
+        run: |
+          mkdir -p ev/tool ev/lib/services
+          cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
+          cd ev && dart tool/eval_matcher.dart ../ctc2.json 1
