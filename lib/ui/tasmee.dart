@@ -57,10 +57,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   final Map<int, List<String>> _sWords = {}; // ayah -> the words that went wrong
   final Map<int, int> _slips = {}; // ayah he was in -> the look-alike ayah he went on with
   int? _slipTo; // shown under the page while he is still there
+  String? _startKey; // the word he began at, when it is not the first asked for
+  int _first = 0; // the first word asked for on this page
+  int _skipped = 0; // ayahs he jumped over on this page, shown under it
+  int _sSkip = 0;
   DateTime _began = DateTime.now();
 
   void _newSession() {
-    _sOk = _sRed = _sHint = _sTk = _sPages = 0;
+    _sOk = _sRed = _sHint = _sTk = _sPages = _sSkip = 0;
     _sWords.clear();
     _slips.clear();
     _slipTo = null;
@@ -145,6 +149,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     heard = '';
     peekAll = false;
     _redSeen = 0;
+    _startKey = null;
+    _skipped = 0;
+    _first = 0;
     if (!MushafLayout.I.ready) return;
     final q = QuranData.I;
     final lines = MushafLayout.I.pages[page - 1];
@@ -192,6 +199,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         idx++;
       }
     }
+    _first = idx;
   }
 
   int _ayahWordCount(int g) {
@@ -363,6 +371,38 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     _lastLen = heardWords.length;
     // what has settled is not matched again: the next words are followed from here
     final settle = !_quiet && (raw != null || heardWords.length - _from > 30);
+    if (!widget.follow && idx < words.length && heardWords.length > _from) {
+      final fresh = idx == _first && _startKey == null;
+      if (fresh) {
+        // he may begin at any ayah of the page: what is above it is not asked for
+        final p = findStart(words, heardWords.sublist(_from), idx, minLetters: settle ? 8 : 14);
+        if (p != null) {
+          for (var k = idx; k < p; k++) {
+            state[words[k].key] = 5;
+          }
+          idx = p;
+          _startKey = words[p].key;
+          _lastProg = DateTime.now();
+          _rebase();
+        }
+      } else if (settle && _jumped) {
+        // after he began, going on from a later ayah leaves the ayahs in between unread: a mistake
+        final p = findStart(words, heardWords.sublist(_from), idx, need: 0.8, minLetters: 10);
+        if (p != null) {
+          final gs = <int>{};
+          for (var k = idx; k < p; k++) {
+            state[words[k].key] = 6;
+            gs.add(words[k].g);
+          }
+          _skipped += gs.length;
+          idx = p;
+          _jumped = false;
+          _lastProg = DateTime.now();
+          if (AppSettings.I.tasVibrate) HapticFeedback.heavyImpact();
+          _rebase();
+        }
+      }
+    }
     final out = matchRecitation(
       words: words,
       heard: heardWords,
@@ -461,7 +501,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final by = <int, List<String>>{};
     for (final w in words) {
       final st = state[w.key];
-      if (st == 2 || st == 3 || st == 4) (by[w.g] ??= []).add(w.norm);
+      if (st == 2 || st == 3 || st == 4 || st == 6) (by[w.g] ??= []).add(w.norm);
     }
     by.forEach((g, l) => UserStore.I.addMistake(g, l));
   }
@@ -476,7 +516,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       });
       return;
     }
-    final wrong = state.values.where((v) => v == 2 || v == 3 || v == 4).length;
+    final wrong = state.values.where((v) => v == 2 || v == 3 || v == 4 || v == 6).length;
     _saveMistakes();
     _bank();
     UserStore.I.setPageStatus(page, wrong == 0 ? 1 : (wrong <= 3 ? 2 : 3));
@@ -517,14 +557,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       if (st == 2) _sRed++;
       if (st == 3) _sHint++;
       if (st == 4) _sTk++;
-      if (st == 2 || st == 3 || st == 4) (_sWords[w.g] ??= []).add(w.text);
+      if (st == 6) _sSkip++;
+      if (st == 2 || st == 3 || st == 4 || st == 6) (_sWords[w.g] ??= []).add(w.text);
     }
   }
 
   /// What happened in this session: how much was right, what went wrong and where.
   void _summary({bool done = false}) {
     if (widget.follow || !mounted) return;
-    var ok = _sOk, red = _sRed, hint = _sHint, tk = _sTk;
+    var ok = _sOk, red = _sRed, hint = _sHint, tk = _sTk, skip = _sSkip;
     final by = <int, List<String>>{for (final e in _sWords.entries) e.key: List.of(e.value)};
     if (!done) {
       // the page he stopped in the middle of
@@ -535,10 +576,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         if (st == 2) red++;
         if (st == 3) hint++;
         if (st == 4) tk++;
-        if (st == 2 || st == 3 || st == 4) (by[w.g] ??= []).add(w.text);
+        if (st == 6) skip++;
+        if (st == 2 || st == 3 || st == 4 || st == 6) (by[w.g] ??= []).add(w.text);
       }
     }
-    final all = ok + red + hint + tk;
+    final all = ok + red + hint + tk + skip;
     if (all < 3) return;
     final pct = (100 * ok / all).round();
     final q = QuranData.I;
@@ -554,7 +596,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       builder: (c) {
         Widget tile(String n, String label, Color color, IconData icon) => Expanded(
               child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 4),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.09),
@@ -630,9 +672,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(children: [
                     tile(ar(red), 'ترك أو تبديل', Colors.red.shade700, Icons.close_rounded),
+                    tile(ar(skip), 'تخطٍّ', const Color(0xFF6A4BC4), Icons.redo_rounded),
                     tile(ar(hint), 'تذكير', Colors.orange.shade800, Icons.lightbulb_outline_rounded),
                     tile(ar(tk), 'تشكيل', Colors.blue.shade700, Icons.text_fields_rounded),
-                    tile(ar(slips.length), 'متشابه', Colors.purple.shade600, Icons.compare_arrows_rounded),
+                    tile(ar(slips.length), 'متشابه', Colors.teal.shade700, Icons.compare_arrows_rounded),
                   ]),
                 ),
                 if (slips.isNotEmpty) ...[
@@ -886,7 +929,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final col = pageColors(AppSettings.I.theme);
     final green = AppSettings.I.theme == ReadTheme.night ? const Color(0xFF7BCBB0) : kEmerald;
     final okN = state.values.where((v) => v == 1).length;
-    final badN = state.values.where((v) => v == 2 || v == 3).length;
+    final badN = state.values.where((v) => v == 2 || v == 3 || v == 6).length;
     final tkN = state.values.where((v) => v == 4).length;
     if (!MushafLayout.I.ready) {
       return Scaffold(appBar: AppBar(title: const Text('التسميع')), body: const Center(child: Text('صفحات المصحف غير متوفرة')));
@@ -920,6 +963,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               showInfo: false,
               recite: peekAll ? null : state,
               reciteOpen: widget.follow,
+              reciteStart: _startKey,
               onLongPress: (_) {},
             ),
           ),
@@ -937,6 +981,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 Icon(Icons.wrong_location_outlined, size: 18, color: Colors.deepOrange),
                 SizedBox(width: 8),
                 Flexible(child: Text('ما تقرؤه الآن ليس موضعك · عُد إلى الكلمة التي توقّف عندها التلوين', style: TextStyle(fontSize: 13))),
+              ]),
+            ),
+          if (_skipped > 0 && on && !_jumped)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: const Color(0xFF6A4BC4).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.redo_rounded, size: 18, color: Color(0xFF6A4BC4)),
+                const SizedBox(width: 8),
+                Flexible(child: Text(_skipped == 1 ? 'تخطّيت آية · حُسبت خطأً ولُوّنت بالبنفسجي' : 'تخطّيت ${ar(_skipped)} آيات · حُسبت خطأً ولُوّنت بالبنفسجي', style: const TextStyle(fontSize: 13))),
               ]),
             ),
           if (_slipTo != null && on)

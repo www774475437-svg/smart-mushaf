@@ -8,6 +8,7 @@ import '../lib/services/recite_matcher.dart';
 void main(List<String> args) {
   final data = jsonDecode(File(args[0]).readAsStringSync()) as Map<String, dynamic>;
   final strict = args.length > 1 ? int.parse(args[1]) : 1;
+  if (args.length > 2 && args[2] == 'start') return startTest(data);
   var tw = 0, tRed = 0, tBlue = 0, tLeft = 0, tFlick = 0;
   final lags = <double>[];
   print('model ${data['model']}  strict $strict');
@@ -105,4 +106,48 @@ void main(List<String> args) {
   final p90 = lags.isEmpty ? 0 : lags[(lags.length * 0.9).floor().clamp(0, lags.length - 1)];
   print('TOTAL words $tw | not reached $tLeft (${(100 * tLeft / tw).toStringAsFixed(2)}%) | red that came and went $tFlick | wrongly red $tRed (${(100 * tRed / tw).toStringAsFixed(2)}%) | '
       'wrongly blue $tBlue (${(100 * tBlue / tw).toStringAsFixed(2)}%) | lag median ${med.toStringAsFixed(1)}s, 90% under ${p90.toStringAsFixed(1)}s');
+}
+
+/// Beginning in the middle of a page: every settled stretch the listener heard is given alone to
+/// findStart, as if he had just begun there. A found ayah is right when the reciter was at its
+/// beginning during that stretch (by the times of the recording).
+void startTest(Map<String, dynamic> data) {
+  var all = 0, right = 0, wrong = 0, none = 0, top = 0, topWrong = 0;
+  for (final need in [0.72, 0.8]) {
+    all = right = wrong = none = top = topWrong = 0;
+    for (final c in data['cases'] as List) {
+      final ws = (c['words'] as List).cast<Map<String, dynamic>>();
+      final words = [for (var k = 0; k < ws.length; k++) MWord('$k', ws[k]['g'] as int, normAr(ws[k]['t'] as String), ws[k]['t'] as String)];
+      final ends = (c['ends'] as Map).cast<String, dynamic>();
+      var prevAt = 0.0;
+      for (final e in c['events'] as List) {
+        if (e[1] != 'f') continue;
+        final at = (e[0] as num).toDouble();
+        final seg = (e[2] as String).split(' ').map(normAr).where((w) => w.isNotEmpty).toList();
+        final from = prevAt;
+        prevAt = at;
+        if (seg.length < 2) continue;
+        final p = findStart(words, seg, 0, need: need);
+        // was the reciter at the top of the page in this stretch?
+        final firstEnd = (ends['${words.first.g}'] as num?)?.toDouble() ?? 0;
+        if (from < 1.0 || firstEnd > at) {
+          top++;
+          if (p != null) topWrong++;
+          continue;
+        }
+        all++;
+        if (p == null) {
+          none++;
+          continue;
+        }
+        final before = (ends['${words[p].g - 1}'] as num?)?.toDouble();
+        if (before != null && before >= from - 2.5 && before <= from + 2.5) {
+          right++;
+        } else {
+          wrong++;
+        }
+      }
+    }
+    print('START need $need | stretches in mid page $all: right ayah $right (${(100 * right / all).toStringAsFixed(1)}%) wrong ayah $wrong (${(100 * wrong / all).toStringAsFixed(1)}%) nothing found $none | at the top of the page $top: wrongly moved $topWrong');
+  }
 }

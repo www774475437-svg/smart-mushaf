@@ -26,6 +26,9 @@ class MushafLinesPage extends StatefulWidget {
 
   /// With [recite]: keep the words that were not read yet visible (reading along, not a test).
   final bool reciteOpen;
+
+  /// The word he began reciting at (when not the first of the page): a green bar before it.
+  final String? reciteStart;
   final bool showInfo;
   const MushafLinesPage(
       {super.key,
@@ -37,6 +40,7 @@ class MushafLinesPage extends StatefulWidget {
       this.onWordDoubleTap,
       this.recite,
       this.reciteOpen = false,
+      this.reciteStart,
       this.showInfo = true});
   @override
   State<MushafLinesPage> createState() => _MushafLinesPageState();
@@ -179,6 +183,14 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               } else if (stt == 3) {
                 fgs[k] = const Color(0xFFB07A00);
                 bgs[k] = const Color(0xFFFFD970).withValues(alpha: 0.35);
+              } else if (stt == 5) {
+                // above the ayah he began at: not asked for
+                fgs[k] = col.text.withValues(alpha: 0.32);
+                bgs[k] = null;
+              } else if (stt == 6) {
+                // an ayah he jumped over
+                fgs[k] = const Color(0xFF5A3DB8);
+                bgs[k] = const Color(0xFF6A4BC4).withValues(alpha: 0.16);
               } else {
                 bgs[k] = null;
               }
@@ -200,7 +212,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 height: lineH * 0.9,
                 alignment: Alignment.center,
                 padding: EdgeInsets.symmetric(horizontal: gap),
-                decoration: bg == null
+                decoration: key == widget.reciteStart
+                    ? const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFF2E9E5B), width: 3.5)))
+                    : bg == null
                     ? null
                     : BoxDecoration(
                         color: bg,

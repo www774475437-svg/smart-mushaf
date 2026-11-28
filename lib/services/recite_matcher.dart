@@ -380,3 +380,58 @@ MatchOut matchRecitation({
   }
   return MatchOut(idx, st, idx > baseIdx ? 0 : junk);
 }
+
+/// Where on the page he began (or went on) when it is not the word he is expected at: the
+/// beginning of a later ayah that the heard words open with. Null when none clearly fits, or when
+/// the expected place fits as well. [need]: the share of the heard letters that must agree.
+int? findStart(List<MWord> words, List<String> heard, int at, {double need = 0.72, int minLetters = 8}) {
+  // the isti'adha and the basmala said before an ayah are not part of it
+  if (at < words.length && words[at].norm != 'بسم') {
+    for (final o in const [
+      ['اعوذ', 'بالله', 'من', 'الشيطان', 'الرجيم'],
+      ['بسم', 'الله', 'الرحمن', 'الرحيم']
+    ]) {
+      if (heard.length < o.length) continue;
+      var same = 0;
+      for (var k = 0; k < o.length; k++) {
+        if (sameWord(heard[k], o[k])) same++;
+      }
+      if (same >= o.length - 1) heard = heard.sublist(o.length);
+    }
+  }
+  final hb = StringBuffer();
+  for (final w in heard) {
+    if (hb.length >= 36) break;
+    hb.write(_fold(w));
+  }
+  final h = hb.toString();
+  if (h.length < minLetters || at >= words.length) return null;
+  double sim(int p) {
+    final e = StringBuffer();
+    for (var k = p; k < words.length && e.length < h.length; k++) {
+      e.write(_fold(words[k].norm));
+    }
+    if (e.length < h.length * 0.8) return 0; // the page ends before what was heard does
+    final s = e.toString();
+    final x = s.length > h.length ? s.substring(0, h.length) : s;
+    return 1 - _levFull(h, x) / h.length;
+  }
+
+  final here = sim(at);
+  var best = -1, bestSim = 0.0, second = 0.0;
+  for (var p = at + 1; p < words.length; p++) {
+    if (words[p].g == words[p - 1].g) continue;
+    final s = sim(p);
+    if (s > bestSim) {
+      second = bestSim;
+      bestSim = s;
+      best = p;
+    } else if (s > second) {
+      second = s;
+    }
+  }
+  if (best < 0 || bestSim < need) return null;
+  if (bestSim - here < 0.2) return null; // his own place explains it about as well
+  if (bestSim - second < 0.1) return null; // two ayahs open alike: wait for more words
+  return best;
+}

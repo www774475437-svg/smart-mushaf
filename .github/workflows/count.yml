@@ -24,3 +24,4 @@ jobs:
           mkdir -p ev/tool ev/lib/services
           cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
           cd ev && dart tool/eval_matcher.dart ../heard/ctc.json 1
+          dart tool/eval_matcher.dart ../heard/ctc.json 1 start
