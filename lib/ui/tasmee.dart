@@ -556,7 +556,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text('الفوري خفيف وسريع ولا يرى التشكيل. القوي أكبر وأدق قليلًا في الحروف ويدقق التشكيل، ويحتاج هاتفًا جيدًا.',
+                        child: Text('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت مع أصوات الناس. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.',
                             style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                     ),
