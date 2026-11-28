@@ -20,8 +20,11 @@ lay = json.loads(gzip.open('assets/data/layout2.json.gz').read())['p']
 q = json.load(open('assets/data/quran.json', encoding='utf-8'))
 rows, clean = q['a'], q['c']
 
-CTC = os.path.exists(f'{MODEL}/model.int8.onnx')
-if CTC:
+NEMO = MODEL == 'fc'  # the strong model: NVIDIA FastConformer taught the Quran, writes tashkeel
+CTC = NEMO or os.path.exists(f'{MODEL}/model.int8.onnx')
+if NEMO:
+    rec = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(model=f'{MODEL}/model.int8.onnx', tokens=f'{MODEL}/tokens.txt', num_threads=2)
+elif CTC:
     rec = sherpa_onnx.OfflineRecognizer.from_zipformer_ctc(model=f'{MODEL}/model.int8.onnx', tokens=f'{MODEL}/tokens.txt', num_threads=2)
 else:
     rec = sherpa_onnx.OfflineRecognizer.from_whisper(

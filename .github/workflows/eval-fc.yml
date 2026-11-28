@@ -1,0 +1,91 @@
+name: Measure the strong model
+
+# The same measurement as "Measure tasmee", for the strong model (FastConformer with tashkeel),
+# split over four machines because it is four times slower than the fast model.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/eval-fc.yml
+
+permissions:
+  contents: write
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - n: 1
+            reciters: 'Husary_64kbps,Alafasy_64kbps,Minshawy_Murattal_128kbps,Abu_Bakr_Ash-Shaatree_128kbps'
+          - n: 2
+            reciters: 'Hudhaify_128kbps,Abdurrahmaan_As-Sudais_192kbps,Ghamadi_40kbps,MaherAlMuaiqly128kbps'
+          - n: 3
+            reciters: 'Hani_Rifai_192kbps,Mohammad_al_Tablaway_128kbps,Ayman_Sowaid_64kbps,Nasser_Alqatami_128kbps'
+          - n: 4
+            reciters: 'Yasser_Ad-Dussary_128kbps,Abdullah_Basfar_192kbps,Abdul_Basit_Murattal_64kbps,Husary_Muallim_128kbps'
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py') }}
+      - run: test -f assets/data/layout2.json.gz || python3 tool/build_data.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache/restore@v4
+        with:
+          path: aud
+          key: recitations-v1-none
+          restore-keys: recitations-v1-
+      - run: |
+          pip install -q sherpa-onnx librosa numpy soundfile
+          gh release download asr-quran-fc -R www774475437-svg/smart-mushaf-store -D fc -p '*.onnx' -p tokens.txt
+      - env:
+          PAGES: '2,50,293,446,582,604'
+          RECITERS: ${{ matrix.reciters }}
+        run: python tool/sim_asr.py fc fc-${{ matrix.n }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fc-${{ matrix.n }}
+          path: fc-${{ matrix.n }}.json
+  keep:
+    needs: listen
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: eval-data
+          path: heard
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - uses: dart-lang/setup-dart@v1
+      - run: |
+          python3 - <<'PY'
+          import json, glob
+          cases = []
+          for f in sorted(glob.glob('parts/*/*.json')):
+              cases += json.load(open(f))['cases']
+          json.dump({'model': 'fc', 'cases': cases}, open('heard/fc.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          print(len(cases), 'cases')
+          PY
+          mkdir -p ev/tool ev/lib/services
+          cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
+          (cd ev && dart tool/eval_matcher.dart ../heard/fc.json 1 | tail -n 400)
+          cd heard
+          git config user.name www774475437-svg
+          git config user.email 338496743+www774475437-svg@users.noreply.github.com
+          git add fc.json && git commit -qm "what the strong model heard" && git push -q
