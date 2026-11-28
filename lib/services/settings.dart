@@ -48,6 +48,16 @@ class AppSettings extends ChangeNotifier {
   int get tasAutoHint => _p.getInt('tasAutoHint') ?? 0;
   set tasAutoHint(int v) => _set('tasAutoHint', v);
 
+  /// A light note under the page when the ayah he is in has look-alikes elsewhere
+  bool get tasMutHint => _p.getBool('tasMutHint') ?? false;
+  set tasMutHint(bool v) => _set('tasMutHint', v);
+
+  /// The prompter: after ten silent seconds a reciter reads the ayah he stopped at
+  bool get tasPrompter => _p.getBool('tasPrompter') ?? false;
+  set tasPrompter(bool v) => _set('tasPrompter', v);
+  String get tasPromptReciter => _p.getString('tasPromptReciter') ?? 'Muhammad_Ayyoub_128kbps';
+  set tasPromptReciter(String v) => _set('tasPromptReciter', v);
+
   bool get tasAutoNext => _p.getBool('tasAutoNext') ?? false;
   set tasAutoNext(bool v) => _set('tasAutoNext', v);
 

@@ -353,6 +353,36 @@ class AudioCtl extends ChangeNotifier {
     }
   }
 
+  /// One ayah by the given reciter and nothing after it (the prompter in tasmee). Returns when
+  /// it has been read to its end; false when it could not be played.
+  Future<bool> promptAyah(Reciter r, int g) async {
+    final ay = QuranData.I.ayahs[g];
+    customTitle = null;
+    _timing = null;
+    _queue = [g];
+    _lastG = g;
+    _continue = false;
+    surahPlaying = null;
+    playingReciter = r;
+    active = true;
+    currentG = g;
+    error = null;
+    notifyListeners();
+    try {
+      await player.stop();
+      await player.setLoopMode(LoopMode.off);
+      await player.setSpeed(1.0);
+      await player.setAudioSource(_src(localAyah(r, ay.s, ay.a), r.ayahUrl(ay.s, ay.a), '${surahName(ay.s)}: ${ay.a}', r.name));
+      await player.play();
+      return true;
+    } catch (_) {
+      active = false;
+      currentG = null;
+      notifyListeners();
+      return false;
+    }
+  }
+
   void _onCompleted() {
     final cont = _continue;
     final r = playingReciter;

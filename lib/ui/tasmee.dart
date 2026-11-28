@@ -6,7 +6,9 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../data/layout.dart';
 import '../data/quran.dart';
+import '../data/reciters.dart';
 import '../data/surah_names.dart';
+import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/offline_asr.dart';
 import '../services/mutashabih.dart';
@@ -61,6 +63,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   int _first = 0; // the first word asked for on this page
   int _skipped = 0; // ayahs he jumped over on this page, shown under it
   int _sSkip = 0;
+  bool _prompting = false; // the reciter is reading the ayah he stopped at
   DateTime _began = DateTime.now();
 
   void _newSession() {
@@ -96,8 +99,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       });
     }
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!on || widget.follow || !mounted || idx >= words.length || _prompting) return;
+      if (AppSettings.I.tasPrompter) {
+        // only once he has begun: before that the silence is his own
+        if ((idx > _first || _startKey != null) && DateTime.now().difference(_lastProg).inSeconds >= 10) _prompt();
+        return;
+      }
       final n = AppSettings.I.tasAutoHint;
-      if (n <= 0 || !on || widget.follow || !mounted || idx >= words.length) return;
+      if (n <= 0) return;
       if (DateTime.now().difference(_lastProg).inSeconds >= n) {
         _lastProg = DateTime.now();
         _hint();
@@ -308,9 +317,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   }
 
   void _relisten() {
-    if (!on || !mounted) return;
+    if (!on || !mounted || _prompting) return;
     Future.delayed(const Duration(milliseconds: 350), () {
-      if (on && mounted && !_stt.isListening) _listen();
+      if (on && mounted && !_stt.isListening && !_prompting) _listen();
     });
   }
 
@@ -418,6 +427,16 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     );
     final i = out.idx;
     final st = out.state;
+    if (settle && i <= idx && AppSettings.I.tasPrompter && !widget.follow && idx < words.length) {
+      // «تبيان» or «اقرأ» said alone asks the prompter for the ayah at once
+      final said = heardWords.sublist(_from);
+      if (said.isNotEmpty && said.length <= 2 && said.any((w) => (sameWord(w, 'تبيان') || sameWord(w, 'اقرا')) && !sameWord(w, words[idx].norm))) {
+        _from = heardWords.length;
+        _rebase();
+        _prompt();
+        return;
+      }
+    }
     if (settle && !widget.follow && i <= idx && idx >= 2 && idx < words.length && heardWords.length - _from >= 2) {
       // no progress on a settled stretch: did he go on with a look-alike ayah?
       final to = Mutashabih.I.find(
@@ -483,6 +502,62 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   void _rebase() {
     _baseIdx = idx;
     _baseState = Map<String, int>.of(state);
+  }
+
+  /// The prompter: the chosen reciter reads the ayah he stopped at; it is counted as reminded.
+  Future<void> _prompt() async {
+    if (_prompting || idx >= words.length || widget.follow) return;
+    final g = words[idx].g;
+    final r = Reciters.I.byId(AppSettings.I.tasPromptReciter) ?? Reciters.I.perAyah.first;
+    setState(() => _prompting = true);
+    await _stt.cancel();
+    if (_offline) await OfflineAsr.I.pause(); // the microphone must not hear the reciter
+    final ok = await AudioCtl.I.promptAyah(r, g);
+    await AudioCtl.I.stop();
+    if (!mounted) return;
+    _prompting = false;
+    if (!ok) {
+      toast(context, 'تعذّر تشغيل صوت القارئ، تأكد من الإنترنت');
+    } else {
+      while (idx < words.length && words[idx].g == g) {
+        state[words[idx].key] = 3;
+        idx++;
+      }
+    }
+    _lastProg = DateTime.now();
+    _rebase();
+    setState(() {});
+    if (idx >= words.length) {
+      _pageDone();
+    } else if (on) {
+      _listen();
+    }
+  }
+
+  void _pickPrompter() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Center(child: Text('صوت الملقّن', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+            for (final r in Reciters.I.perAyah)
+              ListTile(
+                dense: true,
+                title: Text(r.name),
+                trailing: r.id == AppSettings.I.tasPromptReciter ? const Icon(Icons.check_rounded, color: kGoldDeep) : null,
+                onTap: () {
+                  AppSettings.I.tasPromptReciter = r.id;
+                  Navigator.pop(c);
+                  setState(() {});
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _hint() {
@@ -880,6 +955,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       subtitle: const Text('الكلمة التي نُطقت بحركة مخالفة تظهر بالأزرق • مع النموذج القوي', style: TextStyle(fontSize: 11.5)),
                       value: a.tasTashkeel,
                       onChanged: (v) => set(() => a.tasTashkeel = v)),
+                  SwitchListTile(
+                      dense: true,
+                      title: const Text('تلميح المتشابهات'),
+                      subtitle: const Text('تنبيه خفيف تحت الصفحة إذا كانت الآية التي أنت فيها لها متشابه', style: TextStyle(fontSize: 11.5)),
+                      value: a.tasMutHint,
+                      onChanged: (v) {
+                        set(() => a.tasMutHint = v);
+                        setState(() {});
+                      }),
                   SwitchListTile(dense: true, title: const Text('الاهتزاز عند الخطأ'), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),
                   SwitchListTile(dense: true, title: const Text('الانتقال للصفحة التالية تلقائيًا'), value: a.tasAutoNext, onChanged: (v) => set(() => a.tasAutoNext = v)),
                   SwitchListTile(dense: true, title: const Text('إظهار ما يسمعه التطبيق'), value: a.tasShowHeard, onChanged: (v) {
@@ -983,6 +1067,20 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 Flexible(child: Text('ما تقرؤه الآن ليس موضعك · عُد إلى الكلمة التي توقّف عندها التلوين', style: TextStyle(fontSize: 13))),
               ]),
             ),
+          if (AppSettings.I.tasMutHint && on && !widget.follow && _slipTo == null && idx < words.length && (q.similar[words[idx].g]?.isNotEmpty ?? false))
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(color: Colors.teal.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(10)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.compare_arrows_rounded, size: 18, color: Colors.teal.shade700),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text('انتبه: هذه الآية لها متشابه في ${q.ayahs[q.similar[words[idx].g]!.first].ref}${q.similar[words[idx].g]!.length > 1 ? ' وغيرها' : ''}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                ),
+              ]),
+            ),
           if (_skipped > 0 && on && !_jumped)
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -1009,6 +1107,53 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(heard.length > 70 ? '…${heard.substring(heard.length - 70)}' : heard, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ),
+          if (!widget.follow)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+              child: Row(children: [
+                Material(
+                  color: AppSettings.I.tasPrompter ? kGold : Colors.transparent,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: kGold, width: 1.4)),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(() {
+                      AppSettings.I.tasPrompter = !AppSettings.I.tasPrompter;
+                      _lastProg = DateTime.now();
+                    }),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.record_voice_over_rounded, size: 18, color: AppSettings.I.tasPrompter ? Colors.white : kGoldDeep),
+                        const SizedBox(width: 6),
+                        Text('الملقّن', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppSettings.I.tasPrompter ? Colors.white : kGoldDeep)),
+                      ]),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: InkWell(
+                    onTap: _pickPrompter,
+                    child: Text(
+                      _prompting
+                          ? 'يقرأ لك الآن…'
+                          : AppSettings.I.tasPrompter
+                          ? 'بعد ١٠ ثوانٍ من الصمت، أو قل «تبيان» • ${Reciters.I.byId(AppSettings.I.tasPromptReciter)?.name ?? ''} ▾'
+                          : 'يقرأ لك القارئ الآية إذا توقفت',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: col.text.withValues(alpha: 0.7)),
+                    ),
+                  ),
+                ),
+                if (AppSettings.I.tasPrompter)
+                  TextButton(
+                    onPressed: _prompting ? null : _prompt,
+                    style: TextButton.styleFrom(foregroundColor: kGoldDeep, padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 34)),
+                    child: const Text('لقّنّي الآن', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  ),
+              ]),
             ),
           Container(
             decoration: BoxDecoration(
