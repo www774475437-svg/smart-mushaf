@@ -34,6 +34,7 @@ jobs:
           name: real-ctc2
           path: real-ctc2.json
   reciters:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -69,3 +70,19 @@ jobs:
           mkdir -p ev/tool ev/lib/services
           cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
           cd ev && dart tool/eval_matcher.dart ../ctc2.json 1
+  keep:
+    needs: [people]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: eval-data
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - run: |
+          cp parts/*/*.json . && rm -rf parts
+          git config user.name www774475437-svg
+          git config user.email 338496743+www774475437-svg@users.noreply.github.com
+          git add real-ctc2.json && git commit -qm "what the tuned model heard from ordinary people" && git push -q
