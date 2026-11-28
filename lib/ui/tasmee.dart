@@ -57,7 +57,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   String get _kind => _have.contains(AppSettings.I.tasModel) ? AppSettings.I.tasModel : (_have.contains('ctc') || _have.isEmpty ? 'ctc' : _have.first);
   bool get _offline => _model && AppSettings.I.tasOffline;
   String? _dlKind;
-  String _mName(String k) => k == 'ctc' ? 'الفوري' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق');
+  String _mName(String k) => k == 'ctc' ? 'الفوري' : (k == 'fc' ? 'القوي' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق'));
   bool _askedModel = false;
   String _done = ''; // what was written down for good in this listening session
   bool _quiet = false; // a guess made while the words are still being said
@@ -70,7 +70,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     super.initState();
     page = widget.page.clamp(1, 604);
     _build();
-    for (final k in const ['ctc', 'base', 'tiny']) {
+    for (final k in const ['ctc', 'fc', 'base', 'tiny']) {
       OfflineAsr.I.installed(k).then((v) {
         if (mounted && v) setState(() => _have.add(k));
       });
@@ -533,26 +533,30 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     }),
                   if (OfflineAsr.supported && a.tasOffline) ...[
                     head('نموذج الصوت'),
-                    chips([
-                      'الفوري (داخل التطبيق)',
-                      _have.contains('tiny') ? 'المدقِّق السريع' : 'المدقِّق السريع (تحميل ١٠٤ م.ب)',
-                      _have.contains('base') ? 'المدقِّق الدقيق' : 'المدقِّق الدقيق (تحميل ١٦٠ م.ب)',
-                    ], const ['ctc', 'tiny', 'base'].indexOf(_kind), (i) {
-                      final k = const ['ctc', 'tiny', 'base'][i];
-                      _stopAll();
-                      if (_have.contains(k)) {
-                        a.tasModel = k;
-                        setState(() {});
-                      } else {
-                        Navigator.pop(c);
-                        _getModel(k);
-                      }
-                    }),
+                    // the two older checking models are offered only to those who already have them
+                    () {
+                      final ks = ['ctc', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
+                      return chips([
+                        'الفوري (داخل التطبيق)',
+                        _have.contains('fc') ? 'القوي (بالتشكيل)' : 'القوي بالتشكيل (تحميل ١٧٤ م.ب)',
+                        for (final k in ks.skip(2)) _mName(k),
+                      ], ks.indexOf(_kind), (i) {
+                        final k = ks[i];
+                        _stopAll();
+                        if (_have.contains(k)) {
+                          a.tasModel = k;
+                          setState(() {});
+                        } else {
+                          Navigator.pop(c);
+                          _getModel(k);
+                        }
+                      });
+                    }(),
                     const Padding(
                       padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text('الفوري يتابعك كلمة بكلمة لحظة النطق. المدقِّقان أبطأ ويدققان التشكيل أيضًا.',
+                        child: Text('الفوري خفيف وسريع ولا يرى التشكيل. القوي أكبر وأدق قليلًا في الحروف ويدقق التشكيل، ويحتاج هاتفًا جيدًا.',
                             style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                     ),
@@ -573,7 +577,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   SwitchListTile(
                       dense: true,
                       title: const Text('تدقيق التشكيل (تجريبي)'),
-                      subtitle: const Text('الكلمة التي نُطقت بحركة مخالفة تظهر بالأزرق • مع النموذجين المدقِّقين', style: TextStyle(fontSize: 11.5)),
+                      subtitle: const Text('الكلمة التي نُطقت بحركة مخالفة تظهر بالأزرق • مع النموذج القوي', style: TextStyle(fontSize: 11.5)),
                       value: a.tasTashkeel,
                       onChanged: (v) => set(() => a.tasTashkeel = v)),
                   SwitchListTile(dense: true, title: const Text('الاهتزاز عند الخطأ'), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),

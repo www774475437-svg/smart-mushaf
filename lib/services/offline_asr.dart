@@ -35,6 +35,13 @@ class OfflineAsr {
       'tokens.txt': ['asr-quran-ctc', 100],
       'silero_vad.onnx': ['asr-quran-base', 500000],
     },
+    // «fc» is mohammed/fastconformer-quran-ar (CC-BY-4.0, from NVIDIA's Arabic FastConformer):
+    // large, writes full tashkeel. Measured on the same pages: a little better than «ctc» on the
+    // letters, and it can check the vowels.
+    'fc': {
+      'model.int8.onnx': ['asr-quran-fc', 170000000],
+      'tokens.txt': ['asr-quran-fc', 5000],
+    },
     'base': {
       'encoder.int8.onnx': ['asr-quran-base', 25000000],
       'decoder.int8.onnx': ['asr-quran-base', 120000000],
@@ -48,7 +55,7 @@ class OfflineAsr {
       'silero_vad.onnx': ['asr-quran-base', 500000],
     },
   };
-  static const Map<String, int> totalBytes = {'ctc': 19500000, 'base': 161200000, 'tiny': 104300000};
+  static const Map<String, int> totalBytes = {'ctc': 19500000, 'fc': 173900000, 'base': 161200000, 'tiny': 104300000};
 
   static bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -234,14 +241,22 @@ class OfflineAsr {
 void _worker(List<dynamic> args) {
   final out = args[0] as SendPort;
   final dir = args[1] as String;
-  final ctc = args[2] == 'ctc';
+  final kind = args[2] as String;
+  final ctc = kind == 'ctc', fc = kind == 'fc';
   // the fast model writes what is being said three times a second
-  final minStep = ctc ? 4800 : 9600, minLen = ctc ? 6400 : 11200;
+  final minStep = ctc ? 4800 : (fc ? 6400 : 9600), minLen = ctc || fc ? 6400 : 11200;
   late so.OfflineRecognizer rec;
   try {
     so.initBindings();
     rec = so.OfflineRecognizer(so.OfflineRecognizerConfig(
-      model: ctc
+      model: fc
+          ? so.OfflineModelConfig(
+              nemoCtc: so.OfflineNemoEncDecCtcModelConfig(model: '$dir/model.int8.onnx'),
+              tokens: '$dir/tokens.txt',
+              numThreads: 4,
+              debug: false,
+            )
+          : ctc
           ? so.OfflineModelConfig(
               zipformerCtc: so.OfflineZipformerCtcModelConfig(model: '$dir/model.int8.onnx'),
               tokens: '$dir/tokens.txt',
