@@ -9,6 +9,7 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/settings.dart';
 import '../services/offline_asr.dart';
+import '../services/mutashabih.dart';
 import '../services/recite_matcher.dart';
 import '../services/store.dart';
 import 'common.dart';
@@ -50,6 +51,21 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   String? err;
   bool peekAll = false;
   int _rangeWrong = 0, _redSeen = 0;
+
+  // the whole session, over all its pages, for the summary at the end
+  int _sOk = 0, _sRed = 0, _sHint = 0, _sTk = 0, _sPages = 0;
+  final Map<int, List<String>> _sWords = {}; // ayah -> the words that went wrong
+  final Map<int, int> _slips = {}; // ayah he was in -> the look-alike ayah he went on with
+  int? _slipTo; // shown under the page while he is still there
+  DateTime _began = DateTime.now();
+
+  void _newSession() {
+    _sOk = _sRed = _sHint = _sTk = _sPages = 0;
+    _sWords.clear();
+    _slips.clear();
+    _slipTo = null;
+    _began = DateTime.now();
+  }
 
   // recognition inside the phone, with no internet
   final Set<String> _have = {}; // the models that are on the phone
@@ -202,6 +218,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       _saveMistakes();
       if (mounted) setState(() => listening = false);
+      _summary();
       return;
     }
     if (_offline) {
@@ -361,6 +378,23 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     );
     final i = out.idx;
     final st = out.state;
+    if (settle && !widget.follow && i <= idx && idx >= 2 && idx < words.length && heardWords.length - _from >= 2) {
+      // no progress on a settled stretch: did he go on with a look-alike ayah?
+      final to = Mutashabih.I.find(
+        g: words[idx].g,
+        before1: words[idx - 2].norm,
+        before2: words[idx - 1].norm,
+        expected: [for (var k = idx; k < words.length && k < idx + 8; k++) words[k].norm],
+        heard: heardWords.sublist(_from),
+      );
+      if (to != null && to != words[idx].g) {
+        _slips[words[idx].g] = to;
+        if (_slipTo != to) {
+          if (AppSettings.I.tasVibrate) HapticFeedback.mediumImpact();
+          setState(() => _slipTo = to);
+        }
+      }
+    }
     if (settle) {
       if (_jumped != out.jumped) {
         _jumped = out.jumped;
@@ -387,6 +421,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     if (i > idx) {
       _lastProg = DateTime.now();
       _jumped = false;
+      _slipTo = null;
     }
     idx = i;
     state
@@ -443,6 +478,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     }
     final wrong = state.values.where((v) => v == 2 || v == 3 || v == 4).length;
     _saveMistakes();
+    _bank();
     UserStore.I.setPageStatus(page, wrong == 0 ? 1 : (wrong <= 3 ? 2 : 3));
     UserStore.I.logTasmee(wrong);
     _rangeWrong += wrong;
@@ -456,18 +492,239 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         });
         return;
       }
-      toast(context, _rangeWrong == 0
-          ? 'أحسنت! أتممت ${widget.rangeName ?? 'التسميع'} بلا أخطاء'
-          : 'أتممت ${widget.rangeName ?? 'التسميع'} • ${ar(_rangeWrong)} كلمة تحتاج مراجعة');
+      _stopAll();
+      _summary(done: true);
       return;
     }
-    toast(context, wrong == 0 ? 'أحسنت! أتممت الصفحة بلا أخطاء' : 'أتممت الصفحة • ${ar(wrong)} كلمة تحتاج مراجعة');
     if (AppSettings.I.tasAutoNext && on && page < 604) {
+      toast(context, wrong == 0 ? 'أحسنت! أتممت الصفحة بلا أخطاء' : 'أتممت الصفحة • ${ar(wrong)} كلمة تحتاج مراجعة');
       _go(1);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _listen();
       });
+      return;
     }
+    _stopAll();
+    _summary(done: true);
+  }
+
+  /// Adds the page as it stands to the session's totals (once: the page is left right after).
+  void _bank() {
+    _sPages++;
+    for (final w in words) {
+      final st = state[w.key];
+      if (st == 1) _sOk++;
+      if (st == 2) _sRed++;
+      if (st == 3) _sHint++;
+      if (st == 4) _sTk++;
+      if (st == 2 || st == 3 || st == 4) (_sWords[w.g] ??= []).add(w.text);
+    }
+  }
+
+  /// What happened in this session: how much was right, what went wrong and where.
+  void _summary({bool done = false}) {
+    if (widget.follow || !mounted) return;
+    var ok = _sOk, red = _sRed, hint = _sHint, tk = _sTk;
+    final by = <int, List<String>>{for (final e in _sWords.entries) e.key: List.of(e.value)};
+    if (!done) {
+      // the page he stopped in the middle of
+      for (final w in words) {
+        final st = state[w.key];
+        if (widget.fromG != null && w.g < widget.fromG!) continue;
+        if (st == 1) ok++;
+        if (st == 2) red++;
+        if (st == 3) hint++;
+        if (st == 4) tk++;
+        if (st == 2 || st == 3 || st == 4) (by[w.g] ??= []).add(w.text);
+      }
+    }
+    final all = ok + red + hint + tk;
+    if (all < 3) return;
+    final pct = (100 * ok / all).round();
+    final q = QuranData.I;
+    final mins = DateTime.now().difference(_began).inMinutes;
+    final pages = _sPages, slips = Map<int, int>.of(_slips);
+    if (done) _newSession(); // what comes next is a new session
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? Colors.white : const Color(0xFF1B2B26);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) {
+        Widget tile(String n, String label, Color color, IconData icon) => Expanded(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: color.withValues(alpha: 0.35)),
+                ),
+                child: Column(children: [
+                  Icon(icon, size: 18, color: color),
+                  const SizedBox(height: 4),
+                  Text(n, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: color)),
+                  Text(label, style: TextStyle(fontSize: 11.5, color: ink.withValues(alpha: 0.75))),
+                ]),
+              ),
+            );
+        Widget head(String t) => Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Row(children: [
+                Container(width: 4, height: 18, decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(2))),
+                const SizedBox(width: 8),
+                Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              ]),
+            );
+        final verdict = pct >= 98
+            ? 'حفظ متقن'
+            : pct >= 90
+            ? 'حفظ جيد يحتاج تثبيتًا'
+            : pct >= 75
+            ? 'يحتاج مراجعة'
+            : 'يحتاج إعادة حفظ';
+        final vColor = pct >= 98 ? kEmerald : (pct >= 90 ? kGoldDeep : (pct >= 75 ? Colors.orange.shade800 : Colors.red.shade700));
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.88),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 16),
+              children: [
+                Center(child: Text('ملخص التسميع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
+                Center(
+                  child: Text(
+                    '${widget.rangeName ?? 'صفحة ${ar(page)}'}${pages > 1 ? ' • ${ar(pages)} صفحات' : ''}${mins > 0 ? ' • ${ar(mins)} دقيقة' : ''}',
+                    style: const TextStyle(fontSize: 12.5, color: kGoldDeep),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(children: [
+                    SizedBox(
+                      width: 92,
+                      height: 92,
+                      child: Stack(alignment: Alignment.center, children: [
+                        SizedBox(
+                          width: 92,
+                          height: 92,
+                          child: CircularProgressIndicator(value: pct / 100, strokeWidth: 8, color: vColor, backgroundColor: vColor.withValues(alpha: 0.15)),
+                        ),
+                        Text('${ar(pct)}٪', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: vColor)),
+                      ]),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(verdict, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: vColor)),
+                        const SizedBox(height: 4),
+                        Text('قرأت ${ar(all)} كلمة، منها ${ar(ok)} صحيحة${done ? '' : ' • لم تُكمل الصفحة'}', style: TextStyle(fontSize: 13, color: ink.withValues(alpha: 0.8))),
+                      ]),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(children: [
+                    tile(ar(red), 'ترك أو تبديل', Colors.red.shade700, Icons.close_rounded),
+                    tile(ar(hint), 'تذكير', Colors.orange.shade800, Icons.lightbulb_outline_rounded),
+                    tile(ar(tk), 'تشكيل', Colors.blue.shade700, Icons.text_fields_rounded),
+                    tile(ar(slips.length), 'متشابه', Colors.purple.shade600, Icons.compare_arrows_rounded),
+                  ]),
+                ),
+                if (slips.isNotEmpty) ...[
+                  head('انتقال إلى متشابه'),
+                  for (final e in slips.entries)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.purple.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.purple.withValues(alpha: 0.25)),
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('موضعك: ${q.ayahs[e.key].ref}', style: const TextStyle(fontSize: 12, color: kGoldDeep, fontWeight: FontWeight.w700)),
+                        Text(q.ayahs[e.key].text, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 19, height: 1.9, color: ink)),
+                        const Divider(height: 14),
+                        Text('ذهبت إلى: ${q.ayahs[e.value].ref}', style: TextStyle(fontSize: 12, color: Colors.purple.shade600, fontWeight: FontWeight.w700)),
+                        Text(q.ayahs[e.value].text, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 19, height: 1.9, color: ink)),
+                      ]),
+                    ),
+                ],
+                if (by.isNotEmpty) ...[
+                  head('مواضع الخطأ'),
+                  for (final g in by.keys.toList()..sort())
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: ink.withValues(alpha: 0.12)),
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(child: Text(q.ayahs[g].ref, style: const TextStyle(fontSize: 12, color: kGoldDeep, fontWeight: FontWeight.w700))),
+                          Text('${ar(by[g]!.length)} كلمة', style: TextStyle(fontSize: 11.5, color: ink.withValues(alpha: 0.6))),
+                        ]),
+                        const SizedBox(height: 4),
+                        Wrap(spacing: 6, runSpacing: 6, children: [
+                          for (final w in by[g]!)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                              decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
+                              child: Text(w, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 19, color: Colors.red.shade700)),
+                            ),
+                        ]),
+                      ]),
+                    ),
+                ] else if (slips.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                    child: Text('لم يُسجَّل خطأ في هذا التسميع. بارك الله في حفظك.', textAlign: TextAlign.center, style: TextStyle(color: kEmerald, fontWeight: FontWeight.w700)),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), padding: const EdgeInsets.symmetric(vertical: 12)),
+                        onPressed: () {
+                          Navigator.pop(c);
+                          _newSession();
+                          setState(_build);
+                        },
+                        icon: const Icon(Icons.restart_alt_rounded, size: 20),
+                        label: const Text('أعد الصفحة'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: kEmerald, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), padding: const EdgeInsets.symmetric(vertical: 12)),
+                        onPressed: () {
+                          Navigator.pop(c);
+                          if (done && widget.toG == null) _go(1);
+                        },
+                        icon: Icon(done && widget.toG == null ? Icons.chevron_left_rounded : Icons.check_rounded, size: 20),
+                        label: Text(done && widget.toG == null ? 'الصفحة التالية' : 'تم'),
+                      ),
+                    ),
+                  ]),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: Text('الحكم آلي وقد يخطئ، فراجع ما لوّنه التطبيق قبل أن تعتمد عليه.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.grey)),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _dlRow(Color green) => _dl != null
@@ -671,7 +928,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Text(err!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red, fontSize: 13)),
             ),
-          if (_jumped && on)
+          if (_jumped && on && _slipTo == null)
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -680,6 +937,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 Icon(Icons.wrong_location_outlined, size: 18, color: Colors.deepOrange),
                 SizedBox(width: 8),
                 Flexible(child: Text('ما تقرؤه الآن ليس موضعك · عُد إلى الكلمة التي توقّف عندها التلوين', style: TextStyle(fontSize: 13))),
+              ]),
+            ),
+          if (_slipTo != null && on)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: Colors.purple.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.compare_arrows_rounded, size: 18, color: Colors.purple.shade600),
+                const SizedBox(width: 8),
+                Flexible(child: Text('متشابه: انتقلت إلى ${q.ayahs[_slipTo!].ref}', style: const TextStyle(fontSize: 13))),
               ]),
             ),
           if (heard.isNotEmpty && on && AppSettings.I.tasShowHeard)
@@ -706,6 +974,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         if (_offline) OfflineAsr.I.pause();
                         on = false;
                         listening = false;
+                        _newSession();
                         _build();
                       }),
                       icon: Icon(Icons.restart_alt_rounded, color: green, size: 20),
