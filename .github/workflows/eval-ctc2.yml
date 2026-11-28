@@ -2,6 +2,10 @@ name: Measure tuned model
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: model release (after asr-quran-)
+        default: ctc2
 
 permissions:
   contents: write
@@ -27,14 +31,13 @@ jobs:
           python-version: '3.11'
       - run: |
           pip install -q sherpa-onnx librosa numpy soundfile pyarrow huggingface_hub
-          gh release download asr-quran-ctc2 -R www774475437-svg/smart-mushaf-store -D ctc2 -p '*.onnx' -p tokens.txt
-          python tool/sim_real.py ctc2 real-ctc2.json
+          gh release download asr-quran-${{ inputs.tag }} -R www774475437-svg/smart-mushaf-store -D ${{ inputs.tag }} -p '*.onnx' -p tokens.txt
+          python tool/sim_real.py ${{ inputs.tag }} real-${{ inputs.tag }}.json
       - uses: actions/upload-artifact@v4
         with:
-          name: real-ctc2
-          path: real-ctc2.json
+          name: real-${{ inputs.tag }}
+          path: real-${{ inputs.tag }}.json
   reciters:
-    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -60,18 +63,18 @@ jobs:
           restore-keys: recitations-v1-
       - run: |
           pip install -q sherpa-onnx librosa numpy soundfile
-          gh release download asr-quran-ctc2 -R www774475437-svg/smart-mushaf-store -D ctc2 -p '*.onnx' -p tokens.txt
+          gh release download asr-quran-${{ inputs.tag }} -R www774475437-svg/smart-mushaf-store -D ${{ inputs.tag }} -p '*.onnx' -p tokens.txt
       - env:
           PAGES: '2,50,293,446,582,604'
           RECITERS: 'Husary_64kbps,Alafasy_64kbps,Minshawy_Murattal_128kbps,Abu_Bakr_Ash-Shaatree_128kbps,Hudhaify_128kbps,Abdurrahmaan_As-Sudais_192kbps,Ghamadi_40kbps,MaherAlMuaiqly128kbps,Hani_Rifai_192kbps,Mohammad_al_Tablaway_128kbps,Ayman_Sowaid_64kbps,Nasser_Alqatami_128kbps,Yasser_Ad-Dussary_128kbps,Abdullah_Basfar_192kbps,Abdul_Basit_Murattal_64kbps,Husary_Muallim_128kbps'
-        run: python tool/sim_asr.py ctc2 ctc2.json
+        run: python tool/sim_asr.py ${{ inputs.tag }} out.json
       - name: Count
         run: |
           mkdir -p ev/tool ev/lib/services
           cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
-          cd ev && dart tool/eval_matcher.dart ../ctc2.json 1
+          cd ev && dart tool/eval_matcher.dart ../out.json 1
   keep:
-    needs: [people]
+    needs: [people, reciters]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -85,4 +88,4 @@ jobs:
           cp parts/*/*.json . && rm -rf parts
           git config user.name www774475437-svg
           git config user.email 338496743+www774475437-svg@users.noreply.github.com
-          git add real-ctc2.json && git commit -qm "what the tuned model heard from ordinary people" && git push -q
+          git add real-*.json && git commit -qm "what the tuned model heard from ordinary people" && git push -q
