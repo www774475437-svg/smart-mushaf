@@ -44,7 +44,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   int _from = 0, _lastLen = 0, _baseIdx = 0;
   Map<String, int> _baseState = {};
   int _junk = 0, _peak = 0; // stray letters heard since the last progress (settled / in a guess)
-  final Set<String> _seen = {}; // words heard well in a guess
+  final Map<String, int> _seen = {}; // how many guesses heard each word well
+  bool _jumped = false; // what he is reciting now belongs to another place on the page
   String heard = '';
   String? err;
   bool peekAll = false;
@@ -361,13 +362,18 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final i = out.idx;
     final st = out.state;
     if (settle) {
+      if (_jumped != out.jumped) {
+        _jumped = out.jumped;
+        if (_jumped && !widget.follow && AppSettings.I.tasVibrate) HapticFeedback.mediumImpact();
+        setState(() {});
+      }
       _junk = out.junk;
       _peak = 0;
     } else if (i == _baseIdx) {
       if (out.junk > _peak) _peak = out.junk;
     } else if (i >= idx) {
       st.forEach((k, v) {
-        if (v == 1) _seen.add(k);
+        if (v == 1) _seen[k] = (_seen[k] ?? 0) + 1;
       });
     }
     if (i < idx) {
@@ -378,7 +384,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       return;
     }
-    if (i > idx) _lastProg = DateTime.now();
+    if (i > idx) {
+      _lastProg = DateTime.now();
+      _jumped = false;
+    }
     idx = i;
     state
       ..clear()
@@ -554,7 +563,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 2, 18, 0),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: Text(const ['يتجاوز عن الكلمة إذا نطقت شيئًا مكانها', 'يتجاوز عن الكلمة إذا نطقت قريبًا منها', 'كل كلمة لم تُسمع كما هي تُحسب خطأ'][a.tasStrict],
+                      child: Text(const ['لا يحسب خطأً إلا الواضح جدًا · قلّما يخطّئك وأنت مصيب', 'الموازنة بين التقاط الخطأ وعدم تخطئة الصواب', 'يلتقط أكثر الأخطاء · قد يخطّئك أحيانًا وأنت مصيب'][a.tasStrict],
                           style: const TextStyle(fontSize: 12, color: Colors.grey)),
                     ),
                   ),
@@ -658,10 +667,21 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Text(err!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red, fontSize: 13)),
             ),
+          if (_jumped && on)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.wrong_location_outlined, size: 18, color: Colors.deepOrange),
+                SizedBox(width: 8),
+                Flexible(child: Text('ما تقرؤه الآن ليس موضعك · عُد إلى الكلمة التي توقّف عندها التلوين', style: TextStyle(fontSize: 13))),
+              ]),
+            ),
           if (heard.isNotEmpty && on && AppSettings.I.tasShowHeard)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(heard, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              child: Text(heard.length > 70 ? '…${heard.substring(heard.length - 70)}' : heard, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
             ),
           Container(
             decoration: BoxDecoration(

@@ -143,7 +143,10 @@ class MatchOut {
 
   /// letters heard since the last progress that landed nowhere on the page
   final int junk;
-  const MatchOut(this.idx, this.state, [this.junk = 0]);
+
+  /// what was heard belongs to another place on the page (the reciter jumped): not followed
+  final bool jumped;
+  const MatchOut(this.idx, this.state, [this.junk = 0, this.jumped = false]);
 }
 
 // How the following works. The letters heard since the last settled point are laid along the
@@ -155,7 +158,16 @@ class MatchOut {
 // only when nothing was heard where its letters should be and no stray sounds were heard
 // before it. The numbers were chosen on whole pages read by 16 reciters (tool/eval_matcher).
 const int _back = 14, _far = 80, _jumpWords = 3, _jumpMin = 8, _cap = 12;
-const double _goodShare = 0.6, _badShare = 0.67, _accept = 0.5, _acceptJump = 0.7, _tried = 0.5;
+const double _goodShare = 0.6, _accept = 0.5, _acceptJump = 0.7, _tried = 0.5;
+
+// The three levels (forgiving, medium, exact): a word is a mistake when less than this share of
+// its letters was heard; a word heard well in this many passing guesses is never a mistake;
+// whether stray sounds excuse a word or two that were not heard. Measured with planted mistakes
+// (a different word said, a word left out) on clean and room sound: caught 65% / 84% / 90%,
+// right words called wrong 0.45% / 1.2% / 2.1%.
+const List<double> _redShare = [0.34, 0.6, 0.6];
+const List<int> _seenMin = [1, 1, 3];
+const List<bool> _nearTry = [true, false, false];
 
 String _fold(String w) => w.replaceAll('ء', '');
 
@@ -212,7 +224,7 @@ _Lay _lay(List<int> h, List<int> e, int at, List<int> starts, List<int> lens) {
 /// Follows the words heard since [from] (where the last settled result ended: the caller moves
 /// [from], [baseIdx], [baseState] and [junk] forward after every settled result).
 /// [quiet]: the last words are still being said and may change.
-/// [seen]: words that were heard well in an earlier guess of the same stretch.
+/// [seen]: how many earlier guesses heard each word well.
 MatchOut matchRecitation({
   required List<MWord> words,
   required List<String> heard,
@@ -224,7 +236,7 @@ MatchOut matchRecitation({
   int strict = 1,
   bool tashkeel = true,
   int junk = 0,
-  Set<String> seen = const {},
+  Map<String, int> seen = const {},
 }) {
   final st = Map<String, int>.of(baseState);
   if (baseIdx >= words.length || from >= heard.length) return MatchOut(baseIdx, st, junk);
@@ -289,19 +301,18 @@ MatchOut matchRecitation({
   final starts = a.starts, lens = a.lens;
   final k0 = a.start > a.at ? first(a) : b0;
   bool good(int c, int len) => len <= 1 ? true : (len == 2 ? c >= 1 : c / len >= _goodShare);
-  bool bad(int c, int len, int z) {
-    if (strict == 2) return !good(c, len);
-    if (len <= 2) return false;
-    if (strict == 0) return z == len;
-    return z / len >= _badShare;
-  }
+  final lv = strict < 0 ? 0 : (strict > 2 ? 2 : strict);
+  bool bad(int c, int len) => len <= 2 ? c == 0 : c / len < _redShare[lv];
 
   // the words jumped over were said but garbled by the engine, when enough stray letters came
   var over = 0;
   for (var k = b0; k < k0; k++) {
     over += lens[k];
   }
-  final tried = k0 > b0 && strict != 2 && junk >= over * _tried;
+  final explained = junk >= over * _tried;
+  // a jump to another place is followed only when stray sounds explain the words in between
+  if (k0 - b0 > _jumpWords && !explained) return MatchOut(baseIdx, st, junk + h.length, true);
+  final tried = k0 > b0 && explained && (k0 - b0 > _jumpWords || _nearTry[lv]);
   // every word the laying reached: [word, letters heard, letters, letters with nothing heard]
   var res = <List<int>>[];
   for (var k = b0; k < starts.length; k++) {
@@ -314,7 +325,7 @@ MatchOut matchRecitation({
     }
     res.add([k + wb, c, len, z]);
   }
-  bool red(List<int> r) => !good(r[1], r[2]) && bad(r[1], r[2], r[3]);
+  bool red(List<int> r) => !good(r[1], r[2]) && bad(r[1], r[2]);
   if (quiet) {
     // the last words may still be being said: they wait for the next result
     while (res.isNotEmpty && !good(res.last[1], res.last[2])) {
@@ -337,7 +348,7 @@ MatchOut matchRecitation({
   for (final r in res) {
     final w = words[r[0]];
     var v = red(r) ? 2 : 1;
-    if (v == 2 && ((tried && r[0] - wb < k0) || (strict != 2 && seen.contains(w.key)))) v = 1;
+    if (v == 2 && ((tried && r[0] - wb < k0) || (seen[w.key] ?? 0) >= _seenMin[lv])) v = 1;
     if (v == 1 && tk) {
       // the vowels are judged only when the engine wrote this very word, whole, as one word
       final s = starts[r[0] - wb];

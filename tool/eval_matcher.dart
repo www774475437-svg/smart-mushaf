@@ -36,7 +36,8 @@ void main(List<String> args) {
     var idx = 0, done = '', from = 0, baseIdx = 0, junk = 0, peak = 0;
     var state = <String, int>{}, baseState = <String, int>{};
     var lastRaw = <String>[];
-    final everRed = <String>{}, seen = <String>{};
+    final everRed = <String>{};
+    final seen = <String, int>{};
     for (final e in c['events'] as List) {
       final at = (e[0] as num).toDouble();
       final fin = e[1] == 'f';
@@ -70,7 +71,7 @@ void main(List<String> args) {
         if (out.junk > peak) peak = out.junk;
       } else if (out.idx >= idx) {
         out.state.forEach((k, v) {
-          if (v == 1) seen.add(k);
+          if (v == 1) seen[k] = (seen[k] ?? 0) + 1;
         });
       }
       state.forEach((k, v) {
