@@ -574,11 +574,19 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   void _saveMistakes() {
     if (widget.follow) return;
     final by = <int, List<String>>{};
+    final kinds = <int, int>{};
     for (final w in words) {
       final st = state[w.key];
-      if (st == 2 || st == 3 || st == 4 || st == 6) (by[w.g] ??= []).add(w.norm);
+      if (st == 2 || st == 3 || st == 4 || st == 6) {
+        (by[w.g] ??= []).add(w.norm);
+        kinds[w.g] = (kinds[w.g] ?? 0) | (st == 2 ? 1 : (st == 3 ? 2 : (st == 4 ? 4 : 8)));
+      }
     }
-    by.forEach((g, l) => UserStore.I.addMistake(g, l));
+    for (final g in _slips.keys) {
+      by[g] ??= [];
+      kinds[g] = (kinds[g] ?? 0) | 16;
+    }
+    by.forEach((g, l) => UserStore.I.addMistake(g, l, kinds: kinds[g] ?? 0));
   }
 
   void _pageDone() {

@@ -19,10 +19,14 @@ class Mistake {
   final List<String> missing;
   final int count;
   final int time;
-  const Mistake(this.g, this.missing, this.count, this.time);
-  Map<String, dynamic> toJson() => {'g': g, 'm': missing, 'n': count, 't': time};
+
+  /// What kinds of mistake were made here, added up: 1 a word left or changed, 2 reminded,
+  /// 4 tashkeel, 8 the ayah was jumped over, 16 went on with a look-alike ayah.
+  final int kinds;
+  const Mistake(this.g, this.missing, this.count, this.time, [this.kinds = 0]);
+  Map<String, dynamic> toJson() => {'g': g, 'm': missing, 'n': count, 't': time, if (kinds != 0) 'k': kinds};
   static Mistake fromJson(Map<String, dynamic> m) =>
-      Mistake(m['g'] as int, List<String>.from(m['m'] as List), m['n'] as int, m['t'] as int);
+      Mistake(m['g'] as int, List<String>.from(m['m'] as List), m['n'] as int, m['t'] as int, (m['k'] as int?) ?? 0);
 }
 
 class UserStore extends ChangeNotifier {
@@ -307,14 +311,14 @@ class UserStore extends ChangeNotifier {
   }
 
   // Mistakes
-  void addMistake(int g, List<String> missing) {
+  void addMistake(int g, List<String> missing, {int kinds = 0}) {
     final i = mistakes.indexWhere((m) => m.g == g);
     if (i >= 0) {
       final old = mistakes.removeAt(i);
       final merged = {...old.missing, ...missing}.toList();
-      mistakes.insert(0, Mistake(g, merged, old.count + 1, DateTime.now().millisecondsSinceEpoch));
+      mistakes.insert(0, Mistake(g, merged, old.count + 1, DateTime.now().millisecondsSinceEpoch, old.kinds | kinds));
     } else {
-      mistakes.insert(0, Mistake(g, missing, 1, DateTime.now().millisecondsSinceEpoch));
+      mistakes.insert(0, Mistake(g, missing, 1, DateTime.now().millisecondsSinceEpoch, kinds));
     }
     _save();
   }
@@ -329,7 +333,7 @@ class UserStore extends ChangeNotifier {
     if (n <= 0) {
       mistakes.removeAt(i);
     } else {
-      mistakes[i] = Mistake(g, old.missing, n.clamp(1, 5), old.time);
+      mistakes[i] = Mistake(g, old.missing, n.clamp(1, 5), old.time, old.kinds);
     }
     _save();
   }

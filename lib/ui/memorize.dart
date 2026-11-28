@@ -294,10 +294,35 @@ class _MistakesTab extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontFamily: quranFont(), fontSize: 17, height: 1.8)),
-                  subtitle: Text(
-                      '${q.ayahs[m.g].ref} • أخطأت ${ar(m.count)} ${m.count == 1 ? 'مرة' : 'مرات'}'
-                      '${m.missing.isEmpty ? '' : '\nكلمات: ${m.missing.take(8).join('، ')}'}',
-                      style: const TextStyle(height: 1.6)),
+                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                        '${q.ayahs[m.g].ref} • أخطأت ${ar(m.count)} ${m.count == 1 ? 'مرة' : 'مرات'}'
+                        '${m.missing.isEmpty ? '' : '\nكلمات: ${m.missing.take(8).join('، ')}'}',
+                        style: const TextStyle(height: 1.6)),
+                    if (m.kinds != 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(spacing: 6, runSpacing: 4, children: [
+                          for (final k in const [
+                            [1, 'ترك أو تبديل', 0xFFC62828],
+                            [8, 'تخطّي الآية', 0xFF6A4BC4],
+                            [2, 'تذكير', 0xFFB07A00],
+                            [4, 'تشكيل', 0xFF1565C0],
+                            [16, 'متشابه', 0xFF00796B],
+                          ])
+                            if (m.kinds & (k[0] as int) != 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: Color(k[2] as int).withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(color: Color(k[2] as int).withValues(alpha: 0.4)),
+                                ),
+                                child: Text(k[1] as String, style: TextStyle(fontSize: 11, color: Color(k[2] as int), fontWeight: FontWeight.w700)),
+                              ),
+                        ]),
+                      ),
+                  ]),
                   onTap: () => MushafScreen.open(context, q.ayahs[m.g].page, flashG: m.g),
                   trailing: IconButton(
                     icon: const Icon(Icons.check_rounded, color: Color(0xFF2E7D32)),
