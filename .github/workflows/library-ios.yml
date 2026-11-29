@@ -1,0 +1,117 @@
+name: Salafi Library iOS
+
+# Builds the iPhone version of «مكتبة العلماء السلفية» (its code lives in the salafi-library repository)
+# and uploads it to App Store Connect / TestFlight with this account's signing, which is kept here.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/library-ios.yml
+      - tool/library_asc.py
+
+concurrency:
+  group: library-ios
+  cancel-in-progress: true
+
+env:
+  BUNDLE_ID: com.abualathari.salafiLibrary
+  BUNDLE_NAME: Salafi Library
+  PROFILE_NAME: Salafi Library App Store
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            signing
+            tool/library_asc.py
+      - uses: actions/checkout@v4
+        with:
+          repository: www774475437-svg/salafi-library
+          path: app
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Books list (the one the website was built with)
+        run: curl -fsSL -o app/assets/data/catalog.json https://www774475437-svg.github.io/salafi-library/assets/assets/data/catalog.json
+
+      - name: Create iOS project
+        working-directory: app
+        run: |
+          flutter create --org com.abualathari --project-name salafi_library --platforms ios .
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          python3 tool/patch_ios.py
+
+      - name: Build (unsigned archive)
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+
+      - name: Register the app identifier and check the app record
+        id: asc
+        run: |
+          if [ -z "$ASC_KEY_P8" ]; then echo "ready=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
+          python3 tool/library_asc.py
+
+      - name: Sign and upload to App Store Connect
+        if: steps.asc.outputs.ready == '1'
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          KEY=~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/ios_dist.key.enc -out "$RUNNER_TEMP/dist.key" -pass env:KEY_PASSWORD
+          openssl x509 -inform DER -in signing/ios_dist.cer -out "$RUNNER_TEMP/dist.pem"
+          openssl pkcs12 -export -legacy -inkey "$RUNNER_TEMP/dist.key" -in "$RUNNER_TEMP/dist.pem" -out "$RUNNER_TEMP/dist.p12" -passout pass:ci || \
+            openssl pkcs12 -export -inkey "$RUNNER_TEMP/dist.key" -in "$RUNNER_TEMP/dist.pem" -out "$RUNNER_TEMP/dist.p12" -passout pass:ci
+          security create-keychain -p ci "$RUNNER_TEMP/ci.keychain-db"
+          security set-keychain-settings -lut 21600 "$RUNNER_TEMP/ci.keychain-db"
+          security unlock-keychain -p ci "$RUNNER_TEMP/ci.keychain-db"
+          security import "$RUNNER_TEMP/dist.p12" -P ci -A -t cert -f pkcs12 -k "$RUNNER_TEMP/ci.keychain-db"
+          security set-key-partition-list -S apple-tool:,apple: -k ci "$RUNNER_TEMP/ci.keychain-db" > /dev/null
+          security list-keychains -d user -s "$RUNNER_TEMP/ci.keychain-db" login.keychain-db
+          python3 - <<'PY'
+          import json, os
+          e = os.environ
+          json.dump({"key_id": e["ASC_KEY_ID"], "issuer_id": e["ASC_ISSUER_ID"], "key": e["ASC_KEY_P8"], "in_house": False},
+                    open(os.path.join(e["RUNNER_TEMP"], "asc.json"), "w"))
+          PY
+          fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID" \
+            --provisioning_name "$PROFILE_NAME" --force --output_path "$RUNNER_TEMP/pp" --filename appstore.mobileprovision
+          rm -f "$RUNNER_TEMP/asc.json"
+          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/appstore.mobileprovision")")
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp "$RUNNER_TEMP/pp/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          cat > eo.plist <<EOF2
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>signingCertificate</key><string>Apple Distribution</string>
+          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string></dict>
+          <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF2
+          xcodebuild -exportArchive -archivePath app/build/ios/archive/Runner.xcarchive -exportOptionsPlist eo.plist -exportPath "$RUNNER_TEMP/ipa"
+          ls -la "$RUNNER_TEMP/ipa"
+          xcrun altool --upload-app -f "$RUNNER_TEMP"/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: TestFlight testers
+        if: steps.asc.outputs.ready == '1'
+        run: TESTERS=1 python3 tool/library_asc.py
