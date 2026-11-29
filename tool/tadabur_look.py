@@ -9,7 +9,7 @@ tot = sum(v or 0 for v in sizes.values())
 print('files', len(sizes), 'total GB', round(tot / 1e9, 1))
 for n in ('sheikh_dict.json', 'surah_dict.json'):
     p = hf_hub_download('FaisaI/tadabur', n, repo_type='dataset')
-    d = json.load(open(p))
+    d = json.load(open(p, encoding='utf-8-sig'))
     print(n, type(d).__name__, len(d), str(list(d.items())[:3] if isinstance(d, dict) else d[:3])[:400])
 for k in [int(x) for x in sys.argv[1:]]:
     n = f'data/train-{k:05d}.parquet'
