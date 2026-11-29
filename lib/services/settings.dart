@@ -60,6 +60,10 @@ class AppSettings extends ChangeNotifier {
   /// The prompter: after ten silent seconds a reciter reads the ayah he stopped at
   bool get tasPrompter => _p.getBool('tasPrompter') ?? false;
   set tasPrompter(bool v) => _set('tasPrompter', v);
+  int get tasPromptSecs => _p.getInt('tasPromptSecs') ?? 10;
+  set tasPromptSecs(int v) => _set('tasPromptSecs', v);
+  bool get tasChime => _p.getBool('tasChime') ?? true;
+  set tasChime(bool v) => _set('tasChime', v);
   String get tasPromptReciter => _p.getString('tasPromptReciter') ?? 'Muhammad_Ayyoub_128kbps';
   set tasPromptReciter(String v) => _set('tasPromptReciter', v);
 

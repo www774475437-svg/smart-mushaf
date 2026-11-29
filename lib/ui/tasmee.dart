@@ -15,6 +15,7 @@ import '../services/mutashabih.dart';
 import '../services/recite_matcher.dart';
 import '../services/store.dart';
 import 'common.dart';
+import 'hifz_extras.dart';
 import 'mushaf_lines.dart';
 
 typedef _W = MWord;
@@ -109,7 +110,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       if (!on || widget.follow || !mounted || idx >= words.length || _prompting) return;
       if (AppSettings.I.tasPrompter) {
         // only once he has begun: before that the silence is his own
-        if ((idx > _first || _startKey != null) && idx != _autoAt && DateTime.now().difference(_lastProg).inSeconds >= 10) _prompt(auto: true);
+        if ((idx > _first || _startKey != null) && idx != _autoAt && DateTime.now().difference(_lastProg).inSeconds >= AppSettings.I.tasPromptSecs) _prompt(auto: true);
         return;
       }
       final n = AppSettings.I.tasAutoHint;
@@ -242,14 +243,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       _saveMistakes();
       if (mounted) setState(() => listening = false);
-      AudioCtl.I.chime('stop');
+      if (AppSettings.I.tasChime) AudioCtl.I.chime('stop');
       _summary();
       return;
     }
     if (_offline) {
       on = true;
       setState(() => err = null);
-      await AudioCtl.I.chime('start'); // before the microphone opens, so it is not heard as recitation
+      if (AppSettings.I.tasChime) await AudioCtl.I.chime('start'); // before the microphone opens, so it is not heard as recitation
       if (!mounted || !on) return;
       _listen();
       return;
@@ -959,6 +960,75 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text('خيارات التسميع', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  head('دقة الحساب'),
+                  chips(const ['متسامح', 'متوسط', 'دقيق'], a.tasStrict, (i) => a.tasStrict = i),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 2, 18, 0),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(const ['لا يحسب خطأً إلا الواضح جدًا · قلّما يخطّئك وأنت مصيب', 'الموازنة بين التقاط الخطأ وعدم تخطئة الصواب', 'يلتقط أكثر الأخطاء · قد يخطّئك أحيانًا وأنت مصيب'][a.tasStrict],
+                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    ),
+                  ),
+                  head('التذكير التلقائي عند التوقف (إذا كان الملقّن مطفأ)'),
+                  chips([for (final h in hints) h == 0 ? 'بدون' : '${ar(h)} ثوانٍ'], hints.indexOf(a.tasAutoHint).clamp(0, hints.length - 1), (i) => a.tasAutoHint = hints[i]),
+                  head('الملقّن'),
+                  SwitchListTile(
+                      dense: true,
+                      title: const Text('يقرأ لي القارئ الآية إذا توقفت'),
+                      value: a.tasPrompter,
+                      onChanged: (v) {
+                        set(() => a.tasPrompter = v);
+                        setState(() {});
+                      }),
+                  chips([for (final h in const [5, 7, 10, 15]) 'بعد ${ar(h)} ثوانٍ'], const [5, 7, 10, 15].indexOf(a.tasPromptSecs).clamp(0, 3), (i) {
+                    a.tasPromptSecs = const [5, 7, 10, 15][i];
+                    setState(() {});
+                  }),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.record_voice_over_rounded, color: kGoldDeep),
+                    title: Text('صوت الملقّن: ${Reciters.I.byId(a.tasPromptReciter)?.name ?? ''}'),
+                    trailing: const Icon(Icons.chevron_left_rounded),
+                    onTap: () {
+                      Navigator.pop(c);
+                      _pickPrompter();
+                    },
+                  ),
+                  head('أثناء القراءة'),
+                  SwitchListTile(dense: true, title: const Text('صوت عند بدء التسميع وإيقافه'), value: a.tasChime, onChanged: (v) => set(() => a.tasChime = v)),
+                  SwitchListTile(
+                      dense: true,
+                      title: const Text('تدقيق التشكيل (تجريبي)'),
+                      subtitle: const Text('الكلمة التي نُطقت بحركة مخالفة تظهر بالأزرق • مع النموذج القوي', style: TextStyle(fontSize: 11.5)),
+                      value: a.tasTashkeel,
+                      onChanged: (v) => set(() => a.tasTashkeel = v)),
+                  SwitchListTile(
+                      dense: true,
+                      title: const Text('تلميح المتشابهات'),
+                      subtitle: const Text('تنبيه خفيف تحت الصفحة إذا كانت الآية التي أنت فيها لها متشابه', style: TextStyle(fontSize: 11.5)),
+                      value: a.tasMutHint,
+                      onChanged: (v) {
+                        set(() => a.tasMutHint = v);
+                        setState(() {});
+                      }),
+                  SwitchListTile(dense: true, title: const Text('الاهتزاز عند الخطأ'), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),
+                  SwitchListTile(dense: true, title: const Text('الانتقال للصفحة التالية تلقائيًا'), value: a.tasAutoNext, onChanged: (v) => set(() => a.tasAutoNext = v)),
+                  SwitchListTile(dense: true, title: const Text('إظهار ما يسمعه التطبيق'), value: a.tasShowHeard, onChanged: (v) {
+                    set(() => a.tasShowHeard = v);
+                    setState(() {});
+                  }),
+                  SwitchListTile(dense: true, title: const Text('إبقاء الشاشة مضاءة'), value: a.keepAwake, onChanged: (v) => set(() => a.keepAwake = v)),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.format_list_numbered_rtl_rounded, color: kEmerald),
+                    title: const Text('سمِّع سورة أو مقطعًا محددًا'),
+                    trailing: const Icon(Icons.chevron_left_rounded),
+                    onTap: () {
+                      Navigator.pop(c);
+                      showTasmeeRangeSheet(context);
+                    },
+                  ),
                   head('طريقة التعرّف على الصوت'),
                   if (!OfflineAsr.supported)
                     const Padding(padding: EdgeInsets.symmetric(horizontal: 18), child: Text('بالإنترنت (التسميع بلا إنترنت في التطبيق، لا في الموقع)', style: TextStyle(fontSize: 13)))
@@ -1000,41 +1070,6 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       ),
                     ),
                   ],
-                  head('دقة الحساب'),
-                  chips(const ['متسامح', 'متوسط', 'دقيق'], a.tasStrict, (i) => a.tasStrict = i),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 2, 18, 0),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(const ['لا يحسب خطأً إلا الواضح جدًا · قلّما يخطّئك وأنت مصيب', 'الموازنة بين التقاط الخطأ وعدم تخطئة الصواب', 'يلتقط أكثر الأخطاء · قد يخطّئك أحيانًا وأنت مصيب'][a.tasStrict],
-                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    ),
-                  ),
-                  head('التذكير التلقائي عند التوقف'),
-                  chips([for (final h in hints) h == 0 ? 'بدون' : '${ar(h)} ثوانٍ'], hints.indexOf(a.tasAutoHint).clamp(0, hints.length - 1), (i) => a.tasAutoHint = hints[i]),
-                  const SizedBox(height: 6),
-                  SwitchListTile(
-                      dense: true,
-                      title: const Text('تدقيق التشكيل (تجريبي)'),
-                      subtitle: const Text('الكلمة التي نُطقت بحركة مخالفة تظهر بالأزرق • مع النموذج القوي', style: TextStyle(fontSize: 11.5)),
-                      value: a.tasTashkeel,
-                      onChanged: (v) => set(() => a.tasTashkeel = v)),
-                  SwitchListTile(
-                      dense: true,
-                      title: const Text('تلميح المتشابهات'),
-                      subtitle: const Text('تنبيه خفيف تحت الصفحة إذا كانت الآية التي أنت فيها لها متشابه', style: TextStyle(fontSize: 11.5)),
-                      value: a.tasMutHint,
-                      onChanged: (v) {
-                        set(() => a.tasMutHint = v);
-                        setState(() {});
-                      }),
-                  SwitchListTile(dense: true, title: const Text('الاهتزاز عند الخطأ'), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),
-                  SwitchListTile(dense: true, title: const Text('الانتقال للصفحة التالية تلقائيًا'), value: a.tasAutoNext, onChanged: (v) => set(() => a.tasAutoNext = v)),
-                  SwitchListTile(dense: true, title: const Text('إظهار ما يسمعه التطبيق'), value: a.tasShowHeard, onChanged: (v) {
-                    set(() => a.tasShowHeard = v);
-                    setState(() {});
-                  }),
-                  SwitchListTile(dense: true, title: const Text('إبقاء الشاشة مضاءة'), value: a.keepAwake, onChanged: (v) => set(() => a.keepAwake = v)),
                   for (final k in _have.where((k) => k != 'ctc').toList())
                     ListTile(
                       dense: true,
@@ -1246,7 +1281,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       _prompting
                           ? 'يقرأ لك الآن…'
                           : AppSettings.I.tasPrompter
-                          ? 'بعد ١٠ ثوانٍ من الصمت، أو قل «تبيان» • ${Reciters.I.byId(AppSettings.I.tasPromptReciter)?.name ?? ''} ▾'
+                          ? 'بعد ${ar(AppSettings.I.tasPromptSecs)} ثوانٍ من الصمت، أو قل «تبيان» • ${Reciters.I.byId(AppSettings.I.tasPromptReciter)?.name ?? ''} ▾'
                           : 'يقرأ لك القارئ الآية إذا توقفت',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
