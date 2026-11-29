@@ -45,7 +45,8 @@ jobs:
             adb shell input tap 64 597; sleep 2; adb exec-out screencap -p > w2.png || true
             adb shell input tap 64 597; sleep 2; adb exec-out screencap -p > w3.png || true
             adb shell input tap 64 597; sleep 9; adb exec-out screencap -p > mushaf.png || true
-            adb shell input tap 190 560; sleep 7; adb exec-out screencap -p > tasmee.png || true
+            adb shell input tap 160 300; sleep 2; adb exec-out screencap -p > mushaf2.png || true
+            adb shell input tap 191 545; sleep 7; adb exec-out screencap -p > tasmee.png || true
             adb shell input keyevent 4; sleep 2; adb shell input tap 290 70; sleep 4; adb exec-out screencap -p > home.png || true
             adb logcat -d > log.txt
             grep -c "ANR in" log.txt || true

@@ -347,10 +347,10 @@ class NavPill extends StatelessWidget {
     if (onMic == null) return bar;
     // the button rises above the bar: the box is made taller so that all of it can be pressed
     return LayoutBuilder(builder: (context, box) {
-      const d = 64.0, rise = 20.0;
+      const d = 60.0, rise = 20.0;
       // the pill takes the width left of the search circle (62) and the gap (10), inside 12 of padding
-      final pillW = box.maxWidth - 24 - 72;
-      final cx = 12 + 72 + pillW / 2;
+      final pillW = box.maxWidth - 24 - 62;
+      final cx = 12 + 62 + pillW / 2;
       return SizedBox(
         height: 74 + rise,
         child: Stack(children: [
@@ -383,7 +383,7 @@ class NavPill extends StatelessWidget {
           Expanded(
             child: Container(
               height: 66,
-              padding: const EdgeInsets.all(5),
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
               decoration: BoxDecoration(
                   color: bg, borderRadius: BorderRadius.circular(34), border: Border.all(color: line), boxShadow: shadow),
               child: Row(
@@ -395,7 +395,7 @@ class NavPill extends StatelessWidget {
                         onTap: onMic,
                         behavior: HitTestBehavior.opaque,
                         child: SizedBox(
-                          width: 70,
+                          width: 62,
                           child: Align(
                             alignment: Alignment.bottomCenter,
                             child: Padding(
@@ -420,12 +420,15 @@ class NavPill extends StatelessWidget {
                             children: [
                               Icon(selected == it.$1 ? it.$3 : it.$2, size: 24, color: selected == it.$1 ? cs.primary : idle),
                               const SizedBox(height: 2),
-                              Text(it.$4,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: selected == it.$1 ? FontWeight.w800 : FontWeight.w600,
-                                      color: selected == it.$1 ? cs.primary : idle)),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(it.$4,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: selected == it.$1 ? FontWeight.w800 : FontWeight.w600,
+                                        color: selected == it.$1 ? cs.primary : idle)),
+                              ),
                             ],
                           ),
                         ),
@@ -445,7 +448,7 @@ class NavPill extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onSearch,
-              child: SizedBox(width: 62, height: 62, child: Icon(Icons.search_rounded, size: 28, color: idle)),
+              child: SizedBox(width: 52, height: 52, child: Icon(Icons.search_rounded, size: 25, color: idle)),
             ),
           ),
         ],
