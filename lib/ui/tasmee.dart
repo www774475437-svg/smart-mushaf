@@ -711,7 +711,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         Widget tile(String n, String label, Color color, IconData icon) => Expanded(
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 3),
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 7),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.09),
                   borderRadius: BorderRadius.circular(10),
@@ -726,7 +726,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               ),
             );
         Widget head(String t) => Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
               child: Row(children: [
                 Container(width: 4, height: 18, decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(2))),
                 const SizedBox(width: 8),
@@ -744,9 +744,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.88),
-            child: ListView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 10),
               children: [
                 Center(child: Text('ملخص التسميع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
                 Center(
@@ -755,20 +757,20 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     style: const TextStyle(fontSize: 12.5, color: kGoldDeep),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(children: [
                     SizedBox(
-                      width: 92,
-                      height: 92,
+                      width: 72,
+                      height: 72,
                       child: Stack(alignment: Alignment.center, children: [
                         SizedBox(
-                          width: 92,
-                          height: 92,
-                          child: CircularProgressIndicator(value: pct / 100, strokeWidth: 8, color: vColor, backgroundColor: vColor.withValues(alpha: 0.15)),
+                          width: 72,
+                          height: 72,
+                          child: CircularProgressIndicator(value: pct / 100, strokeWidth: 7, color: vColor, backgroundColor: vColor.withValues(alpha: 0.15)),
                         ),
-                        Text('${ar(pct)}٪', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: vColor)),
+                        Text('${ar(pct)}٪', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: vColor)),
                       ]),
                     ),
                     const SizedBox(width: 18),
@@ -781,7 +783,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     ),
                   ]),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(children: [
@@ -792,6 +794,38 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     tile(ar(slips.length), 'متشابه', Colors.teal.shade700, Icons.compare_arrows_rounded),
                   ]),
                 ),
+                if (by.isNotEmpty) ...[
+                  head('مواضع الخطأ'),
+                  // one tight line for each ayah: its number, then the words
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: ink.withValues(alpha: 0.12))),
+                    child: Column(children: [
+                      for (final (n, g) in (by.keys.toList()..sort()).indexed)
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
+                          decoration: BoxDecoration(border: n == 0 ? null : Border(top: BorderSide(color: ink.withValues(alpha: 0.08)))),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Container(
+                              margin: const EdgeInsets.only(top: 7, left: 8),
+                              constraints: const BoxConstraints(minWidth: 30),
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(color: kGold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(5)),
+                              child: Text(ar(q.ayahs[g].a), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: kGoldDeep, fontWeight: FontWeight.w800)),
+                            ),
+                            Expanded(
+                              child: by[g]!.length >= 4 && by[g]!.length >= q.cleanWords(g).length
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(top: 6, bottom: 5),
+                                      child: Text('الآية كلها (${ar(by[g]!.length)} كلمات)', style: TextStyle(fontSize: 13, color: Colors.red.shade700, fontWeight: FontWeight.w700)),
+                                    )
+                                  : Text(by[g]!.join('  '), style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 17, height: 1.7, color: Colors.red.shade700)),
+                            ),
+                          ]),
+                        ),
+                    ]),
+                  ),
+                ],
                 if (slips.isNotEmpty) ...[
                   head('انتقال إلى متشابه'),
                   for (final e in slips.entries)
@@ -812,39 +846,20 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       ]),
                     ),
                 ],
-                if (by.isNotEmpty) ...[
-                  head('مواضع الخطأ'),
-                  for (final g in by.keys.toList()..sort())
-                    Container(
-                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: ink.withValues(alpha: 0.12)),
-                      ),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          Expanded(child: Text(q.ayahs[g].ref, style: const TextStyle(fontSize: 12, color: kGoldDeep, fontWeight: FontWeight.w700))),
-                          Text('${ar(by[g]!.length)} كلمة', style: TextStyle(fontSize: 11.5, color: ink.withValues(alpha: 0.6))),
-                        ]),
-                        const SizedBox(height: 4),
-                        Wrap(spacing: 6, runSpacing: 6, children: [
-                          for (final w in by[g]!)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                              decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
-                              child: Text(w, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 19, color: Colors.red.shade700)),
-                            ),
-                        ]),
-                      ]),
-                    ),
-                ] else if (slips.isEmpty)
+                if (by.isEmpty && slips.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                     child: Text('لم يُسجَّل خطأ في هذا التسميع. بارك الله في حفظك.', textAlign: TextAlign.center, style: TextStyle(color: kEmerald, fontWeight: FontWeight.w700)),
                   ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: Text('الحكم آلي وقد يخطئ، فراجع ما لوّنه التطبيق قبل أن تعتمد عليه.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                ),
+              ],
+            ),
+              ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                   child: Row(children: [
                     Expanded(
                       child: OutlinedButton.icon(
@@ -872,12 +887,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     ),
                   ]),
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
-                  child: Text('الحكم آلي وقد يخطئ، فراجع ما لوّنه التطبيق قبل أن تعتمد عليه.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.grey)),
-                ),
-              ],
-            ),
+            ]),
           ),
         );
       },
