@@ -28,11 +28,12 @@ class OfflineAsr {
   /// The two models: «base» hears best, «tiny» is about twice as fast (for older phones).
   /// file name -> [release, smallest size that counts as a complete download]
   static const Map<String, Map<String, List<Object>>> models = {
-    // «ctc» is Abdou/quran-asr-tiny (MIT): small and many times faster than real time. It comes
+    // «ctc» is Abdou/quran-asr-tiny (MIT), taught a little further on phone recordings of ordinary
+    // people (RetaSy/quranic_audio_dataset): small and many times faster than real time. It comes
     // inside the app, so reciting works with no download and no internet from the first minute.
     'ctc': {
-      'model.int8.onnx': ['asr-quran-ctc', 18000000],
-      'tokens.txt': ['asr-quran-ctc', 100],
+      'model.int8.onnx': ['asr-quran-ctc2', 18000000],
+      'tokens.txt': ['asr-quran-ctc2', 100],
       'silero_vad.onnx': ['asr-quran-base', 500000],
     },
     // «fc» is mohammed/fastconformer-quran-ar (CC-BY-4.0, from NVIDIA's Arabic FastConformer):
@@ -72,12 +73,16 @@ class OfflineAsr {
   Future<void> _unpack() async {
     try {
       final d = await _dir('ctc');
+      // the model was taught further on ordinary people's voices: an older copy is replaced
+      final mark = File('$d/lesson2');
+      final fresh = await mark.exists();
       for (final e in models['ctc']!.entries) {
         final f = File('$d/${e.key}');
-        if (await f.exists() && await f.length() >= (e.value[1] as int)) continue;
+        if ((fresh || e.key == 'silero_vad.onnx') && await f.exists() && await f.length() >= (e.value[1] as int)) continue;
         final b = await rootBundle.load('assets/asr/${e.key}');
         await f.writeAsBytes(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes), flush: true);
       }
+      if (!fresh) await mark.writeAsString('2');
     } catch (_) {}
   }
 
