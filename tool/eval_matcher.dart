@@ -9,6 +9,11 @@ void main(List<String> args) {
   final data = jsonDecode(File(args[0]).readAsStringSync()) as Map<String, dynamic>;
   final strict = args.length > 1 ? int.parse(args[1]) : 1;
   if (args.length > 2 && args[2] == 'start') return startTest(data);
+  if (args.length > 3) {
+    junkJump = int.parse(args[2]);
+    junkLife = double.parse(args[3]);
+    print('junkJump $junkJump junkLife $junkLife');
+  }
   var tw = 0, tRed = 0, tBlue = 0, tLeft = 0, tFlick = 0;
   final lags = <double>[];
   print('model ${data['model']}  strict $strict');
@@ -48,7 +53,7 @@ void main(List<String> args) {
       final raw = heard.split(' ').where((w) => normAr(w).isNotEmpty).toList();
       lastRaw = raw;
       // the same bookkeeping as the app (lib/ui/tasmee.dart, _consume)
-      if ((e[0] as num) - junkAt > 12) junk = peak = 0;
+      if ((e[0] as num) - junkAt > junkLife) junk = peak = 0;
       final out = matchRecitation(
           words: words,
           heard: raw.map(normAr).toList(),
@@ -114,6 +119,8 @@ void main(List<String> args) {
 /// Beginning in the middle of a page: every settled stretch the listener heard is given alone to
 /// findStart, as if he had just begun there. A found ayah is right when the reciter was at its
 /// beginning during that stretch (by the times of the recording).
+double junkLife = 12;
+
 void startTest(Map<String, dynamic> data) {
   var all = 0, right = 0, wrong = 0, none = 0, top = 0, topWrong = 0;
   for (final need in [0.72, 0.8]) {
