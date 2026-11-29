@@ -13,6 +13,7 @@ import 'services/audio.dart';
 import 'services/settings.dart';
 import 'services/store.dart';
 import 'ui/common.dart';
+import 'ui/welcome.dart';
 import 'ui/home.dart';
 import 'ui/index_screen.dart';
 import 'ui/hifz_plan.dart';
@@ -94,6 +95,7 @@ class _BootState extends State<Boot> {
       future: _f,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.done && !snap.hasError) {
+          if (!AppSettings.I.seenWelcome) return WelcomeScreen(onDone: () => setState(() {}));
           return const RootNav();
         }
         return Scaffold(
@@ -234,6 +236,7 @@ class _RootNavState extends State<RootNav> {
           selected: _i,
           onTap: (i) => setState(() => _i = i),
           onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+          onMic: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true))),
         ),
       ),
     );

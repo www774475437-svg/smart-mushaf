@@ -323,7 +323,10 @@ class NavPill extends StatelessWidget {
   final int selected; // -1 when none of the sections is showing
   final ValueChanged<int> onTap;
   final VoidCallback onSearch;
-  const NavPill({super.key, required this.selected, required this.onTap, required this.onSearch});
+
+  /// The round reciting button that stands out of the middle of the bar.
+  final VoidCallback? onMic;
+  const NavPill({super.key, required this.selected, required this.onTap, required this.onSearch, this.onMic});
 
   static const _items = <(int, IconData, IconData, String)>[
     (0, Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
@@ -340,6 +343,39 @@ class NavPill extends StatelessWidget {
     final line = dark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.07);
     final idle = dark ? Colors.white70 : const Color(0xFF2B2B28);
     final shadow = [BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 18, offset: const Offset(0, 6))];
+    final bar = _bar(context, cs, bg, line, idle, shadow);
+    if (onMic == null) return bar;
+    // the button rises above the bar: the box is made taller so that all of it can be pressed
+    return LayoutBuilder(builder: (context, box) {
+      const d = 64.0, rise = 20.0;
+      // the pill takes the width left of the search circle (62) and the gap (10), inside 12 of padding
+      final pillW = box.maxWidth - 24 - 72;
+      final cx = 12 + 72 + pillW / 2;
+      return SizedBox(
+        height: 74 + rise,
+        child: Stack(children: [
+          Positioned(left: 0, right: 0, bottom: 0, child: bar),
+          Positioned(
+            left: cx - d / 2,
+            top: 0,
+            child: Material(
+              color: kEmerald,
+              shape: const CircleBorder(side: BorderSide(color: kGold, width: 2.5)),
+              elevation: 6,
+              shadowColor: Colors.black54,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onMic,
+                child: const SizedBox(width: d, height: d, child: Icon(Icons.mic_rounded, color: Colors.white, size: 34)),
+              ),
+            ),
+          ),
+        ]),
+      );
+    });
+  }
+
+  Widget _bar(BuildContext context, ColorScheme cs, Color bg, Color line, Color idle, List<BoxShadow> shadow) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Row(
@@ -352,7 +388,23 @@ class NavPill extends StatelessWidget {
                   color: bg, borderRadius: BorderRadius.circular(34), border: Border.all(color: line), boxShadow: shadow),
               child: Row(
                 children: [
-                  for (final it in _items)
+                  for (final it in _items) ...[
+                    if (it.$1 == 2 && onMic != null)
+                      // the place under the round button, with its name
+                      GestureDetector(
+                        onTap: onMic,
+                        behavior: HitTestBehavior.opaque,
+                        child: SizedBox(
+                          width: 70,
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 3),
+                              child: Text('تسميع', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.primary)),
+                            ),
+                          ),
+                        ),
+                      ),
                     Expanded(
                       child: InkWell(
                         borderRadius: BorderRadius.circular(28),
@@ -379,6 +431,7 @@ class NavPill extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
             ),

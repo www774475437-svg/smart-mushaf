@@ -346,7 +346,7 @@ class _MushafScreenState extends State<MushafScreen> {
                         const SizedBox(width: 6),
                         IconButton(
                           tooltip: 'الرئيسية',
-                          icon: const Icon(Icons.home_outlined),
+                          icon: const Icon(Icons.menu_rounded),
                           color: ic,
                           onPressed: () => _toSection(0),
                         ),
@@ -356,15 +356,6 @@ class _MushafScreenState extends State<MushafScreen> {
                           color: ic,
                           onPressed: () =>
                               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
-                        ),
-                        IconButton(
-                          tooltip: 'سمِّع هذه الصفحة',
-                          icon: const Icon(Icons.mic_none_rounded),
-                          color: ic,
-                          onPressed: () {
-                            AudioCtl.I.stop();
-                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page)));
-                          },
                         ),
                         const Spacer(),
                         IconButton(
@@ -477,6 +468,10 @@ class _MushafScreenState extends State<MushafScreen> {
                   selected: -1,
                   onTap: _toSection,
                   onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+                  onMic: () {
+                    AudioCtl.I.stop();
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
+                  },
                 ),
               ),
             ),
@@ -867,8 +862,8 @@ class AudioBar extends StatelessWidget {
           }
         }
         return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          margin: const EdgeInsetsDirectional.only(start: 12, end: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(30),

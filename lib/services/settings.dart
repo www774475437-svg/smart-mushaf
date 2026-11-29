@@ -52,6 +52,11 @@ class AppSettings extends ChangeNotifier {
   bool get tasMutHint => _p.getBool('tasMutHint') ?? false;
   set tasMutHint(bool v) => _set('tasMutHint', v);
 
+  bool get seenWelcome => _p.getBool('seenWelcome') ?? false;
+  set seenWelcome(bool v) => _set('seenWelcome', v);
+  bool get tasTourSeen => _p.getBool('tasTourSeen') ?? false;
+  set tasTourSeen(bool v) => _set('tasTourSeen', v);
+
   /// The prompter: after ten silent seconds a reciter reads the ayah he stopped at
   bool get tasPrompter => _p.getBool('tasPrompter') ?? false;
   set tasPrompter(bool v) => _set('tasPrompter', v);

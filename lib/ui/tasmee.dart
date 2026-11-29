@@ -30,7 +30,9 @@ class TasmeeScreen extends StatefulWidget {
   /// Reciting a whole surah or juz: from this ayah to that one, page after page.
   final int? fromG, toG;
   final String? rangeName;
-  const TasmeeScreen({super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName});
+  /// Begins listening as soon as the page opens (he pressed the reciting button to come here).
+  final bool autoStart;
+  const TasmeeScreen({super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false});
   @override
   State<TasmeeScreen> createState() => _TasmeeScreenState();
 }
@@ -65,6 +67,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   int _first = 0; // the first word asked for on this page
   int _skipped = 0; // ayahs he jumped over on this page, shown under it
   int _sSkip = 0;
+  int _tour = AppSettings.I.tasTourSeen ? -1 : 0; // which first-time tip is showing
   bool _prompting = false; // the reciter is reading the ayah he stopped at
   DateTime _began = DateTime.now();
 
@@ -98,6 +101,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     for (final k in const ['ctc', 'fc', 'base', 'tiny']) {
       OfflineAsr.I.installed(k).then((v) {
         if (mounted && v) setState(() => _have.add(k));
+        // the model that comes with the app is ready: begin, unless the first-time tips are showing
+        if (mounted && v && k == 'ctc' && widget.autoStart && !on && _tour < 0 && _offline) _toggle();
       });
     }
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -237,12 +242,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       _saveMistakes();
       if (mounted) setState(() => listening = false);
+      AudioCtl.I.chime('stop');
       _summary();
       return;
     }
     if (_offline) {
       on = true;
       setState(() => err = null);
+      await AudioCtl.I.chime('start'); // before the microphone opens, so it is not heard as recitation
+      if (!mounted || !on) return;
       _listen();
       return;
     }
@@ -1164,6 +1172,49 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(heard.length > 70 ? '…${heard.substring(heard.length - 70)}' : heard, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
             ),
+          if (_tour >= 0 && !widget.follow)
+            Builder(builder: (_) {
+              const tips = [
+                [Icons.mic_rounded, 'ابدأ التسميع', 'اضغط الزر الأخضر العريض واقرأ من حفظك. الآيات مخفية، وكل كلمة تقرؤها تظهر. ابدأ من أول الصفحة أو من أي آية فيها.'],
+                [Icons.lightbulb_outline_rounded, 'ذكّرني', 'إذا نسيت كلمة اضغط «ذكّرني» فتظهر لك وحدها، وتُحسب تذكيرًا باللون الأصفر.'],
+                [Icons.record_voice_over_rounded, 'الملقّن', 'شغّل الزر الذهبي: إذا سكتَّ عشر ثوانٍ قرأ لك القارئ الآية ثم ينتظرك. أو قل «تبيان».'],
+                [Icons.tune_rounded, 'الخيارات والملخص', 'من أعلى الصفحة تختار مستوى الدقة والنموذج. وعند الإيقاف يظهر ملخص بأخطائك ومواضعها.'],
+              ];
+              final t = tips[_tour.clamp(0, tips.length - 1)];
+              void close() => setState(() {
+                    _tour = -1;
+                    AppSettings.I.tasTourSeen = true;
+                  });
+              return Container(
+                margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                decoration: BoxDecoration(color: kEmeraldDark, borderRadius: BorderRadius.circular(14), border: Border.all(color: kGold, width: 1.2)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(t[0] as IconData, color: kGold, size: 22),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(t[1] as String, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15.5))),
+                    InkWell(onTap: close, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.close_rounded, color: Colors.white70, size: 20))),
+                  ]),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(t[2] as String, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.65)),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Text('${ar(_tour + 1)} / ${ar(tips.length)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700, fontSize: 13)),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: () => _tour >= tips.length - 1 ? close() : setState(() => _tour++),
+                      style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kEmeraldDark, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 18)),
+                      child: Text(_tour >= tips.length - 1 ? 'تم' : 'التالي'),
+                    ),
+                    const SizedBox(width: 6),
+                  ]),
+                ]),
+              );
+            }),
           if (!widget.follow)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),

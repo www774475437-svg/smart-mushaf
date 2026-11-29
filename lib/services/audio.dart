@@ -353,6 +353,22 @@ class AudioCtl extends ChangeNotifier {
     }
   }
 
+  /// A short sound of the app's own (tasmee beginning or ending). Returns when it has sounded.
+  Future<void> chime(String name) async {
+    if (active) return; // a recitation is playing: leave it alone
+    try {
+      _queue = [];
+      _continue = false;
+      _timing = null;
+      await player.setLoopMode(LoopMode.off);
+      await player.setSpeed(1.0);
+      await player.setAudioSource(
+          AudioSource.asset('assets/sounds/$name.wav', tag: MediaItem(id: 'chime:${_tagN++}', title: 'تسميع', album: 'المصحف الذكي')));
+      await player.play().timeout(const Duration(seconds: 2));
+      await player.stop();
+    } catch (_) {}
+  }
+
   /// One ayah by the given reciter and nothing after it (the prompter in tasmee). Returns when
   /// it has been read to its end; false when it could not be played.
   Future<bool> promptAyah(Reciter r, int g) async {

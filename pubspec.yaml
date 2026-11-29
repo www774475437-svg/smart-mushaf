@@ -38,6 +38,7 @@ flutter:
     - assets/qcf/
     - assets/gharib/
     - assets/asr/
+    - assets/sounds/
   fonts:
     - family: AmiriQuran
       fonts:
