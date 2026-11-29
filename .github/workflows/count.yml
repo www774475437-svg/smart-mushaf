@@ -25,4 +25,3 @@ jobs:
           cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
           cd ev && dart tool/eval_matcher.dart ../heard/ctc.json 1
           dart tool/eval_matcher.dart ../heard/ctc.json 1 start
-          for j in 14 30 999; do for l in 12 30 99999; do dart tool/eval_matcher.dart ../heard/ctc.json 1 $j $l | grep -E 'junkJump|TOTAL'; done; done

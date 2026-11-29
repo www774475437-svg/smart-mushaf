@@ -159,7 +159,7 @@ class MatchOut {
 // before it. The numbers were chosen on whole pages read by 16 reciters (tool/eval_matcher).
 const int _back = 14, _far = 80, _jumpWords = 3, _jumpMin = 8, _cap = 12;
 /// The most words that stray letters may explain (a variable so the measuring tool can try others).
-int junkJump = 14;
+int junkJump = 30;
 const double _goodShare = 0.6, _accept = 0.5, _acceptJump = 0.7, _tried = 0.5;
 
 // The three levels (forgiving, medium, exact): a word is a mistake when less than this share of
