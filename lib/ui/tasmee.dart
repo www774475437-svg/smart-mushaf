@@ -534,6 +534,37 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     }
   }
 
+  /// A small bordered square with only an icon (the page arrows).
+  Widget _sq(IconData icon, String tip, Color c, VoidCallback onTap) => Tooltip(
+        message: tip,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: onTap,
+          child: Container(
+            width: 36,
+            height: 52,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: c.withValues(alpha: 0.28))),
+            child: Icon(icon, color: c, size: 22),
+          ),
+        ),
+      );
+
+  /// A side action: icon above its name, in a soft tile.
+  Widget _tile(IconData icon, String label, Color c, VoidCallback onTap) => InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          width: 58,
+          height: 52,
+          decoration: BoxDecoration(color: c.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(10)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, color: c, size: 20),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
+
   void _pickPrompter() {
     showModalBottomSheet<void>(
       context: context,
@@ -1173,41 +1204,46 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    IconButton(tooltip: 'الصفحة السابقة', onPressed: () => _go(-1), icon: Icon(Icons.chevron_right_rounded, color: green)),
-                    TextButton.icon(
-                      onPressed: () => setState(() {
-                        _stt.cancel();
-                        if (_offline) OfflineAsr.I.pause();
-                        on = false;
-                        listening = false;
-                        _newSession();
-                        _build();
-                      }),
-                      icon: Icon(Icons.restart_alt_rounded, color: green, size: 20),
-                      label: Text('إعادة', style: TextStyle(color: green)),
-                    ),
-                    GestureDetector(
-                      onTap: _toggle,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        width: on ? 64 : 58,
-                        height: on ? 64 : 58,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: on ? Colors.red.shade600 : green,
-                          boxShadow: [BoxShadow(color: (on ? Colors.red : green).withValues(alpha: 0.4), blurRadius: listening ? 18 : 8)],
+                    _sq(Icons.chevron_right_rounded, 'الصفحة السابقة', green, () => _go(-1)),
+                    const SizedBox(width: 6),
+                    _tile(Icons.restart_alt_rounded, 'إعادة', green, () => setState(() {
+                          _stt.cancel();
+                          if (_offline) OfflineAsr.I.pause();
+                          on = false;
+                          listening = false;
+                          _newSession();
+                          _build();
+                        })),
+                    const SizedBox(width: 8),
+                    // the one main action: a wide bar, not one more circle
+                    Expanded(
+                      child: Material(
+                        color: on ? Colors.red.shade600 : green,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: _toggle,
+                          child: SizedBox(
+                            height: 52,
+                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Icon(on ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 24),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(on ? (listening ? 'أسمعك… إيقاف' : 'إيقاف') : 'ابدأ التسميع',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                              ),
+                            ]),
+                          ),
                         ),
-                        child: Icon(on ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 30),
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: _hint,
-                      icon: Icon(Icons.lightbulb_outline_rounded, color: green, size: 20),
-                      label: Text('ذكّرني', style: TextStyle(color: green)),
-                    ),
-                    IconButton(tooltip: 'الصفحة التالية', onPressed: () => _go(1), icon: Icon(Icons.chevron_left_rounded, color: green)),
+                    const SizedBox(width: 8),
+                    _tile(Icons.lightbulb_outline_rounded, 'ذكّرني', green, _hint),
+                    const SizedBox(width: 6),
+                    _sq(Icons.chevron_left_rounded, 'الصفحة التالية', green, () => _go(1)),
                   ],
                 ),
               ),

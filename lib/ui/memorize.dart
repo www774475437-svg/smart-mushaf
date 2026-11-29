@@ -208,8 +208,8 @@ class _StartCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [kEmeraldDark, kEmerald]),
-        borderRadius: BorderRadius.circular(22),
+        color: kEmerald,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

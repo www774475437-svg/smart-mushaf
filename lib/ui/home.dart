@@ -63,18 +63,13 @@ class HomeScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(14),
                     onTap: () => MushafScreen.open(context, lp),
                     child: Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(26),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                          colors: [Color(0xFF0B4436), kEmerald, Color(0xFF167A61)],
-                        ),
-                        boxShadow: [BoxShadow(color: kEmerald.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
+                        borderRadius: BorderRadius.circular(14),
+                        color: kEmerald,
                       ),
                       child: Row(
                         children: [
@@ -106,7 +101,7 @@ class HomeScreen extends StatelessWidget {
                           Container(
                             width: 58,
                             height: 58,
-                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: kGold, width: 1.5)),
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: kGold, width: 1.5)),
                             child: const Icon(Icons.auto_stories_rounded, color: kGold, size: 30),
                           ),
                         ],
@@ -119,9 +114,9 @@ class HomeScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                     child: Material(
                       color: kGold.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(14),
                       child: ListTile(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         leading: const Icon(Icons.wb_sunny_rounded, color: kGoldDeep),
                         title: const Text('يوم الجمعة', style: TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: const Text('اقرأ سورة الكهف'),
@@ -148,9 +143,9 @@ class HomeScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                     child: Material(
                       color: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(14),
                       child: ListTile(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         leading: IconSquare(st.planDoneToday ? Icons.check_rounded : Icons.flag_rounded,
                             st.planDoneToday ? const Color(0xFF2E7D32) : const Color(0xFF1565C0)),
                         title: Text(st.planDoneToday ? 'أتممت ورد الحفظ اليوم' : 'ورد الحفظ اليوم',
@@ -219,9 +214,9 @@ class HomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
                       child: Material(
                         color: dark ? const Color(0xFF131D1A) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(12),
                         child: ListTile(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           leading: const Icon(Icons.bookmark_rounded, color: kGold),
                           title: Text(b.g >= 0 ? q.ayahs[b.g].ref : 'صفحة ${ar(b.page)} • سورة ${surahName(q.surahOfPage(b.page))}'),
                           onTap: () => MushafScreen.open(context, b.page, flashG: b.g >= 0 ? b.g : null),
@@ -246,9 +241,9 @@ class _KhatmaMini extends StatelessWidget {
     final done = st.khatmaDone.contains(day);
     return Material(
       color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(14),
       child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         leading: IconSquare(done ? Icons.check_rounded : Icons.event_note_rounded, done ? const Color(0xFF2E7D32) : const Color(0xFF1565C0)),
         title: Text('ورد اليوم ${ar(day)} من ${ar(st.khatmaDays)}', style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text('من صفحة ${ar(st.khatmaFrom(day))} إلى ${ar(st.khatmaTo(day))}${done ? ' • تمّ' : ''}'),
@@ -271,9 +266,9 @@ class _Feature extends StatelessWidget {
       padding: const EdgeInsets.all(5),
       child: Material(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -281,7 +276,7 @@ class _Feature extends StatelessWidget {
               Container(
                 width: 50,
                 height: 50,
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
                 child: Icon(icon, color: color, size: 28),
               ),
               const SizedBox(height: 8),
@@ -305,7 +300,7 @@ class _Stat extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
           children: [
@@ -345,9 +340,9 @@ class _AyahOfDay extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Material(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(14),
           onTap: () => MushafScreen.open(context, ay.page, flashG: g),
           child: Padding(
             padding: const EdgeInsets.all(16),
