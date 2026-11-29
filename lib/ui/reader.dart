@@ -273,6 +273,40 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
               _topBar(col),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
+              // when the bars have left, the reciting button stays within reach
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  ignoring: bars,
+                  child: AnimatedOpacity(
+                    opacity: bars ? 0 : 1,
+                    duration: const Duration(milliseconds: 200),
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Center(
+                          child: Material(
+                            color: kEmerald,
+                            shape: const CircleBorder(side: BorderSide(color: kGold, width: 2)),
+                            elevation: 4,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () {
+                                AudioCtl.I.stop();
+                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
+                              },
+                              child: const SizedBox(width: 50, height: 50, child: Icon(Icons.mic_rounded, color: Colors.white, size: 27)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
           ),
@@ -862,7 +896,7 @@ class AudioBar extends StatelessWidget {
           }
         }
         return Container(
-          margin: const EdgeInsetsDirectional.only(start: 12, end: 150),
+          margin: const EdgeInsetsDirectional.only(start: 12, end: 110),
           padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             color: bg,
