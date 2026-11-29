@@ -1333,10 +1333,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                               Icon(on ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 24),
                               const SizedBox(width: 8),
                               Flexible(
-                                child: Text(on ? (listening ? 'أسمعك… إيقاف' : 'إيقاف') : 'ابدأ التسميع',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(on ? (listening ? 'أسمعك… إيقاف' : 'إيقاف') : 'ابدأ التسميع',
+                                      maxLines: 1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                                ),
                               ),
                             ]),
                           ),
