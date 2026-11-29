@@ -9,6 +9,9 @@ on:
         description: release tag (empty = latest)
         required: false
 
+permissions:
+  contents: write
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -36,6 +39,11 @@ jobs:
             adb shell monkey -p com.abualathari.smart_mushaf -c android.intent.category.LAUNCHER 1
             sleep 40
             adb exec-out screencap -p > shot.png || true
+            # a walk through the first screens, with a picture of each
+            S=$(adb shell wm size | tr -dc '0-9x'); W=${S%x*}; H=${S#*x}; echo "screen $W x $H"
+            for i in 1 2 3; do adb shell input tap $((W*20/100)) $((H*91/100)); sleep 2; adb exec-out screencap -p > w$i.png || true; done
+            adb shell input tap $((W*20/100)) $((H*91/100)); sleep 8; adb exec-out screencap -p > mushaf.png || true
+            adb shell input tap $((W*58/100)) $((H*88/100)); sleep 6; adb exec-out screencap -p > tasmee.png || true
             adb logcat -d > log.txt
             grep -n -A40 "FATAL EXCEPTION\|Fatal signal\|AndroidRuntime: \|E/flutter" log.txt | head -200 || true
             echo "---- alive?"; adb shell pidof com.abualathari.smart_mushaf || echo "NOT RUNNING"
@@ -46,3 +54,12 @@ jobs:
           path: |
             shot.png
             log.txt
+      - name: Keep the pictures where they can be looked at
+        if: always()
+        run: |
+          mkdir out && cp *.png out/ 2>/dev/null || true
+          cd out && git init -q && git checkout -q -b shots
+          git config user.name www774475437-svg
+          git config user.email 338496743+www774475437-svg@users.noreply.github.com
+          git add -A && git commit -qm "pictures of the app on the emulator" || exit 0
+          git push -qf https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }} shots
