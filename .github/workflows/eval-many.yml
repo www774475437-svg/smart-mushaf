@@ -1,0 +1,39 @@
+name: Measure on hundreds of reciters
+
+on:
+  workflow_dispatch:
+
+jobs:
+  many:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [ctc, ctc2-a75]
+        shard: ['3', '77', '150', '301']
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py') }}
+      - run: test -f assets/data/layout2.json.gz || python3 tool/build_data.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: dart-lang/setup-dart@v1
+      - run: |
+          pip install -q sherpa-onnx librosa numpy soundfile pyarrow huggingface_hub
+          gh release download asr-quran-${{ matrix.model }} -R www774475437-svg/smart-mushaf-store -D ${{ matrix.model }} -p '*.onnx' -p tokens.txt
+          python tool/sim_many.py ${{ matrix.model }} out.json ${{ matrix.shard }}
+      - name: Count
+        run: |
+          mkdir -p ev/tool ev/lib/services
+          cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
+          cd ev && for s in 0 1 2; do echo "level $s"; dart tool/eval_matcher.dart ../out.json $s | grep TOTAL; done
