@@ -41,4 +41,4 @@ jobs:
         run: |
           mkdir -p ev/tool ev/lib/services
           cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
-          cd ev && dart tool/eval_matcher.dart ../out.json 1 | grep -E "TOTAL|cases"
+          cd ev && dart tool/eval_matcher.dart ../out.json 1 | grep -E "TOTAL|^[0-9]+ .* \| [0-9]+ \| [0-9]+ \| "
