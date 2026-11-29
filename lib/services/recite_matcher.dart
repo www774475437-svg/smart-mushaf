@@ -158,6 +158,7 @@ class MatchOut {
 // only when nothing was heard where its letters should be and no stray sounds were heard
 // before it. The numbers were chosen on whole pages read by 16 reciters (tool/eval_matcher).
 const int _back = 14, _far = 80, _jumpWords = 3, _jumpMin = 8, _cap = 12;
+const int _junkJump = 14; // the most words that stray letters may explain
 const double _goodShare = 0.6, _accept = 0.5, _acceptJump = 0.7, _tried = 0.5;
 
 // The three levels (forgiving, medium, exact): a word is a mistake when less than this share of
@@ -309,7 +310,8 @@ MatchOut matchRecitation({
   for (var k = b0; k < k0; k++) {
     over += lens[k];
   }
-  final explained = junk >= over * _tried;
+  // …but stray sounds never carry him far: noise gathers in a quiet room too
+  final explained = junk >= over * _tried && k0 - b0 <= _junkJump;
   // a jump to another place is followed only when stray sounds explain the words in between
   if (k0 - b0 > _jumpWords && !explained) return MatchOut(baseIdx, st, junk + h.length, true);
   final tried = k0 > b0 && explained && (k0 - b0 > _jumpWords || _nearTry[lv]);

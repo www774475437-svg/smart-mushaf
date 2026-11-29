@@ -35,6 +35,7 @@ void main(List<String> args) {
     final ends = (c['ends'] as Map).cast<String, dynamic>();
     final doneAt = <int, double>{};
     var idx = 0, done = '', from = 0, baseIdx = 0, junk = 0, peak = 0;
+    var junkAt = 0.0;
     var state = <String, int>{}, baseState = <String, int>{};
     var lastRaw = <String>[];
     final everRed = <String>{};
@@ -47,6 +48,7 @@ void main(List<String> args) {
       final raw = heard.split(' ').where((w) => normAr(w).isNotEmpty).toList();
       lastRaw = raw;
       // the same bookkeeping as the app (lib/ui/tasmee.dart, _consume)
+      if ((e[0] as num) - junkAt > 12) junk = peak = 0;
       final out = matchRecitation(
           words: words,
           heard: raw.map(normAr).toList(),
@@ -63,6 +65,7 @@ void main(List<String> args) {
         state = out.state;
       }
       if (fin) {
+        if (out.junk > junk) junkAt = (e[0] as num).toDouble();
         junk = out.junk;
         peak = 0;
         from = raw.length;

@@ -46,6 +46,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   bool listening = false;
   int _from = 0, _lastLen = 0, _baseIdx = 0;
   Map<String, int> _baseState = {};
+  DateTime _junkAt = DateTime.now(); // when stray letters last came: old ones explain nothing
+  int _autoAt = -1; // where the prompter last read by itself: not again until he goes on
   int _junk = 0, _peak = 0; // stray letters heard since the last progress (settled / in a guess)
   final Map<String, int> _seen = {}; // how many guesses heard each word well
   bool _jumped = false; // what he is reciting now belongs to another place on the page
@@ -102,7 +104,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       if (!on || widget.follow || !mounted || idx >= words.length || _prompting) return;
       if (AppSettings.I.tasPrompter) {
         // only once he has begun: before that the silence is his own
-        if ((idx > _first || _startKey != null) && DateTime.now().difference(_lastProg).inSeconds >= 10) _prompt();
+        if ((idx > _first || _startKey != null) && idx != _autoAt && DateTime.now().difference(_lastProg).inSeconds >= 10) _prompt(auto: true);
         return;
       }
       final n = AppSettings.I.tasAutoHint;
@@ -412,6 +414,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         }
       }
     }
+    if (DateTime.now().difference(_junkAt).inSeconds > 12) _junk = _peak = 0;
     final out = matchRecitation(
       words: words,
       heard: heardWords,
@@ -460,6 +463,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         if (_jumped && !widget.follow && AppSettings.I.tasVibrate) HapticFeedback.mediumImpact();
         setState(() {});
       }
+      if (out.junk > _junk) _junkAt = DateTime.now();
       _junk = out.junk;
       _peak = 0;
     } else if (i == _baseIdx) {
@@ -505,7 +509,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   }
 
   /// The prompter: the chosen reciter reads the ayah he stopped at; it is counted as reminded.
-  Future<void> _prompt() async {
+  Future<void> _prompt({bool auto = false}) async {
     if (_prompting || idx >= words.length || widget.follow) return;
     final g = words[idx].g;
     final r = Reciters.I.byId(AppSettings.I.tasPromptReciter) ?? Reciters.I.perAyah.first;
@@ -525,6 +529,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
     }
     _lastProg = DateTime.now();
+    _junk = _peak = 0;
+    // it reads one ayah by itself, then waits for him: it must not walk through the page alone
+    _autoAt = auto ? idx : -1;
     _rebase();
     setState(() {});
     if (idx >= words.length) {
