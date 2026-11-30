@@ -954,12 +954,25 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 ),
               );
           const hints = [0, 4, 7, 10, 15];
-          return SafeArea(
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.5,
+            minChildSize: 0.3,
+            maxChildSize: 0.92,
+            builder: (c, sc) => SafeArea(
             child: SingleChildScrollView(
+              controller: sc,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('خيارات التسميع', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                    child: Row(children: [
+                      IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(c)),
+                      const Expanded(child: Text('خيارات التسميع', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('تم', style: TextStyle(fontWeight: FontWeight.w800))),
+                    ]),
+                  ),
                   head('دقة الحساب'),
                   chips(const ['متسامح', 'متوسط', 'دقيق'], a.tasStrict, (i) => a.tasStrict = i),
                   Padding(
@@ -1086,6 +1099,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 ],
               ),
             ),
+            ),
           );
         },
       ),
@@ -1121,6 +1135,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       backgroundColor: col.bg,
       appBar: AppBar(
         backgroundColor: col.soft,
+        automaticallyImplyLeading: false,
+        leading: IconButton(tooltip: 'خروج', icon: const Icon(Icons.close_rounded, size: 28), onPressed: () => Navigator.maybePop(context)),
         title: Column(
           children: [
             Text(widget.follow ? 'القراءة بالمتابعة • صفحة ${ar(page)}' : widget.rangeName != null ? 'تسميع ${widget.rangeName} • صفحة ${ar(page)}' : 'تسميع صفحة ${ar(page)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -1140,7 +1156,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       body: Column(
         children: [
           Expanded(
-            child: MushafLinesPage(
+            // a tap on the page leaves while nobody is reciting
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: (!on && !widget.follow) ? () => Navigator.maybePop(context) : null,
+              child: MushafLinesPage(
               key: ValueKey('t$page'),
               page: page,
               showInfo: false,
@@ -1148,6 +1168,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               reciteOpen: widget.follow,
               reciteStart: _startKey,
               onLongPress: (_) {},
+            ),
             ),
           ),
           if (err != null)
