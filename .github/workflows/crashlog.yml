@@ -46,9 +46,9 @@ jobs:
             adb shell input tap 64 597; sleep 2; adb exec-out screencap -p > w3.png || true
             adb shell input tap 64 597; sleep 9; adb exec-out screencap -p > mushaf.png || true
             adb shell input tap 160 600; sleep 9; adb exec-out screencap -p > tasmee.png || true
-            adb shell input tap 60 520; sleep 2; adb shell input tap 60 520; sleep 2; adb shell input tap 60 520; sleep 2; adb shell input tap 60 520; sleep 3; adb exec-out screencap -p > tasmee2.png || true
-            adb shell input tap 280 70; sleep 3; adb exec-out screencap -p > options.png || true
-            adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > back.png || true
+            adb shell input tap 68 463; sleep 2; adb shell input tap 68 463; sleep 2; adb shell input tap 68 463; sleep 2; adb shell input tap 68 463; sleep 3; adb exec-out screencap -p > tasmee2.png || true
+            adb shell input tap 72 52; sleep 3; adb exec-out screencap -p > options.png || true
+            adb shell input keyevent 4; sleep 2; adb shell input tap 292 52; sleep 4; adb exec-out screencap -p > back.png || true
             adb shell input tap 160 330; sleep 2; adb exec-out screencap -p > bars.png || true
             adb shell input tap 160 52; sleep 4; adb exec-out screencap -p > picker.png || true
             adb shell input tap 160 400; sleep 9; adb exec-out screencap -p > book.png || true

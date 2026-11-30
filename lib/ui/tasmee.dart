@@ -557,7 +557,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           borderRadius: BorderRadius.circular(9),
           onTap: onTap,
           child: Container(
-            width: 36,
+            width: 30,
             height: 52,
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: c.withValues(alpha: 0.28))),
             child: Icon(icon, color: c, size: 22),
@@ -570,7 +570,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Container(
-          width: 58,
+          width: 50,
           height: 52,
           decoration: BoxDecoration(color: c.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(10)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1326,11 +1326,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
                 child: Row(
                   children: [
                     _sq(Icons.chevron_right_rounded, 'الصفحة السابقة', green, () => _go(-1)),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     _tile(Icons.restart_alt_rounded, 'إعادة', green, () => setState(() {
                           _stt.cancel();
                           if (_offline) OfflineAsr.I.pause();
@@ -1339,7 +1339,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           _newSession();
                           _build();
                         })),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     // the one main action: a wide bar, not one more circle
                     Expanded(
                       child: Material(
@@ -1365,9 +1365,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _tile(Icons.lightbulb_outline_rounded, 'ذكّرني', green, _hint),
                     const SizedBox(width: 6),
+                    _tile(Icons.lightbulb_outline_rounded, 'ذكّرني', green, _hint),
+                    const SizedBox(width: 4),
                     _sq(Icons.chevron_left_rounded, 'الصفحة التالية', green, () => _go(1)),
                   ],
                 ),
