@@ -15,6 +15,7 @@ import 'ayah_sheet.dart';
 import '../data/gharib.dart';
 import 'gharib_sheet.dart';
 import '../data/layout.dart';
+import 'books.dart';
 import 'common.dart';
 import 'mushaf_lines.dart';
 import 'reciter_sheet.dart';
@@ -54,6 +55,29 @@ class _MushafScreenState extends State<MushafScreen> {
   Timer? _saveTimer;
   final Map<int, Widget> _pageCache = {};
   int? _cacheSel;
+  String _cacheBooks = '';
+
+  /// The one tip shown on this visit (each tip is shown until its ✕ is pressed, once).
+  String? _hint;
+  static const _hints = {
+    'reader_long': 'اضغط مطوّلًا على أي آية لترى خياراتها: التفسير، والاستماع، والنسخ، والمشاركة.',
+    'reader_double': 'اضغط مرتين على كلمة لترى معناها من كتب الغريب.',
+    'reader_books': 'اضغط على الاسم في أعلى الصفحة لتقرأ كل آية وتحتها تفسيرها أو ترجمتها.',
+    'reader_mic': 'الزر الأخضر المستدير في الأسفل يبدأ تسميع هذه الصفحة من حفظك.',
+    'book_pinch': 'باعد أو قارب بين إصبعين لتكبير أو تصغير حجم النص.',
+  };
+
+  void _pickHint() {
+    final st = AppSettings.I;
+    final order = st.books.isNotEmpty ? ['book_pinch'] : ['reader_long', 'reader_double', 'reader_books', 'reader_mic'];
+    _hint = null;
+    for (final h in order) {
+      if (!st.hintSeen(h)) {
+        _hint = h;
+        break;
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -67,6 +91,7 @@ class _MushafScreenState extends State<MushafScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => UserStore.I.setLastPage(page));
     if (AppSettings.I.keepAwake) WakelockPlus.enable();
     _armHide();
+    _pickHint();
     if (widget.flashG != null) {
       Timer(const Duration(seconds: 3), () {
         if (mounted && selectedG == widget.flashG) setState(() => selectedG = null);
@@ -246,7 +271,15 @@ class _MushafScreenState extends State<MushafScreen> {
       builder: (context, _) {
         final st = AppSettings.I;
         final col = pageColors(st.theme);
-        final scroll = st.scrollMode;
+        // a page read with its books is turned sideways like the mushaf itself
+        final scroll = st.scrollMode && st.books.isEmpty;
+        final bk = st.books.join(',');
+        if (bk != _cacheBooks) {
+          final was = _cacheBooks;
+          _cacheBooks = bk;
+          _pageCache.clear();
+          if (was.isEmpty != bk.isEmpty) _pickHint();
+        }
         if (_builtScroll != null && _builtScroll != scroll) {
           _autoTimer?.cancel();
           autoOn = false;
@@ -272,6 +305,18 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ),
               _topBar(col),
+              if (_hint != null)
+                Positioned(
+                  top: MediaQuery.of(context).padding.top + 62,
+                  left: 14,
+                  right: 14,
+                  child: HintCard(
+                    id: _hint!,
+                    text: _hints[_hint!]!,
+                    icon: _hint == 'book_pinch' ? Icons.pinch_rounded : Icons.touch_app_rounded,
+                    onClose: () => setState(() => _hint = null),
+                  ),
+                ),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
               // when the bars have left, the reciting button stays within reach
               Positioned(
@@ -286,7 +331,7 @@ class _MushafScreenState extends State<MushafScreen> {
                     child: SafeArea(
                       top: false,
                       child: Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.only(bottom: 5),
                         child: Center(
                           child: Material(
                             color: kEmerald,
@@ -298,7 +343,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                 AudioCtl.I.stop();
                                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
                               },
-                              child: const SizedBox(width: 50, height: 50, child: Icon(Icons.mic_rounded, color: Colors.white, size: 27)),
+                              child: const SizedBox(width: 42, height: 42, child: Icon(Icons.mic_rounded, color: Colors.white, size: 24)),
                             ),
                           ),
                         ),
@@ -333,8 +378,10 @@ class _MushafScreenState extends State<MushafScreen> {
       itemBuilder: (_, i) => _pageCache.putIfAbsent(
           i,
           () => RepaintBoundary(
-              child: MushafPage(
-                  page: i + 1, expand: true, selectedG: selectedG, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning))),
+              child: AppSettings.I.books.isNotEmpty
+                  ? BookPage(page: i + 1, books: AppSettings.I.books, selectedG: selectedG, onLongPress: _openAyah)
+                  : MushafPage(
+                      page: i + 1, expand: true, selectedG: selectedG, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning))),
     );
   }
 
@@ -351,8 +398,22 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   Widget _topBar(PageColors col) {
-    const green = kEmerald;
-    final ic = st_night ? const Color(0xFF7BCBB0) : green;
+    final ic = st_night ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810);
+    final face = st_night ? const Color(0xFF1B2622) : Colors.white;
+    Widget circle(IconData icon, String tip, VoidCallback onTap, {Color? color}) => Tooltip(
+          message: tip,
+          child: Material(
+            color: face,
+            shape: const CircleBorder(),
+            elevation: 2.5,
+            shadowColor: Colors.black38,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(width: 42, height: 42, child: Icon(icon, color: color ?? ic, size: 22)),
+            ),
+          ),
+        );
     return Positioned(
       top: 0,
       left: 0,
@@ -362,64 +423,64 @@ class _MushafScreenState extends State<MushafScreen> {
         child: AnimatedOpacity(
           opacity: bars ? 1 : 0,
           duration: const Duration(milliseconds: 200),
-          child: Container(
-            decoration: BoxDecoration(
-              color: col.soft,
-              border: Border(bottom: BorderSide(color: Colors.black.withValues(alpha: 0.08))),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: SizedBox(
-                height: 54,
-                child: ListenableBuilder(
-                  listenable: UserStore.I,
-                  builder: (context, _) {
-                    final marked = UserStore.I.isPageBookmarked(page);
-                    return Row(
-                      children: [
-                        const SizedBox(width: 6),
-                        IconButton(
-                          tooltip: 'الرئيسية',
-                          icon: const Icon(Icons.menu_rounded),
-                          color: ic,
-                          onPressed: () => _toSection(0),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+              child: ListenableBuilder(
+                listenable: UserStore.I,
+                builder: (context, _) {
+                  final marked = UserStore.I.isPageBookmarked(page);
+                  return Row(
+                    children: [
+                      circle(Icons.menu_rounded, 'الرئيسية', () => _toSection(0)),
+                      const SizedBox(width: 6),
+                      circle(marked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'علامة الصفحة', () {
+                        UserStore.I.togglePageBookmark(page);
+                        toast(context, marked ? 'أُزيلت العلامة' : 'حُفظت علامة على الصفحة ${ar(page)}');
+                      }, color: marked ? col.accent : null),
+                      const SizedBox(width: 6),
+                      // the name of what is being read: the mushaf, a tafsir or a translation
+                      Expanded(
+                        child: Center(
+                          child: Material(
+                            color: face,
+                            shape: const StadiumBorder(),
+                            elevation: 2.5,
+                            shadowColor: Colors.black38,
+                            child: InkWell(
+                              customBorder: const StadiumBorder(),
+                              onTap: () => showBookPicker(context),
+                              child: Container(
+                                height: 42,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(bookLabel(AppSettings.I.books),
+                                          maxLines: 1, style: TextStyle(color: ic, fontWeight: FontWeight.w700, fontSize: 15)),
+                                    ),
+                                  ),
+                                  Icon(Icons.expand_more_rounded, size: 18, color: ic.withValues(alpha: 0.55)),
+                                ]),
+                              ),
+                            ),
+                          ),
                         ),
-                        IconButton(
-                          tooltip: 'البحث',
-                          icon: const Icon(Icons.search_rounded),
-                          color: ic,
-                          onPressed: () =>
-                              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          tooltip: 'تمرير تلقائي',
-                          icon: Icon(autoOn ? Icons.pause_circle_outline_rounded : Icons.swipe_vertical_rounded),
-                          color: autoOn ? col.accent : ic,
-                          onPressed: autoOn ? _stopAuto : _startAuto,
-                        ),
-                        IconButton(
-                          tooltip: 'علامة الصفحة',
-                          icon: Icon(marked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded),
-                          color: marked ? col.accent : ic,
-                          onPressed: () {
-                            UserStore.I.togglePageBookmark(page);
-                            toast(context, marked ? 'أُزيلت العلامة' : 'حُفظت علامة على الصفحة ${ar(page)}');
-                          },
-                        ),
-                        IconButton(
-                          tooltip: 'خيارات القراءة',
-                          icon: const Icon(Icons.settings_outlined),
-                          color: ic,
-                          onPressed: () => showReadingOptions(context, onAutoChanged: () {
-                            if (autoOn) _schedule();
-                          }),
-                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      if (AppSettings.I.books.isEmpty) ...[
+                        circle(autoOn ? Icons.pause_circle_outline_rounded : Icons.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
+                            color: autoOn ? col.accent : null),
                         const SizedBox(width: 6),
                       ],
-                    );
-                  },
-                ),
+                      circle(Icons.settings_outlined, 'خيارات القراءة', () => showReadingOptions(context, onAutoChanged: () {
+                            if (autoOn) _schedule();
+                          })),
+                    ],
+                  );
+                },
               ),
             ),
           ),

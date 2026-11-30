@@ -1,0 +1,636 @@
+import 'package:flutter/material.dart';
+
+import '../data/quran.dart';
+import '../data/surah_names.dart';
+import '../data/tafsir.dart';
+import '../services/audio.dart';
+import '../services/settings.dart';
+import 'common.dart';
+import 'mushaf_lines.dart';
+
+/// The quiet brown of the small labels around a page.
+Color labelBrown(ReadTheme t) => t == ReadTheme.night
+    ? const Color(0xFFBFA878)
+    : t == ReadTheme.paper
+    ? const Color(0xFF8A6E3A)
+    : const Color(0xFFA08A66);
+
+/// The soft card a tafsir or a translation sits in.
+Color cardBeige(ReadTheme t) => t == ReadTheme.night
+    ? const Color(0xFF18221E)
+    : t == ReadTheme.paper
+    ? const Color(0xFFEADDBF)
+    : const Color(0xFFF3EAE0);
+
+/// The words of an ayah quoted inside a tafsir.
+Color quoteRed(ReadTheme t) => t == ReadTheme.night ? const Color(0xFFE39A8C) : const Color(0xFF9B2318);
+
+String bookLabel(List<String> ids) {
+  if (ids.isEmpty) return 'مصحف المدينة النبوية';
+  final n = TafsirService.I.byId(ids.first).name;
+  return ids.length == 1 ? n : '$n +${ar(ids.length - 1)}';
+}
+
+/// The page number in a long capsule with a small ornament at each end.
+class PageNumberBadge extends StatelessWidget {
+  final int page;
+  final PageColors col;
+  const PageNumberBadge({super.key, required this.page, required this.col});
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 74,
+      height: 30,
+      child: CustomPaint(
+        painter: _BadgePainter(col, AppSettings.I.theme),
+        child: Center(
+          child: Text('$page', style: TextStyle(color: col.text, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.1)),
+        ),
+      ),
+    );
+  }
+}
+
+class _BadgePainter extends CustomPainter {
+  final PageColors col;
+  final ReadTheme theme;
+  _BadgePainter(this.col, this.theme);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final tone = theme == ReadTheme.night ? col.frame : const Color(0xFFB39A6B);
+    final fill = Paint()..color = Color.alphaBlend(tone.withValues(alpha: 0.20), col.bg);
+    final line = Paint()
+      ..color = tone
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final body = RRect.fromRectAndRadius(Rect.fromLTWH(10, 3, w - 20, h - 6), Radius.circular(h / 2));
+    canvas.drawRRect(body, fill);
+    canvas.drawRRect(body, line);
+    canvas.drawRRect(body.deflate(2.6), line..strokeWidth = 0.6);
+    line.strokeWidth = 1.0;
+    final dot = Paint()..color = tone;
+    // each end: a small bud on the middle line with a leaf curling above and below it
+    for (final d in [-1.0, 1.0]) {
+      final x = d < 0 ? 10.0 : w - 10;
+      final c = Offset(x + d * 3.2, h / 2);
+      final bud = Path()
+        ..moveTo(c.dx - d * 3.2, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy - 4.2, c.dx + d * 5.6, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy + 4.2, c.dx - d * 3.2, c.dy)
+        ..close();
+      canvas.drawPath(bud, Paint()..color = Color.alphaBlend(tone.withValues(alpha: 0.35), col.bg));
+      canvas.drawPath(bud, line);
+      canvas.drawCircle(Offset(c.dx + d * 0.8, c.dy), 1.1, dot);
+      for (final v in [-1.0, 1.0]) {
+        final leaf = Path()
+          ..moveTo(x + d * 0.5, h / 2 + v * 4.5)
+          ..quadraticBezierTo(x - d * 4.5, h / 2 + v * 8.5, x + d * 1.5, h / 2 + v * 11.5)
+          ..quadraticBezierTo(x + d * 6.5, h / 2 + v * 9.5, x + d * 3.6, h / 2 + v * 6.2);
+        canvas.drawPath(leaf, line);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BadgePainter old) => old.col != col || old.theme != theme;
+}
+
+/// A tip shown once. It leaves for good when its ✕ is pressed.
+class HintCard extends StatelessWidget {
+  final String id, text;
+  final IconData icon;
+  final VoidCallback? onClose;
+  const HintCard({super.key, required this.id, required this.text, this.icon = Icons.touch_app_rounded, this.onClose});
+  @override
+  Widget build(BuildContext context) {
+    final st = AppSettings.I;
+    final col = pageColors(st.theme);
+    final night = st.theme == ReadTheme.night;
+    return Material(
+      color: night ? const Color(0xFF1E2A26) : const Color(0xFFF1EFEA),
+      elevation: 3,
+      shadowColor: Colors.black26,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Colors.black.withValues(alpha: 0.06))),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 4), child: Icon(icon, size: 30, color: col.text.withValues(alpha: 0.5))),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('تلميحة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: col.text)),
+              const SizedBox(height: 2),
+              Text(text, style: TextStyle(fontSize: 13.5, height: 1.6, color: col.text.withValues(alpha: 0.85))),
+            ]),
+          ),
+          InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () {
+              AppSettings.I.closeHint(id);
+              onClose?.call();
+            },
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: col.text.withValues(alpha: 0.08)),
+              child: Icon(Icons.close_rounded, size: 18, color: col.text),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+const String _basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+
+/// One page of the mushaf read ayah by ayah, each ayah followed by the chosen books.
+class BookPage extends StatefulWidget {
+  final int page;
+  final List<String> books;
+  final int? selectedG;
+  final void Function(int g) onLongPress;
+  const BookPage({super.key, required this.page, required this.books, this.selectedG, required this.onLongPress});
+  @override
+  State<BookPage> createState() => _BookPageState();
+}
+
+class _BookPageState extends State<BookPage> {
+  final Map<String, Future<String>> _texts = {};
+  final Map<int, Offset> _fingers = {};
+  double? _pinchStart, _fontStart;
+  late double _font = AppSettings.I.bookFont;
+
+  Future<String> _text(String id, int g) => _texts.putIfAbsent('$id:$g', () => TafsirService.I.get(id, g));
+
+  double _spread() {
+    final p = _fingers.values.toList();
+    return (p[0] - p[1]).distance;
+  }
+
+  List<InlineSpan> _spans(String s, Color red) {
+    final out = <InlineSpan>[];
+    final re = RegExp(r'[﴿{][^﴾}]{1,400}[﴾}]');
+    var at = 0;
+    for (final m in re.allMatches(s)) {
+      if (m.start > at) out.add(TextSpan(text: s.substring(at, m.start)));
+      out.add(TextSpan(text: s.substring(m.start, m.end), style: TextStyle(color: red)));
+      at = m.end;
+    }
+    if (at < s.length) out.add(TextSpan(text: s.substring(at)));
+    return out;
+  }
+
+  Widget _card(TafsirSource t, int g, PageColors col, ReadTheme th, bool many) {
+    final red = quoteRed(th);
+    final ay = QuranData.I.ayahs[g];
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(color: cardBeige(th), borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (many)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(t.title, style: TextStyle(color: labelBrown(th), fontSize: 12.5, fontWeight: FontWeight.w700)),
+          ),
+        FutureBuilder<String>(
+          future: _text(t.id, g),
+          builder: (c, s) {
+            if (s.hasError) {
+              return Row(children: [
+                Expanded(
+                    child: Text(t.remote ? 'هذا الكتاب لم يُحمَّل بعد.' : 'تعذّر جلب النص. تحقق من الإنترنت.',
+                        style: TextStyle(color: col.text.withValues(alpha: 0.6), fontSize: 13.5))),
+                TextButton(
+                  onPressed: () => setState(() => _texts.remove('${t.id}:$g')),
+                  child: const Text('أعد المحاولة'),
+                ),
+              ]);
+            }
+            if (!s.hasData) {
+              return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Align(alignment: AlignmentDirectional.centerStart, child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))));
+            }
+            final style = TextStyle(fontFamily: 'Tajawal', fontSize: _font, height: 1.85, color: col.text);
+            if (!t.rtl) {
+              return Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text.rich(
+                  TextSpan(children: [TextSpan(text: '${ay.a}. ', style: TextStyle(color: red)), TextSpan(text: s.data!)]),
+                  style: style.copyWith(height: 1.6),
+                ),
+              );
+            }
+            return Text.rich(TextSpan(children: _spans(s.data!, red)), style: style, textDirection: TextDirection.rtl);
+          },
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = AppSettings.I;
+    final th = st.theme;
+    final col = pageColors(th);
+    final q = QuranData.I;
+    final ids = q.pageAyahs[widget.page];
+    final src = [for (final b in widget.books) TafsirService.I.byId(b)];
+    final small = TextStyle(color: labelBrown(th), fontSize: 15, fontWeight: FontWeight.w500);
+    final first = ids.isEmpty ? null : q.ayahs[ids.first];
+    return Container(
+      color: col.bg,
+      child: SafeArea(
+        child: Stack(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+            child: Column(children: [
+              SizedBox(
+                height: 30,
+                child: Row(children: [
+                  Text('الجزء ${first?.juz ?? 1}', style: small),
+                  const Spacer(),
+                  Text(surahName(first?.s ?? 1), style: small),
+                ]),
+              ),
+              Expanded(
+                child: Listener(
+                  onPointerDown: (e) {
+                    _fingers[e.pointer] = e.position;
+                    if (_fingers.length == 2) {
+                      _pinchStart = _spread();
+                      _fontStart = _font;
+                    }
+                  },
+                  onPointerMove: (e) {
+                    if (!_fingers.containsKey(e.pointer)) return;
+                    _fingers[e.pointer] = e.position;
+                    if (_fingers.length == 2 && _pinchStart != null && _pinchStart! > 20) {
+                      final f = (_fontStart! * _spread() / _pinchStart!).clamp(13.0, 30.0);
+                      if ((f - _font).abs() > 0.4) setState(() => _font = f);
+                    }
+                  },
+                  onPointerUp: (e) => _lift(e.pointer),
+                  onPointerCancel: (e) => _lift(e.pointer),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 70),
+                    itemCount: ids.length,
+                    itemBuilder: (c, i) {
+                      final g = ids[i];
+                      final ay = q.ayahs[g];
+                      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (ay.a == 1) ...[
+                          Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: SurahFrame(s: ay.s, col: col, height: 44)),
+                          if (ay.s != 1 && ay.s != 9)
+                            Text(_basmala,
+                                textAlign: TextAlign.center,
+                                textDirection: TextDirection.rtl,
+                                style: TextStyle(fontFamily: quranFont(), fontSize: st.fontSize + 1, height: 2, color: col.text)),
+                        ],
+                        GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onLongPress: () => widget.onLongPress(g),
+                          child: ListenableBuilder(
+                            listenable: AudioCtl.I,
+                            builder: (c, _) {
+                              final playing = AudioCtl.I.active && AudioCtl.I.currentG == g;
+                              final bg = playing
+                                  ? col.accent.withValues(alpha: 0.22)
+                                  : g == widget.selectedG
+                                  ? kEmerald.withValues(alpha: 0.15)
+                                  : null;
+                              return Container(
+                                margin: const EdgeInsets.symmetric(vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: bg == null ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+                                child: Text.rich(
+                                  TextSpan(children: [
+                                    TextSpan(text: '${ay.text} '),
+                                    if (ay.sajda) TextSpan(text: '۩ ', style: TextStyle(color: col.accent)),
+                                    TextSpan(text: ayahMark(ay.a), style: TextStyle(color: col.accent)),
+                                  ]),
+                                  textDirection: TextDirection.rtl,
+                                  textAlign: TextAlign.start,
+                                  style: TextStyle(fontFamily: quranFont(), fontSize: st.fontSize + 3, height: 2.0, color: col.text),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        for (final t in src) _card(t, g, col, th, src.length > 1),
+                      ]);
+                    },
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          PositionedDirectional(end: 8, bottom: 6, child: IgnorePointer(child: PageNumberBadge(page: widget.page, col: col))),
+        ]),
+      ),
+    );
+  }
+
+  void _lift(int pointer) {
+    _fingers.remove(pointer);
+    if (_fingers.length < 2 && _pinchStart != null) {
+      _pinchStart = null;
+      if (_font != AppSettings.I.bookFont) AppSettings.I.bookFont = _font;
+    }
+  }
+}
+
+/// «اختيار المصحف أو الكتاب»: the mushaf itself, the tafsirs and the translations.
+Future<void> showBookPicker(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const _BookPicker(),
+  );
+}
+
+class _BookPicker extends StatefulWidget {
+  const _BookPicker();
+  @override
+  State<_BookPicker> createState() => _BookPickerState();
+}
+
+class _BookPickerState extends State<_BookPicker> {
+  bool edit = false;
+  late List<String> sel = [...AppSettings.I.books];
+  late List<String> pins = [...AppSettings.I.bookPins];
+  late bool multi = AppSettings.I.bookMulti || sel.length > 1;
+  final Map<String, double> _loading = {};
+  final Set<String> _offline = {};
+
+  @override
+  void initState() {
+    super.initState();
+    for (final t in kTafsirs) {
+      TafsirService.I.isAvailableOffline(t).then((v) {
+        if (v && mounted) setState(() => _offline.add(t.id));
+      });
+    }
+  }
+
+  bool _has(TafsirSource t) => t.remote ? TafsirService.I.downloaded.contains(t.id) : (t.bundled || _offline.contains(t.id));
+
+  Future<bool> _download(TafsirSource t) async {
+    if (_loading.containsKey(t.id)) return false;
+    setState(() => _loading[t.id] = 0.02);
+    try {
+      await TafsirService.I.download(t, (p) {
+        if (mounted) setState(() => _loading[t.id] = p);
+      });
+      _offline.add(t.id);
+      return true;
+    } catch (_) {
+      if (mounted) toast(context, 'تعذّر التحميل. تحقق من الإنترنت.');
+      return false;
+    } finally {
+      if (mounted) setState(() => _loading.remove(t.id));
+    }
+  }
+
+  Future<void> _pick(TafsirSource? t) async {
+    if (t == null) {
+      AppSettings.I.books = const [];
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    // a book of the library has to be on the phone; the others can also be read online
+    if (t.remote && !_has(t)) {
+      if (!await _download(t)) return;
+    }
+    if (!mounted) return;
+    if (multi) {
+      setState(() {
+        if (!sel.remove(t.id)) sel.add(t.id);
+      });
+      AppSettings.I.books = [...sel];
+    } else {
+      AppSettings.I.books = [t.id];
+      Navigator.pop(context);
+    }
+  }
+
+  void _pin(String id) {
+    setState(() {
+      if (!pins.remove(id)) pins.insert(0, id);
+    });
+    AppSettings.I.bookPins = [...pins];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final th = AppSettings.I.theme;
+    final night = th == ReadTheme.night;
+    final sheet = night ? const Color(0xFF101815) : const Color(0xFFF3EFE9);
+    final card = night ? const Color(0xFF18221E) : const Color(0xFFFEFBF6);
+    final text = night ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810);
+    final brown = labelBrown(th);
+    const green = Color(0xFF2E7D4F);
+    final svc = TafsirService.I;
+
+    Widget circle(IconData i, VoidCallback f, String tip) => Tooltip(
+          message: tip,
+          child: Material(
+            color: card,
+            shape: const CircleBorder(),
+            elevation: 1.5,
+            child: InkWell(customBorder: const CircleBorder(), onTap: f, child: SizedBox(width: 44, height: 44, child: Icon(i, color: text, size: 24))),
+          ),
+        );
+
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
+          child: Text(t, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: text)),
+        );
+
+    Widget group(List<Widget> rows) => Container(
+          margin: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(22)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, indent: 18, endIndent: 18, color: text.withValues(alpha: 0.08)),
+              rows[i],
+            ],
+          ]),
+        );
+
+    Widget row(String id, String name, String sub, {TafsirSource? t}) {
+      final on = t == null ? sel.isEmpty : sel.contains(id);
+      Widget trail;
+      if (edit) {
+        trail = IconButton(
+          tooltip: 'تثبيت',
+          icon: Icon(pins.contains(id) ? Icons.push_pin_rounded : Icons.push_pin_outlined, color: pins.contains(id) ? green : text.withValues(alpha: 0.35)),
+          onPressed: () => _pin(id),
+        );
+      } else if (_loading.containsKey(id)) {
+        trail = Padding(
+            padding: const EdgeInsets.all(12),
+            child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, value: _loading[id]! < 0.05 ? null : _loading[id])));
+      } else if (on) {
+        trail = const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.check_circle_rounded, color: green));
+      } else if (t != null && !_has(t)) {
+        trail = IconButton(tooltip: 'تحميل', icon: const Icon(Icons.cloud_download_outlined, color: green), onPressed: () => _download(t));
+      } else {
+        trail = const SizedBox(width: 48);
+      }
+      return InkWell(
+        onTap: edit ? () => _pin(id) : () => _pick(t),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 6, 10),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: text)),
+                if (sub.isNotEmpty) Text(sub, style: TextStyle(fontSize: 13, color: brown, height: 1.5)),
+              ]),
+            ),
+            trail,
+          ]),
+        ),
+      );
+    }
+
+    Widget bookRow(TafsirSource t) => row(t.id, t.name, t.author, t: t);
+    Widget mushafRow() => row('', 'مصحف المدينة النبوية', 'صفحات المصحف كما هي');
+
+    final arabic = [...kTafsirs, ...svc.library.where((t) => t.group == 'tafsir')];
+    final lugha = svc.library.where((t) => t.group == 'lugha').toList();
+    final langs = <String, List<TafsirSource>>{};
+    for (final t in svc.library.where((t) => t.group == 'lang')) {
+      langs.putIfAbsent(t.langName, () => []).add(t);
+    }
+    final langNames = langs.keys.toList()..sort();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.92,
+      minChildSize: 0.5,
+      maxChildSize: 0.96,
+      builder: (c, sc) => Container(
+        decoration: BoxDecoration(color: sheet, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+            child: Row(children: [
+              edit
+                  ? circle(Icons.check_rounded, () => setState(() => edit = false), 'تم')
+                  : Material(
+                      color: card,
+                      elevation: 1.5,
+                      shape: const StadiumBorder(),
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: () => setState(() => edit = true),
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                            child: Text('تعديل', style: TextStyle(fontWeight: FontWeight.w700, color: text, fontSize: 15))),
+                      ),
+                    ),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(edit ? 'ثبّت ما تحتاجه كثيرًا' : 'اختيار المصحف أو الكتاب', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: text)),
+                ),
+              ),
+              circle(Icons.close_rounded, () => Navigator.pop(context), 'إغلاق'),
+            ]),
+          ),
+          Expanded(
+            child: ListView(
+              controller: sc,
+              padding: const EdgeInsets.only(bottom: 30),
+              children: [
+                if (!edit)
+                  group([
+                    SwitchListTile(
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(18, 0, 10, 0),
+                      title: Text('تحديد أكثر من كتاب', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: text)),
+                      subtitle: Text('تظهر كلها تحت كل آية بالترتيب الذي تختاره', style: TextStyle(fontSize: 12.5, color: brown)),
+                      value: multi,
+                      onChanged: (v) {
+                        setState(() {
+                          multi = v;
+                          if (!v && sel.length > 1) sel = [sel.first];
+                        });
+                        AppSettings.I.bookMulti = v;
+                        AppSettings.I.books = [...sel];
+                      },
+                    ),
+                  ]),
+                if (!edit && multi && sel.isNotEmpty) ...[
+                  head('المختارة · اسحب للترتيب'),
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(22)),
+                    clipBehavior: Clip.antiAlias,
+                    child: ReorderableListView(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      buildDefaultDragHandles: false,
+                      onReorder: (a, b) {
+                        setState(() {
+                          if (b > a) b--;
+                          sel.insert(b, sel.removeAt(a));
+                        });
+                        AppSettings.I.books = [...sel];
+                      },
+                      children: [
+                        for (var i = 0; i < sel.length; i++)
+                          ListTile(
+                            key: ValueKey(sel[i]),
+                            contentPadding: const EdgeInsetsDirectional.fromSTEB(18, 0, 6, 0),
+                            leading: ReorderableDragStartListener(index: i, child: Icon(Icons.drag_handle_rounded, color: brown)),
+                            title: Text(svc.byId(sel[i]).title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: text)),
+                            trailing: IconButton(
+                              tooltip: 'إزالة',
+                              icon: Icon(Icons.remove_circle_outline_rounded, color: text.withValues(alpha: 0.45)),
+                              onPressed: () {
+                                setState(() => sel.removeAt(i));
+                                AppSettings.I.books = [...sel];
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                    child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('اعرضها في الصفحة')),
+                  ),
+                ],
+                if (pins.isNotEmpty) ...[
+                  head('المثبّتة'),
+                  group([for (final id in pins) id.isEmpty ? mushafRow() : bookRow(svc.byId(id))]),
+                ],
+                head('المصاحف'),
+                group([mushafRow()]),
+                head('العربية'),
+                group([for (final t in arabic) bookRow(t)]),
+                if (lugha.isNotEmpty) ...[
+                  head('اللغة والغريب'),
+                  group([for (final t in lugha) bookRow(t)]),
+                ],
+                for (final n in langNames) ...[
+                  head(n),
+                  group([for (final t in langs[n]!) bookRow(t)]),
+                ],
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

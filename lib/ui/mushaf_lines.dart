@@ -8,6 +8,7 @@ import '../data/surah_names.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
+import 'books.dart';
 import 'common.dart';
 
 /// A mushaf page drawn line by line exactly as in the Madinah mushaf (15 lines).
@@ -110,9 +111,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final audioG = AudioCtl.I.active ? AudioCtl.I.currentG : null;
     final hl = UserStore.I.highlights;
     final night = st.theme == ReadTheme.night;
-    // our own colour for the page details: a calm green
-    final info = night ? const Color(0xFF7BCBB0) : const Color(0xFF3F7D69);
-    final small = TextStyle(color: info, fontSize: 15, fontWeight: FontWeight.w500);
+    // the ayah marks: a warm brown that sits quietly on the cream page
+    final info = night ? const Color(0xFF7BCBB0) : const Color(0xFFA5803A);
+    final small = TextStyle(color: labelBrown(AppSettings.I.theme), fontSize: 15, fontWeight: FontWeight.w500);
 
     final body = LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
@@ -272,22 +273,14 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 ),
               ),
               Expanded(child: body),
+              // tall enough for the round reciting button to sit between the two, below the last line
               SizedBox(
-                height: 34,
+                height: 48,
                 child: Row(
                   children: [
                     Text(hizbLabel(first.hq), style: small),
                     const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: info.withValues(alpha: 0.12),
-                        border: Border.all(color: info.withValues(alpha: 0.7)),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text('$page',
-                          style: TextStyle(color: col.text, fontSize: 15, fontWeight: FontWeight.w700)),
-                    ),
+                    PageNumberBadge(page: page, col: col),
                   ],
                 ),
               ),

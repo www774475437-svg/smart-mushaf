@@ -123,6 +123,34 @@ class AppSettings extends ChangeNotifier {
   bool get smartReview => _p.getBool('smartReview') ?? true;
   set smartReview(bool v) => _set('smartReview', v);
 
+  // ---- the book shown with the mushaf (empty: the mushaf page alone) ----
+  List<String> get books => _p.getStringList('books') ?? const [];
+  set books(List<String> v) {
+    _p.setStringList('books', v);
+    notifyListeners();
+  }
+
+  List<String> get bookPins => _p.getStringList('bookPins') ?? const [];
+  set bookPins(List<String> v) {
+    _p.setStringList('bookPins', v);
+    notifyListeners();
+  }
+
+  bool get bookMulti => _p.getBool('bookMulti') ?? false;
+  set bookMulti(bool v) => _set('bookMulti', v);
+
+  double get bookFont => _p.getDouble('bookFont') ?? 17;
+  set bookFont(double v) => _set('bookFont', v);
+
+  /// Tips shown once: the ones already closed.
+  bool hintSeen(String id) => (_p.getStringList('hintsSeen') ?? const []).contains(id);
+  void closeHint(String id) {
+    final l = [...(_p.getStringList('hintsSeen') ?? const <String>[])];
+    if (!l.contains(id)) l.add(id);
+    _p.setStringList('hintsSeen', l);
+    notifyListeners();
+  }
+
   double get ttsRate => _p.getDouble('ttsRate') ?? 0.45;
   set ttsRate(double v) => _set('ttsRate', v);
 }

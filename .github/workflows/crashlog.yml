@@ -48,6 +48,11 @@ jobs:
             adb shell input tap 160 600; sleep 9; adb exec-out screencap -p > tasmee.png || true
             adb shell input tap 60 520; sleep 2; adb shell input tap 60 520; sleep 2; adb shell input tap 60 520; sleep 2; adb shell input tap 60 520; sleep 3; adb exec-out screencap -p > tasmee2.png || true
             adb shell input tap 280 70; sleep 3; adb exec-out screencap -p > options.png || true
+            adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > back.png || true
+            adb shell input tap 160 330; sleep 2; adb exec-out screencap -p > bars.png || true
+            adb shell input tap 160 52; sleep 4; adb exec-out screencap -p > picker.png || true
+            adb shell input tap 160 400; sleep 9; adb exec-out screencap -p > book.png || true
+            adb shell input swipe 160 450 160 250 300; sleep 3; adb exec-out screencap -p > book2.png || true
             adb logcat -d > log.txt
             grep -c "ANR in" log.txt || true
             grep -n -A40 "FATAL EXCEPTION\|Fatal signal\|AndroidRuntime: \|E/flutter" log.txt | head -200 || true
