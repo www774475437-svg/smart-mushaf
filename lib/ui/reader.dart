@@ -400,6 +400,7 @@ class _MushafScreenState extends State<MushafScreen> {
   Widget _topBar(PageColors col) {
     final ic = st_night ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810);
     final face = st_night ? const Color(0xFF1B2622) : Colors.white;
+    final cs = MediaQuery.of(context).size.width < 380 ? 36.0 : 42.0;
     Widget circle(IconData icon, String tip, VoidCallback onTap, {Color? color}) => Tooltip(
           message: tip,
           child: Material(
@@ -410,7 +411,7 @@ class _MushafScreenState extends State<MushafScreen> {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
-              child: SizedBox(width: 42, height: 42, child: Icon(icon, color: color ?? ic, size: 22)),
+              child: SizedBox(width: cs, height: cs, child: Icon(icon, color: color ?? ic, size: cs * 0.52)),
             ),
           ),
         );
@@ -434,12 +435,12 @@ class _MushafScreenState extends State<MushafScreen> {
                   return Row(
                     children: [
                       circle(Icons.menu_rounded, 'الرئيسية', () => _toSection(0)),
-                      const SizedBox(width: 6),
+                      SizedBox(width: cs < 40 ? 4 : 6),
                       circle(marked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'علامة الصفحة', () {
                         UserStore.I.togglePageBookmark(page);
                         toast(context, marked ? 'أُزيلت العلامة' : 'حُفظت علامة على الصفحة ${ar(page)}');
                       }, color: marked ? col.accent : null),
-                      const SizedBox(width: 6),
+                      SizedBox(width: cs < 40 ? 4 : 6),
                       // the name of what is being read: the mushaf, a tafsir or a translation
                       Expanded(
                         child: Center(
@@ -453,7 +454,7 @@ class _MushafScreenState extends State<MushafScreen> {
                               onTap: () => showBookPicker(context),
                               child: Container(
                                 height: 42,
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                padding: EdgeInsets.symmetric(horizontal: cs < 40 ? 10 : 14),
                                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                                   Flexible(
                                     child: FittedBox(
@@ -469,11 +470,11 @@ class _MushafScreenState extends State<MushafScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      SizedBox(width: cs < 40 ? 4 : 6),
                       if (AppSettings.I.books.isEmpty) ...[
                         circle(autoOn ? Icons.pause_circle_outline_rounded : Icons.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
                             color: autoOn ? col.accent : null),
-                        const SizedBox(width: 6),
+                        SizedBox(width: cs < 40 ? 4 : 6),
                       ],
                       circle(Icons.settings_outlined, 'خيارات القراءة', () => showReadingOptions(context, onAutoChanged: () {
                             if (autoOn) _schedule();

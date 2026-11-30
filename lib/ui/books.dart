@@ -539,9 +539,12 @@ class _BookPickerState extends State<_BookPicker> {
                       ),
                     ),
               Expanded(
-                child: FittedBox(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(edit ? 'ثبّت ما تحتاجه كثيرًا' : 'اختيار المصحف أو الكتاب', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: text)),
+                  ),
                 ),
               ),
               circle(Icons.close_rounded, () => Navigator.pop(context), 'إغلاق'),
