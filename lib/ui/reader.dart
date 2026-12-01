@@ -667,6 +667,8 @@ class _MushafScreenState extends State<MushafScreen> {
                 child: NavPill(
                   selected: -1,
                   onTap: _toSection,
+                  mushafOn: true,
+                  onMushaf: () {},
                   onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
                   onMic: () {
                     AudioCtl.I.stop();

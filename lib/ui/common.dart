@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -379,7 +380,20 @@ class NavPill extends StatelessWidget {
 
   /// The round reciting button that stands out of the middle of the bar.
   final VoidCallback? onMic;
-  const NavPill({super.key, required this.selected, required this.onTap, required this.onSearch, this.onMic});
+
+  /// The first place on the bar: the mushaf itself, shown with the app's own mark.
+  final VoidCallback? onMushaf;
+
+  /// True while the mushaf is the page on screen.
+  final bool mushafOn;
+  const NavPill(
+      {super.key,
+      required this.selected,
+      required this.onTap,
+      required this.onSearch,
+      this.onMic,
+      this.onMushaf,
+      this.mushafOn = false});
 
   static const _items = <(int, IconData, IconData, String)>[
     (0, Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
@@ -403,7 +417,14 @@ class NavPill extends StatelessWidget {
       const d = 60.0, rise = 20.0;
       // the pill takes the width left of the search circle (62) and the gap (10), inside 12 of padding
       final pillW = box.maxWidth - 24 - 62;
-      final cx = 12 + 62 + pillW / 2;
+      // the place under the button is 56 wide; the sections share the rest, and the button sits on that place
+      final extra = onMushaf != null ? 1 : 0;
+      final each = (pillW - 6 - 56) / (4 + extra);
+      final before = 2 + extra; // sections that come before the place, from the reading side
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      final cx = rtl
+          ? box.maxWidth - 12 - 3 - before * each - 28
+          : 12 + 62 + 3 + before * each + 28;
       return SizedBox(
         height: 74 + rise,
         child: Stack(children: [
@@ -428,19 +449,62 @@ class NavPill extends StatelessWidget {
     });
   }
 
+  static Color _tone(BuildContext c) => isDark(c) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
+
+  /// The mushaf place: the app's gold disc with the open mushaf and the name, darkened so it reads on the bar.
+  Widget _mushafItem(ColorScheme cs, Color idle) {
+    return Builder(builder: (context) {
+      final on = mushafOn;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(28),
+          onTap: onMushaf,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            decoration: BoxDecoration(
+              color: on ? _tone(context).withValues(alpha: 0.16) : Colors.transparent,
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset('assets/images/nav_mushaf.png', width: 30, height: 30, filterQuality: FilterQuality.high),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('المصحف',
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? _tone(context) : idle)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
   Widget _bar(BuildContext context, ColorScheme cs, Color bg, Color line, Color idle, List<BoxShadow> shadow) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Row(
         children: [
           Expanded(
-            child: Container(
+            child: DecoratedBox(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(34), boxShadow: shadow),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(34),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: Container(
               height: 66,
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
               decoration: BoxDecoration(
-                  color: bg, borderRadius: BorderRadius.circular(34), border: Border.all(color: line), boxShadow: shadow),
+                  color: bg.withValues(alpha: 0.80), borderRadius: BorderRadius.circular(34), border: Border.all(color: line, width: 1.2)),
               child: Row(
                 children: [
+                  if (onMushaf != null) _mushafItem(cs, idle),
                   for (final it in _items) ...[
                     if (it.$1 == 2 && onMic != null)
                       // the place under the round button, with its name
@@ -448,12 +512,12 @@ class NavPill extends StatelessWidget {
                         onTap: onMic,
                         behavior: HitTestBehavior.opaque,
                         child: SizedBox(
-                          width: 62,
+                          width: 56,
                           child: Align(
                             alignment: Alignment.bottomCenter,
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 3),
-                              child: Text('تسميع', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.primary)),
+                              child: Text('تسميع', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _tone(context))),
                             ),
                           ),
                         ),
@@ -465,13 +529,13 @@ class NavPill extends StatelessWidget {
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
                           decoration: BoxDecoration(
-                            color: selected == it.$1 ? cs.primary.withValues(alpha: 0.14) : Colors.transparent,
+                            color: selected == it.$1 ? _tone(context).withValues(alpha: 0.16) : Colors.transparent,
                             borderRadius: BorderRadius.circular(28),
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(selected == it.$1 ? it.$3 : it.$2, size: 24, color: selected == it.$1 ? cs.primary : idle),
+                              Icon(it.$3, size: 26, color: selected == it.$1 ? _tone(context) : idle),
                               const SizedBox(height: 2),
                               FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -480,7 +544,7 @@ class NavPill extends StatelessWidget {
                                     style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: selected == it.$1 ? FontWeight.w800 : FontWeight.w600,
-                                        color: selected == it.$1 ? cs.primary : idle)),
+                                        color: selected == it.$1 ? _tone(context) : idle)),
                               ),
                             ],
                           ),
@@ -489,6 +553,9 @@ class NavPill extends StatelessWidget {
                     ),
                   ],
                 ],
+              ),
+            ),
+                ),
               ),
             ),
           ),

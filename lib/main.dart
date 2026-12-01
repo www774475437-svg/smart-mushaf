@@ -255,6 +255,7 @@ class _RootNavState extends State<RootNav> {
         child: NavPill(
           selected: _i,
           onTap: (i) => setState(() => _i = i),
+          onMushaf: () => MushafScreen.open(context, UserStore.I.lastPage.clamp(1, 604)),
           onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
           onMic: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true))),
         ),
