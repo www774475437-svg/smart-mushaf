@@ -355,17 +355,10 @@ class _Tool extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          TintSquare(icon, color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 18),
+        TintSquare(icon, color),
+        const SizedBox(height: 10),
+        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
+        const SizedBox(height: 6),
         Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
       ]),
     );

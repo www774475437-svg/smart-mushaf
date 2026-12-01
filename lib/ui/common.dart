@@ -416,7 +416,7 @@ class NavPill extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       const d = 60.0, rise = 20.0;
       // the pill takes the width left of the search circle (62) and the gap (10), inside 12 of padding
-      final pillW = box.maxWidth - 24 - 62;
+      final pillW = box.maxWidth - 24 - (_withSearch ? 62 : 0);
       // the place under the button is 56 wide; the sections share the rest, and the button sits on that place
       final extra = onMushaf != null ? 1 : 0;
       final each = (pillW - 6 - 56) / (4 + extra);
@@ -424,7 +424,7 @@ class NavPill extends StatelessWidget {
       final rtl = Directionality.of(context) == TextDirection.rtl;
       final cx = rtl
           ? box.maxWidth - 12 - 3 - before * each - 28
-          : 12 + 62 + 3 + before * each + 28;
+          : 12 + 3 + before * each + 28;
       return SizedBox(
         height: 74 + rise,
         child: Stack(children: [
@@ -448,6 +448,9 @@ class NavPill extends StatelessWidget {
       );
     });
   }
+
+  /// The round search button stands beside the bar inside the mushaf; the main pages have search at their top.
+  bool get _withSearch => mushafOn || onMushaf == null;
 
   static Color _tone(BuildContext c) => isDark(c) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
 
@@ -559,7 +562,8 @@ class NavPill extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          if (_withSearch) const SizedBox(width: 10),
+          if (_withSearch)
           Material(
             color: bg,
             shape: CircleBorder(side: BorderSide(color: line)),
