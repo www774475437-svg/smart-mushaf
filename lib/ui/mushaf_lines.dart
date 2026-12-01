@@ -142,7 +142,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               child: (lay.basmalaGlyphs.isNotEmpty && lay.fontReady(1))
                   ? Text(lay.basmalaGlyphs,
                       textDirection: TextDirection.rtl,
-                      style: TextStyle(fontFamily: 'QCF1', fontSize: lineH * 0.62, color: col.text, height: 1.3))
+                      // each glyph is a word: a little room between them, so that the meem of «بسم»
+                      // does not run into the name of Allah
+                      style: TextStyle(fontFamily: 'QCF1', fontSize: lineH * 0.6, color: col.text, height: 1.3, letterSpacing: lineH * 0.16))
                   : Text(lay.basmala,
                       textDirection: TextDirection.rtl,
                       style: TextStyle(fontFamily: _hafs, fontSize: lineH * 0.5, color: col.text, height: 1.5)),
