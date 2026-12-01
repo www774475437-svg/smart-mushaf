@@ -108,21 +108,19 @@ ar = api('GET', f"/v1/appInfos/{inf['id']}/ageRatingDeclaration").get('data')
 if ar:
     skip = ('kidsAgeBand', 'gracRatingClassificationNumber', 'developerAgeRatingInfoUrl', 'koreaAgeRatingOverride', 'ageRatingOverride', 'ageRatingOverrideV2')
     left = [k for k, v in ar['attributes'].items() if v is None and k not in skip]
-    bad = []
+    # each answer is either a yes/no or a level; a trial with a level tells which, then all go in one request
+    U = f"https://api.appstoreconnect.apple.com/v1/ageRatingDeclarations/{ar['id']}"
+    H = {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'}
+    ans = {}
     for k in left:
-        for val in (False, 'NONE'):
-            req = urllib.request.Request(f"https://api.appstoreconnect.apple.com/v1/ageRatingDeclarations/{ar['id']}", method='PATCH',
-                                         data=json.dumps({'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': {k: val}}}).encode(),
-                                         headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
-            try:
-                urllib.request.urlopen(req, timeout=60).read()
-                break
-            except urllib.error.HTTPError as x:
-                last = x.read().decode()[:300]
-        else:
-            bad.append(k)
-            print('  age answer not set:', k, last)
-    print('done: age rating' if not bad else 'FAILED: age rating ' + str(bad))
+        req = urllib.request.Request(U, method='PATCH', headers=H,
+                                     data=json.dumps({'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': {k: 'NONE'}}}).encode())
+        try:
+            urllib.request.urlopen(req, timeout=60).read()
+            ans[k] = 'NONE'
+        except urllib.error.HTTPError as x:
+            ans[k] = False if 'ATTRIBUTE.TYPE' in x.read().decode() else 'NONE'
+    ok(api('PATCH', f"/v1/ageRatingDeclarations/{ar['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': ans}}), 'age rating (%d answers)' % len(ans))
 
 # availability in every country, free
 if 'data' not in api('GET', f'/v1/apps/{aid}/appAvailabilityV2'):
