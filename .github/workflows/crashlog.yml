@@ -53,6 +53,18 @@ jobs:
             adb shell input tap 160 52; sleep 4; adb exec-out screencap -p > picker.png || true
             adb shell input tap 160 400; sleep 9; adb exec-out screencap -p > book.png || true
             adb shell input swipe 160 450 160 250 300; sleep 3; adb exec-out screencap -p > book2.png || true
+            adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > browse.png || true
+            adb shell input swipe 160 500 160 150 400; sleep 3; adb exec-out screencap -p > browse2.png || true
+            adb shell input swipe 160 500 160 150 400; sleep 3; adb exec-out screencap -p > browse3.png || true
+            adb shell input swipe 160 150 160 600 200; sleep 1; adb shell input swipe 160 150 160 600 200; sleep 3
+            adb shell input tap 240 250; sleep 5; adb exec-out screencap -p > adhkar.png || true
+            adb shell input tap 160 140; sleep 6; adb exec-out screencap -p > fiqh.png || true
+            adb shell input tap 160 250; sleep 5; adb exec-out screencap -p > fiqhpage.png || true
+            adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
+            adb shell input tap 240 330; sleep 5; adb exec-out screencap -p > dhikr.png || true
+            adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 3
+            adb shell input tap 80 250; sleep 5; adb exec-out screencap -p > dua.png || true
+            adb shell input tap 160 150; sleep 5; adb exec-out screencap -p > qdua.png || true
             adb logcat -d > log.txt
             grep -c "ANR in" log.txt || true
             grep -n -A40 "FATAL EXCEPTION\|Fatal signal\|AndroidRuntime: \|E/flutter" log.txt | head -200 || true
