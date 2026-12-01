@@ -212,6 +212,17 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
 # who Apple's reviewer can reach: the same contact already given for TestFlight
 bd = (api('GET', f'/v1/apps/{aid}/betaAppReviewDetail').get('data') or {}).get('attributes', {})
 contact = {k: bd.get(k) for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')}
+if not all(contact.values()):
+    # the same developer's contact as already given to Apple for his other app on this account
+    for other in api('GET', '/v1/apps?limit=50').get('data', []):
+        if other['id'] == aid or all(contact.values()):
+            continue
+        for ov in api('GET', f"/v1/apps/{other['id']}/appStoreVersions?limit=3").get('data', []):
+            od = (api('GET', f"/v1/appStoreVersions/{ov['id']}/appStoreReviewDetail").get('data') or {}).get('attributes', {})
+            for k in contact:
+                contact[k] = contact[k] or od.get(k)
+            if all(contact.values()):
+                break
 if e.get('PHONE'):
     contact['contactPhone'] = e['PHONE']
 print('contact known:', {k: bool(v) for k, v in contact.items()})
