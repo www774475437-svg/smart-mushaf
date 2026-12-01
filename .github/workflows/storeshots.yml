@@ -1,0 +1,66 @@
+name: Store pictures
+
+# Opens the latest APK on an emulator at the size of an iPhone screen, with the system bars hidden, and keeps a picture of each main page.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Get the APK
+        run: gh release download -R ${{ github.repository }} -p '*.apk' -O app.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          disk-size: 4096M
+          script: |
+            adb install app.apk
+            adb shell wm size 1290x2796
+            adb shell wm density 645
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell settings put global policy_control immersive.full=*
+            adb shell monkey -p com.abualathari.smart_mushaf -c android.intent.category.LAUNCHER 1
+            sleep 50
+            adb exec-out screencap -p > s0_welcome.png || true
+            adb shell input tap 258 2623; sleep 3
+            adb shell input tap 258 2623; sleep 3
+            adb shell input tap 258 2623; sleep 3
+            adb shell input tap 258 2623; sleep 20
+            adb exec-out screencap -p > s1_p1_bars.png || true
+            adb shell input tap 173 349; sleep 9; adb exec-out screencap -p > s1_p1.png || true
+            adb shell input swipe 242 1300 1048 1300 250; sleep 6; adb exec-out screencap -p > s2_p2_raw.png || true
+            adb shell input tap 173 349; sleep 3; adb exec-out screencap -p > s2_p2.png || true
+            adb shell input swipe 645 619 645 619 1300; sleep 4; adb exec-out screencap -p > s3_card.png || true
+            adb shell input keyevent 4; sleep 3
+            adb shell input swipe 242 1300 1048 1300 250; sleep 6; adb exec-out screencap -p > s4_p3.png || true
+            adb shell input tap 645 1100; sleep 2; adb exec-out screencap -p > s4_p3_bars.png || true
+            adb shell input tap 343 2635; sleep 6; adb exec-out screencap -p > s5_browse.png || true
+            adb shell input swipe 645 2000 645 900 2500; sleep 3; adb exec-out screencap -p > s5_browse2.png || true
+            adb shell input swipe 645 900 645 2000 2500; sleep 3
+            adb shell input tap 879 2635; sleep 6; adb exec-out screencap -p > s6_listen.png || true
+            adb shell input tap 1117 2635; sleep 6; adb exec-out screencap -p > s7_library.png || true
+            adb shell input tap 611 2635; sleep 6; adb exec-out screencap -p > s8_majlis.png || true
+            echo "---- alive?"; adb shell pidof com.abualathari.smart_mushaf || echo "NOT RUNNING"
+      - name: Keep the pictures
+        if: always()
+        run: |
+          mkdir out && cp *.png out/ 2>/dev/null || true
+          cd out && git init -q && git checkout -q -b storeshots
+          git config user.name www774475437-svg
+          git config user.email 338496743+www774475437-svg@users.noreply.github.com
+          git add -A && git commit -qm "pictures of the app for its store page" || exit 0
+          git push -qf https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }} storeshots
