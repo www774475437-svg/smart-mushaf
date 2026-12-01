@@ -44,21 +44,21 @@ jobs:
           brew install xcodegen
           cd chroma/ios && xcodegen generate
 
-      - name: Build (unsigned archive)
-        run: |
-          cd chroma/ios
-          xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40
-          ls "$RUNNER_TEMP/QC.xcarchive/Products/Applications"
-          codesign -d --entitlements - "$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app" 2>&1 | head -12
-
       - name: Register the app identifier and check the app record
         id: asc
         run: |
           if [ -z "$ASC_KEY_P8" ]; then echo "ready=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
           python3 tool/chroma_asc.py
+
+      - name: Build (unsigned archive)
+        if: steps.asc.outputs.ready != '1'
+        run: |
+          cd chroma/ios
+          xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40
+          ls "$RUNNER_TEMP/QC.xcarchive/Products/Applications"
 
       - name: Sign and upload to App Store Connect
         if: steps.asc.outputs.ready == '1'
@@ -100,6 +100,12 @@ jobs:
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
+          ( cd chroma/ios && set -o pipefail && xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ci.keychain-db" \
+            MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40 )
+          codesign -d --entitlements - "$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app" 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QC.xcarchive" -exportOptionsPlist eo.plist -exportPath "$RUNNER_TEMP/ipa"
           ls -la "$RUNNER_TEMP/ipa"
           xcrun altool --upload-app -f "$RUNNER_TEMP"/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
