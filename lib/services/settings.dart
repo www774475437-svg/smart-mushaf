@@ -140,6 +140,13 @@ class AppSettings extends ChangeNotifier {
   bool get tasSelfFix => _p.getBool('tasSelfFix') ?? true;
   set tasSelfFix(bool v) => _set('tasSelfFix', v);
 
+  /// «المصحف الموضوعي»: the ayahs tinted by their subject.
+  bool get topicColors => _p.getBool('topicColors') ?? false;
+  set topicColors(bool v) => _set('topicColors', v);
+
+  /// Asks the pages to draw again (data they wait for has arrived).
+  void touch() => notifyListeners();
+
   /// The language he reads the meanings in ('ar': the mushaf alone).
   String get lang => _p.getString('lang') ?? 'ar';
   set lang(String v) => _set('lang', v);

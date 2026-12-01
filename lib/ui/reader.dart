@@ -18,6 +18,7 @@ import 'gharib_sheet.dart';
 import '../data/layout.dart';
 import 'books.dart';
 import 'common.dart';
+import 'topics_screen.dart';
 import 'mushaf_lines.dart';
 import 'reciter_sheet.dart';
 import 'search.dart';
@@ -1183,6 +1184,14 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                   onChanged: (t) => st.theme = t,
                 ),
                 const SizedBox(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.palette_outlined),
+                  title: const Text('المصحف الموضوعي', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('تلوين الآيات بحسب الموضوع'),
+                  trailing: Switch(value: st.topicColors, onChanged: (v) => st.topicColors = v),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
+                ),
                 const Text('طريقة القراءة', style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 Pills<bool>(

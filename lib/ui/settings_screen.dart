@@ -8,6 +8,7 @@ import '../services/settings.dart';
 import 'books.dart';
 import 'common.dart';
 import 'reciters_screen.dart';
+import 'topics_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -23,13 +24,20 @@ class SettingsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.only(bottom: 40),
             children: [
-              GroupCard(title: 'اللغة', children: [
+              GroupCard(title: 'اللغة والمصحف الموضوعي', children: [
                 ListTile(
                   leading: const Icon(Icons.language_rounded, color: kEmerald),
                   title: const Text('لغة المعاني والصوت', style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(kLangNative[st.lang] ?? st.lang),
                   trailing: const Icon(Icons.chevron_left_rounded),
                   onTap: () => showLanguagePicker(context),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.palette_outlined, color: kEmerald),
+                  title: const Text('المصحف الموضوعي', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(st.topicColors ? 'تلوين الآيات بحسب الموضوع: مفعّل' : 'تلوين الآيات بحسب الموضوع'),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
                 ),
               ]),
               GroupCard(title: 'المظهر', children: [

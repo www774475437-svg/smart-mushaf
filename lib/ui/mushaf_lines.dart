@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/layout.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
+import '../data/topics.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
@@ -115,6 +116,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final audioG = AudioCtl.I.active ? AudioCtl.I.currentG : null;
     final hl = UserStore.I.highlights;
     final night = st.theme == ReadTheme.night;
+    if (st.topicColors && !Topics.I.ready) Topics.I.load();
     // the ayah marks: a warm brown that sits quietly on the cream page
     final info = night ? const Color(0xFF7BCBB0) : const Color(0xFFA5803A);
     final small = TextStyle(color: labelBrown(AppSettings.I.theme), fontSize: 15, fontWeight: FontWeight.w500);
@@ -157,6 +159,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           final gap = centered ? fs * (glyphs ? 0.04 : 0.11) : math.max(0.0, (w - natural) / (2 * n));
           final kids = <Widget>[];
           // background of each word, so neighbouring words of one ayah join into one rounded shape
+          final topicOn = st.topicColors && widget.recite == null && widget.showInfo && Topics.I.ready;
           final bgs = List<Color?>.filled(n, null);
           final fgs = List<Color>.filled(n, col.text);
           for (var k = 0; k < n; k++) {
@@ -170,6 +173,10 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               bgs[k] = col.accent.withValues(alpha: 0.30);
             } else if (hl[wd.g] != null) {
               bgs[k] = kHighlightColors[hl[wd.g]!.clamp(0, kHighlightColors.length - 1)].withValues(alpha: 0.42);
+            } else if (topicOn) {
+              // the thematic mushaf: a soft tint by the subject of the ayah
+              final f = Topics.I.familyOf(wd.g);
+              if (f != null) bgs[k] = kTopicColors[f % kTopicColors.length].withValues(alpha: night ? 0.24 : 0.36);
             }
             if (wd.end && fgs[k] == col.text) fgs[k] = info;
             if (widget.recite != null && !wd.end) {
