@@ -171,7 +171,8 @@ class _BookPageState extends State<BookPage> {
 
   List<InlineSpan> _spans(String s, Color red) {
     final out = <InlineSpan>[];
-    final re = RegExp(r'[﴿{][^﴾}]{1,400}[﴾}]');
+    // ayah words between ayah brackets or braces, and words with tashkeel between plain brackets
+    final re = RegExp('[﴿{][^﴾}]{1,400}[﴾}]|\\([^()]{0,60}[\u064B-\u0652][^()]{0,60}\\)');
     var at = 0;
     for (final m in re.allMatches(s)) {
       if (m.start > at) out.add(TextSpan(text: s.substring(at, m.start)));

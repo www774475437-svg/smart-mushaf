@@ -139,9 +139,9 @@ class AudioCtl extends ChangeNotifier {
       return;
     }
     final st = AppSettings.I;
-    final rep = st.repeatAyah.clamp(1, 50);
+    final rep = st.repeatAyah.clamp(1, 100);
     final rng = st.repeatRange;
-    final rounds = rng == 0 ? 1 : rng.clamp(1, 50);
+    final rounds = rng == 0 ? 1 : rng.clamp(1, 100);
     final children = <AudioSource>[];
     final queue = <int>[];
     for (var k = 0; k < rounds; k++) {

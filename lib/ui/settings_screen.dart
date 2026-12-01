@@ -160,20 +160,43 @@ class SettingsScreen extends StatelessWidget {
                 }),
                 _stepper(context, Icons.repeat_one_rounded, const Color(0xFF2E7D32), 'تكرار كل آية',
                     '${ar(st.repeatAyah)} ${st.repeatAyah == 1 ? 'مرة' : 'مرات'}', () {
-                  if (st.repeatAyah > 1) st.repeatAyah = st.repeatAyah - 1;
+                  // one by one up to ten, then in wider steps up to a hundred
+                  const big = [10, 15, 20, 30, 40, 50, 70, 100];
+                  final v = st.repeatAyah;
+                  if (v > 10) {
+                    st.repeatAyah = big.lastWhere((x) => x < v, orElse: () => 10);
+                  } else if (v > 1) {
+                    st.repeatAyah = v - 1;
+                  }
                 }, () {
-                  if (st.repeatAyah < 20) st.repeatAyah = st.repeatAyah + 1;
+                  const big = [15, 20, 30, 40, 50, 70, 100];
+                  final v = st.repeatAyah;
+                  if (v < 10) {
+                    st.repeatAyah = v + 1;
+                  } else if (v < 100) {
+                    st.repeatAyah = big.firstWhere((x) => x > v, orElse: () => 100);
+                  }
                 }),
                 _stepper(context, Icons.repeat_rounded, const Color(0xFFEF6C00), 'تكرار المقطع',
                     st.repeatRange == 0 ? 'بلا توقف' : '${ar(st.repeatRange)} ${st.repeatRange == 1 ? 'مرة' : 'مرات'}', () {
-                  if (st.repeatRange == 0) {
-                    st.repeatRange = 20;
-                  } else if (st.repeatRange > 1) {
-                    st.repeatRange = st.repeatRange - 1;
+                  const big = [10, 15, 20, 30, 40, 50, 70, 100];
+                  final v = st.repeatRange;
+                  if (v == 0) {
+                    st.repeatRange = 100;
+                  } else if (v > 10) {
+                    st.repeatRange = big.lastWhere((x) => x < v, orElse: () => 10);
+                  } else if (v > 1) {
+                    st.repeatRange = v - 1;
                   }
                 }, () {
-                  if (st.repeatRange == 0) return;
-                  st.repeatRange = st.repeatRange >= 20 ? 0 : st.repeatRange + 1;
+                  const big = [15, 20, 30, 40, 50, 70, 100];
+                  final v = st.repeatRange;
+                  if (v == 0) return;
+                  if (v < 10) {
+                    st.repeatRange = v + 1;
+                  } else {
+                    st.repeatRange = v >= 100 ? 0 : big.firstWhere((x) => x > v, orElse: () => 100);
+                  }
                 }),
                 SwitchListTile(
                   secondary: const IconSquare(Icons.playlist_play_rounded, Color(0xFF00838F)),
