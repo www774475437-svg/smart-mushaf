@@ -158,6 +158,33 @@ class BookPage extends StatefulWidget {
 
 class _BookPageState extends State<BookPage> {
   final Map<String, Future<String>> _texts = {};
+  final Map<int, GlobalKey> _keys = {};
+  int? _followed;
+
+  @override
+  void initState() {
+    super.initState();
+    AudioCtl.I.addListener(_follow);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+  }
+
+  @override
+  void dispose() {
+    AudioCtl.I.removeListener(_follow);
+    super.dispose();
+  }
+
+  /// The page moves down with the reciter: the ayah he is reading is brought to the top.
+  void _follow() {
+    if (!mounted || !AudioCtl.I.active) return;
+    final g = AudioCtl.I.currentG;
+    if (g == null || g == _followed) return;
+    final ctx = _keys[g]?.currentContext;
+    if (ctx == null) return;
+    _followed = g;
+    Scrollable.ensureVisible(ctx, alignment: 0.08, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+  }
+
   final Map<int, Offset> _fingers = {};
   double? _pinchStart, _fontStart;
   late double _font = AppSettings.I.bookFont;
@@ -277,13 +304,13 @@ class _BookPageState extends State<BookPage> {
                   },
                   onPointerUp: (e) => _lift(e.pointer),
                   onPointerCancel: (e) => _lift(e.pointer),
-                  child: ListView.builder(
+                  // every ayah is built at once, so that the page can be moved to any of them
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.only(bottom: 70),
-                    itemCount: ids.length,
-                    itemBuilder: (c, i) {
-                      final g = ids[i];
+                    child: Column(children: [
+                    for (final g in ids) () {
                       final ay = q.ayahs[g];
-                      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      return Column(key: _keys.putIfAbsent(g, () => GlobalKey()), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (ay.a == 1) ...[
                           Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: SurahFrame(s: ay.s, col: col, height: 44)),
                           if (ay.s != 1 && ay.s != 9)
@@ -324,7 +351,8 @@ class _BookPageState extends State<BookPage> {
                         ),
                         for (final t in src) _card(t, g, col, th, src.length > 1),
                       ]);
-                    },
+                    }(),
+                    ]),
                   ),
                 ),
               ),
@@ -504,7 +532,33 @@ class _BookPickerState extends State<_BookPicker> {
     }
 
     Widget bookRow(TafsirSource t) => row(t.id, t.name, t.author, t: t);
-    Widget mushafRow() => row('', 'مصحف المدينة النبوية', 'صفحات المصحف كما هي');
+    // the mushaf itself: first in the list, a stronger shade and a little larger
+    Widget mushafCard() => Container(
+          margin: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: night ? const Color(0xFF24332D) : const Color(0xFFEBDDC6),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: brown.withValues(alpha: 0.45)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: edit ? null : () => _pick(null),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 14, 16),
+              child: Row(children: [
+                Icon(Icons.menu_book_rounded, color: brown, size: 30),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('مصحف المدينة النبوية', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: text)),
+                    Text('صفحات المصحف كما هي', style: TextStyle(fontSize: 13.5, color: brown, height: 1.5)),
+                  ]),
+                ),
+                if (sel.isEmpty) const Icon(Icons.check_circle_rounded, color: green, size: 26),
+              ]),
+            ),
+          ),
+        );
 
     final arabic = [...kTafsirs, ...svc.library.where((t) => t.group == 'tafsir')];
     final lugha = svc.library.where((t) => t.group == 'lugha').toList();
@@ -556,6 +610,8 @@ class _BookPickerState extends State<_BookPicker> {
               controller: sc,
               padding: const EdgeInsets.only(bottom: 30),
               children: [
+                mushafCard(),
+                const SizedBox(height: 12),
                 if (!edit)
                   group([
                     SwitchListTile(
@@ -614,12 +670,10 @@ class _BookPickerState extends State<_BookPicker> {
                     child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('اعرضها في الصفحة')),
                   ),
                 ],
-                if (pins.isNotEmpty) ...[
+                if (pins.any((id) => id.isNotEmpty)) ...[
                   head('المثبّتة'),
-                  group([for (final id in pins) id.isEmpty ? mushafRow() : bookRow(svc.byId(id))]),
+                  group([for (final id in pins) if (id.isNotEmpty) bookRow(svc.byId(id))]),
                 ],
-                head('المصاحف'),
-                group([mushafRow()]),
                 head('العربية'),
                 group([for (final t in arabic) bookRow(t)]),
                 if (lugha.isNotEmpty) ...[
