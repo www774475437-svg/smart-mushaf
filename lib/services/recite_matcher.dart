@@ -438,3 +438,45 @@ int? findStart(List<MWord> words, List<String> heard, int at, {double need = 0.7
   if (bestSim - second < 0.1) return null; // two ayahs open alike: wait for more words
   return best;
 }
+
+/// A word said wrong and then said again rightly, with the word after it, is not a mistake:
+/// he caught himself. Only the few words said right after the slip are looked at, so that the
+/// same words coming again later in the text (a refrain) do not hide a real mistake.
+class SelfFix {
+  final Map<String, int> redAt = {};
+  final Set<String> fixed = {};
+  static const int window = 6;
+
+  void reset() {
+    redAt.clear();
+    fixed.clear();
+  }
+
+  /// The listener began a new transcript: the places kept are no longer true.
+  void restart() => redAt.updateAll((k, v) => 0);
+
+  /// Lifts the red in [state] from the words he mended. Returns how many are lifted now.
+  int apply(List<MWord> words, Map<String, int> state, List<String> heard, int idx) {
+    for (var k = (idx - 10).clamp(0, words.length); k < idx && k < words.length; k++) {
+      final key = words[k].key;
+      if (state[key] != 2 || fixed.contains(key)) continue;
+      final at = redAt.putIfAbsent(key, () => heard.length);
+      final end = heard.length < at + window ? heard.length : at + window;
+      for (var j = at; j < end; j++) {
+        if (!sameWord(heard[j], words[k].norm)) continue;
+        if (k + 1 >= words.length || (j + 1 < heard.length && sameWord(heard[j + 1], words[k + 1].norm))) {
+          fixed.add(key);
+          break;
+        }
+      }
+    }
+    var n = 0;
+    for (final key in fixed) {
+      if (state[key] == 2) {
+        state[key] = 1;
+        n++;
+      }
+    }
+    return n;
+  }
+}

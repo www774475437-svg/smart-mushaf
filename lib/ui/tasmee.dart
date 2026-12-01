@@ -59,8 +59,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   bool peekAll = false;
   int _rangeWrong = 0, _redSeen = 0;
   // a word said wrong and then said again rightly is not a mistake
-  final Map<String, int> _redAt = {};
-  final Set<String> _fixed = {};
+  final SelfFix _fix = SelfFix();
   Timer? _buzz;
 
   // the whole session, over all its pages, for the summary at the end
@@ -171,8 +170,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     heard = '';
     peekAll = false;
     _redSeen = 0;
-    _redAt.clear();
-    _fixed.clear();
+    _fix.reset();
     _buzz?.cancel();
     _startKey = null;
     _skipped = 0;
@@ -393,7 +391,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   void _consume(List<String> heardWords, [List<String>? raw]) {
     if (heardWords.length < _from) {
       // the engine started a new transcript
-      _redAt.updateAll((k, v) => 0);
+      _fix.restart();
       _from = 0;
       _rebase();
     }
@@ -508,24 +506,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     state
       ..clear()
       ..addAll(st);
-    if (!widget.follow) {
-      // he went back and said the word rightly, with the word after it: the red is lifted
-      for (var k = (idx - 10).clamp(0, words.length); k < idx && k < words.length; k++) {
-        final key = words[k].key;
-        if (state[key] != 2 || _fixed.contains(key)) continue;
-        final at = _redAt.putIfAbsent(key, () => heardWords.length);
-        for (var j = at; j < heardWords.length; j++) {
-          if (!sameWord(heardWords[j], words[k].norm)) continue;
-          if (k + 1 >= words.length || (j + 1 < heardWords.length && sameWord(heardWords[j + 1], words[k + 1].norm))) {
-            _fixed.add(key);
-            break;
-          }
-        }
-      }
-      for (final key in _fixed) {
-        if (state[key] == 2) state[key] = 1;
-      }
-    }
+    if (!widget.follow && AppSettings.I.tasSelfFix) _fix.apply(words, state, heardWords, idx);
     final red = state.values.where((v) => v == 2).length;
     if (!_quiet) {
       // the phone shakes only for a mistake that stays: he is given a moment to mend it himself

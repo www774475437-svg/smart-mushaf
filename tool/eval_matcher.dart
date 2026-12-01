@@ -9,6 +9,9 @@ void main(List<String> args) {
   final data = jsonDecode(File(args[0]).readAsStringSync()) as Map<String, dynamic>;
   final strict = args.length > 1 ? int.parse(args[1]) : 1;
   if (args.length > 2 && args[2] == 'start') return startTest(data);
+  final fixOn = args.contains('fix');
+  args = args.where((a) => a != 'fix').toList();
+  final per = <String, List<int>>{}; // by the judges' label: clips, flagged, not finished, words, red, lifted
   if (args.length > 3) {
     junkJump = int.parse(args[2]);
     junkLife = double.parse(args[3]);
@@ -45,6 +48,8 @@ void main(List<String> args) {
     var lastRaw = <String>[];
     final everRed = <String>{};
     final seen = <String, int>{};
+    final fix = SelfFix();
+    var lifted = 0;
     for (final e in c['events'] as List) {
       final at = (e[0] as num).toDouble();
       final fin = e[1] == 'f';
@@ -68,6 +73,7 @@ void main(List<String> args) {
       if (out.idx >= idx) {
         idx = out.idx;
         state = out.state;
+        if (fixOn) lifted = fix.apply(words, state, raw.map(normAr).toList(), idx);
       }
       if (fin) {
         if (out.junk > junk) junkAt = (e[0] as num).toDouble();
@@ -104,15 +110,26 @@ void main(List<String> args) {
     if (blue.isNotEmpty) print('   blue: ${blue.map((w) => w.text).join('، ')}');
     if (idx < words.length) print('   stopped before: ${words[idx].norm}');
     if (red.isNotEmpty || blue.isNotEmpty || idx < words.length) print('   heard: ${lastRaw.join(' ')}');
+    final lab = (c['name'] as String).split(' ').last;
+    if (lab == 'correct' || lab == 'in_correct') {
+      final p = per.putIfAbsent(lab, () => List.filled(6, 0));
+      p[0]++;
+      if (red.isNotEmpty || idx < words.length) p[1]++;
+      if (idx < words.length) p[2]++;
+      p[3] += words.length;
+      p[4] += red.length;
+      p[5] += lifted;
+    }
     tw += words.length;
     tRed += red.length;
     tBlue += blue.length;
     tLeft += words.length - idx;
   }
+  per.forEach((lab, p) => print('LABEL $lab fix $fixOn strict $strict: clips ${p[0]} | flagged ${p[1]} | not finished ${p[2]} | words ${p[3]} | red ${p[4]} | lifted ${p[5]}'));
   lags.sort();
   final med = lags.isEmpty ? 0 : lags[lags.length ~/ 2];
   final p90 = lags.isEmpty ? 0 : lags[(lags.length * 0.9).floor().clamp(0, lags.length - 1)];
-  print('TOTAL words $tw | not reached $tLeft (${(100 * tLeft / tw).toStringAsFixed(2)}%) | red that came and went $tFlick | wrongly red $tRed (${(100 * tRed / tw).toStringAsFixed(2)}%) | '
+  print('TOTAL fix $fixOn strict $strict words $tw | not reached $tLeft (${(100 * tLeft / tw).toStringAsFixed(2)}%) | red that came and went $tFlick | wrongly red $tRed (${(100 * tRed / tw).toStringAsFixed(2)}%) | '
       'wrongly blue $tBlue (${(100 * tBlue / tw).toStringAsFixed(2)}%) | lag median ${med.toStringAsFixed(1)}s, 90% under ${p90.toStringAsFixed(1)}s');
 }
 
