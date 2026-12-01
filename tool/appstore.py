@@ -72,3 +72,173 @@ for b in api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=4').
     print('build', ba['version'], ba['processingState'], '| encryption answered', ba.get('usesNonExemptEncryption') is not None, '| expired', ba.get('expired'))
 for s in api('GET', f'/v1/apps/{aid}/reviewSubmissions?limit=5').get('data', []):
     print('review submission', s['attributes'].get('state'), s['attributes'].get('submittedDate'))
+
+# ======================= filling the page (DO=prepare) and sending it to review (DO=submit) =======================
+import glob, hashlib, sys
+
+DO = e.get('DO', 'look')
+if DO not in ('prepare', 'submit'):
+    sys.exit(0)
+SITE = 'https://www774475437-svg.github.io/smart-mushaf/'
+
+
+def rd(name):
+    return open('tool/store/' + name, encoding='utf-8').read().strip()
+
+
+def ok(r, what):
+    good = 'error' not in r
+    print(('done: ' if good else 'FAILED: ') + what)
+    return good
+
+
+print('================ prepare')
+ok(api('PATCH', f'/v1/apps/{aid}', {'data': {'type': 'apps', 'id': aid, 'attributes': {'contentRightsDeclaration': 'USES_THIRD_PARTY_CONTENT'}}}), 'content rights')
+
+inf = api('GET', f'/v1/apps/{aid}/appInfos')['data'][0]
+ok(api('PATCH', f"/v1/appInfos/{inf['id']}", {'data': {'type': 'appInfos', 'id': inf['id'], 'relationships': {
+    'primaryCategory': {'data': {'type': 'appCategories', 'id': 'REFERENCE'}},
+    'secondaryCategory': {'data': {'type': 'appCategories', 'id': 'EDUCATION'}}}}}), 'categories')
+for l in api('GET', f"/v1/appInfos/{inf['id']}/appInfoLocalizations").get('data', []):
+    ok(api('PATCH', f"/v1/appInfoLocalizations/{l['id']}", {'data': {'type': 'appInfoLocalizations', 'id': l['id'],
+       'attributes': {'privacyPolicyUrl': SITE + 'privacy.html'}}}), 'privacy policy link ' + l['attributes']['locale'])
+
+# age rating: nothing of any of it is in the app
+ar = api('GET', f"/v1/appInfos/{inf['id']}/ageRatingDeclaration").get('data')
+if ar:
+    skip = ('kidsAgeBand', 'gracRatingClassificationNumber', 'developerAgeRatingInfoUrl', 'koreaAgeRatingOverride', 'ageRatingOverride', 'ageRatingOverrideV2')
+    left = [k for k, v in ar['attributes'].items() if v is None and k not in skip]
+    bad = []
+    for k in left:
+        for val in (False, 'NONE'):
+            req = urllib.request.Request(f"https://api.appstoreconnect.apple.com/v1/ageRatingDeclarations/{ar['id']}", method='PATCH',
+                                         data=json.dumps({'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': {k: val}}}).encode(),
+                                         headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+            try:
+                urllib.request.urlopen(req, timeout=60).read()
+                break
+            except urllib.error.HTTPError as x:
+                last = x.read().decode()[:300]
+        else:
+            bad.append(k)
+            print('  age answer not set:', k, last)
+    print('done: age rating' if not bad else 'FAILED: age rating ' + str(bad))
+
+# availability in every country, free
+if 'data' not in api('GET', f'/v1/apps/{aid}/appAvailabilityV2'):
+    ts = []
+    nxt = '/v1/territories?limit=200'
+    while nxt:
+        r = api('GET', nxt)
+        ts += [t['id'] for t in r.get('data', [])]
+        nxt = (r.get('links', {}).get('next') or '').replace('https://api.appstoreconnect.apple.com', '') or None
+    ok(api('POST', '/v2/appAvailabilities', {
+        'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': True},
+                 'relationships': {'app': {'data': {'type': 'apps', 'id': aid}},
+                                   'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${t%s}' % t} for t in ts]}}},
+        'included': [{'type': 'territoryAvailabilities', 'id': '${t%s}' % t, 'attributes': {'available': True},
+                      'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in ts]}), 'availability in %d countries' % len(ts))
+mp = api('GET', f'/v1/appPriceSchedules/{aid}/manualPrices?limit=5')
+if not mp.get('data'):
+    pts = api('GET', f'/v1/apps/{aid}/appPricePoints?filter[territory]=USA&limit=200').get('data', [])
+    free = next((x['id'] for x in pts if float(x['attributes']['customerPrice']) == 0.0), None)
+    if free:
+        ok(api('POST', '/v1/appPriceSchedules', {
+            'data': {'type': 'appPriceSchedules', 'relationships': {
+                'app': {'data': {'type': 'apps', 'id': aid}}, 'baseTerritory': {'data': {'type': 'territories', 'id': 'USA'}},
+                'manualPrices': {'data': [{'type': 'appPrices', 'id': '${p0}'}]}}},
+            'included': [{'type': 'appPrices', 'id': '${p0}', 'attributes': {'startDate': None},
+                          'relationships': {'appPricePoint': {'data': {'type': 'appPricePoints', 'id': free}}}}]}), 'price: free')
+    else:
+        print('FAILED: the free price point was not found')
+else:
+    print('price already set')
+
+ver = next(v for v in api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=5')['data']
+           if (v['attributes'].get('appStoreState') or '') in ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY'))
+vid = ver['id']
+ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid,
+   'attributes': {'copyright': '2026 أبو عبد الرحمن الأثري', 'releaseType': 'AFTER_APPROVAL'}}}), 'copyright and release after approval')
+
+# the newest build that is ready; only an iPhone-only one when WANT_BUILD says which is the first such build
+want = int(e.get('MIN_BUILD') or 0)
+bs = [b for b in api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=6').get('data', [])
+      if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired') and int(b['attributes']['version']) >= want]
+build_ok = False
+if bs:
+    build_ok = ok(api('PATCH', f'/v1/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': bs[0]['id']}}), 'build ' + bs[0]['attributes']['version'] + ' attached')
+else:
+    print('FAILED: no ready build numbered %d or later yet' % want)
+
+for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
+    lid = l['id']
+    ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': {
+        'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
+        'supportUrl': SITE + 'support.html', 'marketingUrl': SITE}}}), 'page texts ' + l['attributes']['locale'])
+    files = [ln.strip() for ln in open('tool/store/shots.txt') if ln.strip() and not ln.startswith('#')] if os.path.exists('tool/store/shots.txt') else []
+    files = ['shots/' + f for f in files if os.path.exists('shots/' + f)]
+    if not files:
+        print('FAILED: no pictures to upload')
+        continue
+    sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets').get('data', [])
+    st = next((s for s in sets if s['attributes']['screenshotDisplayType'] == 'APP_IPHONE_67'), None)
+    if st:  # start clean so that the order is ours
+        for sh in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
+            api('DELETE', f"/v1/appScreenshots/{sh['id']}")
+    else:
+        st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'},
+                 'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}}).get('data')
+    if not st:
+        print('FAILED: the pictures set')
+        continue
+    up = 0
+    for f in files:
+        blob = open(f, 'rb').read()
+        r = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(blob)},
+                'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}}).get('data')
+        if not r:
+            continue
+        for op in r['attributes']['uploadOperations']:
+            q = urllib.request.Request(op['url'], method=op['method'], data=blob[op['offset']:op['offset'] + op['length']],
+                                       headers={h['name']: h['value'] for h in op['requestHeaders']})
+            urllib.request.urlopen(q, timeout=180).read()
+        c = api('PATCH', f"/v1/appScreenshots/{r['id']}", {'data': {'type': 'appScreenshots', 'id': r['id'],
+                'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
+        up += 'error' not in c
+    print('done: pictures uploaded %d of %d' % (up, len(files)))
+
+# who Apple's reviewer can reach: the same contact already given for TestFlight
+bd = (api('GET', f'/v1/apps/{aid}/betaAppReviewDetail').get('data') or {}).get('attributes', {})
+contact = {k: bd.get(k) for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')}
+if e.get('PHONE'):
+    contact['contactPhone'] = e['PHONE']
+print('contact known:', {k: bool(v) for k, v in contact.items()})
+attrs = dict({k: v for k, v in contact.items() if v}, demoAccountRequired=False, notes=rd('review_notes.txt'))
+rdv = api('GET', f'/v1/appStoreVersions/{vid}/appStoreReviewDetail').get('data')
+if rdv:
+    ok(api('PATCH', f"/v1/appStoreReviewDetails/{rdv['id']}", {'data': {'type': 'appStoreReviewDetails', 'id': rdv['id'], 'attributes': attrs}}), 'review contact and notes')
+else:
+    ok(api('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': attrs,
+       'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}}), 'review contact and notes')
+
+if DO == 'submit':
+    print('================ submit')
+    if not build_ok:
+        print('FAILED: not sent, the build is not attached')
+        sys.exit(0)
+    subs = api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&limit=5').get('data', [])
+    sub = subs[0] if subs else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+                                   'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}}).get('data')
+    if not sub:
+        print('FAILED: the review request could not be opened')
+        sys.exit(0)
+    items = api('GET', f"/v1/reviewSubmissions/{sub['id']}/items").get('data', [])
+    if not items:
+        it = api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
+        if 'error' in it:
+            print('FAILED: the version could not be added to the review request (see the reason above)')
+            sys.exit(0)
+    r = api('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}})
+    print('SENT TO APPLE REVIEW:', r['data']['attributes'].get('state') if 'data' in r else 'FAILED')

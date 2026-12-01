@@ -1,0 +1,7 @@
+Tibyan Al-Quran is a Quran reader. No account or sign-in is needed; every feature opens directly.
+
+- Microphone: used only in the recitation check ("تسميع"): the user recites from memory and the app follows word by word. Recognition runs on the device with a bundled model.
+- Location: used on the device only, to calculate prayer times and the qibla direction.
+- Background audio: Quran recitation keeps playing when the screen is locked.
+- The "المجلس" tab is a preview of study circles with sample data stored on the device. It has no accounts, no live calls and no purchases in this version; nothing is sold in the app.
+- The app has no ads, no tracking and no in-app purchases.

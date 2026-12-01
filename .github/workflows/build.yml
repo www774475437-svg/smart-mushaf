@@ -139,6 +139,9 @@ jobs:
           ls build/web/hajuri | wc -l
           du -sh build/web
 
+      - name: Add the privacy and support pages
+        run: cp tool/site/*.html build/web/
+
       - name: Publish website (gh-pages branch)
         uses: peaceiris/actions-gh-pages@v4
         with:

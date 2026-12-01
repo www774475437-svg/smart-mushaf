@@ -2,6 +2,13 @@ name: App Store page
 
 on:
   workflow_dispatch:
+    inputs:
+      do:
+        description: look / prepare / submit
+        default: look
+      min_build:
+        description: the first build number that may be attached
+        required: false
 
 jobs:
   page:
@@ -10,6 +17,12 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      PHONE: ${{ secrets.REVIEW_PHONE }}
+      DO: ${{ inputs.do }}
+      MIN_BUILD: ${{ inputs.min_build }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+      - name: The pictures of the store page
+        run: git clone -q --depth 1 -b storeshots https://github.com/${{ github.repository }} shots || mkdir shots
       - run: pip install -q pyjwt cryptography && python3 tool/appstore.py

@@ -31,6 +31,8 @@ team = os.environ.get('APPLE_TEAM_ID', '')
 if team:
     s = s.replace('PRODUCT_BUNDLE_IDENTIFIER = com.abualathari.smartMushaf;',
                   'PRODUCT_BUNDLE_IDENTIFIER = com.abualathari.smartMushaf;\n\t\t\t\tDEVELOPMENT_TEAM = %s;' % team)
+# the first App Store version is for the iPhone; the iPad layout comes in a later version
+s = re.sub(r'TARGETED_DEVICE_FAMILY = "[\d,]+";', 'TARGETED_DEVICE_FAMILY = "1";', s)
 pbx.write_text(s)
 
 # app icon (no transparency allowed by the App Store)
