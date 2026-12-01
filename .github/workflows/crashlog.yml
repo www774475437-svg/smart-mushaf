@@ -41,36 +41,28 @@ jobs:
             adb exec-out screencap -p > shot.png || true
             # a walk through the first screens, with a picture of each
             adb shell wm size
-            adb shell input tap 64 597; sleep 2; adb exec-out screencap -p > w1.png || true
-            adb shell input tap 64 597; sleep 2; adb exec-out screencap -p > w2.png || true
-            adb shell input tap 64 597; sleep 2; adb exec-out screencap -p > w3.png || true
-            adb shell input tap 64 597; sleep 9; adb exec-out screencap -p > mushaf.png || true
-            adb shell input tap 160 600; sleep 9; adb exec-out screencap -p > tasmee.png || true
-            adb shell input tap 68 463; sleep 2; adb shell input tap 68 463; sleep 2; adb shell input tap 68 463; sleep 2; adb shell input tap 68 463; sleep 3; adb exec-out screencap -p > tasmee2.png || true
-            adb shell input tap 72 52; sleep 3; adb exec-out screencap -p > options.png || true
-            adb shell input keyevent 4; sleep 2; adb shell input tap 292 52; sleep 4; adb exec-out screencap -p > back.png || true
-            adb shell input tap 160 330; sleep 2; adb exec-out screencap -p > bars.png || true
-            adb shell input tap 160 52; sleep 4; adb exec-out screencap -p > picker.png || true
-            adb shell input tap 160 400; sleep 9; adb exec-out screencap -p > book.png || true
-            adb shell input swipe 160 450 160 250 300; sleep 3; adb exec-out screencap -p > book2.png || true
-            adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > browse.png || true
-            adb shell input swipe 160 500 160 150 400; sleep 3; adb exec-out screencap -p > browse2.png || true
-            adb shell input swipe 160 500 160 150 400; sleep 3; adb exec-out screencap -p > browse3.png || true
-            adb shell input swipe 160 150 160 600 200; sleep 1; adb shell input swipe 160 150 160 600 200; sleep 3
-            adb shell input tap 240 250; sleep 5; adb exec-out screencap -p > adhkar.png || true
-            adb shell input tap 160 140; sleep 6; adb exec-out screencap -p > fiqh.png || true
-            adb shell input tap 160 280; sleep 5; adb exec-out screencap -p > fiqhpage.png || true
-            adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 3
-            adb shell input tap 240 330; sleep 5; adb exec-out screencap -p > dhikr.png || true
-            adb shell input tap 160 300; sleep 2; adb exec-out screencap -p > dhikr2.png || true
-            adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 3
-            adb shell input tap 80 250; sleep 5; adb exec-out screencap -p > dua.png || true
-            adb shell input tap 160 150; sleep 5; adb exec-out screencap -p > qdua.png || true
-            adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 3
-            adb shell input swipe 160 500 160 150 400; sleep 2; adb shell input swipe 160 500 160 150 400; sleep 3; adb exec-out screencap -p > browse3.png || true
-            adb shell input tap 240 330; sleep 5; adb exec-out screencap -p > tool1.png || true
-            adb shell input keyevent 4; sleep 3
-            adb shell input tap 80 330; sleep 5; adb exec-out screencap -p > tool2.png || true
+            adb shell input tap 64 597; sleep 2
+            adb shell input tap 64 597; sleep 2
+            adb shell input tap 64 597; sleep 2
+            adb shell input tap 64 597; sleep 9; adb exec-out screencap -p > a_mushaf.png || true
+            adb shell input tap 160 330; sleep 2; adb exec-out screencap -p > a_bars.png || true
+            adb shell input tap 249 600; sleep 4; adb exec-out screencap -p > b_browse.png || true
+            adb shell input swipe 160 500 160 200 500; sleep 2; adb exec-out screencap -p > b_browse2.png || true
+            adb shell input swipe 160 500 160 200 500; sleep 2; adb exec-out screencap -p > b_browse3.png || true
+            adb shell input swipe 160 500 160 200 500; sleep 2; adb exec-out screencap -p > b_browse4.png || true
+            adb shell input swipe 160 200 160 600 200; sleep 1; adb shell input swipe 160 200 160 600 200; sleep 1; adb shell input swipe 160 200 160 600 200; sleep 3
+            adb exec-out screencap -p > b_browse5.png || true
+            adb shell input tap 88 600; sleep 6; adb exec-out screencap -p > c_listen.png || true
+            adb shell input swipe 160 500 160 200 500; sleep 2; adb exec-out screencap -p > c_listen2.png || true
+            adb shell input swipe 160 500 160 200 500; sleep 2; adb exec-out screencap -p > c_listen3.png || true
+            adb shell input swipe 160 200 160 600 200; sleep 1; adb shell input swipe 160 200 160 600 200; sleep 3
+            adb shell input tap 40 600; sleep 4; adb exec-out screencap -p > d_library.png || true
+            adb shell input swipe 160 500 160 200 500; sleep 2; adb exec-out screencap -p > d_library2.png || true
+            adb shell input swipe 160 500 160 200 500; sleep 2; adb exec-out screencap -p > d_library3.png || true
+            adb shell input swipe 160 200 160 600 200; sleep 1; adb shell input swipe 160 200 160 600 200; sleep 3
+            adb shell input tap 184 600; sleep 4; adb exec-out screencap -p > e_majlis.png || true
+            adb shell input tap 280 600; sleep 4; adb exec-out screencap -p > f_mushaf.png || true
+            adb shell input tap 137 600; sleep 8; adb exec-out screencap -p > g_tasmee.png || true
             adb logcat -d > log.txt
             grep -c "ANR in" log.txt || true
             grep -n -A40 "FATAL EXCEPTION\|Fatal signal\|AndroidRuntime: \|E/flutter" log.txt | head -200 || true
