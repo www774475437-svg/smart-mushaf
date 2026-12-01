@@ -157,6 +157,14 @@ class AppSettings extends ChangeNotifier {
   double get bookFont => _p.getDouble('bookFont') ?? 17;
   set bookFont(double v) => _set('bookFont', v);
 
+  /// Small values kept by the pages of «تصفح» (counters, last place in a book, and the like).
+  int numOf(String k, [int d = 0]) => _p.getInt('x_$k') ?? d;
+  void setNum(String k, int v) => _set('x_$k', v);
+  /// Kept without waking the pages that listen (a counter pressed many times).
+  void putNum(String k, int v) => _p.setInt('x_$k', v);
+  String textOf(String k, [String d = '']) => _p.getString('x_$k') ?? d;
+  void setText(String k, String v) => _set('x_$k', v);
+
   /// Tips shown once: the ones already closed.
   bool hintSeen(String id) => (_p.getStringList('hintsSeen') ?? const []).contains(id);
   void closeHint(String id) {

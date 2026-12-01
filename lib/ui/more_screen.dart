@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/store.dart';
+import 'adhkar.dart';
+import 'asma.dart';
 import 'extras.dart';
+import 'fiqh_book.dart';
+import 'tools.dart';
 import 'common.dart';
 import 'hajuri.dart';
 import 'hifz_extras.dart';
@@ -146,6 +150,12 @@ class MoreScreen extends StatelessWidget {
             GroupTile(icon: Icons.history_edu_rounded, color: const Color(0xFF6D4C41), title: 'أسباب النزول', onTap: () => go(const AsbabScreen())),
           ]),
           GroupCard(title: 'العبادة', children: [
+            GroupTile(icon: Icons.wb_sunny_rounded, color: kGoldDeep, title: 'الأذكار', subtitle: 'الصباح والمساء والنوم وسائر الأحوال', onTap: () => go(const AdhkarScreen())),
+            GroupTile(icon: Icons.volunteer_activism_rounded, color: kEmerald, title: 'الأدعية من القرآن والسنة', onTap: () => go(const DuaScreen())),
+            GroupTile(icon: Icons.auto_stories_rounded, color: kGoldDeep, title: 'فقه الأدعية والأذكار', subtitle: 'كتاب عبد الرزاق البدر', onTap: () => go(const FiqhBookScreen())),
+            GroupTile(icon: Icons.menu_book_rounded, color: kEmerald, title: 'شرح أسماء الله الحسنى', onTap: () => go(const AsmaScreen())),
+            GroupTile(icon: Icons.grain_rounded, color: kEmerald, title: 'المسبحة', onTap: () => go(const TasbihScreen())),
+            GroupTile(icon: Icons.calendar_month_rounded, color: kEmerald, title: 'التقويم الهجري', onTap: () => go(const HijriScreen())),
             GroupTile(icon: Icons.access_time_filled_rounded, color: const Color(0xFF6D4C41), title: 'أوقات الصلاة والقبلة', onTap: () => go(const PrayerScreen())),
           ]),
         ],

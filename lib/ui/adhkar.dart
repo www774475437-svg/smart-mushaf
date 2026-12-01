@@ -1,0 +1,528 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/browse_data.dart';
+import '../data/quran.dart';
+import '../services/settings.dart';
+import 'browse_kit.dart';
+import 'common.dart';
+import 'fiqh_book.dart';
+import 'reader.dart';
+
+/// Chapters of «حصن المسلم» that the book of al-Badr explains, by a part of the chapter's title there.
+const _explained = <int, String>{
+  0: 'أذكار طرفي النهار',
+  1: 'ومن أذكار النوم',
+  2: 'أذكار الاستيقاظ من النوم',
+  7: 'أذكار الخروج من المنزل',
+  8: 'أذكار دخول المنزل',
+  12: 'ما يقوله من سمع الأذان',
+  17: 'أذكار استفتاح الصلاة',
+  23: 'أذكار التشهد',
+  26: 'الأذكار بعد السلام',
+  27: 'دعاء الاستخارة',
+  31: 'دعاء القنوت',
+  33: 'دعاء الغم والهم والحزن',
+  34: 'أذكار الكرب',
+  40: 'ما يقوله من عليه دين',
+  62: 'دعاء الاستسقاء',
+  66: 'ما يقال عند رؤية الهلال',
+  68: 'أذكار الطعام والشراب',
+  76: 'ما يقال عند العطاس',
+  81: 'ما يقال عند الغضب',
+  84: 'كفارة المجلس',
+  95: 'أذكار ركوب الدابة والسفر',
+};
+
+/// The big slanted card that opens the book «فقه الأدعية والأذكار».
+class FiqhBookCard extends StatelessWidget {
+  const FiqhBookCard({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(26),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiqhBookScreen())),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 20, 18, 20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: const LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color(0xFF9A6A2C), Color(0xFF6E4A1E), Color(0xFF3F3220)],
+            ),
+            boxShadow: const [BoxShadow(color: Color(0x335A4020), blurRadius: 16, offset: Offset(0, 6))],
+          ),
+          child: Row(children: [
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0x66F1D9A6)),
+              ),
+              child: const Icon(Icons.auto_stories_rounded, color: Color(0xFFF6E3B8), size: 34),
+            ),
+            const SizedBox(width: 16),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('فقه الأدعية والأذكار',
+                    style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, height: 1.5)),
+                Text('عبد الرزاق بن عبد المحسن البدر',
+                    style: TextStyle(color: Color(0xFFF1D9A6), fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.6)),
+                SizedBox(height: 4),
+                Text('شرح الأذكار والأدعية ومعانيها في ثلاثة أجزاء',
+                    style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5)),
+              ]),
+            ),
+            const Icon(Icons.chevron_left_rounded, color: Color(0xFFF1D9A6), size: 28),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// «الأذكار»: the book card on top, the daily ones as large buttons, then every chapter under its heading.
+class AdhkarScreen extends StatefulWidget {
+  const AdhkarScreen({super.key});
+  @override
+  State<AdhkarScreen> createState() => _AdhkarScreenState();
+}
+
+class _AdhkarScreenState extends State<AdhkarScreen> {
+  String _q = '';
+
+  @override
+  void initState() {
+    super.initState();
+    AdhkarData.I.load().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _open(DhikrCat c) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DhikrScreen(cat: c)));
+
+  @override
+  Widget build(BuildContext context) {
+    final cats = AdhkarData.I.cats;
+    final q = _q.trim();
+    return Scaffold(
+      appBar: AppBar(title: const Text('الأذكار')),
+      body: cats.isEmpty
+          ? const LoadingBody()
+          : ListView(
+              padding: const EdgeInsets.only(bottom: 40),
+              children: [
+                const FiqhBookCard(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: TextField(
+                    onChanged: (v) => setState(() => _q = v),
+                    decoration: InputDecoration(
+                      hintText: 'بحث في الأذكار',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: Theme.of(context).colorScheme.surface,
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    ),
+                  ),
+                ),
+                if (q.isEmpty) ...[
+                  const SectionTitle('أذكار اليوم'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(children: [
+                      _Daily('الصباح والمساء', Icons.wb_twilight_rounded, const Color(0xFFB07A2A), () => _open(cats[0])),
+                      const SizedBox(width: 10),
+                      _Daily('النوم', Icons.nightlight_round, const Color(0xFF4A5A94), () => _open(cats[1])),
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(children: [
+                      _Daily('الاستيقاظ', Icons.wb_sunny_rounded, const Color(0xFF7A8A3A), () => _open(cats[2])),
+                      const SizedBox(width: 10),
+                      _Daily('بعد الصلاة', Icons.mosque_rounded, const Color(0xFF2F6F5E), () => _open(cats[26])),
+                    ]),
+                  ),
+                  for (final g in AdhkarData.groups) ...[
+                    SectionTitle(g.$1),
+                    RowsCard([
+                      for (final i in g.$2)
+                        if (i < cats.length) (cats[i].title, null, () => _open(cats[i])),
+                    ]),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(26, 18, 26, 0),
+                    child: Text('الأذكار من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.',
+                        style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  Builder(builder: (context) {
+                    final hits = [
+                      for (final c in cats)
+                        if (c.title.contains(q) || c.items.any((d) => _plain(d.text).contains(_plain(q)))) c,
+                    ];
+                    if (hits.isEmpty) {
+                      return const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا نتائج')));
+                    }
+                    return RowsCard([for (final c in hits) (c.title, null, () => _open(c))]);
+                  }),
+                ],
+              ],
+            ),
+    );
+  }
+}
+
+final RegExp _tashkeel = RegExp('[\u064B-\u065F\u0670\u0640]');
+String _plain(String s) => s.replaceAll(_tashkeel, '');
+
+class _Daily extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const _Daily(this.title, this.icon, this.color, this.onTap);
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: SoftCard(
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        child: Row(children: [
+          TintSquare(icon, color),
+          const SizedBox(width: 12),
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.4))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One chapter: each remembrance in its own card, with a counter to press as many times as it is said.
+class DhikrScreen extends StatefulWidget {
+  final DhikrCat cat;
+  const DhikrScreen({super.key, required this.cat});
+  @override
+  State<DhikrScreen> createState() => _DhikrScreenState();
+}
+
+class _DhikrScreenState extends State<DhikrScreen> {
+  final Map<int, int> _done = {};
+
+  void _tap(int i) {
+    final need = widget.cat.items[i].count;
+    final now = _done[i] ?? 0;
+    if (now >= need) return;
+    HapticFeedback.selectionClick();
+    setState(() => _done[i] = now + 1);
+    if (now + 1 >= need) HapticFeedback.mediumImpact();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.cat.items;
+    final finished = [for (var i = 0; i < items.length; i++) (_done[i] ?? 0) >= items[i].count].where((x) => x).length;
+    final chapter = _explained[widget.cat.id];
+    return ListenableBuilder(
+      listenable: AppSettings.I,
+      builder: (context, _) {
+        final size = readSize();
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(widget.cat.title, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700)),
+            actions: const [TextSizeButton()],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            children: [
+              if (items.length > 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+                  child: Row(children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: finished / items.length,
+                          minHeight: 6,
+                          color: brownOf(context),
+                          backgroundColor: brownOf(context).withValues(alpha: 0.15),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text('${ar(finished)} من ${ar(items.length)}',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
+                  ]),
+                ),
+              if (chapter != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SoftCard(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                    onTap: () => openFiqhChapter(context, chapter),
+                    child: Row(children: [
+                      Icon(Icons.auto_stories_rounded, color: brownOf(context)),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text('شرح هذا الباب من «فقه الأدعية والأذكار»',
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
+                      ),
+                      Icon(Icons.chevron_left_rounded, color: softInk(context)),
+                    ]),
+                  ),
+                ),
+              for (var i = 0; i < items.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _DhikrCard(
+                    d: items[i],
+                    done: _done[i] ?? 0,
+                    size: size,
+                    onTap: () => _tap(i),
+                    onReset: () => setState(() => _done.remove(i)),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DhikrCard extends StatelessWidget {
+  final Dhikr d;
+  final int done;
+  final double size;
+  final VoidCallback onTap, onReset;
+  const _DhikrCard({required this.d, required this.done, required this.size, required this.onTap, required this.onReset});
+
+  static String times(int n) {
+    if (n == 1) return 'مرة واحدة';
+    if (n == 2) return 'مرتان';
+    if (n >= 3 && n <= 10) return '${ar(n)} مرات';
+    return '${ar(n)} مرة';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final full = done >= d.count;
+    final brown = brownOf(context);
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+      onTap: onTap,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(d.text,
+            textAlign: TextAlign.justify,
+            style: TextStyle(fontFamily: 'Scheherazade', fontSize: size, height: 2.0, color: full ? softInk(context) : null)),
+        const SizedBox(height: 8),
+        Divider(height: 1, color: isDark(context) ? Colors.white10 : Colors.black12),
+        Row(children: [
+          SizedBox(
+            width: 46,
+            height: 46,
+            child: Stack(alignment: Alignment.center, children: [
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: CircularProgressIndicator(
+                  value: d.count == 0 ? 1 : (done / d.count).clamp(0.0, 1.0),
+                  strokeWidth: 3.2,
+                  color: full ? const Color(0xFF2E8B63) : brown,
+                  backgroundColor: brown.withValues(alpha: 0.15),
+                ),
+              ),
+              full
+                  ? const Icon(Icons.check_rounded, size: 20, color: Color(0xFF2E8B63))
+                  : Text(ar(d.count - done), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
+            ]),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(full ? 'تمّ' : times(d.count),
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: full ? const Color(0xFF2E8B63) : softInk(context))),
+          ),
+          if (done > 0)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'إعادة العدّ',
+              icon: Icon(Icons.refresh_rounded, size: 20, color: softInk(context)),
+              onPressed: onReset,
+            ),
+          CopyShare(d.text),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// «الدعاء»: its merits and manners from the book, then the supplications of the Quran and of the Sunnah.
+class DuaScreen extends StatefulWidget {
+  const DuaScreen({super.key});
+  @override
+  State<DuaScreen> createState() => _DuaScreenState();
+}
+
+class _DuaScreenState extends State<DuaScreen> {
+  @override
+  void initState() {
+    super.initState();
+    AdhkarData.I.load().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cats = AdhkarData.I.cats;
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    return Scaffold(
+      appBar: AppBar(title: const Text('الأدعية من القرآن والسنة')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 40),
+        children: [
+          const SectionTitle('الدعاء من القرآن والسنة'),
+          RowsCard([
+            ('الدعاء من القرآن', '${ar(quranDuas.length)} دعاءً بنصّ المصحف', () => go(const QuranDuaScreen())),
+            ('الدعاء من السنة', 'أبواب الأدعية المأثورة', () => go(const SunnahDuaScreen())),
+          ]),
+          const SectionTitle('فضائل وآداب الدعاء'),
+          RowsCard([
+            for (final t in const [
+              ('فضل الدعاء', 'فضل الدعاء'),
+              ('شروط إجابة الدعاء وموانعها', 'إجابة الدعاء موقوفةٌ'),
+              ('أسباب إجابة الدعاء', 'أربعة أسباب لإجابة الدعاء'),
+              ('جوامع الكلم والأدعية المأثورة', 'جوامع الكلم'),
+              ('من آداب الدعاء', 'جملة من آداب الدعاء'),
+              ('أوقات يستجاب فيها الدعاء', 'أوقات يستجاب فيها الدعاء'),
+              ('أحوال يستجاب فيها الدعاء', 'أحوال للمسلم يستجاب فيها الدعاء'),
+              ('من تستجاب دعوتهم', 'من تستجاب دعوتهم'),
+              ('رفع اليدين في الدعاء', 'رفع اليدين في الدعاء'),
+              ('التحذير من الاعتداء في الدعاء', 'التحذير من الاعتداء في الدعاء'),
+            ])
+              (t.$1, null, () => openFiqhChapter(context, t.$2)),
+          ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(26, 12, 26, 0),
+            child: Text('أبواب الفضائل والآداب تفتح مواضعها من كتاب «فقه الأدعية والأذكار» لعبد الرزاق البدر.',
+                style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+          ),
+          if (cats.isNotEmpty) ...[
+            const SectionTitle('أدعية تكثر الحاجة إليها'),
+            RowsCard([
+              for (final i in const [33, 34, 40, 27, 128])
+                if (i < cats.length) (cats[i].title, null, () => go(DhikrScreen(cat: cats[i]))),
+            ]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The supplications of the Quran, each in the words of the mushaf with its surah and ayah.
+class QuranDuaScreen extends StatelessWidget {
+  const QuranDuaScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.I,
+      builder: (context, _) {
+        final size = readSize();
+        final list = [
+          for (final d in quranDuas)
+            if (quranDuaText(d).isNotEmpty) d,
+        ];
+        return Scaffold(
+          appBar: AppBar(title: const Text('الدعاء من القرآن'), actions: const [TextSizeButton()]),
+          body: list.isEmpty
+              ? const LoadingBody(failed: true)
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
+                  itemCount: list.length,
+                  itemBuilder: (context, i) {
+                    final d = list[i];
+                    final t = quranDuaText(d);
+                    final ref = quranDuaRef(d);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: SoftCard(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Text('﴿$t﴾',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: quranFont(), fontSize: size + 1, height: 2.1)),
+                          const SizedBox(height: 6),
+                          Row(children: [
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () {
+                                  final g = quranDuaG(d);
+                                  MushafScreen.open(context, QuranData.I.ayahs[g].page, flashG: g);
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                                  child: Row(children: [
+                                    Icon(Icons.menu_book_rounded, size: 17, color: brownOf(context)),
+                                    const SizedBox(width: 6),
+                                    Text(ref, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: brownOf(context))),
+                                  ]),
+                                ),
+                              ),
+                            ),
+                            CopyShare('﴿$t﴾ [$ref]'),
+                          ]),
+                        ]),
+                      ),
+                    );
+                  },
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// The chapters of supplications that came in the Sunnah.
+class SunnahDuaScreen extends StatelessWidget {
+  const SunnahDuaScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final cats = AdhkarData.I.cats;
+    return Scaffold(
+      appBar: AppBar(title: const Text('الدعاء من السنة')),
+      body: cats.isEmpty
+          ? const LoadingBody()
+          : ListView(
+              padding: const EdgeInsets.only(top: 12, bottom: 40),
+              children: [
+                RowsCard([
+                  for (final i in AdhkarData.sunnahDuas)
+                    if (i < cats.length)
+                      (
+                        cats[i].title,
+                        null,
+                        () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DhikrScreen(cat: cats[i]))),
+                      ),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
+                  child: Text('من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.',
+                      style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+                ),
+              ],
+            ),
+    );
+  }
+}

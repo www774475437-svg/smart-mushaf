@@ -368,7 +368,7 @@ String hizbLabel(int hq) {
 }
 
 
-/// A request to show one of the main sections (0 home, 1 index, 2 majlis, 3 memorize, 4 settings),
+/// A request to show one of the main sections (0 browse, 1 index, 2 majlis, 3 memorize, 4 settings),
 /// made from a page that sits above them, such as the mushaf.
 final ValueNotifier<int?> navRequest = ValueNotifier<int?>(null);
 
@@ -396,9 +396,9 @@ class NavPill extends StatelessWidget {
       this.mushafOn = false});
 
   static const _items = <(int, IconData, IconData, String)>[
-    (0, Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (1, Icons.menu_book_outlined, Icons.menu_book_rounded, 'الفهرس'),
+    (0, Icons.grid_view_outlined, Icons.grid_view_rounded, 'تصفح'),
     (2, Icons.groups_outlined, Icons.groups_rounded, 'المجلس'),
+    (1, Icons.menu_book_outlined, Icons.menu_book_rounded, 'الفهرس'),
     (3, Icons.record_voice_over_outlined, Icons.record_voice_over_rounded, 'الحفظ'),
   ];
 
@@ -506,7 +506,7 @@ class NavPill extends StatelessWidget {
                 children: [
                   if (onMushaf != null) _mushafItem(cs, idle),
                   for (final it in _items) ...[
-                    if (it.$1 == 2 && onMic != null)
+                    if (it.$1 == 1 && onMic != null)
                       // the place under the round button, with its name
                       GestureDetector(
                         onTap: onMic,
