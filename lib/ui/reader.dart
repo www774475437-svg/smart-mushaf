@@ -318,7 +318,9 @@ class _MushafScreenState extends State<MushafScreen> {
                   ),
                 ),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
-              // when the bars have left, the reciting button stays within reach
+              // when the bars have left, the reciting button stays within reach; not over a tafsir
+              // or a translation, where it would cover the text (the one in the bar remains)
+              if (st.books.isEmpty)
               Positioned(
                 left: 0,
                 right: 0,
