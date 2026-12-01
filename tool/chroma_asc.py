@@ -34,9 +34,19 @@ if e.get('TESTERS') != '1':
     ids = [b for b in api('GET', f'/v1/bundleIds?filter[identifier]={BID}').get('data', []) if b['attributes']['identifier'] == BID]
     if ids:
         print('identifier already registered')
+        bid_res = ids[0]['id']
     else:
         r = api('POST', '/v1/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {'identifier': BID, 'name': 'Quran Chroma', 'platform': 'IOS'}}})
         print('identifier registered' if 'data' in r else 'identifier NOT registered')
+        bid_res = r.get('data', {}).get('id')
+    if bid_res:
+        caps = api('GET', f'/v1/bundleIds/{bid_res}/bundleIdCapabilities').get('data', [])
+        if any(c['attributes'].get('capabilityType') == 'APPLE_ID_AUTH' for c in caps):
+            print('Sign in with Apple already enabled')
+        else:
+            r = api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH'},
+                    'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid_res}}}}})
+            print('Sign in with Apple enabled' if 'data' in r else 'Sign in with Apple NOT enabled')
     if apps:
         print('app record:', apps[0]['attributes']['name'])
         out('ready', 1)

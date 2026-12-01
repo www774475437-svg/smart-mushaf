@@ -49,8 +49,9 @@ jobs:
           cd chroma/ios
           xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
-            CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40
           ls "$RUNNER_TEMP/QC.xcarchive/Products/Applications"
+          codesign -d --entitlements - "$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app" 2>&1 | head -12
 
       - name: Register the app identifier and check the app record
         id: asc
