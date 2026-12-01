@@ -119,6 +119,7 @@ void main(List<String> args) {
       p[3] += words.length;
       p[4] += red.length;
       p[5] += lifted;
+      if (lifted > 0) print('LIFT $lab ${c['name']} | ${words.map((w) => w.norm).join(' ')} | fixed ${fix.fixed.map((k) => words[int.parse(k)].norm).join('، ')} | heard: ${lastRaw.join(' ')}');
     }
     tw += words.length;
     tRed += red.length;
