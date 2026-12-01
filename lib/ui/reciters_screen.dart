@@ -60,7 +60,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('القرّاء'),
+          title: Text(tr('القرّاء')),
           actions: [
             IconButton(
               tooltip: 'إضافة قارئ',
@@ -129,7 +129,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
                               onPressed: () => Navigator.of(context)
                                   .push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
                               icon: const Icon(Icons.add_rounded),
-                              label: const Text('إضافة قارئ وصوته'),
+                              label: Text(tr('إضافة قارئ وصوته')),
                               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                             ),
                           ),
@@ -181,7 +181,7 @@ class _AllTabState extends State<_AllTab> {
             children: [
               Text(rs.allError ?? 'جارٍ التحميل…', textAlign: TextAlign.center),
               const SizedBox(height: 10),
-              FilledButton(onPressed: () => rs.loadAll(force: true), child: const Text('أعد المحاولة')),
+              FilledButton(onPressed: () => rs.loadAll(force: true), child: Text(tr('أعد المحاولة'))),
             ],
           ),
         ),
@@ -326,7 +326,7 @@ class _AddReciterScreenState extends State<AddReciterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('إضافة قارئ')),
+      appBar: AppBar(title: Text(tr('إضافة قارئ'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -335,7 +335,7 @@ class _AddReciterScreenState extends State<AddReciterScreen> {
             decoration: const InputDecoration(labelText: 'اسم القارئ', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 14),
-          const Text('نوع الملفات', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('نوع الملفات'), style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           Pills<RecKind>(
             values: RecKind.values,
@@ -361,7 +361,7 @@ class _AddReciterScreenState extends State<AddReciterScreen> {
           FilledButton.icon(
             onPressed: _save,
             icon: const Icon(Icons.check_rounded),
-            label: const Text('حفظ القارئ'),
+            label: Text(tr('حفظ القارئ')),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           ),
         ],

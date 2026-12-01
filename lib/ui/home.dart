@@ -72,7 +72,7 @@ class HomeScreen extends StatelessWidget {
                     ? const SizedBox.shrink()
                     : const Padding(
                         padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
-                        child: HintCard(id: 'home_mic', text: 'زر «تسميع» في وسط الشريط السفلي يفتح التسميع على آخر صفحة قرأتها.', icon: Icons.mic_rounded),
+                        child: HintCard(id: 'home_mic', text: 'بطاقة «التسميع» هنا تفتح التسميع على آخر صفحة قرأتها، أو على سورة أو جزء.', icon: Icons.mic_rounded),
                       ),
                 // the two large doors: remembrances and supplications
                 Padding(
@@ -124,7 +124,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                         Text('صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
                             style: TextStyle(color: brownOf(context), fontWeight: FontWeight.w700, fontSize: 13)),
-                        Icon(Icons.chevron_left_rounded, color: softInk(context)),
+                        FwdIcon(color: softInk(context)),
                       ]),
                       const SizedBox(height: 10),
                       ClipRRect(
@@ -148,9 +148,9 @@ class HomeScreen extends StatelessWidget {
                       child: ListTile(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         leading: const Icon(Icons.wb_sunny_rounded, color: kGoldDeep),
-                        title: const Text('يوم الجمعة', style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text('اقرأ سورة الكهف'),
-                        trailing: const Icon(Icons.chevron_left_rounded),
+                        title: Text(tr('يوم الجمعة'), style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(tr('اقرأ سورة الكهف')),
+                        trailing: const FwdIcon(),
                         onTap: () => MushafScreen.open(context, q.surahPage(18)),
                       ),
                     ),
@@ -180,7 +180,7 @@ class HomeScreen extends StatelessWidget {
                         title: Text(st.planDoneToday ? 'أتممت ورد الحفظ اليوم' : 'ورد الحفظ اليوم',
                             style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(st.planDoneToday ? 'ورد الغد: ${planText()}' : planText()),
-                        trailing: const Icon(Icons.chevron_left_rounded),
+                        trailing: const FwdIcon(),
                         onTap: () => go(const HifzPlanScreen()),
                       ),
                     ),
@@ -330,12 +330,12 @@ class _TasmeeCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('التسميع', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                  Text(tr('التسميع'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
                   Text('اقرأ من حفظك، والتطبيق يتابعك وينبّهك على الخطأ',
                       maxLines: 2, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
                 ]),
               ),
-              Icon(Icons.chevron_left_rounded, color: softInk(context)),
+              FwdIcon(color: softInk(context)),
             ]),
           ),
           const SizedBox(height: 12),
@@ -388,13 +388,13 @@ class _Door extends StatelessWidget {
             child: Icon(icon, color: Colors.white, size: 30),
           ),
           const SizedBox(height: 10),
-          Text(title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.4)),
+          Text(tr(title), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.4)),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(line, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: dark ? Color.lerp(tone, Colors.white, 0.5) : tone, height: 1.6)),
+            child: Text(tr(line), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: dark ? Color.lerp(tone, Colors.white, 0.5) : tone, height: 1.6)),
           ),
           const Spacer(),
-          Text(note,
+          Text(tr(note),
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -422,9 +422,9 @@ class _Tool extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TintSquare(icon, brownOf(context)),
         const SizedBox(height: 10),
-        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
+        Text(tr(title), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
         const SizedBox(height: 6),
-        Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
+        Text(tr(note), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
       ]),
     );
   }
@@ -502,7 +502,7 @@ class _KhatmaMini extends StatelessWidget {
         leading: IconSquare(done ? Icons.check_rounded : Icons.event_note_rounded, brownOf(context)),
         title: Text('ورد اليوم ${ar(day)} من ${ar(st.khatmaDays)}', style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text('من صفحة ${ar(st.khatmaFrom(day))} إلى ${ar(st.khatmaTo(day))}${done ? ' • تمّ' : ''}'),
-        trailing: const Icon(Icons.chevron_left_rounded),
+        trailing: const FwdIcon(),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen())),
       ),
     );
@@ -527,7 +527,7 @@ class _Stat extends StatelessWidget {
             Icon(icon, color: kGoldDeep, size: 22),
             const SizedBox(height: 4),
             Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            Text(label, style: const TextStyle(fontSize: 11.5)),
+            Text(tr(label), style: const TextStyle(fontSize: 11.5)),
           ],
         ),
       ),
@@ -572,7 +572,7 @@ class _AyahOfDay extends StatelessWidget {
                   children: [
                     const Icon(Icons.wb_sunny_outlined, color: kGoldDeep),
                     const SizedBox(width: 8),
-                    const Text('آية اليوم', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    Text(tr('آية اليوم'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                     const Spacer(),
                     IconButton(
                       visualDensity: VisualDensity.compact,

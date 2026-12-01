@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:flutter/services.dart';
 
 import '../data/quran.dart';
@@ -486,7 +488,7 @@ class _QuizScreenState extends State<QuizScreen> {
                       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                       onPressed: () => MushafScreen.open(context, q.ayahs[c.g].page, flashG: c.g),
                       icon: const Icon(Icons.menu_book_rounded),
-                      label: const Text('افتح في المصحف'),
+                      label: Text(tr('افتح في المصحف')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -495,7 +497,7 @@ class _QuizScreenState extends State<QuizScreen> {
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: kEmerald),
                       onPressed: _next,
                       icon: const Icon(Icons.arrow_back_rounded),
-                      label: const Text('السؤال التالي'),
+                      label: Text(tr('السؤال التالي')),
                     ),
                   ),
                 ],

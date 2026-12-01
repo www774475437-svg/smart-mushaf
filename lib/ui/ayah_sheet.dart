@@ -105,7 +105,7 @@ class _AyahSheetState extends State<AyahSheet> {
       fullscreenDialog: true,
       builder: (ctx) => Scaffold(
         backgroundColor: _sheetBg(ctx),
-        appBar: AppBar(backgroundColor: _sheetBg(ctx), title: const Text('تشغيل إلى')),
+        appBar: AppBar(backgroundColor: _sheetBg(ctx), title: Text(tr('تشغيل إلى'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -114,7 +114,7 @@ class _AyahSheetState extends State<AyahSheet> {
               child: Column(
                 children: [
                   ListTile(
-                    title: const Text('هذه الآية فقط'),
+                    title: Text(tr('هذه الآية فقط')),
                     trailing: Text('${surahName(ay.s)}: ${ay.a}', style: const TextStyle(color: kGoldDeep)),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -123,7 +123,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 16),
                   ListTile(
-                    title: const Text('نهاية الصفحة'),
+                    title: Text(tr('نهاية الصفحة')),
                     trailing: Text('الصفحة ${ay.page}', style: const TextStyle(color: kGoldDeep)),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -132,7 +132,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 16),
                   ListTile(
-                    title: const Text('نهاية السورة'),
+                    title: Text(tr('نهاية السورة')),
                     trailing: Text(surahName(ay.s), style: const TextStyle(color: kGoldDeep)),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -141,7 +141,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 16),
                   ListTile(
-                    title: const Text('تشغيل مستمر'),
+                    title: Text(tr('تشغيل مستمر')),
                     trailing: const Text('∞', style: TextStyle(color: kGoldDeep, fontSize: 22)),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -203,9 +203,9 @@ class _AyahSheetState extends State<AyahSheet> {
         ),
         actions: [
           if (UserStore.I.notes.containsKey(g))
-            TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('حذف', style: TextStyle(color: Colors.red))),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('حفظ')),
+            TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(tr('حذف'), style: TextStyle(color: Colors.red))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('حفظ'))),
         ],
       ),
     );
@@ -231,7 +231,7 @@ class _AyahSheetState extends State<AyahSheet> {
                 children: [
                   ListTile(
                     leading: const Icon(Icons.record_voice_over_rounded, color: kEmerald),
-                    title: const Text('سمِّع هذه الصفحة'),
+                    title: Text(tr('سمِّع هذه الصفحة')),
                     onTap: () {
                       Navigator.pop(ctx);
                       Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: ay.page)));
@@ -249,7 +249,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   const Divider(height: 1, indent: 56),
                   ListTile(
                     leading: const Icon(Icons.image_outlined, color: kEmerald),
-                    title: const Text('مشاركة الآية كصورة'),
+                    title: Text(tr('مشاركة الآية كصورة')),
                     onTap: () {
                       Navigator.pop(ctx);
                       Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShareImageScreen(g: g)));
@@ -258,7 +258,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   const Divider(height: 1, indent: 56),
                   ListTile(
                     leading: const Icon(Icons.repeat_one_rounded, color: kEmerald),
-                    title: const Text('كرّر الآية للحفظ'),
+                    title: Text(tr('كرّر الآية للحفظ')),
                     subtitle: Text('عدد التكرار من الإعدادات: ${ar(AppSettings.I.repeatAyah)}'),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -270,7 +270,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   const Divider(height: 1, indent: 56),
                   ListTile(
                     leading: const Icon(Icons.lightbulb_outline_rounded, color: kEmerald),
-                    title: const Text('اسأل الذكاء الاصطناعي'),
+                    title: Text(tr('اسأل الذكاء الاصطناعي')),
                     onTap: () {
                       Navigator.pop(ctx);
                       showSoon(context);
@@ -447,7 +447,7 @@ class _AyahSheetState extends State<AyahSheet> {
                             const SizedBox(width: 10),
                             Text('الكل', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                             const Spacer(),
-                            const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                            const FwdIcon(color: Colors.grey),
                           ],
                         ),
                       ),
@@ -476,7 +476,7 @@ class _AyahSheetState extends State<AyahSheet> {
                           const SizedBox(width: 8),
                           Text('تشغيل إلى', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                           const Spacer(),
-                          const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                          const FwdIcon(color: Colors.grey),
                         ]),
                       ),
                     ),
@@ -496,7 +496,7 @@ class _AyahSheetState extends State<AyahSheet> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                     ),
-                    const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                    const FwdIcon(color: Colors.grey),
                   ]),
                 ),
                 const _Title('التفسير'),
@@ -528,7 +528,7 @@ class _AyahSheetState extends State<AyahSheet> {
                     const SizedBox(width: 10),
                     Text('المكتبة', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                     const Spacer(),
-                    const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                    const FwdIcon(color: Colors.grey),
                   ]),
                 ),
                 const _Title('المشاركة'),
@@ -560,7 +560,7 @@ class _AyahSheetState extends State<AyahSheet> {
                           const SizedBox(width: 10),
                           Text('مشاركة', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                           const Spacer(),
-                          const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                          const FwdIcon(color: Colors.grey),
                         ]),
                       ),
                     ),
@@ -653,7 +653,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final order = [...TafsirService.I.active]..sort((a, b) => (a.id == AppSettings.I.tafsirId ? 0 : 1).compareTo(b.id == AppSettings.I.tafsirId ? 0 : 1));
     return Scaffold(
       backgroundColor: _sheetBg(context),
-      appBar: AppBar(backgroundColor: _sheetBg(context), title: const Text('المكتبة')),
+      appBar: AppBar(backgroundColor: _sheetBg(context), title: Text(tr('المكتبة'))),
       body: ListView(
         key: ValueKey(g),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
@@ -684,7 +684,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 if (mounted) setState(() {});
               },
               icon: const Icon(Icons.library_add_rounded),
-              label: const Text('أضف تفاسير أخرى أو تفسيرًا بلغة أخرى'),
+              label: Text(tr('أضف تفاسير أخرى أو تفسيرًا بلغة أخرى')),
             ),
           ),
           if ((q.similar[g] ?? const <int>[]).isNotEmpty) ...[
@@ -826,7 +826,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
               child: snap.connectionState != ConnectionState.done
                   ? const LinearProgressIndicator()
                   : snap.hasError
-                      ? const Text('هذا التفسير يحتاج إلى الإنترنت.')
+                      ? Text(tr('هذا التفسير يحتاج إلى الإنترنت.'))
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../services/store.dart';
@@ -14,7 +16,7 @@ class WeeklyReportScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('التقرير الأسبوعي')),
+      appBar: AppBar(title: Text(tr('التقرير الأسبوعي'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -120,7 +122,7 @@ class WeeklyReportScreen extends StatelessWidget {
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   onPressed: () => Share.share(text.toString()),
                   icon: const Icon(Icons.share_rounded),
-                  label: const Text('مشاركة التقرير'),
+                  label: Text(tr('مشاركة التقرير')),
                 ),
               ),
             ],

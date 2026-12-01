@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -56,7 +58,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
     var shortTafsir = tafsir ?? '';
     if (shortTafsir.length > 700) shortTafsir = '${shortTafsir.substring(0, 700)}…';
     return Scaffold(
-      appBar: AppBar(title: const Text('مشاركة كصورة')),
+      appBar: AppBar(title: Text(tr('مشاركة كصورة'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -113,7 +115,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          const Text('الخلفية', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('الخلفية'), style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -136,7 +138,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
           if (tafsir != null)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('إظهار التفسير في الصورة'),
+              title: Text(tr('إظهار التفسير في الصورة')),
               value: withTafsir,
               onChanged: (v) => setState(() => withTafsir = v),
             ),
@@ -144,7 +146,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
           FilledButton.icon(
             onPressed: busy ? null : _share,
             icon: const Icon(Icons.share_rounded),
-            label: const Text('مشاركة الصورة'),
+            label: Text(tr('مشاركة الصورة')),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           ),
         ],

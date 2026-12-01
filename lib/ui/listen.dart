@@ -82,7 +82,7 @@ class _ListenScreenState extends State<ListenScreen> {
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text('المزيد • ${ar(rest)} آخرين',
                     style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: brownOf(context))),
-                Icon(Icons.chevron_left_rounded, size: 20, color: brownOf(context)),
+                FwdIcon(size: 20, color: brownOf(context)),
               ]),
             ),
           ),
@@ -148,7 +148,7 @@ class _ListenScreenState extends State<ListenScreen> {
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              const Text('القارئ الحالي', style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                              Text(tr('القارئ الحالي'), style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
                               Text(cur.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -163,7 +163,7 @@ class _ListenScreenState extends State<ListenScreen> {
                           TextButton(
                             style: TextButton.styleFrom(foregroundColor: const Color(0xFFF6E3B8)),
                             onPressed: () => _go(const RecitersScreen()),
-                            child: const Text('تغيير', style: TextStyle(fontWeight: FontWeight.w800)),
+                            child: Text(tr('تغيير'), style: TextStyle(fontWeight: FontWeight.w800)),
                           ),
                         ]),
                         const SizedBox(height: 14),

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/layout.dart';
@@ -152,7 +154,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: const Text('إنشاء محفظة'),
+          title: Text(tr('إنشاء محفظة')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -170,8 +172,8 @@ class _MajlisScreenState extends State<MajlisScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إنشاء')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('إنشاء'))),
           ],
         ),
       ),
@@ -186,13 +188,13 @@ class _MajlisScreenState extends State<MajlisScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('مجلس الحفاظ')),
+      appBar: AppBar(title: Text(tr('مجلس الحفاظ'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
         backgroundColor: kEmerald,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('إنشاء محفظة'),
+        label: Text(tr('إنشاء محفظة')),
       ),
       body: ListenableBuilder(
         listenable: MajlisStore.I,
@@ -301,7 +303,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
                 Column(
                   children: [
                     Text('\$${m.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    const Text('شهريًّا', style: TextStyle(fontSize: 11)),
+                    Text(tr('شهريًّا'), style: TextStyle(fontSize: 11)),
                   ],
                 ),
               ],
@@ -337,8 +339,8 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
         title: Text(title),
         content: TextField(controller: c, autofocus: true, keyboardType: type, decoration: InputDecoration(hintText: hint)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('حفظ'))),
         ],
       ),
     );
@@ -401,7 +403,7 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: kEmerald),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionScreen(m: m))),
             icon: const Icon(Icons.headset_mic_rounded),
-            label: const Text('ادخل الحلقة (نموذج)'),
+            label: Text(tr('ادخل الحلقة (نموذج)')),
           ),
         ),
         const SizedBox(height: 10),
@@ -488,10 +490,10 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
             _save();
           },
           icon: const Icon(Icons.add_alarm_rounded),
-          label: const Text('إضافة موعد'),
+          label: Text(tr('إضافة موعد')),
         ),
         const SizedBox(height: 10),
-        const Text('إشعارات المواعيد على الجوال تُفعَّل مع ربط الحسابات.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5)),
+        Text(tr('إشعارات المواعيد على الجوال تُفعَّل مع ربط الحسابات.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5)),
       ],
     );
   }
@@ -516,7 +518,7 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
             _save();
           },
           icon: const Icon(Icons.person_add_alt_1_rounded),
-          label: const Text('إضافة طالب برقمه'),
+          label: Text(tr('إضافة طالب برقمه')),
         ),
         const SizedBox(height: 8),
         for (final mem in m.members)
@@ -676,8 +678,8 @@ class _SessionScreenState extends State<SessionScreen> {
           decoration: const InputDecoration(hintText: 'ملاحظة للطالب (اختياري): مثل خطأ في التشكيل'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('حدِّد الخطأ')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('حدِّد الخطأ'))),
         ],
       ),
     );
@@ -731,9 +733,9 @@ class _SessionScreenState extends State<SessionScreen> {
                       final v = await showDialog<String>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          title: const Text('افتح صفحة'),
+                          title: Text(tr('افتح صفحة')),
                           content: TextField(controller: c, autofocus: true, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'رقم الصفحة من 1 إلى 604')),
-                          actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('افتح'))],
+                          actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('افتح')))],
                         ),
                       );
                       final n = int.tryParse(v ?? '');
@@ -750,7 +752,7 @@ class _SessionScreenState extends State<SessionScreen> {
                 ),
                 IconButton(
                     onPressed: page < 604 ? () => setState(() { page++; marks.clear(); }) : null,
-                    icon: const Icon(Icons.chevron_left_rounded)),
+                    icon: const FwdIcon()),
               ],
             ),
           ),

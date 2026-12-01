@@ -59,7 +59,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
     final round = _t > 0 ? _n ~/ _t : 0;
     final inRound = _t > 0 ? _n % _t : _n;
     return Scaffold(
-      appBar: AppBar(title: const Text('المسبحة')),
+      appBar: AppBar(title: Text(tr('المسبحة'))),
       body: SafeArea(
         child: Column(children: [
           SizedBox(
@@ -233,7 +233,7 @@ class _HijriScreenState extends State<HijriScreen> {
     const week = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
     final lead = first.weekday % 7; // Sunday first
     return Scaffold(
-      appBar: AppBar(title: const Text('التقويم الهجري')),
+      appBar: AppBar(title: Text(tr('التقويم الهجري'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
@@ -393,7 +393,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('حاسبة الزكاة')),
+      appBar: AppBar(title: Text(tr('حاسبة الزكاة'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
@@ -420,11 +420,11 @@ class _ZakatScreenState extends State<ZakatScreen> {
               if (gold > 0)
                 Text('النصاب: ${_fmt(nisab)}', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: softInk(context), height: 1.8)),
               if (money <= 0)
-                const Text('اكتب مقدار المال لتظهر زكاته.', style: TextStyle(fontSize: 15, height: 1.8))
+                Text(tr('اكتب مقدار المال لتظهر زكاته.'), style: TextStyle(fontSize: 15, height: 1.8))
               else if (!due)
-                const Text('المال لم يبلغ النصاب، فلا زكاة فيه.', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.8))
+                Text(tr('المال لم يبلغ النصاب، فلا زكاة فيه.'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.8))
               else ...[
-                const Text('مقدار الزكاة (ربع العشر ٢٫٥٪)', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.8)),
+                Text(tr('مقدار الزكاة (ربع العشر ٢٫٥٪)'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.8)),
                 Text(_fmt(zakat), style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: brown, height: 1.4)),
                 if (gold <= 0)
                   Text('اكتب سعر غرام الذهب للتحقق من بلوغ النصاب.', style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
@@ -477,7 +477,7 @@ class _QadaScreenState extends State<QadaScreen> {
           ]),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('قضاء رمضان')),
+      appBar: AppBar(title: Text(tr('قضاء رمضان'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
@@ -516,7 +516,7 @@ class _QadaScreenState extends State<QadaScreen> {
                   toast(context, 'سُجّل يوم قضاء');
                 },
                 icon: const Icon(Icons.check_rounded),
-                label: const Text('قضيت يومًا اليوم', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                label: Text(tr('قضيت يومًا اليوم'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               ),
             ),
         ],

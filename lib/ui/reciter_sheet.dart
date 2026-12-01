@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/quran.dart';
@@ -287,9 +289,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                       _reciter(rs.mukhtasar),
                       ListTile(
                         leading: Icon(Icons.play_arrow_outlined, color: kGoldDeep.withValues(alpha: 0.6)),
-                        title: const Text('تفسير ابن كثير — يحيى الحجوري', style: TextStyle(fontSize: 16.5)),
+                        title: Text(tr('تفسير ابن كثير — يحيى الحجوري'), style: TextStyle(fontSize: 16.5)),
                         subtitle: Text('دروس مسجَّلة • سورة ${surahName(_surah)}', style: const TextStyle(color: kGoldDeep)),
-                        trailing: const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                        trailing: const FwdIcon(color: Colors.grey),
                         onTap: () => Navigator.of(context)
                             .push(MaterialPageRoute(builder: (_) => HajuriTafsirScreen(surah: _surah))),
                       ),
@@ -297,8 +299,8 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                         ListTile(
                           leading: Icon(Icons.play_arrow_outlined, color: kGoldDeep.withValues(alpha: 0.6)),
                           title: Text(t.name, style: const TextStyle(fontSize: 16.5)),
-                          subtitle: const Text('تفسير مسجَّل بالصوت', style: TextStyle(color: kGoldDeep)),
-                          trailing: const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                          subtitle: Text(tr('تفسير مسجَّل بالصوت'), style: TextStyle(color: kGoldDeep)),
+                          trailing: const FwdIcon(color: Colors.grey),
                           onTap: () => _openTafsir(t),
                         ),
                     ]),
@@ -325,7 +327,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                     ListTile(
                       leading: Icon(Icons.translate_rounded, color: green),
                       title: Text('تفاسير مكتوبة بثلاثين لغة', style: TextStyle(color: green, fontWeight: FontWeight.w600)),
-                      trailing: const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                      trailing: const FwdIcon(color: Colors.grey),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
                     ),
                   ]),
@@ -338,7 +340,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                   ListTile(
                     leading: Icon(Icons.library_music_outlined, color: green),
                     title: Text('جميع القرّاء (أكثر من مئتي تلاوة)', style: TextStyle(color: green, fontWeight: FontWeight.w600)),
-                    trailing: const Icon(Icons.chevron_left_rounded, color: Colors.grey),
+                    trailing: const FwdIcon(color: Colors.grey),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen(pick: true))),
                   ),
                 ]),

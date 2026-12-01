@@ -56,7 +56,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
     final ids = q.pageAyahs[page];
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('التفسير الذكي')),
+      appBar: AppBar(title: Text(tr('التفسير الذكي'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
@@ -89,7 +89,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                             foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
                         onPressed: () => showSoon(context),
                         icon: const Icon(Icons.question_answer_rounded),
-                        label: const Text('اسأل عن الصفحة'),
+                        label: Text(tr('اسأل عن الصفحة')),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -99,7 +99,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                             foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
                         onPressed: () => showSoon(context, title: 'تفسير ابن عثيمين'),
                         icon: const Icon(Icons.menu_book_rounded),
-                        label: const Text('ابن عثيمين'),
+                        label: Text(tr('ابن عثيمين')),
                       ),
                     ),
                   ],
@@ -133,7 +133,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                       results = null;
                       _search.clear();
                     }),
-                    child: const Text('إغلاق البحث'),
+                    child: Text(tr('إغلاق البحث')),
                   ),
                 ],
               ),
@@ -194,7 +194,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                 ),
                 IconButton.filledTonal(
                   onPressed: page < 604 ? () => setState(() => page++) : null,
-                  icon: const Icon(Icons.chevron_left_rounded),
+                  icon: const FwdIcon(),
                 ),
               ],
             ),
@@ -204,7 +204,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                 TextButton.icon(
                   onPressed: () => MushafScreen.open(context, page),
                   icon: const Icon(Icons.menu_book_rounded),
-                  label: const Text('افتح الصفحة في المصحف'),
+                  label: Text(tr('افتح الصفحة في المصحف')),
                 ),
                 ListenableBuilder(
                   listenable: Tts.I,
@@ -246,9 +246,9 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
               child: ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                 leading: const IconSquare(Icons.history_edu_rounded, Color(0xFF6D4C41)),
-                title: const Text('أسباب النزول', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('الصحيح المسند من أسباب النزول — مقبل الوادعي'),
-                trailing: const Icon(Icons.chevron_left_rounded),
+                title: Text(tr('أسباب النزول'), style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(tr('الصحيح المسند من أسباب النزول — مقبل الوادعي')),
+                trailing: const FwdIcon(),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AsbabScreen())),
               ),
             ),
@@ -309,7 +309,7 @@ class _AyahTafsirState extends State<_AyahTafsir> {
                 return const Padding(padding: EdgeInsets.all(10), child: LinearProgressIndicator());
               }
               if (snap.hasError) {
-                return const Text('هذا التفسير يحتاج إلى الإنترنت، أو حمّله من الإعدادات.', textAlign: TextAlign.center);
+                return Text(tr('هذا التفسير يحتاج إلى الإنترنت، أو حمّله من الإعدادات.'), textAlign: TextAlign.center);
               }
               return SelectableText(snap.data ?? '', style: const TextStyle(fontSize: 15.5, height: 1.85));
             },
@@ -327,7 +327,7 @@ class AsbabScreen extends StatelessWidget {
     final q = QuranData.I;
     final keys = q.asbab.keys.toList()..sort();
     return Scaffold(
-      appBar: AppBar(title: const Text('أسباب النزول')),
+      appBar: AppBar(title: Text(tr('أسباب النزول'))),
       body: keys.isEmpty
           ? const Center(
               child: Padding(
@@ -362,7 +362,7 @@ class AsbabScreen extends StatelessWidget {
                           alignment: AlignmentDirectional.centerEnd,
                           child: TextButton(
                             onPressed: () => MushafScreen.open(context, ay.page, flashG: g),
-                            child: const Text('افتح في المصحف'),
+                            child: Text(tr('افتح في المصحف')),
                           ),
                         ),
                       ],

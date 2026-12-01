@@ -213,7 +213,7 @@ class _FihrisState extends State<_Fihris> {
           child: Row(children: [
             Text('الجزء ${ar(j)}', style: TextStyle(color: brown, fontSize: 16, fontWeight: FontWeight.w800)),
             const Spacer(),
-            Icon(Icons.chevron_left_rounded, color: brown, size: 22),
+            FwdIcon(color: brown, size: 22),
           ]),
         ),
       );

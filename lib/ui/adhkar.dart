@@ -78,7 +78,7 @@ class FiqhBookCard extends StatelessWidget {
                     style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5)),
               ]),
             ),
-            const Icon(Icons.chevron_left_rounded, color: Color(0xFFF1D9A6), size: 28),
+            const FwdIcon(color: Color(0xFFF1D9A6), size: 28),
           ]),
         ),
       ),
@@ -112,7 +112,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
     final q = _q.trim();
     return Scaffold(
       backgroundColor: pageTint(context, adhkarTone),
-      appBar: AppBar(title: const Text('الأذكار'), backgroundColor: pageTint(context, adhkarTone)),
+      appBar: AppBar(title: Text(tr('الأذكار')), backgroundColor: pageTint(context, adhkarTone)),
       body: cats.isEmpty
           ? const LoadingBody()
           : ListView(
@@ -284,7 +284,7 @@ class _DhikrScreenState extends State<DhikrScreen> {
                         child: Text('شرح هذا الباب من «فقه الأدعية والأذكار»',
                             style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
                       ),
-                      Icon(Icons.chevron_left_rounded, color: softInk(context)),
+                      FwdIcon(color: softInk(context)),
                     ]),
                   ),
                 ),
@@ -395,7 +395,7 @@ class _DuaScreenState extends State<DuaScreen> {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       backgroundColor: pageTint(context, duaTone),
-      appBar: AppBar(title: const Text('الأدعية من القرآن والسنة'), backgroundColor: pageTint(context, duaTone)),
+      appBar: AppBar(title: Text(tr('الأدعية من القرآن والسنة')), backgroundColor: pageTint(context, duaTone)),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 40),
         children: [
@@ -453,7 +453,7 @@ class QuranDuaScreen extends StatelessWidget {
         ];
         return Scaffold(
           backgroundColor: pageTint(context, duaTone),
-          appBar: AppBar(title: const Text('الدعاء من القرآن'), backgroundColor: pageTint(context, duaTone), actions: const [TextSizeButton()]),
+          appBar: AppBar(title: Text(tr('الدعاء من القرآن')), backgroundColor: pageTint(context, duaTone), actions: const [TextSizeButton()]),
           body: list.isEmpty
               ? const LoadingBody(failed: true)
               : ListView.builder(
@@ -511,7 +511,7 @@ class SunnahDuaScreen extends StatelessWidget {
     final cats = AdhkarData.I.cats;
     return Scaffold(
       backgroundColor: pageTint(context, duaTone),
-      appBar: AppBar(title: const Text('الدعاء من السنة'), backgroundColor: pageTint(context, duaTone)),
+      appBar: AppBar(title: Text(tr('الدعاء من السنة')), backgroundColor: pageTint(context, duaTone)),
       body: cats.isEmpty
           ? const LoadingBody()
           : ListView(

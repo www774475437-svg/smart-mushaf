@@ -212,7 +212,7 @@ class GroupCard extends StatelessWidget {
           if (title != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-              child: Text(title!,
+              child: Text(tr(title!),
                   style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -258,7 +258,7 @@ class GroupTile extends StatelessWidget {
       leading: IconSquare(icon, color),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
       subtitle: subtitle == null ? null : Text(subtitle!, style: const TextStyle(fontSize: 12.5)),
-      trailing: trailing ?? (onTap != null ? const Icon(Icons.chevron_left_rounded) : null),
+      trailing: trailing ?? (onTap != null ? const FwdIcon() : null),
     );
   }
 }
@@ -347,8 +347,8 @@ Future<void> showSoon(BuildContext context, {String? title}) {
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.lightbulb_rounded, color: kGold, size: 40),
       title: Text(title ?? 'الذكاء الاصطناعي'),
-      content: const Text('هذه الميزة قريبًا بإذن الله.', textAlign: TextAlign.center),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسنًا'))],
+      content: Text(tr('هذه الميزة قريبًا بإذن الله.'), textAlign: TextAlign.center),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('حسنًا')))],
     ),
   );
 }
@@ -411,7 +411,6 @@ class NavPill extends StatelessWidget {
     (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
     (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
     (kTabMajlis, Icons.groups_rounded, 'المجلس'),
-    (_mic, Icons.mic_rounded, 'تسميع'),
     (kTabListen, Icons.headphones_rounded, 'استمع'),
     (kTabLibrary, Icons.library_books_rounded, 'المكتبة'),
   ];
@@ -432,7 +431,7 @@ class NavPill extends StatelessWidget {
     final line = dark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.07);
     final idle = dark ? const Color(0xFFD9D3C4) : const Color(0xFF3A342A);
     final tone = _tone(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final rtl = uiRtl;
 
     Widget glass(Widget child, double r) => DecoratedBox(
           decoration: BoxDecoration(
@@ -494,7 +493,7 @@ class NavPill extends StatelessWidget {
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(it.$3,
+                  child: Text(tr(it.$3),
                       maxLines: 1,
                       style: TextStyle(fontSize: 11.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? tone : idle)),
                 ),
@@ -518,7 +517,7 @@ class NavPill extends StatelessWidget {
       ),
       if (showSearch) ...[
         const SizedBox(width: 8),
-        circle(Icons.search_rounded, onSearch, 'البحث'),
+        circle(Icons.search_rounded, onSearch, tr('البحث')),
       ],
     ]);
 
@@ -527,11 +526,14 @@ class NavPill extends StatelessWidget {
       child: Row(children: [
         circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone),
         const Spacer(),
-        circle(Icons.search_rounded, onSearch, 'البحث'),
+        circle(Icons.search_rounded, onSearch, tr('البحث')),
       ]),
     );
 
-    return Padding(
+    // the bar keeps the order of the language everywhere, also over the mushaf (always right to left)
+    return Directionality(
+      textDirection: uiDir,
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 260),
@@ -548,6 +550,19 @@ class NavPill extends StatelessWidget {
         ),
         child: KeyedSubtree(key: ValueKey<bool>(collapsed), child: collapsed ? small : full),
       ),
+      ),
     );
   }
+}
+
+/// The small arrow at the end of a row that leads further in: it points the way the language reads.
+class FwdIcon extends StatelessWidget {
+  final Color? color;
+  final double? size;
+  const FwdIcon({super.key, this.color, this.size});
+  @override
+  Widget build(BuildContext context) => Icon(
+      Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+      color: color,
+      size: size);
 }

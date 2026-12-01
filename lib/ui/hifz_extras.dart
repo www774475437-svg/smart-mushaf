@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -27,7 +29,7 @@ void showTasmeeRangeSheet(BuildContext context) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('تسميع سورة أو جزء كامل',
+              Text(tr('تسميع سورة أو جزء كامل'),
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 14),
               Center(
@@ -53,7 +55,7 @@ void showTasmeeRangeSheet(BuildContext context) {
                       ),
               ),
               const SizedBox(height: 6),
-              const Text('تبدأ من أول آية، وتنتقل الصفحات وحدها حتى آخر آية، ثم يظهر لك مجموع الأخطاء.',
+              Text(tr('تبدأ من أول آية، وتنتقل الصفحات وحدها حتى آخر آية، ثم يظهر لك مجموع الأخطاء.'),
                   textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 13, height: 1.7)),
               const SizedBox(height: 14),
               FilledButton.icon(
@@ -70,7 +72,7 @@ void showTasmeeRangeSheet(BuildContext context) {
                           rangeName: bySurah ? 'سورة ${surahName(surah)}' : 'الجزء ${ar(juz)}')));
                 },
                 icon: const Icon(Icons.mic_rounded),
-                label: const Text('ابدأ التسميع'),
+                label: Text(tr('ابدأ التسميع')),
               ),
             ],
           ),
@@ -96,7 +98,7 @@ class AchievementsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('الأهداف والأوسمة')),
+      appBar: AppBar(title: Text(tr('الأهداف والأوسمة'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -211,7 +213,7 @@ class _BackupScreenState extends State<BackupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('النسخ الاحتياطي')),
+      appBar: AppBar(title: Text(tr('النسخ الاحتياطي'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 30),
         children: [
@@ -259,7 +261,7 @@ class _BackupScreenState extends State<BackupScreen> {
                         if (d?.text != null) _c.text = d!.text!;
                       },
                       icon: const Icon(Icons.paste_rounded),
-                      label: const Text('لصق'),
+                      label: Text(tr('لصق')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -274,7 +276,7 @@ class _BackupScreenState extends State<BackupScreen> {
                         if (ok) _c.clear();
                       },
                       icon: const Icon(Icons.restore_rounded),
-                      label: const Text('استرجاع'),
+                      label: Text(tr('استرجاع')),
                     ),
                   ),
                 ],

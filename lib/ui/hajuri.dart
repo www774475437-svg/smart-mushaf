@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -64,7 +66,7 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('تفسير ابن كثير — الحجوري')),
+      appBar: AppBar(title: Text(tr('تفسير ابن كثير — الحجوري'))),
       body: FutureBuilder<List<dynamic>>(
         future: f,
         builder: (context, snap) {
@@ -104,7 +106,7 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
                     leading: SurahNumberBadge(e['surah'] as int),
                     title: Text(_name(e), style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text('${ar((e['lessons'] as List).length)} درسًا', style: const TextStyle(fontSize: 12.5)),
-                    trailing: const Icon(Icons.chevron_left_rounded),
+                    trailing: const FwdIcon(),
                     onTap: () => _open(e),
                   ),
               ]),

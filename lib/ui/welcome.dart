@@ -105,7 +105,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               OutlinedButton.icon(
                 onPressed: _language,
                 icon: const Icon(Icons.language_rounded, size: 18),
-                label: const Text('العربية'),
+                label: Text(tr('العربية')),
                 style: OutlinedButton.styleFrom(foregroundColor: kEmeraldDark, padding: const EdgeInsets.symmetric(horizontal: 12)),
               ),
             ]),
@@ -130,8 +130,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         child: const Icon(Icons.auto_stories_rounded, color: kGold, size: 40),
                       ),
                       const SizedBox(height: 18),
-                      const Text('وَرَتِّلِ ٱلْقُرْءَانَ تَرْتِيلًا', style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 30, color: Colors.white, height: 1.8)),
-                      const Text('سورة المزمل: ٤', style: TextStyle(color: kGold, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      Text(tr('وَرَتِّلِ ٱلْقُرْءَانَ تَرْتِيلًا'), style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 30, color: Colors.white, height: 1.8)),
+                      Text(tr('سورة المزمل: ٤'), style: TextStyle(color: kGold, fontSize: 12.5, fontWeight: FontWeight.w700)),
                     ]),
                   ),
                 ),
@@ -162,9 +162,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
                 _page(
                   'كل شيء جاهز',
-                  'يفتح التطبيق على المصحف مباشرة. في الشريط السفلي: المصحف، وتصفح، والمجلس، والتسميع، واستمع، والمكتبة.',
+                  'يفتح التطبيق على المصحف مباشرة. في الشريط السفلي: المصحف، وتصفح، والمجلس، واستمع، والمكتبة.',
                   _panel(Column(children: [
-                    _feature(Icons.mic_rounded, kEmerald, 'زر تسميع', 'المستدير البارز في منتصف الشريط السفلي: اضغطه وابدأ القراءة.'),
+                    _feature(Icons.mic_rounded, kEmerald, 'زر تسميع', 'المستدير أسفل صفحة المصحف، وبطاقة التسميع في «تصفح»: اضغط وابدأ القراءة.'),
                     _feature(Icons.play_arrow_rounded, const Color(0xFF1565C0), 'الاستماع', 'فوق الشريط اسم القارئ وزر التشغيل، اضغط الاسم لتغييره.'),
                     _feature(Icons.menu_rounded, kEmeraldDark, 'الفهرس', 'الخطوط الثلاثة في أعلى المصحف: السور والأجزاء والعلامات.'),
                   ])),
@@ -190,7 +190,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     AppSettings.I.seenWelcome = true;
                     widget.onDone();
                   },
-                  child: const Text('تخطٍّ', style: TextStyle(color: Colors.black45)),
+                  child: Text(tr('تخطٍّ'), style: TextStyle(color: Colors.black45)),
                 ),
               const SizedBox(width: 6),
               FilledButton(

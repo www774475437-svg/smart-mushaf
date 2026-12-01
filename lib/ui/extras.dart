@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:flutter/services.dart';
 
 import '../data/quran.dart';
@@ -23,7 +25,7 @@ class _NotesScreenState extends State<NotesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ملاحظاتي')),
+      appBar: AppBar(title: Text(tr('ملاحظاتي'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -165,7 +167,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
     Widget body;
     if (!started) {
       body = ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('يظهر لك أول الآية، وتكملها أنت من حفظك، ثم تكشفها لتتأكد.', style: TextStyle(height: 1.8, fontSize: 15)),
+        Text(tr('يظهر لك أول الآية، وتكملها أنت من حفظك، ثم تكشفها لتتأكد.'), style: TextStyle(height: 1.8, fontSize: 15)),
         const SizedBox(height: 14),
         SegmentedButton<bool>(
           segments: const [ButtonSegment(value: false, label: Text('سورة')), ButtonSegment(value: true, label: Text('جزء'))],
@@ -190,20 +192,20 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
             onChanged: (v) => setState(() => juz = v ?? juz),
           ),
         const SizedBox(height: 14),
-        const Text('عدد الأسئلة', style: TextStyle(fontWeight: FontWeight.w700)),
+        Text(tr('عدد الأسئلة'), style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, children: [
           for (final n in [5, 10, 20, 30])
             ChoiceChip(label: Text(ar(n)), selected: count == n, onSelected: (_) => setState(() => count = n)),
         ]),
         const SizedBox(height: 22),
-        FilledButton.icon(onPressed: _start, icon: const Icon(Icons.play_arrow_rounded), label: const Text('ابدأ الاختبار')),
+        FilledButton.icon(onPressed: _start, icon: const Icon(Icons.play_arrow_rounded), label: Text(tr('ابدأ الاختبار'))),
       ]);
     } else if (qs.isEmpty) {
       body = Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('لا آيات تكفي هنا للاختبار.'),
-          TextButton(onPressed: () => setState(() => started = false), child: const Text('اختر غيرها')),
+          Text(tr('لا آيات تكفي هنا للاختبار.')),
+          TextButton(onPressed: () => setState(() => started = false), child: Text(tr('اختر غيرها'))),
         ]),
       );
     } else if (at >= qs.length) {
@@ -222,7 +224,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
         const SizedBox(height: 12),
         Center(child: Text('عرفتَ ${ar(right)} من ${ar(qs.length)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
         const SizedBox(height: 16),
-        if (wrong.isNotEmpty) const Text('راجع هذه الآيات:', style: TextStyle(fontWeight: FontWeight.w800)),
+        if (wrong.isNotEmpty) Text(tr('راجع هذه الآيات:'), style: TextStyle(fontWeight: FontWeight.w800)),
         for (final g in wrong)
           ListTile(
             dense: true,
@@ -230,12 +232,12 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
             title: Text(q.ayahs[g].text,
                 maxLines: 2, overflow: TextOverflow.ellipsis, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: 18, height: 1.9)),
             subtitle: Text(q.ayahs[g].ref),
-            trailing: const Icon(Icons.chevron_left_rounded),
+            trailing: const FwdIcon(),
             onTap: () => MushafScreen.open(context, q.ayahs[g].page, flashG: g),
           ),
         const SizedBox(height: 14),
-        FilledButton(onPressed: _start, child: const Text('اختبار جديد')),
-        TextButton(onPressed: () => setState(() => started = false), child: const Text('غيّر السورة أو الجزء')),
+        FilledButton(onPressed: _start, child: Text(tr('اختبار جديد'))),
+        TextButton(onPressed: () => setState(() => started = false), child: Text(tr('غيّر السورة أو الجزء'))),
       ]);
     } else {
       final ay = q.ayahs[qs[at]];
@@ -279,7 +281,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
               width: double.infinity,
               height: 52,
               child: FilledButton.icon(
-                  onPressed: () => setState(() => shown = true), icon: const Icon(Icons.visibility_rounded), label: const Text('أكملتُها، اكشف الآية')),
+                  onPressed: () => setState(() => shown = true), icon: const Icon(Icons.visibility_rounded), label: Text(tr('أكملتُها، اكشف الآية'))),
             )
           else
             Row(children: [
@@ -287,21 +289,21 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
                 child: SizedBox(
                   height: 52,
                   child: OutlinedButton.icon(
-                      onPressed: () => _answer(false), icon: const Icon(Icons.close_rounded, color: Color(0xFFC62828)), label: const Text('لم أعرفها')),
+                      onPressed: () => _answer(false), icon: const Icon(Icons.close_rounded, color: Color(0xFFC62828)), label: Text(tr('لم أعرفها'))),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: SizedBox(
                   height: 52,
-                  child: FilledButton.icon(onPressed: () => _answer(true), icon: const Icon(Icons.check_rounded), label: const Text('عرفتُها')),
+                  child: FilledButton.icon(onPressed: () => _answer(true), icon: const Icon(Icons.check_rounded), label: Text(tr('عرفتُها'))),
                 ),
               ),
             ]),
         ]),
       );
     }
-    return Scaffold(appBar: AppBar(title: const Text('اختبار أول الآية')), body: body);
+    return Scaffold(appBar: AppBar(title: Text(tr('اختبار أول الآية'))), body: body);
   }
 }
 
@@ -358,13 +360,13 @@ Future<void> showReadTimer(BuildContext context) {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('مؤقّت القراءة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(tr('مؤقّت القراءة'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               if (t.running) ...[
                 Text(t.label, style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: kEmerald)),
                 Text('من ${ar(t.minutes)} دقيقة', style: TextStyle(color: Theme.of(c).hintColor)),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(onPressed: t.stop, icon: const Icon(Icons.stop_rounded), label: const Text('أوقف المؤقّت')),
+                OutlinedButton.icon(onPressed: t.stop, icon: const Icon(Icons.stop_rounded), label: Text(tr('أوقف المؤقّت'))),
               ] else ...[
                 Text(t.done ? 'انتهى الوقت. تقبّل الله منك.' : 'اختر مدة الجلسة، ويرنّ التطبيق عند نهايتها ما دام مفتوحًا.',
                     textAlign: TextAlign.center, style: const TextStyle(height: 1.8)),

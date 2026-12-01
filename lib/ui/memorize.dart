@@ -65,7 +65,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
       initialIndex: widget.tab.clamp(0, 2),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('الحفظ والتسميع'),
+          title: Text(tr('الحفظ والتسميع')),
           bottom: const TabBar(tabs: [
             Tab(text: 'التسميع بالصوت'),
             Tab(text: 'اختبار الإخفاء'),
@@ -112,7 +112,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
                 ListTile(
                   leading: const IconSquare(Icons.event_repeat_rounded, Color(0xFF2E7D32)),
                   title: Text('راجع سورة ${surahName(d)}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: const Text('سمّعها ثم اختر النتيجة'),
+                  subtitle: Text(tr('سمّعها ثم اختر النتيجة')),
                   onTap: () => Navigator.of(context)
                       .push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: QuranData.I.surahPage(d)))),
                   trailing: Row(
@@ -141,13 +141,13 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => TasmeeScreen(page: QuranData.I.at(s, from).page))),
             icon: const Icon(Icons.mic_rounded),
-            label: const Text('سمِّع داخل صفحة المصحف'),
+            label: Text(tr('سمِّع داخل صفحة المصحف')),
           ),
         ),
         GroupCard(children: [
           ListTile(
             leading: const IconSquare(Icons.menu_book_rounded, kEmerald),
-            title: const Text('السورة'),
+            title: Text(tr('السورة')),
             trailing: DropdownButton<int>(
               value: s,
               underline: const SizedBox.shrink(),
@@ -157,7 +157,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           ),
           ListTile(
             leading: const IconSquare(Icons.first_page_rounded, kGoldDeep),
-            title: const Text('من الآية'),
+            title: Text(tr('من الآية')),
             trailing: DropdownButton<int>(
               value: from,
               underline: const SizedBox.shrink(),
@@ -170,7 +170,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           ),
           ListTile(
             leading: const IconSquare(Icons.last_page_rounded, kGoldDeep),
-            title: const Text('إلى الآية'),
+            title: Text(tr('إلى الآية')),
             trailing: DropdownButton<int>(
               value: to,
               underline: const SizedBox.shrink(),
@@ -273,7 +273,7 @@ class _MistakesTabState extends State<_MistakesTab> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.verified_rounded, size: 54, color: brown.withValues(alpha: 0.7)),
                 const SizedBox(height: 12),
-                const Text('لا توجد أخطاء محفوظة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(tr('لا توجد أخطاء محفوظة'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
                 Text('الآيات التي تخطئ فيها في التسميع أو الاختبار تظهر هنا لتراجعها.',
                     textAlign: TextAlign.center, style: TextStyle(height: 1.8, color: softInk(context))),
@@ -347,16 +347,16 @@ class _MistakesTabState extends State<_MistakesTab> {
                         final ok = await showDialog<bool>(
                           context: context,
                           builder: (c) => AlertDialog(
-                            content: const Text('مسح كل الأخطاء؟'),
+                            content: Text(tr('مسح كل الأخطاء؟')),
                             actions: [
-                              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
-                              TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم')),
+                              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
+                              TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('نعم'))),
                             ],
                           ),
                         );
                         if (ok == true) UserStore.I.clearMistakes();
                       },
-                      child: const Text('مسح الكل'),
+                      child: Text(tr('مسح الكل')),
                     ),
                   ]),
                   const SizedBox(height: 12),
@@ -464,7 +464,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                             onPressed: () => Navigator.of(context).push(
                                 MaterialPageRoute(builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: [m.g]))),
                             icon: const Icon(Icons.mic_rounded, size: 18),
-                            label: const Text('سمّعها', style: TextStyle(fontWeight: FontWeight.w700)),
+                            label: Text(tr('سمّعها'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
                         Expanded(
@@ -472,7 +472,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                             style: TextButton.styleFrom(foregroundColor: brown, padding: EdgeInsets.zero),
                             onPressed: () => MushafScreen.open(context, q.ayahs[m.g].page, flashG: m.g),
                             icon: const Icon(Icons.menu_book_rounded, size: 18),
-                            label: const Text('المصحف', style: TextStyle(fontWeight: FontWeight.w700)),
+                            label: Text(tr('المصحف'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
                         Expanded(
@@ -480,7 +480,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                             style: TextButton.styleFrom(foregroundColor: const Color(0xFF2E7D5B), padding: EdgeInsets.zero),
                             onPressed: () => UserStore.I.removeMistake(m.g),
                             icon: const Icon(Icons.check_rounded, size: 18),
-                            label: const Text('أتقنتها', style: TextStyle(fontWeight: FontWeight.w700)),
+                            label: Text(tr('أتقنتها'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
                       ]),
@@ -671,7 +671,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
               TextButton.icon(
                 onPressed: () => AudioCtl.I.playRange(g, g),
                 icon: const Icon(Icons.volume_up_rounded),
-                label: const Text('استمع للآية'),
+                label: Text(tr('استمع للآية')),
               ),
             ],
           ),
@@ -728,15 +728,15 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
                 child: OutlinedButton.icon(
                   onPressed: idx > 0 ? () => _go(-1) : null,
                   icon: const Icon(Icons.chevron_right_rounded),
-                  label: const Text('السابقة'),
+                  label: Text(tr('السابقة')),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
                   onPressed: idx < items.length - 1 ? () => _go(1) : null,
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  label: const Text('التالية'),
+                  icon: const FwdIcon(),
+                  label: Text(tr('التالية')),
                 ),
               ),
             ],
@@ -786,7 +786,7 @@ class _HideTestScreenState extends State<HideTestScreen> {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: const Text('اختبار الإخفاء')),
+      appBar: AppBar(title: Text(tr('اختبار الإخفاء'))),
       body: Column(
         children: [
           Padding(
@@ -848,14 +848,14 @@ class _HideTestScreenState extends State<HideTestScreen> {
                                   revealed.add('$g:$i');
                                 }
                               }),
-                              child: const Text('إظهار'),
+                              child: Text(tr('إظهار')),
                             ),
                             TextButton(
                               onPressed: () {
                                 UserStore.I.addMistake(g, []);
                                 toast(context, 'حُفظت في «أخطائي»');
                               },
-                              child: const Text('أخطأت فيها', style: TextStyle(color: Colors.red)),
+                              child: Text(tr('أخطأت فيها'), style: TextStyle(color: Colors.red)),
                             ),
                           ],
                         ),

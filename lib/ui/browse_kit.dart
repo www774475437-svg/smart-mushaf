@@ -59,7 +59,7 @@ class SectionTitle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
       child: Row(children: [
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+        Expanded(child: Text(tr(text), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
         if (trailing != null) trailing!,
       ]),
     );
@@ -88,12 +88,12 @@ class RowsCard extends StatelessWidget {
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(rows[i].$1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
+                      Text(tr(rows[i].$1), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
                       if (rows[i].$2 != null)
-                        Text(rows[i].$2!, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
+                        Text(tr(rows[i].$2!), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
                     ]),
                   ),
-                  Icon(Icons.chevron_left_rounded, color: tone ?? softInk(context)),
+                  FwdIcon(color: tone ?? softInk(context)),
                 ]),
               ),
             ),
@@ -198,7 +198,7 @@ class BigHead extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 14, 16, 4),
       child: Row(children: [
-        Expanded(child: Text(title, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.3))),
+        Expanded(child: Text(tr(title), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.3))),
         if (actions.isNotEmpty)
           Container(
             decoration: BoxDecoration(
@@ -258,18 +258,18 @@ class RowTile extends StatelessWidget {
           if (leading != null) ...[leading!, const SizedBox(width: 14)],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title,
+              Text(tr(title),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
               if (sub != null && sub!.isNotEmpty)
-                Text(sub!,
+                Text(tr(sub!),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
             ]),
           ),
-          trailing ?? (onTap == null ? const SizedBox.shrink() : Icon(Icons.chevron_left_rounded, color: softInk(context))),
+          trailing ?? (onTap == null ? const SizedBox.shrink() : FwdIcon(color: softInk(context))),
         ]),
       ),
     );

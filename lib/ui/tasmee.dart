@@ -285,11 +285,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     style: TextStyle(fontSize: 13.5, height: 1.7)),
                 const SizedBox(height: 14),
                 if (_model)
-                  FilledButton(onPressed: () => Navigator.pop(c, 'use'), child: const Text('استعمل نموذج القرآن'))
+                  FilledButton(onPressed: () => Navigator.pop(c, 'use'), child: Text(tr('استعمل نموذج القرآن')))
                 else ...[
-                  FilledButton(onPressed: () => Navigator.pop(c, 'ctc'), child: const Text('حمّل النموذج الفوري (١٩ م.ب)')),
+                  FilledButton(onPressed: () => Navigator.pop(c, 'ctc'), child: Text(tr('حمّل النموذج الفوري (١٩ م.ب)'))),
                 ],
-                TextButton(onPressed: () => Navigator.pop(c, 'online'), child: const Text('أكمل بالإنترنت')),
+                TextButton(onPressed: () => Navigator.pop(c, 'online'), child: Text(tr('أكمل بالإنترنت'))),
               ],
             ),
           ),
@@ -902,7 +902,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           setState(_build);
                         },
                         icon: const Icon(Icons.restart_alt_rounded, size: 20),
-                        label: const Text('أعد الصفحة'),
+                        label: Text(tr('أعد الصفحة')),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -986,7 +986,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     child: Row(children: [
                       IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(c)),
                       const Expanded(child: Text('خيارات التسميع', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('تم', style: TextStyle(fontWeight: FontWeight.w800))),
+                      TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('تم'), style: TextStyle(fontWeight: FontWeight.w800))),
                     ]),
                   ),
                   head('دقة الحساب'),
@@ -1004,7 +1004,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   head('الملقّن'),
                   SwitchListTile(
                       dense: true,
-                      title: const Text('يقرأ لي القارئ الآية إذا توقفت'),
+                      title: Text(tr('يقرأ لي القارئ الآية إذا توقفت')),
                       value: a.tasPrompter,
                       onChanged: (v) {
                         set(() => a.tasPrompter = v);
@@ -1018,24 +1018,24 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     dense: true,
                     leading: const Icon(Icons.record_voice_over_rounded, color: kGoldDeep),
                     title: Text('صوت الملقّن: ${Reciters.I.byId(a.tasPromptReciter)?.name ?? ''}'),
-                    trailing: const Icon(Icons.chevron_left_rounded),
+                    trailing: const FwdIcon(),
                     onTap: () {
                       Navigator.pop(c);
                       _pickPrompter();
                     },
                   ),
                   head('أثناء القراءة'),
-                  SwitchListTile(dense: true, title: const Text('صوت عند بدء التسميع وإيقافه'), value: a.tasChime, onChanged: (v) => set(() => a.tasChime = v)),
+                  SwitchListTile(dense: true, title: Text(tr('صوت عند بدء التسميع وإيقافه')), value: a.tasChime, onChanged: (v) => set(() => a.tasChime = v)),
                   SwitchListTile(
                       dense: true,
-                      title: const Text('تدقيق التشكيل (تجريبي)'),
-                      subtitle: const Text('الكلمة التي نُطقت بحركة مخالفة تظهر بالأزرق • مع النموذج القوي', style: TextStyle(fontSize: 11.5)),
+                      title: Text(tr('تدقيق التشكيل (تجريبي)')),
+                      subtitle: Text(tr('الكلمة التي نُطقت بحركة مخالفة تظهر بالأزرق • مع النموذج القوي'), style: TextStyle(fontSize: 11.5)),
                       value: a.tasTashkeel,
                       onChanged: (v) => set(() => a.tasTashkeel = v)),
                   SwitchListTile(
                       dense: true,
-                      title: const Text('تلميح المتشابهات'),
-                      subtitle: const Text('تنبيه خفيف تحت الصفحة إذا كانت الآية التي أنت فيها لها متشابه', style: TextStyle(fontSize: 11.5)),
+                      title: Text(tr('تلميح المتشابهات')),
+                      subtitle: Text(tr('تنبيه خفيف تحت الصفحة إذا كانت الآية التي أنت فيها لها متشابه'), style: TextStyle(fontSize: 11.5)),
                       value: a.tasMutHint,
                       onChanged: (v) {
                         set(() => a.tasMutHint = v);
@@ -1043,22 +1043,22 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       }),
                   SwitchListTile(
                       dense: true,
-                      title: const Text('لا تحسب ما صحّحتُه بنفسي'),
-                      subtitle: const Text('كلمة أخطأتَ فيها ثم أعدتَها صحيحة مع التي بعدها', style: TextStyle(fontSize: 11.5)),
+                      title: Text(tr('لا تحسب ما صحّحتُه بنفسي')),
+                      subtitle: Text(tr('كلمة أخطأتَ فيها ثم أعدتَها صحيحة مع التي بعدها'), style: TextStyle(fontSize: 11.5)),
                       value: a.tasSelfFix,
                       onChanged: (v) => set(() => a.tasSelfFix = v)),
-                  SwitchListTile(dense: true, title: const Text('الاهتزاز عند الخطأ'), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),
-                  SwitchListTile(dense: true, title: const Text('الانتقال للصفحة التالية تلقائيًا'), value: a.tasAutoNext, onChanged: (v) => set(() => a.tasAutoNext = v)),
-                  SwitchListTile(dense: true, title: const Text('إظهار ما يسمعه التطبيق'), value: a.tasShowHeard, onChanged: (v) {
+                  SwitchListTile(dense: true, title: Text(tr('الاهتزاز عند الخطأ')), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),
+                  SwitchListTile(dense: true, title: Text(tr('الانتقال للصفحة التالية تلقائيًا')), value: a.tasAutoNext, onChanged: (v) => set(() => a.tasAutoNext = v)),
+                  SwitchListTile(dense: true, title: Text(tr('إظهار ما يسمعه التطبيق')), value: a.tasShowHeard, onChanged: (v) {
                     set(() => a.tasShowHeard = v);
                     setState(() {});
                   }),
-                  SwitchListTile(dense: true, title: const Text('إبقاء الشاشة مضاءة'), value: a.keepAwake, onChanged: (v) => set(() => a.keepAwake = v)),
+                  SwitchListTile(dense: true, title: Text(tr('إبقاء الشاشة مضاءة')), value: a.keepAwake, onChanged: (v) => set(() => a.keepAwake = v)),
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.format_list_numbered_rtl_rounded, color: kEmerald),
-                    title: const Text('سمِّع سورة أو مقطعًا محددًا'),
-                    trailing: const Icon(Icons.chevron_left_rounded),
+                    title: Text(tr('سمِّع سورة أو مقطعًا محددًا')),
+                    trailing: const FwdIcon(),
                     onTap: () {
                       Navigator.pop(c);
                       showTasmeeRangeSheet(context);
@@ -1142,8 +1142,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     });
   }
 
+  // the mushaf reads from right to left in every language of the interface
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) {
     final q = QuranData.I;
     final col = pageColors(AppSettings.I.theme);
     final green = AppSettings.I.theme == ReadTheme.night ? const Color(0xFF7BCBB0) : kEmerald;
@@ -1151,7 +1154,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final badN = state.values.where((v) => v == 2 || v == 3 || v == 6).length;
     final tkN = state.values.where((v) => v == 4).length;
     if (!MushafLayout.I.ready) {
-      return Scaffold(appBar: AppBar(title: const Text('التسميع')), body: const Center(child: Text('صفحات المصحف غير متوفرة')));
+      return Scaffold(appBar: AppBar(title: Text(tr('التسميع'))), body: const Center(child: Text('صفحات المصحف غير متوفرة')));
     }
     return Scaffold(
       backgroundColor: col.bg,
@@ -1336,7 +1339,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   TextButton(
                     onPressed: _prompting ? null : _prompt,
                     style: TextButton.styleFrom(foregroundColor: kGoldDeep, padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 34)),
-                    child: const Text('لقّنّي الآن', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    child: Text(tr('لقّنّي الآن'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
               ]),
             ),

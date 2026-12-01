@@ -44,7 +44,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
   Widget build(BuildContext context) {
     final b = FiqhBook.I;
     if (b.pages.isEmpty) {
-      return Scaffold(appBar: AppBar(title: const Text('فقه الأدعية والأذكار')), body: const LoadingBody());
+      return Scaffold(appBar: AppBar(title: Text(tr('فقه الأدعية والأذكار'))), body: const LoadingBody());
     }
     final last = AppSettings.I.numOf('fiqhPage', -1);
     final q = _q.trim();
@@ -62,7 +62,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
     final v = _vol.clamp(0, vols.isEmpty ? 0 : vols.length - 1);
     final brown = brownOf(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('فقه الأدعية والأذكار')),
+      appBar: AppBar(title: Text(tr('فقه الأدعية والأذكار'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 40),
         children: [
@@ -79,7 +79,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
                 ),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('فقه الأدعية والأذكار',
+                Text(tr('فقه الأدعية والأذكار'),
                     style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.5)),
                 Text(b.author, style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.7)),
                 const SizedBox(height: 8),

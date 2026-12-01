@@ -132,29 +132,38 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       final ws = _measure(lines, font, glyphs);
       final maxW = ws.fold<double>(1, math.max);
       final full = lines.length >= 15;
-      final lineH = full ? h / 15 : math.min(h / 12, 78.0);
+      // the two opening pages: a fixed step between lines, tied to the width as in the printed opening
+      final lineH = full ? h / 15 : math.min(w * 0.123, h / (lines.length + 2));
       var fs = w * 100 / maxW * 0.995;
       fs = math.min(fs, lineH / (glyphs ? 1.45 : 1.72));
-      if (!full) fs = math.min(w * 100 / maxW * 0.86, lineH / (glyphs ? 1.35 : 1.72));
+      if (!full) fs = math.min(w * 100 / maxW * 0.87, lineH / (glyphs ? 1.02 : 1.5));
       final rows = <Widget>[];
       for (var i = 0; i < lines.length; i++) {
         final l = lines[i];
         Widget child;
         if (l.kind == 's') {
-          child = SurahFrame(s: l.surah, col: col, height: lineH * 0.92);
+          child = SurahFrame(s: l.surah, col: col, height: full ? lineH * 0.94 : w / SurahFrame.ratio);
         } else if (l.kind == 'b') {
+          final bfs = full ? lineH * 0.6 : fs * 0.92;
+          final bg = lay.basmalaGlyphs.runes.toList();
           child = Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: (lay.basmalaGlyphs.isNotEmpty && lay.fontReady(1))
-                  ? Text(lay.basmalaGlyphs,
-                      textDirection: TextDirection.rtl,
-                      // each glyph is a word: a little room between them, so that the meem of «بسم»
-                      // does not run into the name of Allah
-                      style: TextStyle(fontFamily: 'QCF1', fontSize: lineH * 0.6, color: col.text, height: 1.3, letterSpacing: lineH * 0.16))
+              child: (bg.isNotEmpty && lay.fontReady(1))
+                  // each glyph is a word, set apart from the next: the meem of «بسم» must not
+                  // run into the name of Allah
+                  ? Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
+                      for (var k = 0; k < bg.length; k++) ...[
+                        Text(String.fromCharCode(bg[k]),
+                            textDirection: TextDirection.rtl,
+                            softWrap: false,
+                            style: TextStyle(fontFamily: 'QCF1', fontSize: bfs, color: col.text, height: 1.3)),
+                        if (k < bg.length - 1) SizedBox(width: bfs * (k == 0 ? 0.30 : 0.14)),
+                      ],
+                    ])
                   : Text(lay.basmala,
                       textDirection: TextDirection.rtl,
-                      style: TextStyle(fontFamily: _hafs, fontSize: lineH * 0.5, color: col.text, height: 1.5)),
+                      style: TextStyle(fontFamily: _hafs, fontSize: lineH * 0.5, color: col.text, height: 1.5, wordSpacing: lineH * 0.12)),
             ),
           );
         } else if (l.kind == 'w') {
@@ -270,9 +279,13 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         } else {
           child = const SizedBox.shrink();
         }
-        rows.add(full
-            ? Expanded(child: Center(child: child))
-            : SizedBox(height: lineH * 1.15, child: Center(child: child)));
+        if (full) {
+          rows.add(Expanded(child: Center(child: child)));
+        } else {
+          rows.add(SizedBox(height: lineH, child: OverflowBox(maxHeight: lineH * 1.6, child: Center(child: child))));
+          // a breath between the frame and what follows it
+          if (l.kind == 's') rows.add(SizedBox(height: lineH * 0.85));
+        }
       }
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: rows);
     });
@@ -330,111 +343,62 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   }
 }
 
-/// Ornamental surah title frame, drawn by the app.
+/// The surah title's frame: our own drawn plate, with the name set in its middle.
 class SurahFrame extends StatelessWidget {
   final int s;
   final PageColors col;
   final double height;
   const SurahFrame({super.key, required this.s, required this.col, required this.height});
+
+  /// Width over height of the plate.
+  static const double ratio = 2364 / 264;
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: CustomPaint(
-        painter: _FramePainter(col, AppSettings.I.theme == ReadTheme.night ? col.frame : const Color(0xFF95602C)),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: height * 0.08),
-              child: AppFonts.surahNames
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      textDirection: TextDirection.rtl,
-                      children: [
-                        Text(String.fromCharCode(0xE000),
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(fontFamily: 'SurahNames', fontSize: height * 0.62, color: col.text, height: 1.1)),
-                        Text(String.fromCharCode(0xE000 + int.parse(s.toString(), radix: 16)),
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(fontFamily: 'SurahNames', fontSize: height * 0.62, color: col.text, height: 1.1)),
-                      ],
-                    )
-                  : Text('سُورَةُ ${surahName(s)}',
-                      style: TextStyle(fontFamily: quranFont(), fontSize: height * 0.5, color: col.text, height: 1.3)),
-
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The surah title's frame: a tan bar with a double brown edge, a cream plate with rounded
-/// ends in its middle for the name, and a small scrolled flower in each side panel.
-class _FramePainter extends CustomPainter {
-  final PageColors col;
-  final Color tone;
-  _FramePainter(this.col, this.tone);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final night = col.bg.computeLuminance() < 0.2;
-    final bar = Paint()..color = night ? Color.alphaBlend(tone.withValues(alpha: 0.22), col.bg) : const Color(0xFFE7D8BE);
-    final plate = Paint()..color = night ? Color.alphaBlend(tone.withValues(alpha: 0.07), col.bg) : const Color(0xFFF6EFE0);
-    final line = Paint()
-      ..color = tone
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6;
-    final dot = Paint()..color = tone;
-    final outer = RRect.fromRectAndRadius(Rect.fromLTWH(0.8, 0.8, w - 1.6, h - 1.6), const Radius.circular(5));
-    canvas.drawRRect(outer, bar);
-    canvas.drawRRect(outer, line);
-
-    // the plate for the name: straight above and below, rounded at both ends
-    final side = math.min(h * 1.45, w * 0.17);
-    final pr = RRect.fromRectAndRadius(Rect.fromLTRB(side, 3.6, w - side, h - 3.6), Radius.circular(h * 0.42));
-    canvas.drawRRect(pr, plate);
-    canvas.drawRRect(pr, line..strokeWidth = 1.3);
-    // a thin line joining the plate to the bar's ends, so the edge reads as double
-    canvas.drawRRect(outer.deflate(3.0), line..strokeWidth = 0.7);
-
-    // each side panel: a pointed bud at the end, a ring beside it, and four small curls
-    for (final d in [-1.0, 1.0]) {
-      final ex = d < 0 ? 0.0 : w; // the end of the bar on this side
-      double x(double t) => ex - d * side * t; // t: 0 at the end, 1 at the plate
-      final cy = h / 2;
-      final r = h * 0.15;
-      final bud = Path()
-        ..moveTo(x(0.10), cy)
-        ..quadraticBezierTo(x(0.22), cy - r * 1.5, x(0.42), cy - r * 0.9)
-        ..quadraticBezierTo(x(0.52), cy, x(0.42), cy + r * 0.9)
-        ..quadraticBezierTo(x(0.22), cy + r * 1.5, x(0.10), cy)
-        ..close();
-      canvas.drawPath(bud, plate);
-      canvas.drawPath(bud, line..strokeWidth = 1.2);
-      canvas.drawCircle(Offset(x(0.33), cy), r * 0.42, line..strokeWidth = 1.0);
-      canvas.drawCircle(Offset(x(0.33), cy), r * 0.14, dot);
-      // the ring between the bud and the plate
-      canvas.drawCircle(Offset(x(0.66), cy), r * 0.62, plate);
-      canvas.drawCircle(Offset(x(0.66), cy), r * 0.62, line..strokeWidth = 1.1);
-      canvas.drawCircle(Offset(x(0.66), cy), r * 0.2, dot);
-      // curls above and below, turning toward the plate
-      for (final v in [-1.0, 1.0]) {
-        for (final t in [0.62, 0.84]) {
-          final c = Offset(x(t), cy + v * h * (t > 0.7 ? 0.30 : 0.27));
-          final rr = r * (t > 0.7 ? 0.42 : 0.52);
-          canvas.drawArc(Rect.fromCircle(center: c, radius: rr), 0, math.pi * 1.6 * (v * d > 0 ? 1 : -1), false, line..strokeWidth = 1.0);
-          canvas.drawCircle(c, rr * 0.28, dot);
-        }
+    final night = AppSettings.I.theme == ReadTheme.night;
+    return LayoutBuilder(builder: (context, c) {
+      // as wide as the line when it can be, never taller than its row
+      var w = c.maxWidth, h = w / ratio;
+      if (h > height) {
+        h = height;
+        w = h * ratio;
       }
-      line.strokeWidth = 1.6;
-    }
+      final ink = night ? const Color(0xFFE9DDC4) : col.text;
+      return Center(
+        child: SizedBox(
+          width: w,
+          height: h,
+          child: Stack(fit: StackFit.expand, children: [
+            Image.asset(night ? 'assets/images/surah_frame_night.png' : 'assets/images/surah_frame.png',
+                fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+            // the name keeps to the middle plate
+            Center(
+              child: SizedBox(
+                width: w * 0.44,
+                height: h * 0.74,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: AppFonts.surahNames
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          textDirection: TextDirection.rtl,
+                          children: [
+                            Text(String.fromCharCode(0xE000),
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(fontFamily: 'SurahNames', fontSize: 40, color: ink, height: 1.1)),
+                            Text(String.fromCharCode(0xE000 + int.parse(s.toString(), radix: 16)),
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(fontFamily: 'SurahNames', fontSize: 40, color: ink, height: 1.1)),
+                          ],
+                        )
+                      : Text('سُورَةُ ${surahName(s)}',
+                          style: TextStyle(fontFamily: quranFont(), fontSize: 30, color: ink, height: 1.3)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      );
+    });
   }
-
-  @override
-  bool shouldRepaint(covariant _FramePainter old) => old.col != col || old.tone != tone;
 }

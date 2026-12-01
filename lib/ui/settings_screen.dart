@@ -70,16 +70,16 @@ class SettingsScreen extends StatelessWidget {
               GroupCard(title: 'اللغة والمصحف الموضوعي', children: [
                 ListTile(
                   leading: const IconSquare(Icons.language_rounded, kEmerald),
-                  title: const Text('لغة المعاني والصوت', style: TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(tr('لغة المعاني والصوت'), style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(kLangNative[st.lang] ?? st.lang),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  trailing: const FwdIcon(),
                   onTap: () => showLanguagePicker(context),
                 ),
                 ListTile(
                   leading: const IconSquare(Icons.palette_outlined, kEmerald),
-                  title: const Text('المصحف الموضوعي', style: TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(tr('المصحف الموضوعي'), style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(st.topicColors ? 'تلوين الآيات بحسب الموضوع: مفعّل' : 'تلوين الآيات بحسب الموضوع'),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  trailing: const FwdIcon(),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
                 ),
               ]),
@@ -89,7 +89,7 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('اللون', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      Text(tr('اللون'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                       const SizedBox(height: 12),
                       _themeDots(st),
                     ],
@@ -114,20 +114,20 @@ class SettingsScreen extends StatelessWidget {
                       style: TextStyle(fontFamily: quranFont(), fontSize: st.fontSize, height: 1.9)),
                 ),
                 SwitchListTile(
-                  title: const Text('فتح المصحف مباشرة عند تشغيل التطبيق'),
-                  subtitle: const Text('يفتح على آخر صفحة قرأتها، واضغط على الصفحة لتظهر الأزرار'),
+                  title: Text(tr('فتح المصحف مباشرة عند تشغيل التطبيق')),
+                  subtitle: Text(tr('يفتح على آخر صفحة قرأتها، واضغط على الصفحة لتظهر الأزرار')),
                   value: AppSettings.I.openMushaf,
                   onChanged: (v) => AppSettings.I.openMushaf = v,
                 ),
                 SwitchListTile(
-                  title: const Text('الشريط السفلي المتحرك'),
-                  subtitle: const Text('ينكمش إلى دائرة واحدة عند النزول في الصفحة، ويعود عند الصعود'),
+                  title: Text(tr('الشريط السفلي المتحرك')),
+                  subtitle: Text(tr('ينكمش إلى دائرة واحدة عند النزول في الصفحة، ويعود عند الصعود')),
                   value: AppSettings.I.navShrink,
                   onChanged: (v) => AppSettings.I.navShrink = v,
                 ),
                 SwitchListTile(
                   secondary: const IconSquare(Icons.crop_square_rounded, kGold),
-                  title: const Text('إطار الصفحة', style: TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(tr('إطار الصفحة'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.showPageFrame,
                   onChanged: (v) => st.showPageFrame = v,
                 ),
@@ -171,13 +171,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 SwitchListTile(
                   secondary: const IconSquare(Icons.light_mode_rounded, Color(0xFFF9A825)),
-                  title: const Text('إبقاء الشاشة مضاءة أثناء القراءة', style: TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(tr('إبقاء الشاشة مضاءة أثناء القراءة'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.keepAwake,
                   onChanged: (v) => st.keepAwake = v,
                 ),
                 SwitchListTile(
                   secondary: const IconSquare(Icons.sync_alt_rounded, Color(0xFF6A4C93)),
-                  title: const Text('تقليب الصفحات مع التلاوة', style: TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(tr('تقليب الصفحات مع التلاوة'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.followAudio,
                   onChanged: (v) => st.followAudio = v,
                 ),
@@ -258,7 +258,7 @@ class SettingsScreen extends StatelessWidget {
                 }),
                 SwitchListTile(
                   secondary: const IconSquare(Icons.playlist_play_rounded, Color(0xFF00838F)),
-                  title: const Text('المتابعة إلى السورة التالية', style: TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(tr('المتابعة إلى السورة التالية'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.continueNext,
                   onChanged: (v) => st.continueNext = v,
                 ),
@@ -266,8 +266,8 @@ class SettingsScreen extends StatelessWidget {
               GroupCard(title: 'الحفظ والمراجعة', children: [
                 SwitchListTile(
                   secondary: const IconSquare(Icons.event_repeat_rounded, Color(0xFF2E7D32)),
-                  title: const Text('المراجعة الذكية', style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: const Text('يذكّرك بمراجعة السور التي حفظتها: بعد ٣ أيام، ثم أسبوع، ثم شهر'),
+                  title: Text(tr('المراجعة الذكية'), style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(tr('يذكّرك بمراجعة السور التي حفظتها: بعد ٣ أيام، ثم أسبوع، ثم شهر')),
                   value: st.smartReview,
                   onChanged: (v) => st.smartReview = v,
                 ),
@@ -288,7 +288,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 SwitchListTile(
                   secondary: const IconSquare(Icons.translate_rounded, Color(0xFF1565C0)),
-                  title: const Text('إظهار الترجمة الإنجليزية', style: TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(tr('إظهار الترجمة الإنجليزية'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.showTranslation,
                   onChanged: (v) => st.showTranslation = v,
                 ),
@@ -413,7 +413,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   Widget build(BuildContext context) {
     final cur = AppSettings.I.riwaya;
     return Scaffold(
-      appBar: AppBar(title: const Text('الروايات')),
+      appBar: AppBar(title: Text(tr('الروايات'))),
       body: ListView(
         children: [
           const Padding(
@@ -529,7 +529,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
     }
     final names = langs.keys.toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('المكتبة والتفاسير')),
+      appBar: AppBar(title: Text(tr('المكتبة والتفاسير'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 30),
         children: [

@@ -28,7 +28,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final card = Theme.of(context).cardColor;
     return Scaffold(
-      appBar: AppBar(title: const Text('المصحف الموضوعي')),
+      appBar: AppBar(title: Text(tr('المصحف الموضوعي'))),
       body: ListenableBuilder(
         listenable: AppSettings.I,
         builder: (context, _) => ListView(
@@ -58,8 +58,8 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   ),
                 ),
                 SwitchListTile(
-                  title: const Text('تلوين الآيات بحسب الموضوع', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('لون هادئ خلف كل آية في المصحف كله', style: TextStyle(fontSize: 12.5)),
+                  title: Text(tr('تلوين الآيات بحسب الموضوع'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(tr('لون هادئ خلف كل آية في المصحف كله'), style: TextStyle(fontSize: 12.5)),
                   value: AppSettings.I.topicColors,
                   onChanged: (v) => AppSettings.I.topicColors = v,
                 ),

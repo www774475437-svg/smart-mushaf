@@ -31,7 +31,7 @@ String bookLabel(List<String> ids) {
   return ids.length == 1 ? n : '$n +${ar(ids.length - 1)}';
 }
 
-/// The page number in a long capsule with a small ornament at each end.
+/// The page number inside a frame of the same family as the mark at the end of an ayah.
 class PageNumberBadge extends StatelessWidget {
   final int page;
   final PageColors col;
@@ -40,15 +40,15 @@ class PageNumberBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final night = AppSettings.I.theme == ReadTheme.night;
     return SizedBox(
-      width: 62,
-      height: 34,
+      width: 68,
+      height: 38,
       child: CustomPaint(
         painter: _BadgePainter(col, AppSettings.I.theme),
         child: Center(
           child: Text(ar(page),
               style: TextStyle(
-                  color: night ? const Color(0xFFD9BD86) : const Color(0xFF8A4F1D),
-                  fontSize: 17,
+                  color: night ? const Color(0xFFD9BD86) : const Color(0xFF7A5A22),
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
                   height: 1.15)),
         ),
@@ -57,8 +57,9 @@ class PageNumberBadge extends StatelessWidget {
   }
 }
 
-/// The page number's frame: a soft-cornered plate with a second line inside it,
-/// and at each side a rounded ear with a small curl above and below.
+/// The page number's frame: the ayah mark drawn out into a rectangle. A soft-cornered plate with
+/// a fine second line inside it, a crown of three small loops above and below as on the mark,
+/// and a smaller crown at each end.
 class _BadgePainter extends CustomPainter {
   final PageColors col;
   final ReadTheme theme;
@@ -67,33 +68,41 @@ class _BadgePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final night = theme == ReadTheme.night;
-    final tone = night ? const Color(0xFFBFA878) : const Color(0xFFA0683A);
-    final plate = Paint()..color = night ? const Color(0xFF22302B) : const Color(0xFFEFE3CF);
-    final ear = Paint()..color = night ? const Color(0xFF2B3B35) : const Color(0xFFE2D0B4);
+    // the same warm gold as the ayah marks
+    final tone = night ? const Color(0xFF7BCBB0) : const Color(0xFFA5803A);
+    final fill = Paint()..color = night ? const Color(0xFF1C2925) : const Color(0xFFF6EFE0);
     final line = Paint()
       ..color = tone
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    const inset = 8.0;
-    // the ears first, so the plate sits over them
-    for (final d in [-1.0, 1.0]) {
-      final x = d < 0 ? inset : w - inset;
-      final lobe = Rect.fromCenter(center: Offset(x, h / 2), width: 15, height: h * 0.50);
-      canvas.drawOval(lobe, ear);
-      canvas.drawOval(lobe, line);
-      for (final v in [-1.0, 1.0]) {
-        final c = Offset(x - d * 0.5, h / 2 + v * h * 0.33);
-        final curl = Rect.fromCenter(center: c, width: 8.5, height: 7);
-        canvas.drawOval(curl, ear);
-        canvas.drawOval(curl, line..strokeWidth = 1.0);
-        canvas.drawCircle(c, 1.0, Paint()..color = tone);
+      ..isAntiAlias = true;
+    final dot = Paint()..color = tone;
+    const ix = 7.0, iy = 6.0;
+
+    // a crown at [o], opening toward (ux, uy), scaled by k
+    void crown(Offset o, double ux, double uy, double k) {
+      final tx = -uy, ty = ux;
+      Offset at(double a, double b) => Offset(o.dx + tx * a * k + ux * b * k, o.dy + ty * a * k + uy * b * k);
+      for (final (a, r) in [(0.0, 2.5), (-3.6, 1.9), (3.6, 1.9)]) {
+        final c = at(a, r * 0.75);
+        canvas.drawCircle(c, r * k, fill);
+        canvas.drawCircle(c, r * k, line..strokeWidth = 0.8);
       }
-      line.strokeWidth = 1.2;
+      canvas.drawCircle(at(0, 2.0), 0.7 * k, dot);
+      for (final s in [-1.0, 1.0]) {
+        final c = at(s * 7.2, 0.2);
+        canvas.drawCircle(c, 1.25 * k, fill);
+        canvas.drawCircle(c, 1.25 * k, line..strokeWidth = 0.7);
+      }
     }
-    final body = RRect.fromRectAndRadius(Rect.fromLTWH(inset + 1.5, 1.5, w - 2 * inset - 3, h - 3), const Radius.circular(8));
-    canvas.drawRRect(body, plate);
-    canvas.drawRRect(body, line..strokeWidth = 1.5);
-    canvas.drawRRect(body.deflate(3.2), line..strokeWidth = 0.8);
+
+    crown(Offset(w / 2, iy), 0, -1, 1);
+    crown(Offset(w / 2, h - iy), 0, 1, 1);
+    crown(Offset(ix, h / 2), -1, 0, 0.78);
+    crown(Offset(w - ix, h / 2), 1, 0, 0.78);
+    final body = RRect.fromRectAndRadius(Rect.fromLTRB(ix, iy, w - ix, h - iy), const Radius.circular(9));
+    canvas.drawRRect(body, fill);
+    canvas.drawRRect(body, line..strokeWidth = 1.1);
+    canvas.drawRRect(body.deflate(2.6), line..strokeWidth = 0.55);
   }
 
   @override
@@ -238,7 +247,7 @@ class _BookPageState extends State<BookPage> {
                         style: TextStyle(color: col.text.withValues(alpha: 0.6), fontSize: 13.5))),
                 TextButton(
                   onPressed: () => setState(() => _texts.remove('${t.id}:$g')),
-                  child: const Text('أعد المحاولة'),
+                  child: Text(tr('أعد المحاولة')),
                 ),
               ]);
             }
@@ -671,7 +680,7 @@ class _BookPickerState extends State<_BookPicker> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                    child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('اعرضها في الصفحة')),
+                    child: FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('اعرضها في الصفحة'))),
                   ),
                 ],
                 if (pins.any((id) => id.isNotEmpty)) ...[
@@ -776,11 +785,11 @@ Future<void> showLanguagePicker(BuildContext context) {
       initialChildSize: 0.6,
       maxChildSize: 0.92,
       builder: (c, sc) => ListView(controller: sc, children: [
-        const Center(child: Text('اللغة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
-          child: Text('تظهر معاني الآيات بهذه اللغة تحت كل آية، ويقرؤها الصوت بها. واجهة التطبيق نفسها ما زالت بالعربية.',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.7, color: Colors.grey)),
+        Center(child: Text(tr('اللغة'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+          child: Text(tr('تظهر معاني الآيات بهذه اللغة تحت كل آية، ويقرؤها الصوت بها، وتتحول واجهة التطبيق إليها.'),
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, height: 1.7, color: Colors.grey)),
         ),
         for (final k in order)
           ListTile(

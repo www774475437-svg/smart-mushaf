@@ -36,7 +36,7 @@ class _AsmaScreenState extends State<AsmaScreen> {
     ];
     final brown = brownOf(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('شرح أسماء الله الحسنى')),
+      appBar: AppBar(title: Text(tr('شرح أسماء الله الحسنى'))),
       body: all.isEmpty
           ? const LoadingBody()
           : CustomScrollView(

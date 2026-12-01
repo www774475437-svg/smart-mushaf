@@ -40,7 +40,7 @@ class _IndexScreenState extends State<IndexScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('الفهرس'),
+          title: Text(tr('الفهرس')),
           bottom: const TabBar(tabs: [Tab(text: 'السور'), Tab(text: 'الأجزاء'), Tab(text: 'العلامات')]),
         ),
         body: TabBarView(

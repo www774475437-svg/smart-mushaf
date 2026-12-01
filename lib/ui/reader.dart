@@ -90,7 +90,7 @@ class _MushafScreenState extends State<MushafScreen> {
     'reader_long': 'اضغط مطوّلًا على أي آية لترى خياراتها: التفسير، والاستماع، والنسخ، والمشاركة.',
     'reader_double': 'اضغط مرتين على كلمة لترى معناها من كتب الغريب.',
     'reader_books': 'اضغط على الاسم في أعلى الصفحة لتقرأ كل آية وتحتها تفسيرها أو ترجمتها.',
-    'reader_mic': 'زر «تسميع» في وسط الشريط السفلي يبدأ تسميع هذه الصفحة من حفظك.',
+    'reader_mic': 'الزر المستدير أسفل الصفحة يبدأ تسميع هذه الصفحة من حفظك.',
     'book_pinch': 'باعد أو قارب بين إصبعين لتكبير أو تصغير حجم النص.',
   };
 
@@ -366,8 +366,11 @@ class _MushafScreenState extends State<MushafScreen> {
     a.playRange(first, QuranData.I.surahEndG(QuranData.I.ayahs[first].s), continueAfter: true);
   }
 
+  // the mushaf reads from right to left in every language of the interface
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) {
     return ListenableBuilder(
       listenable: AppSettings.I,
       builder: (context, _) {
@@ -735,8 +738,19 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   /// Leaves the mushaf for one of the main sections of the app.
+  DateTime _mushafTap = DateTime(2000);
+
   void _toSection(int i) {
-    if (i == kTabMushaf) return;
+    if (i == kTabMushaf) {
+      // two quick touches on «المصحف» bring the plain Madinah mushaf back from any book
+      final now = DateTime.now();
+      if (now.difference(_mushafTap).inMilliseconds < 500 && AppSettings.I.books.isNotEmpty) {
+        AppSettings.I.books = [];
+        toast(context, 'مصحف المدينة النبوية');
+      }
+      _mushafTap = now;
+      return;
+    }
     navRequest.value = i;
     final nav = Navigator.of(context);
     if (nav.canPop()) nav.popUntil((r) => r.isFirst);
@@ -1274,7 +1288,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('الوضع', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(tr('الوضع'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 Pills<ReadTheme>(
                   values: ReadTheme.values,
@@ -1286,12 +1300,12 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.palette_outlined),
-                  title: const Text('المصحف الموضوعي', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('تلوين الآيات بحسب الموضوع'),
+                  title: Text(tr('المصحف الموضوعي'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(tr('تلوين الآيات بحسب الموضوع')),
                   trailing: Switch(value: st.topicColors, onChanged: (v) => st.topicColors = v),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
                 ),
-                const Text('طريقة القراءة', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(tr('طريقة القراءة'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 Pills<bool>(
                   values: const [false, true],
@@ -1314,7 +1328,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                     onAutoChanged?.call();
                   },
                 ),
-                const Text('مؤقّت النوم (إيقاف التلاوة بعد)', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(tr('مؤقّت النوم (إيقاف التلاوة بعد)'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 ListenableBuilder(
                   listenable: AudioCtl.I,
@@ -1342,13 +1356,13 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('إطار الصفحة'),
+                  title: Text(tr('إطار الصفحة')),
                   value: st.showPageFrame,
                   onChanged: (v) => st.showPageFrame = v,
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('تقليب الصفحات مع التلاوة'),
+                  title: Text(tr('تقليب الصفحات مع التلاوة')),
                   value: st.followAudio,
                   onChanged: (v) => st.followAudio = v,
                 ),

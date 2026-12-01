@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/settings.dart';
+
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/store.dart';
@@ -12,7 +14,7 @@ class KhatmaScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الختمة')),
+      appBar: AppBar(title: Text(tr('الختمة'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -60,7 +62,7 @@ class KhatmaScreen extends StatelessWidget {
                           child: FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: Colors.black),
                             onPressed: () => MushafScreen.open(context, st.khatmaFrom(today)),
-                            child: const Text('اقرأ ورد اليوم'),
+                            child: Text(tr('اقرأ ورد اليوم')),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -77,7 +79,7 @@ class KhatmaScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('الأيام', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              Text(tr('الأيام'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -108,24 +110,24 @@ class KhatmaScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text('اضغط على اليوم لقراءته، واضغط مطولاً لتعليمه.', style: TextStyle(fontSize: 12.5)),
+              Text(tr('اضغط على اليوم لقراءته، واضغط مطولاً لتعليمه.'), style: TextStyle(fontSize: 12.5)),
               const SizedBox(height: 20),
               TextButton.icon(
                 onPressed: () async {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (c) => AlertDialog(
-                      content: const Text('إنهاء هذه الختمة والبدء من جديد؟'),
+                      content: Text(tr('إنهاء هذه الختمة والبدء من جديد؟')),
                       actions: [
-                        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
-                        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم')),
+                        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
+                        TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('نعم'))),
                       ],
                     ),
                   );
                   if (ok == true) st.stopKhatma();
                 },
                 icon: const Icon(Icons.restart_alt_rounded),
-                label: const Text('ختمة جديدة'),
+                label: Text(tr('ختمة جديدة')),
               ),
             ],
           );
@@ -150,9 +152,9 @@ class _NewKhatmaState extends State<_NewKhatma> {
       children: [
         const Icon(Icons.event_available_rounded, size: 64, color: Color(0xFF1565C0)),
         const SizedBox(height: 10),
-        const Text('ابدأ ختمة جديدة', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+        Text(tr('ابدأ ختمة جديدة'), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        const Text('اختر عدد الأيام، ويقسم التطبيق المصحف إلى ورد يومي.', textAlign: TextAlign.center),
+        Text(tr('اختر عدد الأيام، ويقسم التطبيق المصحف إلى ورد يومي.'), textAlign: TextAlign.center),
         const SizedBox(height: 20),
         Center(
           child: Pills<int>(
@@ -168,7 +170,7 @@ class _NewKhatmaState extends State<_NewKhatma> {
         FilledButton(
           onPressed: () => UserStore.I.startKhatma(days),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: const Text('ابدأ الختمة'),
+          child: Text(tr('ابدأ الختمة')),
         ),
       ],
     );

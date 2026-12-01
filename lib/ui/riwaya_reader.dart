@@ -79,7 +79,7 @@ class _RiwayaReaderState extends State<RiwayaReader> {
                   if (s < 114)
                     FilledButton.icon(
                       onPressed: () => setState(() => s++),
-                      icon: const Icon(Icons.chevron_left_rounded),
+                      icon: const FwdIcon(),
                       label: Text(surahName(s + 1)),
                     ),
                 ],

@@ -64,7 +64,8 @@ class SmartMushafApp extends StatelessWidget {
         return MaterialApp(
           title: 'المصحف الذكي',
           debugShowCheckedModeBanner: false,
-          locale: const Locale('ar'),
+          // the interface follows the chosen language, and so does its direction
+          locale: Locale(uiRtl ? 'ar' : 'en'),
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
@@ -115,11 +116,11 @@ class _BootState extends State<Boot> {
                   child: Image.asset('assets/images/logo.png', width: 120, height: 120),
                 ),
                 const SizedBox(height: 18),
-                const Text('المصحف الذكي',
+                Text(tr('المصحف الذكي'),
                     style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 18),
                 if (snap.hasError)
-                  const Text('حدث خطأ في تحميل المصحف', style: TextStyle(color: Colors.white70))
+                  Text(tr('حدث خطأ في تحميل المصحف'), style: TextStyle(color: Colors.white70))
                 else
                   const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(color: kGold, strokeWidth: 2.4)),
               ],

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/settings.dart';
+
 import '../data/gharib.dart';
 import '../data/layout.dart';
 import '../data/quran.dart';
@@ -20,7 +22,7 @@ Future<void> showGharibSheet(BuildContext context, LWord w, List<GharibRef> refs
         controller: sc,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
         children: [
-          const Text('❖ غَرِيبُ القُرْآنِ 📖',
+          Text(tr('❖ غَرِيبُ القُرْآنِ 📖'),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kGoldDeep)),
           Text(w.t, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'UthmanicHafs', fontSize: 34, height: 1.8)),
           Text(QuranData.I.ayahs[w.g].ref, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 13)),

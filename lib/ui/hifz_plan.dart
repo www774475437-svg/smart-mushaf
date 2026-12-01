@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/settings.dart';
+
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/notify.dart';
@@ -47,7 +49,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: const Text('خطة الحفظ اليومية')),
+      appBar: AppBar(title: Text(tr('خطة الحفظ اليومية'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -64,7 +66,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                 GroupCard(title: 'بداية الحفظ', children: [
                   ListTile(
                     leading: const IconSquare(Icons.menu_book_rounded, kEmerald),
-                    title: const Text('من سورة'),
+                    title: Text(tr('من سورة')),
                     subtitle: Text('صفحة ${ar(q.surahPage(surah))}'),
                     trailing: DropdownButton<int>(
                       value: surah,
@@ -104,7 +106,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                       await Notify.syncPlan();
                     },
                     icon: const Icon(Icons.flag_rounded),
-                    label: const Text('ابدأ الخطة'),
+                    label: Text(tr('ابدأ الخطة')),
                   ),
                 ),
               ],
@@ -170,8 +172,8 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
               GroupCard(title: 'التذكير', children: [
                 SwitchListTile(
                   secondary: const IconSquare(Icons.notifications_active_rounded, kGoldDeep),
-                  title: const Text('إشعار يومي بالورد'),
-                  subtitle: const Text('يعمل في تطبيق الأندرويد'),
+                  title: Text(tr('إشعار يومي بالورد')),
+                  subtitle: Text(tr('يعمل في تطبيق الأندرويد')),
                   value: st.planNotify,
                   onChanged: (v) async {
                     st.setPlanTime(st.planHour, st.planMin, v);

@@ -129,8 +129,8 @@ class _BookTileState extends State<BookTile> {
       builder: (c) => AlertDialog(
         content: Text('حذف «${t.name}» من الجوال؟ يمكنك تنزيله مرة أخرى متى شئت.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('حذف'))),
         ],
       ),
     );
@@ -270,7 +270,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           child: InkWell(
                             onTap: () => MushafScreen.open(context, lp),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              const Text('تقرأ الآن', style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                              Text(tr('تقرأ الآن'), style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
                               Text(bookLabel(books),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -283,7 +283,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         TextButton(
                           style: TextButton.styleFrom(foregroundColor: const Color(0xFFF6E3B8)),
                           onPressed: () => showBookPicker(context),
-                          child: const Text('تغيير', style: TextStyle(fontWeight: FontWeight.w800)),
+                          child: Text(tr('تغيير'), style: TextStyle(fontWeight: FontWeight.w800)),
                         ),
                       ]),
                     ),
@@ -503,7 +503,7 @@ class _DhikrShelf extends StatelessWidget {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     const ok = SizedBox(width: 48, height: 48, child: Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D5B), size: 24));
     return Scaffold(
-      appBar: AppBar(title: const Text('الأذكار والدعاء')),
+      appBar: AppBar(title: Text(tr('الأذكار والدعاء'))),
       body: ListView(padding: const EdgeInsets.only(top: 12, bottom: 40), children: [
         ListCard([
           RowTile(

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../services/settings.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../data/quran.dart';
@@ -112,7 +114,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: const Text('البحث')),
+      appBar: AppBar(title: Text(tr('البحث'))),
       body: Column(
         children: [
           Padding(

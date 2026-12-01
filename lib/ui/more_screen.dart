@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/settings.dart';
+
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/store.dart';
@@ -36,7 +38,7 @@ class MoreScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('المزيد')),
+      appBar: AppBar(title: Text(tr('المزيد'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 30),
         children: [
@@ -175,7 +177,7 @@ class HifzMapScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: const Text('خريطة الحفظ')),
+      appBar: AppBar(title: Text(tr('خريطة الحفظ'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -203,7 +205,7 @@ class HifzMapScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text('اللون يتحدّث بعد كل تسميع للصفحة. اضغط على أي صفحة لتسمّعها.',
+              Text(tr('اللون يتحدّث بعد كل تسميع للصفحة. اضغط على أي صفحة لتسمّعها.'),
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.grey)),
               const SizedBox(height: 12),
               for (var j = 1; j <= 30; j++) ...[
