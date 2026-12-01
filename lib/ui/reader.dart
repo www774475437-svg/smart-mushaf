@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -635,12 +636,20 @@ class _MushafScreenState extends State<MushafScreen> {
               },
             ),
             const SizedBox(height: 8),
-            Container(
-              decoration: BoxDecoration(
-                color: col.soft,
-                border: Border(top: BorderSide(color: Colors.black.withValues(alpha: 0.08))),
-              ),
-              child: SafeArea(
+            // the page slider floats on a frosted pill like the bar under it, so the page shows through
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: col.soft.withValues(alpha: 0.62),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+                    ),
+                    child: SafeArea(
                 top: false,
                 bottom: false,
                 child: Padding(
@@ -713,9 +722,12 @@ class _MushafScreenState extends State<MushafScreen> {
                   ),
                 ),
               ),
+                  ),
+                ),
+              ),
             ),
             Container(
-              color: col.soft,
+              color: Colors.transparent,
               padding: const EdgeInsets.only(top: 4),
               child: SafeArea(
                 top: false,

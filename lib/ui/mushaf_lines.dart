@@ -11,6 +11,7 @@ import '../services/settings.dart';
 import '../services/store.dart';
 import 'books.dart';
 import 'common.dart';
+import 'surah_card.dart';
 
 /// A mushaf page drawn line by line exactly as in the Madinah mushaf (15 lines).
 class MushafLinesPage extends StatefulWidget {
@@ -365,7 +366,11 @@ class SurahFrame extends StatelessWidget {
       }
       final ink = night ? const Color(0xFFE9DDC4) : col.text;
       return Center(
-        child: SizedBox(
+        child: GestureDetector(
+          // a long press on the name opens the card of the surah
+          onLongPress: () => showSurahCard(context, s),
+          behavior: HitTestBehavior.opaque,
+          child: SizedBox(
           width: w,
           height: h,
           child: Stack(fit: StackFit.expand, children: [
@@ -397,6 +402,7 @@ class SurahFrame extends StatelessWidget {
               ),
             ),
           ]),
+        ),
         ),
       );
     });
