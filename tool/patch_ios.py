@@ -5,7 +5,7 @@ from PIL import Image
 ios = pathlib.Path('ios')
 p = ios / 'Runner/Info.plist'
 d = plistlib.loads(p.read_bytes())
-d['CFBundleDisplayName'] = 'المصحف الذكي'
+d['CFBundleDisplayName'] = 'تبيان القرآن'  # the same name as on the App Store page
 d['CFBundleName'] = 'SmartMushaf'
 d['CFBundleDevelopmentRegion'] = 'ar'
 d['CFBundleLocalizations'] = ['ar', 'en']

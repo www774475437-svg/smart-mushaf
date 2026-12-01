@@ -109,6 +109,7 @@ class _SurahCard extends StatelessWidget {
               const SizedBox(width: 8),
               cell(p0 == p1 ? 'الصفحة' : 'الصفحات', p0 == p1 ? ar(p0) : '${ar(p0)}–${ar(p1)}'),
             ]),
+            if (bookHere || kUnfinishedOn) ...[
             const SizedBox(height: 20),
             Text(tr('أسباب النزول'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text(tr('من «الصحيح المسند من أسباب النزول» للوادعي'), style: TextStyle(fontSize: 12.5, color: softInk(context))),
@@ -136,6 +137,7 @@ class _SurahCard extends StatelessWidget {
                     SelectableText(q.asbab[g]!, style: const TextStyle(height: 1.9, fontSize: 16.5)),
                   ]),
                 ),
+            ],
           ],
         ),
       ),

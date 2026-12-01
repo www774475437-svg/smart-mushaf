@@ -80,8 +80,8 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Row(
+                if (kUnfinishedOn) const SizedBox(height: 10),
+                if (kUnfinishedOn) Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
@@ -240,7 +240,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
             for (final g in ids)
               _AyahTafsir(key: ValueKey('$tafsirId:$g'), g: g, tafsirId: tafsirId, cs: cs),
             const SizedBox(height: 16),
-            Material(
+            if (kUnfinishedOn || QuranData.I.asbab.isNotEmpty) Material(
               color: cs.surface,
               borderRadius: BorderRadius.circular(18),
               child: ListTile(
@@ -253,7 +253,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Container(
+            if (kUnfinishedOn) Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 border: Border.all(color: kGold.withValues(alpha: 0.5)),

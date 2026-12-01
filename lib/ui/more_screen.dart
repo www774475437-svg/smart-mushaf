@@ -150,7 +150,8 @@ class MoreScreen extends StatelessWidget {
                 title: 'تفسير ابن كثير بصوت الحجوري',
                 subtitle: 'دروس مسجَّلة مرتبة على السور',
                 onTap: () => go(const HajuriTafsirScreen())),
-            GroupTile(icon: Icons.history_edu_rounded, color: const Color(0xFF6D4C41), title: 'أسباب النزول', onTap: () => go(const AsbabScreen())),
+            if (kUnfinishedOn || QuranData.I.asbab.isNotEmpty)
+              GroupTile(icon: Icons.history_edu_rounded, color: const Color(0xFF6D4C41), title: 'أسباب النزول', onTap: () => go(const AsbabScreen())),
           ]),
           GroupCard(title: 'العبادة', children: [
             GroupTile(icon: Icons.wb_sunny_rounded, color: kGoldDeep, title: 'الأذكار', subtitle: 'الصباح والمساء والنوم وسائر الأحوال', onTap: () => go(const AdhkarScreen())),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -374,6 +375,9 @@ String hizbLabel(int hq) {
 /// The main sections of the app, by their place in the root stack.
 /// «المجلس» is still a sample without real accounts or calls, so the iPhone version leaves it out until it is complete.
 bool get kMajlisOn => defaultTargetPlatform != TargetPlatform.iOS;
+
+/// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
+bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;
 
 const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5;
 

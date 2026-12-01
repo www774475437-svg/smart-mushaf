@@ -267,8 +267,8 @@ class _AyahSheetState extends State<AyahSheet> {
                       Navigator.pop(context);
                     },
                   ),
-                  const Divider(height: 1, indent: 56),
-                  ListTile(
+                  if (kUnfinishedOn) const Divider(height: 1, indent: 56),
+                  if (kUnfinishedOn) ListTile(
                     leading: const Icon(Icons.lightbulb_outline_rounded, color: kEmerald),
                     title: Text(tr('اسأل الذكاء الاصطناعي')),
                     onTap: () {
