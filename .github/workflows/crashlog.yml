@@ -50,25 +50,24 @@ jobs:
             adb shell input tap 64 597; sleep 9
             adb shell input tap 160 330; sleep 2
             adb shell input tap 249 600; sleep 4
-            adb shell input swipe 160 500 160 200 500; sleep 2
-            adb shell input tap 160 300; sleep 4; adb exec-out screencap -p > a_prayer0.png || true
+            adb shell input swipe 160 500 160 250 2500; sleep 3; adb exec-out screencap -p > a_browse.png || true
+            adb shell input tap 160 280; sleep 4; adb exec-out screencap -p > a_prayer0.png || true
             adb emu geo fix 39.8262 21.4225 || true
             adb shell input tap 160 300; sleep 20; adb exec-out screencap -p > a_prayer1.png || true
-            adb shell input swipe 160 500 160 200 500; sleep 2; adb exec-out screencap -p > a_prayer2.png || true
+            adb shell input swipe 160 500 160 250 2500; sleep 2; adb exec-out screencap -p > a_prayer2.png || true
             adb shell input tap 24 52; sleep 4; adb exec-out screencap -p > b_set1.png || true
-            adb shell input swipe 160 500 160 150 500; sleep 2; adb exec-out screencap -p > b_set2.png || true
-            adb shell input swipe 160 500 160 150 500; sleep 2; adb exec-out screencap -p > b_set3.png || true
-            adb shell input swipe 160 500 160 150 500; sleep 2; adb exec-out screencap -p > b_set4.png || true
-            adb shell input swipe 160 500 160 150 500; sleep 2; adb exec-out screencap -p > b_set5.png || true
-            adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 3; adb exec-out screencap -p > c_browse.png || true
-            adb shell input tap 55 440; sleep 4; adb exec-out screencap -p > c_mistakes.png || true
-            adb shell input keyevent 4; sleep 3
-            adb shell input tap 160 600; sleep 1; adb shell input tap 40 600; sleep 4
-            adb shell input swipe 160 500 160 200 500; sleep 2; adb shell input swipe 160 500 160 200 500; sleep 2
-            adb shell input tap 160 270; sleep 4; adb exec-out screencap -p > d_shelf.png || true
-            adb shell input swipe 160 500 160 150 500; sleep 2; adb exec-out screencap -p > d_shelf2.png || true
-            adb shell input tap 160 300; sleep 12; adb exec-out screencap -p > d_book.png || true
-            adb shell input keyevent 4; sleep 3; adb shell input keyevent 4; sleep 3; adb exec-out screencap -p > d_back.png || true
+            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set2.png || true
+            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set3.png || true
+            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set4.png || true
+            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set5.png || true
+            adb shell input tap 296 52; sleep 3; adb shell input tap 296 52; sleep 3; adb exec-out screencap -p > c_browse.png || true
+            adb shell input tap 55 430; sleep 4; adb exec-out screencap -p > c_mistakes.png || true
+            adb shell input tap 296 52; sleep 3; adb exec-out screencap -p > c_back.png || true
+            adb shell input tap 300 600; sleep 2; adb shell input tap 40 600; sleep 4
+            adb shell input swipe 160 500 160 270 2500; sleep 2; adb shell input swipe 160 500 160 270 2500; sleep 2; adb exec-out screencap -p > d_lib.png || true
+            adb shell input tap 160 300; sleep 4; adb exec-out screencap -p > d_shelf.png || true
+            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > d_shelf2.png || true
+            adb shell input tap 296 52; sleep 3
             adb shell input tap 300 600; sleep 2; adb shell input tap 88 600; sleep 5
             adb shell input tap 160 280; sleep 5; adb exec-out screencap -p > e_surahs.png || true
             adb logcat -d > log.txt
