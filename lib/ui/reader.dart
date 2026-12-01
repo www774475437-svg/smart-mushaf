@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -50,6 +51,10 @@ class _MushafScreenState extends State<MushafScreen> {
   bool? _builtScroll;
   Timer? _autoTimer;
   bool autoOn = false;
+  bool autoWide = false;
+  int _autoMs = 0;
+  Timer? _autoFold;
+  final ValueNotifier<double> _autoProg = ValueNotifier(0);
   bool autoPaused = false;
   int? _lastAudioG;
   Timer? _saveTimer;
@@ -102,6 +107,7 @@ class _MushafScreenState extends State<MushafScreen> {
   @override
   void dispose() {
     _autoTimer?.cancel();
+    _autoFold?.cancel();
     _hideTimer?.cancel();
     if (_saveTimer?.isActive ?? false) {
       _saveTimer!.cancel();
@@ -205,30 +211,44 @@ class _MushafScreenState extends State<MushafScreen> {
     });
     WakelockPlus.enable();
     _schedule();
+    _openAuto();
   }
 
   void _schedule() {
     _autoTimer?.cancel();
-    final secs = AppSettings.I.autoSeconds;
-    if (AppSettings.I.scrollMode) {
-      final h = MediaQuery.of(context).size.height;
-      final perSec = h * 1.1 / secs;
-      _autoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!autoPaused && mounted) {
-          _soc.animateScroll(offset: perSec, duration: const Duration(milliseconds: 1000), curve: Curves.linear);
+    _autoMs = 0;
+    _autoProg.value = 0;
+    final h = MediaQuery.of(context).size.height;
+    // one clock for both ways of reading: it fills the little dial, and at its end the page turns
+    _autoTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (autoPaused || !mounted) return;
+      final secs = AppSettings.I.autoSeconds;
+      _autoMs += 200;
+      if (AppSettings.I.scrollMode && AppSettings.I.books.isEmpty) {
+        if (_autoMs % 1000 == 0) {
+          _soc.animateScroll(offset: h * 1.1 / secs, duration: const Duration(milliseconds: 1000), curve: Curves.linear);
         }
-      });
-    } else {
-      _autoTimer = Timer.periodic(Duration(seconds: secs), (_) {
-        if (!autoPaused && mounted && _pc.hasClients && page < 604) {
-          _pc.nextPage(duration: const Duration(milliseconds: 650), curve: Curves.easeInOut);
-        }
-      });
-    }
+        if (_autoMs >= secs * 1000) _autoMs = 0;
+      } else if (_autoMs >= secs * 1000) {
+        _autoMs = 0;
+        if (_pc.hasClients && page < 604) _pc.nextPage(duration: const Duration(milliseconds: 650), curve: Curves.easeInOut);
+      }
+      _autoProg.value = _autoMs / (secs * 1000);
+    });
+  }
+
+  /// The wide control shows for three seconds, then shrinks to the small dial.
+  void _openAuto() {
+    _autoFold?.cancel();
+    if (!autoWide) setState(() => autoWide = true);
+    _autoFold = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => autoWide = false);
+    });
   }
 
   void _stopAuto() {
     _autoTimer?.cancel();
+    _autoFold?.cancel();
     _autoTimer = null;
     if (!AppSettings.I.keepAwake) WakelockPlus.disable();
     if (mounted) setState(() => autoOn = false);
@@ -243,6 +263,7 @@ class _MushafScreenState extends State<MushafScreen> {
     AppSettings.I.autoSeconds = steps[i];
     _schedule();
     setState(() {});
+    _openAuto();
   }
 
   // ---------- actions ----------
@@ -318,6 +339,12 @@ class _MushafScreenState extends State<MushafScreen> {
                   ),
                 ),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
+              if (autoOn)
+                PositionedDirectional(
+                  end: 10,
+                  top: MediaQuery.of(context).size.height * 0.42,
+                  child: _autoPill(col),
+                ),
               // when the bars have left, the reciting button stays within reach; not over a tafsir
               // or a translation, where it would cover the text (the one in the bar remains)
               if (st.books.isEmpty)
@@ -504,7 +531,6 @@ class _MushafScreenState extends State<MushafScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (autoOn) _autoPill(col),
             AudioBar(
               page: page,
               onPlay: _playPage,
@@ -587,41 +613,97 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Widget _autoPill(PageColors col) {
     final secs = AppSettings.I.autoSeconds;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: kEmeraldDark.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(40),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 12)],
+    final ink = st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318);
+    final tone = st_night ? const Color(0xFFBFA878) : const Color(0xFF9A7B45);
+    final face = (st_night ? const Color(0xFF1B2622) : const Color(0xFFFFFBF2));
+    final dial = ValueListenableBuilder<double>(
+      valueListenable: _autoProg,
+      builder: (c, v, _) => CustomPaint(
+        size: const Size(44, 44),
+        painter: _DialPainter(v, tone, autoPaused),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            tooltip: 'أبطأ',
-            icon: const Icon(Icons.remove_rounded, color: Colors.white),
-            onPressed: () => _changeAutoSpeed(false),
-          ),
-          Text(AppSettings.I.scrollMode ? 'الصفحة في ${ar(secs)} ث' : 'صفحة كل ${ar(secs)} ث',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-          IconButton(
-            tooltip: 'أسرع',
-            icon: const Icon(Icons.add_rounded, color: Colors.white),
-            onPressed: () => _changeAutoSpeed(true),
-          ),
-          IconButton(
-            icon: Icon(autoPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, color: kGold),
-            onPressed: () => setState(() => autoPaused = !autoPaused),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close_rounded, color: Colors.white70),
-            onPressed: _stopAuto,
-          ),
-        ],
+    );
+    Widget btn(IconData i, String tip, VoidCallback f, {Color? color}) => IconButton(
+          tooltip: tip,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(i, color: color ?? ink, size: 22),
+          onPressed: () {
+            f();
+            _openAuto();
+          },
+        );
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: AlignmentDirectional.centerEnd,
+      child: Material(
+        color: face.withValues(alpha: autoWide ? 0.97 : 0.55),
+        shape: StadiumBorder(side: BorderSide(color: tone.withValues(alpha: autoWide ? 0.5 : 0.35))),
+        elevation: autoWide ? 4 : 0,
+        shadowColor: Colors.black38,
+        clipBehavior: Clip.antiAlias,
+        child: autoWide
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  btn(Icons.close_rounded, 'إيقاف التمرير', _stopAuto, color: ink.withValues(alpha: 0.6)),
+                  btn(autoPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, autoPaused ? 'متابعة' : 'توقف مؤقت',
+                      () => setState(() => autoPaused = !autoPaused),
+                      color: tone),
+                  btn(Icons.remove_rounded, 'أبطأ', () => _changeAutoSpeed(false)),
+                  Text(AppSettings.I.scrollMode && AppSettings.I.books.isEmpty ? 'الصفحة في ${ar(secs)} ث' : 'صفحة كل ${ar(secs)} ث',
+                      style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  btn(Icons.add_rounded, 'أسرع', () => _changeAutoSpeed(true)),
+                  Padding(padding: const EdgeInsets.all(3), child: dial),
+                ]),
+              )
+            : InkWell(onTap: _openAuto, child: Padding(padding: const EdgeInsets.all(3), child: dial)),
       ),
     );
   }
+}
+
+/// A small clock face: the ring fills and the hand goes round once for every page.
+class _DialPainter extends CustomPainter {
+  final double v;
+  final Color tone;
+  final bool paused;
+  _DialPainter(this.v, this.tone, this.paused);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 4;
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = tone.withValues(alpha: 0.22);
+    canvas.drawCircle(c, r, track);
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = tone;
+    const top = -1.5707963267948966;
+    final sweep = 6.283185307179586 * v.clamp(0.0, 1.0);
+    canvas.drawArc(Rect.fromCircle(center: c, radius: r), top, sweep, false, arc);
+    if (paused) {
+      final bar = Paint()..color = tone;
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate(-4, 0), width: 4, height: 13), const Radius.circular(2)), bar);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate(4, 0), width: 4, height: 13), const Radius.circular(2)), bar);
+      return;
+    }
+    // the hand, turning the way a clock's does
+    final a = top + sweep;
+    final tip = Offset(c.dx + (r - 5) * math.cos(a), c.dy + (r - 5) * math.sin(a));
+    canvas.drawLine(c, tip, Paint()
+      ..color = tone
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round);
+    canvas.drawCircle(c, 2.6, Paint()..color = tone);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DialPainter o) => o.v != v || o.paused != paused || o.tone != tone;
 }
 
 /// One page of the mushaf.
