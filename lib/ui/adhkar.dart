@@ -196,11 +196,17 @@ class _Daily extends StatelessWidget {
     return Expanded(
       child: SoftCard(
         onTap: onTap,
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
         child: Row(children: [
-          TintSquare(icon, color),
-          const SizedBox(width: 12),
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.4))),
+          TintSquare(icon, color, size: 38),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(title, maxLines: 1, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.4)),
+            ),
+          ),
         ]),
       ),
     );
