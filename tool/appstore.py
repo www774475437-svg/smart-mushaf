@@ -136,6 +136,14 @@ if 'data' not in api('GET', f'/v1/apps/{aid}/appAvailabilityV2'):
                                    'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${t%s}' % t} for t in ts]}}},
         'included': [{'type': 'territoryAvailabilities', 'id': '${t%s}' % t, 'attributes': {'available': True},
                       'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in ts]}), 'availability in %d countries' % len(ts))
+# China mainland asks for filings of its own (a security assessment, an ICP number): the first version goes out without it
+nxt = f'/v2/appAvailabilities/{aid}/territoryAvailabilities?include=territory&limit=200'
+while nxt:
+    r = api('GET', nxt)
+    for t in r.get('data', []):
+        if (t.get('relationships', {}).get('territory', {}).get('data') or {}).get('id') == 'CHN' and t['attributes'].get('available'):
+            ok(api('PATCH', f"/v1/territoryAvailabilities/{t['id']}", {'data': {'type': 'territoryAvailabilities', 'id': t['id'], 'attributes': {'available': False}}}), 'China mainland left out')
+    nxt = (r.get('links', {}).get('next') or '').replace('https://api.appstoreconnect.apple.com', '') or None
 mp = api('GET', f'/v1/appPriceSchedules/{aid}/manualPrices?limit=5')
 if not mp.get('data'):
     pts = api('GET', f'/v1/apps/{aid}/appPricePoints?filter[territory]=USA&limit=200').get('data', [])
