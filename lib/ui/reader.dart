@@ -18,6 +18,7 @@ import 'gharib_sheet.dart';
 import '../data/layout.dart';
 import 'books.dart';
 import 'common.dart';
+import 'fihris.dart';
 import 'topics_screen.dart';
 import 'mushaf_lines.dart';
 import 'reciter_sheet.dart';
@@ -57,6 +58,8 @@ class _MushafScreenState extends State<MushafScreen> {
   int? _backPage;
   int _autoMs = 0;
   Timer? _autoFold;
+  Timer? _autoFade;
+  bool autoFaint = false;
   final ValueNotifier<double> _autoProg = ValueNotifier(0);
   bool autoPaused = false;
   int? _lastAudioG;
@@ -111,6 +114,7 @@ class _MushafScreenState extends State<MushafScreen> {
   void dispose() {
     _autoTimer?.cancel();
     _autoFold?.cancel();
+    _autoFade?.cancel();
     _hideTimer?.cancel();
     if (_saveTimer?.isActive ?? false) {
       _saveTimer!.cancel();
@@ -208,6 +212,17 @@ class _MushafScreenState extends State<MushafScreen> {
     _setPage(p);
   }
 
+  /// Coming from the index: open the page and light the ayah for a moment.
+  void _fromIndex(int p, int? g) {
+    if ((p - page).abs() > 1) _backPage = page;
+    _goTo(p, animate: false);
+    if (g == null) return;
+    setState(() => selectedG = g);
+    Timer(const Duration(milliseconds: 1800), () {
+      if (mounted && selectedG == g) setState(() => selectedG = null);
+    });
+  }
+
   // ---------- auto scroll ----------
   void _startAuto() {
     setState(() {
@@ -245,8 +260,16 @@ class _MushafScreenState extends State<MushafScreen> {
   /// The wide control shows for three seconds, then shrinks to the small dial.
   void _openAuto() {
     _autoFold?.cancel();
-    if (!autoWide) setState(() => autoWide = true);
-    _autoFold = Timer(const Duration(seconds: 3), () {
+    _autoFade?.cancel();
+    setState(() {
+      autoWide = true;
+      autoFaint = false;
+    });
+    // clear enough to see through at once, fainter still after a moment, then back to the little dial
+    _autoFade = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => autoFaint = true);
+    });
+    _autoFold = Timer(const Duration(seconds: 5), () {
       if (mounted) setState(() => autoWide = false);
     });
   }
@@ -254,6 +277,7 @@ class _MushafScreenState extends State<MushafScreen> {
   void _stopAuto() {
     _autoTimer?.cancel();
     _autoFold?.cancel();
+    _autoFade?.cancel();
     _autoTimer = null;
     if (!AppSettings.I.keepAwake) WakelockPlus.disable();
     if (mounted) setState(() => autoOn = false);
@@ -344,12 +368,6 @@ class _MushafScreenState extends State<MushafScreen> {
                   ),
                 ),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
-              if (autoOn)
-                PositionedDirectional(
-                  end: 10,
-                  top: MediaQuery.of(context).size.height * 0.42,
-                  child: _autoPill(col),
-                ),
               // when the bars have left, the reciting button stays within reach; not over a tafsir
               // or a translation, where it would cover the text (the one in the bar remains)
               if (st.books.isEmpty)
@@ -366,8 +384,13 @@ class _MushafScreenState extends State<MushafScreen> {
                       top: false,
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 5),
-                        child: Center(
-                          child: Material(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          if (autoOn && autoWide) Padding(padding: const EdgeInsets.only(bottom: 8), child: _autoWideBar(col)),
+                          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          // the little dial of the automatic turning sits beside the reciting button
+                          SizedBox(width: 50, child: autoOn ? _autoDial(col) : null),
+                          const SizedBox(width: 10),
+                          Material(
                             // nearly clear over the page: only a faint tint tells it is there
                             color: kEmerald.withValues(alpha: 0.10),
                             shape: CircleBorder(side: BorderSide(color: kEmerald.withValues(alpha: 0.30), width: 1.2)),
@@ -381,7 +404,9 @@ class _MushafScreenState extends State<MushafScreen> {
                               child: SizedBox(width: 42, height: 42, child: Icon(Icons.mic_rounded, color: kEmerald.withValues(alpha: 0.70), size: 24)),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 60),
+                          ]),
+                        ]),
                       ),
                     ),
                   ),
@@ -428,6 +453,7 @@ class _MushafScreenState extends State<MushafScreen> {
       itemScrollController: _isc,
       itemPositionsListener: _ipl,
       scrollOffsetController: _soc,
+      padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top, bottom: MediaQuery.of(context).padding.bottom + 60),
       itemBuilder: (_, i) => MushafPage(page: i + 1, expand: false, selectedG: selectedG, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning),
     );
   }
@@ -469,7 +495,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   final marked = UserStore.I.isPageBookmarked(page);
                   return Row(
                     children: [
-                      circle(Icons.menu_rounded, 'الرئيسية', () => _toSection(0)),
+                      circle(Icons.menu_rounded, 'الفهرس', () => showFihris(context, page: page, onGo: _fromIndex)),
                       SizedBox(width: cs < 40 ? 4 : 6),
                       circle(marked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'علامة الصفحة', () {
                         UserStore.I.togglePageBookmark(page);
@@ -537,6 +563,14 @@ class _MushafScreenState extends State<MushafScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (autoOn && AppSettings.I.books.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: autoWide ? _autoWideBar(col) : _autoDial(col),
+                ),
+              ),
             AudioBar(
               page: page,
               onPlay: _playPage,
@@ -653,53 +687,62 @@ class _MushafScreenState extends State<MushafScreen> {
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
-  Widget _autoPill(PageColors col) {
-    final secs = AppSettings.I.autoSeconds;
-    final ink = st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318);
-    final tone = st_night ? const Color(0xFFBFA878) : const Color(0xFF9A7B45);
-    final face = (st_night ? const Color(0xFF1B2622) : const Color(0xFFFFFBF2));
-    final dial = ValueListenableBuilder<double>(
-      valueListenable: _autoProg,
-      builder: (c, v, _) => CustomPaint(
-        size: const Size(44, 44),
-        painter: _DialPainter(v, tone, autoPaused),
+  Color get _autoTone => st_night ? const Color(0xFFBFA878) : const Color(0xFF9A7B45);
+  Color get _autoFace => st_night ? const Color(0xFF1B2622) : const Color(0xFFFFFBF2);
+
+  /// The little dial: nearly clear, its hand going round once for every page. A touch opens the control.
+  Widget _autoDial(PageColors col) {
+    return Material(
+      color: _autoFace.withValues(alpha: 0.40),
+      shape: CircleBorder(side: BorderSide(color: _autoTone.withValues(alpha: 0.35))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _openAuto,
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _autoProg,
+            builder: (c, v, _) => CustomPaint(size: const Size(42, 42), painter: _DialPainter(v, _autoTone, autoPaused)),
+          ),
+        ),
       ),
     );
+  }
+
+  /// The control of the automatic turning: see-through, and fainter after a moment.
+  Widget _autoWideBar(PageColors col) {
+    final secs = AppSettings.I.autoSeconds;
+    final ink = st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318);
+    final tone = _autoTone;
     Widget btn(IconData i, String tip, VoidCallback f, {Color? color}) => IconButton(
           tooltip: tip,
           visualDensity: VisualDensity.compact,
           icon: Icon(i, color: color ?? ink, size: 22),
           onPressed: () {
             f();
-            _openAuto();
+            if (autoOn) _openAuto();
           },
         );
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      alignment: AlignmentDirectional.centerEnd,
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 500),
+      opacity: autoFaint ? 0.55 : 1,
       child: Material(
-        color: face.withValues(alpha: autoWide ? 0.97 : 0.55),
-        shape: StadiumBorder(side: BorderSide(color: tone.withValues(alpha: autoWide ? 0.5 : 0.35))),
-        elevation: autoWide ? 4 : 0,
-        shadowColor: Colors.black38,
+        color: _autoFace.withValues(alpha: 0.78),
+        shape: StadiumBorder(side: BorderSide(color: tone.withValues(alpha: 0.45))),
         clipBehavior: Clip.antiAlias,
-        child: autoWide
-            ? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  btn(Icons.close_rounded, 'إيقاف التمرير', _stopAuto, color: ink.withValues(alpha: 0.6)),
-                  btn(autoPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, autoPaused ? 'متابعة' : 'توقف مؤقت',
-                      () => setState(() => autoPaused = !autoPaused),
-                      color: tone),
-                  btn(Icons.remove_rounded, 'أبطأ', () => _changeAutoSpeed(false)),
-                  Text(AppSettings.I.scrollMode && AppSettings.I.books.isEmpty ? 'الصفحة في ${ar(secs)} ث' : 'صفحة كل ${ar(secs)} ث',
-                      style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 13.5)),
-                  btn(Icons.add_rounded, 'أسرع', () => _changeAutoSpeed(true)),
-                  Padding(padding: const EdgeInsets.all(3), child: dial),
-                ]),
-              )
-            : InkWell(onTap: _openAuto, child: Padding(padding: const EdgeInsets.all(3), child: dial)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            btn(Icons.close_rounded, 'إيقاف التمرير', _stopAuto, color: ink.withValues(alpha: 0.6)),
+            btn(autoPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, autoPaused ? 'متابعة' : 'توقف مؤقت',
+                () => setState(() => autoPaused = !autoPaused),
+                color: tone),
+            btn(Icons.remove_rounded, 'أبطأ', () => _changeAutoSpeed(false)),
+            Text(AppSettings.I.scrollMode && AppSettings.I.books.isEmpty ? 'الصفحة في ${ar(secs)} ث' : 'صفحة كل ${ar(secs)} ث',
+                style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 13.5)),
+            btn(Icons.add_rounded, 'أسرع', () => _changeAutoSpeed(true)),
+          ]),
+        ),
       ),
     );
   }
@@ -855,12 +898,13 @@ class _MushafPageState extends State<MushafPage> {
           marks: _flash,
           // while the explained words are red, one touch on any of them opens its meaning at once
           onMarkTap: _flash == null ? null : widget.onWordDoubleTap,
+          compact: !widget.expand,
           onLongPress: widget.onLongPress,
           onWordDoubleTap: widget.onWordDoubleTap);
       if (widget.expand) return pg;
-      // vertical scrolling: the very same page, one screen tall
+      // vertical scrolling: the very same page with its lines the same size, the pages close together
       final mq = MediaQuery.of(context);
-      return SizedBox(height: mq.size.height, child: pg);
+      return SizedBox(height: mq.size.height - mq.padding.vertical - 2, child: pg);
     }
     final q = QuranData.I;
     final st = AppSettings.I;

@@ -35,6 +35,10 @@ class MushafLinesPage extends StatefulWidget {
   /// The word he began reciting at (when not the first of the page): a green bar before it.
   final String? reciteStart;
   final bool showInfo;
+
+  /// In vertical scrolling: no room kept for the screen's edges, the number right under the last line,
+  /// then a thin golden line before the next page.
+  final bool compact;
   const MushafLinesPage(
       {super.key,
       required this.page,
@@ -47,7 +51,8 @@ class MushafLinesPage extends StatefulWidget {
       this.recite,
       this.reciteOpen = false,
       this.reciteStart,
-      this.showInfo = true});
+      this.showInfo = true,
+      this.compact = false});
   @override
   State<MushafLinesPage> createState() => _MushafLinesPageState();
 }
@@ -274,46 +279,54 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
 
     if (!widget.showInfo) return Container(color: col.bg, padding: const EdgeInsets.all(6), child: body);
 
-    return Container(
-      color: col.bg,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-          child: Column(
-            children: [
-              SizedBox(
-                height: 30,
-                child: Row(
-                  children: [
-                    // a marked page carries a ribbon beside the juz
-                    if (widget.showInfo && UserStore.I.isPageBookmarked(page))
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 6),
-                        child: Icon(Icons.bookmark_rounded, size: 26, color: night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14)),
-                      ),
-                    Text('الجزء ${first.juz}', style: small),
-                    const Spacer(),
-                    Text(surahName(first.s), style: small),
-                  ],
-                ),
-              ),
-              Expanded(child: body),
-              // tall enough for the round reciting button to sit between the two, below the last line
-              SizedBox(
-                height: 48,
-                child: Row(
-                  children: [
-                    Text(hizbLabel(first.hq), style: small),
-                    const Spacer(),
-                    PageNumberBadge(page: page, col: col),
-                  ],
-                ),
-              ),
-            ],
+    final inner = Padding(
+      padding: EdgeInsets.fromLTRB(8, 4, 8, widget.compact ? 0 : 4),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 30,
+            child: Row(
+              children: [
+                // a marked page carries a ribbon beside the juz
+                if (widget.showInfo && UserStore.I.isPageBookmarked(page))
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 6),
+                    child: Icon(Icons.bookmark_rounded, size: 26, color: night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14)),
+                  ),
+                Text('الجزء ${first.juz}', style: small),
+                const Spacer(),
+                Text(surahName(first.s), style: small),
+              ],
+            ),
           ),
-        ),
+          Expanded(child: body),
+          // in page turning: tall enough for the round reciting button to sit below the last line
+          SizedBox(
+            height: widget.compact ? 34 : 48,
+            child: Row(
+              children: [
+                Text(hizbLabel(first.hq), style: small),
+                const Spacer(),
+                PageNumberBadge(page: page, col: col),
+              ],
+            ),
+          ),
+          if (widget.compact)
+            Container(
+              height: 2,
+              margin: const EdgeInsets.fromLTRB(30, 6, 30, 6),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  info.withValues(alpha: 0),
+                  info.withValues(alpha: 0.55),
+                  info.withValues(alpha: 0),
+                ]),
+              ),
+            ),
+        ],
       ),
     );
+    return Container(color: col.bg, child: widget.compact ? inner : SafeArea(child: inner));
   }
 }
 
