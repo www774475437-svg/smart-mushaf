@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -106,14 +107,66 @@ ThemeData buildTheme(bool dark) {
   );
 }
 
+OverlayEntry? _toastEntry;
+Timer? _toastTimer;
+
+/// A short word after an action: a light capsule at the top of the screen with a green tick.
+/// A message of failure («تعذّر…», «لا…», «ليس…») carries a quiet mark instead of the tick.
 void toast(BuildContext c, String m) {
-  ScaffoldMessenger.of(c)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(m, style: const TextStyle(fontFamily: 'Tajawal')),
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 2),
-    ));
+  final overlay = Overlay.maybeOf(c, rootOverlay: true);
+  if (overlay == null) return;
+  _toastTimer?.cancel();
+  _toastEntry?.remove();
+  final dark = Theme.of(c).brightness == Brightness.dark;
+  final bad = m.startsWith('تعذّر') || m.startsWith('لا ') || m.startsWith('ليس') || m.startsWith('لم ') || m.contains('فشل');
+  final entry = OverlayEntry(
+    builder: (ctx) => Positioned(
+      top: MediaQuery.of(ctx).padding.top + 8,
+      left: 16,
+      right: 16,
+      child: IgnorePointer(
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, -14 * (1 - v)), child: child)),
+            child: Material(
+              color: dark ? const Color(0xFF22302B) : const Color(0xFFF3F1EC),
+              elevation: 6,
+              shadowColor: Colors.black38,
+              shape: const StadiumBorder(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(bad ? Icons.info_rounded : Icons.check_circle_rounded, color: bad ? kGoldDeep : const Color(0xFF2E8B63), size: 22),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(m,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.4,
+                            decoration: TextDecoration.none,
+                            color: dark ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810)))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  _toastEntry = entry;
+  overlay.insert(entry);
+  _toastTimer = Timer(const Duration(milliseconds: 2200), () {
+    if (_toastEntry == entry) {
+      entry.remove();
+      _toastEntry = null;
+    }
+  });
 }
 
 /// Rounded square with an icon, like grouped iOS settings.
