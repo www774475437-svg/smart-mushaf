@@ -38,19 +38,27 @@ class PageNumberBadge extends StatelessWidget {
   const PageNumberBadge({super.key, required this.page, required this.col});
   @override
   Widget build(BuildContext context) {
+    final night = AppSettings.I.theme == ReadTheme.night;
     return SizedBox(
-      width: 74,
-      height: 30,
+      width: 62,
+      height: 34,
       child: CustomPaint(
         painter: _BadgePainter(col, AppSettings.I.theme),
         child: Center(
-          child: Text('$page', style: TextStyle(color: col.text, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.1)),
+          child: Text(ar(page),
+              style: TextStyle(
+                  color: night ? const Color(0xFFD9BD86) : const Color(0xFF8A4F1D),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  height: 1.15)),
         ),
       ),
     );
   }
 }
 
+/// The page number's frame: a soft-cornered plate with a second line inside it,
+/// and at each side a rounded ear with a small curl above and below.
 class _BadgePainter extends CustomPainter {
   final PageColors col;
   final ReadTheme theme;
@@ -58,38 +66,34 @@ class _BadgePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final tone = theme == ReadTheme.night ? col.frame : const Color(0xFFB39A6B);
-    final fill = Paint()..color = Color.alphaBlend(tone.withValues(alpha: 0.20), col.bg);
+    final night = theme == ReadTheme.night;
+    final tone = night ? const Color(0xFFBFA878) : const Color(0xFFA0683A);
+    final plate = Paint()..color = night ? const Color(0xFF22302B) : const Color(0xFFEFE3CF);
+    final ear = Paint()..color = night ? const Color(0xFF2B3B35) : const Color(0xFFE2D0B4);
     final line = Paint()
       ..color = tone
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
-    final body = RRect.fromRectAndRadius(Rect.fromLTWH(10, 3, w - 20, h - 6), Radius.circular(h / 2));
-    canvas.drawRRect(body, fill);
-    canvas.drawRRect(body, line);
-    canvas.drawRRect(body.deflate(2.6), line..strokeWidth = 0.6);
-    line.strokeWidth = 1.0;
-    final dot = Paint()..color = tone;
-    // each end: a small bud on the middle line with a leaf curling above and below it
+    const inset = 8.0;
+    // the ears first, so the plate sits over them
     for (final d in [-1.0, 1.0]) {
-      final x = d < 0 ? 10.0 : w - 10;
-      final c = Offset(x + d * 3.2, h / 2);
-      final bud = Path()
-        ..moveTo(c.dx - d * 3.2, c.dy)
-        ..quadraticBezierTo(c.dx, c.dy - 4.2, c.dx + d * 5.6, c.dy)
-        ..quadraticBezierTo(c.dx, c.dy + 4.2, c.dx - d * 3.2, c.dy)
-        ..close();
-      canvas.drawPath(bud, Paint()..color = Color.alphaBlend(tone.withValues(alpha: 0.35), col.bg));
-      canvas.drawPath(bud, line);
-      canvas.drawCircle(Offset(c.dx + d * 0.8, c.dy), 1.1, dot);
+      final x = d < 0 ? inset : w - inset;
+      final lobe = Rect.fromCenter(center: Offset(x, h / 2), width: 15, height: h * 0.50);
+      canvas.drawOval(lobe, ear);
+      canvas.drawOval(lobe, line);
       for (final v in [-1.0, 1.0]) {
-        final leaf = Path()
-          ..moveTo(x + d * 0.5, h / 2 + v * 4.5)
-          ..quadraticBezierTo(x - d * 4.5, h / 2 + v * 8.5, x + d * 1.5, h / 2 + v * 11.5)
-          ..quadraticBezierTo(x + d * 6.5, h / 2 + v * 9.5, x + d * 3.6, h / 2 + v * 6.2);
-        canvas.drawPath(leaf, line);
+        final c = Offset(x - d * 0.5, h / 2 + v * h * 0.33);
+        final curl = Rect.fromCenter(center: c, width: 8.5, height: 7);
+        canvas.drawOval(curl, ear);
+        canvas.drawOval(curl, line..strokeWidth = 1.0);
+        canvas.drawCircle(c, 1.0, Paint()..color = tone);
       }
+      line.strokeWidth = 1.2;
     }
+    final body = RRect.fromRectAndRadius(Rect.fromLTWH(inset + 1.5, 1.5, w - 2 * inset - 3, h - 3), const Radius.circular(8));
+    canvas.drawRRect(body, plate);
+    canvas.drawRRect(body, line..strokeWidth = 1.5);
+    canvas.drawRRect(body.deflate(3.2), line..strokeWidth = 0.8);
   }
 
   @override

@@ -139,6 +139,8 @@ class _RootNavState extends State<RootNav> {
   void initState() {
     super.initState();
     navRequest.addListener(_onNav);
+    // never leave the plain sheet up if the start is slow for any reason
+    Timer(const Duration(milliseconds: 1500), _uncover);
     if (WidgetBridge.supported) {
       WidgetBridge.init();
       Notify.init();
@@ -157,11 +159,27 @@ class _RootNavState extends State<RootNav> {
 
   bool _opened = false;
 
+  /// Until the mushaf is on screen the main page stays behind a plain sheet of the page's colour,
+  /// so the app opens straight on the Quran with nothing else flashing first.
+  bool _cover = AppSettings.I.openMushaf;
+
+  void _uncover() {
+    if (_cover && mounted) setState(() => _cover = false);
+  }
+
   /// The app starts inside the mushaf, at the page where the reader stopped.
   void _openMushaf() {
-    if (_opened || !mounted || !AppSettings.I.openMushaf) return;
+    if (_opened || !mounted || !AppSettings.I.openMushaf) {
+      _uncover();
+      return;
+    }
     _opened = true;
-    MushafScreen.open(context, UserStore.I.lastPage.clamp(1, 604));
+    Navigator.of(context).push(PageRouteBuilder(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: const Duration(milliseconds: 250),
+      pageBuilder: (_, __, ___) => MushafScreen(page: UserStore.I.lastPage.clamp(1, 604)),
+    ));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _uncover());
   }
 
   void _onNav() {
@@ -180,6 +198,7 @@ class _RootNavState extends State<RootNav> {
 
   /// A tap on a home-screen widget opens the matching place in the app.
   void _fromWidget(Uri? u) {
+    _uncover();
     if (u == null || !mounted) return;
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     final lp = UserStore.I.lastPage;
@@ -229,6 +248,7 @@ class _RootNavState extends State<RootNav> {
       const MemorizeScreen(),
       const SettingsScreen(),
     ];
+    if (_cover) return ColoredBox(color: pageColors(AppSettings.I.theme).bg);
     return Scaffold(
       body: IndexedStack(index: _i, children: pages),
       bottomNavigationBar: SafeArea(

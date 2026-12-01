@@ -342,7 +342,7 @@ class SurahFrame extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: CustomPaint(
-        painter: _FramePainter(col, AppSettings.I.theme == ReadTheme.night ? col.frame : const Color(0xFF6FA08D)),
+        painter: _FramePainter(col, AppSettings.I.theme == ReadTheme.night ? col.frame : const Color(0xFF95602C)),
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -372,6 +372,8 @@ class SurahFrame extends StatelessWidget {
   }
 }
 
+/// The surah title's frame: a tan bar with a double brown edge, a cream plate with rounded
+/// ends in its middle for the name, and a small scrolled flower in each side panel.
 class _FramePainter extends CustomPainter {
   final PageColors col;
   final Color tone;
@@ -380,88 +382,59 @@ class _FramePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final fill = Paint()..color = Color.alphaBlend(tone.withValues(alpha: 0.30), col.bg);
-    final light = Paint()..color = Color.alphaBlend(tone.withValues(alpha: 0.12), col.bg);
+    final night = col.bg.computeLuminance() < 0.2;
+    final bar = Paint()..color = night ? Color.alphaBlend(tone.withValues(alpha: 0.22), col.bg) : const Color(0xFFE7D8BE);
+    final plate = Paint()..color = night ? Color.alphaBlend(tone.withValues(alpha: 0.07), col.bg) : const Color(0xFFF6EFE0);
     final line = Paint()
       ..color = tone
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3;
-    final thin = Paint()
-      ..color = col.bg.withValues(alpha: 0.9)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-    final outer = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, h), const Radius.circular(6));
-    canvas.drawRRect(outer, fill);
-    canvas.drawRRect(outer, line);
-    canvas.drawRRect(outer.deflate(3.5), thin);
-
-    // centre cartouche with pointed ends
-    final cw = w * 0.34;
-    final cx = w / 2;
-    final path = Path()
-      ..moveTo(cx - cw, 4)
-      ..lineTo(cx + cw, 4)
-      ..quadraticBezierTo(cx + cw + h * 0.18, h * 0.25, cx + cw + h * 0.36, h / 2)
-      ..quadraticBezierTo(cx + cw + h * 0.18, h * 0.75, cx + cw, h - 4)
-      ..lineTo(cx - cw, h - 4)
-      ..quadraticBezierTo(cx - cw - h * 0.18, h * 0.75, cx - cw - h * 0.36, h / 2)
-      ..quadraticBezierTo(cx - cw - h * 0.18, h * 0.25, cx - cw, 4)
-      ..close();
-    canvas.drawPath(path, light);
-    canvas.drawPath(path, line);
-
-    // a second, finer outline inside the cartouche and small leaf marks at its tips
-    canvas.save();
-    canvas.translate(cx, h / 2);
-    canvas.scale(0.955, 0.80);
-    canvas.translate(-cx, -h / 2);
-    canvas.drawPath(path, line..strokeWidth = 0.7);
-    canvas.restore();
-    line.strokeWidth = 1.3;
+      ..strokeWidth = 1.6;
     final dot = Paint()..color = tone;
-    for (final dx in [cx - cw - h * 0.36, cx + cw + h * 0.36]) {
-      canvas.drawCircle(Offset(dx, h / 2), h * 0.07, dot);
-      canvas.drawCircle(Offset(dx, h / 2), h * 0.12, line..strokeWidth = 0.8);
-      line.strokeWidth = 1.3;
-    }
-    // dotted band along the top and bottom edges
-    for (var x = 12.0; x < w - 12; x += 9) {
-      if ((x - cx).abs() < cw + h * 0.4) continue;
-      canvas.drawCircle(Offset(x, 7.5), 1.2, dot);
-      canvas.drawCircle(Offset(x, h - 7.5), 1.2, dot);
-    }
+    final outer = RRect.fromRectAndRadius(Rect.fromLTWH(0.8, 0.8, w - 1.6, h - 1.6), const Radius.circular(5));
+    canvas.drawRRect(outer, bar);
+    canvas.drawRRect(outer, line);
 
-    // side rosettes and scrolls
-    final sideW = (w - 2 * (cw + h * 0.36)) / 2;
-    for (final sx in [sideW / 2, w - sideW / 2]) {
-      final c = Offset(sx, h / 2);
-      final r = math.min(h * 0.36, sideW * 0.3);
-      canvas.drawCircle(c, r, light);
-      canvas.drawCircle(c, r, line);
-      for (var i = 0; i < 10; i++) {
-        final a = i * math.pi / 5;
-        final pc = c + Offset(math.cos(a), math.sin(a)) * r * 0.55;
-        canvas.drawOval(
-            Rect.fromCenter(center: pc, width: r * 0.5, height: r * 0.5), Paint()..color = col.bg.withValues(alpha: 0.85));
-        canvas.drawOval(Rect.fromCenter(center: pc, width: r * 0.5, height: r * 0.5), line..strokeWidth = 0.8);
-      }
-      canvas.drawCircle(c, r * 0.2, Paint()..color = tone);
-      line.strokeWidth = 1.3;
-      // small scrolls either side of the rosette
-      for (final d in [-1.0, 1.0]) {
-        final o = c + Offset(d * r * 1.75, 0);
-        if (o.dx < 8 || o.dx > w - 8) continue;
-        final sp = Path();
-        for (final v in [-1.0, 1.0]) {
-          sp.addArc(Rect.fromCircle(center: o + Offset(0, v * h * 0.17), radius: h * 0.13), 0, math.pi * 2);
+    // the plate for the name: straight above and below, rounded at both ends
+    final side = math.min(h * 1.45, w * 0.17);
+    final pr = RRect.fromRectAndRadius(Rect.fromLTRB(side, 3.6, w - side, h - 3.6), Radius.circular(h * 0.42));
+    canvas.drawRRect(pr, plate);
+    canvas.drawRRect(pr, line..strokeWidth = 1.3);
+    // a thin line joining the plate to the bar's ends, so the edge reads as double
+    canvas.drawRRect(outer.deflate(3.0), line..strokeWidth = 0.7);
+
+    // each side panel: a pointed bud at the end, a ring beside it, and four small curls
+    for (final d in [-1.0, 1.0]) {
+      final ex = d < 0 ? 0.0 : w; // the end of the bar on this side
+      double x(double t) => ex - d * side * t; // t: 0 at the end, 1 at the plate
+      final cy = h / 2;
+      final r = h * 0.15;
+      final bud = Path()
+        ..moveTo(x(0.10), cy)
+        ..quadraticBezierTo(x(0.22), cy - r * 1.5, x(0.42), cy - r * 0.9)
+        ..quadraticBezierTo(x(0.52), cy, x(0.42), cy + r * 0.9)
+        ..quadraticBezierTo(x(0.22), cy + r * 1.5, x(0.10), cy)
+        ..close();
+      canvas.drawPath(bud, plate);
+      canvas.drawPath(bud, line..strokeWidth = 1.2);
+      canvas.drawCircle(Offset(x(0.33), cy), r * 0.42, line..strokeWidth = 1.0);
+      canvas.drawCircle(Offset(x(0.33), cy), r * 0.14, dot);
+      // the ring between the bud and the plate
+      canvas.drawCircle(Offset(x(0.66), cy), r * 0.62, plate);
+      canvas.drawCircle(Offset(x(0.66), cy), r * 0.62, line..strokeWidth = 1.1);
+      canvas.drawCircle(Offset(x(0.66), cy), r * 0.2, dot);
+      // curls above and below, turning toward the plate
+      for (final v in [-1.0, 1.0]) {
+        for (final t in [0.62, 0.84]) {
+          final c = Offset(x(t), cy + v * h * (t > 0.7 ? 0.30 : 0.27));
+          final rr = r * (t > 0.7 ? 0.42 : 0.52);
+          canvas.drawArc(Rect.fromCircle(center: c, radius: rr), 0, math.pi * 1.6 * (v * d > 0 ? 1 : -1), false, line..strokeWidth = 1.0);
+          canvas.drawCircle(c, rr * 0.28, dot);
         }
-        canvas.drawPath(sp, thin);
-        canvas.drawPath(sp, line..strokeWidth = 0.7);
-        line.strokeWidth = 1.3;
       }
+      line.strokeWidth = 1.6;
     }
   }
 
   @override
-  bool shouldRepaint(covariant _FramePainter old) => old.col != col;
+  bool shouldRepaint(covariant _FramePainter old) => old.col != col || old.tone != tone;
 }
