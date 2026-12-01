@@ -132,7 +132,7 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   /// Two taps on a word: its meaning from the gharib books. A word the books do not
-  /// explain opens nothing; instead the explained words of the page turn red for two seconds.
+  /// explain opens nothing; instead the explained words of the page turn red for a few seconds, and one touch opens any of them.
   Future<void> _wordMeaning(LWord w) async {
     await Gharib.I.load();
     if (!mounted) return;
@@ -771,7 +771,8 @@ class _MushafPageState extends State<MushafPage> {
     final keys = Gharib.I.pageKeys(widget.page);
     _flashTimer?.cancel();
     setState(() => _flash = keys);
-    _flashTimer = Timer(const Duration(seconds: 2), () {
+    // long enough to choose one of the red words and touch it
+    _flashTimer = Timer(const Duration(seconds: 6), () {
       if (mounted) setState(() => _flash = null);
     });
     if (keys.isEmpty) toast(context, 'ليس في هذه الصفحة كلمات لها غريب في الكتب');
@@ -810,6 +811,8 @@ class _MushafPageState extends State<MushafPage> {
           page: widget.page,
           selectedG: widget.selectedG,
           marks: _flash,
+          // while the explained words are red, one touch on any of them opens its meaning at once
+          onMarkTap: _flash == null ? null : widget.onWordDoubleTap,
           onLongPress: widget.onLongPress,
           onWordDoubleTap: widget.onWordDoubleTap);
       if (widget.expand) return pg;

@@ -22,6 +22,9 @@ class MushafLinesPage extends StatefulWidget {
   final void Function(String key, LWord word)? onWordTap;
   final void Function(LWord word)? onWordDoubleTap;
 
+  /// One touch on a marked word (it answers at once: such a word does not wait for a second tap).
+  final void Function(LWord word)? onMarkTap;
+
   /// Recitation mode: words are hidden unless listed here (1 correct, 2 wrong, 3 shown as a hint).
   final Map<String, int>? recite;
 
@@ -39,6 +42,7 @@ class MushafLinesPage extends StatefulWidget {
       this.marks,
       this.onWordTap,
       this.onWordDoubleTap,
+      this.onMarkTap,
       this.recite,
       this.reciteOpen = false,
       this.reciteStart,
@@ -206,8 +210,14 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             final endRun = k == n - 1 || bgs[k + 1] != bg;
             kids.add(GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: widget.onWordTap == null ? null : () => widget.onWordTap!(key, wd),
-              onDoubleTap: (widget.onWordDoubleTap == null || wd.end) ? null : () => widget.onWordDoubleTap!(wd),
+              onTap: (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false))
+                  ? () => widget.onMarkTap!(wd)
+                  : widget.onWordTap == null
+                  ? null
+                  : () => widget.onWordTap!(key, wd),
+              onDoubleTap: (widget.onWordDoubleTap == null || wd.end || (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false)))
+                  ? null
+                  : () => widget.onWordDoubleTap!(wd),
               onLongPress: () => widget.onLongPress(wd.g),
               child: Container(
                 height: lineH * 0.9,
