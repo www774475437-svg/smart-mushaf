@@ -193,7 +193,11 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
         continue
     up = 0
     for f in files:
-        blob = open(f, 'rb').read()
+        from PIL import Image
+        import io
+        buf = io.BytesIO()
+        Image.open(f).convert('RGB').save(buf, 'PNG')  # no transparency in store pictures
+        blob = buf.getvalue()
         r = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(blob)},
                 'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}}).get('data')
         if not r:

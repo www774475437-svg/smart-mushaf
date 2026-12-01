@@ -25,4 +25,4 @@ jobs:
       - uses: actions/checkout@v4
       - name: The pictures of the store page
         run: git clone -q --depth 1 -b storeshots https://github.com/${{ github.repository }} shots || mkdir shots
-      - run: pip install -q pyjwt cryptography && python3 tool/appstore.py
+      - run: pip install -q pyjwt cryptography pillow && python3 tool/appstore.py
