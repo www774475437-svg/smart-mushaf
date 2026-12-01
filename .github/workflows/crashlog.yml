@@ -35,36 +35,37 @@ jobs:
           disk-size: 4096M
           script: |
             adb install app.apk
+            adb shell wm size 640x1280
+            adb shell wm density 320
             adb logcat -c
             adb shell monkey -p com.abualathari.smart_mushaf -c android.intent.category.LAUNCHER 1
             sleep 40
             adb exec-out screencap -p > shot.png || true
-            # a walk through the first screens, with a picture of each
             adb shell wm size
-            adb shell pm grant com.abualathari.smart_mushaf android.permission.ACCESS_FINE_LOCATION || true
-            adb shell pm grant com.abualathari.smart_mushaf android.permission.ACCESS_COARSE_LOCATION || true
-            adb emu geo fix 39.8262 21.4225 || true
-            adb shell input tap 64 597; sleep 2
-            adb shell input tap 64 597; sleep 2
-            adb shell input tap 64 597; sleep 2
-            adb shell input tap 64 597; sleep 9
-            adb shell input tap 160 330; sleep 2
-            adb shell input tap 249 600; sleep 4
-            adb shell input swipe 160 500 160 250 2500; sleep 3
-            adb shell input tap 160 435; sleep 4; adb exec-out screencap -p > a_prayer0.png || true
-            adb emu geo fix 39.8262 21.4225 || true
-            adb shell input tap 160 327; sleep 25; adb exec-out screencap -p > a_prayer1.png || true
-            adb shell input swipe 160 500 160 250 2500; sleep 2; adb exec-out screencap -p > a_prayer2.png || true
-            adb shell input tap 24 52; sleep 4; adb exec-out screencap -p > b_set1.png || true
-            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set2.png || true
-            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set3.png || true
-            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set4.png || true
-            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set5.png || true
-            adb shell input swipe 160 500 160 150 2500; sleep 2; adb exec-out screencap -p > b_set6.png || true
-            adb shell input tap 296 52; sleep 3; adb shell input tap 296 52; sleep 3; adb exec-out screencap -p > c_browse.png || true
-            adb shell input tap 300 600; sleep 2; adb shell input tap 40 600; sleep 4
-            adb shell input swipe 160 550 160 150 2500; sleep 2; adb shell input swipe 160 550 160 150 2500; sleep 2; adb exec-out screencap -p > d_lib.png || true
-            adb shell input swipe 160 550 160 150 2500; sleep 2; adb exec-out screencap -p > d_lib2.png || true
+            adb shell input tap 128 1194; sleep 2
+            adb shell input tap 128 1194; sleep 2
+            adb shell input tap 128 1194; sleep 2
+            adb shell input tap 128 1194; sleep 12
+            adb exec-out screencap -p > a_p1_bars.png || true
+            sleep 8; adb exec-out screencap -p > a_p1.png || true
+            adb shell input swipe 120 600 520 600 250; sleep 4; adb exec-out screencap -p > a_p2.png || true
+            adb shell input swipe 120 600 520 600 250; sleep 4; adb exec-out screencap -p > a_p3.png || true
+            for i in $(seq 1 47); do adb shell input swipe 120 600 520 600 200; sleep 1; done
+            sleep 5; adb exec-out screencap -p > a_p50.png || true
+            adb shell input tap 320 500; sleep 2; adb exec-out screencap -p > a_p50_bars.png || true
+            adb shell input tap 170 1200; sleep 5; adb exec-out screencap -p > b_browse_ar.png || true
+            adb shell am force-stop com.abualathari.smart_mushaf
+            adb root; sleep 5
+            adb shell "sed -i 's#</map>#<string name=\"flutter.lang\">en</string></map>#' /data/data/com.abualathari.smart_mushaf/shared_prefs/FlutterSharedPreferences.xml"
+            adb shell "grep -c flutter.lang /data/data/com.abualathari.smart_mushaf/shared_prefs/FlutterSharedPreferences.xml" || true
+            adb shell monkey -p com.abualathari.smart_mushaf -c android.intent.category.LAUNCHER 1
+            sleep 25; adb exec-out screencap -p > c_en_mushaf.png || true
+            adb shell input tap 320 500; sleep 2; adb exec-out screencap -p > c_en_mushaf_bars.png || true
+            adb shell input tap 170 1200; sleep 5; adb exec-out screencap -p > c_en_browse.png || true
+            adb shell input swipe 320 1000 320 400 2500; sleep 3; adb exec-out screencap -p > c_en_browse2.png || true
+            adb shell input swipe 320 400 320 1000 2500; sleep 3
+            adb shell input tap 436 1200; sleep 5; adb exec-out screencap -p > c_en_listen.png || true
+            adb shell input tap 554 1200; sleep 5; adb exec-out screencap -p > c_en_library.png || true
             adb logcat -d > log.txt
             grep -c "ANR in" log.txt || true
             grep -n -A40 "FATAL EXCEPTION\|Fatal signal\|AndroidRuntime: \|E/flutter" log.txt | head -200 || true
