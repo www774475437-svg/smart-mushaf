@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/store.dart';
+import 'extras.dart';
 import 'common.dart';
 import 'hajuri.dart';
 import 'hifz_extras.dart';
@@ -81,6 +82,12 @@ class MoreScreen extends StatelessWidget {
                 subtitle: 'ما أخطأت فيه يعود أسئلةً حتى تتقنه',
                 onTap: () => go(const QuizScreen(kind: 3))),
             GroupTile(
+                icon: Icons.format_quote_rounded,
+                color: const Color(0xFF00695C),
+                title: 'اختبار أول الآية',
+                subtitle: 'يظهر أول الآية وتكملها من حفظك',
+                onTap: () => go(const FirstWordsScreen())),
+            GroupTile(
                 icon: Icons.quiz_rounded,
                 color: const Color(0xFF6A4C93),
                 title: 'اختبار أكمل الآية',
@@ -112,6 +119,18 @@ class MoreScreen extends StatelessWidget {
                 onTap: () => go(const BackupScreen())),
           ]),
           GroupCard(title: 'القراءة والاستماع', children: [
+            GroupTile(
+                icon: Icons.sticky_note_2_rounded,
+                color: const Color(0xFFB8860B),
+                title: 'ملاحظاتي',
+                subtitle: 'ما كتبته على الآيات، مع البحث فيه',
+                onTap: () => go(const NotesScreen())),
+            GroupTile(
+                icon: Icons.timer_rounded,
+                color: const Color(0xFF5D4037),
+                title: 'مؤقّت القراءة',
+                subtitle: 'حدّد مدة الجلسة ويرنّ عند نهايتها',
+                onTap: () => showReadTimer(context)),
             GroupTile(icon: Icons.mic_external_on_rounded, color: const Color(0xFF6A4C93), title: 'القرّاء', onTap: () => go(const RecitersScreen())),
             GroupTile(icon: Icons.event_available_rounded, color: const Color(0xFF1565C0), title: 'الختمة', onTap: () => go(const KhatmaScreen())),
             GroupTile(icon: Icons.search_rounded, color: const Color(0xFF00838F), title: 'البحث', onTap: () => go(const SearchScreen())),

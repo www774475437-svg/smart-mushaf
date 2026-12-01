@@ -51,14 +51,14 @@ PageColors pageColors(ReadTheme t) {
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 
 ThemeData buildTheme(bool dark) {
-  final bg = dark ? const Color(0xFF0B1311) : const Color(0xFFF6F3EA);
+  final bg = dark ? const Color(0xFF0B1311) : const Color(0xFFFBF8F1); // warm cream
   final scheme = ColorScheme.fromSeed(
     seedColor: kEmerald,
     brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
     primary: dark ? const Color(0xFF7BCBB0) : kEmerald,
     secondary: kGold,
-    surface: dark ? const Color(0xFF131D1A) : Colors.white,
+    surface: dark ? const Color(0xFF131D1A) : const Color(0xFFFFFDF9),
   );
   return ThemeData(
     useMaterial3: true,
@@ -99,9 +99,9 @@ ThemeData buildTheme(bool dark) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: true,
-      foregroundColor: dark ? Colors.white : kEmeraldDark,
+      foregroundColor: dark ? Colors.white : const Color(0xFF2A2318),
       titleTextStyle: TextStyle(
-          fontFamily: 'Tajawal', fontSize: 19, fontWeight: FontWeight.w700, color: dark ? Colors.white : kEmeraldDark),
+          fontFamily: 'Tajawal', fontSize: 19, fontWeight: FontWeight.w700, color: dark ? Colors.white : const Color(0xFF2A2318)),
     ),
   );
 }
@@ -159,7 +159,7 @@ class GroupCard extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: dark ? Colors.white60 : Colors.black54)),
+                      color: dark ? const Color(0xFFBFA878) : const Color(0xFF9A7B45))),
             ),
           Container(
             decoration: BoxDecoration(

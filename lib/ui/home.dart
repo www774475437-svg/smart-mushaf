@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
+import '../services/settings.dart';
 import '../services/store.dart';
+import 'books.dart';
 import 'common.dart';
 import 'hifz_plan.dart';
 import 'khatma.dart';
@@ -33,6 +35,15 @@ class HomeScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.only(bottom: 90),
               children: [
+                ListenableBuilder(
+                  listenable: AppSettings.I,
+                  builder: (c, _) => AppSettings.I.hintSeen('home_mic')
+                      ? const SizedBox.shrink()
+                      : const Padding(
+                          padding: EdgeInsets.fromLTRB(14, 10, 14, 0),
+                          child: HintCard(id: 'home_mic', text: 'الزر الأخضر المستدير في الأسفل يفتح التسميع على آخر صفحة قرأتها.', icon: Icons.mic_rounded),
+                        ),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
                   child: Row(
