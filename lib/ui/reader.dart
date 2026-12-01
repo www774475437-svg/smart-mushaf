@@ -52,6 +52,8 @@ class _MushafScreenState extends State<MushafScreen> {
   Timer? _autoTimer;
   bool autoOn = false;
   bool autoWide = false;
+  int _dragFrom = 1;
+  int? _backPage;
   int _autoMs = 0;
   Timer? _autoFold;
   final ValueNotifier<double> _autoProg = ValueNotifier(0);
@@ -185,7 +187,9 @@ class _MushafScreenState extends State<MushafScreen> {
 
   void _goTo(int p, {bool animate = true}) {
     p = p.clamp(1, 604);
-    if (AppSettings.I.scrollMode) {
+    // the place is kept at once, whatever way he came here and whether he leaves or stays
+    UserStore.I.setLastPage(p);
+    if (AppSettings.I.scrollMode && AppSettings.I.books.isEmpty) {
       if (_isc.isAttached) {
         if (animate && (p - page).abs() <= 3) {
           _isc.scrollTo(index: p - 1, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
@@ -553,6 +557,36 @@ class _MushafScreenState extends State<MushafScreen> {
                   padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
                   child: Row(
                     children: [
+                      if (_backPage != null && _backPage != page)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: Tooltip(
+                            message: 'العودة إلى الصفحة ${ar(_backPage!)}',
+                            child: Material(
+                              color: st_night ? const Color(0xFF1B2622) : Colors.white,
+                              shape: const CircleBorder(),
+                              elevation: 2,
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () {
+                                  final to = _backPage!;
+                                  setState(() => _backPage = page);
+                                  _goTo(to, animate: false);
+                                },
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    Icon(Icons.undo_rounded, size: 18, color: st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318)),
+                                    Text('${_backPage!}',
+                                        style: TextStyle(
+                                            fontSize: 11, height: 1.0, fontWeight: FontWeight.w800, color: st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318))),
+                                  ]),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       Text('${604}', style: TextStyle(color: ic, fontSize: 12, fontWeight: FontWeight.w700)),
                       Expanded(
                         child: SliderTheme(
@@ -567,8 +601,14 @@ class _MushafScreenState extends State<MushafScreen> {
                             value: page.toDouble(),
                             activeColor: ic,
                             inactiveColor: Colors.grey.withValues(alpha: 0.25),
+                            onChangeStart: (_) => _dragFrom = page,
                             onChanged: (v) => setState(() => page = v.round()),
-                            onChangeEnd: (v) => _goTo(v.round(), animate: false),
+                            onChangeEnd: (v) {
+                              // a far move leaves a way back to where he was
+                              if ((v.round() - _dragFrom).abs() > 1) _backPage = _dragFrom;
+                              _goTo(v.round(), animate: false);
+                              setState(() {});
+                            },
                           ),
                         ),
                       ),
