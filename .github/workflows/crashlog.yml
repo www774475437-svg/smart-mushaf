@@ -49,6 +49,10 @@ jobs:
             adb exec-out screencap -p > a_p1_bars.png || true
             sleep 8; adb exec-out screencap -p > a_p1.png || true
             adb shell input swipe 120 600 520 600 250; sleep 4; adb exec-out screencap -p > a_p2.png || true
+            adb shell input tap 86 221; sleep 2
+            adb shell input swipe 320 355 320 355 1300; sleep 3; adb exec-out screencap -p > a_card.png || true
+            adb shell input swipe 320 1000 320 500 600; sleep 2; adb exec-out screencap -p > a_card2.png || true
+            adb shell input keyevent 4; sleep 2; adb exec-out screencap -p > a_p2_after.png || true
             adb shell input swipe 120 600 520 600 250; sleep 4; adb exec-out screencap -p > a_p3.png || true
             for i in $(seq 1 47); do adb shell input swipe 120 600 520 600 200; sleep 1; done
             sleep 5; adb exec-out screencap -p > a_p50.png || true
