@@ -26,11 +26,13 @@ jobs:
         with:
           api-level: 29
           arch: x86_64
+          profile: pixel_6_pro
           disk-size: 4096M
           script: |
             adb install app.apk
             adb shell wm size 1290x2796
             adb shell wm density 645
+            adb shell wm size
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell settings put global policy_control immersive.full=*
             adb shell monkey -p com.abualathari.smart_mushaf -c android.intent.category.LAUNCHER 1
