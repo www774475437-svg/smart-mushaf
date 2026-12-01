@@ -177,11 +177,11 @@ class IconSquare extends StatelessWidget {
   const IconSquare(this.icon, this.color, {super.key, this.size = 34});
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // calm: a plain brown icon, no coloured box
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * 0.28)),
-      child: Icon(icon, color: Colors.white, size: size * 0.58),
+      child: Icon(icon, color: isDark(context) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24), size: size * 0.72),
     );
   }
 }
@@ -197,28 +197,28 @@ class GroupCard extends StatelessWidget {
     for (var i = 0; i < children.length; i++) {
       items.add(children[i]);
       if (i < children.length - 1) {
-        items.add(Divider(height: 1, indent: 60, color: dark ? Colors.white10 : Colors.black12));
+        items.add(Divider(height: 1, indent: 16, endIndent: 56, color: dark ? Colors.white10 : Colors.black12));
       }
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (title != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
               child: Text(title!,
                   style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: dark ? const Color(0xFFBFA878) : const Color(0xFF9A7B45))),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: dark ? const Color(0xFFB9AE96) : const Color(0xFF8C8577))),
             ),
           Container(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: dark ? Colors.white10 : const Color(0x14000000)),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: dark ? null : const [BoxShadow(color: Color(0x0F5A4020), blurRadius: 12, offset: Offset(0, 3))],
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(children: items),

@@ -15,49 +15,83 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
-      body: ListenableBuilder(
+    final base = Theme.of(context);
+    const brown = Color(0xFF8A5E24);
+    return Theme(
+      data: base.copyWith(
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected) ? Colors.white : const Color(0xFFFFFFFF)),
+          trackColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected) ? brown : const Color(0xFFD9D4C8)),
+          trackOutlineColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected) ? brown : const Color(0xFFCFC8B8)),
+        ),
+        sliderTheme: base.sliderTheme.copyWith(
+          activeTrackColor: brown,
+          inactiveTrackColor: const Color(0xFFE3DED2),
+          thumbColor: Colors.white,
+          overlayColor: brown.withValues(alpha: 0.12),
+        ),
+        listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 2)),
+      ),
+      child: Scaffold(
+      body: SafeArea(child: ListenableBuilder(
         listenable: Listenable.merge([AppSettings.I, Reciters.I]),
         builder: (context, _) {
           final st = AppSettings.I;
           return ListView(
             padding: const EdgeInsets.only(bottom: 40),
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      elevation: 3,
+                      shadowColor: const Color(0x335A4020),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => Navigator.of(context).maybePop(),
+                        child: const SizedBox(width: 50, height: 50, child: Icon(Icons.close_rounded, color: brown, size: 28)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('إعدادات', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
+                  ),
+                ]),
+              ),
               GroupCard(title: 'اللغة والمصحف الموضوعي', children: [
                 ListTile(
-                  leading: const Icon(Icons.language_rounded, color: kEmerald),
+                  leading: const IconSquare(Icons.language_rounded, kEmerald),
                   title: const Text('لغة المعاني والصوت', style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(kLangNative[st.lang] ?? st.lang),
                   trailing: const Icon(Icons.chevron_left_rounded),
                   onTap: () => showLanguagePicker(context),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.palette_outlined, color: kEmerald),
+                  leading: const IconSquare(Icons.palette_outlined, kEmerald),
                   title: const Text('المصحف الموضوعي', style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(st.topicColors ? 'تلوين الآيات بحسب الموضوع: مفعّل' : 'تلوين الآيات بحسب الموضوع'),
                   trailing: const Icon(Icons.chevron_left_rounded),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
                 ),
               ]),
-              GroupCard(title: 'المظهر', children: [
+              GroupCard(title: 'عام', children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(children: [
-                        IconSquare(Icons.brightness_6_rounded, Color(0xFF37474F)),
-                        SizedBox(width: 14),
-                        Text('الوضع', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
-                      ]),
-                      const SizedBox(height: 10),
-                      Pills<ReadTheme>(
-                        values: ReadTheme.values,
-                        selected: st.theme,
-                        label: (t) => const {ReadTheme.day: 'نهاري', ReadTheme.paper: 'ورقي', ReadTheme.night: 'ليلي'}[t]!,
-                        onChanged: (t) => st.theme = t,
-                      ),
+                      const Text('اللون', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      const SizedBox(height: 12),
+                      _themeDots(st),
                     ],
                   ),
                 ),
@@ -283,8 +317,32 @@ class SettingsScreen extends StatelessWidget {
             ],
           );
         },
-      ),
-    );
+      )),
+    ));
+  }
+
+  Widget _themeDots(AppSettings st) {
+    const fill = {ReadTheme.day: Color(0xFFFFFFFF), ReadTheme.paper: Color(0xFFF6EBD2), ReadTheme.night: Color(0xFF111111)};
+    return Row(children: [
+      for (final t in ReadTheme.values.reversed)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 14),
+          child: GestureDetector(
+            onTap: () => st.theme = t,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: fill[t],
+                shape: BoxShape.circle,
+                border: Border.all(
+                    color: t == st.theme ? const Color(0xFF8A5E24) : const Color(0x22000000), width: t == st.theme ? 3 : 1),
+              ),
+            ),
+          ),
+        ),
+    ]);
   }
 
   Widget _stepper(BuildContext context, IconData icon, Color color, String title, String value, VoidCallback minus,
