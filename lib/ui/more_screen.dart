@@ -73,7 +73,7 @@ class MoreScreen extends StatelessWidget {
                 subtitle: 'اقرأ بصوتك والتظليل يتبعك ويقلّب الصفحة',
                 onTap: () => go(TasmeeScreen(page: UserStore.I.lastPage, follow: true))),
             GroupTile(icon: Icons.record_voice_over_rounded, color: kEmerald, title: 'الحفظ والتسميع والمراجعة', onTap: () => go(const MemorizeScreen())),
-            GroupTile(icon: Icons.groups_rounded, color: kEmeraldDark, title: 'مجلس الحفاظ', onTap: () => tab(2)),
+            if (kMajlisOn) GroupTile(icon: Icons.groups_rounded, color: kEmeraldDark, title: 'مجلس الحفاظ', onTap: () => tab(2)),
           ]),
           GroupCard(title: 'الاختبارات والمتابعة', children: [
             GroupTile(

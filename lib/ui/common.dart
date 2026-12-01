@@ -372,6 +372,9 @@ String hizbLabel(int hq) {
 
 
 /// The main sections of the app, by their place in the root stack.
+/// «المجلس» is still a sample without real accounts or calls, so the iPhone version leaves it out until it is complete.
+bool get kMajlisOn => defaultTargetPlatform != TargetPlatform.iOS;
+
 const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5;
 
 /// A request to show one of the main sections, made from a page that sits above them.
@@ -510,7 +513,7 @@ class NavPill extends StatelessWidget {
           Container(
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            child: Row(children: [for (final it in _items) item(it)]),
+            child: Row(children: [for (final it in _items) if (it.$1 != kTabMajlis || kMajlisOn) item(it)]),
           ),
           34,
         ),
