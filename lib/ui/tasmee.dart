@@ -1041,6 +1041,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         set(() => a.tasMutHint = v);
                         setState(() {});
                       }),
+                  SwitchListTile(
+                      dense: true,
+                      title: const Text('لا تحسب ما صحّحتُه بنفسي'),
+                      subtitle: const Text('كلمة أخطأتَ فيها ثم أعدتَها صحيحة مع التي بعدها', style: TextStyle(fontSize: 11.5)),
+                      value: a.tasSelfFix,
+                      onChanged: (v) => set(() => a.tasSelfFix = v)),
                   SwitchListTile(dense: true, title: const Text('الاهتزاز عند الخطأ'), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),
                   SwitchListTile(dense: true, title: const Text('الانتقال للصفحة التالية تلقائيًا'), value: a.tasAutoNext, onChanged: (v) => set(() => a.tasAutoNext = v)),
                   SwitchListTile(dense: true, title: const Text('إظهار ما يسمعه التطبيق'), value: a.tasShowHeard, onChanged: (v) {

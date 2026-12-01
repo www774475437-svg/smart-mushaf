@@ -24,4 +24,7 @@ jobs:
           mkdir -p ev/tool ev/lib/services
           cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
           cd ev
-          dart tool/eval_matcher.dart ../heard/real-ctc2-a75.json 1 fix | grep -E "^LIFT"
+          for f in ctc real-ctc2-a75; do for s in 0 1 2; do
+            dart tool/eval_matcher.dart ../heard/$f.json $s | grep -E "^TOTAL|^LABEL"
+            dart tool/eval_matcher.dart ../heard/$f.json $s fix | grep -E "^TOTAL|^LABEL"
+          done; done

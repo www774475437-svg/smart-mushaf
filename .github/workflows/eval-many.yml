@@ -10,8 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [ctc, ctc2-a75]
-        shard: ['3', '77', '150', '301']
+        model: [ctc2-a75]
+        shard: ['10', '40', '95', '120', '180', '210', '240', '270', '330', '350', '365', '380']
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -36,4 +36,4 @@ jobs:
         run: |
           mkdir -p ev/tool ev/lib/services
           cp tool/eval_matcher.dart ev/tool/ && cp lib/services/recite_matcher.dart ev/lib/services/
-          cd ev && for s in 0 1 2; do echo "level $s"; dart tool/eval_matcher.dart ../out.json $s | grep TOTAL; done
+          cd ev && for s in 0 1 2; do dart tool/eval_matcher.dart ../out.json $s | grep "^TOTAL"; dart tool/eval_matcher.dart ../out.json $s fix | grep "^TOTAL"; done

@@ -136,8 +136,8 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A word said wrong then said again rightly is not counted. Off until it is measured.
-  bool get tasSelfFix => _p.getBool('tasSelfFix') ?? false;
+  /// A word said wrong then said again rightly is not counted.
+  bool get tasSelfFix => _p.getBool('tasSelfFix') ?? true;
   set tasSelfFix(bool v) => _set('tasSelfFix', v);
 
   bool get bookMulti => _p.getBool('bookMulti') ?? false;

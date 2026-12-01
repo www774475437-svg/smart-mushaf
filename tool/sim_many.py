@@ -45,4 +45,5 @@ for k in SHARDS:
                           'clean': {'0': ' '.join(ws)}, 'ends': {'0': round(len(a) / 16000, 2)}, 'events': ev})
     os.remove(p)
 print('MANY clips', n, 'reciters', len(who))
+print('WHO', ' '.join(str(x) for x in sorted(who)))
 json.dump({'model': sys.argv[1], 'cases': cases}, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
