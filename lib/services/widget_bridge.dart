@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/prayer.dart';
+import 'prayer_ctl.dart';
 import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
@@ -113,16 +112,11 @@ class WidgetBridge {
         }
       }
 
-      final p = await SharedPreferences.getInstance();
-      final lat = p.getDouble('prLat'), lng = p.getDouble('prLng');
-      if (lat != null && lng != null) {
-        var mid = p.getString('prMethod') ?? '';
-        if (mid.isEmpty) mid = lng < -30 ? 'isna' : 'mwl';
-        final m = kPrayerMethods.firstWhere((e) => e.id == mid, orElse: () => kPrayerMethods[1]);
-        final h = p.getBool('prHanafi') ?? false;
-        final now = DateTime.now();
-        final t = PrayerTimes.compute(now, lat, lng, m, hanafiAsr: h);
-        final t2 = PrayerTimes.compute(now.add(const Duration(days: 1)), lat, lng, m, hanafiAsr: h);
+      await PrayerCtl.I.init();
+      final now = DateTime.now();
+      final t = PrayerCtl.I.timesFor(now);
+      final t2 = PrayerCtl.I.timesFor(now.add(const Duration(days: 1)));
+      if (t != null && t2 != null) {
         await _set('pr_times', [...t.times, t2.times[0]].map((e) => e.millisecondsSinceEpoch).join(','));
       }
 

@@ -3,23 +3,33 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../data/prayer.dart';
+import 'prayer_ctl.dart';
 import 'store.dart';
 
-/// The daily reminder of the memorization plan.
+/// The daily reminder of the memorization plan, and the alerts of the prayer times.
 class Notify {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
   static const _planId = 71;
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get supported =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
   static Future<void> init() async {
     if (!supported || _ready) return;
     try {
       tzdata.initializeTimeZones();
-      await _plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+      await _plugin.initialize(const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // the permission is asked for when an alert is first turned on, not when the app opens
+        iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+      ));
       _ready = true;
       await syncPlan();
+      await PrayerCtl.I.init();
+      await syncPrayers();
     } catch (_) {}
   }
 
@@ -27,9 +37,70 @@ class Notify {
   static Future<void> ask() async {
     if (!supported) return;
     try {
-      await _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+      if (_android) {
+        await _plugin
+            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+            ?.requestNotificationsPermission();
+      } else {
+        await _plugin
+            .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+            ?.requestPermissions(alert: true, sound: true);
+      }
+    } catch (_) {}
+  }
+
+  static const _prayerBase = 200;
+
+  /// Sets the prayer alerts of the coming days to match the chosen prayers, place and sound.
+  /// They are set again every time the app opens, so they never run out while the app is in use.
+  static Future<void> syncPrayers() async {
+    if (!supported || !_ready) return;
+    try {
+      for (var k = 0; k < 7 * 6; k++) {
+        await _plugin.cancel(_prayerBase + k);
+      }
+      final c = PrayerCtl.I;
+      if (!c.ready || !c.alert.contains(true)) return;
+      var exact = false;
+      if (_android) {
+        try {
+          exact = await _plugin
+                  .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+                  ?.canScheduleExactNotifications() ??
+              false;
+        } catch (_) {}
+      }
+      final own = c.sound != 'default';
+      final details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'prayer_${c.sound}',
+          'أوقات الصلاة',
+          channelDescription: 'تنبيه عند دخول وقت الصلاة',
+          importance: Importance.max,
+          priority: Priority.high,
+          playSound: true,
+          sound: own ? RawResourceAndroidNotificationSound(c.sound) : null,
+        ),
+        iOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true),
+      );
+      final now = DateTime.now();
+      for (var d = 0; d < 6; d++) {
+        final day = DateTime(now.year, now.month, now.day).add(Duration(days: d));
+        final t = c.timesFor(day);
+        if (t == null) return;
+        for (final i in const [0, 2, 3, 4, 5]) {
+          if (!c.alert[i] || !t.times[i].isAfter(now)) continue;
+          await _plugin.zonedSchedule(
+            _prayerBase + d * 6 + i,
+            'حان وقت صلاة ${PrayerTimes.names[i]}',
+            c.city.isEmpty ? prayerHm(t.times[i]) : '${prayerHm(t.times[i])} • ${c.city.split('،').first}',
+            tz.TZDateTime.from(t.times[i].toUtc(), tz.UTC),
+            details,
+            androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+          );
+        }
+      }
     } catch (_) {}
   }
 

@@ -111,7 +111,8 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
     final cats = AdhkarData.I.cats;
     final q = _q.trim();
     return Scaffold(
-      appBar: AppBar(title: const Text('الأذكار')),
+      backgroundColor: pageTint(context, adhkarTone),
+      appBar: AppBar(title: const Text('الأذكار'), backgroundColor: pageTint(context, adhkarTone)),
       body: cats.isEmpty
           ? const LoadingBody()
           : ListView(
@@ -153,7 +154,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                   ),
                   for (final g in AdhkarData.groups) ...[
                     SectionTitle(g.$1),
-                    RowsCard([
+                    RowsCard(tone: adhkarTone, [
                       for (final i in g.$2)
                         if (i < cats.length) (cats[i].title, null, () => _open(cats[i])),
                     ]),
@@ -393,17 +394,18 @@ class _DuaScreenState extends State<DuaScreen> {
     final cats = AdhkarData.I.cats;
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
-      appBar: AppBar(title: const Text('الأدعية من القرآن والسنة')),
+      backgroundColor: pageTint(context, duaTone),
+      appBar: AppBar(title: const Text('الأدعية من القرآن والسنة'), backgroundColor: pageTint(context, duaTone)),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 40),
         children: [
           const SectionTitle('الدعاء من القرآن والسنة'),
-          RowsCard([
+          RowsCard(tone: duaTone, [
             ('الدعاء من القرآن', '${ar(quranDuas.length)} دعاءً بنصّ المصحف', () => go(const QuranDuaScreen())),
             ('الدعاء من السنة', 'أبواب الأدعية المأثورة', () => go(const SunnahDuaScreen())),
           ]),
           const SectionTitle('فضائل وآداب الدعاء'),
-          RowsCard([
+          RowsCard(tone: duaTone, [
             for (final t in const [
               ('فضل الدعاء', 'فضل الدعاء'),
               ('شروط إجابة الدعاء وموانعها', 'إجابة الدعاء موقوفةٌ'),
@@ -425,7 +427,7 @@ class _DuaScreenState extends State<DuaScreen> {
           ),
           if (cats.isNotEmpty) ...[
             const SectionTitle('أدعية تكثر الحاجة إليها'),
-            RowsCard([
+            RowsCard(tone: duaTone, [
               for (final i in const [33, 34, 40, 27, 128])
                 if (i < cats.length) (cats[i].title, null, () => go(DhikrScreen(cat: cats[i]))),
             ]),
@@ -450,7 +452,8 @@ class QuranDuaScreen extends StatelessWidget {
             if (quranDuaText(d).isNotEmpty) d,
         ];
         return Scaffold(
-          appBar: AppBar(title: const Text('الدعاء من القرآن'), actions: const [TextSizeButton()]),
+          backgroundColor: pageTint(context, duaTone),
+          appBar: AppBar(title: const Text('الدعاء من القرآن'), backgroundColor: pageTint(context, duaTone), actions: const [TextSizeButton()]),
           body: list.isEmpty
               ? const LoadingBody(failed: true)
               : ListView.builder(
@@ -507,13 +510,14 @@ class SunnahDuaScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cats = AdhkarData.I.cats;
     return Scaffold(
-      appBar: AppBar(title: const Text('الدعاء من السنة')),
+      backgroundColor: pageTint(context, duaTone),
+      appBar: AppBar(title: const Text('الدعاء من السنة'), backgroundColor: pageTint(context, duaTone)),
       body: cats.isEmpty
           ? const LoadingBody()
           : ListView(
               padding: const EdgeInsets.only(top: 12, bottom: 40),
               children: [
-                RowsCard([
+                RowsCard(tone: duaTone, [
                   for (final i in AdhkarData.sunnahDuas)
                     if (i < cats.length)
                       (

@@ -20,6 +20,9 @@ const List<Color> kHighlightColors = [
   Color(0xFFF2A0A0),
 ];
 
+/// Any text with its digits written in Arabic.
+String arText(String s) => s.replaceAllMapped(RegExp('[0-9]'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)]);
+
 String ar(int n) {
   const d = '٠١٢٣٤٥٦٧٨٩';
   final s = n.toString();
@@ -368,214 +371,182 @@ String hizbLabel(int hq) {
 }
 
 
-/// A request to show one of the main sections (0 browse, 1 index, 2 majlis, 3 memorize, 4 settings),
-/// made from a page that sits above them, such as the mushaf.
+/// The main sections of the app, by their place in the root stack.
+const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5;
+
+/// A request to show one of the main sections, made from a page that sits above them.
 final ValueNotifier<int?> navRequest = ValueNotifier<int?>(null);
 
-/// The main bar of the app: a floating pill with the sections, and a round search button beside it.
+/// The main section on screen now.
+final ValueNotifier<int> rootTab = ValueNotifier<int>(kTabBrowse);
+
+/// A request to show a page of the mushaf (and light an ayah) in the mushaf's own place on the bar.
+final ValueNotifier<(int, int?)?> mushafRequest = ValueNotifier<(int, int?)?>(null);
+
+/// The main bar of the app: a see-through floating pill. Every place has the same size and the same colour;
+/// only the open one is tinted. When [collapsed] it folds into one circle with the open section's icon,
+/// and a search circle at the other end.
 class NavPill extends StatelessWidget {
-  final int selected; // -1 when none of the sections is showing
+  final int selected;
   final ValueChanged<int> onTap;
   final VoidCallback onSearch;
-
-  /// The round reciting button that stands out of the middle of the bar.
   final VoidCallback? onMic;
 
-  /// The first place on the bar: the mushaf itself, shown with the app's own mark.
-  final VoidCallback? onMushaf;
-
-  /// True while the mushaf is the page on screen.
-  final bool mushafOn;
+  /// The round search button beside the full bar (the mushaf has no other search).
+  final bool showSearch;
+  final bool collapsed;
+  final VoidCallback? onExpand;
   const NavPill(
       {super.key,
       required this.selected,
       required this.onTap,
       required this.onSearch,
       this.onMic,
-      this.onMushaf,
-      this.mushafOn = false});
+      this.showSearch = false,
+      this.collapsed = false,
+      this.onExpand});
 
-  static const _items = <(int, IconData, IconData, String)>[
-    (0, Icons.grid_view_outlined, Icons.grid_view_rounded, 'تصفح'),
-    (2, Icons.groups_outlined, Icons.groups_rounded, 'المجلس'),
-    (1, Icons.menu_book_outlined, Icons.menu_book_rounded, 'الفهرس'),
-    (3, Icons.record_voice_over_outlined, Icons.record_voice_over_rounded, 'الحفظ'),
+  static const _mic = -2;
+  static const _items = <(int, IconData, String)>[
+    (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
+    (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
+    (kTabMajlis, Icons.groups_rounded, 'المجلس'),
+    (_mic, Icons.mic_rounded, 'تسميع'),
+    (kTabListen, Icons.headphones_rounded, 'استمع'),
+    (kTabLibrary, Icons.library_books_rounded, 'المكتبة'),
   ];
 
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final dark = isDark(context);
-    final bg = dark ? const Color(0xFF1B2623) : const Color(0xFFF1EEE6);
-    final line = dark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.07);
-    final idle = dark ? Colors.white70 : const Color(0xFF2B2B28);
-    final shadow = [BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 18, offset: const Offset(0, 6))];
-    final bar = _bar(context, cs, bg, line, idle, shadow);
-    if (onMic == null) return bar;
-    // the button rises above the bar: the box is made taller so that all of it can be pressed
-    return LayoutBuilder(builder: (context, box) {
-      const d = 60.0, rise = 20.0;
-      // the pill takes the width left of the search circle (62) and the gap (10), inside 12 of padding
-      final pillW = box.maxWidth - 24 - (_withSearch ? 62 : 0);
-      // the place under the button is 56 wide; the sections share the rest, and the button sits on that place
-      final extra = onMushaf != null ? 1 : 0;
-      final each = (pillW - 6 - 56) / (4 + extra);
-      final before = 2 + extra; // sections that come before the place, from the reading side
-      final rtl = Directionality.of(context) == TextDirection.rtl;
-      final cx = rtl
-          ? box.maxWidth - 12 - 3 - before * each - 28
-          : 12 + 3 + before * each + 28;
-      return SizedBox(
-        height: 74 + rise,
-        child: Stack(children: [
-          Positioned(left: 0, right: 0, bottom: 0, child: bar),
-          Positioned(
-            left: cx - d / 2,
-            top: 0,
-            child: Material(
-              color: kEmerald,
-              shape: const CircleBorder(side: BorderSide(color: kGold, width: 2.5)),
-              elevation: 6,
-              shadowColor: Colors.black54,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onMic,
-                child: const SizedBox(width: d, height: d, child: Icon(Icons.mic_rounded, color: Colors.white, size: 34)),
-              ),
-            ),
-          ),
-        ]),
-      );
-    });
+  static IconData iconOf(int tab) {
+    for (final it in _items) {
+      if (it.$1 == tab) return it.$2;
+    }
+    return Icons.settings_rounded;
   }
-
-  /// The round search button stands beside the bar inside the mushaf; the main pages have search at their top.
-  bool get _withSearch => mushafOn || onMushaf == null;
 
   static Color _tone(BuildContext c) => isDark(c) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
 
-  /// The mushaf place: the app's gold disc with the open mushaf and the name, darkened so it reads on the bar.
-  Widget _mushafItem(ColorScheme cs, Color idle) {
-    return Builder(builder: (context) {
-      final on = mushafOn;
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final bg = dark ? const Color(0xFF1B2623) : const Color(0xFFF6F3EC);
+    final line = dark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.07);
+    final idle = dark ? const Color(0xFFD9D3C4) : const Color(0xFF3A342A);
+    final tone = _tone(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+
+    Widget glass(Widget child, double r) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.13), blurRadius: 18, offset: const Offset(0, 6))],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(r),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: bg.withValues(alpha: 0.70),
+                  borderRadius: BorderRadius.circular(r),
+                  border: Border.all(color: line, width: 1.2),
+                ),
+                child: Material(type: MaterialType.transparency, child: child),
+              ),
+            ),
+          ),
+        );
+
+    Widget circle(IconData icon, VoidCallback? f, String tip, {Color? color}) => Tooltip(
+          message: tip,
+          child: glass(
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: f,
+              child: SizedBox(width: 56, height: 56, child: Icon(icon, size: 25, color: color ?? idle)),
+            ),
+            28,
+          ),
+        );
+
+    Widget item((int, IconData, String) it) {
+      final on = it.$1 == selected;
       return Expanded(
         child: InkWell(
           borderRadius: BorderRadius.circular(28),
-          onTap: onMushaf,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            if (it.$1 == _mic) {
+              onMic?.call();
+            } else {
+              onTap(it.$1);
+            }
+          },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
             decoration: BoxDecoration(
-              color: on ? _tone(context).withValues(alpha: 0.16) : Colors.transparent,
+              color: on ? tone.withValues(alpha: 0.16) : Colors.transparent,
               borderRadius: BorderRadius.circular(28),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.asset('assets/images/nav_mushaf.png', width: 30, height: 30, filterQuality: FilterQuality.high),
+                Icon(it.$2, size: 25, color: on ? tone : idle),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('المصحف',
+                  child: Text(it.$3,
                       maxLines: 1,
-                      style: TextStyle(
-                          fontSize: 11.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? _tone(context) : idle)),
+                      style: TextStyle(fontSize: 11.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? tone : idle)),
                 ),
               ],
             ),
           ),
         ),
       );
-    });
-  }
+    }
 
-  Widget _bar(BuildContext context, ColorScheme cs, Color bg, Color line, Color idle, List<BoxShadow> shadow) {
+    final full = Row(children: [
+      Expanded(
+        child: glass(
+          Container(
+            height: 64,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+            child: Row(children: [for (final it in _items) item(it)]),
+          ),
+          34,
+        ),
+      ),
+      if (showSearch) ...[
+        const SizedBox(width: 8),
+        circle(Icons.search_rounded, onSearch, 'البحث'),
+      ],
+    ]);
+
+    final small = SizedBox(
+      height: 64,
+      child: Row(children: [
+        circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone),
+        const Spacer(),
+        circle(Icons.search_rounded, onSearch, 'البحث'),
+      ]),
+    );
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(34), boxShadow: shadow),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(34),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: Container(
-              height: 66,
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-              decoration: BoxDecoration(
-                  color: bg.withValues(alpha: 0.80), borderRadius: BorderRadius.circular(34), border: Border.all(color: line, width: 1.2)),
-              child: Row(
-                children: [
-                  if (onMushaf != null) _mushafItem(cs, idle),
-                  for (final it in _items) ...[
-                    if (it.$1 == 1 && onMic != null)
-                      // the place under the round button, with its name
-                      GestureDetector(
-                        onTap: onMic,
-                        behavior: HitTestBehavior.opaque,
-                        child: SizedBox(
-                          width: 56,
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: Text('تسميع', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _tone(context))),
-                            ),
-                          ),
-                        ),
-                      ),
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(28),
-                        onTap: () => onTap(it.$1),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          decoration: BoxDecoration(
-                            color: selected == it.$1 ? _tone(context).withValues(alpha: 0.16) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(28),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(it.$3, size: 26, color: selected == it.$1 ? _tone(context) : idle),
-                              const SizedBox(height: 2),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(it.$4,
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: selected == it.$1 ? FontWeight.w800 : FontWeight.w600,
-                                        color: selected == it.$1 ? _tone(context) : idle)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-                ),
-              ),
-            ),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        reverseDuration: const Duration(milliseconds: 160),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.86, end: 1).animate(a),
+            alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
+            child: child,
           ),
-          if (_withSearch) const SizedBox(width: 10),
-          if (_withSearch)
-          Material(
-            color: bg,
-            shape: CircleBorder(side: BorderSide(color: line)),
-            elevation: 5,
-            shadowColor: Colors.black45,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onSearch,
-              child: SizedBox(width: 52, height: 52, child: Icon(Icons.search_rounded, size: 25, color: idle)),
-            ),
-          ),
-        ],
+        ),
+        child: KeyedSubtree(key: ValueKey<bool>(collapsed), child: collapsed ? small : full),
       ),
     );
   }

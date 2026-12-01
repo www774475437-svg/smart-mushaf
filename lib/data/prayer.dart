@@ -13,8 +13,21 @@ const List<PrayerMethod> kPrayerMethods = [
   PrayerMethod('mwl', 'رابطة العالم الإسلامي', 18, 17),
   PrayerMethod('isna', 'أمريكا الشمالية (ISNA)', 15, 15),
   PrayerMethod('egypt', 'الهيئة المصرية', 19.5, 17.5),
-  PrayerMethod('karachi', 'كراتشي', 18, 18),
+  PrayerMethod('karachi', 'الجامعة الإسلامية، كراتشي', 18, 18),
+  PrayerMethod('kuwait', 'الكويت - وزارة الأوقاف', 18, 17.5),
+  PrayerMethod('qatar', 'قطر - وزارة الأوقاف', 18, 0, ishaMinutes: 90),
+  PrayerMethod('gulf', 'الخليج العربي', 19.5, 0, ishaMinutes: 90),
+  PrayerMethod('singapore', 'سنغافورة', 20, 18),
+  PrayerMethod('turkey', 'رئاسة الشؤون الدينية التركية', 18, 17),
 ];
+
+/// How fajr and isha are found where the sun hardly sets: by the latitude itself, or by a share of the night.
+const Map<String, String> kHighLatRules = {
+  'auto': 'تلقائي (حسب خط العرض)',
+  'mid': 'منتصف الليل',
+  'seventh': 'سُبع الليل',
+  'angle': 'زاوية الشفق',
+};
 
 double _rad(double d) => d * math.pi / 180;
 double _deg(double r) => r * 180 / math.pi;
@@ -51,7 +64,8 @@ class PrayerTimes {
     return [decl, eqt];
   }
 
-  static PrayerTimes compute(DateTime date, double lat, double lng, PrayerMethod m, {bool hanafiAsr = false}) {
+  static PrayerTimes compute(DateTime date, double lat, double lng, PrayerMethod m,
+      {bool hanafiAsr = false, String highLat = 'auto'}) {
     final tz = date.timeZoneOffset.inMinutes / 60.0;
     final jd = _julian(date.year, date.month, date.day) - lng / (15 * 24);
 
@@ -61,6 +75,8 @@ class PrayerTimes {
       final noon = midDay(t);
       var x = (-math.sin(_rad(angle)) - math.sin(_rad(decl)) * math.sin(_rad(lat))) /
           (math.cos(_rad(decl)) * math.cos(_rad(lat)));
+      // the sun never reaches this angle tonight: the rule of the high latitudes decides below
+      if ((x > 1 || x < -1) && angle > 1) return double.nan;
       x = x.clamp(-1.0, 1.0);
       final v = _deg(math.acos(x)) / 15;
       return noon + (before ? -v : v);
@@ -78,6 +94,19 @@ class PrayerTimes {
     var asrT = asr(hanafiAsr ? 2 : 1, 13 / 24);
     var maghrib = angleTime(0.833, 18 / 24, false);
     var isha = m.ishaMinutes > 0 ? maghrib + m.ishaMinutes / 60 : angleTime(m.isha, 18 / 24, false);
+
+    // the night from sunset to sunrise, and the share of it that fajr and isha may take
+    final night = _fix(sunrise - maghrib, 24);
+    double share(double angle) => highLat == 'mid' ? 0.5 : (highLat == 'seventh' ? 1 / 7 : angle / 60);
+    final rule = highLat != 'auto' || lat.abs() >= 48;
+    if (fajr.isNaN || rule) {
+      final lim = share(m.fajr) * night;
+      if (fajr.isNaN || _fix(sunrise - fajr, 24) > lim) fajr = sunrise - lim;
+    }
+    if (m.ishaMinutes == 0 && (isha.isNaN || rule)) {
+      final lim = share(m.isha) * night;
+      if (isha.isNaN || _fix(isha - maghrib, 24) > lim) isha = maghrib + lim;
+    }
 
     final adj = tz - lng / 15;
     DateTime at(double h) {

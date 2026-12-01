@@ -4,6 +4,7 @@ import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
+import '../services/settings.dart';
 import 'common.dart';
 
 class RecitersScreen extends StatefulWidget {
@@ -203,6 +204,37 @@ class _AllTabState extends State<_AllTab> {
   }
 }
 
+/// The reciters the listener marked as his own.
+List<String> favReciterIds() => AppSettings.I.textOf('favRec').split('\n').where((e) => e.isNotEmpty).toList();
+
+void toggleFavReciter(String id) {
+  final l = favReciterIds();
+  if (!l.remove(id)) l.insert(0, id);
+  AppSettings.I.setText('favRec', l.join('\n'));
+}
+
+class FavReciterButton extends StatelessWidget {
+  final String id;
+  const FavReciterButton(this.id, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.I,
+      builder: (context, _) {
+        final on = favReciterIds().contains(id);
+        return IconButton(
+          tooltip: on ? 'إزالة من المفضّلين' : 'إضافة إلى المفضّلين',
+          icon: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: on ? const Color(0xFFB3463F) : null),
+          onPressed: () {
+            toggleFavReciter(id);
+            toast(context, on ? 'أُزيل من المفضّلين' : 'أُضيف إلى المفضّلين');
+          },
+        );
+      },
+    );
+  }
+}
+
 /// Surahs of one reciter: play or download for offline listening.
 class ReciterSurahsScreen extends StatelessWidget {
   final Reciter r;
@@ -210,7 +242,7 @@ class ReciterSurahsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(r.name)),
+      appBar: AppBar(title: Text(r.name), actions: [FavReciterButton(r.id)]),
       body: ListenableBuilder(
         listenable: AudioCtl.I,
         builder: (context, _) {

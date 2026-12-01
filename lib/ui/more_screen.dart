@@ -13,6 +13,7 @@ import 'hajuri.dart';
 import 'hifz_extras.dart';
 import 'hifz_plan.dart';
 import 'khatma.dart';
+import 'memorize.dart';
 import 'quiz.dart';
 import 'report.dart';
 import 'prayer_screen.dart';
@@ -69,7 +70,7 @@ class MoreScreen extends StatelessWidget {
                 title: 'القراءة بالمتابعة',
                 subtitle: 'اقرأ بصوتك والتظليل يتبعك ويقلّب الصفحة',
                 onTap: () => go(TasmeeScreen(page: UserStore.I.lastPage, follow: true))),
-            GroupTile(icon: Icons.record_voice_over_rounded, color: kEmerald, title: 'الحفظ والتسميع والمراجعة', onTap: () => tab(3)),
+            GroupTile(icon: Icons.record_voice_over_rounded, color: kEmerald, title: 'الحفظ والتسميع والمراجعة', onTap: () => go(const MemorizeScreen())),
             GroupTile(icon: Icons.groups_rounded, color: kEmeraldDark, title: 'مجلس الحفاظ', onTap: () => tab(2)),
           ]),
           GroupCard(title: 'الاختبارات والمتابعة', children: [

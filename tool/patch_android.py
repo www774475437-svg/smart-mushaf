@@ -67,6 +67,7 @@ perms = (
     '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>\n'
     '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
     '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
+    '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n'
 )
 if 'android.permission.INTERNET' not in m:
     m = re.sub(r'(<manifest[^>]*>)', r'\1\n' + perms, m, count=1)
@@ -115,6 +116,13 @@ for d in pathlib.Path('tool/res').iterdir():
     tgt.mkdir(parents=True, exist_ok=True)
     for f in d.iterdir():
         shutil.copy(f, tgt / f.name)
+
+# the sounds of the prayer alert: a notification can only sound a file kept among the app's raw resources
+(res / 'raw').mkdir(parents=True, exist_ok=True)
+for f in pathlib.Path('assets/sounds').glob('alert*.*'):
+    shutil.copy(f, res / 'raw' / f.name)
+# the build must not strip them as unused: they are named only at run time
+(res / 'raw/keep.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/alert*"/>\n')
 
 # ---------------- home-screen widgets ----------------
 WIDGETS = [

@@ -1,13 +1,181 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/prayer.dart';
-import '../services/widget_bridge.dart';
+import '../services/audio.dart';
+import '../services/prayer_ctl.dart';
+import '../services/settings.dart';
+import 'browse_kit.dart';
 import 'common.dart';
+import 'tools.dart';
 
+const List<IconData> kPrayerIcons = [
+  Icons.wb_twilight_rounded,
+  Icons.wb_sunny_outlined,
+  Icons.wb_sunny_rounded,
+  Icons.light_mode_outlined,
+  Icons.nights_stay_rounded,
+  Icons.nightlight_round,
+];
+
+const List<String> _gMonths = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+];
+
+String _hm(DateTime t) => arText(prayerHm(t));
+
+String _left(Duration d) {
+  if (d.isNegative) d = Duration.zero;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return arText('${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}');
+}
+
+/// Rebuilds its child every second (the countdown to the coming prayer).
+class _EverySecond extends StatefulWidget {
+  final Widget Function(BuildContext, DateTime) builder;
+  const _EverySecond({required this.builder});
+  @override
+  State<_EverySecond> createState() => _EverySecondState();
+}
+
+class _EverySecondState extends State<_EverySecond> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, DateTime.now());
+}
+
+/// The prayer times on the browse page: the coming prayer with its countdown, and the five times in a row.
+class PrayerCard extends StatelessWidget {
+  const PrayerCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerScreen()));
+    final brown = brownOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+      child: ListenableBuilder(
+        listenable: PrayerCtl.I,
+        builder: (context, _) {
+          final c = PrayerCtl.I;
+          if (!c.ready) {
+            return SoftCard(
+              onTap: open,
+              padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+              child: Row(children: [
+                TintSquare(Icons.access_time_filled_rounded, brown, size: 46),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('أوقات الصلاة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text('حدّد موقعك لتظهر الأوقات والصلاة القادمة هنا',
+                        style: TextStyle(fontSize: 13, color: softInk(context), height: 1.6)),
+                  ]),
+                ),
+                Icon(Icons.chevron_left_rounded, color: softInk(context)),
+              ]),
+            );
+          }
+          return SoftCard(
+            onTap: open,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: _EverySecond(builder: (context, now) {
+              final t = c.timesFor(now)!;
+              final nx = c.next(now);
+              final ni = nx?.$1 ?? -1;
+              final today = t.nextIndex(now) >= 0;
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  TintSquare(ni >= 0 ? kPrayerIcons[ni] : Icons.access_time_filled_rounded, brown, size: 46),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('الصلاة القادمة', style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
+                      Text(nx == null ? '' : '${PrayerTimes.names[ni]}  ${_hm(nx.$2)}',
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.5)),
+                    ]),
+                  ),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text('بعد', style: TextStyle(fontSize: 12, color: softInk(context), fontWeight: FontWeight.w600)),
+                    Text(nx == null ? '' : _left(nx.$2.difference(now)),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: brown,
+                            height: 1.5,
+                            fontFeatures: const [FontFeature.tabularFigures()])),
+                  ]),
+                ]),
+                const SizedBox(height: 12),
+                Row(children: [
+                  for (final i in const [0, 2, 3, 4, 5])
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        decoration: BoxDecoration(
+                          color: today && i == ni ? brown.withValues(alpha: 0.14) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(children: [
+                          Text(PrayerTimes.names[i],
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: today && i == ni ? brown : softInk(context))),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(_hm(t.times[i]).split(' ').first,
+                                style: TextStyle(
+                                    fontSize: 14.5, fontWeight: FontWeight.w800, color: today && i == ni ? brown : null)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+                if (c.city.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Icon(Icons.near_me_rounded, size: 13, color: softInk(context)),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(c.city.split('،').take(2).join('،'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: softInk(context))),
+                    ),
+                    Text(hijriText(now, AppSettings.I.numOf('hijriShift', 0)), style: TextStyle(fontSize: 12, color: softInk(context))),
+                  ]),
+                ],
+              ]);
+            }),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// «أوقات الصلاة»: the day, the coming prayer and its countdown, the times with their alerts, and the qibla.
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
   @override
@@ -15,78 +183,395 @@ class PrayerScreen extends StatefulWidget {
 }
 
 class _PrayerScreenState extends State<PrayerScreen> {
-  SharedPreferences? p;
-  double? lat, lng;
-  String method = 'mwl';
-  bool hanafi = false;
-  bool busy = false;
-  String? err;
-  Timer? tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    tick?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    p = await SharedPreferences.getInstance();
-    setState(() {
-      lat = p!.getDouble('prLat');
-      lng = p!.getDouble('prLng');
-      method = p!.getString('prMethod') ?? '';
-      hanafi = p!.getBool('prHanafi') ?? false;
-      if (method.isEmpty) method = (lng != null && lng! < -30) ? 'isna' : 'mwl';
-    });
-  }
+  bool _busy = false;
+  String? _err;
 
   Future<void> _locate() async {
     setState(() {
-      busy = true;
-      err = null;
+      _busy = true;
+      _err = null;
     });
-    try {
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        throw Exception('denied');
-      }
-      final pos = await Geolocator.getCurrentPosition().timeout(const Duration(seconds: 25));
-      lat = pos.latitude;
-      lng = pos.longitude;
-      await p?.setDouble('prLat', lat!);
-      await p?.setDouble('prLng', lng!);
-      if ((p?.getString('prMethod') ?? '').isEmpty) method = lng! < -30 ? 'isna' : 'mwl';
-    } catch (_) {
-      err = 'تعذّر تحديد الموقع. اسمح للتطبيق بمعرفة موقعك، أو أدخله يدويًّا.';
+    final e = await PrayerCtl.I.locate();
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _err = e;
+      });
     }
-    WidgetBridge.schedule();
-    if (mounted) setState(() => busy = false);
   }
 
-  Future<void> _manual() async {
-    final a = TextEditingController(text: lat?.toStringAsFixed(4) ?? '');
-    final b = TextEditingController(text: lng?.toStringAsFixed(4) ?? '');
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('أوقات الصلاة'),
+        actions: [
+          IconButton(
+            tooltip: 'التقويم الهجري',
+            icon: const Icon(Icons.calendar_month_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
+          ),
+          IconButton(
+            tooltip: 'إعدادات أوقات الصلاة',
+            icon: const Icon(Icons.settings_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerSettingsScreen())),
+          ),
+        ],
+      ),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([PrayerCtl.I, AppSettings.I]),
+        builder: (context, _) {
+          final c = PrayerCtl.I;
+          if (!c.ready) {
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [Color(0xFF9A6A2C), Color(0xFF6E4A1E), Color(0xFF3F3220)],
+                  ),
+                ),
+                child: Column(children: [
+                  const Icon(Icons.location_on_rounded, color: Color(0xFFF6E3B8), size: 46),
+                  const SizedBox(height: 10),
+                  const Text('حدّد موقعك لحساب أوقات الصلاة',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.6)),
+                  const SizedBox(height: 6),
+                  const Text('الأوقات تُحسب على جوالك بلا إنترنت، وموقعك يبقى عندك.',
+                      textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.7)),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFF6E3B8),
+                      foregroundColor: const Color(0xFF3F3220),
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: _busy ? null : _locate,
+                    icon: const Icon(Icons.my_location_rounded),
+                    label: Text(_busy ? 'جارٍ تحديد الموقع…' : 'حدّد موقعي تلقائيًّا', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFF1D9A6)),
+                    onPressed: () => showCitySearch(context),
+                    child: const Text('أو اكتب اسم مدينتك', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+              ),
+              if (_err != null)
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(_err!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFC62828), height: 1.7)),
+                ),
+            ]);
+          }
+          return _EverySecond(builder: (context, now) {
+            final t = c.timesFor(now)!;
+            final nx = c.next(now)!;
+            final ni = nx.$1;
+            final today = t.nextIndex(now) >= 0;
+            // how far the time has gone between the last prayer and the coming one
+            DateTime prev;
+            if (!today) {
+              prev = t.times[5];
+            } else if (ni == 0) {
+              prev = c.timesFor(now.subtract(const Duration(days: 1)))!.times[5];
+            } else {
+              prev = t.times[ni == 2 ? 0 : ni - 1];
+            }
+            final span = nx.$2.difference(prev).inSeconds;
+            final gone = span <= 0 ? 0.0 : (now.difference(prev).inSeconds / span).clamp(0.0, 1.0).toDouble();
+            final q = PrayerTimes.qibla(c.lat!, c.lng!);
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(26),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [Color(0xFF9A6A2C), Color(0xFF6E4A1E), Color(0xFF3F3220)],
+                    ),
+                  ),
+                  child: Column(children: [
+                    Text(hijriText(now, AppSettings.I.numOf('hijriShift', 0)),
+                        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text('${ar(now.day)} ${_gMonths[now.month - 1]} ${ar(now.year)}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.6)),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerSettingsScreen())),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.near_me_rounded, size: 14, color: Color(0xFFF1D9A6)),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(c.city.isEmpty ? 'موقعك المحفوظ' : c.city,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 13.5, fontWeight: FontWeight.w600)),
+                          ),
+                          const Icon(Icons.chevron_left_rounded, size: 18, color: Color(0xFFF1D9A6)),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text('الصلاة القادمة: ${PrayerTimes.names[ni]}',
+                        style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                    Text(_left(nx.$2.difference(now)),
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                            color: Color(0xFFF6E3B8),
+                            fontSize: 44,
+                            fontWeight: FontWeight.w800,
+                            height: 1.35,
+                            fontFeatures: [FontFeature.tabularFigures()])),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: gone,
+                        minHeight: 6,
+                        backgroundColor: Colors.white.withValues(alpha: 0.18),
+                        color: const Color(0xFFF6E3B8),
+                      ),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 14),
+                SoftCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(children: [
+                    for (var i = 0; i < 6; i++) ...[
+                      Container(
+                        color: today && i == ni ? brown.withValues(alpha: 0.10) : null,
+                        padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6),
+                        child: Row(children: [
+                          Icon(kPrayerIcons[i], color: today && i == ni ? brown : softInk(context), size: 24),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(PrayerTimes.names[i],
+                                style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: today && i == ni ? FontWeight.w800 : FontWeight.w600,
+                                    color: today && i == ni ? brown : null)),
+                          ),
+                          Text(_hm(t.times[i]),
+                              style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: today && i == ni ? FontWeight.w800 : FontWeight.w600,
+                                  color: today && i == ni ? brown : null)),
+                          if (i == 1)
+                            const SizedBox(width: 48, height: 48)
+                          else
+                            IconButton(
+                              tooltip: c.alert[i] ? 'التنبيه مفعّل' : 'التنبيه متوقف',
+                              onPressed: () => c.setAlert(i, !c.alert[i]),
+                              icon: Icon(c.alert[i] ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+                                  color: c.alert[i] ? brown : softInk(context).withValues(alpha: 0.7), size: 22),
+                            ),
+                        ]),
+                      ),
+                      if (i < 5) Divider(height: 1, indent: 16, endIndent: 16, color: isDark(context) ? Colors.white10 : Colors.black12),
+                    ],
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                  child: Text('اضغط على الجرس بجانب الصلاة ليصلك تنبيه عند دخول وقتها.',
+                      style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+                ),
+                const SizedBox(height: 14),
+                SoftCard(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                  child: Row(children: [
+                    SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: CustomPaint(painter: _QiblaPainter(q, brown, softInk(context))),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('اتجاه القبلة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
+                        Text('${ar(q.round())}° من الشمال باتجاه عقارب الساعة',
+                            style: TextStyle(fontSize: 13.5, color: softInk(context), height: 1.7)),
+                        Text('الرسم يفترض أن أعلى الجوال نحو الشمال.', style: TextStyle(fontSize: 12, color: softInk(context), height: 1.6)),
+                      ]),
+                    ),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
+                  child: Text(
+                      'طريقة الحساب: ${c.method.name}. الأوقات محسوبة فلكيًّا وقد تختلف دقيقة أو دقيقتين عن تقويم مسجدك، ويمكنك تصحيحها من الإعدادات.',
+                      style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+                ),
+              ],
+            );
+          });
+        },
+      ),
+    );
+  }
+}
+
+/// A small dial: north on top, and a hand toward the qibla.
+class _QiblaPainter extends CustomPainter {
+  final double deg;
+  final Color tone, soft;
+  _QiblaPainter(this.deg, this.tone, this.soft);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 2;
+    canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = soft.withValues(alpha: 0.5));
+    // the mark of the north
+    canvas.drawLine(c + Offset(0, -r), c + Offset(0, -r + 7), Paint()..strokeWidth = 2.4..color = soft);
+    final a = (deg - 90) * math.pi / 180;
+    final tip = c + Offset(math.cos(a), math.sin(a)) * (r - 6);
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 3.4..strokeCap = StrokeCap.round..color = tone);
+    canvas.drawCircle(tip, 4.5, Paint()..color = tone);
+    canvas.drawCircle(c, 3.5, Paint()..color = tone);
+  }
+
+  @override
+  bool shouldRepaint(covariant _QiblaPainter old) => old.deg != deg || old.tone != tone;
+}
+
+/// Looks for a city by its name and keeps the chosen one as the place of the prayer times.
+Future<void> showCitySearch(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => const _CitySearch(),
+  );
+}
+
+class _CitySearch extends StatefulWidget {
+  const _CitySearch();
+  @override
+  State<_CitySearch> createState() => _CitySearchState();
+}
+
+class _CitySearchState extends State<_CitySearch> {
+  final _c = TextEditingController();
+  List<Place> _res = const [];
+  bool _busy = false;
+  String? _msg;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    final q = _c.text.trim();
+    if (q.length < 2) return;
+    setState(() {
+      _busy = true;
+      _msg = null;
+    });
+    try {
+      final l = await PrayerCtl.I.search(q);
+      if (!mounted) return;
+      setState(() {
+        _res = l;
+        _msg = l.isEmpty ? 'لم أجد مدينة بهذا الاسم. جرّب كتابته بطريقة أخرى.' : null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _msg = 'تعذّر البحث. تحقق من الإنترنت.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('اكتب اسم مدينتك', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _c,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _go(),
+          decoration: InputDecoration(
+            hintText: 'مثال: مكة المكرمة',
+            filled: true,
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            suffixIcon: IconButton(onPressed: _go, icon: const Icon(Icons.search_rounded)),
+          ),
+        ),
+        if (_busy) const Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(strokeWidth: 2.5)),
+        if (_msg != null) Padding(padding: const EdgeInsets.all(16), child: Text(_msg!, textAlign: TextAlign.center)),
+        Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final p in _res)
+                ListTile(
+                  leading: Icon(Icons.location_city_rounded, color: brownOf(context)),
+                  title: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.6)),
+                  onTap: () {
+                    PrayerCtl.I.setPlace(p.lat, p.lng, p.name.split('،').take(3).join('،'));
+                    Navigator.pop(context);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The settings of the prayer times, each matter in its own card.
+class PrayerSettingsScreen extends StatefulWidget {
+  const PrayerSettingsScreen({super.key});
+  @override
+  State<PrayerSettingsScreen> createState() => _PrayerSettingsScreenState();
+}
+
+class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
+  bool _busy = false;
+
+  Future<void> _locate() async {
+    setState(() => _busy = true);
+    final e = await PrayerCtl.I.locate();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    toast(context, e ?? 'تم تحديد موقعك');
+  }
+
+  Future<void> _coords() async {
+    final c = PrayerCtl.I;
+    final a = TextEditingController(text: c.lat?.toStringAsFixed(4) ?? '');
+    final b = TextEditingController(text: c.lng?.toStringAsFixed(4) ?? '');
+    const kb = TextInputType.numberWithOptions(decimal: true, signed: true);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إدخال الموقع يدويًّا'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: a, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'خط العرض (مثال: 42.39)')),
-            TextField(controller: b, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'خط الطول (مثال: -83.05)')),
-          ],
-        ),
+        title: const Text('إدخال الإحداثيات'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: a, keyboardType: kb, decoration: const InputDecoration(labelText: 'خط العرض (مثال: 42.39)')),
+          TextField(controller: b, keyboardType: kb, decoration: const InputDecoration(labelText: 'خط الطول (مثال: -83.05)')),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
@@ -95,145 +580,223 @@ class _PrayerScreenState extends State<PrayerScreen> {
     );
     final x = double.tryParse(a.text.trim()), y = double.tryParse(b.text.trim());
     if (ok == true && x != null && y != null && x.abs() <= 90 && y.abs() <= 180) {
-      await p?.setDouble('prLat', x);
-      await p?.setDouble('prLng', y);
-      setState(() {
-        lat = x;
-        lng = y;
-      });
+      c.setPlace(x, y, '');
     }
-  }
-
-  String _hm(DateTime t) {
-    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-    return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'ص' : 'م'}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final has = lat != null && lng != null;
-    final m = kPrayerMethods.firstWhere((e) => e.id == method, orElse: () => kPrayerMethods[1]);
-    final now = DateTime.now();
-    PrayerTimes? pt;
-    int next = -1;
-    DateTime? nextAt;
-    if (has) {
-      pt = PrayerTimes.compute(now, lat!, lng!, m, hanafiAsr: hanafi);
-      next = pt.nextIndex(now);
-      if (next >= 0) {
-        nextAt = pt.times[next];
-      } else {
-        final tm = PrayerTimes.compute(now.add(const Duration(days: 1)), lat!, lng!, m, hanafiAsr: hanafi);
-        nextAt = tm.times[0];
-      }
-    }
-    String left = '';
-    if (nextAt != null) {
-      final d = nextAt.difference(now);
-      left = '${d.inHours}:${(d.inMinutes % 60).toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-    }
-    return Scaffold(
-      appBar: AppBar(title: const Text('أوقات الصلاة')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (!has)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [kEmeraldDark, kEmerald]),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.location_on_outlined, color: kGold, size: 44),
-                  const SizedBox(height: 8),
-                  const Text('حدّد موقعك لحساب أوقات الصلاة',
-                      textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  const Text('الموقع يبقى على جوالك فقط، والأوقات تُحسب بدون إنترنت.',
-                      textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
-                ],
-              ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF0B4436), kEmerald, Color(0xFF167A61)]),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                children: [
-                  const Text('الصلاة القادمة', style: TextStyle(color: Colors.white70)),
-                  const SizedBox(height: 4),
-                  Text(next >= 0 ? PrayerTimes.names[next] : 'الفجر',
-                      style: const TextStyle(color: kGold, fontSize: 30, fontWeight: FontWeight.w700)),
-                  Text(nextAt == null ? '' : _hm(nextAt), style: const TextStyle(color: Colors.white, fontSize: 20)),
-                  const SizedBox(height: 6),
-                  Text('بعد $left', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 18)),
-                ],
-              ),
-            ),
-          const SizedBox(height: 12),
-          if (pt != null)
-            GroupCard(children: [
-              for (var i = 0; i < 6; i++)
-                ListTile(
-                  leading: Icon(
-                      const [Icons.nights_stay_outlined, Icons.wb_twilight_outlined, Icons.wb_sunny_outlined, Icons.wb_cloudy_outlined, Icons.brightness_4_outlined, Icons.dark_mode_outlined][i],
-                      color: i == next ? kGoldDeep : cs.primary),
-                  title: Text(PrayerTimes.names[i],
-                      style: TextStyle(fontWeight: i == next ? FontWeight.w700 : FontWeight.w500, color: i == next ? kGoldDeep : null)),
-                  trailing: Text(_hm(pt.times[i]),
-                      style: TextStyle(fontSize: 16, fontWeight: i == next ? FontWeight.w700 : FontWeight.w500, color: i == next ? kGoldDeep : null)),
-                ),
+    final brown = brownOf(context);
+    final line = isDark(context) ? Colors.white10 : Colors.black12;
+
+    Widget card(List<Widget> rows) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SoftCard(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                rows[i],
+                if (i < rows.length - 1) Divider(height: 1, indent: 18, endIndent: 18, color: line),
+              ],
             ]),
-          if (has)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text('اتجاه القبلة: ${PrayerTimes.qibla(lat!, lng!).round()}° من الشمال', textAlign: TextAlign.center, style: const TextStyle(color: kGoldDeep)),
-            ),
-          if (err != null) Padding(padding: const EdgeInsets.all(10), child: Text(err!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red))),
-          const SizedBox(height: 12),
-          Row(
-            children: [
+          ),
+        );
+
+    Widget mark(bool on) => Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+        color: on ? brown : softInk(context).withValues(alpha: 0.6), size: 24);
+
+    Widget choice(String title, bool on, VoidCallback f, {String? sub, Widget? before, IconData? icon}) => InkWell(
+          onTap: f,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 13, 14, 13),
+            child: Row(children: [
+              if (icon != null) ...[Icon(icon, color: softInk(context), size: 22), const SizedBox(width: 12)],
               Expanded(
-                child: FilledButton.icon(
-                  onPressed: busy ? null : _locate,
-                  icon: const Icon(Icons.my_location_rounded),
-                  label: Text(busy ? 'جارٍ التحديد…' : (has ? 'تحديث موقعي' : 'حدّد موقعي')),
-                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
+                  if (sub != null) Text(sub, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
+                ]),
               ),
-              const SizedBox(width: 10),
-              Expanded(child: OutlinedButton(onPressed: _manual, child: const Text('إدخال يدوي'))),
+              if (before != null) before,
+              mark(on),
+            ]),
+          ),
+        );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('إعدادات أوقات الصلاة')),
+      body: ListenableBuilder(
+        listenable: PrayerCtl.I,
+        builder: (context, _) {
+          final c = PrayerCtl.I;
+          final t = c.timesFor(DateTime.now());
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 40),
+            children: [
+              const SectionTitle('الموقع'),
+              card([
+                InkWell(
+                  onTap: _busy ? null : _locate,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 14, 14),
+                    child: Row(children: [
+                      Icon(Icons.near_me_rounded, color: softInk(context), size: 22),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(_busy ? 'جارٍ تحديد الموقع…' : 'تحديد تلقائي بحسب موقع الجوال',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
+                          if (c.ready)
+                            Text(c.city.isEmpty ? 'موقع محفوظ بلا اسم' : c.city,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12.5, color: brown, height: 1.5)),
+                        ]),
+                      ),
+                      Icon(Icons.my_location_rounded, color: brown, size: 22),
+                    ]),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => showCitySearch(context),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(18, 15, 12, 15),
+                    child: Row(children: [
+                      Icon(Icons.location_city_rounded, color: softInk(context), size: 22),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('إدخال اسم المدينة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                      Icon(Icons.chevron_left_rounded, color: softInk(context)),
+                    ]),
+                  ),
+                ),
+                InkWell(
+                  onTap: _coords,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(18, 15, 12, 15),
+                    child: Row(children: [
+                      Icon(Icons.pin_drop_outlined, color: softInk(context), size: 22),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('إدخال خط العرض والطول', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                      Icon(Icons.chevron_left_rounded, color: softInk(context)),
+                    ]),
+                  ),
+                ),
+              ]),
+              const SectionTitle('التنبيه عند دخول الوقت'),
+              card([
+                for (final i in const [0, 2, 3, 4, 5])
+                  SwitchListTile(
+                    contentPadding: const EdgeInsetsDirectional.fromSTEB(18, 0, 10, 0),
+                    secondary: Icon(kPrayerIcons[i], color: softInk(context)),
+                    title: Text(PrayerTimes.names[i], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    value: c.alert[i],
+                    onChanged: (v) => c.setAlert(i, v),
+                  ),
+              ]),
+              const SectionTitle('صوت التنبيه'),
+              card([
+                for (final e in kAlertSounds.entries)
+                  choice(
+                    e.value,
+                    c.sound == e.key,
+                    () => c.setSound(e.key),
+                    before: e.key == 'default'
+                        ? null
+                        : IconButton(
+                            tooltip: 'استمع',
+                            onPressed: () => AudioCtl.I.chime(e.key),
+                            icon: Icon(Icons.play_circle_fill_rounded, color: softInk(context), size: 26),
+                          ),
+                  ),
+              ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(26, 8, 26, 0),
+                child: Text('الأصوات نغمات قصيرة صُنعت للتطبيق. على الآيفون يُسمع صوت تنبيهات الجوال.',
+                    style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+              ),
+              const SectionTitle('تصحيح الأوقات بالدقائق'),
+              card([
+                for (var i = 0; i < 6; i++)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 8, 6),
+                    child: Row(children: [
+                      Icon(kPrayerIcons[i], color: softInk(context), size: 22),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(PrayerTimes.names[i], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
+                          if (t != null) Text(_hm(t.times[i]), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.4)),
+                        ]),
+                      ),
+                      IconButton(
+                          onPressed: () => c.setAdj(i, c.adj[i] - 1),
+                          icon: Icon(Icons.remove_circle_rounded, color: softInk(context), size: 28)),
+                      SizedBox(
+                        width: 34,
+                        child: Text(arText('${c.adj[i]}'),
+                            textAlign: TextAlign.center,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: c.adj[i] == 0 ? null : brown)),
+                      ),
+                      IconButton(
+                          onPressed: () => c.setAdj(i, c.adj[i] + 1),
+                          icon: Icon(Icons.add_circle_rounded, color: softInk(context), size: 28)),
+                    ]),
+                  ),
+              ]),
+              const SectionTitle('وقت العصر'),
+              card([
+                choice('الشافعي والمالكي والحنبلي', !c.hanafi, () => c.setHanafi(false), sub: 'ظلّ كل شيء مثله'),
+                choice('الحنفي', c.hanafi, () => c.setHanafi(true), sub: 'ظلّ كل شيء مثلاه'),
+              ]),
+              const SectionTitle('طريقة الحساب'),
+              card([
+                choice('تلقائي', c.methodId.isEmpty, () => c.setMethod(''),
+                    sub: kPrayerMethods.firstWhere((e) => e.id == c.autoMethodId).name),
+                for (final m in kPrayerMethods) choice(m.name, c.methodId == m.id, () => c.setMethod(m.id)),
+                choice('زوايا مخصصة', c.methodId == 'custom', () => c.setMethod('custom'),
+                    sub: 'الفجر ${arText(c.fajrAngle.toStringAsFixed(1))}° • العشاء ${arText(c.ishaAngle.toStringAsFixed(1))}°'),
+                if (c.methodId == 'custom')
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+                    child: Column(children: [
+                      Row(children: [
+                        const SizedBox(width: 60, child: Text('الفجر', style: TextStyle(fontWeight: FontWeight.w600))),
+                        Expanded(
+                          child: Slider(
+                              min: 12,
+                              max: 21,
+                              divisions: 18,
+                              value: c.fajrAngle.clamp(12, 21).toDouble(),
+                              onChanged: (v) => c.setAngles(v, c.ishaAngle)),
+                        ),
+                      ]),
+                      Row(children: [
+                        const SizedBox(width: 60, child: Text('العشاء', style: TextStyle(fontWeight: FontWeight.w600))),
+                        Expanded(
+                          child: Slider(
+                              min: 12,
+                              max: 21,
+                              divisions: 18,
+                              value: c.ishaAngle.clamp(12, 21).toDouble(),
+                              onChanged: (v) => c.setAngles(c.fajrAngle, v)),
+                        ),
+                      ]),
+                    ]),
+                  ),
+              ]),
+              const SectionTitle('خطوط العرض العليا'),
+              card([
+                for (final e in kHighLatRules.entries) choice(e.value, c.highLat == e.key, () => c.setHighLat(e.key)),
+              ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(26, 8, 26, 0),
+                child: Text('حيث لا تكاد الشمس تغيب لا يُعرف الفجر والعشاء بالزاوية وحدها، وهذه القاعدة تحدّدهما.',
+                    style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+              ),
             ],
-          ),
-          const SizedBox(height: 16),
-          const Text('طريقة الحساب', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Pills<String>(
-            values: [for (final e in kPrayerMethods) e.id],
-            selected: m.id,
-            label: (id) => kPrayerMethods.firstWhere((e) => e.id == id).name,
-            onChanged: (id) {
-              p?.setString('prMethod', id);
-              setState(() => method = id);
-            },
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('العصر على المذهب الحنفي'),
-            value: hanafi,
-            onChanged: (v) {
-              p?.setBool('prHanafi', v);
-              setState(() => hanafi = v);
-            },
-          ),
-          const Text('الأوقات محسوبة فلكيًّا وقد تختلف دقيقة أو دقيقتين عن تقويم مسجدك.', style: TextStyle(fontSize: 12, color: Colors.grey)),
-        ],
+          );
+        },
       ),
     );
   }

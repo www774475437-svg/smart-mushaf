@@ -71,6 +71,10 @@ class AppSettings extends ChangeNotifier {
   set tasAutoNext(bool v) => _set('tasAutoNext', v);
 
   /// Open the mushaf at the last page as soon as the app starts.
+  /// The bar folds into one circle while the page is scrolled down.
+  bool get navShrink => _p.getBool('navShrink') ?? true;
+  set navShrink(bool v) => _set('navShrink', v);
+
   bool get openMushaf => _p.getBool('openMushaf') ?? true;
   set openMushaf(bool v) => _set('openMushaf', v);
 

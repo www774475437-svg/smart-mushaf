@@ -31,10 +31,26 @@ const _basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَ�
 class MushafScreen extends StatefulWidget {
   final int page;
   final int? flashG;
-  const MushafScreen({super.key, required this.page, this.flashG});
 
+  /// True for the mushaf that lives among the main sections, under the bar's first place.
+  final bool embedded;
+  const MushafScreen({super.key, required this.page, this.flashG, this.embedded = false});
+
+  /// From a main section the mushaf's own place is shown at [page], with nothing sliding over the bar.
+  /// From a page above the sections the mushaf fades in over it, and going back returns there.
   static Future<void> open(BuildContext c, int page, {int? flashG}) {
-    return Navigator.of(c).push(MaterialPageRoute(builder: (_) => MushafScreen(page: page, flashG: flashG)));
+    final nav = Navigator.of(c);
+    if (!nav.canPop()) {
+      mushafRequest.value = (page.clamp(1, 604), flashG);
+      navRequest.value = kTabMushaf;
+      return Future<void>.value();
+    }
+    return nav.push(PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 220),
+      reverseTransitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (_, __, ___) => MushafScreen(page: page, flashG: flashG),
+      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Curves.easeOut), child: child),
+    ));
   }
 
   @override
@@ -74,7 +90,7 @@ class _MushafScreenState extends State<MushafScreen> {
     'reader_long': 'اضغط مطوّلًا على أي آية لترى خياراتها: التفسير، والاستماع، والنسخ، والمشاركة.',
     'reader_double': 'اضغط مرتين على كلمة لترى معناها من كتب الغريب.',
     'reader_books': 'اضغط على الاسم في أعلى الصفحة لتقرأ كل آية وتحتها تفسيرها أو ترجمتها.',
-    'reader_mic': 'الزر الأخضر المستدير في الأسفل يبدأ تسميع هذه الصفحة من حفظك.',
+    'reader_mic': 'زر «تسميع» في وسط الشريط السفلي يبدأ تسميع هذه الصفحة من حفظك.',
     'book_pinch': 'باعد أو قارب بين إصبعين لتكبير أو تصغير حجم النص.',
   };
 
@@ -100,7 +116,12 @@ class _MushafScreenState extends State<MushafScreen> {
     _ipl.itemPositions.addListener(_onPos);
     AudioCtl.I.addListener(_onAudio);
     WidgetsBinding.instance.addPostFrameCallback((_) => UserStore.I.setLastPage(page));
-    if (AppSettings.I.keepAwake) WakelockPlus.enable();
+    if (widget.embedded) {
+      mushafRequest.addListener(_onRequest);
+      rootTab.addListener(_onTab);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onRequest());
+    }
+    if (AppSettings.I.keepAwake && _onScreen) WakelockPlus.enable();
     _armHide();
     _pickHint();
     if (widget.flashG != null) {
@@ -110,8 +131,39 @@ class _MushafScreenState extends State<MushafScreen> {
     }
   }
 
+  bool get _onScreen => !widget.embedded || rootTab.value == kTabMushaf;
+
+  /// Another page asked for a page of the mushaf: go there and light the ayah.
+  void _onRequest() {
+    final r = mushafRequest.value;
+    if (r == null || !mounted) return;
+    mushafRequest.value = null;
+    _fromIndex(r.$1, r.$2);
+    if (!bars) setState(() => bars = true);
+    _armHide();
+  }
+
+  /// The mushaf's place was opened or left.
+  void _onTab() {
+    if (!mounted) return;
+    if (rootTab.value == kTabMushaf) {
+      final lp = UserStore.I.lastPage.clamp(1, 604);
+      if (lp != page) _goTo(lp, animate: false);
+      if (AppSettings.I.keepAwake) WakelockPlus.enable();
+      if (!bars) setState(() => bars = true);
+      _armHide();
+    } else {
+      if (autoOn) _stopAuto();
+      WakelockPlus.disable();
+    }
+  }
+
   @override
   void dispose() {
+    if (widget.embedded) {
+      mushafRequest.removeListener(_onRequest);
+      rootTab.removeListener(_onTab);
+    }
     _autoTimer?.cancel();
     _autoFold?.cancel();
     _autoFade?.cancel();
@@ -665,10 +717,9 @@ class _MushafScreenState extends State<MushafScreen> {
               child: SafeArea(
                 top: false,
                 child: NavPill(
-                  selected: -1,
+                  selected: kTabMushaf,
                   onTap: _toSection,
-                  mushafOn: true,
-                  onMushaf: () {},
+                  showSearch: true,
                   onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
                   onMic: () {
                     AudioCtl.I.stop();
@@ -685,8 +736,10 @@ class _MushafScreenState extends State<MushafScreen> {
 
   /// Leaves the mushaf for one of the main sections of the app.
   void _toSection(int i) {
+    if (i == kTabMushaf) return;
     navRequest.value = i;
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    final nav = Navigator.of(context);
+    if (nav.canPop()) nav.popUntil((r) => r.isFirst);
   }
 
   Color get _autoTone => st_night ? const Color(0xFFBFA878) : const Color(0xFF9A7B45);

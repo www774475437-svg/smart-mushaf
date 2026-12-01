@@ -15,7 +15,10 @@ import 'hifz_extras.dart';
 import 'hifz_plan.dart';
 import 'khatma.dart';
 import 'more_screen.dart';
+import 'fihris.dart';
+import 'memorize.dart';
 import 'prayer_screen.dart';
+import 'tasmee.dart';
 import 'reader.dart';
 import 'search.dart';
 import 'share_image.dart';
@@ -32,6 +35,7 @@ class HomeScreen extends StatelessWidget {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: ListenableBuilder(
           listenable: Listenable.merge([UserStore.I, AppSettings.I]),
           builder: (context, _) {
@@ -42,7 +46,7 @@ class HomeScreen extends StatelessWidget {
             final evening = hour >= 15 || hour < 3;
             final left = AppSettings.I.numOf('qadaOwed', 0) - AppSettings.I.numOf('qadaDone', 0);
             return ListView(
-              padding: const EdgeInsets.only(bottom: 110),
+              padding: EdgeInsets.only(bottom: barRoom(context)),
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 14, 16, 4),
@@ -68,7 +72,7 @@ class HomeScreen extends StatelessWidget {
                     ? const SizedBox.shrink()
                     : const Padding(
                         padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
-                        child: HintCard(id: 'home_mic', text: 'الزر الأخضر المستدير في الأسفل يفتح التسميع على آخر صفحة قرأتها.', icon: Icons.mic_rounded),
+                        child: HintCard(id: 'home_mic', text: 'زر «تسميع» في وسط الشريط السفلي يفتح التسميع على آخر صفحة قرأتها.', icon: Icons.mic_rounded),
                       ),
                 // the two large doors: remembrances and supplications
                 Padding(
@@ -80,7 +84,7 @@ class HomeScreen extends StatelessWidget {
                         line: evening ? 'اقرأ أذكار المساء' : 'اقرأ أذكار الصباح',
                         note: 'الصباح والمساء والنوم وسائر الأحوال',
                         icon: evening ? Icons.nightlight_round : Icons.wb_sunny_rounded,
-                        tone: evening ? const Color(0xFF4A5A94) : const Color(0xFFB07A2A),
+                        tone: adhkarTone,
                         onTap: () => go(const AdhkarScreen()),
                       ),
                     ),
@@ -91,50 +95,48 @@ class HomeScreen extends StatelessWidget {
                         line: 'من القرآن والسنة',
                         note: 'أدعية القرآن، والمأثور، وآداب الدعاء',
                         icon: Icons.volunteer_activism_rounded,
-                        tone: const Color(0xFF2F6F5E),
+                        tone: duaTone,
                         onTap: () => go(const DuaScreen()),
                       ),
                     ),
                   ]),
                 ),
                 const FiqhBookCard(),
-                // Continue reading
+                // the prayer times, where the reading card used to be
+                const PrayerCard(),
+                _TasmeeCard(page: lp, mistakes: st.mistakes.length),
+                // continue reading
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                   child: SoftCard(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 14, 14),
                     onTap: () => MushafScreen.open(context, lp),
-                    child: Row(
-                      children: [
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        TintSquare(Icons.menu_book_rounded, brownOf(context), size: 46),
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('متابعة القراءة', style: TextStyle(color: softInk(context), fontSize: 13, fontWeight: FontWeight.w600)),
-                              Text('سورة ${surahName(q.surahOfPage(lp))}',
-                                  style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, fontFamily: 'AmiriQuran', height: 1.7)),
-                              Text('صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
-                                  style: TextStyle(color: brownOf(context), fontWeight: FontWeight.w700, fontSize: 13.5)),
-                              const SizedBox(height: 10),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  value: lp / 604,
-                                  minHeight: 6,
-                                  backgroundColor: brownOf(context).withValues(alpha: 0.15),
-                                  color: brownOf(context),
-                                ),
-                              ),
-                            ],
-                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('متابعة القراءة', style: TextStyle(color: softInk(context), fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            Text('سورة ${surahName(q.surahOfPage(lp))}',
+                                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                          ]),
                         ),
-                        const SizedBox(width: 14),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.asset('assets/images/logo.png', width: 62, height: 62),
+                        Text('صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
+                            style: TextStyle(color: brownOf(context), fontWeight: FontWeight.w700, fontSize: 13)),
+                        Icon(Icons.chevron_left_rounded, color: softInk(context)),
+                      ]),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: lp / 604,
+                          minHeight: 5,
+                          backgroundColor: brownOf(context).withValues(alpha: 0.15),
+                          color: brownOf(context),
                         ),
-                      ],
-                    ),
+                      ),
+                    ]),
                   ),
                 ),
                 if (DateTime.now().weekday == DateTime.friday)
@@ -174,8 +176,7 @@ class HomeScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(18),
                       child: ListTile(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        leading: IconSquare(st.planDoneToday ? Icons.check_rounded : Icons.flag_rounded,
-                            st.planDoneToday ? const Color(0xFF2E7D32) : const Color(0xFF1565C0)),
+                        leading: IconSquare(st.planDoneToday ? Icons.check_rounded : Icons.flag_rounded, brownOf(context)),
                         title: Text(st.planDoneToday ? 'أتممت ورد الحفظ اليوم' : 'ورد الحفظ اليوم',
                             style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(st.planDoneToday ? 'ورد الغد: ${planText()}' : planText()),
@@ -201,8 +202,11 @@ class HomeScreen extends StatelessWidget {
                     ),
                     _pair(
                       _Tool('أسماء الله الحسنى', Icons.menu_book_rounded, const Color(0xFF66508C), 'الأسماء وشرحها', () => go(const AsmaScreen())),
-                      _Tool('أوقات الصلاة', Icons.access_time_filled_rounded, const Color(0xFF8A5E24), 'المواقيت والقبلة',
-                          () => go(const PrayerScreen())),
+                      _Tool('الفهرس والعلامات', Icons.bookmarks_rounded, const Color(0xFF8A5E24), 'السور والأجزاء وعلاماتك',
+                          () => showFihris(context, page: lp, onGo: (p, g) {
+                                mushafRequest.value = (p, g);
+                                navRequest.value = kTabMushaf;
+                              })),
                     ),
                     _pair(
                       _Tool('الإنجازات', Icons.emoji_events_rounded, const Color(0xFF7A2F3E), 'الأهداف والأوسمة',
@@ -285,6 +289,67 @@ class HomeScreen extends StatelessWidget {
       );
 }
 
+/// «التسميع» on the browse page: reciting the last page at once, a whole surah or juz, or the kept mistakes.
+class _TasmeeCard extends StatelessWidget {
+  final int page, mistakes;
+  const _TasmeeCard({required this.page, required this.mistakes});
+
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    Widget act(IconData icon, String text, VoidCallback f) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: f,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+              decoration: BoxDecoration(color: brown.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(14)),
+              child: Column(children: [
+                Icon(icon, color: brown, size: 22),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(text, maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brown)),
+                ),
+              ]),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: SoftCard(
+        padding: const EdgeInsets.fromLTRB(13, 14, 13, 13),
+        onTap: () => go(const MemorizeScreen()),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Row(children: [
+              TintSquare(Icons.mic_rounded, brown, size: 46),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('التسميع', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                  Text('اقرأ من حفظك، والتطبيق يتابعك وينبّهك على الخطأ',
+                      maxLines: 2, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+                ]),
+              ),
+              Icon(Icons.chevron_left_rounded, color: softInk(context)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            act(Icons.play_arrow_rounded, 'صفحة ${ar(page)}', () => go(TasmeeScreen(page: page, autoStart: true))),
+            act(Icons.spatial_audio_off_rounded, 'سورة أو جزء', () => showTasmeeRangeSheet(context)),
+            act(Icons.rule_rounded, mistakes > 0 ? 'أخطائي ${ar(mistakes)}' : 'أخطائي', () => go(const MemorizeScreen(tab: 2))),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
 /// One of the two large cards on top.
 class _Door extends StatelessWidget {
   final String title, line, note;
@@ -355,7 +420,7 @@ class _Tool extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        TintSquare(icon, color),
+        TintSquare(icon, brownOf(context)),
         const SizedBox(height: 10),
         Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
         const SizedBox(height: 6),
@@ -434,7 +499,7 @@ class _KhatmaMini extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        leading: IconSquare(done ? Icons.check_rounded : Icons.event_note_rounded, done ? const Color(0xFF2E7D32) : const Color(0xFF1565C0)),
+        leading: IconSquare(done ? Icons.check_rounded : Icons.event_note_rounded, brownOf(context)),
         title: Text('ورد اليوم ${ar(day)} من ${ar(st.khatmaDays)}', style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text('من صفحة ${ar(st.khatmaFrom(day))} إلى ${ar(st.khatmaTo(day))}${done ? ' • تمّ' : ''}'),
         trailing: const Icon(Icons.chevron_left_rounded),

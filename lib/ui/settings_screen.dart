@@ -120,6 +120,12 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => AppSettings.I.openMushaf = v,
                 ),
                 SwitchListTile(
+                  title: const Text('الشريط السفلي المتحرك'),
+                  subtitle: const Text('ينكمش إلى دائرة واحدة عند النزول في الصفحة، ويعود عند الصعود'),
+                  value: AppSettings.I.navShrink,
+                  onChanged: (v) => AppSettings.I.navShrink = v,
+                ),
+                SwitchListTile(
                   secondary: const IconSquare(Icons.crop_square_rounded, kGold),
                   title: const Text('إطار الصفحة', style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.showPageFrame,
@@ -413,7 +419,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'المصحف بصفحاته يعمل برواية حفص. عند اختيار رواية أخرى تُعرض السور بنص تلك الرواية من الفهرس.',
+              'المصحف بصفحاته يعمل برواية حفص. عند اختيار رواية أخرى تُعرض السور بنص تلك الرواية من «فهرس السور» في المكتبة.',
               style: TextStyle(height: 1.7),
             ),
           ),

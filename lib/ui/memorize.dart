@@ -5,7 +5,9 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
 import '../services/store.dart';
+import 'browse_kit.dart';
 import 'common.dart';
+import 'quiz.dart';
 import 'reader.dart';
 import 'tasmee.dart';
 import '../services/settings.dart';
@@ -36,7 +38,9 @@ List<bool> matchWords(List<String> expected, List<String> heard) {
 }
 
 class MemorizeScreen extends StatefulWidget {
-  const MemorizeScreen({super.key});
+  /// The tab shown first: 0 reciting by voice, 1 the hiding test, 2 the mistakes.
+  final int tab;
+  const MemorizeScreen({super.key, this.tab = 0});
   @override
   State<MemorizeScreen> createState() => _MemorizeScreenState();
 }
@@ -58,6 +62,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
     final n = q.surahCount[s];
     return DefaultTabController(
       length: 3,
+      initialIndex: widget.tab.clamp(0, 2),
       child: Scaffold(
         appBar: AppBar(
           title: const Text('الحفظ والتسميع'),
@@ -234,103 +239,255 @@ class _StartCard extends StatelessWidget {
   }
 }
 
-class _MistakesTab extends StatelessWidget {
+const List<(int, String, int)> _kinds = [
+  (1, 'ترك أو تبديل', 0xFFC62828),
+  (8, 'تخطّي الآية', 0xFF6A4BC4),
+  (2, 'تذكير', 0xFFB07A00),
+  (4, 'تشكيل', 0xFF1565C0),
+  (16, 'متشابه', 0xFF00796B),
+];
+
+/// «أخطائي»: how many there are and the ways to go over them on top, a filter by the kind of mistake,
+/// then the ayahs under their surahs, each with its own three actions.
+class _MistakesTab extends StatefulWidget {
   const _MistakesTab();
   @override
+  State<_MistakesTab> createState() => _MistakesTabState();
+}
+
+class _MistakesTabState extends State<_MistakesTab> {
+  int _kind = 0; // 0 shows all
+
+  @override
   Widget build(BuildContext context) {
+    final brown = brownOf(context);
     return ListenableBuilder(
       listenable: UserStore.I,
       builder: (context, _) {
-        final list = UserStore.I.mistakes;
+        final all = UserStore.I.mistakes;
         final q = QuranData.I;
-        if (list.isEmpty) {
-          return const Center(
+        if (all.isEmpty) {
+          return Center(
             child: Padding(
-              padding: EdgeInsets.all(30),
-              child: Text('لا توجد أخطاء محفوظة.\nالآيات التي تخطئ فيها في التسميع أو الاختبار تظهر هنا لتراجعها.',
-                  textAlign: TextAlign.center, style: TextStyle(height: 1.8)),
+              padding: const EdgeInsets.all(30),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.verified_rounded, size: 54, color: brown.withValues(alpha: 0.7)),
+                const SizedBox(height: 12),
+                const Text('لا توجد أخطاء محفوظة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text('الآيات التي تخطئ فيها في التسميع أو الاختبار تظهر هنا لتراجعها.',
+                    textAlign: TextAlign.center, style: TextStyle(height: 1.8, color: softInk(context))),
+              ]),
             ),
           );
         }
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: list.map((m) => m.g).toList()))),
-                    icon: const Icon(Icons.mic_rounded),
-                    label: const Text('راجع أخطائي بالتسميع'),
-                  ),
+        if (_kind != 0 && !all.any((m) => m.kinds & _kind != 0)) _kind = 0;
+        final list = _kind == 0 ? all : all.where((m) => m.kinds & _kind != 0).toList();
+        // the ayahs under their surahs, in the order of the mushaf
+        final sorted = [...list]..sort((a, b) => a.g.compareTo(b.g));
+        final bySurah = <int, List<Mistake>>{};
+        for (final m in sorted) {
+          bySurah.putIfAbsent(q.ayahs[m.g].s, () => []).add(m);
+        }
+        final surahs = {for (final m in all) q.ayahs[m.g].s}.length;
+
+        Widget chip(int k, String name, int n) {
+          final on = _kind == k;
+          return Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => setState(() => _kind = k),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: on ? brown : Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: on ? brown : brown.withValues(alpha: 0.25)),
                 ),
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: () async {
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (c) => AlertDialog(
-                        content: const Text('مسح كل الأخطاء؟'),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
-                          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم')),
-                        ],
-                      ),
-                    );
-                    if (ok == true) UserStore.I.clearMistakes();
-                  },
-                  child: const Text('مسح الكل'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (final m in list)
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                child: ListTile(
-                  title: Text(q.ayahs[m.g].text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: quranFont(), fontSize: 17, height: 1.8)),
-                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                        '${q.ayahs[m.g].ref} • أخطأت ${ar(m.count)} ${m.count == 1 ? 'مرة' : 'مرات'}'
-                        '${m.missing.isEmpty ? '' : '\nكلمات: ${m.missing.take(8).join('، ')}'}',
-                        style: const TextStyle(height: 1.6)),
-                    if (m.kinds != 0)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Wrap(spacing: 6, runSpacing: 4, children: [
-                          for (final k in const [
-                            [1, 'ترك أو تبديل', 0xFFC62828],
-                            [8, 'تخطّي الآية', 0xFF6A4BC4],
-                            [2, 'تذكير', 0xFFB07A00],
-                            [4, 'تشكيل', 0xFF1565C0],
-                            [16, 'متشابه', 0xFF00796B],
-                          ])
-                            if (m.kinds & (k[0] as int) != 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: Color(k[2] as int).withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(color: Color(k[2] as int).withValues(alpha: 0.4)),
-                                ),
-                                child: Text(k[1] as String, style: TextStyle(fontSize: 11, color: Color(k[2] as int), fontWeight: FontWeight.w700)),
-                              ),
-                        ]),
-                      ),
-                  ]),
-                  onTap: () => MushafScreen.open(context, q.ayahs[m.g].page, flashG: m.g),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.check_rounded, color: Color(0xFF2E7D32)),
-                    tooltip: 'أتقنتها',
-                    onPressed: () => UserStore.I.removeMistake(m.g),
-                  ),
-                ),
+                child: Text('$name ${ar(n)}',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: on ? (isDark(context) ? const Color(0xFF1B1408) : Colors.white) : null)),
               ),
+            ),
+          );
+        }
+
+        return ListView(
+          padding: const EdgeInsets.only(bottom: 40),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [Color(0xFF9A6A2C), Color(0xFF6E4A1E), Color(0xFF3F3220)],
+                  ),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${ar(all.length)} ${all.length > 10 ? 'آية' : (all.length > 2 ? 'آيات' : 'آية')} تحتاج مراجعة',
+                            style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                        Text('في ${ar(surahs)} ${surahs > 10 ? 'سورة' : (surahs > 2 ? 'سور' : 'سورة')}',
+                            style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 13, height: 1.6)),
+                      ]),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                      onPressed: () async {
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (c) => AlertDialog(
+                            content: const Text('مسح كل الأخطاء؟'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
+                              TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم')),
+                            ],
+                          ),
+                        );
+                        if (ok == true) UserStore.I.clearMistakes();
+                      },
+                      child: const Text('مسح الكل'),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFF6E3B8),
+                          foregroundColor: const Color(0xFF3F3220),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: sorted.map((m) => m.g).toList()))),
+                        icon: const Icon(Icons.mic_rounded, size: 20),
+                        label: const FittedBox(
+                            fit: BoxFit.scaleDown, child: Text('راجعها بالتسميع', style: TextStyle(fontWeight: FontWeight.w800))),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white38),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: () =>
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuizScreen(kind: 3))),
+                        icon: const Icon(Icons.fact_check_rounded, size: 20),
+                        label: const FittedBox(
+                            fit: BoxFit.scaleDown, child: Text('أسئلة أخطائي', style: TextStyle(fontWeight: FontWeight.w800))),
+                      ),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+            SizedBox(
+              height: 60,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                children: [
+                  chip(0, 'الكل', all.length),
+                  for (final k in _kinds)
+                    if (all.any((m) => m.kinds & k.$1 != 0)) chip(k.$1, k.$2, all.where((m) => m.kinds & k.$1 != 0).length),
+                ],
+              ),
+            ),
+            for (final e in bySurah.entries) ...[
+              SectionTitle('سورة ${surahName(e.key)}',
+                  trailing: Text('${ar(e.value.length)}', style: TextStyle(color: softInk(context), fontWeight: FontWeight.w700))),
+              for (final m in e.value)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: SoftCard(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(color: brown.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(10)),
+                          child: Text('الآية ${ar(q.ayahs[m.g].a)}',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Wrap(spacing: 6, runSpacing: 4, children: [
+                            for (final k in _kinds)
+                              if (m.kinds & k.$1 != 0)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Color(k.$3).withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(k.$2, style: TextStyle(fontSize: 11.5, color: Color(k.$3), fontWeight: FontWeight.w700)),
+                                ),
+                          ]),
+                        ),
+                        Text('${ar(m.count)} ${m.count == 1 ? 'مرة' : (m.count == 2 ? 'مرتان' : (m.count <= 10 ? 'مرات' : 'مرة'))}',
+                            style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
+                      ]),
+                      const SizedBox(height: 8),
+                      Text(q.ayahs[m.g].text,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: quranFont(), fontSize: 18, height: 1.9)),
+                      if (m.missing.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                              'الكلمات: ${m.missing.take(5).join('، ')}${m.missing.length > 5 ? ' +${ar(m.missing.length - 5)}' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, color: softInk(context), height: 1.6)),
+                        ),
+                      const SizedBox(height: 2),
+                      Row(children: [
+                        Expanded(
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: brown, padding: EdgeInsets.zero),
+                            onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: [m.g]))),
+                            icon: const Icon(Icons.mic_rounded, size: 18),
+                            label: const Text('سمّعها', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                        Expanded(
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: brown, padding: EdgeInsets.zero),
+                            onPressed: () => MushafScreen.open(context, q.ayahs[m.g].page, flashG: m.g),
+                            icon: const Icon(Icons.menu_book_rounded, size: 18),
+                            label: const Text('المصحف', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                        Expanded(
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: const Color(0xFF2E7D5B), padding: EdgeInsets.zero),
+                            onPressed: () => UserStore.I.removeMistake(m.g),
+                            icon: const Icon(Icons.check_rounded, size: 18),
+                            label: const Text('أتقنتها', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ]),
+                    ]),
+                  ),
+                ),
+            ],
           ],
         );
       },
@@ -338,7 +495,6 @@ class _MistakesTab extends StatelessWidget {
   }
 }
 
-/// Recite from memory; speech recognition checks each word.
 class VoiceTestScreen extends StatefulWidget {
   final int fromG, toG;
   final List<int>? list;

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -15,10 +16,12 @@ import 'services/store.dart';
 import 'ui/common.dart';
 import 'ui/welcome.dart';
 import 'ui/home.dart';
-import 'ui/index_screen.dart';
+import 'ui/listen.dart';
+import 'ui/library.dart';
 import 'ui/hifz_plan.dart';
 import 'ui/khatma.dart';
 import 'services/notify.dart';
+import 'services/prayer_ctl.dart';
 import 'ui/majlis.dart';
 import 'ui/prayer_screen.dart';
 import 'ui/reader.dart';
@@ -43,6 +46,9 @@ Future<void> main() async {
   await AudioCtl.I.init();
   await TafsirService.I.init();
   await AppFonts.init();
+  try {
+    await PrayerCtl.I.init();
+  } catch (_) {}
   runApp(const SmartMushafApp());
 }
 
@@ -131,77 +137,69 @@ class RootNav extends StatefulWidget {
   State<RootNav> createState() => _RootNavState();
 }
 
-class _RootNavState extends State<RootNav> {
-  int _i = 0;
+class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
+  /// The section the app starts and ends on.
+  int get _home => AppSettings.I.openMushaf ? kTabMushaf : kTabBrowse;
+  late int _i = _home;
+
+  /// The bar folded into one circle while a page is scrolled down.
+  bool _small = false;
+  late final AnimationController _fade =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 190), value: 1);
   StreamSubscription<Uri?>? _sub;
 
   @override
   void initState() {
     super.initState();
+    rootTab.value = _i;
     navRequest.addListener(_onNav);
-    // never leave the plain sheet up if the start is slow for any reason
-    Timer(const Duration(milliseconds: 1500), _uncover);
+    Notify.init();
     if (WidgetBridge.supported) {
       WidgetBridge.init();
-      Notify.init();
       HomeWidget.initiallyLaunchedFromHomeWidget().then((u) {
-        if (u != null) {
-          _fromWidget(u);
-        } else {
-          _openMushaf();
-        }
-      }).catchError((_) => _openMushaf());
+        if (u != null) _fromWidget(u);
+      }).catchError((_) {});
       _sub = HomeWidget.widgetClicked.listen(_fromWidget, onError: (_) {});
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _openMushaf());
     }
   }
 
-  bool _opened = false;
-
-  /// Until the mushaf is on screen the main page stays behind a plain sheet of the page's colour,
-  /// so the app opens straight on the Quran with nothing else flashing first.
-  bool _cover = AppSettings.I.openMushaf;
-
-  void _uncover() {
-    if (_cover && mounted) setState(() => _cover = false);
-  }
-
-  /// The app starts inside the mushaf, at the page where the reader stopped.
-  void _openMushaf() {
-    if (_opened || !mounted || !AppSettings.I.openMushaf) {
-      _uncover();
+  /// Shows a section in its place: the bar stays where it is and the page fades in.
+  void _show(int i) {
+    if (!mounted) return;
+    if (i == _i) {
+      if (_small) setState(() => _small = false);
       return;
     }
-    _opened = true;
-    Navigator.of(context).push(PageRouteBuilder(
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (_, __, ___) => MushafScreen(page: UserStore.I.lastPage.clamp(1, 604)),
-    ));
-    WidgetsBinding.instance.addPostFrameCallback((_) => _uncover());
+    setState(() {
+      _i = i;
+      _small = false;
+    });
+    rootTab.value = i;
+    _fade.forward(from: 0.3);
   }
 
   void _onNav() {
     final i = navRequest.value;
     if (i == null || !mounted) return;
     navRequest.value = null;
-    setState(() => _i = i);
+    _show(i);
   }
 
   @override
   void dispose() {
     navRequest.removeListener(_onNav);
     _sub?.cancel();
+    _fade.dispose();
     super.dispose();
   }
 
+  void _go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
   /// A tap on a home-screen widget opens the matching place in the app.
   void _fromWidget(Uri? u) {
-    _uncover();
     if (u == null || !mounted) return;
-    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    final lp = UserStore.I.lastPage;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    final lp = UserStore.I.lastPage.clamp(1, 604);
     if (u.host == 'page') {
       final n = int.tryParse(u.queryParameters['n'] ?? '') ?? lp;
       final g = int.tryParse(u.queryParameters['g'] ?? '');
@@ -210,22 +208,22 @@ class _RootNavState extends State<RootNav> {
     }
     switch (u.queryParameters['to']) {
       case 'pr':
-        go(const PrayerScreen());
+        _go(const PrayerScreen());
         break;
       case 'kh':
-        go(const KhatmaScreen());
+        _go(const KhatmaScreen());
         break;
       case 'hf':
-        go(const HifzPlanScreen());
+        _go(const HifzPlanScreen());
         break;
       case 'ts':
-        go(TasmeeScreen(page: lp));
+        _go(TasmeeScreen(page: lp));
         break;
       case 'rv':
-        setState(() => _i = 3);
+        _go(const MemorizeScreen());
         break;
       case 'mj':
-        setState(() => _i = 2);
+        _show(kTabMajlis);
         break;
       case 'pl':
         final ids = QuranData.I.pageAyahs[lp];
@@ -239,26 +237,59 @@ class _RootNavState extends State<RootNav> {
     }
   }
 
+  bool _onScroll(UserScrollNotification n) {
+    if (_i == kTabMushaf || n.metrics.axis != Axis.vertical || !AppSettings.I.navShrink) return false;
+    if (n.direction == ScrollDirection.reverse && !_small && n.metrics.pixels > 30) {
+      setState(() => _small = true);
+    } else if (n.direction == ScrollDirection.forward && _small) {
+      setState(() => _small = false);
+    }
+    return false;
+  }
+
+  /// A page with lists of its own ends above the bar instead of running under it.
+  Widget _aboveBar(Widget w) => Builder(builder: (c) {
+        final b = MediaQuery.of(c).padding.bottom;
+        return Padding(
+          padding: EdgeInsets.only(bottom: b),
+          child: MediaQuery.removePadding(context: c, removeBottom: true, child: w),
+        );
+      });
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      HomeScreen(onTab: (i) => setState(() => _i = i)),
-      const IndexScreen(),
-      const MajlisScreen(),
-      const MemorizeScreen(),
-      const SettingsScreen(),
+      HomeScreen(onTab: _show),
+      const ListenScreen(),
+      _aboveBar(const MajlisScreen()),
+      const LibraryScreen(),
+      _aboveBar(const SettingsScreen()),
+      MushafScreen(page: UserStore.I.lastPage.clamp(1, 604), embedded: true),
     ];
-    if (_cover) return ColoredBox(color: pageColors(AppSettings.I.theme).bg);
-    return Scaffold(
-      body: IndexedStack(index: _i, children: pages),
-      bottomNavigationBar: SafeArea(
-        child: NavPill(
-          selected: _i,
-          onTap: (i) => setState(() => _i = i),
-          onMushaf: () => MushafScreen.open(context, UserStore.I.lastPage.clamp(1, 604)),
-          onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
-          onMic: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true))),
+    return PopScope(
+      canPop: _i == _home,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _show(_home);
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: NotificationListener<UserScrollNotification>(
+          onNotification: _onScroll,
+          child: FadeTransition(opacity: _fade, child: IndexedStack(index: _i, children: pages)),
         ),
+        // inside the mushaf the bar belongs to the page itself, so it can leave with the other bars
+        bottomNavigationBar: _i == kTabMushaf
+            ? null
+            : SafeArea(
+                child: NavPill(
+                  selected: _i,
+                  collapsed: _small,
+                  onExpand: () => setState(() => _small = false),
+                  onTap: _show,
+                  onSearch: () => _go(const SearchScreen()),
+                  onMic: () => _go(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true)),
+                ),
+              ),
       ),
     );
   }
