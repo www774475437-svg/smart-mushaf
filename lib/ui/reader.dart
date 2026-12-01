@@ -363,16 +363,17 @@ class _MushafScreenState extends State<MushafScreen> {
                         padding: const EdgeInsets.only(bottom: 5),
                         child: Center(
                           child: Material(
-                            color: kEmerald,
-                            shape: const CircleBorder(side: BorderSide(color: kGold, width: 2)),
-                            elevation: 4,
+                            // nearly clear over the page: only a faint tint tells it is there
+                            color: kEmerald.withValues(alpha: 0.10),
+                            shape: CircleBorder(side: BorderSide(color: kEmerald.withValues(alpha: 0.30), width: 1.2)),
+                            elevation: 0,
                             child: InkWell(
                               customBorder: const CircleBorder(),
                               onTap: () {
                                 AudioCtl.I.stop();
                                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
                               },
-                              child: const SizedBox(width: 42, height: 42, child: Icon(Icons.mic_rounded, color: Colors.white, size: 24)),
+                              child: SizedBox(width: 42, height: 42, child: Icon(Icons.mic_rounded, color: kEmerald.withValues(alpha: 0.70), size: 24)),
                             ),
                           ),
                         ),

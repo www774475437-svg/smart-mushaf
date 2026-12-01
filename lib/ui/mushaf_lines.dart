@@ -278,6 +278,12 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 height: 30,
                 child: Row(
                   children: [
+                    // a marked page carries a ribbon beside the juz
+                    if (widget.showInfo && UserStore.I.isPageBookmarked(page))
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6),
+                        child: Icon(Icons.bookmark_rounded, size: 26, color: night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14)),
+                      ),
                     Text('الجزء ${first.juz}', style: small),
                     const Spacer(),
                     Text(surahName(first.s), style: small),
