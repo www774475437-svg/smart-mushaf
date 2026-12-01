@@ -140,6 +140,10 @@ class AppSettings extends ChangeNotifier {
   bool get tasSelfFix => _p.getBool('tasSelfFix') ?? true;
   set tasSelfFix(bool v) => _set('tasSelfFix', v);
 
+  /// The language he reads the meanings in ('ar': the mushaf alone).
+  String get lang => _p.getString('lang') ?? 'ar';
+  set lang(String v) => _set('lang', v);
+
   bool get bookMulti => _p.getBool('bookMulti') ?? false;
   set bookMulti(bool v) => _set('bookMulti', v);
 

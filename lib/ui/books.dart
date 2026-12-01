@@ -692,3 +692,104 @@ class _BookPickerState extends State<_BookPicker> {
     );
   }
 }
+
+/// The languages by their own names (the rest of the library is listed by its Arabic name).
+const Map<String, String> kLangNative = {
+  'ar': 'العربية',
+  'en': 'English',
+  'id': 'Indonesia',
+  'hi': 'हिन्दी',
+  'ur': 'اردو',
+  'tr': 'Türkçe',
+  'sq': 'Shqip',
+  'fr': 'Français',
+  'az': 'Azərbaycanca',
+  'bn': 'বাংলা',
+  'ku': 'کوردی',
+  'fa': 'فارسی',
+  'ru': 'Русский',
+  'es': 'Español',
+  'bs': 'Bosanski',
+  'it': 'Italiano',
+  'zh': '中文',
+  'ja': '日本語',
+  'uz': 'Oʻzbekcha',
+  'ps': 'پښتو',
+  'ml': 'മലയാളം',
+  'ta': 'தமிழ்',
+  'th': 'ไทย',
+  'vi': 'Tiếng Việt',
+  'tl': 'Filipino',
+};
+
+/// Choosing a language: the meanings under every ayah turn to it at once, and so does the
+/// voice that reads them. Arabic brings the mushaf back alone.
+Future<void> applyLanguage(BuildContext context, String code) async {
+  final st = AppSettings.I;
+  if (code == 'ar') {
+    st.lang = 'ar';
+    // only a translation is taken away: an Arabic tafsir he chose stays
+    st.books = [for (final b in st.books) if (TafsirService.I.byId(b).lang == 'ar') b];
+    toast(context, 'العربية');
+    return;
+  }
+  final svc = TafsirService.I;
+  final mine = svc.library.where((t) => t.group == 'lang' && t.lang == code).toList();
+  if (mine.isEmpty) {
+    toast(context, 'لا ترجمة لهذه اللغة بعد');
+    return;
+  }
+  final t = mine.firstWhere((t) => svc.downloaded.contains(t.id), orElse: () => mine.first);
+  if (!svc.downloaded.contains(t.id)) {
+    toast(context, 'جارٍ تحميل ${t.name}…');
+    try {
+      await svc.download(t, (_) {});
+    } catch (_) {
+      if (context.mounted) toast(context, 'تعذّر التحميل. تحقق من الإنترنت.');
+      return;
+    }
+  }
+  st.lang = code;
+  st.books = [...[for (final b in st.books) if (svc.byId(b).lang == 'ar') b], t.id];
+  if (st.books.length > 1) st.bookMulti = true;
+  if (context.mounted) toast(context, '${kLangNative[code] ?? t.langName}: ${t.name}');
+}
+
+Future<void> showLanguagePicker(BuildContext context) {
+  final svc = TafsirService.I;
+  final codes = <String, String>{'ar': 'العربية'};
+  for (final t in svc.library.where((t) => t.group == 'lang')) {
+    codes.putIfAbsent(t.lang, () => t.langName);
+  }
+  // the languages with a native name first, in the order of the list above
+  final order = [...kLangNative.keys.where(codes.containsKey), ...codes.keys.where((k) => !kLangNative.containsKey(k))];
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (c) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      maxChildSize: 0.92,
+      builder: (c, sc) => ListView(controller: sc, children: [
+        const Center(child: Text('اللغة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+          child: Text('تظهر معاني الآيات بهذه اللغة تحت كل آية، ويقرؤها الصوت بها. واجهة التطبيق نفسها ما زالت بالعربية.',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.7, color: Colors.grey)),
+        ),
+        for (final k in order)
+          ListTile(
+            title: Text(kLangNative[k] ?? codes[k]!, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: kLangNative.containsKey(k) && k != 'ar' ? Text(codes[k]!, style: const TextStyle(fontSize: 12)) : null,
+            trailing: AppSettings.I.lang == k ? const Icon(Icons.check_rounded, color: kEmerald) : null,
+            onTap: () {
+              Navigator.pop(c);
+              applyLanguage(context, k);
+            },
+          ),
+        const SizedBox(height: 16),
+      ]),
+    ),
+  );
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/settings.dart';
+import 'books.dart';
 import 'common.dart';
 
 /// The first thing a new user sees: what the app is, how reciting to it works, then in.
@@ -25,26 +26,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  void _language() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('لغة التطبيق', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          ListTile(title: const Text('العربية'), trailing: const Icon(Icons.check_rounded, color: kEmerald), onTap: () => Navigator.pop(c)),
-          for (final l in const ['English', 'Français', 'اردو', 'Bahasa Indonesia', 'Türkçe'])
-            ListTile(
-              enabled: false,
-              title: Text(l),
-              trailing: const Text('قريبًا', style: TextStyle(fontSize: 12, color: Colors.grey)),
-            ),
-          const SizedBox(height: 8),
-        ]),
-      ),
-    );
-  }
+  void _language() => showLanguagePicker(context);
 
   Widget _word(String w, [Color? c]) => Container(
         margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),

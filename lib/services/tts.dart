@@ -37,7 +37,11 @@ class Tts extends ChangeNotifier {
         await _t.awaitSpeakCompletion(true);
         _ready = true;
       }
-      await _t.setLanguage('ar');
+      // a translation is read in its own language: the one chosen for the app
+      final letters = text.runes.where((r) => r > 0x40 && r != 0x20).length;
+      final arabic = text.runes.where((r) => r >= 0x0600 && r <= 0x06FF).length;
+      final foreign = letters > 0 && arabic < letters * 0.4;
+      await _t.setLanguage(foreign ? (AppSettings.I.lang == 'ar' ? 'en' : AppSettings.I.lang) : 'ar');
       await _t.setSpeechRate(AppSettings.I.ttsRate);
       for (final c in _chunks(text)) {
         if (!speaking) break;

@@ -5,6 +5,7 @@ import '../data/reciters.dart';
 import '../data/riwaya.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
+import 'books.dart';
 import 'common.dart';
 import 'reciters_screen.dart';
 
@@ -22,6 +23,15 @@ class SettingsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.only(bottom: 40),
             children: [
+              GroupCard(title: 'اللغة', children: [
+                ListTile(
+                  leading: const Icon(Icons.language_rounded, color: kEmerald),
+                  title: const Text('لغة المعاني والصوت', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(kLangNative[st.lang] ?? st.lang),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => showLanguagePicker(context),
+                ),
+              ]),
               GroupCard(title: 'المظهر', children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
