@@ -35,7 +35,7 @@ jobs:
             assets/data
             assets/fonts
             assets/qcf
-          key: quran-data-${{ hashFiles('tool/build_data.py') }}
+          key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
 
       - name: Download Quran data and fonts
         run: python3 tool/build_data.py
@@ -114,7 +114,7 @@ jobs:
             assets/data
             assets/fonts
             assets/qcf
-          key: quran-data-${{ hashFiles('tool/build_data.py') }}
+          key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
 
       - name: Download Quran data and fonts
         run: python3 tool/build_data.py

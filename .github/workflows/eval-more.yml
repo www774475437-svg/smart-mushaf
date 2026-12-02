@@ -24,7 +24,7 @@ jobs:
             assets/data
             assets/fonts
             assets/qcf
-          key: quran-data-${{ hashFiles('tool/build_data.py') }}
+          key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
       - run: test -f assets/data/layout2.json.gz || python3 tool/build_data.py
       - uses: actions/setup-python@v5
         with:
