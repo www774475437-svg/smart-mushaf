@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/layout.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
@@ -187,6 +188,36 @@ class _BookPageState extends State<BookPage> {
     super.dispose();
   }
 
+  /// The ayah written exactly as the printed mushaf writes it: the glyphs of the page fonts.
+  /// Null (so the plain King Fahd text is used) while those fonts are not ready or not bundled.
+  List<InlineSpan>? _mushafSpans(Ayah ay, PageColors col) {
+    final lay = MushafLayout.I;
+    if (!lay.ready || !lay.qcf) return null;
+    final out = <InlineSpan>[];
+    var found = 0;
+    for (var pg = ay.page; pg <= ay.page + 2 && pg <= 604; pg++) {
+      var any = false;
+      for (final l in lay.pages[pg - 1]) {
+        if (l.kind != 'w') continue;
+        for (final wd in l.words) {
+          if (wd.g != ay.g || wd.c.isEmpty) continue;
+          if (!lay.fontReady(pg)) {
+            lay.ensureFont(pg).then((ok) {
+              if (ok && mounted) setState(() {});
+            });
+            return null;
+          }
+          any = true;
+          found++;
+          if (out.isNotEmpty) out.add(TextSpan(text: ' ', style: TextStyle(fontFamily: quranFont(), fontSize: (AppSettings.I.fontSize + 3) * (wd.end ? 0.15 : 0.35))));
+          out.add(TextSpan(text: wd.c, style: TextStyle(fontFamily: 'QCF$pg', color: wd.end ? col.accent : null)));
+        }
+      }
+      if (!any && found > 0) break;
+    }
+    return found == 0 ? null : out;
+  }
+
   /// The page moves down with the reciter: the ayah he is reading is brought to the top.
   void _follow() {
     if (!mounted || !AudioCtl.I.active) return;
@@ -349,7 +380,7 @@ class _BookPageState extends State<BookPage> {
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: bg == null ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
                                 child: Text.rich(
-                                  TextSpan(children: [
+                                  TextSpan(children: _mushafSpans(ay, col) ?? [
                                     TextSpan(text: '${ay.text} '),
                                     if (ay.sajda) TextSpan(text: '۩ ', style: TextStyle(color: col.accent)),
                                     TextSpan(text: ayahMark(ay.a), style: TextStyle(color: col.accent)),
