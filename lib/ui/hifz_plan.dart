@@ -58,12 +58,12 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
             return ListView(
               padding: const EdgeInsets.only(bottom: 30),
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(24, 16, 24, 6),
-                  child: Text('اختر من أين تبدأ وكم تحفظ كل يوم، والتطبيق يعطيك ورد كل يوم ويذكّرك به.',
+                  child: Text(tr('اختر من أين تبدأ وكم تحفظ كل يوم، والتطبيق يعطيك ورد كل يوم ويذكّرك به.'),
                       style: TextStyle(height: 1.8)),
                 ),
-                GroupCard(title: 'بداية الحفظ', children: [
+                GroupCard(title: tr('بداية الحفظ'), children: [
                   ListTile(
                     leading: const IconSquare(Icons.menu_book_rounded, kEmerald),
                     title: Text(tr('من سورة')),
@@ -76,7 +76,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                     ),
                   ),
                 ]),
-                GroupCard(title: 'مقدار الحفظ كل يوم', children: [
+                GroupCard(title: tr('مقدار الحفظ كل يوم'), children: [
                   Padding(
                     padding: const EdgeInsets.all(14),
                     child: Align(
@@ -129,7 +129,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(done ? 'أتممت ورد اليوم • ورد الغد' : 'ورد اليوم',
+                      Text(done ? tr('أتممت ورد اليوم • ورد الغد') : 'ورد اليوم',
                           style: const TextStyle(color: Colors.white70, fontSize: 13)),
                       const SizedBox(height: 6),
                       Text(planText(), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
@@ -150,26 +150,26 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                   GroupTile(
                       icon: Icons.auto_stories_rounded,
                       color: kEmerald,
-                      title: 'افتح الورد في المصحف',
+                      title: tr('افتح الورد في المصحف'),
                       onTap: () => MushafScreen.open(context, page)),
                   GroupTile(
                       icon: Icons.mic_rounded,
                       color: const Color(0xFFC62828),
-                      title: 'سمِّع الورد',
+                      title: tr('سمِّع الورد'),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page)))),
                   if (!done)
                     GroupTile(
                         icon: Icons.check_circle_rounded,
                         color: const Color(0xFF2E7D32),
-                        title: 'أتممت ورد اليوم',
-                        subtitle: 'ينتقل الورد إلى ما بعده',
+                        title: tr('أتممت ورد اليوم'),
+                        subtitle: tr('ينتقل الورد إلى ما بعده'),
                         onTap: () async {
                           st.planDone();
                           await Notify.syncPlan();
                           if (context.mounted) toast(context, 'بارك الله فيك، سُجّل ورد اليوم');
                         }),
                 ]),
-              GroupCard(title: 'التذكير', children: [
+              GroupCard(title: tr('التذكير'), children: [
                 SwitchListTile(
                   secondary: const IconSquare(Icons.notifications_active_rounded, kGoldDeep),
                   title: Text(tr('إشعار يومي بالورد')),
@@ -184,20 +184,20 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                 GroupTile(
                     icon: Icons.schedule_rounded,
                     color: const Color(0xFF1565C0),
-                    title: 'وقت التذكير',
+                    title: tr('وقت التذكير'),
                     subtitle: _time(st.planHour, st.planMin),
                     onTap: _pickTime),
               ]),
-              GroupCard(title: 'الخطة', children: [
+              GroupCard(title: tr('الخطة'), children: [
                 GroupTile(
                     icon: Icons.speed_rounded,
                     color: const Color(0xFF6A4C93),
-                    title: 'المقدار اليومي',
+                    title: tr('المقدار اليومي'),
                     subtitle: kPlanAmounts[st.planPer] ?? ''),
                 GroupTile(
                     icon: Icons.restart_alt_rounded,
                     color: Colors.red,
-                    title: 'إلغاء الخطة وبدء خطة جديدة',
+                    title: tr('إلغاء الخطة وبدء خطة جديدة'),
                     onTap: () async {
                       st.stopPlan();
                       await Notify.syncPlan();

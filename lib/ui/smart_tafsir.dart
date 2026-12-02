@@ -68,13 +68,13 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
             ),
             child: Column(
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(Icons.lightbulb_rounded, color: Colors.white, size: 34),
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'اقرأ تفسير الصفحة كاملة من ثمانية تفاسير، واستمع إليه بصوت مقروء، وابحث عن أي معنى داخل التفاسير.',
+                        tr('اقرأ تفسير الصفحة كاملة من ثمانية تفاسير، واستمع إليه بصوت مقروء، وابحث عن أي معنى داخل التفاسير.'),
                         style: TextStyle(color: Colors.white, height: 1.7),
                       ),
                     ),
@@ -97,7 +97,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
-                        onPressed: () => showSoon(context, title: 'تفسير ابن عثيمين'),
+                        onPressed: () => showSoon(context, title: tr('تفسير ابن عثيمين')),
                         icon: const Icon(Icons.menu_book_rounded),
                         label: Text(tr('ابن عثيمين')),
                       ),
@@ -113,7 +113,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _doSearch(),
             decoration: InputDecoration(
-              hintText: 'ابحث عن معنى في التفسير… (مثال: الصبر)',
+              hintText: tr('ابحث عن معنى في التفسير… (مثال: الصبر)'),
               prefixIcon: const Icon(Icons.manage_search_rounded),
               suffixIcon: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: _doSearch),
               filled: true,
@@ -231,7 +231,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                         Tts.I.speak(parts.join('\n'), key: key);
                       },
                       icon: Icon(on ? Icons.stop_rounded : Icons.volume_up_rounded),
-                      label: Text(on ? 'إيقاف' : 'استمع لتفسير الصفحة'),
+                      label: Text(on ? tr('إيقاف') : 'استمع لتفسير الصفحة'),
                     );
                   },
                 ),
@@ -259,8 +259,8 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                 border: Border.all(color: kGold.withValues(alpha: 0.5)),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Text(
-                'تفسير ابن عثيمين رَحِمَهُ الله وصوته سيُضافان بإذن الله عند توفر نسخة موثوقة من تفسيره، بنقل كلامه بنصّه مع ذكر المصدر.',
+              child: Text(
+                tr('تفسير ابن عثيمين رَحِمَهُ الله وصوته سيُضافان بإذن الله عند توفر نسخة موثوقة من تفسيره، بنقل كلامه بنصّه مع ذكر المصدر.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(height: 1.7),
               ),
@@ -329,11 +329,11 @@ class AsbabScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('أسباب النزول'))),
       body: keys.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(28),
                 child: Text(
-                  'سيُضاف هنا كتاب «الصحيح المسند من أسباب النزول» للشيخ مقبل بن هادي الوادعي رَحِمَهُ الله بنصّه، وتظهر كل رواية تحت آيتها في المصحف.',
+                  tr('سيُضاف هنا كتاب «الصحيح المسند من أسباب النزول» للشيخ مقبل بن هادي الوادعي رَحِمَهُ الله بنصّه، وتظهر كل رواية تحت آيتها في المصحف.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(height: 1.8),
                 ),

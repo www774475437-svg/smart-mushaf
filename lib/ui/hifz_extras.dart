@@ -203,7 +203,7 @@ class _BackupScreenState extends State<BackupScreen> {
       await Share.shareXFiles([
         XFile.fromData(Uint8List.fromList(utf8.encode(text)),
             name: 'smart-mushaf-${d.year}-${d.month}-${d.day}.json', mimeType: 'application/json')
-      ], text: 'نسخة احتياطية من تبيان القرآن');
+      ], text: tr('نسخة احتياطية من تبيان القرآن'));
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: text));
       if (mounted) toast(context, 'نُسخت النسخة الاحتياطية، ألصقها في مكان تحفظه');
@@ -217,37 +217,37 @@ class _BackupScreenState extends State<BackupScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 30),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(24, 16, 24, 4),
             child: Text(
-                'تحفظ النسخة: العلامات والتمييز والملاحظات، وخريطة الحفظ والأخطاء والمراجعة، والختمة وخطة الحفظ والإحصاءات.',
+                tr('تحفظ النسخة: العلامات والتمييز والملاحظات، وخريطة الحفظ والأخطاء والمراجعة، والختمة وخطة الحفظ والإحصاءات.'),
                 style: TextStyle(height: 1.8)),
           ),
-          GroupCard(title: 'حفظ نسخة', children: [
+          GroupCard(title: tr('حفظ نسخة'), children: [
             GroupTile(
                 icon: Icons.ios_share_rounded,
                 color: kEmerald,
-                title: 'حفظ ملف النسخة أو إرساله',
-                subtitle: 'احفظه في ملفاتك أو أرسله إلى نفسك',
+                title: tr('حفظ ملف النسخة أو إرساله'),
+                subtitle: tr('احفظه في ملفاتك أو أرسله إلى نفسك'),
                 onTap: _share),
             GroupTile(
                 icon: Icons.copy_rounded,
                 color: const Color(0xFF1565C0),
-                title: 'نسخ النسخة نصًّا',
+                title: tr('نسخ النسخة نصًّا'),
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: UserStore.I.exportJson()));
                   if (context.mounted) toast(context, 'نُسخت النسخة الاحتياطية');
                 }),
           ]),
-          GroupCard(title: 'استرجاع نسخة', children: [
+          GroupCard(title: tr('استرجاع نسخة'), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
               child: TextField(
                 controller: _c,
                 maxLines: 4,
                 textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(
-                    hintText: 'افتح ملف النسخة وانسخ ما فيه ثم ألصقه هنا', border: OutlineInputBorder()),
+                decoration: InputDecoration(
+                    hintText: tr('افتح ملف النسخة وانسخ ما فيه ثم ألصقه هنا'), border: OutlineInputBorder()),
               ),
             ),
             Padding(
@@ -283,9 +283,9 @@ class _BackupScreenState extends State<BackupScreen> {
               ),
             ),
           ]),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(24, 6, 24, 0),
-            child: Text('الاسترجاع يضع بيانات النسخة مكان بياناتك الحالية في هذا الجهاز.',
+            child: Text(tr('الاسترجاع يضع بيانات النسخة مكان بياناتك الحالية في هذا الجهاز.'),
                 style: TextStyle(color: Colors.red, fontSize: 13)),
           ),
         ],

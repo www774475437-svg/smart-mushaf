@@ -107,7 +107,7 @@ class _FihrisState extends State<_Fihris> {
   Widget _head() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
         child: Stack(alignment: Alignment.center, children: [
-          Text('الفهرس', style: TextStyle(color: brown, fontSize: 19, fontWeight: FontWeight.w800)),
+          Text(tr('الفهرس'), style: TextStyle(color: brown, fontSize: 19, fontWeight: FontWeight.w800)),
           Align(
             alignment: Alignment.centerLeft,
             child: Material(
@@ -144,7 +144,7 @@ class _FihrisState extends State<_Fihris> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w700)),
                 ),
-                Text('تغيير', style: TextStyle(color: brown, fontWeight: FontWeight.w700, fontSize: 14.5)),
+                Text(tr('تغيير'), style: TextStyle(color: brown, fontWeight: FontWeight.w700, fontSize: 14.5)),
               ]),
             ),
           ),
@@ -251,7 +251,7 @@ class _FihrisState extends State<_Fihris> {
         child: TextField(
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'بحث في أسماء السور',
+            hintText: tr('بحث في أسماء السور'),
             prefixIcon: Icon(Icons.search_rounded, color: dim),
             filled: true,
             fillColor: card,
@@ -488,7 +488,7 @@ class _FihrisState extends State<_Fihris> {
           Expanded(child: _seg(byPage, 'الأحدث أولًا', 'بترتيب الصفحات', (v) => setState(() => byPage = v))),
           TextButton(
             onPressed: () => setState(() => editing = !editing),
-            child: Text(editing ? 'تم' : 'تعديل', style: TextStyle(color: brown, fontWeight: FontWeight.w800, fontSize: 15)),
+            child: Text(editing ? tr('تم') : 'تعديل', style: TextStyle(color: brown, fontWeight: FontWeight.w800, fontSize: 15)),
           ),
         ]),
       ),
@@ -526,7 +526,7 @@ class _FihrisState extends State<_Fihris> {
                   ),
                   if (editing)
                     IconButton(
-                      tooltip: 'حذف',
+                      tooltip: tr('حذف'),
                       icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFB3352E)),
                       onPressed: r.remove,
                     )

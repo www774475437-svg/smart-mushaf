@@ -47,7 +47,7 @@ class _AsmaScreenState extends State<AsmaScreen> {
                     child: TextField(
                       onChanged: (v) => setState(() => _q = v),
                       decoration: InputDecoration(
-                        hintText: 'بحث عن اسم أو معنى',
+                        hintText: tr('بحث عن اسم أو معنى'),
                         prefixIcon: const Icon(Icons.search_rounded),
                         filled: true,
                         fillColor: Theme.of(context).colorScheme.surface,
@@ -94,7 +94,7 @@ class _AsmaScreenState extends State<AsmaScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(26, 8, 26, 40),
                     child: Text(
-                        'الأسماء وشرحها من كتاب «شرح أسماء الله الحسنى في ضوء الكتاب والسنة» لسعيد بن علي بن وهف القحطاني، وترتيبها ترتيب الكتاب.',
+                        tr('الأسماء وشرحها من كتاب «شرح أسماء الله الحسنى في ضوء الكتاب والسنة» لسعيد بن علي بن وهف القحطاني، وترتيبها ترتيب الكتاب.'),
                         style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                   ),
                 ),
@@ -207,9 +207,9 @@ class _NameBody extends StatelessWidget {
                 style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600, height: 1.8)),
           ]),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(8, 18, 8, 8),
-          child: Text('الشرح', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          child: Text(tr('الشرح'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         ),
         SoftCard(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
@@ -221,7 +221,7 @@ class _NameBody extends StatelessWidget {
         evidence('من السنة', n.hadith, false),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 16, 10, 0),
-          child: Text('من كتاب «شرح أسماء الله الحسنى في ضوء الكتاب والسنة» لسعيد بن علي بن وهف القحطاني.',
+          child: Text(tr('من كتاب «شرح أسماء الله الحسنى في ضوء الكتاب والسنة» لسعيد بن علي بن وهف القحطاني.'),
               style: TextStyle(fontSize: 12.5, color: brown.withValues(alpha: 0.9), height: 1.7)),
         ),
       ],

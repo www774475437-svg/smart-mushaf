@@ -46,7 +46,7 @@ class _RiwayaReaderState extends State<RiwayaReader> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           if (snap.hasError || snap.data == null) {
-            return const Center(child: Text('لم تُحمَّل هذه الرواية بعد، حمّلها من الإعدادات.'));
+            return Center(child: Text(tr('لم تُحمَّل هذه الرواية بعد، حمّلها من الإعدادات.')));
           }
           final verses = snap.data![s] ?? const <String>[];
           final spans = <InlineSpan>[];
@@ -58,7 +58,7 @@ class _RiwayaReaderState extends State<RiwayaReader> {
             padding: const EdgeInsets.all(16),
             children: [
               if (s != 1 && s != 9)
-                Text('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                Text(tr('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontFamily: quranFont(), fontSize: AppSettings.I.fontSize, color: col.text, height: 2)),
               Text.rich(

@@ -100,18 +100,18 @@ class WeeklyReportScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              GroupCard(title: 'القراءة', children: [
+              GroupCard(title: tr('القراءة'), children: [
                 row(Icons.menu_book_rounded, kEmerald, 'صفحات الأسبوع', ar(total)),
                 row(Icons.event_available_rounded, const Color(0xFF1565C0), 'أيام قرأت فيها', '${ar(active)} من ${ar(7)}'),
                 row(Icons.local_fire_department_rounded, const Color(0xFFE65100), 'أيام متتالية', ar(st.streak)),
               ]),
-              GroupCard(title: 'الحفظ والتسميع', children: [
+              GroupCard(title: tr('الحفظ والتسميع'), children: [
                 row(Icons.mic_rounded, const Color(0xFFC62828), 'صفحات سمّعتها', ar(tp)),
                 row(Icons.error_outline_rounded, Colors.red, 'كلمات أخطأت فيها', ar(tw)),
                 row(Icons.bookmark_remove_rounded, const Color(0xFF6D4C41), 'آيات جديدة في «أخطائي»', ar(newMistakes)),
                 row(Icons.quiz_rounded, const Color(0xFF6A4C93), 'أسئلة الاختبارات', qt == 0 ? '—' : '${ar(qr)} من ${ar(qt)}'),
               ]),
-              GroupCard(title: 'المجموع', children: [
+              GroupCard(title: tr('المجموع'), children: [
                 row(Icons.verified_rounded, const Color(0xFF2E7D32), 'سور محفوظة', ar(st.memorized.length)),
                 row(Icons.grid_view_rounded, const Color(0xFF43A047), 'صفحات متقنة', ar(strong)),
                 row(Icons.refresh_rounded, kGoldDeep, 'صفحات تحتاج مراجعة', ar(weak)),

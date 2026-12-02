@@ -70,7 +70,7 @@ class KhatmaScreen extends StatelessWidget {
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
                             onPressed: () => st.toggleKhatmaDay(today),
-                            child: Text(st.khatmaDone.contains(today) ? 'تمّ ✓' : 'أتممت الورد'),
+                            child: Text(st.khatmaDone.contains(today) ? tr('تمّ ✓') : 'أتممت الورد'),
                           ),
                         ),
                       ],

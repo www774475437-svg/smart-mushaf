@@ -151,9 +151,9 @@ class _AyahSheetState extends State<AyahSheet> {
                 ],
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(6, 18, 6, 8),
-              child: Text('أو اختر الآية التي تقف عندها', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(tr('أو اختر الآية التي تقف عندها'), style: TextStyle(fontWeight: FontWeight.w700)),
             ),
             Container(
               decoration: BoxDecoration(color: _cardBg(ctx), borderRadius: BorderRadius.circular(16)),
@@ -199,7 +199,7 @@ class _AyahSheetState extends State<AyahSheet> {
           autofocus: true,
           minLines: 3,
           maxLines: 8,
-          decoration: const InputDecoration(hintText: 'اكتب فائدة أو تدبّرًا…', border: OutlineInputBorder()),
+          decoration: InputDecoration(hintText: tr('اكتب فائدة أو تدبّرًا…'), border: OutlineInputBorder()),
         ),
         actions: [
           if (UserStore.I.notes.containsKey(g))
@@ -240,7 +240,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   const Divider(height: 1, indent: 56),
                   ListTile(
                     leading: const Icon(Icons.sticky_note_2_outlined, color: kEmerald),
-                    title: Text(UserStore.I.notes.containsKey(g) ? 'تعديل الملاحظة' : 'كتابة ملاحظة'),
+                    title: Text(UserStore.I.notes.containsKey(g) ? tr('تعديل الملاحظة') : 'كتابة ملاحظة'),
                     onTap: () {
                       Navigator.pop(ctx);
                       _editNote();
@@ -298,9 +298,9 @@ class _AyahSheetState extends State<AyahSheet> {
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
-              const Center(child: Text('الفواصل', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
+              Center(child: Text(tr('الفواصل'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
               const SizedBox(height: 4),
-              const Center(child: Text('اضغط على اللون لتضع فاصله عند هذه الآية', style: TextStyle(fontSize: 12.5))),
+              Center(child: Text(tr('اضغط على اللون لتضع فاصله عند هذه الآية'), style: TextStyle(fontSize: 12.5))),
               const SizedBox(height: 12),
               Container(
                 decoration: BoxDecoration(color: _cardBg(ctx), borderRadius: BorderRadius.circular(16)),
@@ -379,7 +379,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   children: [
                     GestureDetector(
                       onTap: _more,
-                      child: Text('المزيد', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 15)),
+                      child: Text(tr('المزيد'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 15)),
                     ),
                     Expanded(
                       child: Text('${surahName(ay.s)}: ${ay.a}',
@@ -427,7 +427,7 @@ class _AyahSheetState extends State<AyahSheet> {
                                   Text(kFasilNames[firstColor ?? 0], style: const TextStyle(fontWeight: FontWeight.w600)),
                                   Text(
                                       firstColor == null
-                                          ? 'ضع فاصلًا هنا'
+                                          ? tr('ضع فاصلًا هنا')
                                           : '${surahName(q.ayahs[st.fawasil[firstColor]![0]].s)}: ${q.ayahs[st.fawasil[firstColor]![0]].a}',
                                       style: const TextStyle(color: kGoldDeep, fontSize: 13)),
                                 ],
@@ -445,7 +445,7 @@ class _AyahSheetState extends State<AyahSheet> {
                           children: [
                             Icon(Icons.format_list_bulleted_rounded, color: green),
                             const SizedBox(width: 10),
-                            Text('الكل', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                            Text(tr('الكل'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                             const Spacer(),
                             const FwdIcon(color: Colors.grey),
                           ],
@@ -463,7 +463,7 @@ class _AyahSheetState extends State<AyahSheet> {
                         child: Row(children: [
                           Icon(Icons.play_arrow_rounded, color: green, size: 28),
                           const SizedBox(width: 8),
-                          Text('تشغيل', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                          Text(tr('تشغيل'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                         ]),
                       ),
                     ),
@@ -474,7 +474,7 @@ class _AyahSheetState extends State<AyahSheet> {
                         child: Row(children: [
                           Icon(Icons.play_arrow_rounded, color: green, size: 28),
                           const SizedBox(width: 8),
-                          Text('تشغيل إلى', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                          Text(tr('تشغيل إلى'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                           const Spacer(),
                           const FwdIcon(color: Colors.grey),
                         ]),
@@ -513,7 +513,7 @@ class _AyahSheetState extends State<AyahSheet> {
                       return Text.rich(
                         TextSpan(children: [
                           TextSpan(text: short),
-                          TextSpan(text: 'متابعة القراءة', style: TextStyle(color: green, fontWeight: FontWeight.w600)),
+                          TextSpan(text: tr('متابعة القراءة'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
                         ]),
                         style: const TextStyle(fontSize: 16, height: 1.8),
                       );
@@ -526,7 +526,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   child: Row(children: [
                     Icon(Icons.local_library_rounded, color: green),
                     const SizedBox(width: 10),
-                    Text('المكتبة', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                    Text(tr('المكتبة'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                     const Spacer(),
                     const FwdIcon(color: Colors.grey),
                   ]),
@@ -558,7 +558,7 @@ class _AyahSheetState extends State<AyahSheet> {
                         child: Row(children: [
                           Icon(Icons.ios_share_rounded, color: green),
                           const SizedBox(width: 10),
-                          Text('مشاركة', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                          Text(tr('مشاركة'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                           const Spacer(),
                           const FwdIcon(color: Colors.grey),
                         ]),
@@ -566,9 +566,9 @@ class _AyahSheetState extends State<AyahSheet> {
                     ),
                   ],
                 ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(6, 6, 6, 0),
-                  child: Text('نسخ • نسخ بلا تشكيل • مشاركة (اضغط مطولًا للمشاركة كصورة)', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                  child: Text(tr('نسخ • نسخ بلا تشكيل • مشاركة (اضغط مطولًا للمشاركة كصورة)'), style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                 ),
                 const _Title('التمييز'),
                 _Tile(
@@ -664,9 +664,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 23, height: 2.1)),
           ),
           if (q.asbab[g] != null) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(6, 10, 6, 6),
-              child: Text('سبب النزول — الصحيح المسند (مقبل الوادعي)', style: TextStyle(color: kGoldDeep, fontSize: 15)),
+              child: Text(tr('سبب النزول — الصحيح المسند (مقبل الوادعي)'), style: TextStyle(color: kGoldDeep, fontSize: 15)),
             ),
             Container(
               padding: const EdgeInsets.all(16),
@@ -688,9 +688,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           ),
           if ((q.similar[g] ?? const <int>[]).isNotEmpty) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(6, 18, 6, 6),
-              child: Text('آيات متشابهة', style: TextStyle(color: kGoldDeep, fontSize: 15)),
+              child: Text(tr('آيات متشابهة'), style: TextStyle(color: kGoldDeep, fontSize: 15)),
             ),
             Container(
               decoration: BoxDecoration(color: _cardBg(context), borderRadius: BorderRadius.circular(16)),
@@ -714,7 +714,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           child: Row(
             children: [
               IconButton(
-                tooltip: 'حجم الخط',
+                tooltip: tr('حجم الخط'),
                 onPressed: () => setState(() => scale = scale >= 1.4 ? 0.9 : scale + 0.15),
                 icon: Icon(Icons.format_size_rounded, color: green),
               ),
@@ -815,7 +815,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                       decoration: BoxDecoration(color: green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                      child: Text('الأول', style: TextStyle(color: green, fontSize: 12, fontWeight: FontWeight.w700)),
+                      child: Text(tr('الأول'), style: TextStyle(color: green, fontSize: 12, fontWeight: FontWeight.w700)),
                     ),
                 ],
               ),
@@ -839,7 +839,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                                 alignment: AlignmentDirectional.centerStart,
                                 child: TextButton(
                                   onPressed: () => setState(() => open = !open),
-                                  child: Text(open ? 'إخفاء' : 'متابعة القراءة'),
+                                  child: Text(open ? tr('إخفاء') : 'متابعة القراءة'),
                                 ),
                               ),
                             const Divider(height: 18),

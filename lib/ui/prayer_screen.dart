@@ -85,7 +85,7 @@ class PrayerCard extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(tr('أوقات الصلاة'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.5)),
-                    Text('حدّد موقعك لتظهر الأوقات والصلاة القادمة هنا',
+                    Text(tr('حدّد موقعك لتظهر الأوقات والصلاة القادمة هنا'),
                         style: TextStyle(fontSize: 13, color: softInk(context), height: 1.6)),
                   ]),
                 ),
@@ -107,13 +107,13 @@ class PrayerCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('الصلاة القادمة', style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
+                      Text(tr('الصلاة القادمة'), style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
                       Text(nx == null ? '' : '${PrayerTimes.names[ni]}  ${_hm(nx.$2)}',
                           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.5)),
                     ]),
                   ),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text('بعد', style: TextStyle(fontSize: 12, color: softInk(context), fontWeight: FontWeight.w600)),
+                    Text(tr('بعد'), style: TextStyle(fontSize: 12, color: softInk(context), fontWeight: FontWeight.w600)),
                     Text(nx == null ? '' : _left(nx.$2.difference(now)),
                         textDirection: TextDirection.ltr,
                         style: TextStyle(
@@ -208,12 +208,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
         title: Text(tr('أوقات الصلاة')),
         actions: [
           IconButton(
-            tooltip: 'التقويم الهجري',
+            tooltip: tr('التقويم الهجري'),
             icon: const Icon(Icons.calendar_month_rounded),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
           ),
           IconButton(
-            tooltip: 'إعدادات أوقات الصلاة',
+            tooltip: tr('إعدادات أوقات الصلاة'),
             icon: const Icon(Icons.settings_rounded),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerSettingsScreen())),
           ),
@@ -254,7 +254,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ),
                     onPressed: _busy ? null : _locate,
                     icon: const Icon(Icons.my_location_rounded),
-                    label: Text(_busy ? 'جارٍ تحديد الموقع…' : 'حدّد موقعي تلقائيًّا', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    label: Text(_busy ? tr('جارٍ تحديد الموقع…') : 'حدّد موقعي تلقائيًّا', style: const TextStyle(fontWeight: FontWeight.w800)),
                   ),
                   const SizedBox(height: 8),
                   TextButton(
@@ -316,7 +316,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                           const Icon(Icons.near_me_rounded, size: 14, color: Color(0xFFF1D9A6)),
                           const SizedBox(width: 5),
                           Flexible(
-                            child: Text(c.city.isEmpty ? 'موقعك المحفوظ' : c.city,
+                            child: Text(c.city.isEmpty ? tr('موقعك المحفوظ') : c.city,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 13.5, fontWeight: FontWeight.w600)),
@@ -388,7 +388,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-                  child: Text('اضغط على الجرس بجانب الصلاة ليصلك تنبيه عند دخول وقتها.',
+                  child: Text(tr('اضغط على الجرس بجانب الصلاة ليصلك تنبيه عند دخول وقتها.'),
                       style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                 ),
                 const SizedBox(height: 14),
@@ -406,7 +406,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                         Text(tr('اتجاه القبلة'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
                         Text('${ar(q.round())}° من الشمال باتجاه عقارب الساعة',
                             style: TextStyle(fontSize: 13.5, color: softInk(context), height: 1.7)),
-                        Text('الرسم يفترض أن أعلى الجوال نحو الشمال.', style: TextStyle(fontSize: 12, color: softInk(context), height: 1.6)),
+                        Text(tr('الرسم يفترض أن أعلى الجوال نحو الشمال.'), style: TextStyle(fontSize: 12, color: softInk(context), height: 1.6)),
                       ]),
                     ),
                   ]),
@@ -511,7 +511,7 @@ class _CitySearchState extends State<_CitySearch> {
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => _go(),
           decoration: InputDecoration(
-            hintText: 'مثال: مكة المكرمة',
+            hintText: tr('مثال: مكة المكرمة'),
             filled: true,
             isDense: true,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
@@ -569,8 +569,8 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('إدخال الإحداثيات')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: a, keyboardType: kb, decoration: const InputDecoration(labelText: 'خط العرض (مثال: 42.39)')),
-          TextField(controller: b, keyboardType: kb, decoration: const InputDecoration(labelText: 'خط الطول (مثال: -83.05)')),
+          TextField(controller: a, keyboardType: kb, decoration: InputDecoration(labelText: tr('خط العرض (مثال: 42.39)'))),
+          TextField(controller: b, keyboardType: kb, decoration: InputDecoration(labelText: tr('خط الطول (مثال: -83.05)'))),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
@@ -644,10 +644,10 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(_busy ? 'جارٍ تحديد الموقع…' : 'تحديد تلقائي بحسب موقع الجوال',
+                          Text(_busy ? tr('جارٍ تحديد الموقع…') : 'تحديد تلقائي بحسب موقع الجوال',
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
                           if (c.ready)
-                            Text(c.city.isEmpty ? 'موقع محفوظ بلا اسم' : c.city,
+                            Text(c.city.isEmpty ? tr('موقع محفوظ بلا اسم') : c.city,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 12.5, color: brown, height: 1.5)),
@@ -664,7 +664,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     child: Row(children: [
                       Icon(Icons.location_city_rounded, color: softInk(context), size: 22),
                       const SizedBox(width: 12),
-                      const Expanded(child: Text('إدخال اسم المدينة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                      Expanded(child: Text(tr('إدخال اسم المدينة'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                       FwdIcon(color: softInk(context)),
                     ]),
                   ),
@@ -676,7 +676,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     child: Row(children: [
                       Icon(Icons.pin_drop_outlined, color: softInk(context), size: 22),
                       const SizedBox(width: 12),
-                      const Expanded(child: Text('إدخال خط العرض والطول', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                      Expanded(child: Text(tr('إدخال خط العرض والطول'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                       FwdIcon(color: softInk(context)),
                     ]),
                   ),
@@ -703,7 +703,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     before: e.key == 'default'
                         ? null
                         : IconButton(
-                            tooltip: 'استمع',
+                            tooltip: tr('استمع'),
                             onPressed: () => AudioCtl.I.chime(e.key),
                             icon: Icon(Icons.play_circle_fill_rounded, color: softInk(context), size: 26),
                           ),
@@ -711,7 +711,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
               ]),
               Padding(
                 padding: const EdgeInsets.fromLTRB(26, 8, 26, 0),
-                child: Text('الأصوات نغمات قصيرة صُنعت للتطبيق. على الآيفون يُسمع صوت تنبيهات الجوال.',
+                child: Text(tr('الأصوات نغمات قصيرة صُنعت للتطبيق. على الآيفون يُسمع صوت تنبيهات الجوال.'),
                     style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
               ),
               const SectionTitle('تصحيح الأوقات بالدقائق'),
@@ -761,7 +761,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
                     child: Column(children: [
                       Row(children: [
-                        const SizedBox(width: 60, child: Text('الفجر', style: TextStyle(fontWeight: FontWeight.w600))),
+                        SizedBox(width: 60, child: Text(tr('الفجر'), style: TextStyle(fontWeight: FontWeight.w600))),
                         Expanded(
                           child: Slider(
                               min: 12,
@@ -772,7 +772,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                         ),
                       ]),
                       Row(children: [
-                        const SizedBox(width: 60, child: Text('العشاء', style: TextStyle(fontWeight: FontWeight.w600))),
+                        SizedBox(width: 60, child: Text(tr('العشاء'), style: TextStyle(fontWeight: FontWeight.w600))),
                         Expanded(
                           child: Slider(
                               min: 12,
@@ -791,7 +791,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
               ]),
               Padding(
                 padding: const EdgeInsets.fromLTRB(26, 8, 26, 0),
-                child: Text('حيث لا تكاد الشمس تغيب لا يُعرف الفجر والعشاء بالزاوية وحدها، وهذه القاعدة تحدّدهما.',
+                child: Text(tr('حيث لا تكاد الشمس تغيب لا يُعرف الفجر والعشاء بالزاوية وحدها، وهذه القاعدة تحدّدهما.'),
                     style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
               ),
             ],

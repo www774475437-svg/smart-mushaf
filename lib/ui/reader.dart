@@ -1035,7 +1035,7 @@ class _MushafPageState extends State<MushafPage> {
       final rec = _rec(g);
       spans.add(TextSpan(text: '${ay.text} ', style: TextStyle(backgroundColor: bg), recognizer: rec));
       if (ay.sajda) {
-        spans.add(TextSpan(text: '۩ ', style: TextStyle(color: col.accent, backgroundColor: bg), recognizer: rec));
+        spans.add(TextSpan(text: tr('۩ '), style: TextStyle(color: col.accent, backgroundColor: bg), recognizer: rec));
       }
       spans.add(TextSpan(
         text: '${ayahMark(ay.a)} ',
@@ -1148,7 +1148,7 @@ class _SurahBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(q.surahMeccan[s] ? 'مكية' : 'مدنية', style: TextStyle(color: col.accent, fontSize: 12)),
+          Text(q.surahMeccan[s] ? tr('مكية') : 'مدنية', style: TextStyle(color: col.accent, fontSize: 12)),
           Expanded(
             child: Text('سورة ${surahName(s)}',
                 textAlign: TextAlign.center,
@@ -1258,7 +1258,7 @@ class AudioBar extends StatelessWidget {
               if (a.active) ...[
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'السرعة',
+                  tooltip: tr('السرعة'),
                   onPressed: () {
                     const speeds = [1.0, 1.25, 1.5];
                     final i = speeds.indexOf(AppSettings.I.speed);
@@ -1268,7 +1268,7 @@ class AudioBar extends StatelessWidget {
                 ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'إيقاف',
+                  tooltip: tr('إيقاف'),
                   icon: Icon(Icons.stop_rounded, color: green),
                   onPressed: a.stop,
                 ),
@@ -1515,12 +1515,12 @@ class _BigPlayer extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                tooltip: 'تكرار',
+                tooltip: tr('تكرار'),
                 icon: Icon(a.looping ? Icons.repeat_on_rounded : Icons.repeat_rounded, color: green),
                 onPressed: a.toggleLoop,
               ),
               IconButton(
-                tooltip: 'الآية السابقة',
+                tooltip: tr('الآية السابقة'),
                 icon: Icon(Icons.fast_forward_rounded, color: green, size: 30),
                 onPressed: a.previous,
               ),
@@ -1529,7 +1529,7 @@ class _BigPlayer extends StatelessWidget {
                 onPressed: a.toggle,
               ),
               IconButton(
-                tooltip: 'الآية التالية',
+                tooltip: tr('الآية التالية'),
                 icon: Icon(Icons.fast_rewind_rounded, color: green, size: 30),
                 onPressed: a.next,
               ),

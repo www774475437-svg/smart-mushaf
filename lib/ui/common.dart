@@ -347,7 +347,7 @@ Future<void> showSoon(BuildContext context, {String? title}) {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.lightbulb_rounded, color: kGold, size: 40),
-      title: Text(title ?? 'الذكاء الاصطناعي'),
+      title: Text(title ?? tr('الذكاء الاصطناعي')),
       content: Text(tr('هذه الميزة قريبًا بإذن الله.'), textAlign: TextAlign.center),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('حسنًا')))],
     ),

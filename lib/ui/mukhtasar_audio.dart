@@ -27,10 +27,10 @@ class MukhtasarAudioScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 30),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(24, 14, 24, 8),
             child: Text(
-              'التسجيل الصوتي للمختصر في تفسير القرآن الكريم\nإصدار مركز تفسير للدراسات القرآنية\nبصوت: عبدالله الأسمري\nوتلاوة: صابر عبدالحكم',
+              tr('التسجيل الصوتي للمختصر في تفسير القرآن الكريم\nإصدار مركز تفسير للدراسات القرآنية\nبصوت: عبدالله الأسمري\nوتلاوة: صابر عبدالحكم'),
               textAlign: TextAlign.center,
               style: TextStyle(color: kGoldDeep, height: 1.8),
             ),

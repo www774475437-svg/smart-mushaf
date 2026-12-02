@@ -36,11 +36,11 @@ class _NotesScreenState extends State<NotesScreen> {
               if (nq.isEmpty || UserStore.I.notes[g]!.contains(nq) || surahName(QuranData.I.ayahs[g].s).contains(nq)) g
           ];
           if (all.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(28),
                 child: Text(
-                  'لا ملاحظات بعد.\nاضغط مطوّلًا على أي آية في المصحف، ثم اختر «كتابة ملاحظة» لتكتب فائدة أو تأمّلًا.',
+                  tr('لا ملاحظات بعد.\nاضغط مطوّلًا على أي آية في المصحف، ثم اختر «كتابة ملاحظة» لتكتب فائدة أو تأمّلًا.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(height: 1.9, fontSize: 15),
                 ),
@@ -53,7 +53,7 @@ class _NotesScreenState extends State<NotesScreen> {
               child: TextField(
                 onChanged: (v) => setState(() => q = v),
                 decoration: InputDecoration(
-                  hintText: 'ابحث في ملاحظاتك أو باسم السورة',
+                  hintText: tr('ابحث في ملاحظاتك أو باسم السورة'),
                   prefixIcon: const Icon(Icons.search_rounded),
                   isDense: true,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -88,7 +88,7 @@ class _NotesScreenState extends State<NotesScreen> {
                           Row(children: [
                             Expanded(child: Text(ay.ref, style: const TextStyle(fontWeight: FontWeight.w800, color: kEmerald, fontSize: 13.5))),
                             IconButton(
-                              tooltip: 'حذف الملاحظة',
+                              tooltip: tr('حذف الملاحظة'),
                               visualDensity: VisualDensity.compact,
                               icon: const Icon(Icons.delete_outline_rounded, size: 20),
                               onPressed: () => UserStore.I.setNote(g, ''),
@@ -170,7 +170,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
         Text(tr('يظهر لك أول الآية، وتكملها أنت من حفظك، ثم تكشفها لتتأكد.'), style: TextStyle(height: 1.8, fontSize: 15)),
         const SizedBox(height: 14),
         SegmentedButton<bool>(
-          segments: const [ButtonSegment(value: false, label: Text('سورة')), ButtonSegment(value: true, label: Text('جزء'))],
+          segments: [ButtonSegment(value: false, label: Text(tr('سورة'))), ButtonSegment(value: true, label: Text(tr('جزء')))],
           selected: {juz != null},
           onSelectionChanged: (s) => setState(() => juz = s.first ? 30 : null),
         ),
@@ -179,7 +179,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
           DropdownButtonFormField<int>(
             value: surah,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'السورة', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: tr('السورة'), border: OutlineInputBorder()),
             items: [for (var s = 1; s <= 114; s++) DropdownMenuItem(value: s, child: Text('${ar(s)}. ${surahName(s)}'))],
             onChanged: (v) => setState(() => surah = v ?? surah),
           )
@@ -187,7 +187,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
           DropdownButtonFormField<int>(
             value: juz,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'الجزء', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: tr('الجزء'), border: OutlineInputBorder()),
             items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text('الجزء ${ar(j)}'))],
             onChanged: (v) => setState(() => juz = v ?? juz),
           ),
@@ -368,7 +368,7 @@ Future<void> showReadTimer(BuildContext context) {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(onPressed: t.stop, icon: const Icon(Icons.stop_rounded), label: Text(tr('أوقف المؤقّت'))),
               ] else ...[
-                Text(t.done ? 'انتهى الوقت. تقبّل الله منك.' : 'اختر مدة الجلسة، ويرنّ التطبيق عند نهايتها ما دام مفتوحًا.',
+                Text(t.done ? tr('انتهى الوقت. تقبّل الله منك.') : 'اختر مدة الجلسة، ويرنّ التطبيق عند نهايتها ما دام مفتوحًا.',
                     textAlign: TextAlign.center, style: const TextStyle(height: 1.8)),
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [

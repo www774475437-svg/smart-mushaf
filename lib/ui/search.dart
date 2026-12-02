@@ -127,7 +127,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 hintText: mode == 0 ? 'اكتب كلمة أو جزءًا من آية…' : 'ابحث في التفسير الميسر…',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: IconButton(
-                  tooltip: 'البحث بالصوت',
+                  tooltip: tr('البحث بالصوت'),
                   onPressed: _voice,
                   icon: Icon(listening ? Icons.stop_circle_rounded : Icons.mic_rounded,
                       color: listening ? Colors.red : kEmerald),
@@ -153,9 +153,9 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
           if (listening)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('أستمع إليك… اقرأ جزءًا من الآية', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+              child: Text(tr('أستمع إليك… اقرأ جزءًا من الآية'), style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
             ),
           if (busy) const LinearProgressIndicator(),
           if (_c.text.trim().isNotEmpty && !busy)

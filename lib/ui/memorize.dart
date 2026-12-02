@@ -66,26 +66,26 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('الحفظ والتسميع')),
-          bottom: const TabBar(tabs: [
-            Tab(text: 'التسميع بالصوت'),
-            Tab(text: 'اختبار الإخفاء'),
-            Tab(text: 'أخطائي'),
+          bottom: TabBar(tabs: [
+            Tab(text: tr('التسميع بالصوت')),
+            Tab(text: tr('اختبار الإخفاء')),
+            Tab(text: tr('أخطائي')),
           ]),
         ),
         body: TabBarView(
           children: [
             _withPicker(n, (fromG, toG) => _StartCard(
                   icon: Icons.mic_rounded,
-                  title: 'سمّع حفظك بصوتك',
-                  text: 'اقرأ الآيات من حفظك، والتطبيق يُظهر الكلمات الصحيحة بالأخضر، وينبّهك على الكلمات التي أخطأت فيها أو نسيتها، ويحفظها في «أخطائي» لتراجعها.',
+                  title: tr('سمّع حفظك بصوتك'),
+                  text: tr('اقرأ الآيات من حفظك، والتطبيق يُظهر الكلمات الصحيحة بالأخضر، وينبّهك على الكلمات التي أخطأت فيها أو نسيتها، ويحفظها في «أخطائي» لتراجعها.'),
                   button: 'ابدأ التسميع',
                   onTap: () => Navigator.of(context)
                       .push(MaterialPageRoute(builder: (_) => VoiceTestScreen(fromG: fromG, toG: toG))),
                 )),
             _withPicker(n, (fromG, toG) => _StartCard(
                   icon: Icons.visibility_off_rounded,
-                  title: 'اختبار الإخفاء',
-                  text: 'تُخفى كلمات الآيات، فتقرأها من حفظك ثم تضغط على الكلمة لتتأكد. ويمكنك تسجيل الآية التي أخطأت فيها.',
+                  title: tr('اختبار الإخفاء'),
+                  text: tr('تُخفى كلمات الآيات، فتقرأها من حفظك ثم تضغط على الكلمة لتتأكد. ويمكنك تسجيل الآية التي أخطأت فيها.'),
                   button: 'ابدأ الاختبار',
                   onTap: () => Navigator.of(context)
                       .push(MaterialPageRoute(builder: (_) => HideTestScreen(fromG: fromG, toG: toG))),
@@ -107,7 +107,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           builder: (context, _) {
             final due = AppSettings.I.smartReview ? UserStore.I.dueReviews : const <int>[];
             if (due.isEmpty) return const SizedBox.shrink();
-            return GroupCard(title: 'مراجعة اليوم', children: [
+            return GroupCard(title: tr('مراجعة اليوم'), children: [
               for (final d in due.take(6))
                 ListTile(
                   leading: const IconSquare(Icons.event_repeat_rounded, Color(0xFF2E7D32)),
@@ -119,12 +119,12 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        tooltip: 'بلا أخطاء',
+                        tooltip: tr('بلا أخطاء'),
                         icon: const Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32)),
                         onPressed: () => UserStore.I.reviewed(d, true),
                       ),
                       IconButton(
-                        tooltip: 'أخطأت',
+                        tooltip: tr('أخطأت'),
                         icon: const Icon(Icons.cancel_rounded, color: Colors.red),
                         onPressed: () => UserStore.I.reviewed(d, false),
                       ),
@@ -275,7 +275,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                 const SizedBox(height: 12),
                 Text(tr('لا توجد أخطاء محفوظة'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                Text('الآيات التي تخطئ فيها في التسميع أو الاختبار تظهر هنا لتراجعها.',
+                Text(tr('الآيات التي تخطئ فيها في التسميع أو الاختبار تظهر هنا لتراجعها.'),
                     textAlign: TextAlign.center, style: TextStyle(height: 1.8, color: softInk(context))),
               ]),
             ),
@@ -372,8 +372,8 @@ class _MistakesTabState extends State<_MistakesTab> {
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                             builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: sorted.map((m) => m.g).toList()))),
                         icon: const Icon(Icons.mic_rounded, size: 20),
-                        label: const FittedBox(
-                            fit: BoxFit.scaleDown, child: Text('راجعها بالتسميع', style: TextStyle(fontWeight: FontWeight.w800))),
+                        label: FittedBox(
+                            fit: BoxFit.scaleDown, child: Text(tr('راجعها بالتسميع'), style: TextStyle(fontWeight: FontWeight.w800))),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -388,8 +388,8 @@ class _MistakesTabState extends State<_MistakesTab> {
                         onPressed: () =>
                             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuizScreen(kind: 3))),
                         icon: const Icon(Icons.fact_check_rounded, size: 20),
-                        label: const FittedBox(
-                            fit: BoxFit.scaleDown, child: Text('أسئلة أخطائي', style: TextStyle(fontWeight: FontWeight.w800))),
+                        label: FittedBox(
+                            fit: BoxFit.scaleDown, child: Text(tr('أسئلة أخطائي'), style: TextStyle(fontWeight: FontWeight.w800))),
                       ),
                     ),
                   ]),
@@ -666,7 +666,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
               TextButton.icon(
                 onPressed: () => setState(() => show = !show),
                 icon: Icon(show ? Icons.visibility_off_rounded : Icons.visibility_rounded),
-                label: Text(show ? 'إخفاء الآية' : 'إظهار الآية'),
+                label: Text(show ? tr('إخفاء الآية') : 'إظهار الآية'),
               ),
               TextButton.icon(
                 onPressed: () => AudioCtl.I.playRange(g, g),
@@ -690,7 +690,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
               ),
               child: Text(
                 matched.every((e) => e)
-                    ? 'أحسنت! قرأت الآية كاملة صحيحة'
+                    ? tr('أحسنت! قرأت الآية كاملة صحيحة')
                     : 'الكلمات الحمراء لم تُقرأ أو قُرئت خطأ، وحُفظت في «أخطائي»',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.w600),
@@ -714,7 +714,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(listening ? 'أسمعك… اقرأ الآية' : 'اضغط على الميكروفون واقرأ الآية من حفظك',
+          Text(listening ? tr('أسمعك… اقرأ الآية') : 'اضغط على الميكروفون واقرأ الآية من حفظك',
               textAlign: TextAlign.center),
           if (heard.isNotEmpty)
             Padding(

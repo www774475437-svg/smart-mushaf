@@ -40,7 +40,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
         children: [
           if (sel) const Icon(Icons.check_circle_rounded, color: kEmerald),
           IconButton(
-            tooltip: 'السور والتحميل',
+            tooltip: tr('السور والتحميل'),
             icon: const Icon(Icons.download_for_offline_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
           ),
@@ -63,15 +63,15 @@ class _RecitersScreenState extends State<RecitersScreen> {
           title: Text(tr('القرّاء')),
           actions: [
             IconButton(
-              tooltip: 'إضافة قارئ',
+              tooltip: tr('إضافة قارئ'),
               icon: const Icon(Icons.person_add_alt_1_rounded),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
             ),
           ],
-          bottom: const TabBar(tabs: [
-            Tab(text: 'مع تظليل الآية'),
-            Tab(text: 'جميع القرّاء'),
-            Tab(text: 'قرّائي'),
+          bottom: TabBar(tabs: [
+            Tab(text: tr('مع تظليل الآية')),
+            Tab(text: tr('جميع القرّاء')),
+            Tab(text: tr('قرّائي')),
           ]),
         ),
         body: ListenableBuilder(
@@ -84,7 +84,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                   child: TextField(
                     decoration: InputDecoration(
-                      hintText: 'ابحث عن قارئ…',
+                      hintText: tr('ابحث عن قارئ…'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       filled: true,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
@@ -98,21 +98,21 @@ class _RecitersScreenState extends State<RecitersScreen> {
                     children: [
                       ListView(
                         children: [
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.fromLTRB(20, 4, 20, 4),
-                            child: Text('هؤلاء القرّاء تُظلَّل معهم الآية أثناء التلاوة، ويمكن تكرار الآية والمقطع.',
+                            child: Text(tr('هؤلاء القرّاء تُظلَّل معهم الآية أثناء التلاوة، ويمكن تكرار الآية والمقطع.'),
                                 style: TextStyle(fontSize: 12.5)),
                           ),
                           if (rs.timed.isNotEmpty) ...[
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.fromLTRB(20, 10, 20, 2),
-                              child: Text('تلاوة متصلة بلا توقف (مع تظليل الآية)',
+                              child: Text(tr('تلاوة متصلة بلا توقف (مع تظليل الآية)'),
                                   style: TextStyle(fontWeight: FontWeight.w700, color: kGoldDeep)),
                             ),
                             ...rs.timed.where(_match).map(_tile),
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.fromLTRB(20, 14, 20, 2),
-                              child: Text('آية بآية (تصلح لتكرار الآية للحفظ)',
+                              child: Text(tr('آية بآية (تصلح لتكرار الآية للحفظ)'),
                                   style: TextStyle(fontWeight: FontWeight.w700, color: kGoldDeep)),
                             ),
                           ] else if (rs.loadingTimed)
@@ -134,9 +134,9 @@ class _RecitersScreenState extends State<RecitersScreen> {
                             ),
                           ),
                           if (rs.custom.isEmpty)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.all(24),
-                              child: Text('لم تُضف قرّاء بعد.', textAlign: TextAlign.center),
+                              child: Text(tr('لم تُضف قرّاء بعد.'), textAlign: TextAlign.center),
                             ),
                           ...rs.custom.where(_match).map(_tile),
                         ],
@@ -179,7 +179,7 @@ class _AllTabState extends State<_AllTab> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(rs.allError ?? 'جارٍ التحميل…', textAlign: TextAlign.center),
+              Text(rs.allError ?? tr('جارٍ التحميل…'), textAlign: TextAlign.center),
               const SizedBox(height: 10),
               FilledButton(onPressed: () => rs.loadAll(force: true), child: Text(tr('أعد المحاولة'))),
             ],
@@ -332,7 +332,7 @@ class _AddReciterScreenState extends State<AddReciterScreen> {
         children: [
           TextField(
             controller: _name,
-            decoration: const InputDecoration(labelText: 'اسم القارئ', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: tr('اسم القارئ'), border: OutlineInputBorder()),
           ),
           const SizedBox(height: 14),
           Text(tr('نوع الملفات'), style: TextStyle(fontWeight: FontWeight.w700)),
@@ -348,12 +348,12 @@ class _AddReciterScreenState extends State<AddReciterScreen> {
             controller: _url,
             textDirection: TextDirection.ltr,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'رابط مجلد التلاوات', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: tr('رابط مجلد التلاوات'), border: OutlineInputBorder()),
           ),
           const SizedBox(height: 10),
           Text(
             kind == RecKind.surah
-                ? 'ضع رابط المجلد الذي فيه السور بأسماء مثل 001.mp3 و 002.mp3\nمثال: https://server8.mp3quran.net/afs/'
+                ? tr('ضع رابط المجلد الذي فيه السور بأسماء مثل 001.mp3 و 002.mp3\nمثال: https://server8.mp3quran.net/afs/')
                 : 'ضع رابط المجلد الذي فيه الآيات بأسماء مثل 001001.mp3 (السورة ثم الآية)\nمثال: https://everyayah.com/data/Alafasy_128kbps/',
             style: const TextStyle(fontSize: 13, height: 1.7),
           ),

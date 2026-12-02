@@ -114,7 +114,7 @@ class TextSizeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'حجم الخط',
+      tooltip: tr('حجم الخط'),
       onPressed: () {
         const steps = [18, 20, 22, 25, 28, 32];
         final now = AppSettings.I.numOf('readSize', 22);
@@ -122,9 +122,9 @@ class TextSizeButton extends StatelessWidget {
         AppSettings.I.setNum('readSize', steps[(i + 1) % steps.length]);
       },
       icon: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text('ع', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: brownOf(context))),
+        Text(tr('ع'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: brownOf(context))),
         const SizedBox(width: 2),
-        Text('ع', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: brownOf(context))),
+        Text(tr('ع'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: brownOf(context))),
       ]),
     );
   }
@@ -140,7 +140,7 @@ class CopyShare extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(
         visualDensity: VisualDensity.compact,
-        tooltip: 'نسخ',
+        tooltip: tr('نسخ'),
         icon: Icon(Icons.copy_rounded, size: 19, color: c),
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: text));
@@ -149,7 +149,7 @@ class CopyShare extends StatelessWidget {
       ),
       IconButton(
         visualDensity: VisualDensity.compact,
-        tooltip: 'مشاركة',
+        tooltip: tr('مشاركة'),
         icon: Icon(Icons.ios_share_rounded, size: 19, color: c),
         onPressed: () => Share.share(text),
       ),
@@ -182,7 +182,7 @@ class LoadingBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: failed
-          ? const Padding(padding: EdgeInsets.all(30), child: Text('تعذّر فتح هذا القسم', textAlign: TextAlign.center))
+          ? Padding(padding: EdgeInsets.all(30), child: Text(tr('تعذّر فتح هذا القسم'), textAlign: TextAlign.center))
           : const CircularProgressIndicator(strokeWidth: 2.5),
     );
   }

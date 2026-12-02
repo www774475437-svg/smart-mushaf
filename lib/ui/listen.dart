@@ -246,7 +246,7 @@ class _ListenScreenState extends State<ListenScreen> {
                   ] else
                     Padding(
                       padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
-                      child: Text('افتح صفحة أي قارئ واضغط على القلب في أعلاها ليظهر هنا بين قرّائك المفضّلين.',
+                      child: Text(tr('افتح صفحة أي قارئ واضغط على القلب في أعلاها ليظهر هنا بين قرّائك المفضّلين.'),
                           style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                     ),
                   _group('تلاوات متصلة مع تظليل الآية', rs.timed, note: 'التلاوة لا تتوقف بين الآيات، والآية المقروءة تُظلَّل في المصحف.'),
@@ -255,19 +255,19 @@ class _ListenScreenState extends State<ListenScreen> {
                   ListCard([
                     RowTile(
                       leading: TintSquare(Icons.record_voice_over_rounded, brown),
-                      title: 'المختصر في التفسير',
+                      title: tr('المختصر في التفسير'),
                       sub: 'تُتلى الآية ثم يُقرأ تفسيرها • مركز تفسير',
                       onTap: () => _go(const MukhtasarAudioScreen()),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.school_rounded, brown),
-                      title: 'شرح تفسير ابن كثير',
+                      title: tr('شرح تفسير ابن كثير'),
                       sub: 'دروس الشيخ يحيى الحجوري، سورة سورة',
                       onTap: () => _go(const HajuriTafsirScreen()),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.menu_book_rounded, brown),
-                      title: 'مصحف الحجوري المرتل',
+                      title: tr('مصحف الحجوري المرتل'),
                       sub: 'سورة كاملة',
                       onTap: () => _go(ReciterSurahsScreen(r: rs.hajuri)),
                     ),
@@ -288,7 +288,7 @@ class _ListenScreenState extends State<ListenScreen> {
                     ),
                     RowTile(
                       leading: TintSquare(Icons.person_add_alt_1_rounded, brown),
-                      title: 'إضافة قارئ وصوته',
+                      title: tr('إضافة قارئ وصوته'),
                       sub: 'أضف تلاوة من رابط تعرفه',
                       onTap: () => _go(const AddReciterScreen()),
                     ),
@@ -334,7 +334,7 @@ class _ReciterListScreenState extends State<ReciterListScreen> {
           child: TextField(
             onChanged: (v) => setState(() => _q = v),
             decoration: InputDecoration(
-              hintText: 'ابحث عن قارئ',
+              hintText: tr('ابحث عن قارئ'),
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
               fillColor: Theme.of(context).colorScheme.surface,

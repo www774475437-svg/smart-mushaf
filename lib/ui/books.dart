@@ -133,7 +133,7 @@ class HintCard extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('تلميحة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: col.text)),
+              Text(tr('تلميحة'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: col.text)),
               const SizedBox(height: 2),
               Text(text, style: TextStyle(fontSize: 13.5, height: 1.6, color: col.text.withValues(alpha: 0.85))),
             ]),
@@ -326,7 +326,7 @@ class _BookPageState extends State<BookPage> {
             if (s.hasError) {
               return Row(children: [
                 Expanded(
-                    child: Text(t.remote ? 'هذا الكتاب لم يُحمَّل بعد.' : 'تعذّر جلب النص. تحقق من الإنترنت.',
+                    child: Text(t.remote ? tr('هذا الكتاب لم يُحمَّل بعد.') : 'تعذّر جلب النص. تحقق من الإنترنت.',
                         style: TextStyle(color: col.text.withValues(alpha: 0.6), fontSize: 13.5))),
                 TextButton(
                   onPressed: () => setState(() => _texts.remove('${t.id}:$g')),
@@ -466,7 +466,7 @@ class _BookPageState extends State<BookPage> {
                                 child: Text.rich(
                                   TextSpan(children: _mushafSpans(ay, col) ?? [
                                     TextSpan(text: '${ay.text} '),
-                                    if (ay.sajda) TextSpan(text: '۩ ', style: TextStyle(color: col.accent)),
+                                    if (ay.sajda) TextSpan(text: tr('۩ '), style: TextStyle(color: col.accent)),
                                     TextSpan(text: ayahMark(ay.a), style: TextStyle(color: col.accent)),
                                   ]),
                                   textDirection: TextDirection.rtl,
@@ -629,7 +629,7 @@ class _BookPickerState extends State<_BookPicker> {
       Widget trail;
       if (edit) {
         trail = IconButton(
-          tooltip: 'تثبيت',
+          tooltip: tr('تثبيت'),
           icon: Icon(pins.contains(id) ? Icons.push_pin_rounded : Icons.push_pin_outlined, color: pins.contains(id) ? green : text.withValues(alpha: 0.35)),
           onPressed: () => _pin(id),
         );
@@ -640,7 +640,7 @@ class _BookPickerState extends State<_BookPicker> {
       } else if (on) {
         trail = const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.check_circle_rounded, color: green));
       } else if (t != null && !_has(t)) {
-        trail = IconButton(tooltip: 'تحميل', icon: const Icon(Icons.cloud_download_outlined, color: green), onPressed: () => _download(t));
+        trail = IconButton(tooltip: tr('تحميل'), icon: const Icon(Icons.cloud_download_outlined, color: green), onPressed: () => _download(t));
       } else {
         trail = const SizedBox(width: 48);
       }
@@ -680,8 +680,8 @@ class _BookPickerState extends State<_BookPicker> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('مصحف المدينة النبوية', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: text)),
-                    Text('صفحات المصحف كما هي', style: TextStyle(fontSize: 13.5, color: brown, height: 1.5)),
+                    Text(tr('مصحف المدينة النبوية'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: text)),
+                    Text(tr('صفحات المصحف كما هي'), style: TextStyle(fontSize: 13.5, color: brown, height: 1.5)),
                   ]),
                 ),
                 if (sel.isEmpty) const Icon(Icons.check_circle_rounded, color: green, size: 26),
@@ -720,7 +720,7 @@ class _BookPickerState extends State<_BookPicker> {
                         onTap: () => setState(() => edit = true),
                         child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-                            child: Text('تعديل', style: TextStyle(fontWeight: FontWeight.w700, color: text, fontSize: 15))),
+                            child: Text(tr('تعديل'), style: TextStyle(fontWeight: FontWeight.w700, color: text, fontSize: 15))),
                       ),
                     ),
               Expanded(
@@ -728,7 +728,7 @@ class _BookPickerState extends State<_BookPicker> {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(edit ? 'ثبّت ما تحتاجه كثيرًا' : 'اختيار المصحف أو الكتاب', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: text)),
+                  child: Text(edit ? tr('ثبّت ما تحتاجه كثيرًا') : 'اختيار المصحف أو الكتاب', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: text)),
                   ),
                 ),
               ),
@@ -746,8 +746,8 @@ class _BookPickerState extends State<_BookPicker> {
                   group([
                     SwitchListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(18, 0, 10, 0),
-                      title: Text('تحديد أكثر من كتاب', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: text)),
-                      subtitle: Text('تظهر كلها تحت كل آية بالترتيب الذي تختاره', style: TextStyle(fontSize: 12.5, color: brown)),
+                      title: Text(tr('تحديد أكثر من كتاب'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: text)),
+                      subtitle: Text(tr('تظهر كلها تحت كل آية بالترتيب الذي تختاره'), style: TextStyle(fontSize: 12.5, color: brown)),
                       value: multi,
                       onChanged: (v) {
                         setState(() {
@@ -784,7 +784,7 @@ class _BookPickerState extends State<_BookPicker> {
                             leading: ReorderableDragStartListener(index: i, child: Icon(Icons.drag_handle_rounded, color: brown)),
                             title: Text(svc.byId(sel[i]).title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: text)),
                             trailing: IconButton(
-                              tooltip: 'إزالة',
+                              tooltip: tr('إزالة'),
                               icon: Icon(Icons.remove_circle_outline_rounded, color: text.withValues(alpha: 0.45)),
                               onPressed: () {
                                 setState(() => sel.removeAt(i));

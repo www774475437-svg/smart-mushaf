@@ -67,14 +67,14 @@ class FiqhBookCard extends StatelessWidget {
               child: const Icon(Icons.auto_stories_rounded, color: Color(0xFFF6E3B8), size: 34),
             ),
             const SizedBox(width: 16),
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('فقه الأدعية والأذكار',
+                Text(tr('فقه الأدعية والأذكار'),
                     style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, height: 1.5)),
-                Text('عبد الرزاق بن عبد المحسن البدر',
+                Text(tr('عبد الرزاق بن عبد المحسن البدر'),
                     style: TextStyle(color: Color(0xFFF1D9A6), fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.6)),
                 SizedBox(height: 4),
-                Text('شرح الأذكار والأدعية ومعانيها في ثلاثة أجزاء',
+                Text(tr('شرح الأذكار والأدعية ومعانيها في ثلاثة أجزاء'),
                     style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5)),
               ]),
             ),
@@ -124,7 +124,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                   child: TextField(
                     onChanged: (v) => setState(() => _q = v),
                     decoration: InputDecoration(
-                      hintText: 'بحث في الأذكار',
+                      hintText: tr('بحث في الأذكار'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       filled: true,
                       fillColor: Theme.of(context).colorScheme.surface,
@@ -161,7 +161,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                   ],
                   Padding(
                     padding: const EdgeInsets.fromLTRB(26, 18, 26, 0),
-                    child: Text('الأذكار من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.',
+                    child: Text(tr('الأذكار من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.'),
                         style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                   ),
                 ] else ...[
@@ -172,7 +172,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                         if (c.title.contains(q) || c.items.any((d) => _plain(d.text).contains(_plain(q)))) c,
                     ];
                     if (hits.isEmpty) {
-                      return const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا نتائج')));
+                      return Padding(padding: EdgeInsets.all(30), child: Center(child: Text(tr('لا نتائج'))));
                     }
                     return RowsCard([for (final c in hits) (c.title, null, () => _open(c))]);
                   }),
@@ -280,8 +280,8 @@ class _DhikrScreenState extends State<DhikrScreen> {
                     child: Row(children: [
                       Icon(Icons.auto_stories_rounded, color: brownOf(context)),
                       const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text('شرح هذا الباب من «فقه الأدعية والأذكار»',
+                      Expanded(
+                        child: Text(tr('شرح هذا الباب من «فقه الأدعية والأذكار»'),
                             style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
                       ),
                       FwdIcon(color: softInk(context)),
@@ -356,13 +356,13 @@ class _DhikrCard extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(full ? 'تمّ' : times(d.count),
+            child: Text(full ? tr('تمّ') : times(d.count),
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: full ? const Color(0xFF2E8B63) : softInk(context))),
           ),
           if (done > 0)
             IconButton(
               visualDensity: VisualDensity.compact,
-              tooltip: 'إعادة العدّ',
+              tooltip: tr('إعادة العدّ'),
               icon: Icon(Icons.refresh_rounded, size: 20, color: softInk(context)),
               onPressed: onReset,
             ),
@@ -422,7 +422,7 @@ class _DuaScreenState extends State<DuaScreen> {
           ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(26, 12, 26, 0),
-            child: Text('أبواب الفضائل والآداب تفتح مواضعها من كتاب «فقه الأدعية والأذكار» لعبد الرزاق البدر.',
+            child: Text(tr('أبواب الفضائل والآداب تفتح مواضعها من كتاب «فقه الأدعية والأذكار» لعبد الرزاق البدر.'),
                 style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
           ),
           if (cats.isNotEmpty) ...[
@@ -528,7 +528,7 @@ class SunnahDuaScreen extends StatelessWidget {
                 ]),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
-                  child: Text('من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.',
+                  child: Text(tr('من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.'),
                       style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                 ),
               ],

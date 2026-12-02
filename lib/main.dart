@@ -64,7 +64,7 @@ class SmartMushafApp extends StatelessWidget {
       builder: (context, _) {
         final night = AppSettings.I.theme == ReadTheme.night;
         return MaterialApp(
-          title: 'تبيان القرآن',
+          title: tr('تبيان القرآن'),
           debugShowCheckedModeBanner: false,
           // the interface follows the chosen language, and so does its direction
           locale: Locale(uiRtl ? 'ar' : 'en'),

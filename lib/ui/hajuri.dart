@@ -72,7 +72,7 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           if (snap.hasError) {
-            return const Center(child: Padding(padding: EdgeInsets.all(30), child: Text('تعذّر تحميل قائمة الدروس، تأكد من الإنترنت.')));
+            return Center(child: Padding(padding: EdgeInsets.all(30), child: Text(tr('تعذّر تحميل قائمة الدروس، تأكد من الإنترنت.'))));
           }
           final all = snap.data!.cast<Map<String, dynamic>>();
           if (!_jumped && widget.surah != null) {
@@ -85,13 +85,13 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 30),
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(24, 14, 24, 6),
-                child: Text('دروس الشيخ يحيى بن علي الحجوري في شرح «تفسير القرآن العظيم» لابن كثير رَحِمَهُ الله، من موقع الشيخ.',
+                child: Text(tr('دروس الشيخ يحيى بن علي الحجوري في شرح «تفسير القرآن العظيم» لابن كثير رَحِمَهُ الله، من موقع الشيخ.'),
                     textAlign: TextAlign.center, style: TextStyle(color: kGoldDeep, height: 1.8)),
               ),
               if (intro.isNotEmpty)
-                GroupCard(title: 'المقدمات', children: [
+                GroupCard(title: tr('المقدمات'), children: [
                   for (final e in intro)
                     GroupTile(
                         icon: Icons.menu_book_rounded,
@@ -100,7 +100,7 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
                         subtitle: '${ar((e['lessons'] as List).length)} درسًا',
                         onTap: () => _open(e)),
                 ]),
-              GroupCard(title: 'السور', children: [
+              GroupCard(title: tr('السور'), children: [
                 for (final e in rest)
                   ListTile(
                     leading: SurahNumberBadge(e['surah'] as int),

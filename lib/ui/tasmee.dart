@@ -275,7 +275,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(_model ? 'التسميع بنموذج القرآن أدق' : 'حمّل نموذج القرآن للتسميع المتقن',
+                Text(_model ? tr('التسميع بنموذج القرآن أدق') : 'حمّل نموذج القرآن للتسميع المتقن',
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 const Text(
@@ -605,7 +605,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Center(child: Text('صوت الملقّن', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+            Center(child: Text(tr('صوت الملقّن'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
             for (final r in Reciters.I.perAyah)
               ListTile(
                 dense: true,
@@ -782,7 +782,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               shrinkWrap: true,
               padding: const EdgeInsets.only(bottom: 10),
               children: [
-                Center(child: Text('ملخص التسميع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
+                Center(child: Text(tr('ملخص التسميع'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
                 Center(
                   child: Text(
                     '${widget.rangeName ?? 'صفحة ${ar(page)}'}${pages > 1 ? ' • ${ar(pages)} صفحات' : ''}${mins > 0 ? ' • ${ar(mins)} دقيقة' : ''}',
@@ -881,11 +881,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 if (by.isEmpty && slips.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                    child: Text('لم يُسجَّل خطأ في هذا التسميع. بارك الله في حفظك.', textAlign: TextAlign.center, style: TextStyle(color: kEmerald, fontWeight: FontWeight.w700)),
+                    child: Text(tr('لم يُسجَّل خطأ في هذا التسميع. بارك الله في حفظك.'), textAlign: TextAlign.center, style: TextStyle(color: kEmerald, fontWeight: FontWeight.w700)),
                   ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
-                  child: Text('الحكم آلي وقد يخطئ، فراجع ما لوّنه التطبيق قبل أن تعتمد عليه.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                  child: Text(tr('الحكم آلي وقد يخطئ، فراجع ما لوّنه التطبيق قبل أن تعتمد عليه.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                 ),
               ],
             ),
@@ -914,7 +914,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           if (done && widget.toG == null) _go(1);
                         },
                         icon: Icon(done && widget.toG == null ? Icons.chevron_left_rounded : Icons.check_rounded, size: 20),
-                        label: Text(done && widget.toG == null ? 'الصفحة التالية' : 'تم'),
+                        label: Text(done && widget.toG == null ? tr('الصفحة التالية') : 'تم'),
                       ),
                     ),
                   ]),
@@ -937,7 +937,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       : TextButton.icon(
           onPressed: () => _getModel('ctc'),
           icon: Icon(Icons.download_for_offline_rounded, size: 18, color: green),
-          label: Text('حمّل نموذج القرآن للتسميع بلا إنترنت (١٩ م.ب)', style: TextStyle(color: green, fontSize: 12.5)),
+          label: Text(tr('حمّل نموذج القرآن للتسميع بلا إنترنت (١٩ م.ب)'), style: TextStyle(color: green, fontSize: 12.5)),
         );
 
   Future<void> _stopAll() async {
@@ -984,8 +984,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                     child: Row(children: [
-                      IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(c)),
-                      const Expanded(child: Text('خيارات التسميع', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                      IconButton(tooltip: tr('إغلاق'), icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(c)),
+                      Expanded(child: Text(tr('خيارات التسميع'), textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
                       TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('تم'), style: TextStyle(fontWeight: FontWeight.w800))),
                     ]),
                   ),
@@ -1066,9 +1066,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   ),
                   head('طريقة التعرّف على الصوت'),
                   if (!OfflineAsr.supported)
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 18), child: Text('بالإنترنت (التسميع بلا إنترنت في التطبيق، لا في الموقع)', style: TextStyle(fontSize: 13)))
+                    Padding(padding: EdgeInsets.symmetric(horizontal: 18), child: Text(tr('بالإنترنت (التسميع بلا إنترنت في التطبيق، لا في الموقع)'), style: TextStyle(fontSize: 13)))
                   else if (!_model)
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 18), child: Text('بالإنترنت • اختر نموذجًا من الأسفل ليعمل بلا إنترنت', style: TextStyle(fontSize: 13)))
+                    Padding(padding: EdgeInsets.symmetric(horizontal: 18), child: Text(tr('بالإنترنت • اختر نموذجًا من الأسفل ليعمل بلا إنترنت'), style: TextStyle(fontSize: 13)))
                   else
                     chips(const ['بلا إنترنت (نموذج القرآن)', 'بالإنترنت'], a.tasOffline ? 0 : 1, (i) {
                       _stopAll();
@@ -1096,11 +1096,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         }
                       });
                     }(),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت مع أصوات الناس. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.',
+                        child: Text(tr('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت مع أصوات الناس. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.'),
                             style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                     ),
@@ -1154,14 +1154,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final badN = state.values.where((v) => v == 2 || v == 3 || v == 6).length;
     final tkN = state.values.where((v) => v == 4).length;
     if (!MushafLayout.I.ready) {
-      return Scaffold(appBar: AppBar(title: Text(tr('التسميع'))), body: const Center(child: Text('صفحات المصحف غير متوفرة')));
+      return Scaffold(appBar: AppBar(title: Text(tr('التسميع'))), body: Center(child: Text(tr('صفحات المصحف غير متوفرة'))));
     }
     return Scaffold(
       backgroundColor: col.bg,
       appBar: AppBar(
         backgroundColor: col.soft,
         automaticallyImplyLeading: false,
-        leading: IconButton(tooltip: 'خروج', icon: const Icon(Icons.close_rounded, size: 28), onPressed: () => Navigator.maybePop(context)),
+        leading: IconButton(tooltip: tr('خروج'), icon: const Icon(Icons.close_rounded, size: 28), onPressed: () => Navigator.maybePop(context)),
         title: Column(
           children: [
             Text(widget.follow ? 'القراءة بالمتابعة • صفحة ${ar(page)}' : widget.rangeName != null ? 'تسميع ${widget.rangeName} • صفحة ${ar(page)}' : 'تسميع صفحة ${ar(page)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -1170,9 +1170,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           ],
         ),
         actions: [
-          IconButton(tooltip: 'خيارات التسميع', icon: const Icon(Icons.tune_rounded), onPressed: _options),
+          IconButton(tooltip: tr('خيارات التسميع'), icon: const Icon(Icons.tune_rounded), onPressed: _options),
           IconButton(
-            tooltip: 'إظهار الصفحة',
+            tooltip: tr('إظهار الصفحة'),
             icon: Icon(peekAll ? Icons.visibility_off_outlined : Icons.visibility_outlined),
             onPressed: () => setState(() => peekAll = !peekAll),
           ),
@@ -1206,10 +1206,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.wrong_location_outlined, size: 18, color: Colors.deepOrange),
                 SizedBox(width: 8),
-                Flexible(child: Text('ما تقرؤه الآن ليس موضعك · عُد إلى الكلمة التي توقّف عندها التلوين', style: TextStyle(fontSize: 13))),
+                Flexible(child: Text(tr('ما تقرؤه الآن ليس موضعك · عُد إلى الكلمة التي توقّف عندها التلوين'), style: TextStyle(fontSize: 13))),
               ]),
             ),
           if (AppSettings.I.tasMutHint && on && !widget.follow && _slipTo == null && idx < words.length && (q.similar[words[idx].g]?.isNotEmpty ?? false))
@@ -1234,7 +1234,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.redo_rounded, size: 18, color: Color(0xFF6A4BC4)),
                 const SizedBox(width: 8),
-                Flexible(child: Text(_skipped == 1 ? 'تخطّيت آية · حُسبت خطأً ولُوّنت بالبنفسجي' : 'تخطّيت ${ar(_skipped)} آيات · حُسبت خطأً ولُوّنت بالبنفسجي', style: const TextStyle(fontSize: 13))),
+                Flexible(child: Text(_skipped == 1 ? tr('تخطّيت آية · حُسبت خطأً ولُوّنت بالبنفسجي') : 'تخطّيت ${ar(_skipped)} آيات · حُسبت خطأً ولُوّنت بالبنفسجي', style: const TextStyle(fontSize: 13))),
               ]),
             ),
           if (_slipTo != null && on)
@@ -1289,7 +1289,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     FilledButton(
                       onPressed: () => _tour >= tips.length - 1 ? close() : setState(() => _tour++),
                       style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kEmeraldDark, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 18)),
-                      child: Text(_tour >= tips.length - 1 ? 'تم' : 'التالي'),
+                      child: Text(_tour >= tips.length - 1 ? tr('تم') : 'التالي'),
                     ),
                     const SizedBox(width: 6),
                   ]),
@@ -1314,7 +1314,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(Icons.record_voice_over_rounded, size: 18, color: AppSettings.I.tasPrompter ? Colors.white : kGoldDeep),
                         const SizedBox(width: 6),
-                        Text('الملقّن', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppSettings.I.tasPrompter ? Colors.white : kGoldDeep)),
+                        Text(tr('الملقّن'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppSettings.I.tasPrompter ? Colors.white : kGoldDeep)),
                       ]),
                     ),
                   ),
@@ -1325,7 +1325,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     onTap: _pickPrompter,
                     child: Text(
                       _prompting
-                          ? 'يقرأ لك الآن…'
+                          ? tr('يقرأ لك الآن…')
                           : AppSettings.I.tasPrompter
                           ? 'بعد ${ar(AppSettings.I.tasPromptSecs)} ثوانٍ من الصمت، أو قل «تبيان» • ${Reciters.I.byId(AppSettings.I.tasPromptReciter)?.name ?? ''} ▾'
                           : 'يقرأ لك القارئ الآية إذا توقفت',
@@ -1407,7 +1407,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               child: !_model
                   ? _dlRow(green)
                   : !_offline
-                  ? Text('التسميع بالإنترنت', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.w600))
+                  ? Text(tr('التسميع بالإنترنت'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.w600))
                   : ValueListenableBuilder<bool>(
                       valueListenable: OfflineAsr.I.busy,
                       builder: (_, b, __) => Row(

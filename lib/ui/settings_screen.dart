@@ -61,13 +61,13 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('إعدادات', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
+                    child: Text(tr('إعدادات'), style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
                   ),
                 ]),
               ),
-              GroupCard(title: 'اللغة والمصحف الموضوعي', children: [
+              GroupCard(title: tr('اللغة والمصحف الموضوعي'), children: [
                 ListTile(
                   leading: const IconSquare(Icons.language_rounded, kEmerald),
                   title: Text(tr('لغة المعاني والصوت'), style: TextStyle(fontWeight: FontWeight.w600)),
@@ -78,12 +78,12 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const IconSquare(Icons.palette_outlined, kEmerald),
                   title: Text(tr('المصحف الموضوعي'), style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(st.topicColors ? 'تلوين الآيات بحسب الموضوع: مفعّل' : 'تلوين الآيات بحسب الموضوع'),
+                  subtitle: Text(st.topicColors ? tr('تلوين الآيات بحسب الموضوع: مفعّل') : 'تلوين الآيات بحسب الموضوع'),
                   trailing: const FwdIcon(),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
                 ),
               ]),
-              GroupCard(title: 'عام', children: [
+              GroupCard(title: tr('عام'), children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                   child: Column(
@@ -109,7 +109,7 @@ class SettingsScreen extends StatelessWidget {
                 Slider(min: 16, max: 40, divisions: 24, value: st.fontSize, onChanged: (v) => st.fontSize = v),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Text('ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ',
+                  child: Text(tr('ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontFamily: quranFont(), fontSize: st.fontSize, height: 1.9)),
                 ),
@@ -132,14 +132,14 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.showPageFrame = v,
                 ),
               ]),
-              GroupCard(title: 'القراءة', children: [
+              GroupCard(title: tr('القراءة'), children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                   child: Row(
                     children: [
                       const IconSquare(Icons.swipe_rounded, kEmerald),
                       const SizedBox(width: 14),
-                      const Expanded(child: Text('طريقة القراءة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5))),
+                      Expanded(child: Text(tr('طريقة القراءة'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5))),
                       Pills<bool>(
                         values: const [false, true],
                         selected: st.scrollMode,
@@ -182,20 +182,20 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.followAudio = v,
                 ),
               ]),
-              GroupCard(title: 'الرواية', children: [
+              GroupCard(title: tr('الرواية'), children: [
                 GroupTile(
                   icon: Icons.auto_stories_rounded,
                   color: const Color(0xFF00838F),
-                  title: 'الرواية المختارة',
+                  title: tr('الرواية المختارة'),
                   subtitle: riwayaById(st.riwaya).name,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiwayatScreen())),
                 ),
               ]),
-              GroupCard(title: 'الصوت والتلاوة', children: [
+              GroupCard(title: tr('الصوت والتلاوة'), children: [
                 GroupTile(
                   icon: Icons.mic_rounded,
                   color: kEmerald,
-                  title: 'القارئ',
+                  title: tr('القارئ'),
                   subtitle: Reciters.I.current.name,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen())),
                   onLongPress: () =>
@@ -204,7 +204,7 @@ class SettingsScreen extends StatelessWidget {
                 GroupTile(
                   icon: Icons.person_add_alt_1_rounded,
                   color: const Color(0xFF6A4C93),
-                  title: 'إضافة قارئ وصوته',
+                  title: tr('إضافة قارئ وصوته'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
                 ),
                 _stepper(context, Icons.speed_rounded, const Color(0xFF1565C0), 'سرعة التلاوة', '${st.speed}×', () {
@@ -263,7 +263,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.continueNext = v,
                 ),
               ]),
-              GroupCard(title: 'الحفظ والمراجعة', children: [
+              GroupCard(title: tr('الحفظ والمراجعة'), children: [
                 SwitchListTile(
                   secondary: const IconSquare(Icons.event_repeat_rounded, Color(0xFF2E7D32)),
                   title: Text(tr('المراجعة الذكية'), style: TextStyle(fontWeight: FontWeight.w600)),
@@ -272,18 +272,18 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.smartReview = v,
                 ),
               ]),
-              GroupCard(title: 'التفسير والترجمة', children: [
+              GroupCard(title: tr('التفسير والترجمة'), children: [
                 GroupTile(
                   icon: Icons.lightbulb_rounded,
                   color: kGoldDeep,
-                  title: 'التفسير الافتراضي',
+                  title: tr('التفسير الافتراضي'),
                   subtitle: TafsirService.I.byId(st.tafsirId).name,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
                 ),
                 GroupTile(
                   icon: Icons.download_for_offline_rounded,
                   color: const Color(0xFF37474F),
-                  title: 'تحميل التفاسير بدون إنترنت',
+                  title: tr('تحميل التفاسير بدون إنترنت'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
                 ),
                 SwitchListTile(
@@ -299,25 +299,25 @@ class SettingsScreen extends StatelessWidget {
                   if (st.ttsRate < 0.8) st.ttsRate = ((st.ttsRate + 0.05) * 100).round() / 100;
                 }),
               ]),
-              GroupCard(title: 'عن التطبيق', children: [
-                const GroupTile(
+              GroupCard(title: tr('عن التطبيق'), children: [
+                GroupTile(
                   icon: Icons.person_rounded,
                   color: kEmeraldDark,
-                  title: 'المطوّر',
-                  subtitle: 'أبو عبد الرحمن الأثري',
+                  title: tr('المطوّر'),
+                  subtitle: tr('أبو عبد الرحمن الأثري'),
                 ),
                 GroupTile(
                   icon: Icons.send_rounded,
                   color: const Color(0xFF229ED9),
-                  title: 'تواصل مع المطوّر',
-                  subtitle: 'تيليجرام',
+                  title: tr('تواصل مع المطوّر'),
+                  subtitle: tr('تيليجرام'),
                   onTap: () => launchUrl(Uri.parse('https://t.me/alhsaar4'), mode: LaunchMode.externalApplication),
                 ),
-                const GroupTile(
+                GroupTile(
                   icon: Icons.info_outline_rounded,
                   color: Color(0xFF607D8B),
-                  title: 'المصادر',
-                  subtitle: 'نص المصحف والتفاسير من مصادر مفتوحة (Tanzil، مجمع الملك فهد، Quran.com)، والتلاوات من EveryAyah و MP3Quran',
+                  title: tr('المصادر'),
+                  subtitle: tr('نص المصحف والتفاسير من مصادر مفتوحة (Tanzil، مجمع الملك فهد، Quran.com)، والتلاوات من EveryAyah و MP3Quran'),
                 ),
               ]),
             ],
@@ -416,10 +416,10 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
       appBar: AppBar(title: Text(tr('الروايات'))),
       body: ListView(
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'المصحف بصفحاته يعمل برواية حفص. عند اختيار رواية أخرى تُعرض السور بنص تلك الرواية من «فهرس السور» في المكتبة.',
+              tr('المصحف بصفحاته يعمل برواية حفص. عند اختيار رواية أخرى تُعرض السور بنص تلك الرواية من «فهرس السور» في المكتبة.'),
               style: TextStyle(height: 1.7),
             ),
           ),
@@ -428,7 +428,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
               leading: Icon(cur == r.id ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
                   color: kEmerald),
               title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(have[r.id] == true ? 'جاهزة' : 'تحتاج تحميل (مرة واحدة)'),
+              subtitle: Text(have[r.id] == true ? tr('جاهزة') : 'تحتاج تحميل (مرة واحدة)'),
               trailing: busy.contains(r.id)
                   ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
                   : have[r.id] == true
@@ -506,7 +506,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
               ? const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3))
               : have[t.id] == true
                   ? IconButton(
-                      tooltip: 'حذف',
+                      tooltip: tr('حذف'),
                       icon: const Icon(Icons.delete_outline_rounded),
                       onPressed: () async {
                         await TafsirService.I.remove(t);
@@ -516,7 +516,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
                       },
                     )
                   : IconButton(
-                      tooltip: 'تحميل', icon: const Icon(Icons.download_rounded, color: kGoldDeep), onPressed: () => _download(t)),
+                      tooltip: tr('تحميل'), icon: const Icon(Icons.download_rounded, color: kGoldDeep), onPressed: () => _download(t)),
     );
   }
 
@@ -533,17 +533,17 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 30),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(22, 14, 22, 4),
-            child: Text('اختر التفسير الأول، وحمّل ما تريد من الكتب فيظهر تحت كل آية ويعمل بلا إنترنت.',
+            child: Text(tr('اختر التفسير الأول، وحمّل ما تريد من الكتب فيظهر تحت كل آية ويعمل بلا إنترنت.'),
                 style: TextStyle(height: 1.7)),
           ),
-          GroupCard(title: 'داخل التطبيق', children: [for (final t in kTafsirs) _row(t)]),
-          GroupCard(title: 'تفاسير للتحميل', children: [for (final t in lib.where((t) => t.group == 'tafsir')) _row(t)]),
-          GroupCard(title: 'غريب القرآن والإعراب', children: [for (final t in lib.where((t) => t.group == 'lugha')) _row(t)]),
-          const Padding(
+          GroupCard(title: tr('داخل التطبيق'), children: [for (final t in kTafsirs) _row(t)]),
+          GroupCard(title: tr('تفاسير للتحميل'), children: [for (final t in lib.where((t) => t.group == 'tafsir')) _row(t)]),
+          GroupCard(title: tr('غريب القرآن والإعراب'), children: [for (final t in lib.where((t) => t.group == 'lugha')) _row(t)]),
+          Padding(
             padding: EdgeInsets.fromLTRB(24, 14, 24, 0),
-            child: Text('التفسير بلغات أخرى', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            child: Text(tr('التفسير بلغات أخرى'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ),
           for (final n in names) GroupCard(title: n, children: [for (final t in langs[n]!) _row(t)]),
         ],

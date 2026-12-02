@@ -158,7 +158,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                           color: _t == t ? brown : Theme.of(context).colorScheme.surface,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Text(t == 0 ? 'حرّ' : ar(t),
+                        child: Text(t == 0 ? tr('حرّ') : ar(t),
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: _t == t ? (isDark(context) ? const Color(0xFF1B1408) : Colors.white) : null)),
@@ -168,7 +168,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                 ),
               ],
               IconButton(
-                tooltip: 'تصفير',
+                tooltip: tr('تصفير'),
                 onPressed: () {
                   setState(() => _n = 0);
                   _save();
@@ -299,24 +299,24 @@ class _HijriScreenState extends State<HijriScreen> {
           SoftCard(
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
             child: Row(children: [
-              const Expanded(
-                child: Text('ضبط التاريخ بحسب رؤية بلدك', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
+              Expanded(
+                child: Text(tr('ضبط التاريخ بحسب رؤية بلدك'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
               ),
               IconButton(onPressed: () => _move(-1), icon: const Icon(Icons.remove_circle_outline_rounded)),
-              Text(_shift == 0 ? '٠' : (_shift > 0 ? '+${ar(_shift)}' : '-${ar(-_shift)}'),
+              Text(_shift == 0 ? tr('٠') : (_shift > 0 ? '+${ar(_shift)}' : '-${ar(-_shift)}'),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               IconButton(onPressed: () => _move(1), icon: const Icon(Icons.add_circle_outline_rounded)),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-            child: Text('التاريخ بالحساب، وقد يختلف يومًا عن رؤية الهلال في بلدك؛ قدّمه أو أخّره من هنا.',
+            child: Text(tr('التاريخ بالحساب، وقد يختلف يومًا عن رؤية الهلال في بلدك؛ قدّمه أو أخّره من هنا.'),
                 style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
           ),
           if (coming.isNotEmpty) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(8, 18, 8, 8),
-              child: Text('المواسم القادمة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              child: Text(tr('المواسم القادمة'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ),
             SoftCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -427,14 +427,14 @@ class _ZakatScreenState extends State<ZakatScreen> {
                 Text(tr('مقدار الزكاة (ربع العشر ٢٫٥٪)'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.8)),
                 Text(_fmt(zakat), style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: brown, height: 1.4)),
                 if (gold <= 0)
-                  Text('اكتب سعر غرام الذهب للتحقق من بلوغ النصاب.', style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+                  Text(tr('اكتب سعر غرام الذهب للتحقق من بلوغ النصاب.'), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
               ],
             ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 12, 10, 0),
             child: Text(
-                'هذه حاسبة لزكاة النقود وما في حكمها، على نصاب الذهب (٨٥ غرامًا) وربع العشر بعد مرور سنة هجرية. زكاة الزروع والأنعام وما فيه تفصيل: اسأل عنها أهل العلم.',
+                tr('هذه حاسبة لزكاة النقود وما في حكمها، على نصاب الذهب (٨٥ غرامًا) وربع العشر بعد مرور سنة هجرية. زكاة الزروع والأنعام وما فيه تفصيل: اسأل عنها أهل العلم.'),
                 style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.8)),
           ),
         ],
@@ -487,7 +487,7 @@ class _QadaScreenState extends State<QadaScreen> {
               Text(left == 0 ? (_owed == 0 ? 'لا أيام مسجّلة' : 'أتممت القضاء') : 'بقي عليك',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: softInk(context))),
               if (left > 0) Text(ar(left), style: TextStyle(fontSize: 60, fontWeight: FontWeight.w800, color: brown, height: 1.3)),
-              if (left > 0) Text(left == 1 ? 'يوم واحد' : (left == 2 ? 'يومان' : (left <= 10 ? 'أيام' : 'يومًا')), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              if (left > 0) Text(left == 1 ? tr('يوم واحد') : (left == 2 ? 'يومان' : (left <= 10 ? 'أيام' : 'يومًا')), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               if (_owed > 0) ...[
                 const SizedBox(height: 14),
                 ClipRRect(

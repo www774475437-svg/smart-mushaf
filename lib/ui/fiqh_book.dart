@@ -113,7 +113,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
             child: TextField(
               onChanged: (x) => setState(() => _q = x),
               decoration: InputDecoration(
-                hintText: 'بحث في أبواب الكتاب',
+                hintText: tr('بحث في أبواب الكتاب'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surface,
@@ -129,7 +129,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
                 for (final c in b.toc)
                   if (!c.volume && c.title.contains(q)) c,
               ];
-              if (hits.isEmpty) return const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا نتائج')));
+              if (hits.isEmpty) return Padding(padding: EdgeInsets.all(30), child: Center(child: Text(tr('لا نتائج'))));
               return RowsCard([
                 for (final c in hits) (c.title, 'ج${ar(b.pages[c.page].vol)} • ص${ar(b.pages[c.page].no)}', () => _open(c.page)),
               ]);

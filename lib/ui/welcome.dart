@@ -101,7 +101,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: Row(children: [
               ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/images/logo.png', width: 38, height: 38)),
               const SizedBox(width: 10),
-              const Expanded(child: Text('تبيان القرآن', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kEmeraldDark))),
+              Expanded(child: Text(tr('تبيان القرآن'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kEmeraldDark))),
               OutlinedButton.icon(
                 onPressed: _language,
                 icon: const Icon(Icons.language_rounded, size: 18),
@@ -198,7 +198,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               FilledButton(
                 onPressed: _next,
                 style: FilledButton.styleFrom(backgroundColor: kEmerald, padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13)),
-                child: Text(_i < _n - 1 ? 'التالي' : 'ابدأ الآن'),
+                child: Text(_i < _n - 1 ? tr('التالي') : 'ابدأ الآن'),
               ),
             ]),
           ),

@@ -159,8 +159,8 @@ class _MajlisScreenState extends State<MajlisScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المحفظة (مثل: محفظة النور)')),
-                TextField(controller: sheikh, decoration: const InputDecoration(labelText: 'اسم الشيخ أو المعلّمة')),
+                TextField(controller: name, decoration: InputDecoration(labelText: tr('اسم المحفظة (مثل: محفظة النور)'))),
+                TextField(controller: sheikh, decoration: InputDecoration(labelText: tr('اسم الشيخ أو المعلّمة'))),
                 const SizedBox(height: 14),
                 Pills<int>(
                   values: const [0, 1],
@@ -214,15 +214,15 @@ class _MajlisScreenState extends State<MajlisScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(children: [
+                    Row(children: [
                       Icon(Icons.groups_rounded, color: kGold, size: 30),
                       SizedBox(width: 10),
-                      Text('سمِّع على شيخ متقن',
+                      Text(tr('سمِّع على شيخ متقن'),
                           style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
                     ]),
                     const SizedBox(height: 8),
-                    const Text(
-                      'انضم إلى محفظة، واحضر الحلقة الصوتية في موعدها. تُفتح الصفحة أمام الجميع، والشيخ يحدّد مواضع الخطأ ثم تصلك ملاحظاته لتراجعها.',
+                    Text(
+                      tr('انضم إلى محفظة، واحضر الحلقة الصوتية في موعدها. تُفتح الصفحة أمام الجميع، والشيخ يحدّد مواضع الخطأ ثم تصلك ملاحظاته لتراجعها.'),
                       style: TextStyle(color: Colors.white70, height: 1.7),
                     ),
                     const SizedBox(height: 10),
@@ -238,8 +238,8 @@ class _MajlisScreenState extends State<MajlisScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(color: kGold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
-                child: const Text(
-                  'نموذج تجريبي: المحافظ هنا أمثلة محفوظة على جوالك. الاتصال الصوتي والحسابات والاشتراك تُفعَّل لاحقًا.',
+                child: Text(
+                  tr('نموذج تجريبي: المحافظ هنا أمثلة محفوظة على جوالك. الاتصال الصوتي والحسابات والاشتراك تُفعَّل لاحقًا.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, height: 1.6),
                 ),
@@ -255,7 +255,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
               ),
               const SizedBox(height: 10),
               if (items.isEmpty)
-                const Padding(padding: EdgeInsets.all(30), child: Text('لا توجد محافظ في هذا الفرع بعد.', textAlign: TextAlign.center)),
+                Padding(padding: EdgeInsets.all(30), child: Text(tr('لا توجد محافظ في هذا الفرع بعد.'), textAlign: TextAlign.center)),
               for (final m in items) _card(m),
             ],
           );
@@ -367,13 +367,13 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
                   if (mounted) Navigator.pop(context);
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'name', child: Text('تعديل الاسم')),
-                PopupMenuItem(value: 'del', child: Text('حذف المحفظة')),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'name', child: Text(tr('تعديل الاسم'))),
+                PopupMenuItem(value: 'del', child: Text(tr('حذف المحفظة'))),
               ],
             ),
           ],
-          bottom: const TabBar(tabs: [Tab(text: 'الحلقة'), Tab(text: 'المواعيد'), Tab(text: 'الأعضاء'), Tab(text: 'المحادثة')]),
+          bottom: TabBar(tabs: [Tab(text: tr('الحلقة')), Tab(text: tr('المواعيد')), Tab(text: tr('الأعضاء')), Tab(text: tr('المحادثة'))]),
         ),
         body: TabBarView(children: [_session(), _times(), _members(), _chat()]),
       ),
@@ -389,12 +389,12 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
           GroupTile(
               icon: Icons.groups_rounded,
               color: const Color(0xFF1565C0),
-              title: 'الأعضاء',
+              title: tr('الأعضاء'),
               subtitle: '${ar(m.members.length)} من ${ar(m.capacity)}'),
           GroupTile(
               icon: Icons.schedule_rounded,
               color: kGoldDeep,
-              title: 'الموعد القادم',
+              title: tr('الموعد القادم'),
               subtitle: m.times.isEmpty ? 'لم يُحدَّد' : m.times.first),
         ]),
         Padding(
@@ -418,14 +418,14 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
                     _save();
                     toast(context, m.requested ? 'أُرسل طلب الانضمام (نموذج)' : 'أُلغي الطلب');
                   },
-                  child: Text(m.requested ? 'طلبك قيد المراجعة' : 'طلب انضمام'),
+                  child: Text(m.requested ? tr('طلبك قيد المراجعة') : 'طلب انضمام'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: Colors.black),
-                  onPressed: () => showSoon(context, title: 'الاشتراك الشهري'),
+                  onPressed: () => showSoon(context, title: tr('الاشتراك الشهري')),
                   child: Text('اشترك \$${m.price.toStringAsFixed(0)} شهريًّا'),
                 ),
               ),
@@ -434,9 +434,9 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
         ),
         const SizedBox(height: 16),
         if (m.reports.isNotEmpty) ...[
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text('ملاحظات الشيخ السابقة', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(tr('ملاحظات الشيخ السابقة'), style: TextStyle(fontWeight: FontWeight.w700)),
           ),
           for (final r in m.reports.reversed.take(10))
             Card(
@@ -483,7 +483,7 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
           onPressed: () async {
             final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 6, minute: 0));
             if (t == null || !mounted) return;
-            final d = await _ask('أيام الموعد', hint: 'مثال: كل يوم، أو السبت والثلاثاء');
+            final d = await _ask('أيام الموعد', hint: tr('مثال: كل يوم، أو السبت والثلاثاء'));
             if (d == null) return;
             if (!mounted) return;
             m.times.add('${d.isEmpty ? 'كل يوم' : d} • ${t.format(context)}');
@@ -534,7 +534,7 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    tooltip: 'كتم',
+                    tooltip: tr('كتم'),
                     icon: Icon(mem.muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: mem.muted ? Colors.red : null),
                     onPressed: () {
                       mem.muted = !mem.muted;
@@ -597,7 +597,7 @@ class _MahfazaScreenState extends State<MahfazaScreen> {
                   child: TextField(
                     controller: _msg,
                     decoration: InputDecoration(
-                      hintText: 'اكتب رسالة…',
+                      hintText: tr('اكتب رسالة…'),
                       filled: true,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -675,7 +675,7 @@ class _SessionScreenState extends State<SessionScreen> {
         title: Text(w.t, textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 26, color: Colors.red.shade700)),
         content: TextField(
           controller: c,
-          decoration: const InputDecoration(hintText: 'ملاحظة للطالب (اختياري): مثل خطأ في التشكيل'),
+          decoration: InputDecoration(hintText: tr('ملاحظة للطالب (اختياري): مثل خطأ في التشكيل')),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
@@ -709,9 +709,9 @@ class _SessionScreenState extends State<SessionScreen> {
         title: Text('حلقة ${widget.m.name}'),
         actions: [
           IconButton(
-            tooltip: 'الاتصال الصوتي',
+            tooltip: tr('الاتصال الصوتي'),
             icon: const Icon(Icons.mic_none_rounded),
-            onPressed: () => showSoon(context, title: 'الاتصال الصوتي المباشر'),
+            onPressed: () => showSoon(context, title: tr('الاتصال الصوتي المباشر')),
           ),
         ],
       ),
@@ -734,7 +734,7 @@ class _SessionScreenState extends State<SessionScreen> {
                         context: context,
                         builder: (ctx) => AlertDialog(
                           title: Text(tr('افتح صفحة')),
-                          content: TextField(controller: c, autofocus: true, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'رقم الصفحة من 1 إلى 604')),
+                          content: TextField(controller: c, autofocus: true, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: tr('رقم الصفحة من 1 إلى 604'))),
                           actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('افتح')))],
                         ),
                       );
@@ -745,7 +745,7 @@ class _SessionScreenState extends State<SessionScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('صفحة ${ar(page)} • سورة ${surahName(q.surahOfPage(page))}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('الصفحة مفتوحة أمام الجميع • اضغط على الكلمة لتحديد الخطأ', style: const TextStyle(fontSize: 11.5)),
+                        Text(tr('الصفحة مفتوحة أمام الجميع • اضغط على الكلمة لتحديد الخطأ'), style: const TextStyle(fontSize: 11.5)),
                       ],
                     ),
                   ),
@@ -766,7 +766,7 @@ class _SessionScreenState extends State<SessionScreen> {
                     onWordTap: _tapWord,
                     onLongPress: (_) {},
                   )
-                : const Center(child: Text('صفحات المصحف غير متوفرة في هذه النسخة')),
+                : Center(child: Text(tr('صفحات المصحف غير متوفرة في هذه النسخة'))),
           ),
           SafeArea(
             top: false,

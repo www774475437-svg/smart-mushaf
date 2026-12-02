@@ -211,7 +211,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
           ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', style: const TextStyle(color: kGoldDeep))
           : null,
       trailing: IconButton(
-        tooltip: 'السور والتحميل',
+        tooltip: tr('السور والتحميل'),
         icon: Icon(Icons.info_outline_rounded, color: green),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
       ),
@@ -253,10 +253,10 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                   children: [
                     GestureDetector(
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
-                      child: Text('إضافة', style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 15)),
+                      child: Text(tr('إضافة'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 15)),
                     ),
-                    const Expanded(
-                      child: Text('اختيار التلاوة',
+                    Expanded(
+                      child: Text(tr('اختيار التلاوة'),
                           textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                     ),
                     GestureDetector(
@@ -273,7 +273,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 TextField(
                   onChanged: (v) => setState(() => q = v.trim()),
                   decoration: InputDecoration(
-                    hintText: 'بحث',
+                    hintText: tr('بحث'),
                     prefixIcon: const Icon(Icons.search_rounded),
                     filled: true,
                     fillColor: Colors.grey.withValues(alpha: 0.16),
@@ -326,7 +326,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                       ),
                     ListTile(
                       leading: Icon(Icons.translate_rounded, color: green),
-                      title: Text('تفاسير مكتوبة بثلاثين لغة', style: TextStyle(color: green, fontWeight: FontWeight.w600)),
+                      title: Text(tr('تفاسير مكتوبة بثلاثين لغة'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
                       trailing: const FwdIcon(color: Colors.grey),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
                     ),
@@ -339,7 +339,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 _group([
                   ListTile(
                     leading: Icon(Icons.library_music_outlined, color: green),
-                    title: Text('جميع القرّاء (أكثر من مئتي تلاوة)', style: TextStyle(color: green, fontWeight: FontWeight.w600)),
+                    title: Text(tr('جميع القرّاء (أكثر من مئتي تلاوة)'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
                     trailing: const FwdIcon(color: Colors.grey),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen(pick: true))),
                   ),

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'settings.dart';
+import 'tr_en.dart';
 
 /// The languages written from right to left.
 const _rtl = {'ar', 'ur', 'ku', 'fa', 'ps'};
@@ -14,7 +15,7 @@ TextDirection get uiDir => uiRtl ? TextDirection.rtl : TextDirection.ltr;
 String tr(String s) {
   final l = AppSettings.I.lang;
   if (l == 'ar') return s;
-  return _core[l]?[s] ?? _en[s] ?? s;
+  return _core[l]?[s] ?? _en[s] ?? kEnMore[s] ?? s;
 }
 
 /// The names seen first (the bar and the main headings) in the other languages.

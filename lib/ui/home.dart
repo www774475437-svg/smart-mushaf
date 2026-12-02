@@ -52,7 +52,7 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(22, 14, 16, 4),
                   child: Row(
                     children: [
-                      const Expanded(child: Text('تصفح', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.3))),
+                      Expanded(child: Text(tr('تصفح'), style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.3))),
                       Container(
                         decoration: BoxDecoration(
                           color: Theme.of(context).colorScheme.surface,
@@ -61,8 +61,8 @@ class HomeScreen extends StatelessWidget {
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(tooltip: 'البحث', onPressed: () => go(const SearchScreen()), icon: const Icon(Icons.search_rounded)),
-                          IconButton(tooltip: 'الإعدادات', onPressed: () => onTab(4), icon: const Icon(Icons.settings_rounded)),
+                          IconButton(tooltip: tr('البحث'), onPressed: () => go(const SearchScreen()), icon: const Icon(Icons.search_rounded)),
+                          IconButton(tooltip: tr('الإعدادات'), onPressed: () => onTab(4), icon: const Icon(Icons.settings_rounded)),
                         ]),
                       ),
                     ],
@@ -70,9 +70,9 @@ class HomeScreen extends StatelessWidget {
                 ),
                 AppSettings.I.hintSeen('home_mic')
                     ? const SizedBox.shrink()
-                    : const Padding(
+                    : Padding(
                         padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
-                        child: HintCard(id: 'home_mic', text: 'بطاقة «التسميع» هنا تفتح التسميع على آخر صفحة قرأتها، أو على سورة أو جزء.', icon: Icons.mic_rounded),
+                        child: HintCard(id: 'home_mic', text: tr('بطاقة «التسميع» هنا تفتح التسميع على آخر صفحة قرأتها، أو على سورة أو جزء.'), icon: Icons.mic_rounded),
                       ),
                 // the two large doors: remembrances and supplications
                 Padding(
@@ -80,7 +80,7 @@ class HomeScreen extends StatelessWidget {
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: _Door(
-                        title: 'الأذكار',
+                        title: tr('الأذكار'),
                         line: evening ? 'اقرأ أذكار المساء' : 'اقرأ أذكار الصباح',
                         note: 'الصباح والمساء والنوم وسائر الأحوال',
                         icon: evening ? Icons.nightlight_round : Icons.wb_sunny_rounded,
@@ -91,7 +91,7 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _Door(
-                        title: 'الأدعية',
+                        title: tr('الأدعية'),
                         line: 'من القرآن والسنة',
                         note: 'أدعية القرآن، والمأثور، وآداب الدعاء',
                         icon: Icons.volunteer_activism_rounded,
@@ -117,7 +117,7 @@ class HomeScreen extends StatelessWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('متابعة القراءة', style: TextStyle(color: softInk(context), fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            Text(tr('متابعة القراءة'), style: TextStyle(color: softInk(context), fontSize: 12.5, fontWeight: FontWeight.w600)),
                             Text('سورة ${surahName(q.surahOfPage(lp))}',
                                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
                           ]),
@@ -177,7 +177,7 @@ class HomeScreen extends StatelessWidget {
                       child: ListTile(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         leading: IconSquare(st.planDoneToday ? Icons.check_rounded : Icons.flag_rounded, brownOf(context)),
-                        title: Text(st.planDoneToday ? 'أتممت ورد الحفظ اليوم' : 'ورد الحفظ اليوم',
+                        title: Text(st.planDoneToday ? tr('أتممت ورد الحفظ اليوم') : 'ورد الحفظ اليوم',
                             style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(st.planDoneToday ? 'ورد الغد: ${planText()}' : planText()),
                         trailing: const FwdIcon(),
@@ -331,7 +331,7 @@ class _TasmeeCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(tr('التسميع'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
-                  Text('اقرأ من حفظك، والتطبيق يتابعك وينبّهك على الخطأ',
+                  Text(tr('اقرأ من حفظك، والتطبيق يتابعك وينبّهك على الخطأ'),
                       maxLines: 2, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
                 ]),
               ),
@@ -454,8 +454,8 @@ class _WeekCard extends StatelessWidget {
           Row(children: [
             TintSquare(Icons.article_rounded, brown, size: 36),
             const SizedBox(width: 10),
-            const Expanded(child: Text('القراءة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-            Text('آخر سبعة أيام', style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
+            Expanded(child: Text(tr('القراءة'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            Text(tr('آخر سبعة أيام'), style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: 10),
           Text('معدل الصفحات اليومي: ${ar(avg)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),

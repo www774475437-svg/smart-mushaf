@@ -157,7 +157,7 @@ class _BookTileState extends State<BookTile> {
       end = const SizedBox(width: 48, height: 48, child: Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D5B), size: 24));
     } else {
       end = IconButton(
-        tooltip: 'تنزيل ليُقرأ بلا إنترنت',
+        tooltip: tr('تنزيل ليُقرأ بلا إنترنت'),
         onPressed: _download,
         icon: Icon(Icons.cloud_download_rounded, color: brown, size: 24),
       );
@@ -226,7 +226,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   child: TextField(
                     onChanged: (v) => setState(() => _q = v),
                     decoration: InputDecoration(
-                      hintText: 'ابحث عن كتاب أو مؤلف',
+                      hintText: tr('ابحث عن كتاب أو مؤلف'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       filled: true,
                       fillColor: Theme.of(context).colorScheme.surface,
@@ -238,7 +238,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 if (f.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   if (hits.isEmpty)
-                    const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا نتائج')))
+                    Padding(padding: EdgeInsets.all(30), child: Center(child: Text(tr('لا نتائج'))))
                   else
                     ListCard([for (final t in hits) BookTile(t, key: ValueKey('h${t.id}'), onChanged: () => setState(() {}))]),
                 ] else ...[
@@ -292,7 +292,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ListCard([
                     RowTile(
                       leading: const BookCover(Color(0xFF2F5D4E)),
-                      title: 'المصحف',
+                      title: tr('المصحف'),
                       sub: 'سورة ${surahName(q.surahOfPage(lp))} • صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
                       onTap: () {
                         if (books.isNotEmpty) AppSettings.I.books = const [];
@@ -301,7 +301,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                     RowTile(
                       leading: const BookCover(_cDhikr, icon: Icons.auto_stories_rounded),
-                      title: 'فقه الأدعية والأذكار',
+                      title: tr('فقه الأدعية والأذكار'),
                       sub: fiqh > 0 && FiqhBook.I.pages.length > fiqh
                           ? 'الجزء ${ar(FiqhBook.I.pages[fiqh].vol)} • صفحة ${ar(FiqhBook.I.pages[fiqh].no)}'
                           : 'عبد الرزاق بن عبد المحسن البدر',
@@ -312,7 +312,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     SectionTitle('الكتب المنزَّلة',
                         trailing: mine.length > 4
                             ? TextButton(
-                                onPressed: () => _go(ShelfScreen(title: 'الكتب المنزَّلة', books: mine)),
+                                onPressed: () => _go(ShelfScreen(title: tr('الكتب المنزَّلة'), books: mine)),
                                 child: Text('الكل • ${ar(mine.length)}'))
                             : null),
                     ListCard([for (final t in mine.take(4)) BookTile(t, key: ValueKey('m${t.id}'), onChanged: () => setState(() {}))]),
@@ -321,31 +321,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ListCard([
                     RowTile(
                       leading: TintSquare(Icons.menu_book_rounded, brown),
-                      title: 'كتب التفسير',
+                      title: tr('كتب التفسير'),
                       sub: '${ar(tafsirs.length)} تفسيرًا، منها ابن كثير والطبري والبغوي والسعدي',
-                      onTap: () => _go(ShelfScreen(title: 'كتب التفسير', books: tafsirs)),
+                      onTap: () => _go(ShelfScreen(title: tr('كتب التفسير'), books: tafsirs)),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.spellcheck_rounded, brown),
-                      title: 'غريب القرآن والإعراب',
+                      title: tr('غريب القرآن والإعراب'),
                       sub: '${ar(lugha.length)} كتب في معاني الكلمات والإعراب',
-                      onTap: () => _go(ShelfScreen(title: 'غريب القرآن والإعراب', books: lugha)),
+                      onTap: () => _go(ShelfScreen(title: tr('غريب القرآن والإعراب'), books: lugha)),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.translate_rounded, brown),
-                      title: 'الترجمات',
+                      title: tr('الترجمات'),
                       sub: '${ar(langs.length)} ترجمة وتفسيرًا بلغات أخرى',
-                      onTap: () => _go(ShelfScreen(title: 'الترجمات', books: langs, byLanguage: true)),
+                      onTap: () => _go(ShelfScreen(title: tr('الترجمات'), books: langs, byLanguage: true)),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.volunteer_activism_rounded, brown),
-                      title: 'الأذكار والدعاء والأسماء الحسنى',
+                      title: tr('الأذكار والدعاء والأسماء الحسنى'),
                       sub: 'حصن المسلم، فقه الأدعية والأذكار، شرح الأسماء الحسنى',
                       onTap: () => _go(const _DhikrShelf()),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.headphones_rounded, brown),
-                      title: 'التفاسير والشروح الصوتية',
+                      title: tr('التفاسير والشروح الصوتية'),
                       sub: 'في خانة «استمع»',
                       onTap: () => navRequest.value = kTabListen,
                     ),
@@ -354,37 +354,37 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ListCard([
                     RowTile(
                       leading: TintSquare(Icons.record_voice_over_rounded, brown),
-                      title: 'الحفظ والتسميع',
+                      title: tr('الحفظ والتسميع'),
                       sub: 'التسميع بالصوت، واختبار الإخفاء',
                       onTap: () => _go(const MemorizeScreen()),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.rule_rounded, brown),
-                      title: 'أخطائي',
+                      title: tr('أخطائي'),
                       sub: st.mistakes.isEmpty ? 'لا أخطاء محفوظة' : '${ar(st.mistakes.length)} آية تحتاج مراجعة',
                       onTap: () => _go(const MemorizeScreen(tab: 2)),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.flag_rounded, brown),
-                      title: 'خطة الحفظ اليومية',
+                      title: tr('خطة الحفظ اليومية'),
                       sub: st.hasPlan ? planText() : 'ورد كل يوم مع تذكير',
                       onTap: () => _go(const HifzPlanScreen()),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.grid_view_rounded, brown),
-                      title: 'خريطة الحفظ',
+                      title: tr('خريطة الحفظ'),
                       sub: '${ar(st.memorized.length)} سورة محفوظة من ${ar(114)}',
                       onTap: () => _go(const HifzMapScreen()),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.quiz_rounded, brown),
-                      title: 'اختبار الحفظ',
+                      title: tr('اختبار الحفظ'),
                       sub: 'ثمانية أنواع من الأسئلة',
                       onTap: () => _go(const QuizScreen(kind: 2)),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.emoji_events_rounded, brown),
-                      title: 'الإنجازات',
+                      title: tr('الإنجازات'),
                       sub: 'الأهداف والأوسمة',
                       onTap: () => _go(const AchievementsScreen()),
                     ),
@@ -393,7 +393,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ListCard([
                     RowTile(
                       leading: TintSquare(Icons.bookmarks_rounded, brown),
-                      title: 'الفهرس والعلامات',
+                      title: tr('الفهرس والعلامات'),
                       sub: 'السور والأجزاء، وعلاماتك وتظليلاتك',
                       onTap: () => showFihris(context, page: lp, onGo: (p, g) {
                         mushafRequest.value = (p, g);
@@ -402,13 +402,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                     RowTile(
                       leading: TintSquare(Icons.format_list_numbered_rtl_rounded, brown),
-                      title: 'فهرس السور',
+                      title: tr('فهرس السور'),
                       sub: 'السور والأجزاء، وقراءة السورة بالرواية المختارة',
                       onTap: () => _go(const IndexScreen()),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.sticky_note_2_rounded, brown),
-                      title: 'ملاحظاتي',
+                      title: tr('ملاحظاتي'),
                       sub: st.notes.isEmpty ? 'ما تكتبه على الآيات' : '${ar(st.notes.length)} ملاحظة',
                       onTap: () => _go(const NotesScreen()),
                     ),
@@ -416,7 +416,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
                     child: Text(
-                        'الكتاب يُفتح مع المصحف: كل آية وتحتها شرحها. علامة الصح تعني أنه على جوالك ويُقرأ بلا إنترنت، والضغط المطوّل على كتاب منزَّل يحذفه.',
+                        tr('الكتاب يُفتح مع المصحف: كل آية وتحتها شرحها. علامة الصح تعني أنه على جوالك ويُقرأ بلا إنترنت، والضغط المطوّل على كتاب منزَّل يحذفه.'),
                         style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                   ),
                 ],
@@ -466,7 +466,7 @@ class _ShelfScreenState extends State<ShelfScreen> {
             child: TextField(
               onChanged: (v) => setState(() => _q = v),
               decoration: InputDecoration(
-                hintText: 'بحث',
+                hintText: tr('بحث'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surface,
@@ -476,7 +476,7 @@ class _ShelfScreenState extends State<ShelfScreen> {
             ),
           ),
           if (l.isEmpty)
-            const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا نتائج')))
+            Padding(padding: EdgeInsets.all(30), child: Center(child: Text(tr('لا نتائج'))))
           else if (widget.byLanguage)
             for (final n in names) ...[
               SectionTitle(n),
@@ -486,7 +486,7 @@ class _ShelfScreenState extends State<ShelfScreen> {
             ListCard([for (final t in l) BookTile(t, key: ValueKey(t.id))]),
           Padding(
             padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
-            child: Text('اضغط على الكتاب ليُفتح مع المصحف، وعلى السحابة لتنزيله فيُقرأ بلا إنترنت.',
+            child: Text(tr('اضغط على الكتاب ليُفتح مع المصحف، وعلى السحابة لتنزيله فيُقرأ بلا إنترنت.'),
                 style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
           ),
         ],
@@ -508,28 +508,28 @@ class _DhikrShelf extends StatelessWidget {
         ListCard([
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.auto_stories_rounded),
-            title: 'فقه الأدعية والأذكار',
+            title: tr('فقه الأدعية والأذكار'),
             sub: 'عبد الرزاق بن عبد المحسن البدر • ثلاثة أجزاء',
             trailing: ok,
             onTap: () => go(const FiqhBookScreen()),
           ),
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.wb_sunny_rounded),
-            title: 'حصن المسلم',
+            title: tr('حصن المسلم'),
             sub: 'سعيد بن علي بن وهف القحطاني • الأذكار بأبوابها',
             trailing: ok,
             onTap: () => go(const AdhkarScreen()),
           ),
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.volunteer_activism_rounded),
-            title: 'الأدعية من القرآن والسنة',
+            title: tr('الأدعية من القرآن والسنة'),
             sub: 'أدعية القرآن بنص المصحف، وأبواب الدعاء المأثور',
             trailing: ok,
             onTap: () => go(const DuaScreen()),
           ),
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.menu_book_rounded),
-            title: 'شرح أسماء الله الحسنى',
+            title: tr('شرح أسماء الله الحسنى'),
             sub: 'سعيد بن علي بن وهف القحطاني • ٩٩ اسمًا',
             trailing: ok,
             onTap: () => go(const AsmaScreen()),

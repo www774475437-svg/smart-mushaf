@@ -41,7 +41,7 @@ class _IndexScreenState extends State<IndexScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('الفهرس')),
-          bottom: const TabBar(tabs: [Tab(text: 'السور'), Tab(text: 'الأجزاء'), Tab(text: 'العلامات')]),
+          bottom: TabBar(tabs: [Tab(text: tr('السور')), Tab(text: tr('الأجزاء')), Tab(text: tr('العلامات'))]),
         ),
         body: TabBarView(
           children: [
@@ -66,7 +66,7 @@ class _IndexScreenState extends State<IndexScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                   child: TextField(
                     decoration: InputDecoration(
-                      hintText: 'ابحث عن سورة…',
+                      hintText: tr('ابحث عن سورة…'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       filled: true,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
@@ -86,7 +86,7 @@ class _IndexScreenState extends State<IndexScreen> {
                         subtitle: Text(
                             '${q.surahMeccan[s] ? 'مكية' : 'مدنية'} • آياتها ${ar(q.surahCount[s])} • صفحة ${ar(q.surahPage(s))}'),
                         trailing: IconButton(
-                          tooltip: 'استمع للسورة',
+                          tooltip: tr('استمع للسورة'),
                           icon: const Icon(Icons.play_circle_outline_rounded, color: kEmerald),
                           onPressed: () {
                             AudioCtl.I.playSurah(s);
@@ -127,10 +127,10 @@ class _IndexScreenState extends State<IndexScreen> {
                 final bs = UserStore.I.bookmarks;
                 final hl = UserStore.I.highlights.keys.toList()..sort();
                 if (bs.isEmpty && hl.isEmpty && UserStore.I.notes.isEmpty && UserStore.I.fawasil.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Padding(
                       padding: EdgeInsets.all(30),
-                      child: Text('لا توجد علامات بعد.\nاضغط مطولاً على أي آية واختر «علامة» أو «تظليل».',
+                      child: Text(tr('لا توجد علامات بعد.\nاضغط مطولاً على أي آية واختر «علامة» أو «تظليل».'),
                           textAlign: TextAlign.center, style: TextStyle(height: 1.8)),
                     ),
                   );
@@ -162,9 +162,9 @@ class _IndexScreenState extends State<IndexScreen> {
                         ),
                       ),
                     if (UserStore.I.notes.isNotEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
-                        child: Text('ملاحظاتي', style: TextStyle(fontWeight: FontWeight.w700)),
+                        child: Text(tr('ملاحظاتي'), style: TextStyle(fontWeight: FontWeight.w700)),
                       ),
                     for (final e in UserStore.I.notes.entries)
                       ListTile(
@@ -174,9 +174,9 @@ class _IndexScreenState extends State<IndexScreen> {
                         onTap: () => MushafScreen.open(context, q.ayahs[e.key].page, flashG: e.key),
                       ),
                     if (hl.isNotEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
-                        child: Text('الآيات المظلّلة', style: TextStyle(fontWeight: FontWeight.w700)),
+                        child: Text(tr('الآيات المظلّلة'), style: TextStyle(fontWeight: FontWeight.w700)),
                       ),
                     for (final g in hl)
                       ListTile(
