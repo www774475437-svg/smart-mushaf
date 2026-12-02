@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/tr.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
