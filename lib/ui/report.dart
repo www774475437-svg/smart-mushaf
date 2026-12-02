@@ -41,7 +41,7 @@ class WeeklyReportScreen extends StatelessWidget {
           final weak = st.pageStatus.values.where((v) => v != 1).length;
 
           final text = StringBuffer()
-            ..writeln('تقريري الأسبوعي في «المصحف الذكي»')
+            ..writeln('تقريري الأسبوعي في «تبيان القرآن»')
             ..writeln('قرأت ${ar(total)} صفحة في ${ar(active)} أيام')
             ..writeln('الأيام المتتالية: ${ar(st.streak)}')
             ..writeln('سمّعت ${ar(tp)} صفحة')

@@ -64,7 +64,7 @@ class SmartMushafApp extends StatelessWidget {
       builder: (context, _) {
         final night = AppSettings.I.theme == ReadTheme.night;
         return MaterialApp(
-          title: 'المصحف الذكي',
+          title: 'تبيان القرآن',
           debugShowCheckedModeBanner: false,
           // the interface follows the chosen language, and so does its direction
           locale: Locale(uiRtl ? 'ar' : 'en'),
@@ -77,6 +77,21 @@ class SmartMushafApp extends StatelessWidget {
           theme: buildTheme(false),
           darkTheme: buildTheme(true),
           themeMode: night ? ThemeMode.dark : ThemeMode.light,
+          // a wide screen (iPad, an unfolded phone): the app keeps a phone's comfortable width in the middle
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            const maxW = 720.0;
+            if (child == null || mq.size.width <= maxW) return child ?? const SizedBox.shrink();
+            return ColoredBox(
+              color: pageColors(AppSettings.I.theme).bg,
+              child: Center(
+                child: SizedBox(
+                  width: maxW,
+                  child: MediaQuery(data: mq.copyWith(size: Size(maxW, mq.size.height)), child: ClipRect(child: child)),
+                ),
+              ),
+            );
+          },
           home: const Boot(),
         );
       },
@@ -118,7 +133,7 @@ class _BootState extends State<Boot> {
                   child: Image.asset('assets/images/logo.png', width: 120, height: 120),
                 ),
                 const SizedBox(height: 18),
-                Text(tr('المصحف الذكي'),
+                Text(tr('تبيان القرآن'),
                     style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 18),
                 if (snap.hasError)

@@ -94,7 +94,7 @@ class AudioCtl extends ChangeNotifier {
 
   /// Every source carries a title so it shows on the lock screen and in the notification.
   AudioSource _src(String local, String url, String title, String artist) {
-    final tag = MediaItem(id: '${_tagN++}:$url', title: title, artist: artist, album: 'المصحف الذكي');
+    final tag = MediaItem(id: '${_tagN++}:$url', title: title, artist: artist, album: 'تبيان القرآن');
     if (_docs.isNotEmpty && File(local).existsSync()) return AudioSource.file(local, tag: tag);
     return AudioSource.uri(Uri.parse(url), tag: tag);
   }
@@ -363,7 +363,7 @@ class AudioCtl extends ChangeNotifier {
       await player.setLoopMode(LoopMode.off);
       await player.setSpeed(1.0);
       await player.setAudioSource(
-          AudioSource.asset('assets/sounds/$name.wav', tag: MediaItem(id: 'chime:${_tagN++}', title: 'تسميع', album: 'المصحف الذكي')));
+          AudioSource.asset('assets/sounds/$name.wav', tag: MediaItem(id: 'chime:${_tagN++}', title: 'تسميع', album: 'تبيان القرآن')));
       await player.play().timeout(const Duration(seconds: 2));
       await player.stop();
     } catch (_) {}
@@ -448,7 +448,7 @@ class AudioCtl extends ChangeNotifier {
       await player.setSpeed(AppSettings.I.speed);
       Future<void> open(String u) => player
           .setAudioSource(AudioSource.uri(Uri.parse(u.replaceFirst('http://', 'https://')),
-              tag: MediaItem(id: '${_tagN++}:$u', title: sub, artist: title, album: 'المصحف الذكي')))
+              tag: MediaItem(id: '${_tagN++}:$u', title: sub, artist: title, album: 'تبيان القرآن')))
           .timeout(const Duration(seconds: 25));
       try {
         await open(url);

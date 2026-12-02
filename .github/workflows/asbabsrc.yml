@@ -1,0 +1,55 @@
+name: asbab-src
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch the book text
+        run: |
+          mkdir -p src && cd src
+          for u in \
+            "https://files.turath.io/books-v3/11547.json" \
+            "https://files.turath.io/books/11547.json" \
+            "https://api.turath.io/book?id=11547&include=indexes&ver=3" \
+            "https://api.turath.io/page?book_id=11547&pg=1&ver=3" ; do
+            n=$(echo "$u" | md5sum | cut -c1-8)
+            code=$(curl -sS -L -m 120 -A "Mozilla/5.0" -o "$n.bin" -w "%{http_code}" "$u" || echo ERR)
+            echo "$code $(stat -c%s "$n.bin" 2>/dev/null) $u" | tee -a log.txt
+            head -c 300 "$n.bin" | tee -a log.txt; echo | tee -a log.txt
+          done
+          # page by page as a fallback
+          python3 - <<'PY'
+          import json, urllib.request, time
+          out = []
+          for pg in range(1, 400):
+              try:
+                  r = urllib.request.Request(f"https://api.turath.io/page?book_id=11547&pg={pg}&ver=3", headers={"User-Agent": "Mozilla/5.0"})
+                  d = json.loads(urllib.request.urlopen(r, timeout=40).read().decode("utf-8"))
+              except Exception as e:
+                  print("stop at", pg, e)
+                  break
+              if not d.get("text"):
+                  print("empty at", pg)
+                  break
+              out.append(d)
+              time.sleep(0.15)
+          json.dump(out, open("pages.json", "w", encoding="utf-8"), ensure_ascii=False)
+          print("pages", len(out))
+          PY
+          ls -la
+      - name: keep it on a side branch
+        run: |
+          git config user.name "www774475437-svg"
+          git config user.email "338496743+www774475437-svg@users.noreply.github.com"
+          git checkout --orphan asbab-src
+          git rm -rfq --cached . || true
+          git add -f src
+          git commit -qm "asbab source"
+          git push -f origin asbab-src

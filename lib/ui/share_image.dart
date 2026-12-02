@@ -106,7 +106,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
                           child: Image.asset('assets/images/logo.png', width: 20, height: 20),
                         ),
                         const SizedBox(width: 6),
-                        Text('المصحف الذكي', style: TextStyle(color: fg.withValues(alpha: 0.75), fontSize: 12)),
+                        Text('تبيان القرآن', style: TextStyle(color: fg.withValues(alpha: 0.75), fontSize: 12)),
                       ],
                     ),
                   ],

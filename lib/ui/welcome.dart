@@ -101,7 +101,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: Row(children: [
               ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/images/logo.png', width: 38, height: 38)),
               const SizedBox(width: 10),
-              const Expanded(child: Text('المصحف الذكي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kEmeraldDark))),
+              const Expanded(child: Text('تبيان القرآن', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kEmeraldDark))),
               OutlinedButton.icon(
                 onPressed: _language,
                 icon: const Icon(Icons.language_rounded, size: 18),

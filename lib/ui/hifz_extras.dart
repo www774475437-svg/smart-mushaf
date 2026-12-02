@@ -203,7 +203,7 @@ class _BackupScreenState extends State<BackupScreen> {
       await Share.shareXFiles([
         XFile.fromData(Uint8List.fromList(utf8.encode(text)),
             name: 'smart-mushaf-${d.year}-${d.month}-${d.day}.json', mimeType: 'application/json')
-      ], text: 'نسخة احتياطية من المصحف الذكي');
+      ], text: 'نسخة احتياطية من تبيان القرآن');
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: text));
       if (mounted) toast(context, 'نُسخت النسخة الاحتياطية، ألصقها في مكان تحفظه');
@@ -272,7 +272,7 @@ class _BackupScreenState extends State<BackupScreen> {
                         if (_c.text.trim().isEmpty) return;
                         final ok = await UserStore.I.importJson(_c.text);
                         if (!context.mounted) return;
-                        toast(context, ok ? 'استُرجعت بياناتك' : 'هذا النص ليس نسخة احتياطية من المصحف الذكي');
+                        toast(context, ok ? 'استُرجعت بياناتك' : 'هذا النص ليس نسخة احتياطية من تبيان القرآن');
                         if (ok) _c.clear();
                       },
                       icon: const Icon(Icons.restore_rounded),
