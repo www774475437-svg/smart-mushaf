@@ -78,7 +78,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
+        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
 
       - name: Name the APK
         run: cp build/app/outputs/flutter-apk/app-release.apk smart-mushaf-1.0.${{ github.run_number }}.apk
@@ -128,7 +128,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build website
-        run: flutter build web --release --base-href /smart-mushaf/
+        run: flutter build web --release --base-href /smart-mushaf/ --dart-define=BUILD=${{ github.run_number }}
 
       - name: Add the Hajuri mushaf (served by the site so every browser can play it)
         env:
@@ -140,7 +140,7 @@ jobs:
           du -sh build/web
 
       - name: Add the privacy and support pages
-        run: cp tool/site/*.html build/web/
+        run: cp tool/site/*.html tool/site/*.json build/web/
 
       - name: Publish website (gh-pages branch)
         uses: peaceiris/actions-gh-pages@v4

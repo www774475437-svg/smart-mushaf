@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/majlis_store.dart';
 import '../services/settings.dart';
 import 'common.dart';
+import 'majlis_cert.dart';
 import 'majlis_room.dart';
 
 /// A small coloured word beside a name: who he is in the circle.
@@ -142,16 +143,6 @@ class _MajlisScreenState extends State<MajlisScreen> {
     }
   }
 
-  Future<void> _unlock() async {
-    if (st.dev) {
-      if (await askSure(context, 'الخروج من وضع المطوّر؟')) st.lock();
-      return;
-    }
-    final c = await askText(context, 'مفتاح المطوّر', type: TextInputType.number, ok: 'دخول');
-    if (c == null || c.isEmpty || !mounted) return;
-    toast(context, st.unlock(c) ? 'أهلًا بك، فُتحت صلاحيات المطوّر' : 'المفتاح غير صحيح');
-  }
-
   void _open(Halaqa h) {
     if (st.roleIn(h) == Role.guest) {
       showJoin(context, h);
@@ -168,6 +159,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
         final items = st.list.where((m) => m.branch == branch).toList();
         return Scaffold(
           appBar: AppBar(title: Text(tr('مجلس الحفاظ')), actions: [
+            IconButton(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
             IconButton(tooltip: tr('حسابي'), icon: const Icon(Icons.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
           ]),
           floatingActionButton: st.dev && st.viewAs == Role.dev
@@ -222,16 +214,13 @@ class _MajlisScreenState extends State<MajlisScreen> {
           style: const TextStyle(color: Colors.white70, height: 1.7),
         ),
         const SizedBox(height: 12),
-        GestureDetector(
-          onLongPress: _unlock,
-          child: Container(
+        Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(20)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (st.dev) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Icons.verified_rounded, color: kGold, size: 16)),
               Text('${tr('رقمك')}: ${st.myNumber}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700)),
             ]),
-          ),
         ),
       ]),
     );
@@ -246,6 +235,19 @@ class _MajlisScreenState extends State<MajlisScreen> {
           title: tr('لوحة المطوّر'),
           subtitle: tr('المشتركون والقنوات والدخل والإحصاءات'),
           onTap: () => _go(const DevDashboard())),
+      SwitchListTile(
+          value: !st.hidden,
+          title: Text(tr('إظهار «المجلس» للمتابعين'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+          subtitle: Text(tr('إذا أخفيته بقي ظاهرًا للمشترك ولك'), style: const TextStyle(fontSize: 12.5)),
+          onChanged: (v) => st.setHidden(!v)),
+      GroupTile(
+          icon: Icons.lock_outline_rounded,
+          color: kGoldDeep,
+          title: tr('إغلاق خانة المطوّر'),
+          subtitle: tr('تُفتح من جديد بالضغط على رقم الإصدار ١٥ مرة ثم المفتاح'),
+          onTap: () async {
+            if (await askSure(context, 'إغلاق خانة المطوّر؟')) st.lock();
+          }),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -2,7 +2,13 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Whether the «المجلس» tab shows in the bottom bar on this phone.
+final ValueNotifier<bool> majlisVisible = ValueNotifier(true);
+
+const kSite = 'https://www774475437-svg.github.io/smart-mushaf/';
 
 /// Who a person is inside one circle. The developer owns everything; the sheikh teaches and
 /// broadcasts; the supervisor watches the messages; the student recites; a guest only looks.
@@ -80,6 +86,19 @@ class Member {
     return l;
   }
 
+  /// What the sheikh set for him to memorize now, and the steps of his plan: {x, done}.
+  String get wird => '${d['wird'] ?? ''}';
+  set wird(String v) => d['wird'] = v;
+  bool get wirdDone => _b('wirdDone');
+  set wirdDone(bool v) => d['wirdDone'] = v;
+  List<Map<String, dynamic>> get plan {
+    final v = d['plan'];
+    if (v is List<Map<String, dynamic>>) return v;
+    final l = _maps(v);
+    d['plan'] = l;
+    return l;
+  }
+
   /// Days he attended, as yyyymmdd.
   List<int> get days {
     final v = d['days'];
@@ -120,6 +139,11 @@ class Halaqa {
   late final List<Map<String, dynamic>> flags = _maps(d['flags']);
   late final List<Map<String, dynamic>> requests = _maps(d['requests']);
   late final List<Map<String, dynamic>> anns = _maps(d['anns']);
+
+  /// Issued certificates (never changed after they are issued), competitions, and private bookings.
+  late final List<Map<String, dynamic>> certs = _maps(d['certs']);
+  late final List<Map<String, dynamic>> comps = _maps(d['comps']);
+  late final List<Map<String, dynamic>> books = _maps(d['books']);
   late final List<String> times = List<String>.from(d['times'] as List? ?? const []);
   late final List<String> hands = List<String>.from(d['hands'] as List? ?? const []);
   late final Map<String, dynamic> present = Map<String, dynamic>.from(d['present'] as Map? ?? const {});
@@ -136,6 +160,9 @@ class Halaqa {
         'flags': flags,
         'requests': requests,
         'anns': anns,
+        'certs': certs,
+        'comps': comps,
+        'books': books,
         'times': times,
         'hands': hands,
         'present': present,
@@ -153,6 +180,13 @@ class Halaqa {
   int get capacity => (d['cap'] as num?)?.toInt() ?? 50;
   set capacity(int v) => d['cap'] = v;
   double get price => (d['price'] as num?)?.toDouble() ?? 6;
+
+  String get sanad => '${d['sanad'] ?? ''}';
+  set sanad(String v) => d['sanad'] = v;
+
+  /// The sheikh's signature: strokes of points between 0 and 1.
+  List get sig => d['sig'] as List? ?? const [];
+  set sig(List v) => d['sig'] = v;
 
   bool get allowVoice => d['voice'] != false;
   set allowVoice(bool v) => d['voice'] = v;
@@ -232,6 +266,8 @@ class MajlisStore extends ChangeNotifier {
     }
     myName = p.getString('majlisName') ?? '';
     dev = p.getBool('majlisDev') ?? false;
+    hidden = p.getBool('majlisHidden') ?? false;
+    remoteOn = p.getBool('majlisRemote') ?? true;
     try {
       blocks = _maps(jsonDecode(p.getString('majlisBlocks') ?? '[]'));
     } catch (_) {}
@@ -241,7 +277,54 @@ class MajlisStore extends ChangeNotifier {
     } catch (_) {}
     if (list.isEmpty) list = _samples();
     loaded = true;
+    _syncVisible();
     notifyListeners();
+    _fetchFlags();
+  }
+
+  /// The developer's switch (this phone) and the published switch (every phone).
+  bool hidden = false;
+  bool remoteOn = true;
+
+  bool get member => list.any((h) => h.member(myNumber) != null);
+
+  /// Hidden from followers when the developer says so; a subscriber and the developer always see it.
+  void _syncVisible() => majlisVisible.value = dev || member || (remoteOn && !hidden);
+
+  void setHidden(bool v) {
+    hidden = v;
+    _p?.setBool('majlisHidden', v);
+    _syncVisible();
+    notifyListeners();
+  }
+
+  Future<void> _fetchFlags() async {
+    try {
+      final r = await http.get(Uri.parse('${kSite}flags.json')).timeout(const Duration(seconds: 12));
+      if (r.statusCode != 200) return;
+      final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+      remoteOn = j['majlis'] != false;
+      _p?.setBool('majlisRemote', remoteOn);
+      _syncVisible();
+    } catch (_) {}
+  }
+
+  /// A certificate by its number, in any circle.
+  (Halaqa, Map<String, dynamic>)? findCert(String no) {
+    final n = no.trim().toUpperCase();
+    for (final h in list) {
+      for (final c in h.certs) {
+        if ('${c['no']}'.toUpperCase() == n) return (h, c);
+      }
+    }
+    return null;
+  }
+
+  String newCertNo() {
+    while (true) {
+      final n = 'TQ${10000000 + math.Random().nextInt(89999999)}';
+      if (findCert(n) == null) return n;
+    }
   }
 
   String newNumber() => (1000000 + math.Random().nextInt(8999999)).toString();
@@ -330,6 +413,7 @@ class MajlisStore extends ChangeNotifier {
     dev = true;
     viewAs = Role.dev;
     _p?.setBool('majlisDev', true);
+    _syncVisible();
     notifyListeners();
     return true;
   }
@@ -337,6 +421,7 @@ class MajlisStore extends ChangeNotifier {
   void lock() {
     dev = false;
     _p?.setBool('majlisDev', false);
+    _syncVisible();
     notifyListeners();
   }
 

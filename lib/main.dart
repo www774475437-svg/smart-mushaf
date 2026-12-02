@@ -11,6 +11,7 @@ import 'data/quran.dart';
 import 'data/reciters.dart';
 import 'data/tafsir.dart';
 import 'services/audio.dart';
+import 'services/majlis_store.dart';
 import 'services/settings.dart';
 import 'services/store.dart';
 import 'ui/common.dart';
@@ -171,6 +172,8 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     super.initState();
     rootTab.value = _i;
     navRequest.addListener(_onNav);
+    majlisVisible.addListener(_onMajlis);
+    MajlisStore.I.load();
     Notify.init();
     if (WidgetBridge.supported) {
       WidgetBridge.init();
@@ -196,6 +199,12 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     _fade.forward(from: 0.3);
   }
 
+  void _onMajlis() {
+    if (!mounted) return;
+    if (!majlisVisible.value && _i == kTabMajlis) _i = _home;
+    setState(() {});
+  }
+
   void _onNav() {
     final i = navRequest.value;
     if (i == null || !mounted) return;
@@ -206,6 +215,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     navRequest.removeListener(_onNav);
+    majlisVisible.removeListener(_onMajlis);
     _sub?.cancel();
     _fade.dispose();
     super.dispose();

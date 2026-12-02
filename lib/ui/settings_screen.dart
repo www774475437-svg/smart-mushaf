@@ -8,6 +8,7 @@ import '../services/settings.dart';
 import 'books.dart';
 import 'common.dart';
 import 'reciters_screen.dart';
+import '../services/majlis_store.dart';
 import 'topics_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -306,6 +307,14 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => launchUrl(Uri.parse('https://t.me/alhsaar4'), mode: LaunchMode.externalApplication),
                 ),
                 GroupTile(
+                  icon: Icons.numbers_rounded,
+                  color: const Color(0xFF607D8B),
+                  title: tr('الإصدار'),
+                  subtitle: '1.0.${const String.fromEnvironment('BUILD', defaultValue: '0')}',
+                  trailing: const SizedBox.shrink(),
+                  onTap: () => versionTap(context),
+                ),
+                GroupTile(
                   icon: Icons.info_outline_rounded,
                   color: Color(0xFF607D8B),
                   title: tr('المصادر'),
@@ -542,4 +551,37 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
       ),
     );
   }
+}
+
+int _vTaps = 0;
+int _vLast = 0;
+
+/// Fifteen quick taps on the version open the developer's key; nothing shows before that.
+Future<void> versionTap(BuildContext context) async {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  if (now - _vLast > 1500) _vTaps = 0;
+  _vLast = now;
+  if (++_vTaps < 15) return;
+  _vTaps = 0;
+  final st = MajlisStore.I;
+  await st.load();
+  if (!context.mounted) return;
+  if (st.dev) {
+    toast(context, 'خانة المطوّر مفتوحة في المجلس');
+    return;
+  }
+  final c = TextEditingController();
+  final code = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('مفتاح المطوّر')),
+      content: TextField(controller: c, autofocus: true, obscureText: true, keyboardType: TextInputType.number),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('دخول'))),
+      ],
+    ),
+  );
+  if (code == null || code.isEmpty || !context.mounted) return;
+  toast(context, st.unlock(code) ? 'فُتحت خانة المطوّر في المجلس' : 'المفتاح غير صحيح');
 }

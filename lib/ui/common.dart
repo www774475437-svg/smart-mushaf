@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
+import '../services/majlis_store.dart' show majlisVisible;
 import '../services/settings.dart';
 
 const kEmerald = Color(0xFF0F5C4A);
@@ -375,7 +376,7 @@ String hizbLabel(int hq) {
 /// The main sections of the app, by their place in the root stack.
 /// «المجلس» shows everywhere while it is tried on TestFlight; a visitor sees the circles and «قريبًا» at the subscription.
 /// Before a version goes to App Review this is decided again.
-bool get kMajlisOn => true;
+bool get kMajlisOn => majlisVisible.value;
 
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
 bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;

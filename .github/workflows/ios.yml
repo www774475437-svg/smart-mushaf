@@ -59,7 +59,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build (unsigned archive)
-        run: flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
+        run: flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
 
       - name: Sign and upload to App Store Connect
         run: |

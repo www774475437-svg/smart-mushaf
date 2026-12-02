@@ -29,6 +29,7 @@ dependencies:
   timezone: ^0.9.4
   sherpa_onnx: 2.0.1
   record: ^6.0.0
+  qr_flutter: ^4.1.0
 
 flutter:
   uses-material-design: true

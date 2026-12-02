@@ -14,6 +14,7 @@ import '../services/settings.dart';
 import '../services/store.dart';
 import 'common.dart';
 import 'majlis.dart';
+import 'majlis_more.dart';
 import 'mushaf_lines.dart';
 
 const _red = Color(0xFFC62828);
@@ -148,6 +149,8 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
         if (h.mod.isNotEmpty) GroupTile(icon: Icons.shield_outlined, color: _blue, title: h.mod, subtitle: tr(roleName(Role.mod, woman: h.women))),
         GroupTile(icon: Icons.groups_rounded, color: _blue, title: tr('الأعضاء'), subtitle: '${ar(h.members.length)} ${tr('من')} ${ar(h.capacity)}'),
       ]),
+      if (role == Role.student && st.meIn(h) != null) MyWirdCard(h: h, m: st.meIn(h)!),
+      HalaqaTools(h: h),
       if (staff && h.openRequests > 0)
         GroupCard(title: 'طلبات القبول', children: [
           for (final r in h.requests.where((r) => r['state'] == null))
@@ -989,6 +992,7 @@ class _StudentScreenState extends State<StudentScreen> {
                 onTap: () => showReport(context, r),
               ),
           ]),
+        StudentTools(h: h, m: m),
         GroupCard(title: 'الصلاحيات', children: [
           SwitchListTile(value: !m.muted, title: Text(tr('يكتب في المنتدى')), onChanged: (v) => up(() => m.muted = !v)),
           SwitchListTile(value: !m.noVoice, title: Text(tr('يرسل تسجيلًا صوتيًّا')), onChanged: (v) => up(() => m.noVoice = !v)),
