@@ -1,6 +1,26 @@
-Tibyan Al-Quran is a Quran reader. No account or sign-in is needed; every feature opens directly.
+Tibyan Al-Quran (تبيان القرآن) is a Quran reader and memorization aid for Arabic-speaking Muslims and learners of the Quran, of all ages. It solves one problem: keeping the Quran, its tafsir (explanation), recitations, a recitation-checking tool and daily practice such as adhkar and prayer times in one organized app.
 
-- Microphone: used only in the recitation check ("تسميع"): the user recites from memory and the app follows word by word. Recognition runs on the device with a bundled model.
-- Location: used on the device only, to calculate prayer times and the qibla direction.
-- Background audio: Quran recitation keeps playing when the screen is locked.
-- The app has no ads, no tracking and no in-app purchases.
+HOW TO USE (no account, no login, no demo credentials, no sample files needed; every feature opens directly)
+1. The app opens on the Quran page (Madinah mushaf layout). Swipe to turn pages. Tap the screen once to show or hide the bars.
+2. Long-press a verse: tafsir, play the recitation, copy/share, bookmark, highlight, add a personal note.
+3. Long-press the surah-name frame: a card with the surah's place of revelation, verse and word counts, order, page and juz.
+4. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: prayer times, adhkar and supplications, tools such as tasbih and Hijri calendar, and the recitation check), "استمع" (Listen: reciters and audio), "المكتبة" (Library: tafsir and translation books).
+5. Recitation check (تسميع), found inside "تصفح": the user taps the microphone, recites from memory, and the app follows the words and marks errors. It runs on the device with a bundled speech model. Allow the microphone when asked. Please test it by reciting, for example, Surat Al-Fatiha.
+
+EXTERNAL SERVICES USED
+- Recitation audio: everyayah.com and mp3quran.net (streamed when the user plays a reciter).
+- Tafsir audio: islamhouse.com.
+- Translations and some tafsir texts: api.alquran.cloud and the open Quran API on jsDelivr/GitHub (downloaded when the user opens a book).
+- Offline speech model and some audio lessons: files hosted on GitHub (our own repositories).
+- Prayer times are calculated on the device; the device location is used only for that and for the qibla direction, and is only used on the device. The city name is looked up through OpenStreetMap Nominatim.
+- No analytics, no advertising, no tracking, no payment processor, no AI service, no user accounts.
+
+REGIONAL DIFFERENCES: the app functions the same in all regions where it is available. It is not offered in mainland China.
+
+REGULATED CONTENT / THIRD-PARTY MATERIAL: the Quran text is the King Fahd Complex (Madinah) text. Recitations and tafsir audio are streamed from their public providers listed above; the app does not host or sell them. The app is free, with no in-app purchases or subscriptions.
+
+PERMISSIONS: Microphone (recitation check, only after the user taps the microphone). Location (optional, prayer times and qibla). Background audio (recitation continues with the screen locked).
+
+SCREEN RECORDING: a recording captured on a physical iPhone, starting from app launch and showing the flow above, is attached in this App Review Information section.
+
+CHANGES: The study-circles tab and unfinished features are removed from the iPhone version, so every visible button works.
