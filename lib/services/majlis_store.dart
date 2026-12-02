@@ -99,6 +99,56 @@ class Member {
     return l;
   }
 
+  /// His thirty juz as the sheikh sees them: 0 not yet, 1 weak, 2 fair, 3 mastered.
+  List<int> get map {
+    final v = d['map'];
+    if (v is List<int> && v.length == 30) return v;
+    final src = v as List? ?? const [];
+    final l = <int>[for (var i = 0; i < 30; i++) i < src.length ? (src[i] as num).toInt() : 0];
+    d['map'] = l;
+    return l;
+  }
+
+  int get stars => _i('stars');
+  set stars(int v) => d['stars'] = v;
+
+  /// A student the sheikh trusts to listen to the others.
+  bool get reviewer => _b('reviewer');
+  set reviewer(bool v) => d['reviewer'] = v;
+
+  /// Tests the sheikh gave him: {t, kind, n, ok, grade}.
+  List<Map<String, dynamic>> get tests {
+    final v = d['tests'];
+    if (v is List<Map<String, dynamic>>) return v;
+    final l = _maps(v);
+    d['tests'] = l;
+    return l;
+  }
+
+  /// Days in a row he attended, counting back from today (or from yesterday if today is not over).
+  int get streak {
+    final set = days.toSet();
+    var day = DateTime.now();
+    if (!set.contains(dayStamp(day))) day = day.subtract(const Duration(days: 1));
+    var c = 0;
+    while (set.contains(dayStamp(day))) {
+      c++;
+      day = day.subtract(const Duration(days: 1));
+    }
+    return c;
+  }
+
+  /// Days since he last attended (from the day he joined if he never did).
+  int get absent {
+    final now = DateTime.now();
+    final set = days.toSet();
+    final since = ((now.millisecondsSinceEpoch - joined) / 86400000).floor();
+    for (var i = 0; i < 60; i++) {
+      if (set.contains(dayStamp(now.subtract(Duration(days: i))))) return i;
+    }
+    return since < 60 ? since : 60;
+  }
+
   /// Days he attended, as yyyymmdd.
   List<int> get days {
     final v = d['days'];
@@ -144,6 +194,12 @@ class Halaqa {
   late final List<Map<String, dynamic>> certs = _maps(d['certs']);
   late final List<Map<String, dynamic>> comps = _maps(d['comps']);
   late final List<Map<String, dynamic>> books = _maps(d['books']);
+
+  /// The sheikh's lessons {id, title, kind, t, pub}, the times as clock entries {h, m, x}, and his ready phrases.
+  late final List<Map<String, dynamic>> lessons = _maps(d['lessons']);
+  late final List<Map<String, dynamic>> clock = _maps(d['clock']);
+  late final List<String> phrases = List<String>.from(d['phrases'] as List? ??
+      const ['متقن، بارك الله فيك', 'أحسنت، بارك الله فيك', 'أحسنت كثيرًا، تبقى لك بعض الأخطاء', 'تحسّنتَ عن المرة السابقة', 'راجع الحفظ ثم سمّعه مرة أخرى']);
   late final List<String> times = List<String>.from(d['times'] as List? ?? const []);
   late final List<String> hands = List<String>.from(d['hands'] as List? ?? const []);
   late final Map<String, dynamic> present = Map<String, dynamic>.from(d['present'] as Map? ?? const {});
@@ -163,6 +219,9 @@ class Halaqa {
         'certs': certs,
         'comps': comps,
         'books': books,
+        'lessons': lessons,
+        'clock': clock,
+        'phrases': phrases,
         'times': times,
         'hands': hands,
         'present': present,
@@ -187,6 +246,20 @@ class Halaqa {
   /// The sheikh's signature: strokes of points between 0 and 1.
   List get sig => d['sig'] as List? ?? const [];
   set sig(List v) => d['sig'] = v;
+
+  /// Whether this sheikh may write to his students in private (the developer decides).
+  bool get pm => d['pm'] != false;
+  set pm(bool v) => d['pm'] = v;
+  bool get kids => d['kids'] == true;
+  set kids(bool v) => d['kids'] = v;
+
+  /// Minutes a review call between two students may last.
+  int get reviewMins => (d['revMin'] as num?)?.toInt() ?? 10;
+  set reviewMins(int v) => d['revMin'] = v;
+
+  /// A single lesson for every circle, granted by the developer and used up once.
+  bool get publicOnce => d['pubOnce'] == true;
+  set publicOnce(bool v) => d['pubOnce'] = v;
 
   bool get allowVoice => d['voice'] != false;
   set allowVoice(bool v) => d['voice'] = v;
@@ -267,6 +340,8 @@ class MajlisStore extends ChangeNotifier {
     myName = p.getString('majlisName') ?? '';
     dev = p.getBool('majlisDev') ?? false;
     hidden = p.getBool('majlisHidden') ?? false;
+    pmLocked = p.getBool('majlisPmLock') ?? false;
+    rulesOk = p.getBool('majlisRules') ?? false;
     remoteOn = p.getBool('majlisRemote') ?? true;
     try {
       blocks = _maps(jsonDecode(p.getString('majlisBlocks') ?? '[]'));
@@ -281,6 +356,24 @@ class MajlisStore extends ChangeNotifier {
     notifyListeners();
     _fetchFlags();
   }
+
+  /// Private messages from every sheikh closed at once; and whether I accepted the rules.
+  bool pmLocked = false;
+  bool rulesOk = false;
+
+  void setPmLocked(bool v) {
+    pmLocked = v;
+    _p?.setBool('majlisPmLock', v);
+    notifyListeners();
+  }
+
+  void acceptRules() {
+    rulesOk = true;
+    _p?.setBool('majlisRules', true);
+  }
+
+  /// May the one acting as sheikh here write to a student in private?
+  bool mayPm(Halaqa h) => roleIn(h) == Role.dev || (!pmLocked && h.pm);
 
   /// The developer's switch (this phone) and the published switch (every phone).
   bool hidden = false;

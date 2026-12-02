@@ -130,4 +130,34 @@ class Notify {
       );
     } catch (_) {}
   }
+
+  static const _majlisBase = 300;
+
+  /// A reminder ten minutes before each circle's hour (hour, minute, circle's name), every day.
+  static Future<void> syncMajlis(List<(int, int, String)> times) async {
+    if (!supported || !_ready) return;
+    try {
+      for (var i = 0; i < 12; i++) {
+        await _plugin.cancel(_majlisBase + i);
+      }
+      final now = DateTime.now();
+      for (var i = 0; i < times.length && i < 12; i++) {
+        var at = DateTime(now.year, now.month, now.day, times[i].$1, times[i].$2).subtract(const Duration(minutes: 10));
+        if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+        await _plugin.zonedSchedule(
+          _majlisBase + i,
+          'الحلقة بعد عشر دقائق',
+          times[i].$3,
+          tz.TZDateTime.from(at.toUtc(), tz.UTC),
+          const NotificationDetails(
+            android: AndroidNotificationDetails('majlis', 'مواعيد المجلس',
+                channelDescription: 'تذكير قبل موعد الحلقة', importance: Importance.high, priority: Priority.high),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
+        );
+      }
+    } catch (_) {}
+  }
 }

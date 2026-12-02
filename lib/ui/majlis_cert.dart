@@ -17,7 +17,7 @@ import 'majlis.dart';
 /// The certificate designs are not inside the app: they stay with the project's files and are
 /// fetched the first time one is needed, then kept on the phone.
 const _certBase = 'https://raw.githubusercontent.com/www774475437-svg/smart-mushaf/main/tool/site/cert/';
-const _certVer = 1;
+const _certVer = 2;
 
 /// The ranks of a certificate: the more he memorized, the grander its design. The last is for
 /// the whole Quran or for mastery.
@@ -30,6 +30,7 @@ const kCertRanks = <(int, String)>[
   (6, 'إتمام حفظ عشرين جزءًا'),
   (7, 'إتمام حفظ خمسة وعشرين جزءًا'),
   (8, 'ختم القرآن الكريم كاملًا'),
+  (9, 'الإجازة بالسند في القرآن الكريم'),
 ];
 
 String ratingOf(int g) => g >= 95
@@ -106,7 +107,7 @@ class _CertificateViewState extends State<CertificateView> {
   bool failed = false;
   int _tier = 0;
 
-  int get tier => ((widget.c['tier'] as num?)?.toInt() ?? 1).clamp(1, 8);
+  int get tier => ((widget.c['tier'] as num?)?.toInt() ?? 1).clamp(1, 9);
 
   @override
   void initState() {
@@ -139,7 +140,7 @@ class _CertificateViewState extends State<CertificateView> {
   Widget build(BuildContext context) {
     final c = widget.c;
     final t = tier;
-    final dark = t == 8;
+    const dark = false;
     final ink = dark ? const Color(0xFFF6E9C4) : const Color(0xFF2B2418);
     final deep = dark ? const Color(0xFFE7CF8C) : const Color(0xFF0F5C4A);
     final top = t >= 5 ? 263.0 : 205.0;
@@ -200,6 +201,11 @@ String certBody(Halaqa h, String title, int grade) {
   return 'قد أتمّ بحمد الله «$title» تسميعًا $by في «${h.name}» بمجلس الحفاظ،\nبدرجة ${ar(grade)} من ${ar(100)} وتقدير «${ratingOf(grade)}»،\nنسأل الله له الثبات والإتقان، وأن يجعله من أهل القرآن.';
 }
 
+String ijazaBody(Halaqa h) {
+  final s = h.sanad.trim().split('\n').first;
+  return 'قد قرأ عليّ القرآن الكريم كاملًا عن ظهر قلب قراءةً متقنة، فأجزته أن يقرأ ويُقرئ بما قرأ به عليّ${s.isEmpty ? '' : '،\nبالسند: $s'}،\nوأوصيه بتقوى الله وتعاهد كتابه.';
+}
+
 /// The sheikh writes a certificate and sees it before him as it will come out; once issued it never changes.
 class IssueCertScreen extends StatefulWidget {
   final Halaqa h;
@@ -232,7 +238,7 @@ class _IssueCertScreenState extends State<IssueCertScreen> {
       };
 
   void _refill() {
-    if (!_bodyEdited) _body.text = certBody(h, _title.text.trim(), grade);
+    if (!_bodyEdited) _body.text = tier == 9 ? ijazaBody(h) : certBody(h, _title.text.trim(), grade);
     setState(() {});
   }
 
@@ -277,7 +283,9 @@ class _IssueCertScreenState extends State<IssueCertScreen> {
               value: r.$1,
               groupValue: tier,
               title: Text(tr(r.$2), style: const TextStyle(fontSize: 14.5)),
-              subtitle: r.$1 == 8 ? Text(tr('الشهادة الكبرى: للختم كاملًا أو للإتقان'), style: const TextStyle(fontSize: 12)) : null,
+              subtitle: r.$1 == 8
+                  ? Text(tr('الشهادة الكبرى: للختم كاملًا أو للإتقان'), style: const TextStyle(fontSize: 12))
+                  : (r.$1 == 9 ? Text(tr('لمن ختم على الشيخ، ويُكتب فيها السند'), style: const TextStyle(fontSize: 12)) : null),
               onChanged: (v) {
                 tier = v ?? 1;
                 _title.text = r.$2;

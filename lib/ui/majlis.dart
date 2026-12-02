@@ -4,6 +4,7 @@ import '../services/majlis_store.dart';
 import '../services/settings.dart';
 import 'common.dart';
 import 'majlis_cert.dart';
+import 'majlis_plus.dart';
 import 'majlis_room.dart';
 
 /// A small coloured word beside a name: who he is in the circle.
@@ -104,7 +105,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
   @override
   void initState() {
     super.initState();
-    st.load();
+    st.load().then((_) => syncMajlisReminders());
   }
 
   void _go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
@@ -143,12 +144,13 @@ class _MajlisScreenState extends State<MajlisScreen> {
     }
   }
 
-  void _open(Halaqa h) {
+  Future<void> _open(Halaqa h) async {
     if (st.roleIn(h) == Role.guest) {
       showJoin(context, h);
-    } else {
-      _go(HalaqaScreen(h: h));
+      return;
     }
+    if (!await ensureRules(context) || !mounted) return;
+    _go(HalaqaScreen(h: h));
   }
 
   @override
@@ -159,6 +161,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
         final items = st.list.where((m) => m.branch == branch).toList();
         return Scaffold(
           appBar: AppBar(title: Text(tr('مجلس الحفاظ')), actions: [
+            IconButton(tooltip: tr('الدروس العامة'), icon: const Icon(Icons.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
             IconButton(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
             IconButton(tooltip: tr('حسابي'), icon: const Icon(Icons.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
           ]),
@@ -240,6 +243,11 @@ class _MajlisScreenState extends State<MajlisScreen> {
           title: Text(tr('إظهار «المجلس» للمتابعين'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
           subtitle: Text(tr('إذا أخفيته بقي ظاهرًا للمشترك ولك'), style: const TextStyle(fontSize: 12.5)),
           onChanged: (v) => st.setHidden(!v)),
+      SwitchListTile(
+          value: st.pmLocked,
+          title: Text(tr('قفل الخاص على جميع الشيوخ'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+          subtitle: Text(tr('لا يراسل شيخٌ طلابه إلا في المنتدى • ولكل شيخ مفتاحه في إعدادات محفظته'), style: const TextStyle(fontSize: 12.5)),
+          onChanged: st.setPmLocked),
       GroupTile(
           icon: Icons.lock_outline_rounded,
           color: kGoldDeep,

@@ -6,6 +6,7 @@ import '../services/settings.dart';
 import 'common.dart';
 import 'majlis.dart';
 import 'majlis_cert.dart';
+import 'majlis_plus.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 const _red = Color(0xFFC62828);
@@ -21,7 +22,22 @@ class HalaqaTools extends StatelessWidget {
     final teacher = st.isTeacher(h);
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     final waiting = h.books.where((b) => b['state'] == null).length;
+    final me = st.meIn(h);
     return GroupCard(title: 'أدوات المحفظة', children: [
+      if (!teacher && me != null)
+        GroupTile(
+            icon: Icons.style_outlined,
+            color: kEmerald,
+            title: tr('بطاقاتي اليومية'),
+            subtitle: '${tr('أيام متتالية')}: ${ar(me.streak)}${h.kids ? ' • ${tr('نجومي')}: ${ar(me.stars)}' : ''}',
+            onTap: () => go(CardsScreen(h: h, number: me.number, name: me.name))),
+      GroupTile(icon: Icons.military_tech_outlined, color: kGoldDeep, title: tr('لوحة الشرف'), subtitle: tr('أكثر الطلاب التزامًا هذا الأسبوع'), onTap: () => go(HonourScreen(h: h))),
+      GroupTile(
+          icon: Icons.play_lesson_outlined,
+          color: kEmerald,
+          title: tr('الدروس'),
+          subtitle: h.lessons.isEmpty ? tr('قرآن وتجويد وتعليم') : '${h.lessons.last['title']}',
+          onTap: () => go(LessonsScreen(h: h))),
       GroupTile(
           icon: Icons.workspace_premium_outlined,
           color: kGoldDeep,
@@ -46,12 +62,6 @@ class HalaqaTools extends StatelessWidget {
           title: tr('موعد خاص مع الشيخ'),
           subtitle: teacher ? (waiting > 0 ? '${ar(waiting)} ${tr('طلب ينتظر')}' : tr('لا طلبات')) : tr('احجز وقتًا للتسميع وحدك'),
           onTap: () => go(BookingsScreen(h: h))),
-      GroupTile(
-          icon: Icons.library_music_outlined,
-          color: kGoldDeep,
-          title: tr('تسجيلات الحلقات'),
-          subtitle: tr('استمع إلى الحلقة إن فاتتك'),
-          onTap: () => showSoon(context, title: tr('تسجيلات الحلقات'))),
       if (teacher)
         GroupTile(
             icon: Icons.draw_outlined,
@@ -76,7 +86,7 @@ class MyWirdCard extends StatelessWidget {
         ListTile(
           leading: Icon(m.wirdDone ? Icons.check_circle_rounded : Icons.bookmark_outline_rounded, color: m.wirdDone ? kEmerald : kGoldDeep),
           title: Text(m.wird, style: const TextStyle(height: 1.6)),
-          subtitle: Text(m.wirdDone ? tr('أقرّ الشيخ أنك أتممته') : tr('يُقرّه الشيخ بعد أن تسمّعه عليه'), style: const TextStyle(fontSize: 12)),
+          subtitle: Text(m.wirdDone ? tr('أقرّ الشيخ أنك أتممته') : tr('سمّعه في الحلقة، أو سجّله بصوتك وأرسله للشيخ من المنتدى (زر القفل)'), style: const TextStyle(fontSize: 12)),
         ),
       for (final p in m.plan)
         ListTile(

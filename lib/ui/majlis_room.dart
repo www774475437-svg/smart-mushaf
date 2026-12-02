@@ -15,6 +15,7 @@ import '../services/store.dart';
 import 'common.dart';
 import 'majlis.dart';
 import 'majlis_more.dart';
+import 'majlis_plus.dart';
 import 'mushaf_lines.dart';
 
 const _red = Color(0xFFC62828);
@@ -44,6 +45,9 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
   final _scroll = ScrollController();
   final _rec = AudioRecorder();
   bool _recording = false;
+
+  /// A student's next message goes to the sheikh alone (his recorded wird, a question).
+  bool _toSheikh = false;
   int _recT = 0;
   Timer? _tick;
 
@@ -150,6 +154,8 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
         GroupTile(icon: Icons.groups_rounded, color: _blue, title: tr('الأعضاء'), subtitle: '${ar(h.members.length)} ${tr('من')} ${ar(h.capacity)}'),
       ]),
       if (role == Role.student && st.meIn(h) != null) MyWirdCard(h: h, m: st.meIn(h)!),
+      if (role == Role.student && st.meIn(h) != null) ReviewDueCard(h: h, number: st.myNumber),
+      if (teacher) AbsentCard(h: h),
       HalaqaTools(h: h),
       if (staff && h.openRequests > 0)
         GroupCard(title: 'طلبات القبول', children: [
@@ -235,7 +241,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
       toast(context, 'لا يمكنك الإرسال الآن، انتظر ${gapText(w)}');
       return;
     }
-    st.send(h, 't', t);
+    st.send(h, 't', t, to: _toSheikh ? 'sheikh' : null);
     _msg.clear();
     _toEnd();
   }
@@ -273,7 +279,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
       } catch (_) {}
       setState(() => _recording = false);
       if (p != null && secs >= 1) {
-        st.send(h, 'v', kIsWeb ? p : p.split('/').last, dur: secs);
+        st.send(h, 'v', kIsWeb ? p : p.split('/').last, dur: secs, to: _toSheikh ? 'sheikh' : null);
         _toEnd();
       }
       return;
@@ -430,6 +436,12 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
     final list = h.chat.where(_sees).toList();
     final secs = ((_now() - _recT) / 1000).floor();
     return Column(children: [
+      if (_toSheikh)
+        Container(
+            width: double.infinity,
+            color: kGold.withValues(alpha: 0.2),
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Text(tr('تكتب الآن للشيخ وحده • سجّل وِردك بصوتك وأرسله'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12))),
       if (teacher && h.gap > 0)
         Container(
             width: double.infinity,
@@ -454,6 +466,14 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                   IconButton.filled(onPressed: _recToggle, icon: const Icon(Icons.send_rounded)),
                 ])
               : Row(children: [
+                  if (role == Role.student)
+                    IconButton(
+                        tooltip: tr('للشيخ وحده'),
+                        icon: Icon(_toSheikh ? Icons.lock_rounded : Icons.lock_open_rounded, color: _toSheikh ? kGoldDeep : null),
+                        onPressed: () {
+                          setState(() => _toSheikh = !_toSheikh);
+                          toast(context, _toSheikh ? 'رسالتك القادمة تصل إلى الشيخ وحده' : 'رسالتك القادمة يراها الجميع');
+                        }),
                   IconButton(tooltip: tr('صورة'), icon: const Icon(Icons.image_outlined), onPressed: _photo),
                   Expanded(
                     child: TextField(
@@ -577,6 +597,8 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 Flexible(child: Text(m.name, overflow: TextOverflow.ellipsis)),
                 if (staff && m.isNew) Tag(h.women ? 'جديدة' : 'جديد', kEmerald),
                 if (m.hafiz) const Tag('حافظ', kGoldDeep),
+                if (m.reviewer) const Tag('مراجِع', _blue),
+                if (h.kids && m.stars > 0) Tag('${ar(m.stars)} ${tr('نجمة')}', kGoldDeep),
                 if (staff && m.regular) const Tag('مداوم', Color(0xFFE65100)),
                 if (h.live && h.present.containsKey(m.number)) const Tag('متصل', _blue),
               ]),
@@ -586,7 +608,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                       style: const TextStyle(fontSize: 12.5))
                   : null,
               trailing: const FwdIcon(),
-              onTap: () => teacher ? _go(StudentScreen(h: h, m: m)) : _memberMenu(m),
+              onTap: () => teacher ? _go(StudentScreen(h: h, m: m)) : (m.reviewer && role == Role.student ? showReviewCall(context, h, m) : _memberMenu(m)),
               onLongPress: () => _memberMenu(m),
             ),
           ),
@@ -608,7 +630,9 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 ? IconButton(
                     icon: const Icon(Icons.delete_outline_rounded),
                     onPressed: () {
-                      h.times.removeAt(i);
+                      final gone = h.times.removeAt(i);
+                      h.clock.removeWhere((c) => c['x'] == gone);
+                      syncMajlisReminders();
                       _save();
                     })
                 : null,
@@ -625,6 +649,8 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
             if (d == null || !mounted) return;
             final s = '${d.isEmpty ? tr('كل يوم') : d} • ${t.format(context)}';
             h.times.add(s);
+            h.clock.add({'h': t.hour, 'm': t.minute, 'x': s});
+            syncMajlisReminders();
             st.send(h, 'a', '${tr('موعد جديد')}: $s');
           },
           icon: const Icon(Icons.add_alarm_rounded),
@@ -642,7 +668,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
           label: Text(tr('نشر إعلان')),
         ),
         const SizedBox(height: 10),
-        Text(tr('الموعد والإعلان يصلان إلى الأعضاء رسالةً في المنتدى.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5)),
+        Text(tr('الموعد والإعلان يصلان إلى الأعضاء رسالةً في المنتدى، ويذكّر الجوال قبل الموعد بعشر دقائق.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5)),
       ],
     ]);
   }
@@ -740,6 +766,34 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                       final v = int.tryParse(await askText(context, 'عدد المقاعد', initial: '${h.capacity}', type: TextInputType.number) ?? '');
                       if (v != null && v > 0) up(() => h.capacity = v);
                     }),
+              ]),
+              if (isDev)
+                GroupCard(title: 'صلاحيات يعطيها المطوّر', children: [
+                  SwitchListTile(
+                      value: h.pm,
+                      title: Text(tr('يراسل طلابه على الخاص')),
+                      subtitle: Text(st.pmLocked ? tr('الخاص مقفل الآن على جميع الشيوخ') : tr('إذا أُغلق كتب لهم في المنتدى فقط'), style: const TextStyle(fontSize: 12.5)),
+                      onChanged: (v) => up(() => h.pm = v)),
+                  SwitchListTile(
+                      value: h.publicOnce,
+                      title: Text(tr('درس عام واحد لجميع المحافظ')),
+                      subtitle: Text(tr('تنتهي الصلاحية وحدها بعد أن يلقي الدرس'), style: const TextStyle(fontSize: 12.5)),
+                      onChanged: (v) => up(() => h.publicOnce = v)),
+                  SwitchListTile(
+                      value: h.kids,
+                      title: Text(tr('محفظة أطفال')),
+                      subtitle: Text(tr('نجوم ومكافآت، وتقرير يتابعه وليّ الأمر'), style: const TextStyle(fontSize: 12.5)),
+                      onChanged: (v) => up(() => h.kids = v)),
+                ]),
+              GroupCard(title: 'مراجعة الطلاب بعضهم على بعض', children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr('مدة اتصال المراجعة'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Pills<int>(values: const [5, 10, 15, 30], selected: h.reviewMins, label: (v) => '${ar(v)} ${tr('دقيقة')}', onChanged: (v) => up(() => h.reviewMins = v)),
+                  ]),
+                ),
               ]),
               GroupCard(title: 'المنتدى', children: [
                 SwitchListTile(value: h.allowVoice, title: Text(tr('السماح للجميع بالرسائل الصوتية')), onChanged: (v) => up(() => h.allowVoice = v)),
@@ -841,6 +895,10 @@ class _StudentScreenState extends State<StudentScreen> {
 
   void _cheer() {
     const ready = ['بارك الله فيك، تسميعك اليوم متقن.', 'أحسنت، واصل على هذا.', 'ما شاء الله، تقدّمك واضح.', 'راجع ما نبّهتك عليه، وأنت على خير.'];
+    if (!st.mayPm(h)) {
+      toast(context, 'لا يمكن: المراسلة الخاصة مقفلة، اكتب له في المنتدى');
+      return;
+    }
     void send(String x) {
       st.send(h, 't', x, to: m.number);
       toast(context, 'أُرسلت إليه رسالة خاصة');
@@ -907,6 +965,7 @@ class _StudentScreenState extends State<StudentScreen> {
                       Flexible(child: Text(m.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
                       if (m.hafiz) const Tag('حافظ', kGoldDeep),
                       if (m.regular) const Tag('مداوم', Color(0xFFE65100)),
+                      if (m.reviewer) const Tag('مراجِع', _blue),
                     ]),
                     Text('${tr('رقم')} ${m.number} • ${tr('انضم')} ${dateText(m.joined)}', style: const TextStyle(fontSize: 12.5)),
                   ]),
@@ -935,6 +994,51 @@ class _StudentScreenState extends State<StudentScreen> {
             ]),
           ),
         ),
+        GroupCard(title: 'خريطة حفظه', children: [JuzMap(m: m, onChanged: () => up(() {}))]),
+        GroupCard(title: 'المتابعة والاختبار', children: [
+          GroupTile(
+              icon: Icons.local_fire_department_outlined,
+              color: const Color(0xFFE65100),
+              title: tr('أيام متتالية'),
+              subtitle: '${ar(m.streak)} ${tr('يوم')} • ${tr('غائب منذ')} ${ar(m.absent)} ${tr('يوم')}',
+              trailing: const SizedBox.shrink()),
+          GroupTile(
+              icon: Icons.style_outlined,
+              color: kEmerald,
+              title: tr('بطاقاته اليومية'),
+              subtitle: tr('ما سمّعه كل يوم وأخطاؤه وكلمة الشيخ'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardsScreen(h: h, number: m.number, name: m.name)))),
+          GroupTile(
+              icon: Icons.fact_check_outlined,
+              color: kGoldDeep,
+              title: tr('اختبار'),
+              subtitle: m.tests.isEmpty ? tr('عشر آيات عشوائية من حفظه') : '${tr('آخر اختبار')}: ${ar((m.tests.last['grade'] as num).toInt())} • ${dateText((m.tests.last['t'] as num).toInt())}',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TestScreen(h: h, m: m))).then((_) {
+                    if (mounted) setState(() {});
+                  })),
+          GroupTile(
+              icon: Icons.compare_arrows_rounded,
+              color: kGoldDeep,
+              title: tr('اختبار المتشابهات'),
+              subtitle: tr('آيات تتشابه بداياتها'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TestScreen(h: h, m: m, alike: true))).then((_) {
+                    if (mounted) setState(() {});
+                  })),
+          SwitchListTile(
+              value: m.reviewer,
+              title: Text(tr('مراجِع يسمّع لزملائه'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(tr('يتصل به الطلاب للمراجعة، والاتصال مسجَّل'), style: const TextStyle(fontSize: 12.5)),
+              onChanged: (v) => up(() => m.reviewer = v)),
+          if (h.kids)
+            ListTile(
+              leading: const Icon(Icons.stars_rounded, color: kGold),
+              title: Text('${tr('نجومه')}: ${ar(m.stars)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(icon: const Icon(Icons.remove_circle_outline_rounded), onPressed: m.stars > 0 ? () => up(() => m.stars = m.stars - 1) : null),
+                IconButton(icon: const Icon(Icons.add_circle_rounded, color: kEmerald), onPressed: () => up(() => m.stars = m.stars + 1)),
+              ]),
+            ),
+        ]),
         GroupCard(title: 'التقييم', children: [
           GroupTile(
               icon: Icons.grade_outlined,
@@ -1101,17 +1205,26 @@ class _LiveScreenState extends State<LiveScreen> {
     setState(() => marks[key] = {'w': w.t, 'ref': QuranData.I.ayahs[w.g].ref, 'note': note});
   }
 
-  void _send() {
-    if (marks.isEmpty) {
-      toast(context, 'لم تُحدَّد أخطاء. اضغط على الكلمة التي أخطأ فيها الطالب');
+  Future<void> _send() async {
+    final who = reciter;
+    if (who == null) {
+      toast(context, 'لا طالب محدَّد: اختر من يسمّع أولًا');
+      _pickReciter();
       return;
     }
-    final r = {'page': page, 'items': marks.values.toList(), 't': _now(), if (reciter != null) 'to': reciter!.number, if (reciter != null) 'toName': reciter!.name};
+    final v = await askVerdict(context, h, who.name, marks.length);
+    if (v == null || !mounted) return;
+    final items = marks.values.toList();
+    final r = {'page': page, 'items': items, 't': _now(), 'to': who.number, 'toName': who.name, 'verdict': v['verdict'], 'note': v['note'], 'public': v['public']};
     h.reports.add(r);
-    st.save();
-    showReport(context, r);
+    who.attend(0);
+    if (v['public'] == true && items.isNotEmpty) {
+      st.send(h, 'a', '${tr('للفائدة، من أخطاء صفحة')} ${ar(page)}: ${items.map((e) => '${e['w']}${'${e['note']}'.isEmpty ? '' : ' (${e['note']})'}').join('، ')}');
+    }
+    final word = [if ('${v['verdict']}'.isNotEmpty) '${v['verdict']}', if ('${v['note']}'.isNotEmpty) '${v['note']}'].join(' • ');
+    st.send(h, 't', '${tr('بطاقة اليوم')}: ${tr('صفحة')} ${ar(page)}، ${items.isEmpty ? tr('بلا أخطاء') : '${ar(items.length)} ${tr('موضع خطأ')}'}${word.isEmpty ? '' : '. $word'}', to: who.number);
     setState(marks.clear);
-    toast(context, reciter == null ? 'حُفظت الملاحظات' : 'أُرسلت الملاحظات إلى ${reciter!.name}');
+    toast(context, 'أُرسلت البطاقة إلى ${who.name}');
   }
 
   void _toggleLive() async {
@@ -1281,7 +1394,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: kEmerald),
                       onPressed: _send,
                       icon: const Icon(Icons.send_rounded),
-                      label: Text('${tr('أرسل الملاحظات للطالب')} (${ar(marks.length)})'))
+                      label: Text('${tr('أنهِ التسميع وأرسل البطاقة')} (${ar(marks.length)})'))
                   : staff
                       ? OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _people, icon: const Icon(Icons.groups_rounded), label: Text(tr('المتصلون')))
