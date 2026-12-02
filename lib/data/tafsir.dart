@@ -145,6 +145,18 @@ class TafsirService {
     }
   }
 
+  /// True once the whole book is in memory (opening a page then needs no waiting).
+  bool isLoaded(String id) => _full.containsKey(id);
+
+  /// Reads the given books into memory ahead of time, one after another, while the app is idle.
+  Future<void> warm(List<String> ids) async {
+    for (final id in ids) {
+      try {
+        if (!_full.containsKey(id)) await fullList(byId(id));
+      } catch (_) {}
+    }
+  }
+
   Future<List<String>?> fullList(TafsirSource t) async {
     if (_full.containsKey(t.id)) return _full[t.id];
     if (t.remote) {

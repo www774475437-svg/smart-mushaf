@@ -50,6 +50,8 @@ Future<void> main() async {
     await PrayerCtl.I.init();
   } catch (_) {}
   runApp(const SmartMushafApp());
+  // the books he reads are read into memory while the app is idle, so opening them never stutters
+  Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));
 }
 
 class SmartMushafApp extends StatelessWidget {

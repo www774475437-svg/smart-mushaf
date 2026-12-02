@@ -173,18 +173,46 @@ class BookPage extends StatefulWidget {
 class _BookPageState extends State<BookPage> {
   final Map<String, Future<String>> _texts = {};
   final Map<int, GlobalKey> _keys = {};
+  final Map<String, List<InlineSpan>> _spanCache = {};
+  final ScrollController _scroll = ScrollController();
   int? _followed;
+  int _chase = 0;
+
+  /// The chosen books are read into memory before the page opens, so nothing stutters afterwards.
+  Future<void>? _ready;
+  String _readyKey = '';
+
+  bool get _allLoaded => widget.books.every((b) => TafsirService.I.isLoaded(b));
+
+  void _prepare() {
+    final k = widget.books.join('|');
+    if (k == _readyKey) return;
+    _readyKey = k;
+    if (_allLoaded) {
+      _ready = null;
+      return;
+    }
+    _ready = Future.wait([for (final b in widget.books) TafsirService.I.fullList(TafsirService.I.byId(b))]).then((_) {});
+  }
 
   @override
   void initState() {
     super.initState();
+    _prepare();
     AudioCtl.I.addListener(_follow);
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
   }
 
   @override
+  void didUpdateWidget(covariant BookPage old) {
+    super.didUpdateWidget(old);
+    _prepare();
+  }
+
+  @override
   void dispose() {
     AudioCtl.I.removeListener(_follow);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -219,14 +247,38 @@ class _BookPageState extends State<BookPage> {
   }
 
   /// The page moves down with the reciter: the ayah he is reading is brought to the top.
+  /// The list builds only what is on screen, so an ayah far below is first approached by an estimate.
   void _follow() {
     if (!mounted || !AudioCtl.I.active) return;
     final g = AudioCtl.I.currentG;
     if (g == null || g == _followed) return;
+    final ids = QuranData.I.pageAyahs[widget.page];
+    final i = ids.indexOf(g);
+    if (i < 0) return;
     final ctx = _keys[g]?.currentContext;
-    if (ctx == null) return;
-    _followed = g;
-    Scrollable.ensureVisible(ctx, alignment: 0.08, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+    if (ctx != null) {
+      _followed = g;
+      _chase = 0;
+      Scrollable.ensureVisible(ctx, alignment: 0.08, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+      return;
+    }
+    if (!_scroll.hasClients || _chase > 6) return;
+    // estimate: the average height of the ayahs already built
+    var sum = 0.0, n = 0;
+    for (final e in _keys.entries) {
+      final r = e.value.currentContext?.findRenderObject();
+      if (r is RenderBox && r.hasSize) {
+        sum += r.size.height;
+        n++;
+      }
+    }
+    final avg = n == 0 ? 400.0 : sum / n;
+    final pos = _scroll.position;
+    final target = (avg * i).clamp(0.0, pos.maxScrollExtent);
+    _chase++;
+    _scroll.animateTo(target, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic).then((_) {
+      if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+    });
   }
 
   final Map<int, Offset> _fingers = {};
@@ -297,7 +349,9 @@ class _BookPageState extends State<BookPage> {
                 ),
               );
             }
-            return Text.rich(TextSpan(children: _spans(s.data!, red)), style: style, textDirection: TextDirection.rtl);
+            final sk = '${t.id}:$g:${red.hashCode}';
+            final sp = _spanCache.putIfAbsent(sk, () => _spans(s.data!, red));
+            return RepaintBoundary(child: Text.rich(TextSpan(children: sp), style: style, textDirection: TextDirection.rtl));
           },
         ),
       ]),
@@ -306,6 +360,28 @@ class _BookPageState extends State<BookPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_ready != null && !_allLoaded) {
+      final col = pageColors(AppSettings.I.theme);
+      return FutureBuilder<void>(
+        future: _ready,
+        builder: (c, snap) {
+          if (snap.connectionState == ConnectionState.done) return _buildPage(c);
+          return Container(
+            color: col.bg,
+            alignment: Alignment.center,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(width: 30, height: 30, child: CircularProgressIndicator(strokeWidth: 3)),
+              const SizedBox(height: 16),
+              Text(tr('جارٍ تجهيز الكتاب…'), style: TextStyle(color: col.text.withValues(alpha: 0.7), fontSize: 15)),
+            ]),
+          );
+        },
+      );
+    }
+    return _buildPage(context);
+  }
+
+  Widget _buildPage(BuildContext context) {
     final st = AppSettings.I;
     final th = st.theme;
     final col = pageColors(th);
@@ -348,11 +424,19 @@ class _BookPageState extends State<BookPage> {
                   },
                   onPointerUp: (e) => _lift(e.pointer),
                   onPointerCancel: (e) => _lift(e.pointer),
-                  // every ayah is built at once, so that the page can be moved to any of them
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: 70),
-                    child: Column(children: [
-                    for (final g in ids) () {
+                  // only the ayahs on screen are built (a heavy tafsir under every ayah was what made it stutter)
+                  child: CustomScrollView(
+                    controller: _scroll,
+                    cacheExtent: 900,
+                    slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.only(bottom: 70),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          childCount: ids.length,
+                          addAutomaticKeepAlives: false,
+                          (context, idx) {
+                      final g = ids[idx];
                       final ay = q.ayahs[g];
                       return Column(key: _keys.putIfAbsent(g, () => GlobalKey()), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (ay.a == 1) ...[
@@ -395,9 +479,11 @@ class _BookPageState extends State<BookPage> {
                         ),
                         for (final t in src) _card(t, g, col, th, src.length > 1),
                       ]);
-                    }(),
+                          },
+                        ),
+                      ),
+                    ),
                     ]),
-                  ),
                 ),
               ),
             ]),
