@@ -1,134 +1,93 @@
-import 'dart:convert';
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
+import '../services/majlis_store.dart';
 import '../services/settings.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import '../data/layout.dart';
-import '../data/quran.dart';
-import '../data/surah_names.dart';
-import '../services/store.dart';
 import 'common.dart';
-import 'mushaf_lines.dart';
+import 'majlis_room.dart';
 
-class Member {
-  String number, name;
-  bool muted;
-  Member(this.number, this.name, {this.muted = false});
-  Map<String, dynamic> toJson() => {'n': number, 'm': name, 'x': muted};
-  static Member fromJson(Map<String, dynamic> j) =>
-      Member(j['n'] as String, j['m'] as String, muted: (j['x'] as bool?) ?? false);
+/// A small coloured word beside a name: who he is in the circle.
+class RoleBadge extends StatelessWidget {
+  final String role;
+  final bool women;
+  const RoleBadge(this.role, {super.key, this.women = false});
+  @override
+  Widget build(BuildContext context) {
+    final (String t, Color c, IconData i) = switch (role) {
+      'dev' => ('المطوّر', kEmerald, Icons.verified_rounded),
+      'sheikh' => (women ? 'المعلّمة' : 'الشيخ', kGoldDeep, Icons.workspace_premium_rounded),
+      'mod' => (women ? 'المشرفة' : 'المشرف', const Color(0xFF1565C0), Icons.shield_rounded),
+      _ => ('', Colors.transparent, Icons.circle),
+    };
+    if (t.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsetsDirectional.only(start: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(i, size: 12, color: c),
+        const SizedBox(width: 3),
+        Text(tr(t), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c)),
+      ]),
+    );
+  }
 }
 
-class Mahfaza {
-  String id, name, sheikh;
-  int branch; // 0 men, 1 women
-  int capacity;
-  double price;
-  List<String> times;
-  List<Member> members;
-  List<Map<String, dynamic>> chat;
-  List<Map<String, dynamic>> reports;
-  bool requested;
-  Mahfaza(this.id, this.name, this.sheikh, this.branch,
-      {this.capacity = 50,
-      this.price = 5,
-      List<String>? times,
-      List<Member>? members,
-      List<Map<String, dynamic>>? chat,
-      List<Map<String, dynamic>>? reports,
-      this.requested = false})
-      : times = times ?? [],
-        members = members ?? [],
-        chat = chat ?? [],
-        reports = reports ?? [];
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'sheikh': sheikh,
-        'branch': branch,
-        'cap': capacity,
-        'price': price,
-        'times': times,
-        'members': members.map((e) => e.toJson()).toList(),
-        'chat': chat,
-        'reports': reports,
-        'req': requested,
-      };
-  static Mahfaza fromJson(Map<String, dynamic> j) => Mahfaza(
-        j['id'] as String,
-        j['name'] as String,
-        j['sheikh'] as String,
-        (j['branch'] as num).toInt(),
-        capacity: (j['cap'] as num?)?.toInt() ?? 50,
-        price: (j['price'] as num?)?.toDouble() ?? 5,
-        times: List<String>.from(j['times'] as List? ?? []),
-        members: (j['members'] as List? ?? []).map((e) => Member.fromJson(e as Map<String, dynamic>)).toList(),
-        chat: (j['chat'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
-        reports: (j['reports'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
-        requested: (j['req'] as bool?) ?? false,
+class Tag extends StatelessWidget {
+  final String text;
+  final Color color;
+  const Tag(this.text, this.color, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsetsDirectional.only(start: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
+        child: Text(tr(text), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: color)),
       );
 }
 
-/// Local (on this phone) store for «مجلس الحفاظ» until accounts are connected.
-class MajlisStore extends ChangeNotifier {
-  MajlisStore._();
-  static final MajlisStore I = MajlisStore._();
-  SharedPreferences? _p;
-  List<Mahfaza> list = [];
-  String myNumber = '';
-  bool loaded = false;
+Future<String?> askText(BuildContext context, String title,
+    {String hint = '', String initial = '', TextInputType? type, int lines = 1, String ok = 'حفظ'}) {
+  final c = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr(title)),
+      content: TextField(
+          controller: c, autofocus: true, keyboardType: type, maxLines: lines, minLines: 1, decoration: InputDecoration(hintText: hint)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr(ok))),
+      ],
+    ),
+  );
+}
 
-  Future<void> load() async {
-    if (loaded) return;
-    _p = await SharedPreferences.getInstance();
-    myNumber = _p!.getString('myNumber') ?? '';
-    if (myNumber.isEmpty) {
-      myNumber = (1000000 + math.Random().nextInt(8999999)).toString();
-      _p!.setString('myNumber', myNumber);
-    }
-    try {
-      final raw = _p!.getString('majlis');
-      if (raw != null) {
-        list = (jsonDecode(raw) as List).map((e) => Mahfaza.fromJson(e as Map<String, dynamic>)).toList();
-      }
-    } catch (_) {}
-    if (list.isEmpty) list = _samples();
-    loaded = true;
-    notifyListeners();
-  }
+Future<bool> askSure(BuildContext context, String title, {String? body, String ok = 'نعم'}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr(title)),
+      content: body == null ? null : Text(tr(body)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(ok))),
+      ],
+    ),
+  );
+  return r == true;
+}
 
-  List<Mahfaza> _samples() => [
-        Mahfaza('s1', 'محفظة النور', 'الشيخ (مثال)', 0,
-            times: ['كل يوم بعد الفجر • ٦:٠٠ ص', 'السبت والثلاثاء • ٩:٠٠ م'],
-            members: [Member('4821730', 'طالب (مثال) ١'), Member('7350912', 'طالب (مثال) ٢'), Member('2194468', 'طالب (مثال) ٣')],
-            chat: [
-              {'from': 'الشيخ', 'text': 'حيّاكم الله، ورد اليوم من صفحة ١٠٥ إلى ١٠٧.'},
-            ]),
-        Mahfaza('s2', 'محفظة الهدى', 'الشيخ (مثال)', 0,
-            times: ['كل يوم بعد العصر • ٤:٣٠ م'], members: [Member('5567201', 'طالب (مثال)')]),
-        Mahfaza('s3', 'محفظة أسماء', 'المعلّمة (مثال)', 1,
-            times: ['كل يوم • ١٠:٠٠ ص'],
-            members: [Member('3312075', 'طالبة (مثال) ١'), Member('9046617', 'طالبة (مثال) ٢')]),
-        Mahfaza('s4', 'محفظة عائشة', 'المعلّمة (مثال)', 1, times: ['الأحد والأربعاء • ٨:٠٠ م']),
-      ];
+String agoText(int t) {
+  final m = ((DateTime.now().millisecondsSinceEpoch - t) / 60000).floor();
+  if (m < 1) return 'الآن';
+  if (m < 60) return 'منذ ${ar(m)} د';
+  if (m < 1440) return 'منذ ${ar(m ~/ 60)} س';
+  return 'منذ ${ar(m ~/ 1440)} يوم';
+}
 
-  void save() {
-    _p?.setString('majlis', jsonEncode(list.map((e) => e.toJson()).toList()));
-    notifyListeners();
-  }
-
-  void add(Mahfaza m) {
-    list.insert(0, m);
-    save();
-  }
-
-  void remove(Mahfaza m) {
-    list.remove(m);
-    save();
-  }
+String dateText(int t) {
+  final d = DateTime.fromMillisecondsSinceEpoch(t);
+  return '${ar(d.year)}/${ar(d.month)}/${ar(d.day)}';
 }
 
 class MajlisScreen extends StatefulWidget {
@@ -139,12 +98,15 @@ class MajlisScreen extends StatefulWidget {
 
 class _MajlisScreenState extends State<MajlisScreen> {
   int branch = 0;
+  MajlisStore get st => MajlisStore.I;
 
   @override
   void initState() {
     super.initState();
-    MajlisStore.I.load();
+    st.load();
   }
+
+  void _go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
   Future<void> _create() async {
     final name = TextEditingController();
@@ -156,20 +118,16 @@ class _MajlisScreenState extends State<MajlisScreen> {
         builder: (ctx, setD) => AlertDialog(
           title: Text(tr('إنشاء محفظة')),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: name, decoration: InputDecoration(labelText: tr('اسم المحفظة (مثل: محفظة النور)'))),
-                TextField(controller: sheikh, decoration: InputDecoration(labelText: tr('اسم الشيخ أو المعلّمة'))),
-                const SizedBox(height: 14),
-                Pills<int>(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: name, decoration: InputDecoration(labelText: tr('اسم المحفظة (مثل: محفظة النور)'))),
+              TextField(controller: sheikh, decoration: InputDecoration(labelText: tr('اسم الشيخ أو المعلّمة'))),
+              const SizedBox(height: 14),
+              Pills<int>(
                   values: const [0, 1],
                   selected: b,
-                  label: (v) => v == 0 ? 'فرع الرجال' : 'فرع النساء',
-                  onChanged: (v) => setD(() => b = v),
-                ),
-              ],
-            ),
+                  label: (v) => v == 0 ? tr('فرع الرجال') : tr('فرع النساء'),
+                  onChanged: (v) => setD(() => b = v)),
+            ]),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
@@ -179,609 +137,409 @@ class _MajlisScreenState extends State<MajlisScreen> {
       ),
     );
     if (ok == true && name.text.trim().isNotEmpty) {
-      MajlisStore.I.add(Mahfaza('m${DateTime.now().millisecondsSinceEpoch}', name.text.trim(),
-          sheikh.text.trim().isEmpty ? 'الشيخ' : sheikh.text.trim(), b));
+      st.add(Halaqa.make(name.text.trim(), sheikh.text.trim().isEmpty ? (b == 0 ? 'الشيخ' : 'المعلّمة') : sheikh.text.trim(), b));
       setState(() => branch = b);
+    }
+  }
+
+  Future<void> _unlock() async {
+    if (st.dev) {
+      if (await askSure(context, 'الخروج من وضع المطوّر؟')) st.lock();
+      return;
+    }
+    final c = await askText(context, 'مفتاح المطوّر', type: TextInputType.number, ok: 'دخول');
+    if (c == null || c.isEmpty || !mounted) return;
+    toast(context, st.unlock(c) ? 'أهلًا بك، فُتحت صلاحيات المطوّر' : 'المفتاح غير صحيح');
+  }
+
+  void _open(Halaqa h) {
+    if (st.roleIn(h) == Role.guest) {
+      showJoin(context, h);
+    } else {
+      _go(HalaqaScreen(h: h));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('مجلس الحفاظ'))),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _create,
-        backgroundColor: kEmerald,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(tr('إنشاء محفظة')),
-      ),
-      body: ListenableBuilder(
-        listenable: MajlisStore.I,
-        builder: (context, _) {
-          final st = MajlisStore.I;
-          final items = st.list.where((m) => m.branch == branch).toList();
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+    return ListenableBuilder(
+      listenable: st,
+      builder: (context, _) {
+        final items = st.list.where((m) => m.branch == branch).toList();
+        return Scaffold(
+          appBar: AppBar(title: Text(tr('مجلس الحفاظ')), actions: [
+            IconButton(tooltip: tr('حسابي'), icon: const Icon(Icons.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
+          ]),
+          floatingActionButton: st.dev && st.viewAs == Role.dev
+              ? FloatingActionButton.extended(
+                  onPressed: _create,
+                  backgroundColor: kEmerald,
+                  foregroundColor: Colors.white,
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(tr('إنشاء محفظة')))
+              : null,
+          body: ListView(
+            padding: const EdgeInsets.only(bottom: 110),
             children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [kEmeraldDark, kEmerald]),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      Icon(Icons.groups_rounded, color: kGold, size: 30),
-                      SizedBox(width: 10),
-                      Text(tr('سمِّع على شيخ متقن'),
-                          style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
-                    ]),
-                    const SizedBox(height: 8),
-                    Text(
-                      tr('انضم إلى محفظة، واحضر الحلقة الصوتية في موعدها. تُفتح الصفحة أمام الجميع، والشيخ يحدّد مواضع الخطأ ثم تصلك ملاحظاته لتراجعها.'),
-                      style: TextStyle(color: Colors.white70, height: 1.7),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(20)),
-                      child: Text('رقمك: ${st.myNumber}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: kGold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
-                child: Text(
-                  tr('نموذج تجريبي: المحافظ هنا أمثلة محفوظة على جوالك. الاتصال الصوتي والحسابات والاشتراك تُفعَّل لاحقًا.'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12.5, height: 1.6),
-                ),
-              ),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: _head()),
+              if (st.dev) _devBox(),
               const SizedBox(height: 14),
               Center(
                 child: Pills<int>(
-                  values: const [0, 1],
-                  selected: branch,
-                  label: (v) => v == 0 ? 'فرع الرجال' : 'فرع النساء',
-                  onChanged: (v) => setState(() => branch = v),
-                ),
+                    values: const [0, 1],
+                    selected: branch,
+                    label: (v) => v == 0 ? tr('فرع الرجال') : tr('فرع النساء'),
+                    onChanged: (v) => setState(() => branch = v)),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               if (items.isEmpty)
-                Padding(padding: EdgeInsets.all(30), child: Text(tr('لا توجد محافظ في هذا الفرع بعد.'), textAlign: TextAlign.center)),
-              for (final m in items) _card(m),
+                Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا توجد محافظ في هذا الفرع بعد.'), textAlign: TextAlign.center)),
+              for (final m in items) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: _card(m)),
             ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _card(Mahfaza m) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MahfazaScreen(m: m))),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(color: kEmerald.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
-                  child: Icon(m.branch == 0 ? Icons.mosque_rounded : Icons.local_library_rounded, color: kEmerald, size: 28),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(m.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16.5)),
-                      Text(m.sheikh, style: const TextStyle(fontSize: 13)),
-                      const SizedBox(height: 4),
-                      Text(
-                          '${ar(m.members.length)} من ${ar(m.capacity)} • ${m.times.isEmpty ? 'لم يُحدَّد موعد' : m.times.first}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: kGoldDeep)),
-                    ],
-                  ),
-                ),
-                Column(
-                  children: [
-                    Text('\$${m.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    Text(tr('شهريًّا'), style: TextStyle(fontSize: 11)),
-                  ],
-                ),
-              ],
-            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class MahfazaScreen extends StatefulWidget {
-  final Mahfaza m;
-  const MahfazaScreen({super.key, required this.m});
-  @override
-  State<MahfazaScreen> createState() => _MahfazaScreenState();
-}
-
-class _MahfazaScreenState extends State<MahfazaScreen> {
-  final _msg = TextEditingController();
-  Mahfaza get m => widget.m;
-
-  void _save() {
-    MajlisStore.I.save();
-    setState(() {});
-  }
-
-  Future<String?> _ask(String title, {String hint = '', TextInputType? type}) async {
-    final c = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(controller: c, autofocus: true, keyboardType: type, decoration: InputDecoration(hintText: hint)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('حفظ'))),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(m.name),
-          actions: [
-            PopupMenuButton<String>(
-              onSelected: (v) async {
-                if (v == 'name') {
-                  final n = await _ask('اسم المحفظة', hint: m.name);
-                  if (n != null && n.isNotEmpty) {
-                    m.name = n;
-                    _save();
-                  }
-                } else if (v == 'del') {
-                  MajlisStore.I.remove(m);
-                  if (mounted) Navigator.pop(context);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'name', child: Text(tr('تعديل الاسم'))),
-                PopupMenuItem(value: 'del', child: Text(tr('حذف المحفظة'))),
-              ],
-            ),
-          ],
-          bottom: TabBar(tabs: [Tab(text: tr('الحلقة')), Tab(text: tr('المواعيد')), Tab(text: tr('الأعضاء')), Tab(text: tr('المحادثة'))]),
-        ),
-        body: TabBarView(children: [_session(), _times(), _members(), _chat()]),
+  Widget _head() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [kEmeraldDark, kEmerald]),
+        borderRadius: BorderRadius.circular(24),
       ),
-    );
-  }
-
-  Widget _session() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        GroupCard(children: [
-          GroupTile(icon: Icons.person_rounded, color: kEmeraldDark, title: m.sheikh, subtitle: m.branch == 0 ? 'فرع الرجال' : 'فرع النساء'),
-          GroupTile(
-              icon: Icons.groups_rounded,
-              color: const Color(0xFF1565C0),
-              title: tr('الأعضاء'),
-              subtitle: '${ar(m.members.length)} من ${ar(m.capacity)}'),
-          GroupTile(
-              icon: Icons.schedule_rounded,
-              color: kGoldDeep,
-              title: tr('الموعد القادم'),
-              subtitle: m.times.isEmpty ? 'لم يُحدَّد' : m.times.first),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.groups_rounded, color: kGold, size: 30),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(tr('سمِّع على شيخ متقن'), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700))),
         ]),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: kEmerald),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionScreen(m: m))),
-            icon: const Icon(Icons.headset_mic_rounded),
-            label: Text(tr('ادخل الحلقة (نموذج)')),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {
-                    m.requested = !m.requested;
-                    _save();
-                    toast(context, m.requested ? 'أُرسل طلب الانضمام (نموذج)' : 'أُلغي الطلب');
-                  },
-                  child: Text(m.requested ? tr('طلبك قيد المراجعة') : 'طلب انضمام'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: Colors.black),
-                  onPressed: () => showSoon(context, title: tr('الاشتراك الشهري')),
-                  child: Text('اشترك \$${m.price.toStringAsFixed(0)} شهريًّا'),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (m.reports.isNotEmpty) ...[
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text(tr('ملاحظات الشيخ السابقة'), style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          for (final r in m.reports.reversed.take(10))
-            Card(
-              elevation: 0,
-              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: ListTile(
-                leading: const Icon(Icons.assignment_turned_in_rounded, color: kEmerald),
-                title: Text('صفحة ${ar((r['page'] as num).toInt())} • ${ar((r['items'] as List).length)} ملاحظة'),
-                subtitle: Text((r['items'] as List).map((e) => (e as Map)['w']).join(' ، '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: quranFont(), fontSize: 16, color: Colors.red.shade700)),
-                onTap: () => showReport(context, r),
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-
-  Widget _times() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        for (var i = 0; i < m.times.length; i++)
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: ListTile(
-              leading: const IconSquare(Icons.notifications_active_rounded, kGoldDeep),
-              title: Text(m.times[i]),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline_rounded),
-                onPressed: () {
-                  m.times.removeAt(i);
-                  _save();
-                },
-              ),
-            ),
-          ),
-        const SizedBox(height: 10),
-        FilledButton.icon(
-          onPressed: () async {
-            final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 6, minute: 0));
-            if (t == null || !mounted) return;
-            final d = await _ask('أيام الموعد', hint: tr('مثال: كل يوم، أو السبت والثلاثاء'));
-            if (d == null) return;
-            if (!mounted) return;
-            m.times.add('${d.isEmpty ? 'كل يوم' : d} • ${t.format(context)}');
-            _save();
-          },
-          icon: const Icon(Icons.add_alarm_rounded),
-          label: Text(tr('إضافة موعد')),
-        ),
-        const SizedBox(height: 10),
-        Text(tr('إشعارات المواعيد على الجوال تُفعَّل مع ربط الحسابات.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5)),
-      ],
-    );
-  }
-
-  Widget _members() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        FilledButton.icon(
-          onPressed: () async {
-            if (m.members.length >= m.capacity) {
-              toast(context, 'اكتمل العدد');
-              return;
-            }
-            final numb = await _ask('رقم الطالب (سبعة أرقام)', hint: '0000000', type: TextInputType.number);
-            if (numb == null || numb.length != 7 || int.tryParse(numb) == null) {
-              if (numb != null && mounted) toast(context, 'الرقم يجب أن يكون سبعة أرقام');
-              return;
-            }
-            final name = await _ask('اسم الطالب');
-            m.members.add(Member(numb, (name == null || name.isEmpty) ? 'طالب' : name));
-            _save();
-          },
-          icon: const Icon(Icons.person_add_alt_1_rounded),
-          label: Text(tr('إضافة طالب برقمه')),
-        ),
         const SizedBox(height: 8),
-        for (final mem in m.members)
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: ListTile(
-              leading: CircleAvatar(
-                  backgroundColor: kEmerald.withValues(alpha: 0.12), child: const Icon(Icons.person_rounded, color: kEmerald)),
-              title: Text(mem.name),
-              subtitle: Text('رقم ${mem.number}${mem.muted ? ' • مكتوم' : ''}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: tr('كتم'),
-                    icon: Icon(mem.muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: mem.muted ? Colors.red : null),
-                    onPressed: () {
-                      mem.muted = !mem.muted;
-                      _save();
-                    },
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.person_remove_alt_1_outlined),
-                    onPressed: () {
-                      m.members.remove(mem);
-                      _save();
-                    },
-                  ),
-                ],
-              ),
-            ),
+        Text(
+          tr('انضم إلى محفظة، واحضر الحلقة الصوتية في موعدها. تُفتح الصفحة أمام الجميع، والشيخ يحدّد مواضع الخطأ ثم تصلك ملاحظاته لتراجعها.'),
+          style: const TextStyle(color: Colors.white70, height: 1.7),
+        ),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onLongPress: _unlock,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(20)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (st.dev) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Icons.verified_rounded, color: kGold, size: 16)),
+              Text('${tr('رقمك')}: ${st.myNumber}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700)),
+            ]),
           ),
-      ],
+        ),
+      ]),
     );
   }
 
-  Widget _chat() {
+  /// The developer's corner: the dashboard, and trying the circles as any role.
+  Widget _devBox() {
+    return GroupCard(title: 'خانة المطوّر', children: [
+      GroupTile(
+          icon: Icons.insights_rounded,
+          color: kEmerald,
+          title: tr('لوحة المطوّر'),
+          subtitle: tr('المشتركون والقنوات والدخل والإحصاءات'),
+          onTap: () => _go(const DevDashboard())),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('جرّب المجلس بصفة'), style: const TextStyle(fontSize: 12.5)),
+          const SizedBox(height: 8),
+          Pills<Role>(
+              values: Role.values,
+              selected: st.viewAs,
+              label: (r) => tr(roleName(r, woman: branch == 1)),
+              onChanged: st.setView),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _card(Halaqa m) {
     final cs = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(14),
-            children: [
-              for (final c in m.chat)
-                Align(
-                  alignment: c['from'] == 'أنا' ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    constraints: const BoxConstraints(maxWidth: 300),
-                    decoration: BoxDecoration(
-                      color: c['from'] == 'أنا' ? kEmerald.withValues(alpha: 0.14) : cs.surface,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${c['from']}', style: const TextStyle(fontSize: 11.5, color: kGoldDeep, fontWeight: FontWeight.w700)),
-                        Text('${c['text']}', style: const TextStyle(height: 1.6)),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _msg,
-                    decoration: InputDecoration(
-                      hintText: tr('اكتب رسالة…'),
-                      filled: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: () {
-                    final t = _msg.text.trim();
-                    if (t.isEmpty) return;
-                    m.chat.add({'from': 'أنا', 'text': t});
-                    _msg.clear();
-                    _save();
-                  },
-                  icon: const Icon(Icons.send_rounded),
-                ),
-              ],
+    final staff = st.isStaff(m);
+    return Material(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => _open(m),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: kEmerald.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+              child: Icon(m.branch == 0 ? Icons.mosque_rounded : Icons.local_library_rounded, color: kEmerald, size: 28),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Flexible(child: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16.5))),
+                  if (m.live) const Tag('قد بدأ', Color(0xFFC62828)),
+                  if (staff && m.openFlags > 0) Tag('${ar(m.openFlags)} بلاغ', const Color(0xFFC62828)),
+                  if (staff && m.newCount > 0) Tag('${ar(m.newCount)} جديد', kEmerald),
+                ]),
+                Text(m.sheikh, style: const TextStyle(fontSize: 13)),
+                const SizedBox(height: 4),
+                Text('${ar(m.members.length)} ${tr('من')} ${ar(m.capacity)} • ${m.times.isEmpty ? tr('لم يُحدَّد موعد') : m.times.first}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: kGoldDeep)),
+              ]),
+            ),
+            Column(children: [
+              Text('\$${m.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              Text(tr('شهريًّا'), style: const TextStyle(fontSize: 11)),
+            ]),
+          ]),
         ),
-      ],
+      ),
     );
   }
 }
 
-void showReport(BuildContext context, Map<String, dynamic> r) {
-  final items = (r['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+/// What a visitor sees when he taps a circle: he signs in, subscribes, and (women) is verified.
+void showJoin(BuildContext context, Halaqa h) {
+  Widget step(int n, IconData i, String t, String s) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(
+            radius: 17, backgroundColor: kEmerald.withValues(alpha: 0.12), child: Text(ar(n), style: const TextStyle(color: kEmerald, fontWeight: FontWeight.w700))),
+        title: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+        subtitle: Text(tr(s), style: const TextStyle(fontSize: 12.5, height: 1.5)),
+        trailing: Icon(i, color: kGoldDeep),
+      );
+  Widget sign(IconData i, String t) => OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      onPressed: () => showSoon(context, title: tr('الاشتراك في المجلس')),
+      icon: Icon(i),
+      label: Text(tr(t)));
   showModalBottomSheet(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        children: [
-          Text('ملاحظات الشيخ • صفحة ${ar((r['page'] as num).toInt())}',
-              textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-          const SizedBox(height: 10),
-          for (final it in items)
-            ListTile(
-              leading: const Icon(Icons.error_outline_rounded, color: Colors.red),
-              title: Text('${it['w']}', style: TextStyle(fontFamily: quranFont(), fontSize: 20, color: Colors.red.shade700)),
-              subtitle: Text('${it['ref']}${(it['note'] as String? ?? '').isEmpty ? '' : '\n${it['note']}'}'),
-            ),
-        ],
-      ),
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
+        Text(h.name, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19)),
+        Text('${h.sheikh} • ${h.women ? tr('فرع النساء') : tr('فرع الرجال')}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+        const SizedBox(height: 4),
+        Text('${ar(h.members.length)} ${tr('من')} ${ar(h.capacity)} • ${h.times.isEmpty ? tr('لم يُحدَّد موعد') : h.times.first}',
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: kGoldDeep)),
+        const SizedBox(height: 8),
+        step(1, Icons.login_rounded, 'سجّل الدخول', 'بحسابك في أبل أو جوجل، ويصير لك رقم خاص بك.'),
+        step(2, Icons.workspace_premium_rounded, 'اشترك ٦ دولارات شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت.'),
+        if (h.women) step(3, Icons.verified_user_rounded, 'التحقق', 'تتواصل معك المشرفة ثم تقبل دخولك إلى المحفظة.'),
+        const SizedBox(height: 8),
+        sign(Icons.apple, 'المتابعة بحساب أبل'),
+        const SizedBox(height: 8),
+        sign(Icons.g_mobiledata_rounded, 'المتابعة بحساب جوجل'),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: kGold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+          child: Text(tr('الاشتراك يُفتح قريبًا بإذن الله.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5)),
+        ),
+      ]),
     ),
   );
 }
 
-/// The live circle: the page opens for everyone, the teacher marks mistakes.
-class SessionScreen extends StatefulWidget {
-  final Mahfaza m;
-  const SessionScreen({super.key, required this.m});
+/// My name in the circles, my number, and the people I blocked.
+class MyMajlisScreen extends StatelessWidget {
+  const MyMajlisScreen({super.key});
   @override
-  State<SessionScreen> createState() => _SessionScreenState();
-}
-
-class _SessionScreenState extends State<SessionScreen> {
-  int page = UserStore.I.lastPage;
-  final Map<String, Map<String, dynamic>> marks = {};
-
-  Future<void> _tapWord(String key, LWord w) async {
-    if (w.end) return;
-    if (marks.containsKey(key)) {
-      setState(() => marks.remove(key));
-      return;
-    }
-    final c = TextEditingController();
-    final note = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(w.t, textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 26, color: Colors.red.shade700)),
-        content: TextField(
-          controller: c,
-          decoration: InputDecoration(hintText: tr('ملاحظة للطالب (اختياري): مثل خطأ في التشكيل')),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('حدِّد الخطأ'))),
-        ],
+  Widget build(BuildContext context) {
+    final st = MajlisStore.I;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('حسابي في المجلس'))),
+      body: ListenableBuilder(
+        listenable: st,
+        builder: (context, _) => ListView(children: [
+          GroupCard(children: [
+            GroupTile(
+                icon: Icons.badge_outlined,
+                color: kEmerald,
+                title: tr('الاسم الظاهر'),
+                subtitle: st.myName.isEmpty ? tr('لم يُكتب') : st.myName,
+                onTap: () async {
+                  final v = await askText(context, 'الاسم الظاهر', initial: st.myName);
+                  if (v != null) st.setName(v);
+                }),
+            GroupTile(icon: Icons.tag_rounded, color: kGoldDeep, title: tr('رقمي'), subtitle: st.myNumber),
+          ]),
+          GroupCard(title: 'قائمة الحظر', children: [
+            if (st.blocks.isEmpty)
+              Padding(padding: const EdgeInsets.all(18), child: Text(tr('لم تحظر أحدًا.'), textAlign: TextAlign.center)),
+            for (final b in st.blocks)
+              ListTile(
+                leading: const Icon(Icons.block_rounded, color: Color(0xFFC62828)),
+                title: Text('${b['m']}'),
+                subtitle: Text(dateText((b['t'] as num).toInt())),
+                trailing: TextButton(onPressed: () => st.unblock('${b['n']}'), child: Text(tr('رفع الحظر'))),
+              ),
+          ]),
+        ]),
       ),
     );
-    if (note == null) return;
-    setState(() => marks[key] = {'w': w.t, 'ref': QuranData.I.ayahs[w.g].ref, 'note': note});
   }
+}
 
-  void _send() {
-    if (marks.isEmpty) {
-      toast(context, 'لم تُحدَّد أخطاء. اضغط على الكلمة التي أخطأ فيها الطالب');
+/// For the developer alone: every subscriber in every circle, the money, and the numbers.
+class DevDashboard extends StatefulWidget {
+  const DevDashboard({super.key});
+  @override
+  State<DevDashboard> createState() => _DevDashboardState();
+}
+
+class _DevDashboardState extends State<DevDashboard> {
+  String q = '';
+  MajlisStore get st => MajlisStore.I;
+
+  Widget _stat(String t, String v, IconData i) => Expanded(
+        child: Container(
+          margin: const EdgeInsets.all(4),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(18)),
+          child: Column(children: [
+            Icon(i, color: kGoldDeep, size: 22),
+            const SizedBox(height: 6),
+            Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
+            Text(tr(t), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5)),
+          ]),
+        ),
+      );
+
+  Future<void> _addFree() async {
+    Halaqa? h = st.list.isEmpty ? null : st.list.first;
+    final name = TextEditingController();
+    final number = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(tr('إدخال عضو مجانًا')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButton<Halaqa>(
+                  isExpanded: true,
+                  value: h,
+                  items: [for (final x in st.list) DropdownMenuItem(value: x, child: Text(x.name))],
+                  onChanged: (v) => setD(() => h = v)),
+              TextField(controller: number, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('رقمه (سبعة أرقام)'))),
+              TextField(controller: name, decoration: InputDecoration(labelText: tr('اسمه'))),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('إدخال'))),
+          ],
+        ),
+      ),
+    );
+    final hh = h;
+    if (ok != true || hh == null || !mounted) return;
+    final n = number.text.trim();
+    if (n.length != 7 || int.tryParse(n) == null) {
+      toast(context, 'الرقم يجب أن يكون سبعة أرقام');
       return;
     }
-    final r = {'page': page, 'items': marks.values.toList(), 't': DateTime.now().millisecondsSinceEpoch};
-    widget.m.reports.add(r);
-    MajlisStore.I.save();
-    showReport(context, r);
-    setState(marks.clear);
-    toast(context, 'حُفظت الملاحظات لتُرسل إلى الطالب');
+    if (hh.member(n) != null) {
+      toast(context, 'ليس جديدًا: هذا الرقم في المحفظة من قبل');
+      return;
+    }
+    hh.members.add(Member.make(n, name.text.trim().isEmpty ? roleName(Role.student, woman: hh.women) : name.text.trim(), free: true));
+    st.save();
+    toast(context, 'أُدخل مجانًا');
   }
 
   @override
   Widget build(BuildContext context) {
-    final q = QuranData.I;
-    final ready = MushafLayout.I.ready;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('حلقة ${widget.m.name}'),
-        actions: [
-          IconButton(
-            tooltip: tr('الاتصال الصوتي'),
-            icon: const Icon(Icons.mic_none_rounded),
-            onPressed: () => showSoon(context, title: tr('الاتصال الصوتي المباشر')),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(18)),
-            child: Row(
-              children: [
-                IconButton(
-                    onPressed: page > 1 ? () => setState(() { page--; marks.clear(); }) : null,
-                    icon: const Icon(Icons.chevron_right_rounded)),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () async {
-                      final c = TextEditingController();
-                      final v = await showDialog<String>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: Text(tr('افتح صفحة')),
-                          content: TextField(controller: c, autofocus: true, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: tr('رقم الصفحة من 1 إلى 604'))),
-                          actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('افتح')))],
-                        ),
-                      );
-                      final n = int.tryParse(v ?? '');
-                      if (n != null && n >= 1 && n <= 604) setState(() { page = n; marks.clear(); });
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('صفحة ${ar(page)} • سورة ${surahName(q.surahOfPage(page))}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text(tr('الصفحة مفتوحة أمام الجميع • اضغط على الكلمة لتحديد الخطأ'), style: const TextStyle(fontSize: 11.5)),
-                      ],
-                    ),
-                  ),
-                ),
-                IconButton(
-                    onPressed: page < 604 ? () => setState(() { page++; marks.clear(); }) : null,
-                    icon: const FwdIcon()),
-              ],
+    return ListenableBuilder(
+      listenable: st,
+      builder: (context, _) {
+        final all = <(Halaqa, Member)>[for (final h in st.list) for (final m in h.members) (h, m)];
+        final paid = all.where((e) => e.$2.paid && !e.$2.free).length;
+        final free = all.where((e) => e.$2.free).length;
+        final regular = all.where((e) => e.$2.regular).length;
+        final fresh = all.where((e) => e.$2.isNew).length;
+        final money = st.list.fold<double>(0, (a, h) => a + h.paidCount * h.price);
+        final live = st.list.where((h) => h.live).length;
+        final flags = st.list.fold<int>(0, (a, h) => a + h.openFlags);
+        final shown = q.isEmpty ? all : all.where((e) => e.$2.name.contains(q) || e.$2.number.contains(q)).toList();
+        return Scaffold(
+          appBar: AppBar(title: Text(tr('لوحة المطوّر')), actions: [
+            IconButton(tooltip: tr('إدخال عضو مجانًا'), icon: const Icon(Icons.person_add_alt_1_rounded), onPressed: _addFree),
+          ]),
+          body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Column(children: [
+                Row(children: [
+                  _stat('المشتركون', ar(all.length), Icons.groups_rounded),
+                  _stat('اشتراك مفعَّل', ar(paid), Icons.verified_rounded),
+                  _stat('مجانًا', ar(free), Icons.card_giftcard_rounded),
+                ]),
+                Row(children: [
+                  _stat('الدخل الشهري', '\$${money.toStringAsFixed(0)}', Icons.payments_rounded),
+                  _stat('مداومون', ar(regular), Icons.local_fire_department_rounded),
+                  _stat('جدد', ar(fresh), Icons.fiber_new_rounded),
+                ]),
+                Row(children: [
+                  _stat('المحافظ', ar(st.list.length), Icons.mosque_rounded),
+                  _stat('بثّ الآن', ar(live), Icons.podcasts_rounded),
+                  _stat('بلاغات مفتوحة', ar(flags), Icons.flag_rounded),
+                ]),
+              ]),
             ),
-          ),
-          Expanded(
-            child: ready
-                ? MushafLinesPage(
-                    key: ValueKey('s$page'),
-                    page: page,
-                    showInfo: false,
-                    marks: marks.keys.toSet(),
-                    onWordTap: _tapWord,
-                    onLongPress: (_) {},
-                  )
-                : Center(child: Text(tr('صفحات المصحف غير متوفرة في هذه النسخة'))),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: kEmerald),
-                onPressed: _send,
-                icon: const Icon(Icons.send_rounded),
-                label: Text('أرسل الملاحظات للطالب (${ar(marks.length)})'),
+            GroupCard(title: 'القنوات', children: [
+              for (final h in st.list)
+                ListTile(
+                  leading: IconSquare(h.women ? Icons.local_library_rounded : Icons.mosque_rounded, kEmerald),
+                  title: Text(h.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                      '${h.sheikh} • ${ar(h.members.length)} ${tr('مشترك')} • ${ar(h.paidCount)} ${tr('مدفوع')} • \$${(h.paidCount * h.price).toStringAsFixed(0)}',
+                      style: const TextStyle(fontSize: 12.5)),
+                  trailing: const FwdIcon(),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HalaqaScreen(h: h))),
+                ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
+              child: TextField(
+                onChanged: (v) => setState(() => q = v.trim()),
+                decoration: InputDecoration(
+                  hintText: tr('ابحث باسم المشترك أو رقمه'),
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  filled: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+            GroupCard(title: 'جميع المشتركين', children: [
+              if (shown.isEmpty) Padding(padding: const EdgeInsets.all(18), child: Text(tr('لا نتائج.'), textAlign: TextAlign.center)),
+              for (final e in shown)
+                ListTile(
+                  title: Row(children: [
+                    Flexible(child: Text(e.$2.name, overflow: TextOverflow.ellipsis)),
+                    if (e.$2.isNew) Tag(e.$1.women ? 'جديدة' : 'جديد', kEmerald),
+                    if (e.$2.free) const Tag('مجانًا', kGoldDeep),
+                    if (e.$2.regular) const Tag('مداوم', Color(0xFFE65100)),
+                    if (e.$2.frozen) const Tag('مجمَّد', Color(0xFFC62828)),
+                  ]),
+                  subtitle: Text('${e.$2.number} • ${e.$1.name} • ${tr('اشترك')} ${dateText(e.$2.joined)} • ${ar(e.$2.week)}/٧',
+                      style: const TextStyle(fontSize: 12)),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentScreen(h: e.$1, m: e.$2))),
+                ),
+            ]),
+          ]),
+        );
+      },
     );
   }
 }

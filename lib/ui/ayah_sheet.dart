@@ -485,7 +485,6 @@ class _AyahSheetState extends State<AyahSheet> {
                 const SizedBox(height: 10),
                 _Tile(
                   onTap: () => showReciterSheet(context, page: ay.page),
-                  onLongPress: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   child: Row(children: [
                     Icon(Icons.mic_none_rounded, color: green),

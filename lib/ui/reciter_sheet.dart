@@ -251,10 +251,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
               children: [
                 Row(
                   children: [
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
-                      child: Text(tr('إضافة'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 15)),
-                    ),
+                    const SizedBox(width: 40),
                     Expanded(
                       child: Text(tr('اختيار التلاوة'),
                           textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),

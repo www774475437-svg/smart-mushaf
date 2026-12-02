@@ -373,8 +373,9 @@ String hizbLabel(int hq) {
 
 
 /// The main sections of the app, by their place in the root stack.
-/// «المجلس» is still a sample without real accounts or calls, so the iPhone version leaves it out until it is complete.
-bool get kMajlisOn => defaultTargetPlatform != TargetPlatform.iOS;
+/// «المجلس» shows everywhere while it is tried on TestFlight; a visitor sees the circles and «قريبًا» at the subscription.
+/// Before a version goes to App Review this is decided again.
+bool get kMajlisOn => true;
 
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
 bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;

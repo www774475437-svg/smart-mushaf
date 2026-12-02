@@ -57,21 +57,13 @@ class _RecitersScreenState extends State<RecitersScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('القرّاء')),
-          actions: [
-            IconButton(
-              tooltip: tr('إضافة قارئ'),
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
-            ),
-          ],
           bottom: TabBar(tabs: [
             Tab(text: tr('مع تظليل الآية')),
             Tab(text: tr('جميع القرّاء')),
-            Tab(text: tr('قرّائي')),
           ]),
         ),
         body: ListenableBuilder(
@@ -121,26 +113,6 @@ class _RecitersScreenState extends State<RecitersScreen> {
                         ],
                       ),
                       _AllTab(match: _match, tile: _tile),
-                      ListView(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: FilledButton.icon(
-                              onPressed: () => Navigator.of(context)
-                                  .push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
-                              icon: const Icon(Icons.add_rounded),
-                              label: Text(tr('إضافة قارئ وصوته')),
-                              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                            ),
-                          ),
-                          if (rs.custom.isEmpty)
-                            Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Text(tr('لم تُضف قرّاء بعد.'), textAlign: TextAlign.center),
-                            ),
-                          ...rs.custom.where(_match).map(_tile),
-                        ],
-                      ),
                     ],
                   ),
                 ),
@@ -284,87 +256,6 @@ class ReciterSurahsScreen extends StatelessWidget {
             },
           );
         },
-      ),
-    );
-  }
-}
-
-class AddReciterScreen extends StatefulWidget {
-  const AddReciterScreen({super.key});
-  @override
-  State<AddReciterScreen> createState() => _AddReciterScreenState();
-}
-
-class _AddReciterScreenState extends State<AddReciterScreen> {
-  final _name = TextEditingController();
-  final _url = TextEditingController();
-  RecKind kind = RecKind.surah;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _url.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final name = _name.text.trim();
-    var url = _url.text.trim();
-    if (name.isEmpty || !url.startsWith('http')) {
-      toast(context, 'اكتب اسم القارئ ورابطًا صحيحًا يبدأ بـ http');
-      return;
-    }
-    if (!url.endsWith('/')) url = '$url/';
-    final r = Reciter('cu:${DateTime.now().millisecondsSinceEpoch}', name, kind, url,
-        sub: kind == RecKind.ayah ? 'آية بآية (مضاف)' : 'سورة كاملة (مضاف)', custom: true);
-    Reciters.I.addCustom(r);
-    Reciters.I.select(r.id);
-    toast(context, 'أُضيف القارئ $name');
-    Navigator.pop(context);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('إضافة قارئ'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            controller: _name,
-            decoration: InputDecoration(labelText: tr('اسم القارئ'), border: OutlineInputBorder()),
-          ),
-          const SizedBox(height: 14),
-          Text(tr('نوع الملفات'), style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Pills<RecKind>(
-            values: RecKind.values,
-            selected: kind,
-            label: (k) => k == RecKind.ayah ? 'آية بآية' : 'سورة كاملة',
-            onChanged: (k) => setState(() => kind = k),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _url,
-            textDirection: TextDirection.ltr,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(labelText: tr('رابط مجلد التلاوات'), border: OutlineInputBorder()),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            kind == RecKind.surah
-                ? tr('ضع رابط المجلد الذي فيه السور بأسماء مثل 001.mp3 و 002.mp3\nمثال: https://server8.mp3quran.net/afs/')
-                : 'ضع رابط المجلد الذي فيه الآيات بأسماء مثل 001001.mp3 (السورة ثم الآية)\nمثال: https://everyayah.com/data/Alafasy_128kbps/',
-            style: const TextStyle(fontSize: 13, height: 1.7),
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: _save,
-            icon: const Icon(Icons.check_rounded),
-            label: Text(tr('حفظ القارئ')),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          ),
-        ],
       ),
     );
   }

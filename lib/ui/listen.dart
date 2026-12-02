@@ -286,12 +286,6 @@ class _ListenScreenState extends State<ListenScreen> {
                           : 'ابحث باسم القارئ واختر تلاوته',
                       onTap: () => _go(const RecitersScreen()),
                     ),
-                    RowTile(
-                      leading: TintSquare(Icons.person_add_alt_1_rounded, brown),
-                      title: tr('إضافة قارئ وصوته'),
-                      sub: 'أضف تلاوة من رابط تعرفه',
-                      onTap: () => _go(const AddReciterScreen()),
-                    ),
                   ]),
                 ],
               );

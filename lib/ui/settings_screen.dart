@@ -198,14 +198,6 @@ class SettingsScreen extends StatelessWidget {
                   title: tr('القارئ'),
                   subtitle: Reciters.I.current.name,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen())),
-                  onLongPress: () =>
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
-                ),
-                GroupTile(
-                  icon: Icons.person_add_alt_1_rounded,
-                  color: const Color(0xFF6A4C93),
-                  title: tr('إضافة قارئ وصوته'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddReciterScreen())),
                 ),
                 _stepper(context, Icons.speed_rounded, const Color(0xFF1565C0), 'سرعة التلاوة', '${st.speed}×', () {
                   const s = [1.0, 1.25, 1.5];
