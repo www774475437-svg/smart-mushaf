@@ -4,6 +4,7 @@ import '../data/kutub.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'library.dart' show BookCover;
 
 /// The library's books, by section, each with its download cloud.
 class KutubScreen extends StatefulWidget {
