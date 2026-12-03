@@ -21,13 +21,13 @@ jobs:
           path: lib
       - name: fetch the books
         run: |
-          mkdir -p lib/books
+          rm -rf lib/books && mkdir -p lib/books
           python3 tool/fetch_books.py lib/books | tee books.log
       - name: keep them in the library branch
         run: |
           cd lib
           git config user.name "www774475437-svg"
           git config user.email "338496743+www774475437-svg@users.noreply.github.com"
-          git add books
+          git add -A books
           git commit -qm "الكتب: البخاري ومسلم ورياض الصالحين والأربعون وأسباب النزول وأصول التفسير والفضائل والتجويد" || echo nothing
           git push origin library

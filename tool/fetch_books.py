@@ -4,21 +4,17 @@ Each candidate id is checked against the expected title, so a wrong id is never 
 import gzip, json, re, sys, time, urllib.request
 
 BOOKS = [
-    # slug, section, words that must be in the title, candidate ids
-    ("bukhari", "hadith", ["البخاري", "الجامع المسند"], [1681]),
-    ("muslim", "hadith", ["مسلم", "المسند الصحيح"], [1727, 13285]),
-    ("riyad", "hadith", ["رياض الصالحين"], [9260, 12014]),
-    ("arbaun", "hadith", ["الأربعين", "الأربعون"], [8205, 30248]),
-    ("asbab", "asbab", ["أسباب النزول"], [11547]),
-    ("muqaddima", "usul", ["أصول التفسير"], [13897, 147666]),
-    ("qawaid", "usul", ["القواعد الحسان"], [14]),
-    ("fadail_abuubayd", "fadail", ["فضائل القرآن"], [12524, 8473]),
-    ("fadail_ibnkathir", "fadail", ["فضائل القرآن"], [1503]),
-    ("akhlaq", "fadail", ["أخلاق"], [10531, 133380]),
-    ("tibyan", "fadail", ["التبيان في آداب"], [1969]),
-    ("gharib_qutayba", "lugha", ["غريب القرآن"], [23596, 434]),
-    ("tuhfa", "tajweed", ["تحفة الأطفال", "تحفة الاطفال"], [9632]),
-    ("jazariyya", "tajweed", ["الجزرية", "المقدمة فيما"], [12093]),
+    # slug, section, words that must be in the title, candidate ids, words that must not be there
+    ("bukhari", "hadith", ["صحيح البخاري"], [1681], ["شرح"]),
+    ("muslim", "hadith", ["صحيح مسلم"], [1727, 13285], ["شرح"]),
+    ("riyad", "hadith", ["رياض الصالحين"], [12014, 36944], ["شرح", "العثيمين", "ابن عثيمين"]),
+    ("arbaun", "hadith", ["النووية", "الأربعين النووية"], [30248], ["شرح"]),
+    ("muqaddima", "usul", ["مقدمة في أصول التفسير"], [147666], ["شرح"]),
+    ("fadail_abuubayd", "fadail", ["فضائل القرآن"], [12524], []),
+    ("akhlaq", "fadail", ["أخلاق أهل القرآن"], [10531], []),
+    ("tibyan", "fadail", ["التبيان في آداب"], [1969], []),
+    ("tuhfa", "tajweed", ["تحفة الأطفال"], [9632], []),
+    ("jazariyya", "tajweed", ["الجزرية"], [12093], []),
 ]
 
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -47,7 +43,7 @@ def heads(d):
 
 
 out, index = sys.argv[1], []
-for slug, sec, words, ids in BOOKS:
+for slug, sec, words, ids, bad in BOOKS:
     kept = False
     for i in ids:
         try:
@@ -56,7 +52,7 @@ for slug, sec, words, ids in BOOKS:
         except Exception as e:
             print(f"{slug} {i}: fetch failed {e}")
             continue
-        ok = any(w in title or w in info.split("\n")[0] for w in words)
+        ok = any(w in title for w in words) and not any(b in title for b in bad)
         print(f"{slug} {i}: «{title}» {'OK' if ok else 'not this one'}")
         if not ok:
             continue
