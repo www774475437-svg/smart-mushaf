@@ -160,4 +160,32 @@ class Notify {
       }
     } catch (_) {}
   }
+
+  /// One reminder at a given moment (the evening summary of «اليوم», the return to a memorized page).
+  static Future<void> once(int id, DateTime at, String title, String body) async {
+    if (!supported || !_ready) return;
+    try {
+      await _plugin.cancel(id);
+      if (!at.isAfter(DateTime.now())) return;
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        const NotificationDetails(
+          android: AndroidNotificationDetails('daily', 'وِرد اليوم والحفظ',
+              channelDescription: 'ملخّص المساء، والعودة إلى الصفحة المحفوظة', importance: Importance.high, priority: Priority.high),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {}
+  }
+
+  static Future<void> drop(int id) async {
+    if (!supported || !_ready) return;
+    try {
+      await _plugin.cancel(id);
+    } catch (_) {}
+  }
 }

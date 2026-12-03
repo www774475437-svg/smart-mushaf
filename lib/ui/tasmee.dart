@@ -17,6 +17,7 @@ import '../services/store.dart';
 import 'common.dart';
 import 'hifz_extras.dart';
 import 'mushaf_lines.dart';
+import 'tasmee_modes.dart';
 
 typedef _W = MWord;
 
@@ -34,6 +35,9 @@ class TasmeeScreen extends StatefulWidget {
   /// Begins listening as soon as the page opens (he pressed the reciting button to come here).
   final bool autoStart;
   const TasmeeScreen({super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false});
+
+  /// What the last finished recitation came to (right words, the others, when), for the pages that send him here to be examined.
+  static (int, int, int)? lastResult;
   @override
   State<TasmeeScreen> createState() => _TasmeeScreenState();
 }
@@ -727,6 +731,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
     }
     final all = ok + red + hint + tk + skip;
+    TasmeeScreen.lastResult = (ok, all - ok, DateTime.now().millisecondsSinceEpoch);
     if (all < 3) return;
     final pct = (100 * ok / all).round();
     final q = QuranData.I;
@@ -989,6 +994,24 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('تم'), style: TextStyle(fontWeight: FontWeight.w800))),
                     ]),
                   ),
+                  if (widget.rangeName == null && !widget.follow)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+                      child: Material(
+                        color: kEmerald.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        child: ListTile(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          leading: const Icon(Icons.dashboard_customize_outlined, color: kEmerald),
+                          title: Text(tr('أوضاع الحفظ والتسميع'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                          subtitle: Text(tr('طريقة الحفظ، المراجعة الذكية، ربط الصفحات، المتشابهات، اختبار الجزء'), style: const TextStyle(fontSize: 12)),
+                          onTap: () {
+                            Navigator.pop(c);
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasmeeModesScreen()));
+                          },
+                        ),
+                      ),
+                    ),
                   head('دقة الحساب'),
                   chips(const ['متسامح', 'متوسط', 'دقيق'], a.tasStrict, (i) => a.tasStrict = i),
                   Padding(
@@ -1170,6 +1193,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           ],
         ),
         actions: [
+          // the other ways of reciting, when he did not come from one of them
+          if (widget.rangeName == null && !widget.follow)
+            IconButton(
+                tooltip: tr('أوضاع الحفظ والتسميع'),
+                icon: const Icon(Icons.dashboard_customize_outlined),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasmeeModesScreen()))),
           IconButton(tooltip: tr('خيارات التسميع'), icon: const Icon(Icons.tune_rounded), onPressed: _options),
           IconButton(
             tooltip: tr('إظهار الصفحة'),

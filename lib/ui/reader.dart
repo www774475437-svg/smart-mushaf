@@ -116,6 +116,7 @@ class _MushafScreenState extends State<MushafScreen> {
     _pc = PageController(initialPage: page - 1);
     _ipl.itemPositions.addListener(_onPos);
     AudioCtl.I.addListener(_onAudio);
+    _followTimer = Timer.periodic(const Duration(milliseconds: 400), (_) => _followTick());
     WidgetsBinding.instance.addPostFrameCallback((_) => UserStore.I.setLastPage(page));
     if (widget.embedded) {
       mushafRequest.addListener(_onRequest);
@@ -176,6 +177,7 @@ class _MushafScreenState extends State<MushafScreen> {
     }
     _ipl.itemPositions.removeListener(_onPos);
     AudioCtl.I.removeListener(_onAudio);
+    _followTimer?.cancel();
     WakelockPlus.disable();
     _pc.dispose();
     super.dispose();
@@ -240,7 +242,64 @@ class _MushafScreenState extends State<MushafScreen> {
     // Turn the page with the reciter only while the reader is still on the page being recited.
     // If he moved to another page to look at something, leave him there (the return button brings him back).
     final wasOn = prev == null || QuranData.I.ayahs[prev].page == page;
+    // in vertical reading the page glides after the reciter by itself; only the start of a recitation jumps to its page
+    if (AppSettings.I.scrollMode && AppSettings.I.books.isEmpty && prev != null && MushafLayout.I.ready) return;
     if (p != page && wasOn) _goTo(p);
+  }
+
+  Timer? _followTimer;
+  int _touchMs = 0;
+
+  double get _itemH {
+    final mq = MediaQuery.of(context);
+    return mq.size.height - mq.padding.vertical - 2;
+  }
+
+  /// Where the middle of an ayah lies down the long vertical strip of pages.
+  double? _ayahY(int g) {
+    final lay = MushafLayout.I;
+    final p = QuranData.I.ayahs[g].page;
+    if (!lay.ready || p < 1 || p > lay.pages.length) return null;
+    final lines = lay.pages[p - 1];
+    var a = -1, b = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].words.any((w) => w.g == g)) {
+        if (a < 0) a = i;
+        b = i;
+      }
+    }
+    if (a < 0 || lines.isEmpty) return null;
+    final h = _itemH;
+    return (p - 1) * h + 34 + (h - 82) * ((a + b + 1) / 2 / lines.length);
+  }
+
+  /// Vertical reading with a reciter: the page moves by itself, evenly and without jumps, so the
+  /// ayah being recited stays about the middle of the screen. A touch leaves the page to the reader for a moment.
+  void _followTick() {
+    if (!mounted || !_onScreen || autoOn) return;
+    final st = AppSettings.I;
+    final a = AudioCtl.I;
+    if (!st.scrollMode || st.books.isNotEmpty || !st.followAudio || !a.active || !a.playing) return;
+    final g = a.currentG;
+    if (g == null || DateTime.now().millisecondsSinceEpoch - _touchMs < 3500) return;
+    final pos = _ipl.itemPositions.value;
+    if (pos.isEmpty) return;
+    final it = pos.first;
+    final span = it.itemTrailingEdge - it.itemLeadingEdge;
+    if (span <= 0) return;
+    final h = _itemH;
+    final view = h / span;
+    final top = it.index * h - it.itemLeadingEdge * view;
+    final y = _ayahY(g);
+    if (y == null) return;
+    final delta = y - (top + view * 0.45);
+    // far from the recited place: he went to look at something else, so he is left there
+    if (delta.abs() > h * 1.3 || delta.abs() < 3) return;
+    final cap = h * 0.05;
+    final step = (delta * 0.25).clamp(-cap, cap).toDouble();
+    try {
+      _soc.animateScroll(offset: step, duration: const Duration(milliseconds: 400), curve: Curves.linear);
+    } catch (_) {}
   }
 
   void _goTo(int p, {bool animate = true}) {
@@ -400,7 +459,11 @@ class _MushafScreenState extends State<MushafScreen> {
           backgroundColor: col.bg,
           body: Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _armHide(),
+            onPointerDown: (_) {
+              _touchMs = DateTime.now().millisecondsSinceEpoch;
+              _armHide();
+            },
+            onPointerUp: (_) => _touchMs = DateTime.now().millisecondsSinceEpoch,
             child: Stack(
             children: [
               Positioned.fill(

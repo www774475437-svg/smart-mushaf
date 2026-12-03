@@ -138,6 +138,30 @@ class AchievementsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.only(bottom: 30),
             children: [
+              // all he has done, in one place
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                child: Row(children: [
+                  for (final e in [
+                    ('متقنة', strong, Icons.verified_rounded),
+                    ('مقروءة', read, Icons.menu_book_rounded),
+                    ('مسمَّعة', tp, Icons.mic_rounded),
+                    ('أيام متتالية', st.streak, Icons.local_fire_department_rounded),
+                  ])
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(10)),
+                        child: Column(children: [
+                          Icon(e.$3, color: kGoldDeep, size: 20),
+                          Text(ar(e.$2), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                          Text(tr(e.$1), style: const TextStyle(fontSize: 11.5)),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
                 child: Text('نلت ${ar(all.where((b) => b.done).length)} من ${ar(all.length)} وسامًا',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/quran.dart' show normalizeAr;
 import '../data/reciters.dart';
 import '../data/riwaya.dart';
 import '../data/tafsir.dart';
@@ -38,7 +39,7 @@ class SettingsScreen extends StatelessWidget {
       ),
       child: Scaffold(
       body: SafeArea(child: ListenableBuilder(
-        listenable: Listenable.merge([AppSettings.I, Reciters.I]),
+        listenable: Listenable.merge([AppSettings.I, Reciters.I, _setQ]),
         builder: (context, _) {
           final st = AppSettings.I;
           return ListView(
@@ -66,9 +67,23 @@ class SettingsScreen extends StatelessWidget {
                     padding: EdgeInsets.symmetric(horizontal: 8),
                     child: Text(tr('إعدادات'), style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
                   ),
+                  const SizedBox(height: 8),
+                  // a word typed here leaves only the settings that carry it
+                  TextField(
+                    onChanged: (v) => _setQ.value = v.trim(),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: tr('ابحث في الإعدادات، مثل: القارئ'),
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      isDense: true,
+                      filled: true,
+                      fillColor: Theme.of(context).colorScheme.surface,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
+                  ),
                 ]),
               ),
-              GroupCard(title: tr('اللغة والمصحف الموضوعي'), children: [
+              _grp(tr('اللغة والمصحف الموضوعي'), [
                 ListTile(
                   leading: const IconSquare(Icons.language_rounded, kEmerald),
                   title: Text(tr('لغة المعاني والصوت'), style: TextStyle(fontWeight: FontWeight.w600)),
@@ -84,7 +99,7 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
                 ),
               ]),
-              GroupCard(title: tr('عام'), children: [
+              _grp(tr('عام'), [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                   child: Column(
@@ -133,7 +148,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.showPageFrame = v,
                 ),
               ]),
-              GroupCard(title: tr('القراءة'), children: [
+              _grp(tr('القراءة'), [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                   child: Row(
@@ -183,7 +198,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.followAudio = v,
                 ),
               ]),
-              GroupCard(title: tr('الرواية'), children: [
+              _grp(tr('الرواية'), [
                 GroupTile(
                   icon: Icons.auto_stories_rounded,
                   color: const Color(0xFF00838F),
@@ -192,7 +207,7 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiwayatScreen())),
                 ),
               ]),
-              GroupCard(title: tr('الصوت والتلاوة'), children: [
+              _grp(tr('الصوت والتلاوة'), [
                 GroupTile(
                   icon: Icons.mic_rounded,
                   color: kEmerald,
@@ -256,7 +271,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.continueNext = v,
                 ),
               ]),
-              GroupCard(title: tr('الحفظ والمراجعة'), children: [
+              _grp(tr('الحفظ والمراجعة'), [
                 SwitchListTile(
                   secondary: const IconSquare(Icons.event_repeat_rounded, Color(0xFF2E7D32)),
                   title: Text(tr('المراجعة الذكية'), style: TextStyle(fontWeight: FontWeight.w600)),
@@ -265,7 +280,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.smartReview = v,
                 ),
               ]),
-              GroupCard(title: tr('التفسير والترجمة'), children: [
+              _grp(tr('التفسير والترجمة'), [
                 GroupTile(
                   icon: Icons.lightbulb_rounded,
                   color: kGoldDeep,
@@ -292,7 +307,7 @@ class SettingsScreen extends StatelessWidget {
                   if (st.ttsRate < 0.8) st.ttsRate = ((st.ttsRate + 0.05) * 100).round() / 100;
                 }),
               ]),
-              GroupCard(title: tr('عن التطبيق'), children: [
+              _grp(tr('عن التطبيق'), [
                 GroupTile(
                   icon: Icons.person_rounded,
                   color: kEmeraldDark,
@@ -584,4 +599,27 @@ Future<void> versionTap(BuildContext context) async {
   );
   if (code == null || code.isEmpty || !context.mounted) return;
   toast(context, st.unlock(code) ? 'فُتحت خانة المطوّر في المجلس' : 'المفتاح غير صحيح');
+}
+
+final ValueNotifier<String> _setQ = ValueNotifier('');
+
+String _plain(Widget? w) => w is Text ? (w.data ?? '') : '';
+
+/// The words a settings row shows, as far as they can be read from it.
+String _rowText(Widget w) {
+  if (w is GroupTile) return '${w.title} ${w.subtitle ?? ''}';
+  if (w is SwitchListTile) return '${_plain(w.title)} ${_plain(w.subtitle)}';
+  if (w is ListTile) return '${_plain(w.title)} ${_plain(w.subtitle)}';
+  if (w is Text) return w.data ?? '';
+  return '';
+}
+
+/// A group of settings; while he searches, only its rows that carry the word remain.
+Widget _grp(String title, List<Widget> children) {
+  final q = normalizeAr(_setQ.value);
+  if (q.isEmpty) return GroupCard(title: title, children: children);
+  if (normalizeAr(title).contains(q)) return GroupCard(title: title, children: children);
+  final keep = [for (final c in children) if (normalizeAr(_rowText(c)).contains(q)) c];
+  if (keep.isEmpty) return const SizedBox.shrink();
+  return GroupCard(title: title, children: keep);
 }

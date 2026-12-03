@@ -376,7 +376,9 @@ String hizbLabel(int hq) {
 /// The main sections of the app, by their place in the root stack.
 /// «المجلس» shows everywhere while it is tried on TestFlight; a visitor sees the circles and «قريبًا» at the subscription.
 /// Before a version goes to App Review this is decided again.
-bool get kMajlisOn => majlisVisible.value;
+/// A build made for the stores carries no «المجلس» at all; it is only in the builds he tries himself.
+const bool kStoreBuild = bool.fromEnvironment('STORE');
+bool get kMajlisOn => !kStoreBuild && majlisVisible.value;
 
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
 bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;

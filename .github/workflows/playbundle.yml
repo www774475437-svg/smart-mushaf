@@ -2,6 +2,11 @@ name: Build Play bundle (AAB)
 
 on:
   workflow_dispatch:
+    inputs:
+      store:
+        description: 'Store build: without Majlis'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -76,7 +81,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build the Google Play bundle (AAB)
-        run: flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
 
       - name: Name the bundle and show its size
         run: |

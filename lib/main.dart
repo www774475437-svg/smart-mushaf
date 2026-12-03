@@ -251,7 +251,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         _go(const MemorizeScreen());
         break;
       case 'mj':
-        _show(kTabMajlis);
+        if (kMajlisOn) _show(kTabMajlis);
         break;
       case 'pl':
         final ids = QuranData.I.pageAyahs[lp];

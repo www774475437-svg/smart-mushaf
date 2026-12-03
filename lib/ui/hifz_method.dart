@@ -1,0 +1,649 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../data/quran.dart';
+import '../data/surah_names.dart';
+import '../services/audio.dart';
+import '../services/day_store.dart';
+import '../services/notify.dart';
+import '../services/settings.dart';
+import '../services/store.dart';
+import 'common.dart';
+import 'tasmee.dart';
+
+int _now() => DateTime.now().millisecondsSinceEpoch;
+const _red = Color(0xFFC62828);
+
+/// Words of the Prophet ﷺ and of the scholars on memorizing, each with its source as it is cited.
+const kHifzAdvice = <(String, String, String)>[
+  ('تعاهدوا القرآن، فوالذي نفسي بيده لهو أشدُّ تفصِّيًا من الإبل في عُقُلها.', 'النبي ﷺ', 'متفق عليه: البخاري (٥٠٣٣) ومسلم (٧٩١)'),
+  ('إنما مَثَلُ صاحب القرآن كمَثَل صاحب الإبل المعقَّلة، إن عاهد عليها أمسكها، وإن أطلقها ذهبت.', 'النبي ﷺ', 'متفق عليه: البخاري (٥٠٣١) ومسلم (٧٨٩)'),
+  ('الماهر بالقرآن مع السَّفَرة الكرام البررة، والذي يقرأ القرآن ويتتعتع فيه وهو عليه شاقٌّ له أجران.', 'النبي ﷺ', 'رواه مسلم (٧٩٨)'),
+  ('يقال لصاحب القرآن: اقرأ وارتقِ ورتِّل كما كنت ترتِّل في الدنيا، فإن منزلك عند آخر آية تقرؤها.', 'النبي ﷺ', 'رواه أبو داود (١٤٦٤) والترمذي (٢٩١٤)'),
+  ('خيركم من تعلَّم القرآن وعلَّمه.', 'النبي ﷺ', 'رواه البخاري (٥٠٢٧)'),
+  ('أحبُّ الأعمال إلى الله أدومها وإن قلَّ.', 'النبي ﷺ', 'متفق عليه: البخاري (٦٤٦٤) ومسلم (٧٨٣)'),
+  ('إنما يُذهِب العلمَ النسيانُ وتركُ المذاكرة.', 'الإمام الزهري', 'جامع بيان العلم وفضله لابن عبد البر'),
+  ('قال علي بن خشرم: سألتُ وكيعًا عن دواء الحفظ، فقال: تركُ المعاصي، ما جرَّبتُ مثله للحفظ.', 'وكيع بن الجراح', 'تهذيب التهذيب لابن حجر، ترجمة وكيع'),
+  ('إنما يحفظ الرجل على قدر نيَّته.', 'ابن عباس رضي الله عنهما', 'الجامع لأخلاق الراوي وآداب السامع للخطيب البغدادي'),
+  ('تعاهَدْ علمك من وقت إلى آخر؛ فإن عدم التعاهد عنوان الذهاب للعلم مهما كان.', 'الشيخ بكر بن عبد الله أبو زيد', 'حلية طالب العلم'),
+  ('شكوتُ إلى وكيعٍ سوءَ حفظي، فأرشدني إلى ترك المعاصي. وأخبرني بأن العلم نورٌ، ونورُ الله لا يُهدى لعاصي.', 'يُنسب إلى الإمام الشافعي', 'ديوان الإمام الشافعي'),
+];
+
+/// One card of advice, a different one each day.
+class AdviceCard extends StatelessWidget {
+  const AdviceCard({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final a = kHifzAdvice[(dayKey() + DateTime.now().day) % kHifzAdvice.length];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: kGold.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.format_quote_rounded, color: kGoldDeep, size: 22),
+        Text(a.$1, style: const TextStyle(fontSize: 16.5, height: 1.95, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Text(a.$2, style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
+        Text(a.$3, style: const TextStyle(fontSize: 11.5)),
+      ]),
+    );
+  }
+}
+
+/// The guided way to memorize one portion: read, listen, repeat, be examined by the app, rest
+/// three hours, then recite it from memory. No moving on while the mistakes are more than a few.
+class HifzMethodScreen extends StatefulWidget {
+  const HifzMethodScreen({super.key});
+  @override
+  State<HifzMethodScreen> createState() => _HifzMethodScreenState();
+}
+
+class _HifzMethodScreenState extends State<HifzMethodScreen> {
+  DayStore get ds => DayStore.I;
+  QuranData get q => QuranData.I;
+  Timer? _tick;
+  bool hideText = false;
+
+  // choosing the portion
+  late final _page = TextEditingController(text: '${UserStore.I.lastPage.clamp(1, 604)}');
+  int part = 0; // 0 whole page, 1 first half, 2 second half, 3 from an ayah to an ayah
+  final _fromA = TextEditingController(), _toA = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    ds.load().then((_) {
+      if (mounted) setState(() {});
+    });
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _page.dispose();
+    _fromA.dispose();
+    _toA.dispose();
+    super.dispose();
+  }
+
+  Map<String, dynamic>? get s => ds.hifz;
+  int _i(String k, [int d = 0]) => (s?[k] as num?)?.toInt() ?? d;
+  void _put(String k, Object v) {
+    s![k] = v;
+    ds.save();
+    if (mounted) setState(() {});
+  }
+
+  Map<String, dynamic>? get _prev => ds.hifzDone.isEmpty ? null : ds.hifzDone.last;
+
+  void _start() {
+    final p = (int.tryParse(_page.text.trim()) ?? 0).clamp(1, 604);
+    final ids = q.pageAyahs[p];
+    if (ids.isEmpty) return;
+    var from = ids.first, to = ids.last;
+    final half = (ids.length / 2).ceil();
+    if (part == 1 && ids.length > 1) to = ids[half - 1];
+    if (part == 2 && ids.length > 1) from = ids[half];
+    if (part == 3) {
+      final a = int.tryParse(_fromA.text.trim()), b = int.tryParse(_toA.text.trim());
+      final s0 = q.ayahs[ids.first].s;
+      int? find(int? n) {
+        if (n == null) return null;
+        for (final g in ids) {
+          if (q.ayahs[g].a == n && q.ayahs[g].s >= s0) return g;
+        }
+        return null;
+      }
+
+      final fa = find(a), fb = find(b);
+      if (fa == null || fb == null || fb < fa) {
+        toast(context, 'ليس في هذه الصفحة: اكتب رقم آيتين من الصفحة نفسها');
+        return;
+      }
+      from = fa;
+      to = fb;
+    }
+    final prev = _prev;
+    ds.hifz = {
+      'page': p,
+      'from': from,
+      'to': to,
+      't0': _now(),
+      // with a page before it: yesterday's page is recited first, then the two are joined
+      'step': prev == null ? 2 : 0,
+      'reads': 0,
+      'listens': 0,
+      'reps': 0,
+      'repT': 20,
+      'tries': 0,
+    };
+    ds.save();
+    setState(() {});
+  }
+
+  Future<int?> _tasmee(int from, int to, String name) async {
+    final t = _now();
+    await AudioCtl.I.stop();
+    if (!mounted) return null;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: q.ayahs[from].page, fromG: from, toG: to, rangeName: name)));
+    final r = TasmeeScreen.lastResult;
+    if (r == null || r.$3 < t || r.$1 + r.$2 < 3) return null;
+    return (r.$1 * 100 / (r.$1 + r.$2)).round();
+  }
+
+  /// The words he missed in this portion since he began it.
+  List<String> _missed() {
+    final from = _i('from'), to = _i('to'), t0 = _i('t0');
+    return [
+      for (final m in UserStore.I.mistakes)
+        if (m.g >= from && m.g <= to && m.time >= t0) ...m.missing
+    ];
+  }
+
+  Future<void> _exam({required bool second}) async {
+    final pct = await _tasmee(_i('from'), _i('to'), 'طريقة الحفظ');
+    if (pct == null || !mounted) {
+      if (mounted) toast(context, 'لم يكتمل التسميع، أعده حتى آخر المقطع');
+      return;
+    }
+    s!['tries'] = _i('tries') + 1;
+    if (!second) {
+      s!['pct1'] = pct;
+      if (pct >= 95) {
+        final due = DateTime.now().add(const Duration(hours: 3));
+        s!['due'] = due.millisecondsSinceEpoch;
+        s!['step'] = 6;
+        Notify.once(321, due, 'حان وقت التأكد من حفظك', 'مضت ثلاث ساعات. سمِّع ${_name()} غيبًا لتثبّته.');
+        if (ds.items.contains('hifz')) ds.setDone('hifz', true);
+      } else {
+        // not yet: ten more repetitions, then the app listens again
+        s!['reps'] = 0;
+        s!['repT'] = 10;
+        s!['step'] = 4;
+        s!['again'] = true;
+      }
+    } else {
+      s!['pct2'] = pct;
+      s!['step'] = pct >= 95 ? 8 : 7;
+      if (pct < 95) {
+        s!['reps'] = 0;
+        s!['repT'] = 10;
+      }
+    }
+    ds.save();
+    setState(() {});
+  }
+
+  void _finish() {
+    final d = Map<String, dynamic>.from(s!);
+    d['at'] = _now();
+    d['mins'] = ((_now() - _i('t0')) / 60000).round();
+    ds.hifzDone.add(d);
+    ds.hifz = null;
+    Notify.drop(321);
+    ds.save();
+    setState(() {});
+  }
+
+  String _name() {
+    final a = q.ayahs[_i('from')], b = q.ayahs[_i('to')];
+    return 'صفحة ${ar(_i('page'))} • ${surahName(a.s)} ${ar(a.a)}–${ar(b.a)}';
+  }
+
+  // ───────────── pieces ─────────────
+
+  Widget _text(int from, int to) {
+    final sb = StringBuffer();
+    for (var g = from; g <= to; g++) {
+      sb.write('${q.ayahs[g].text} ﴿${ar(q.ayahs[g].a)}﴾ ');
+    }
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(14)),
+      child: hideText
+          ? Padding(padding: const EdgeInsets.symmetric(vertical: 30), child: Text(tr('النص مخفيّ • كرّر من حفظك'), textAlign: TextAlign.center))
+          : Text(sb.toString(), textAlign: TextAlign.justify, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: 23, height: 2.1)),
+    );
+  }
+
+  /// A wide square-cornered button with its count: each press is one time done.
+  Widget _counter(String label, String key, int target, {VoidCallback? onDone}) {
+    final n = _i(key);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Column(children: [
+        ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (n / target).clamp(0, 1).toDouble(), minHeight: 7)),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          height: 62,
+          child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kEmerald, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            onPressed: () {
+              final v = n + 1;
+              _put(key, v);
+              if (v >= target) onDone?.call();
+            },
+            child: Text('${tr(label)}   ${ar(n)} ${tr('من')} ${ar(target)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _stepHead(int n, String title, String note) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 2),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: kGoldDeep, borderRadius: BorderRadius.circular(7)),
+            child: Text(ar(n), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr(title), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(tr(note), style: const TextStyle(fontSize: 13, height: 1.6)),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _wide(String label, IconData icon, VoidCallback onTap, {Color color = kEmerald, bool outline = false}) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        child: SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: outline
+              ? OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), onPressed: onTap, icon: Icon(icon), label: Text(tr(label)))
+              : FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: color, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                  onPressed: onTap,
+                  icon: Icon(icon),
+                  label: Text(tr(label), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700))),
+        ),
+      );
+
+  Widget _skip(int to) => Center(child: TextButton(onPressed: () => _put('step', to), child: Text(tr('تخطَّ هذه الخطوة'), style: const TextStyle(fontSize: 12.5))));
+
+  // ───────────── the choosing page ─────────────
+
+  Widget _choose() {
+    final done = ds.hifzDone;
+    final five = done.length >= 5 && done.length % 5 == 0 && done.last['five'] != true;
+    final week = ds.week;
+    final friday = DateTime.now().weekday == DateTime.friday && week.length > 1;
+    return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      const AdviceCard(),
+      if (five)
+        _banner('أتممتَ خمس صفحات', 'سمِّعها الآن متصلة مرة واحدة قبل أن تزيد عليها.', Icons.layers_rounded, () async {
+          final l = done.sublist(done.length - 5);
+          await _tasmee((l.first['from'] as num).toInt(), (l.last['to'] as num).toInt(), 'خمس صفحات متصلة');
+          done.last['five'] = true;
+          ds.save();
+          if (mounted) setState(() {});
+        }),
+      if (friday)
+        _banner('محفوظ الأسبوع', 'اليوم الجمعة: سمِّع كل ما حفظته هذا الأسبوع دفعة واحدة.', Icons.event_repeat_rounded,
+            () => _tasmee((week.first['from'] as num).toInt(), (week.last['to'] as num).toInt(), 'محفوظ الأسبوع')),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+        child: Text(tr('ماذا تحفظ اليوم؟'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(controller: _page, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('رقم الصفحة'), border: const OutlineInputBorder())),
+          const SizedBox(height: 12),
+          Pills<int>(
+              values: const [0, 1, 2, 3],
+              selected: part,
+              label: (v) => tr(const ['الصفحة كاملة', 'نصفها الأول', 'نصفها الثاني', 'من آية إلى آية'][v]),
+              onChanged: (v) => setState(() => part = v)),
+          if (part == 3)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Row(children: [
+                Expanded(child: TextField(controller: _fromA, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('من الآية'), border: const OutlineInputBorder()))),
+                const SizedBox(width: 10),
+                Expanded(child: TextField(controller: _toA, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('إلى الآية'), border: const OutlineInputBorder()))),
+              ]),
+            ),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+        child: Text(tr('الطريقة'), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
+      ),
+      for (final (i, t) in const [
+        'تراجع حفظ الأمس وتربطه بالجديد',
+        'تقرأ المقطع نظرًا عشر مرات',
+        'تسمعه مرتين بصوت مرتَّل',
+        'تكرّره عشرين مرة',
+        'يسمّع لك التطبيق ويريك نسبة حفظك',
+        'ترتاح ثلاث ساعات ثم تسمّعه غيبًا',
+      ].indexed)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 3, 20, 3),
+          child: Row(children: [
+            Text('${ar(i + 1)}.', style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(tr(t), style: const TextStyle(height: 1.6))),
+          ]),
+        ),
+      const SizedBox(height: 8),
+      _wide('ابدأ الحفظ', Icons.play_arrow_rounded, _start),
+      if (done.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
+          child: Text('${tr('ما حفظته بهذه الطريقة')} • ${ar(done.length)}', style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
+        ),
+        for (final d in done.reversed.take(12))
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.check_box_rounded, color: kEmerald),
+            title: Text('${tr('صفحة')} ${ar((d['page'] as num).toInt())} • ${surahName(q.ayahs[(d['from'] as num).toInt()].s)}'),
+            subtitle: Text(
+                '${tr('كرّرها')} ${ar(((d['reps'] as num?)?.toInt() ?? 0) + ((d['reads'] as num?)?.toInt() ?? 0))} ${tr('مرة')} • ${ar((d['mins'] as num?)?.toInt() ?? 0)} ${tr('دقيقة')} • ${tr('الحفظ')} ${ar((d['pct2'] as num?)?.toInt() ?? 0)}٪',
+                style: const TextStyle(fontSize: 12)),
+            trailing: IconButton(
+                tooltip: tr('سمِّعها'),
+                icon: const Icon(Icons.mic_none_rounded),
+                onPressed: () => _tasmee((d['from'] as num).toInt(), (d['to'] as num).toInt(), 'مراجعة')),
+          ),
+      ],
+    ]);
+  }
+
+  Widget _banner(String t, String sub, IconData i, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Material(
+          color: kEmerald.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+          child: ListTile(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            leading: Icon(i, color: kEmerald),
+            title: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(tr(sub), style: const TextStyle(fontSize: 12.5, height: 1.5)),
+            trailing: const Icon(Icons.mic_rounded, color: kEmerald),
+            onTap: onTap,
+          ),
+        ),
+      );
+
+  // ───────────── the steps ─────────────
+
+  List<Widget> _steps() {
+    final from = _i('from'), to = _i('to'), step = _i('step');
+    final prev = _prev;
+    switch (step) {
+      case 0:
+        final pf = (prev!['from'] as num).toInt(), pt = (prev['to'] as num).toInt();
+        return [
+          _stepHead(1, 'راجع حفظ الأمس', 'لا جديد قبل تثبيت القديم. سمِّع صفحة ${ar((prev['page'] as num).toInt())} على التطبيق.'),
+          _wide('سمِّع حفظ الأمس', Icons.mic_rounded, () async {
+            final pct = await _tasmee(pf, pt, 'حفظ الأمس');
+            if (pct == null) return;
+            if (pct >= 90) {
+              _put('step', 1);
+            } else if (mounted) {
+              toast(context, 'حفظ الأمس يحتاج تثبيتًا (${ar(pct)}٪). كرّره ثم سمِّعه مرة أخرى');
+            }
+          }),
+          _skip(1),
+        ];
+      case 1:
+        // the join: the last two ayahs of the old page with the first of the new
+        final pt = (prev!['to'] as num).toInt();
+        final a = (pt - 1).clamp((prev['from'] as num).toInt(), pt), b = from;
+        return [
+          _stepHead(2, 'اربط الصفحتين', 'كرِّر آخر ما حفظته أمس مع أول الجديد خمس عشرة مرة، ثم سمِّعه.'),
+          _text(a, b),
+          _counter('كرّرتُ الربط', 'link', 15),
+          _wide('سمِّع الربط', Icons.mic_rounded, () async {
+            final pct = await _tasmee(a, b, 'ربط الصفحتين');
+            if (pct != null && pct >= 90) {
+              _put('step', 2);
+            } else if (pct != null && mounted) {
+              toast(context, 'أعد الربط: ${ar(pct)}٪');
+            }
+          }, outline: _i('link') < 15),
+          _skip(2),
+        ];
+      case 2:
+        return [
+          _stepHead(prev == null ? 1 : 3, 'اقرأه نظرًا عشر مرات', 'اقرأ بصوت مسموع وعينك على المصحف، واضغط بعد كل مرة.'),
+          _text(from, to),
+          _counter('قرأتُه', 'reads', 10, onDone: () => _put('step', 3)),
+        ];
+      case 3:
+        return [
+          _stepHead(prev == null ? 2 : 4, 'استمع إليه مرتين', 'بصوت مرتَّل، وتابع بعينك مواضع الوقف والمدّ.'),
+          _text(from, to),
+          _wide('شغِّل التلاوة', Icons.volume_up_rounded, () => AudioCtl.I.playRange(from, to, forceAyah: true), outline: true),
+          _counter('سمعتُه', 'listens', 2, onDone: () {
+            AudioCtl.I.stop();
+            _put('step', 4);
+          }),
+        ];
+      case 4:
+        final target = _i('repT', 20);
+        return [
+          _stepHead(prev == null ? 3 : 5, s!['again'] == true ? 'كرِّر أكثر' : 'كرِّره من حفظك',
+              s!['again'] == true ? 'نسبة حفظك ${ar(_i('pct1'))}٪، وما زالت الأخطاء كثيرة. كرِّره عشر مرات ثم سمِّع.' : 'انظر إن احتجت، ثم أخفِ النص وكرِّر حتى يثبت.'),
+          if (s!['again'] != true)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Pills<int>(values: const [15, 20, 30, 40], selected: target, label: (v) => '${ar(v)} ${tr('مرة')}', onChanged: (v) => _put('repT', v)),
+            ),
+          SwitchListTile(dense: true, value: hideText, title: Text(tr('أخفِ النص')), onChanged: (v) => setState(() => hideText = v)),
+          _text(from, to),
+          _counter('كرّرتُه', 'reps', target, onDone: () => _put('step', 5)),
+        ];
+      case 5:
+        return [
+          _stepHead(prev == null ? 4 : 6, 'سمِّع على التطبيق', 'يسمعك التطبيق ويحسب نسبة حفظك. لا تنتقل حتى تقلّ الأخطاء جدًّا.'),
+          _wide('ابدأ التسميع', Icons.mic_rounded, () => _exam(second: false)),
+          Center(child: TextButton(onPressed: () => _put('step', 4), child: Text(tr('أريد أن أكرّر أكثر أولًا')))),
+        ];
+      case 6:
+        final left = _i('due') - _now();
+        final mins = (left / 60000).ceil();
+        return [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(color: kEmerald.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
+              child: Column(children: [
+                const Icon(Icons.verified_rounded, color: kEmerald, size: 42),
+                const SizedBox(height: 6),
+                Text('${tr('ما شاء الله، حفظك ممتاز')} • ${ar(_i('pct1'))}٪', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text(
+                    left > 0
+                        ? '${tr('استرح الآن، وارجع بعد')} ${mins >= 60 ? '${ar(mins ~/ 60)} ${tr('س')} ${ar(mins % 60)} ${tr('د')}' : '${ar(mins)} ${tr('د')}'} ${tr('لتتأكد من حفظك. سيذكّرك التطبيق.')}'
+                        : tr('مضت ثلاث ساعات. سمِّعه الآن غيبًا لتتأكد من حفظك.'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(height: 1.8)),
+              ]),
+            ),
+          ),
+          _wide(left > 0 ? 'سمِّعه غيبًا (الأفضل بعد انتهاء الاستراحة)' : 'سمِّعه غيبًا الآن', Icons.mic_rounded, () => _exam(second: true), outline: left > 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 4, 22, 0),
+            child: Text(tr('في هذا التسميع: إن وقفتَ لتتذكّر فلا بأس، وإن رجعتَ فأعدتَ الكلمة صحيحة لم تُحسب عليك.'), style: const TextStyle(fontSize: 12.5, height: 1.7)),
+          ),
+        ];
+      case 7:
+        final miss = _missed();
+        return [
+          _stepHead(prev == null ? 6 : 8, 'ثبِّته أكثر', 'نسبة حفظك بعد الاستراحة ${ar(_i('pct2'))}٪. كرِّره عشر مرات ثم سمِّعه مرة أخرى.'),
+          if (miss.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
+              child: Text('${tr('تعثّرتَ في')}: ${miss.toSet().take(14).join(' ، ')}', style: TextStyle(fontFamily: quranFont(), fontSize: 18, height: 1.9, color: _red)),
+            ),
+          SwitchListTile(dense: true, value: hideText, title: Text(tr('أخفِ النص')), onChanged: (v) => setState(() => hideText = v)),
+          _text(from, to),
+          _counter('كرّرتُه', 'reps', _i('repT', 10)),
+          _wide('سمِّعه غيبًا', Icons.mic_rounded, () => _exam(second: true), outline: _i('reps') < _i('repT', 10)),
+        ];
+      default:
+        final miss = _missed().toSet().toList();
+        final mins = ((_now() - _i('t0')) / 60000).round();
+        Widget stat(String t, String v) => Expanded(
+              child: Container(
+                margin: const EdgeInsets.all(4),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(10)),
+                child: Column(children: [
+                  Text(v, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: kEmerald)),
+                  Text(tr(t), style: const TextStyle(fontSize: 11.5)),
+                ]),
+              ),
+            );
+        return [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+            child: Text(tr('تمّ حفظ المقطع بحمد الله'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              stat('الحفظ', '${ar(_i('pct2'))}٪'),
+              stat('مرات التكرار', ar(_i('reps') + _i('reads'))),
+              stat('الوقت', '${ar(mins)} ${tr('د')}'),
+              stat('مرات التسميع', ar(_i('tries'))),
+            ]),
+          ),
+          if (miss.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('راجع هذه المواضع غدًا قبل الجديد'), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
+                Text(miss.take(16).join(' ، '), style: TextStyle(fontFamily: quranFont(), fontSize: 18, height: 1.9, color: _red)),
+              ]),
+            ),
+          _SelfQuiz(from: from, to: to),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+            child: Text(tr('ماذا بعد؟ غدًا تسمّع هذا المقطع أولًا، ثم تربطه بالصفحة التي بعده، ثم تحفظ الجديد.'), style: const TextStyle(height: 1.8)),
+          ),
+          _wide('أنهِ وسجِّله في محفوظي', Icons.check_rounded, _finish),
+        ];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = s != null;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(active ? _name() : tr('طريقة الحفظ'), style: const TextStyle(fontSize: 17)),
+        actions: [
+          if (active)
+            IconButton(
+                tooltip: tr('اترك هذا المقطع'),
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                      title: Text(tr('ترك هذا المقطع؟')),
+                      content: Text(tr('يُمحى ما عددتَه فيه، وتختار مقطعًا آخر.')),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('إلغاء'))),
+                        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('اتركه'))),
+                      ],
+                    ),
+                  );
+                  if (ok == true) {
+                    ds.hifz = null;
+                    Notify.drop(321);
+                    ds.save();
+                    setState(() {});
+                  }
+                }),
+        ],
+      ),
+      body: !ds.loaded
+          ? const Center(child: CircularProgressIndicator())
+          : active
+              ? ListView(padding: const EdgeInsets.only(bottom: 40), children: _steps())
+              : _choose(),
+    );
+  }
+}
+
+/// After the page: three places to try oneself at. He says what follows, then looks.
+class _SelfQuiz extends StatefulWidget {
+  final int from, to;
+  const _SelfQuiz({required this.from, required this.to});
+  @override
+  State<_SelfQuiz> createState() => _SelfQuizState();
+}
+
+class _SelfQuizState extends State<_SelfQuiz> {
+  final Set<int> open = {};
+  @override
+  Widget build(BuildContext context) {
+    final q = QuranData.I;
+    final n = widget.to - widget.from;
+    if (n < 1) return const SizedBox.shrink();
+    final picks = <int>{widget.from, widget.from + n ~/ 2, widget.to - 1}.where((g) => g < widget.to).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('اسأل نفسك: ما الآية التي بعدها؟'), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
+        for (final g in picks)
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(10)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('${q.ayahs[g].text} ﴿${ar(q.ayahs[g].a)}﴾', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: 19, height: 1.9)),
+              if (open.contains(g))
+                Text('${q.ayahs[g + 1].text} ﴿${ar(q.ayahs[g + 1].a)}﴾',
+                    textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: 19, height: 1.9, color: kEmerald))
+              else
+                Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(onPressed: () => setState(() => open.add(g)), child: Text(tr('أظهر الجواب')))),
+            ]),
+          ),
+      ]),
+    );
+  }
+}

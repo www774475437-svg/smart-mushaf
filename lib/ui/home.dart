@@ -14,6 +14,7 @@ import 'fiqh_book.dart';
 import 'hifz_extras.dart';
 import 'hifz_plan.dart';
 import 'khatma.dart';
+import 'today.dart';
 import 'more_screen.dart';
 import 'fihris.dart';
 import 'memorize.dart';
@@ -102,6 +103,8 @@ class HomeScreen extends StatelessWidget {
                   ]),
                 ),
                 const FiqhBookCard(),
+                // what he set for himself today, above the prayer times
+                const TodayCard(),
                 // the prayer times, where the reading card used to be
                 const PrayerCard(),
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),

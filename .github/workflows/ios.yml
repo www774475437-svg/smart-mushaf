@@ -2,6 +2,11 @@ name: Build iOS
 
 on:
   workflow_dispatch:
+    inputs:
+      store:
+        description: 'Store build: without Majlis'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -59,7 +64,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build (unsigned archive)
-        run: flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
 
       - name: Sign and upload to App Store Connect
         run: |
