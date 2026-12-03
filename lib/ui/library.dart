@@ -17,6 +17,7 @@ import 'fiqh_book.dart';
 import 'hifz_extras.dart';
 import 'hifz_plan.dart';
 import 'index_screen.dart';
+import 'kutub.dart';
 import 'memorize.dart';
 import 'more_screen.dart';
 import 'quiz.dart';
@@ -319,6 +320,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ],
                   const SectionTitle('أبواب المكتبة'),
                   ListCard([
+                    RowTile(
+                      leading: TintSquare(Icons.local_library_rounded, brown),
+                      title: tr('كتب أهل العلم'),
+                      sub: 'صحيح البخاري ومسلم، وفضائل القرآن، والتجويد، وغيرها • تُحمَّل عند الحاجة',
+                      onTap: () => _go(const KutubScreen()),
+                    ),
                     RowTile(
                       leading: TintSquare(Icons.menu_book_rounded, brown),
                       title: tr('كتب التفسير'),

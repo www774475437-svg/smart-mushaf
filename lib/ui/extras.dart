@@ -12,6 +12,8 @@ import '../services/audio.dart';
 import '../services/store.dart';
 import 'common.dart';
 import 'reader.dart';
+import '../data/kutub.dart';
+import 'kutub.dart';
 
 /// «ملاحظاتي»: every note he wrote on an ayah, in the order of the mushaf.
 class NotesScreen extends StatefulWidget {
@@ -22,11 +24,81 @@ class NotesScreen extends StatefulWidget {
 
 class _NotesScreenState extends State<NotesScreen> {
   String q = '';
+
+  @override
+  void initState() {
+    super.initState();
+    Kutub.I.load();
+  }
+
+  /// Notes written on the pages of the library's books.
+  Widget _bookNotes() {
+    return ListenableBuilder(
+      listenable: Kutub.I,
+      builder: (context, _) {
+        final all = Kutub.I.notes.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+        if (all.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Text(tr('لا ملاحظات على الكتب بعد.\nافتح كتابًا من «كتب أهل العلم» واضغط زر الملاحظة أعلى الصفحة.'),
+                  textAlign: TextAlign.center, style: const TextStyle(height: 1.9, fontSize: 15)),
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+          itemCount: all.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (c, i) {
+            final parts = all[i].key.split('|');
+            final id = parts.first;
+            final page = int.tryParse(parts.last) ?? 0;
+            return Material(
+              color: Theme.of(context).cardColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.black.withValues(alpha: 0.07))),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () async {
+                  final b = await Kutub.I.open(id);
+                  if (b == null || !context.mounted) {
+                    if (context.mounted) toast(context, 'الكتاب غير محمَّل. حمّله من «كتب أهل العلم»');
+                    return;
+                  }
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: id, book: b, start: page)));
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(
+                          child: Text('${Kutub.I.info(id)?.title ?? id} • ${tr('صفحة')} ${ar(page + 1)}',
+                              style: const TextStyle(fontWeight: FontWeight.w800, color: kEmerald, fontSize: 13.5))),
+                      IconButton(
+                        tooltip: tr('حذف الملاحظة'),
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                        onPressed: () => Kutub.I.setNote(id, page, ''),
+                      ),
+                    ]),
+                    Text(all[i].value, style: const TextStyle(height: 1.7, fontSize: 14.5)),
+                  ]),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('ملاحظاتي'))),
-      body: ListenableBuilder(
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+      appBar: AppBar(title: Text(tr('ملاحظاتي')), bottom: TabBar(tabs: [Tab(text: tr('على الآيات')), Tab(text: tr('على الكتب'))])),
+      body: TabBarView(children: [ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
           final all = UserStore.I.notes.keys.toList()..sort();
@@ -110,6 +182,9 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ]);
         },
+      ),
+      _bookNotes(),
+      ]),
       ),
     );
   }

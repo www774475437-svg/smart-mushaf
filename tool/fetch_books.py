@@ -8,9 +8,7 @@ BOOKS = [
     ("bukhari", "hadith", ["صحيح البخاري"], [1681], ["شرح"]),
     ("muslim", "hadith", ["صحيح مسلم"], [1727, 13285], ["شرح"]),
     ("riyad", "hadith", ["رياض الصالحين"], [12014, 36944], ["شرح", "العثيمين", "ابن عثيمين"]),
-    ("arbaun", "hadith", ["النووية", "الأربعين النووية"], [30248], ["شرح"]),
-    ("muqaddima", "usul", ["مقدمة في أصول التفسير"], [147666], ["شرح"]),
-    ("fadail_abuubayd", "fadail", ["فضائل القرآن"], [12524], []),
+            ("fadail_abuubayd", "fadail", ["فضائل القرآن"], [12524], []),
     ("akhlaq", "fadail", ["أخلاق أهل القرآن"], [10531], []),
     ("tibyan", "fadail", ["التبيان في آداب"], [1969], []),
     ("tuhfa", "tajweed", ["تحفة الأطفال"], [9632], []),
@@ -60,7 +58,8 @@ for slug, sec, words, ids, bad in BOOKS:
         for line in info.split("\n"):
             if line.startswith("المؤلف:"):
                 author = line[len("المؤلف:"):].strip()
-        pages = [re.sub(r"\n{3,}", "\n\n", p.get("text", "")).strip() for p in d["pages"]]
+        # only the author's own words: the footnotes of today's editors are left out, they belong to them
+        pages = [re.sub(r"\n{3,}", "\n\n", re.split(r"\n_{5,}", p.get("text", ""))[0]).strip() for p in d["pages"]]
         vols = [f'{p.get("vol", "")}/{p.get("page", "")}' for p in d["pages"]]
         h = [[x["title"], x.get("level", 1), max(0, int(x.get("page", 1)) - 1)] for x in heads(d)]
         book = {"t": title, "a": author, "info": info, "h": h, "p": pages, "v": vols}

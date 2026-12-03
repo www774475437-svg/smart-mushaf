@@ -1,0 +1,200 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'tafsir.dart' show kLibraryUrl;
+
+/// The library's sections, in the order they are shown.
+const kKutubSections = <String, String>{
+  'hadith': 'الحديث',
+  'fadail': 'فضائل القرآن وآداب حملته',
+  'usul': 'أصول التفسير',
+  'tajweed': 'التجويد',
+  'asbab': 'أسباب النزول',
+  'lugha': 'غريب القرآن',
+};
+
+class KitabInfo {
+  final String id, sec, title, author;
+  final int pages, kb;
+  const KitabInfo(this.id, this.sec, this.title, this.author, this.pages, this.kb);
+  factory KitabInfo.of(Map m) => KitabInfo('${m['id']}', '${m['sec']}', '${m['t']}', '${m['a']}', (m['pages'] as num).toInt(), (m['kb'] as num).toInt());
+}
+
+class Kitab {
+  final String title, author, info;
+  final List<String> pages, vols;
+
+  /// title, level, page
+  final List<(String, int, int)> heads;
+  Kitab(this.title, this.author, this.info, this.pages, this.vols, this.heads);
+
+  /// The chapter a page belongs to.
+  String chapterOf(int p) {
+    var t = title;
+    for (final h in heads) {
+      if (h.$3 > p) break;
+      if (h.$2 <= 2) t = h.$1;
+    }
+    return t;
+  }
+}
+
+Map<String, dynamic> _decode(Uint8List b) => jsonDecode(utf8.decode(GZipDecoder().decodeBytes(b))) as Map<String, dynamic>;
+
+/// The books are not inside the app: they are fetched from the project's library files when he
+/// downloads one, and then stay on the phone.
+class Kutub extends ChangeNotifier {
+  Kutub._();
+  static final Kutub I = Kutub._();
+
+  List<KitabInfo> list = [];
+  Set<String> have = {};
+  final Map<String, double> busy = {};
+  final Map<String, Kitab> _open = {};
+  final Map<String, Uint8List> _web = {};
+  bool loading = false;
+  String? error;
+
+  /// Notes he wrote on a book's page: "book|page" -> text.
+  Map<String, String> notes = {};
+  SharedPreferences? _p;
+
+  String _url(String f) => '$kLibraryUrl/books/$f';
+
+  Future<String> _dir() async {
+    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/kutub');
+    if (!await d.exists()) await d.create(recursive: true);
+    return d.path;
+  }
+
+  Future<void> load() async {
+    if (loading) return;
+    loading = true;
+    error = null;
+    final p = _p ??= await SharedPreferences.getInstance();
+    have = (p.getStringList('kutubHave') ?? const []).toSet();
+    try {
+      notes = Map<String, String>.from(jsonDecode(p.getString('kutubNotes') ?? '{}') as Map);
+    } catch (_) {}
+    try {
+      final cached = p.getString('kutubIndex');
+      if (cached != null) list = [for (final m in jsonDecode(cached) as List) KitabInfo.of(m as Map)];
+      notifyListeners();
+      final r = await http.get(Uri.parse(_url('index.json'))).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200) {
+        final body = utf8.decode(r.bodyBytes);
+        list = [for (final m in jsonDecode(body) as List) KitabInfo.of(m as Map)];
+        p.setString('kutubIndex', body);
+      } else if (list.isEmpty) {
+        error = 'تعذّر جلب قائمة الكتب';
+      }
+    } catch (_) {
+      if (list.isEmpty) error = 'تعذّر جلب قائمة الكتب. تأكد من الاتصال.';
+    }
+    loading = false;
+    notifyListeners();
+  }
+
+  void _saveHave() => _p?.setStringList('kutubHave', have.toList());
+
+  Future<bool> download(KitabInfo b) async {
+    if (busy.containsKey(b.id)) return false;
+    busy[b.id] = 0;
+    notifyListeners();
+    try {
+      final req = http.Request('GET', Uri.parse(_url('${b.id}.json.gz')));
+      final res = await http.Client().send(req).timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) throw Exception('${res.statusCode}');
+      final total = res.contentLength ?? b.kb * 1024;
+      final bytes = <int>[];
+      await for (final c in res.stream) {
+        bytes.addAll(c);
+        busy[b.id] = total > 0 ? (bytes.length / total).clamp(0, 1).toDouble() : 0;
+        notifyListeners();
+      }
+      final data = Uint8List.fromList(bytes);
+      if (kIsWeb) {
+        _web[b.id] = data;
+      } else {
+        await File('${await _dir()}/${b.id}.json.gz').writeAsBytes(data, flush: true);
+      }
+      have.add(b.id);
+      _saveHave();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      busy.remove(b.id);
+      notifyListeners();
+    }
+  }
+
+  Future<void> remove(KitabInfo b) async {
+    have.remove(b.id);
+    _open.remove(b.id);
+    _web.remove(b.id);
+    _saveHave();
+    if (!kIsWeb) {
+      try {
+        await File('${await _dir()}/${b.id}.json.gz').delete();
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  Future<Kitab?> open(String id) async {
+    final hit = _open[id];
+    if (hit != null) return hit;
+    Uint8List? b;
+    if (kIsWeb) {
+      b = _web[id];
+    } else {
+      final f = File('${await _dir()}/$id.json.gz');
+      if (await f.exists()) b = await f.readAsBytes();
+    }
+    if (b == null) {
+      have.remove(id);
+      _saveHave();
+      return null;
+    }
+    final m = await compute(_decode, b);
+    final k = Kitab(
+      '${m['t']}',
+      '${m['a']}',
+      '${m['info'] ?? ''}',
+      List<String>.from(m['p'] as List),
+      List<String>.from(m['v'] as List? ?? const []),
+      [for (final h in (m['h'] as List)) ('${(h as List)[0]}', (h[1] as num).toInt(), (h[2] as num).toInt())],
+    );
+    return _open[id] = k;
+  }
+
+  /// Where he stopped in each book.
+  int lastPage(String id) => _p?.getInt('kutubAt_$id') ?? 0;
+  void setLast(String id, int p) => _p?.setInt('kutubAt_$id', p);
+
+  String? noteOf(String id, int p) => notes['$id|$p'];
+
+  void setNote(String id, int p, String text) {
+    if (text.trim().isEmpty) {
+      notes.remove('$id|$p');
+    } else {
+      notes['$id|$p'] = text.trim();
+    }
+    _p?.setString('kutubNotes', jsonEncode(notes));
+    notifyListeners();
+  }
+
+  KitabInfo? info(String id) {
+    for (final b in list) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+}
