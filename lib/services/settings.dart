@@ -57,6 +57,8 @@ class AppSettings extends ChangeNotifier {
 
   bool get seenWelcome => _p.getBool('seenWelcome') ?? false;
   set seenWelcome(bool v) => _set('seenWelcome', v);
+  int get seenNew => _p.getInt('seenNew') ?? 0;
+  set seenNew(int v) => _set('seenNew', v);
   bool get tasTourSeen => _p.getBool('tasTourSeen') ?? false;
   set tasTourSeen(bool v) => _set('tasTourSeen', v);
 

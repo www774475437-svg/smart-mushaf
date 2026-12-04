@@ -11,6 +11,7 @@ import 'common.dart';
 import 'reciters_screen.dart';
 import '../services/majlis_store.dart';
 import 'topics_screen.dart';
+import 'welcome.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -320,6 +321,13 @@ class SettingsScreen extends StatelessWidget {
                   title: tr('تواصل مع المطوّر'),
                   subtitle: tr('تيليجرام'),
                   onTap: () => launchUrl(Uri.parse('https://t.me/alhsaar4'), mode: LaunchMode.externalApplication),
+                ),
+                GroupTile(
+                  icon: Icons.new_releases_outlined,
+                  color: kGoldDeep,
+                  title: tr('ما الجديد'),
+                  subtitle: tr('ما أضيف في آخر تحديث'),
+                  onTap: () => showNews(context),
                 ),
                 GroupTile(
                   icon: Icons.numbers_rounded,

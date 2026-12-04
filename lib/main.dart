@@ -176,6 +176,9 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     majlisVisible.addListener(_onMajlis);
     MajlisStore.I.load();
     Notify.init();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeShowNews(context);
+    });
     if (WidgetBridge.supported) {
       WidgetBridge.init();
       HomeWidget.initiallyLaunchedFromHomeWidget().then((u) {
