@@ -1,0 +1,11 @@
+Firebase project: tibyan-quran (number 1081919849981), created 2026-12-04. Plan: free (Spark). Analytics off, Gemini off.
+Auth: Google + Apple enabled. Firestore: (default), nam5, production rules (all denied until rules are published).
+apiKey: AIzaSyAMdpM7sjVDEj9tjxpRjG3jANXYzbjkAsE
+web appId: 1:1081919849981:web:c7e280651cde3a93d24594   authDomain tibyan-quran.firebaseapp.com   bucket tibyan-quran.firebasestorage.app
+ios appId: 1:1081919849981:ios:4a7b29d2ee1efc3dd24594   bundle com.abualathari.smartMushaf
+android appId: 1:1081919849981:android:7ae8a8d792e7d986d24594   package com.abualathari.smart_mushaf (no SHA-1 added yet)
+TODO: iOS OAuth client id; SHA-1 of the Play signing key; Firestore rules; Sign in with Apple capability on the App ID.
+ios OAuth client id: 1081919849981-bgjho9b8jor9eqdvbsiv6ii0pc7uttjj.apps.googleusercontent.com
+Android SHA-1 added (seen on Play «توقيع التطبيق»): 0D:A5:76:78:1F:84:82:04:3C:04:10:E7:9E:3E:74:2B:5D:7B:E5:D7
+Firestore rules published 2026-12-04: users/{uid} (+subcollections) owner-write, durar/{id} owner-write with likes/reposts subcollections; all public read.
+Play app id: 4973412212288570001 (developer 8984346814956444322)
