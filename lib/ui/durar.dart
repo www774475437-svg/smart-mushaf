@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/kutub.dart';
 import '../data/quran.dart' show normalizeAr;
 import '../services/durar_store.dart';
+import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'kutub.dart';
