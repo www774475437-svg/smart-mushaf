@@ -77,9 +77,16 @@ class AudioCtl extends ChangeNotifier {
         }
       }
     });
+    // «completed» is reported again when the player is stopped to load what comes next; counting it
+    // twice made the listening jump over a surah (الفاتحة then آل عمران), so only the first one counts.
+    var wasDone = false;
     player.playerStateStream.listen((st) {
-      if (st.processingState == ProcessingState.completed) {
+      final done = st.processingState == ProcessingState.completed;
+      if (done && !wasDone) {
+        wasDone = true;
         _onCompleted();
+      } else if (!done) {
+        wasDone = false;
       }
       notifyListeners();
     });
