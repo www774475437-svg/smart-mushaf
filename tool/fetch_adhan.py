@@ -46,7 +46,8 @@ for vid, name, place, url in VOICES:
         # the whole adhan, light enough to stream
         ff('-i', src, '-ac', '1', '-ar', '44100', '-b:a', '64k', f'{out}/{vid}.mp3')
         # its opening for the alert, fading out at the end
-        fade = 'afade=t=out:st=27:d=2'
+        # the alert begins with the voice at once: any quiet before it is cut
+        fade = 'silenceremove=start_periods=1:start_threshold=-40dB,afade=t=out:st=27:d=2'
         ff('-i', src, '-t', '29', '-af', fade, '-ac', '1', '-ar', '44100', '-b:a', '64k', f'{out}/clip/{vid}.mp3')
         try:
             ff('-i', src, '-t', '29', '-af', fade, '-ac', '1', '-ar', '22050', '-c:a', 'adpcm_ima_qt', f'{out}/clip/{vid}.caf')
