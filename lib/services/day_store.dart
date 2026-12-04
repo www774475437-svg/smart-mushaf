@@ -17,7 +17,7 @@ const kDayKinds = <String, (String, String)>{
   'tafsir': ('قراءة التفسير', 'آية كل يوم حتى تتمّ الكتاب'),
   'adhkarM': ('أذكار الصباح', 'تُقرأ بعد الفجر'),
   'adhkarE': ('أذكار المساء', 'تُقرأ بعد العصر'),
-  'listen': ('الاستماع', 'صفحة بصوت قارئك'),
+  'listen': ('الاستماع', 'وِرد يومي يكمل من حيث وقفت'),
 };
 
 /// The day's list and the guided memorizing, kept on the phone.

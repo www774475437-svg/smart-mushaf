@@ -38,19 +38,23 @@ class Notify {
   }
 
   /// Asks for the notification permission (needed on Android 13 and later).
-  static Future<void> ask() async {
-    if (!supported) return;
+  static Future<bool> ask() async {
+    if (!supported) return false;
     try {
       if (_android) {
-        await _plugin
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-            ?.requestNotificationsPermission();
+        return await _plugin
+                .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+                ?.requestNotificationsPermission() ??
+            true;
       } else {
-        await _plugin
-            .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
-            ?.requestPermissions(alert: true, sound: true);
+        return await _plugin
+                .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+                ?.requestPermissions(alert: true, sound: true) ??
+            false;
       }
-    } catch (_) {}
+    } catch (_) {
+      return false;
+    }
   }
 
   static const _prayerBase = 200;

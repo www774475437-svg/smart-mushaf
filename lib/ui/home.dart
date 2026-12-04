@@ -102,11 +102,10 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ]),
                 ),
-                const FiqhBookCard(),
-                // what he set for himself today, above the prayer times
-                const TodayCard(),
-                // the prayer times, where the reading card used to be
+                // the prayer times, right under the adhkar
                 const PrayerCard(),
+                // what he set for himself today
+                const TodayCard(),
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
                 // continue reading
                 Padding(

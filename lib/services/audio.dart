@@ -117,13 +117,14 @@ class AudioCtl extends ChangeNotifier {
   }
 
   /// Plays ayahs [fromG..toG] with the current reciter.
-  Future<void> playRange(int fromG, int toG, {bool continueAfter = false, bool forceAyah = false}) async {
+  /// [reciter]: a recitation for this playing only (the guided memorizing), the chosen one untouched.
+  Future<void> playRange(int fromG, int toG, {bool continueAfter = false, bool forceAyah = false, Reciter? reciter}) async {
     customTitle = null;
     _selId = Reciters.I.currentId;
     _reqTo = toG;
     _reqCont = continueAfter;
-    var r = Reciters.I.current;
-    if (!forceAyah && r.perAyah && AppSettings.I.repeatAyah <= 1) {
+    var r = reciter ?? Reciters.I.current;
+    if (reciter == null && !forceAyah && r.perAyah && AppSettings.I.repeatAyah <= 1) {
       // Prefer the continuous recording of the same reciter so the recitation sounds natural.
       final t = Reciters.I.timedFor(r);
       if (t != null) {

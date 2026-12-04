@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/layout.dart';
 import '../data/quran.dart';
+import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
 import '../services/day_store.dart';
@@ -10,6 +13,7 @@ import '../services/notify.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import 'common.dart';
+import 'mushaf_lines.dart';
 import 'tasmee.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -68,6 +72,42 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
   Timer? _tick;
   bool hideText = false;
 
+  // listening: one of the five recitations, the page following the reciter
+  String _rec = kHifzReciters.first.id;
+  bool _playing = false;
+  int _heard = -1;
+
+  Reciter get _reciter => kHifzReciters.firstWhere((e) => e.id == _rec, orElse: () => kHifzReciters.first);
+
+  void _play(int from, int to) {
+    _playing = true;
+    _heard = -1;
+    AudioCtl.I.playRange(from, to, reciter: _reciter);
+  }
+
+  void _stopPlay() {
+    _playing = false;
+    AudioCtl.I.stop();
+  }
+
+  void _onAudio() {
+    final a = AudioCtl.I;
+    if (a.active && a.currentG != null) {
+      _heard = a.currentG!;
+    } else if (!a.active && _playing) {
+      // a continuous recitation ends with its surah: go on when the portion crosses into the next
+      final to = _i('to');
+      final h = _heard;
+      if (s != null && h >= 0 && h < to && q.ayahs[h].a >= q.surahCount[q.ayahs[h].s]) {
+        _heard = -1;
+        AudioCtl.I.playRange(h + 1, to, reciter: _reciter);
+      } else {
+        _playing = false;
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
   // choosing the portion
   late final _page = TextEditingController(text: '${UserStore.I.lastPage.clamp(1, 604)}');
   int part = 0; // 0 whole page, 1 first half, 2 second half, 3 from an ayah to an ayah
@@ -79,6 +119,10 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
     ds.load().then((_) {
       if (mounted) setState(() {});
     });
+    SharedPreferences.getInstance().then((p) => p.getString('hifzRec')).then((v) {
+      if (v != null && mounted && kHifzReciters.any((e) => e.id == v)) setState(() => _rec = v);
+    });
+    AudioCtl.I.addListener(_onAudio);
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
@@ -87,6 +131,8 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    AudioCtl.I.removeListener(_onAudio);
+    if (_playing) AudioCtl.I.stop();
     _page.dispose();
     _fromA.dispose();
     _toA.dispose();
@@ -219,18 +265,79 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
 
   // ───────────── pieces ─────────────
 
+  /// The portion as it is in the mushaf: the very page, edge to edge, the ayah being recited lit.
   Widget _text(int from, int to) {
-    final sb = StringBuffer();
-    for (var g = from; g <= to; g++) {
-      sb.write('${q.ayahs[g].text} ﴿${ar(q.ayahs[g].a)}﴾ ');
+    final cs = Theme.of(context).colorScheme;
+    if (hideText) {
+      return Container(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.symmetric(vertical: 46, horizontal: 16),
+        decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(12)),
+        child: Text(tr('النص مخفيّ • كرّر من حفظك'), textAlign: TextAlign.center),
+      );
     }
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(14)),
-      child: hideText
-          ? Padding(padding: const EdgeInsets.symmetric(vertical: 30), child: Text(tr('النص مخفيّ • كرّر من حفظك'), textAlign: TextAlign.center))
-          : Text(sb.toString(), textAlign: TextAlign.justify, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: 23, height: 2.1)),
+    final p1 = q.ayahs[from].page, p2 = q.ayahs[to].page;
+    final lay = MushafLayout.I;
+    if (lay.pages.length < p2) {
+      final sb = StringBuffer();
+      for (var g = from; g <= to; g++) {
+        sb.write('${q.ayahs[g].text} ﴿${ar(q.ayahs[g].a)}﴾ ');
+      }
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Text(sb.toString(), textAlign: TextAlign.justify, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: 23, height: 2.1)),
+      );
+    }
+    final w = MediaQuery.sizeOf(context).width;
+    return Column(children: [
+      for (var p = p1; p <= p2; p++)
+        SizedBox(
+          height: w * 1.46,
+          child: MushafLinesPage(key: ValueKey('h$p'), page: p, showInfo: false, onLongPress: (_) {}),
+        ),
+    ]);
+  }
+
+  /// The five recitations, and the playing itself.
+  Widget _listen(int from, int to) {
+    final cs = Theme.of(context).colorScheme;
+    final on = _playing && AudioCtl.I.active;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('القارئ'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 46,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: kHifzReciters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) {
+              final r = kHifzReciters[i];
+              final sel = r.id == _rec;
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  setState(() => _rec = r.id);
+                  SharedPreferences.getInstance().then((p) => p.setString('hifzRec', r.id));
+                  if (on) _play(AudioCtl.I.currentG ?? from, to);
+                },
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: sel ? kEmerald.withValues(alpha: 0.10) : Colors.transparent,
+                    border: Border.all(color: sel ? kEmerald : cs.outlineVariant, width: sel ? 1.6 : 1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text('${r.name} (${r.sub})', style: TextStyle(fontSize: 13.5, fontWeight: sel ? FontWeight.w800 : FontWeight.w600, color: sel ? kEmerald : cs.onSurface)),
+                ),
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 
@@ -242,19 +349,11 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
       child: Column(children: [
         ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (n / target).clamp(0, 1).toDouble(), minHeight: 7)),
         const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          height: 62,
-          child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kEmerald, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: () {
-              final v = n + 1;
-              _put(key, v);
-              if (v >= target) onDone?.call();
-            },
-            child: Text('${tr(label)}   ${ar(n)} ${tr('من')} ${ar(target)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          ),
-        ),
+        _btn('${tr(label)}   ${ar(n)} ${tr('من')} ${ar(target)}', Icons.add_task_rounded, () {
+          final v = n + 1;
+          _put(key, v);
+          if (v >= target) onDone?.call();
+        }, tall: true),
       ]),
     );
   }
@@ -279,21 +378,30 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
         ]),
       );
 
-  Widget _wide(String label, IconData icon, VoidCallback onTap, {Color color = kEmerald, bool outline = false}) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+  /// The buttons of this page: clear, with a firm emerald line, the weight in the words.
+  Widget _btn(String text, IconData icon, VoidCallback onTap, {bool tall = false, bool soft = false}) {
+    final cs = Theme.of(context).colorScheme;
+    final c = soft ? cs.onSurfaceVariant : kEmerald;
+    return Material(
+      color: soft ? Colors.transparent : kEmerald.withValues(alpha: 0.07),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: soft ? cs.outlineVariant : kEmerald, width: soft ? 1 : 1.6)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
         child: SizedBox(
-          width: double.infinity,
-          height: 54,
-          child: outline
-              ? OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), onPressed: onTap, icon: Icon(icon), label: Text(tr(label)))
-              : FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: color, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                  onPressed: onTap,
-                  icon: Icon(icon),
-                  label: Text(tr(label), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700))),
+          height: tall ? 60 : 54,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, color: c, size: 22),
+            const SizedBox(width: 10),
+            Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: tall ? 17.5 : 16.5, fontWeight: FontWeight.w800, color: soft ? cs.onSurface : kEmerald))),
+          ]),
         ),
-      );
+      ),
+    );
+  }
+
+  Widget _wide(String label, IconData icon, VoidCallback onTap, {Color color = kEmerald, bool outline = false}) =>
+      Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), child: _btn(tr(label), icon, onTap, soft: outline));
 
   Widget _skip(int to) => Center(child: TextButton(onPressed: () => _put('step', to), child: Text(tr('تخطَّ هذه الخطوة'), style: const TextStyle(fontSize: 12.5))));
 
@@ -450,10 +558,12 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
       case 3:
         return [
           _stepHead(prev == null ? 2 : 4, 'استمع إليه مرتين', 'بصوت مرتَّل، وتابع بعينك مواضع الوقف والمدّ.'),
+          _listen(from, to),
           _text(from, to),
-          _wide('شغِّل التلاوة', Icons.volume_up_rounded, () => AudioCtl.I.playRange(from, to, forceAyah: true), outline: true),
+          _wide(_playing && AudioCtl.I.active ? 'أوقف التلاوة' : 'شغِّل التلاوة', _playing && AudioCtl.I.active ? Icons.stop_rounded : Icons.play_arrow_rounded,
+              () => _playing && AudioCtl.I.active ? _stopPlay() : _play(from, to)),
           _counter('سمعتُه', 'listens', 2, onDone: () {
-            AudioCtl.I.stop();
+            _stopPlay();
             _put('step', 4);
           }),
         ];

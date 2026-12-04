@@ -58,6 +58,16 @@ class Reciter {
 /// The recitation the app starts with: ماهر المعيقلي, the continuous one he chose.
 const String kDefaultReciter = 'tm:133';
 
+/// The recitations offered in the guided way of memorizing, عبد الباسط first. They are kept inside
+/// the app so the page works before the list of reciters arrives.
+const List<Reciter> kHifzReciters = [
+  Reciter('tm:53', 'عبدالباسط عبدالصمد', RecKind.timed, 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/', sub: 'مرتل', readId: 53),
+  Reciter('tm:118', 'محمود خليل الحصري', RecKind.timed, 'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/', sub: 'مرتل', readId: 118),
+  Reciter('tm:112', 'محمد صديق المنشاوي', RecKind.timed, 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/', sub: 'مرتل', readId: 112),
+  Reciter('ea:Ayman_Sowaid_64kbps', 'أيمن سويد', RecKind.ayah, 'https://everyayah.com/data/Ayman_Sowaid_64kbps/', sub: 'المصحف المعلِّم'),
+  Reciter('tm:133', 'ماهر المعيقلي', RecKind.timed, 'https://cdn.mp3quran.net/audio/maher-muaiqly/r3/', sub: 'مجود', readId: 133),
+];
+
 /// The reciters shown first, in his order: the words of the name, and whether the mujawwad one is meant.
 const List<(List<String>, bool)> kFrontReciters = [
   (['فارس', 'عباد'], false),

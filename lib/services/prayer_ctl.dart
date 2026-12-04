@@ -82,7 +82,8 @@ class PrayerCtl extends ChangeNotifier {
     if (!kAlertSounds.containsKey(sound)) sound = 'wadi';
     for (var i = 0; i < 6; i++) {
       adj[i] = p.getInt('prAdj$i') ?? 0;
-      alert[i] = p.getBool('prOn$i') ?? false;
+      // the five prayers alert from the start; sunrise never does
+      alert[i] = p.getBool('prOn$i') ?? (i != 1);
     }
     notifyListeners();
   }

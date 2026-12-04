@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
+import '../services/listen_wird.dart';
 import '../services/audio.dart';
 import '../services/day_store.dart';
 import '../services/settings.dart';
@@ -38,6 +39,7 @@ class _TodayCardState extends State<TodayCard> {
   void initState() {
     super.initState();
     ds.load();
+    ListenWird.I.load();
   }
 
   void _go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
@@ -58,7 +60,10 @@ class _TodayCardState extends State<TodayCard> {
         if (h == null) return ds.hifzDone.isEmpty ? 'اختر مقطعًا وابدأ' : 'حفظتَ ${ar(ds.hifzDone.length)} مقطعًا • اختر الجديد';
         return 'صفحة ${ar((h['page'] as num).toInt())} • ${(h['step'] as num) == 6 ? 'بانتظار تسميع التأكد' : 'أكمل من حيث وقفت'}';
       case 'listen':
-        return 'صفحة ${ar(st.lastPage.clamp(1, 604))} بصوت قارئك';
+        final w = ListenWird.I;
+        final ay = QuranData.I.ayahs[w.g];
+        final got = w.bySurah ? '${ar(w.surahs)} من ${ar(w.amount)} ${w.amount == 1 ? 'سورة' : 'سور'}' : '${ar(w.sec ~/ 60)} من ${ar(w.amount)} د';
+        return '${surahName(ay.s)}: ${ar(ay.a)} • $got${w.on ? ' • يُسمع الآن' : ''}';
       default:
         return kDayKinds[k]!.$2;
     }
@@ -75,17 +80,16 @@ class _TodayCardState extends State<TodayCard> {
       case 'adhkarM' || 'adhkarE':
         _go(const AdhkarScreen());
       case 'listen':
-        final lp = UserStore.I.lastPage.clamp(1, 604);
-        final ids = QuranData.I.pageAyahs[lp];
-        if (ids.isNotEmpty) AudioCtl.I.playRange(ids.first, ids.last);
-        MushafScreen.open(context, lp);
+        // the wird's own listening: it goes on from where it stopped, whatever else was heard since
+        ListenWird.I.start();
+        MushafScreen.open(context, ListenWird.I.page);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([ds, UserStore.I]),
+      listenable: Listenable.merge([ds, UserStore.I, ListenWird.I]),
       builder: (context, _) {
         final brown = brownOf(context);
         final soft = softInk(context);
@@ -271,6 +275,25 @@ class TodayEditScreen extends StatelessWidget {
                   ds.items.add(k);
                   ds.save();
                 },
+              ),
+            if (ds.items.contains('listen'))
+              ListenableBuilder(
+                listenable: ListenWird.I,
+                builder: (context, _) => GroupCard(title: 'مقدار الاستماع كل يوم', children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tr('وِرد الاستماع يكمل من حيث وقف أمس، ولا يُحسب فيه إلا ما تسمعه من زر «الاستماع» في «اليوم».'),
+                          style: const TextStyle(fontSize: 13, height: 1.6)),
+                      const SizedBox(height: 10),
+                      Pills<int>(
+                          values: const [10, 15, 20, 30, 101, 102],
+                          selected: ListenWird.I.bySurah ? 100 + ListenWird.I.amount : ListenWird.I.amount,
+                          label: (v) => v == 101 ? tr('سورة') : (v == 102 ? tr('سورتان') : '${ar(v)} ${tr('دقيقة')}'),
+                          onChanged: (v) => v > 100 ? ListenWird.I.setAmount(true, v - 100) : ListenWird.I.setAmount(false, v)),
+                    ]),
+                  ),
+                ]),
               ),
             if (ds.items.contains('tafsir'))
               GroupCard(title: 'كتاب التفسير', children: [

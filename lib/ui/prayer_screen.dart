@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../data/prayer.dart';
 import '../services/audio.dart';
+import '../services/notify.dart';
 import '../services/prayer_ctl.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
@@ -291,6 +292,45 @@ class _PrayerScreenState extends State<PrayerScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
               children: [
+                // until the phone is allowed to alert, nothing sounds: one red line asks for it
+                if (AppSettings.I.textOf('notifOk').isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async {
+                        final ok = await Notify.ask();
+                        if (ok) {
+                          AppSettings.I.setText('notifOk', '1');
+                          for (final i in const [0, 2, 3, 4, 5]) {
+                            await c.setAlert(i, true);
+                          }
+                          await Notify.syncPrayers();
+                          if (context.mounted) toast(context, 'فُعّلت تنبيهات الصلوات الخمس');
+                        } else if (context.mounted) {
+                          toast(context, 'لم يُسمح بالإشعارات. اسمح بها من إعدادات الجوال ثم عد.');
+                        }
+                        if (mounted) setState(() {});
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFC62828).withValues(alpha: 0.08),
+                          border: Border.all(color: const Color(0xFFC62828)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(children: [
+                          const Icon(Icons.notifications_active_rounded, color: Color(0xFFC62828)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(tr('اضغط هنا ليصلك الأذان في هاتفك عند دخول وقت كل صلاة'),
+                                style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800, height: 1.5)),
+                          ),
+                          const FwdIcon(color: Color(0xFFC62828)),
+                        ]),
+                      ),
+                    ),
+                  ),
                 Container(
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
                   decoration: BoxDecoration(
@@ -348,48 +388,59 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ),
                   ]),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                // the six times in one row, the coming one marked, each with its bell
                 SoftCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(children: [
-                    for (var i = 0; i < 6; i++) ...[
-                      Container(
-                        color: today && i == ni ? brown.withValues(alpha: 0.10) : null,
-                        padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6),
-                        child: Row(children: [
-                          Icon(kPrayerIcons[i], color: today && i == ni ? brown : softInk(context), size: 24),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Text(PrayerTimes.names[i],
-                                style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: today && i == ni ? FontWeight.w800 : FontWeight.w600,
-                                    color: today && i == ni ? brown : null)),
+                  padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+                  child: Row(children: [
+                    for (var i = 0; i < 6; i++)
+                      Expanded(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          padding: const EdgeInsets.only(top: 8),
+                          decoration: BoxDecoration(
+                            color: today && i == ni ? brown.withValues(alpha: 0.12) : null,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          Text(_hm(t.times[i]),
-                              style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: today && i == ni ? FontWeight.w800 : FontWeight.w600,
-                                  color: today && i == ni ? brown : null)),
-                          if (i == 1)
-                            const SizedBox(width: 48, height: 48)
-                          else
-                            IconButton(
-                              tooltip: c.alert[i] ? 'التنبيه مفعّل' : 'التنبيه متوقف',
-                              onPressed: () => c.setAlert(i, !c.alert[i]),
-                              icon: Icon(c.alert[i] ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
-                                  color: c.alert[i] ? brown : softInk(context).withValues(alpha: 0.7), size: 22),
+                          child: Column(children: [
+                            Icon(kPrayerIcons[i], size: 19, color: today && i == ni ? brown : softInk(context)),
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(PrayerTimes.names[i],
+                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: today && i == ni ? brown : null)),
                             ),
-                        ]),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(_hm(t.times[i]).replaceAll(' ص', '').replaceAll(' م', ''),
+                                  style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: today && i == ni ? brown : null,
+                                      fontFeatures: const [FontFeature.tabularFigures()])),
+                            ),
+                            if (i == 1)
+                              const SizedBox(height: 40)
+                            else
+                              SizedBox(
+                                height: 40,
+                                child: IconButton(
+                                  padding: EdgeInsets.zero,
+                                  tooltip: c.alert[i] ? 'التنبيه مفعّل' : 'التنبيه متوقف',
+                                  onPressed: () => c.setAlert(i, !c.alert[i]),
+                                  icon: Icon(c.alert[i] ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+                                      color: c.alert[i] ? brown : softInk(context).withValues(alpha: 0.6), size: 19),
+                                ),
+                              ),
+                          ]),
+                        ),
                       ),
-                      if (i < 5) Divider(height: 1, indent: 16, endIndent: 16, color: isDark(context) ? Colors.white10 : Colors.black12),
-                    ],
                   ]),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-                  child: Text(tr('اضغط على الجرس بجانب الصلاة ليصلك تنبيه عند دخول وقتها.'),
-                      style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+                  child: Text(tr('الجرس تحت كل صلاة يشغّل تنبيهها أو يوقفه.'), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                 ),
                 const SizedBox(height: 14),
                 SoftCard(
