@@ -8,3 +8,4 @@ for id in wadi mulla hadrawi fida abbas afifi kamal najdi afasy qatami; do
   done
 done
 ls -la assets/adhan | head -30
+python3 tool/slim_assets.py

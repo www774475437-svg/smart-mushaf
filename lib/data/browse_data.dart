@@ -266,13 +266,7 @@ int quranDuaG(QuranDua d) => QuranData.I.surahStart[d.s] + d.from - 1;
 String quranDuaRef(QuranDua d) =>
     'سورة ${surahName(d.s)}: ${d.from == d.to ? toArabicDigits(d.from) : '${toArabicDigits(d.from)}–${toArabicDigits(d.to)}'}';
 
-String toArabicDigits(int n) {
-  const d = '٠١٢٣٤٥٦٧٨٩';
-  return n.toString().split('').map((c) {
-    final i = c.codeUnitAt(0) - 48;
-    return i >= 0 && i <= 9 ? d[i] : c;
-  }).join();
-}
+String toArabicDigits(int n) => n.toString();
 
 const hijriMonths = [
   'محرّم',

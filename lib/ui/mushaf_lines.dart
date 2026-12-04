@@ -9,6 +9,7 @@ import '../data/topics.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
+import 'ayah_sheet.dart' show kFasilColors;
 import 'books.dart';
 import 'common.dart';
 import 'surah_card.dart';
@@ -121,6 +122,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final first = q.pageAyahs[page].isEmpty ? q.ayahs[0] : q.ayahs[q.pageAyahs[page].first];
     final audioG = AudioCtl.I.active ? AudioCtl.I.currentG : null;
     final hl = UserStore.I.highlights;
+    // an ayah that carries one of the four coloured markers keeps that colour on the page
+    final fas = <int, int>{for (final e in UserStore.I.fawasil.entries) if (e.value.isNotEmpty) e.value[0]: e.key};
     final night = st.theme == ReadTheme.night;
     if (st.topicColors && !Topics.I.ready) Topics.I.load();
     // the ayah marks: a warm brown that sits quietly on the cream page
@@ -186,6 +189,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               bgs[k] = col.accent.withValues(alpha: 0.24);
             } else if (wd.g == widget.selectedG) {
               bgs[k] = col.accent.withValues(alpha: 0.30);
+            } else if (fas[wd.g] != null) {
+              bgs[k] = kFasilColors[fas[wd.g]!.clamp(0, kFasilColors.length - 1)].withValues(alpha: night ? 0.34 : 0.26);
             } else if (hl[wd.g] != null) {
               bgs[k] = kHighlightColors[hl[wd.g]!.clamp(0, kHighlightColors.length - 1)].withValues(alpha: 0.42);
             } else if (topicOn) {

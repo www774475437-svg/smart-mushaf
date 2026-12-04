@@ -197,41 +197,40 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(children: [
                     _pair(
-                      _Tool('المسبحة', Icons.grain_rounded, const Color(0xFF6E8440), 'المجموع ${ar(AppSettings.I.numOf('tasbihTotal', 0))}',
-                          () => go(const TasbihScreen())),
                       _Tool('التقويم الهجري', Icons.calendar_month_rounded, const Color(0xFF34466F),
                           hijriText(DateTime.now(), AppSettings.I.numOf('hijriShift', 0)), () => go(const HijriScreen())),
+                      _Tool('أسماء الله الحسنى', Icons.menu_book_rounded, const Color(0xFF66508C), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                     ),
                     _pair(
-                      _Tool('أسماء الله الحسنى', Icons.menu_book_rounded, const Color(0xFF66508C), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                       _Tool('الفهرس والعلامات', Icons.bookmarks_rounded, const Color(0xFF8A5E24), 'السور والأجزاء وعلاماتك',
                           () => showFihris(context, page: lp, onGo: (p, g) {
                                 mushafRequest.value = (p, g);
                                 navRequest.value = kTabMushaf;
                               })),
-                    ),
-                    _pair(
                       _Tool('الإنجازات', Icons.emoji_events_rounded, const Color(0xFF7A2F3E), 'الأهداف والأوسمة',
                           () => go(const AchievementsScreen())),
+                    ),
+                    _pair(
                       _Tool('الختمة', Icons.event_available_rounded, const Color(0xFF2F6F5E),
                           st.hasKhatma ? 'اليوم ${ar(st.khatmaToday)} من ${ar(st.khatmaDays)}' : 'ابدأ ختمة', () => go(const KhatmaScreen())),
+                      _Tool('الزكاة', Icons.percent_rounded, const Color(0xFF5B6878), 'حاسبة الزكاة', () => go(const ZakatScreen())),
                     ),
                     _pair(
-                      _Tool('الزكاة', Icons.percent_rounded, const Color(0xFF5B6878), 'حاسبة الزكاة', () => go(const ZakatScreen())),
                       _Tool('قضاء رمضان', Icons.nights_stay_rounded, const Color(0xFF9A5633),
                           left > 0 ? 'بقي ${ar(left)}' : 'سجّل أيامك', () => go(const QadaScreen())),
-                    ),
-                    _pair(
                       _Tool('خريطة الحفظ', Icons.grid_view_rounded, const Color(0xFF3E7C4A), 'صفحات المصحف بألوان حفظك',
                           () => go(const HifzMapScreen())),
-                      _Tool('فقه الأدعية والأذكار', Icons.auto_stories_rounded, const Color(0xFF6E4A1E), 'كتاب عبد الرزاق البدر',
-                          () => go(const FiqhBookScreen())),
                     ),
                     _pair(
+                      _Tool('فقه الأدعية والأذكار', Icons.auto_stories_rounded, const Color(0xFF6E4A1E), 'كتاب عبد الرزاق البدر',
+                          () => go(const FiqhBookScreen())),
                       _Tool('الأجر بالنشر', Icons.ios_share_rounded, const Color(0xFF6E8440), 'ادعُ غيرك إلى التطبيق',
                           () => Share.share('تطبيق «تبيان القرآن»: مصحف وتسميع وتفاسير وأذكار.\nhttps://github.com/www774475437-svg/smart-mushaf/releases/latest')),
+                    ),
+                    _pair(
                       _Tool('المزيد', Icons.apps_rounded, const Color(0xFF455A64), 'الاختبارات والتدبّر وسائر الأقسام',
                           () => go(MoreScreen(onTab: onTab))),
+                      const SizedBox(),
                     ),
                   ]),
                 ),

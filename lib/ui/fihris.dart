@@ -317,7 +317,7 @@ class _FihrisState extends State<_Fihris> {
                         backgroundColor: night ? Colors.white12 : const Color(0xFFE6E1D6),
                       ),
                     ),
-                    Text(k == 0 ? ar((hq - 1) ~/ 4 + 1) : const ['', '١/٤', '١/٢', '٣/٤'][k],
+                    Text(k == 0 ? ar((hq - 1) ~/ 4 + 1) : const ['', '1/4', '1/2', '3/4'][k],
                         style: TextStyle(color: ink, fontSize: k == 0 ? 14 : 12, fontWeight: FontWeight.w800)),
                   ]),
                 ),

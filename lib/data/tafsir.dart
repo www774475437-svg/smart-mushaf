@@ -132,6 +132,29 @@ class TafsirService {
     return _docs;
   }
 
+  Future<File> _gzFile(TafsirSource t) async => File('${await _dir()}/tafsir_${t.id}.json.gz');
+
+  /// The tafsirs that are not inside the app are brought whole from the library the first time
+  /// one of them is opened, then kept in the phone.
+  final Map<String, Future<List<String>?>> _bringing = {};
+  Future<List<String>?> bring(TafsirSource t) => _bringing[t.id] ??= _bring(t).whenComplete(() => _bringing.remove(t.id));
+
+  Future<List<String>?> _bring(TafsirSource t) async {
+    try {
+      final r = await http.get(Uri.parse('$kLibraryUrl/tafsir/tafsir_${t.id}.json.gz')).timeout(const Duration(minutes: 4));
+      if (r.statusCode != 200) return null;
+      final l = await compute(_decodeGz, r.bodyBytes);
+      if (l.length < 6000) return null;
+      _full[t.id] = l;
+      try {
+        await (await _gzFile(t)).writeAsBytes(r.bodyBytes);
+      } catch (_) {}
+      return l;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<File> _fullFile(TafsirSource t) async => File('${await _dir()}/tafsir_${t.id}_full.json');
   Future<File> _partFile(TafsirSource t) async => File('${await _dir()}/tafsir_${t.id}_part.json');
 
@@ -139,6 +162,7 @@ class TafsirService {
     if (t.remote) return downloaded.contains(t.id);
     if (t.bundled || _full.containsKey(t.id)) return true;
     try {
+      if (await (await _gzFile(t)).exists()) return true;
       return await (await _fullFile(t)).exists();
     } catch (_) {
       return false;
@@ -182,6 +206,10 @@ class TafsirService {
         return l;
       } catch (_) {}
     }
+    try {
+      final z = await _gzFile(t);
+      if (await z.exists()) return _full[t.id] = await compute(_decodeGz, await z.readAsBytes());
+    } catch (_) {}
     try {
       final f = await _fullFile(t);
       if (await f.exists()) {
@@ -236,6 +264,11 @@ class TafsirService {
     final full = await fullList(t);
     if (full != null && g < full.length) return _resolve(full, g);
     if (t.remote) throw Exception('not downloaded');
+    // the whole book is on its way; this ayah is read from the internet meanwhile
+    if (!t.bundled && !kIsWeb) {
+      final l = await bring(t).timeout(const Duration(seconds: 12), onTimeout: () => null);
+      if (l != null && g < l.length) return _resolve(l, g);
+    }
     final part = await _loadPart(t);
     if (part.containsKey(g)) return part[g]!;
     final ay = QuranData.I.ayahs[g];
@@ -278,6 +311,11 @@ class TafsirService {
       _full[t.id] = await _fetchLib(t);
       downloaded.add(t.id);
       await _saveDownloaded();
+      onProgress(1);
+      return;
+    }
+    onProgress(0.1);
+    if (!kIsWeb && await bring(t) != null) {
       onProgress(1);
       return;
     }
@@ -352,6 +390,8 @@ class TafsirService {
     try {
       final f = await _fullFile(t);
       if (await f.exists()) await f.delete();
+      final z = await _gzFile(t);
+      if (await z.exists()) await z.delete();
     } catch (_) {}
     _full.remove(t.id);
     _normFull.remove(t.id);

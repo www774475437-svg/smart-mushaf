@@ -59,7 +59,7 @@ void showTasmeeRangeSheet(BuildContext context) {
                   textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 13, height: 1.7)),
               const SizedBox(height: 14),
               FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: kEmerald),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                 onPressed: () {
                   final from = bySurah ? q.surahStart[surah] : q.juzStartG[juz];
                   final to = bySurah ? q.surahEndG(surah) : (juz < 30 ? q.juzStartG[juz + 1] - 1 : q.ayahs.length - 1);
@@ -291,7 +291,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: kEmerald),
+                      style: FilledButton.styleFrom(),
                       onPressed: () async {
                         if (_c.text.trim().isEmpty) return;
                         final ok = await UserStore.I.importJson(_c.text);

@@ -99,7 +99,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: kEmerald),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                     onPressed: () async {
                       st.setPlan(startPage: q.surahPage(surah), per: per);
                       await Notify.ask();

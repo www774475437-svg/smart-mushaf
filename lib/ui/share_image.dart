@@ -9,11 +9,12 @@ import 'package:share_plus/share_plus.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import 'common.dart';
+import 'mushaf_lines.dart';
 
 class ShareImageScreen extends StatefulWidget {
   final int g;
-  final String? tafsir;
-  const ShareImageScreen({super.key, required this.g, this.tafsir});
+  final String? tafsir, tafsirName;
+  const ShareImageScreen({super.key, required this.g, this.tafsir, this.tafsirName});
   @override
   State<ShareImageScreen> createState() => _ShareImageScreenState();
 }
@@ -22,17 +23,19 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
   final GlobalKey _key = GlobalKey();
   int bg = 0;
   bool withTafsir = true;
+  bool withName = true;
   bool busy = false;
 
+  // the first is the app's own page; the rest are for whoever wants another colour
   static const List<List<Color>> _bgs = [
-    [Color(0xFF062A22), Color(0xFF0F5C4A)],
-    [Color(0xFF0E0E10), Color(0xFF2A2A30)],
-    [Color(0xFF1B2A41), Color(0xFF324A6B)],
-    [Color(0xFF3B2A12), Color(0xFF7A5A26)],
+    [Color(0xFFFBF8F1), Color(0xFFFBF8F1)],
     [Color(0xFFF7F1E1), Color(0xFFEADDBA)],
+    [Color(0xFF062A22), Color(0xFF0F5C4A)],
+    [Color(0xFF3B2A12), Color(0xFF7A5A26)],
+    [Color(0xFF0E0E10), Color(0xFF2A2A30)],
   ];
 
-  bool get light => bg == _bgs.length - 1;
+  bool get light => bg < 2;
 
   Future<void> _share() async {
     setState(() => busy = true);
@@ -56,7 +59,11 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
     final fg = light ? const Color(0xFF2A2116) : Colors.white;
     final tafsir = widget.tafsir;
     var shortTafsir = tafsir ?? '';
-    if (shortTafsir.length > 700) shortTafsir = '${shortTafsir.substring(0, 700)}…';
+    if (shortTafsir.length > 1100) shortTafsir = '${shortTafsir.substring(0, 1100)}…';
+    // a long tafsir is set smaller so the picture stays one neat card
+    final n = shortTafsir.length;
+    final tfs = n > 800 ? 11.5 : (n > 500 ? 12.5 : (n > 280 ? 13.5 : 14.5));
+    final gold = light ? kGoldDeep : kGold;
     return Scaffold(
       appBar: AppBar(title: Text(tr('مشاركة كصورة'))),
       body: ListView(
@@ -83,19 +90,29 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (withName) ...[
+                      SurahFrame(s: ay.s, col: pageColors(light ? ReadTheme.day : ReadTheme.night), height: 40),
+                      const SizedBox(height: 12),
+                    ],
                     Text('﴿${ay.text}﴾',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontFamily: quranFont(), fontSize: 24, height: 2.1, color: fg)),
                     const SizedBox(height: 10),
-                    Text('سورة ${surahName(ay.s)} • الآية ${ar(ay.a)}',
-                        style: const TextStyle(color: kGold, fontWeight: FontWeight.w700)),
+                    Text('سورة ${surahName(ay.s)} • الآية ${ar(ay.a)}', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
                     if (tafsir != null && withTafsir) ...[
                       const SizedBox(height: 14),
                       Container(height: 1, color: kGold.withValues(alpha: 0.4)),
                       const SizedBox(height: 12),
                       Text(shortTafsir,
                           textAlign: TextAlign.justify,
-                          style: TextStyle(color: fg.withValues(alpha: 0.9), fontSize: 14.5, height: 1.8)),
+                          style: TextStyle(color: fg.withValues(alpha: 0.9), fontSize: tfs, height: 1.8)),
+                      if ((widget.tafsirName ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(widget.tafsirName!, style: TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 16),
                     Row(
@@ -129,11 +146,17 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(colors: _bgs[i]),
                       shape: BoxShape.circle,
-                      border: Border.all(color: i == bg ? kGold : Colors.transparent, width: 3),
+                      border: Border.all(color: i == bg ? kGoldDeep : Colors.black12, width: i == bg ? 3 : 1),
                     ),
                   ),
                 ),
             ],
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr('اسم السورة في أعلى الصورة')),
+            value: withName,
+            onChanged: (v) => setState(() => withName = v),
           ),
           if (tafsir != null)
             SwitchListTile(
@@ -143,12 +166,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
               onChanged: (v) => setState(() => withTafsir = v),
             ),
           const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: busy ? null : _share,
-            icon: const Icon(Icons.share_rounded),
-            label: Text(tr('مشاركة الصورة')),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          ),
+          SoftButton(label: tr('مشاركة الصورة'), icon: Icons.share_rounded, onTap: busy ? null : _share),
         ],
       ),
     );

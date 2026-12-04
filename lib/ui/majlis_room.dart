@@ -425,7 +425,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
             ]),
             const SizedBox(height: 2),
             body,
-            Text('${ar(t.hour)}:${t.minute < 10 ? '٠' : ''}${ar(t.minute)}', style: TextStyle(fontSize: 10, color: cs.onSurface.withValues(alpha: 0.5))),
+            Text('${ar(t.hour)}:${t.minute < 10 ? '0' : ''}${ar(t.minute)}', style: TextStyle(fontSize: 10, color: cs.onSurface.withValues(alpha: 0.5))),
           ]),
         ),
       ),
@@ -462,7 +462,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                   IconButton(tooltip: tr('إلغاء'), icon: const Icon(Icons.delete_outline_rounded, color: _red), onPressed: () => _recToggle(cancel: true)),
                   const Icon(Icons.fiber_manual_record_rounded, color: _red, size: 16),
                   const SizedBox(width: 6),
-                  Expanded(child: Text('${tr('جارٍ التسجيل')} • ${ar(secs ~/ 60)}:${secs % 60 < 10 ? '٠' : ''}${ar(secs % 60)}')),
+                  Expanded(child: Text('${tr('جارٍ التسجيل')} • ${ar(secs ~/ 60)}:${secs % 60 < 10 ? '0' : ''}${ar(secs % 60)}')),
                   IconButton.filled(onPressed: _recToggle, icon: const Icon(Icons.send_rounded)),
                 ])
               : Row(children: [
@@ -604,7 +604,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
               ]),
               subtitle: staff
                   ? Text(
-                      '${m.number} • ${tr('حضر')} ${ar(m.week)}/٧${m.muted ? ' • ${tr('موقوف')}' : ''}${m.frozen ? ' • ${tr('مجمَّد')}' : ''}${m.free ? ' • ${tr('مجانًا')}' : ''}',
+                      '${m.number} • ${tr('حضر')} ${ar(m.week)}/7${m.muted ? ' • ${tr('موقوف')}' : ''}${m.frozen ? ' • ${tr('مجمَّد')}' : ''}${m.free ? ' • ${tr('مجانًا')}' : ''}',
                       style: const TextStyle(fontSize: 12.5))
                   : null,
               trailing: const FwdIcon(),
@@ -1391,7 +1391,7 @@ class _LiveScreenState extends State<LiveScreen> {
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
               child: teacher
                   ? FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: kEmerald),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                       onPressed: _send,
                       icon: const Icon(Icons.send_rounded),
                       label: Text('${tr('أنهِ التسميع وأرسل البطاقة')} (${ar(marks.length)})'))
@@ -1399,7 +1399,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       ? OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _people, icon: const Icon(Icons.groups_rounded), label: Text(tr('المتصلون')))
                       : FilledButton.icon(
-                          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: speaking ? _red : (handUp ? kGoldDeep : kEmerald)),
+                          style: FilledButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size.fromHeight(50), backgroundColor: speaking ? _red : (handUp ? kGoldDeep : kEmerald)),
                           onPressed: speaking
                               ? null
                               : () {

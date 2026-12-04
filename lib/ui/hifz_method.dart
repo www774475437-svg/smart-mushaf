@@ -21,12 +21,12 @@ const _red = Color(0xFFC62828);
 
 /// Words of the Prophet ﷺ and of the scholars on memorizing, each with its source as it is cited.
 const kHifzAdvice = <(String, String, String)>[
-  ('تعاهدوا القرآن، فوالذي نفسي بيده لهو أشدُّ تفصِّيًا من الإبل في عُقُلها.', 'النبي ﷺ', 'متفق عليه: البخاري (٥٠٣٣) ومسلم (٧٩١)'),
-  ('إنما مَثَلُ صاحب القرآن كمَثَل صاحب الإبل المعقَّلة، إن عاهد عليها أمسكها، وإن أطلقها ذهبت.', 'النبي ﷺ', 'متفق عليه: البخاري (٥٠٣١) ومسلم (٧٨٩)'),
-  ('الماهر بالقرآن مع السَّفَرة الكرام البررة، والذي يقرأ القرآن ويتتعتع فيه وهو عليه شاقٌّ له أجران.', 'النبي ﷺ', 'رواه مسلم (٧٩٨)'),
-  ('يقال لصاحب القرآن: اقرأ وارتقِ ورتِّل كما كنت ترتِّل في الدنيا، فإن منزلك عند آخر آية تقرؤها.', 'النبي ﷺ', 'رواه أبو داود (١٤٦٤) والترمذي (٢٩١٤)'),
-  ('خيركم من تعلَّم القرآن وعلَّمه.', 'النبي ﷺ', 'رواه البخاري (٥٠٢٧)'),
-  ('أحبُّ الأعمال إلى الله أدومها وإن قلَّ.', 'النبي ﷺ', 'متفق عليه: البخاري (٦٤٦٤) ومسلم (٧٨٣)'),
+  ('تعاهدوا القرآن، فوالذي نفسي بيده لهو أشدُّ تفصِّيًا من الإبل في عُقُلها.', 'النبي ﷺ', 'متفق عليه: البخاري (5033) ومسلم (791)'),
+  ('إنما مَثَلُ صاحب القرآن كمَثَل صاحب الإبل المعقَّلة، إن عاهد عليها أمسكها، وإن أطلقها ذهبت.', 'النبي ﷺ', 'متفق عليه: البخاري (5031) ومسلم (789)'),
+  ('الماهر بالقرآن مع السَّفَرة الكرام البررة، والذي يقرأ القرآن ويتتعتع فيه وهو عليه شاقٌّ له أجران.', 'النبي ﷺ', 'رواه مسلم (798)'),
+  ('يقال لصاحب القرآن: اقرأ وارتقِ ورتِّل كما كنت ترتِّل في الدنيا، فإن منزلك عند آخر آية تقرؤها.', 'النبي ﷺ', 'رواه أبو داود (1464) والترمذي (2914)'),
+  ('خيركم من تعلَّم القرآن وعلَّمه.', 'النبي ﷺ', 'رواه البخاري (5027)'),
+  ('أحبُّ الأعمال إلى الله أدومها وإن قلَّ.', 'النبي ﷺ', 'متفق عليه: البخاري (6464) ومسلم (783)'),
   ('إنما يُذهِب العلمَ النسيانُ وتركُ المذاكرة.', 'الإمام الزهري', 'جامع بيان العلم وفضله لابن عبد البر'),
   ('قال علي بن خشرم: سألتُ وكيعًا عن دواء الحفظ، فقال: تركُ المعاصي، ما جرَّبتُ مثله للحفظ.', 'وكيع بن الجراح', 'تهذيب التهذيب لابن حجر، ترجمة وكيع'),
   ('إنما يحفظ الرجل على قدر نيَّته.', 'ابن عباس رضي الله عنهما', 'الجامع لأخلاق الراوي وآداب السامع للخطيب البغدادي'),
@@ -379,26 +379,8 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
       );
 
   /// The buttons of this page: clear, with a firm emerald line, the weight in the words.
-  Widget _btn(String text, IconData icon, VoidCallback onTap, {bool tall = false, bool soft = false}) {
-    final cs = Theme.of(context).colorScheme;
-    final c = soft ? cs.onSurfaceVariant : kEmerald;
-    return Material(
-      color: soft ? Colors.transparent : kEmerald.withValues(alpha: 0.07),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: soft ? cs.outlineVariant : kEmerald, width: soft ? 1 : 1.6)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: SizedBox(
-          height: tall ? 60 : 54,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, color: c, size: 22),
-            const SizedBox(width: 10),
-            Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: tall ? 17.5 : 16.5, fontWeight: FontWeight.w800, color: soft ? cs.onSurface : kEmerald))),
-          ]),
-        ),
-      ),
-    );
-  }
+  Widget _btn(String text, IconData icon, VoidCallback onTap, {bool tall = false, bool soft = false}) =>
+      SoftButton(label: text, icon: icon, onTap: onTap, soft: soft, height: tall ? 60 : 54);
 
   Widget _wide(String label, IconData icon, VoidCallback onTap, {Color color = kEmerald, bool outline = false}) =>
       Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), child: _btn(tr(label), icon, onTap, soft: outline));

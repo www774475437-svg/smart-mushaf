@@ -137,7 +137,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: kEmerald),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => TasmeeScreen(page: QuranData.I.at(s, from).page))),
             icon: const Icon(Icons.mic_rounded),

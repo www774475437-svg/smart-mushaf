@@ -23,18 +23,10 @@ const List<Color> kHighlightColors = [
 ];
 
 /// Any text with its digits written in Arabic.
-String arText(String s) => s.replaceAllMapped(RegExp('[0-9]'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)]);
+String arText(String s) => s;
 
-String ar(int n) {
-  const d = '٠١٢٣٤٥٦٧٨٩';
-  final s = n.toString();
-  final b = StringBuffer();
-  for (final c in s.codeUnits) {
-    final i = c - 48;
-    b.write(i >= 0 && i <= 9 ? d[i] : String.fromCharCode(c));
-  }
-  return b.toString();
-}
+/// The numbers of the app are written 1 2 3 everywhere (the mushaf page keeps its own marks).
+String ar(int n) => n.toString();
 
 class PageColors {
   final Color bg, text, accent, frame, bar, soft;
@@ -72,15 +64,53 @@ ThemeData buildTheme(bool dark) {
     colorScheme: scheme,
     fontFamily: 'Tajawal',
     scaffoldBackgroundColor: bg,
-    // one family of shapes for the whole app: squared corners of a few sizes, not pills and circles
+    // one family of shapes for the whole app: clean rounded faces with a soft shadow, the word in
+    // the app's green; the same in every page
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    }),
     filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14.5))),
+        style: FilledButton.styleFrom(
+            backgroundColor: dark ? const Color(0xFF24302C) : Colors.white,
+            foregroundColor: scheme.primary,
+            disabledBackgroundColor: dark ? const Color(0xFF1B2421) : const Color(0xFFF1EEE7),
+            elevation: 2.5,
+            shadowColor: Colors.black.withValues(alpha: 0.28),
+            minimumSize: const Size(64, 46),
+            shape: StadiumBorder(side: BorderSide(color: scheme.primary.withValues(alpha: 0.30))),
+            textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
     elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14.5))),
+        style: ElevatedButton.styleFrom(
+            backgroundColor: dark ? const Color(0xFF24302C) : Colors.white,
+            foregroundColor: scheme.primary,
+            elevation: 2.5,
+            shadowColor: Colors.black.withValues(alpha: 0.28),
+            shape: const StadiumBorder(),
+            textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
     outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14.5))),
+        style: OutlinedButton.styleFrom(
+            backgroundColor: dark ? const Color(0xFF24302C) : Colors.white,
+            foregroundColor: dark ? Colors.white : const Color(0xFF2A2318),
+            minimumSize: const Size(64, 46),
+            side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
+            shape: const StadiumBorder(),
+            textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14.5))),
     textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14))),
+        style: TextButton.styleFrom(shape: const StadiumBorder(), textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14))),
+    switchTheme: SwitchThemeData(
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? scheme.primary : (dark ? Colors.white24 : const Color(0xFFD9D4C8))),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: scheme.primary,
+      inactiveTrackColor: dark ? Colors.white12 : const Color(0xFFE6E1D6),
+      thumbColor: scheme.primary,
+      trackHeight: 5,
+      activeTickMarkColor: Colors.transparent,
+      inactiveTickMarkColor: Colors.transparent,
+    ),
     chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
@@ -93,10 +123,10 @@ ThemeData buildTheme(bool dark) {
         color: scheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14), side: BorderSide(color: dark ? Colors.white10 : const Color(0x14000000)))),
+            borderRadius: BorderRadius.circular(20), side: BorderSide(color: dark ? Colors.white10 : const Color(0x0F000000)))),
     dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), surfaceTintColor: Colors.transparent),
     bottomSheetTheme: const BottomSheetThemeData(
-        surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18)))),
+        surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)))),
     segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))))),
     snackBarTheme: SnackBarThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
@@ -284,15 +314,15 @@ class Pills<T> extends StatelessWidget {
             onTap: () => onChanged(v),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
               decoration: BoxDecoration(
-                color: v == selected ? cs.primary : cs.primary.withValues(alpha: 0.08),
+                color: v == selected ? (isDark(context) ? const Color(0xFF24302C) : Colors.white) : Colors.transparent,
                 borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: v == selected ? cs.primary : cs.outlineVariant.withValues(alpha: 0.7), width: v == selected ? 1.5 : 1),
+                boxShadow: v == selected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))] : null,
               ),
               child: Text(label(v),
-                  style: TextStyle(
-                      color: v == selected ? (isDark(context) ? Colors.black : Colors.white) : cs.primary,
-                      fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: v == selected ? cs.primary : cs.onSurface, fontWeight: v == selected ? FontWeight.w800 : FontWeight.w600)),
             ),
           ),
       ],
@@ -441,7 +471,7 @@ final ValueNotifier<(int, int?)?> mushafRequest = ValueNotifier<(int, int?)?>(nu
 /// The main bar of the app: a see-through floating pill. Every place has the same size and the same colour;
 /// only the open one is tinted. When [collapsed] it folds into one circle with the open section's icon,
 /// and a search circle at the other end.
-class NavPill extends StatelessWidget {
+class NavPill extends StatefulWidget {
   final int selected;
   final ValueChanged<int> onTap;
   final VoidCallback onSearch;
@@ -460,6 +490,24 @@ class NavPill extends StatelessWidget {
       this.showSearch = false,
       this.collapsed = false,
       this.onExpand});
+
+  static IconData iconOf(int tab) => _NavPillState.iconOf(tab);
+
+  @override
+  State<NavPill> createState() => _NavPillState();
+}
+
+class _NavPillState extends State<NavPill> {
+  int get selected => widget.selected;
+  ValueChanged<int> get onTap => widget.onTap;
+  VoidCallback get onSearch => widget.onSearch;
+  VoidCallback? get onMic => widget.onMic;
+  bool get showSearch => widget.showSearch;
+  bool get collapsed => widget.collapsed;
+  VoidCallback? get onExpand => widget.onExpand;
+
+  /// While a finger slides along the bar: the place under it (the lens follows), else null.
+  int? _drag;
 
   static const _mic = -2;
   static const _items = <(int, IconData, String)>[
@@ -483,7 +531,7 @@ class NavPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
-    final bg = dark ? const Color(0xFF1B2623) : const Color(0xFFF6F3EC);
+    final bg = dark ? const Color(0xFF1B2623) : const Color(0xFFFFFEFB);
     final line = dark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.07);
     final idle = dark ? const Color(0xFFD9D3C4) : const Color(0xFF3A342A);
     final tone = _tone(context);
@@ -500,9 +548,9 @@ class NavPill extends StatelessWidget {
               filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: bg.withValues(alpha: 0.70),
+                  color: bg.withValues(alpha: dark ? 0.78 : 0.90),
                   borderRadius: BorderRadius.circular(r),
-                  border: Border.all(color: line, width: 1.2),
+                  border: Border.all(color: line, width: 1),
                 ),
                 child: Material(type: MaterialType.transparency, child: child),
               ),
@@ -522,8 +570,11 @@ class NavPill extends StatelessWidget {
           ),
         );
 
+    final shown = [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || kDurarOn)) it];
+    final cur = shown.indexWhere((e) => e.$1 == selected);
+    final lens = _drag ?? (cur < 0 ? 0 : cur);
     Widget item((int, IconData, String) it) {
-      final on = it.$1 == selected;
+      final on = _drag == null ? it.$1 == selected : shown[_drag!].$1 == it.$1;
       return Expanded(
         child: InkWell(
           borderRadius: BorderRadius.circular(28),
@@ -535,13 +586,7 @@ class NavPill extends StatelessWidget {
               onTap(it.$1);
             }
           },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-            decoration: BoxDecoration(
-              color: on ? tone.withValues(alpha: 0.16) : Colors.transparent,
-              borderRadius: BorderRadius.circular(28),
-            ),
+          child: SizedBox.expand(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -566,7 +611,46 @@ class NavPill extends StatelessWidget {
           Container(
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            child: Row(children: [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || kDurarOn)) item(it)]),
+            child: LayoutBuilder(builder: (context, c) {
+              final w = c.maxWidth / shown.length;
+              int at(double dx) => ((uiRtl ? c.maxWidth - dx : dx) / w).floor().clamp(0, shown.length - 1);
+              return GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: (d) => setState(() => _drag = at(d.localPosition.dx)),
+                onHorizontalDragUpdate: (d) {
+                  final i = at(d.localPosition.dx);
+                  if (i != _drag) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _drag = i);
+                  }
+                },
+                onHorizontalDragCancel: () => setState(() => _drag = null),
+                onHorizontalDragEnd: (_) {
+                  final i = _drag;
+                  setState(() => _drag = null);
+                  if (i != null && shown[i].$1 != selected) onTap(shown[i].$1);
+                },
+                child: Stack(children: [
+                  // the lens: it slides to the chosen place, and swells a little under the finger
+                  AnimatedPositionedDirectional(
+                    duration: Duration(milliseconds: _drag == null ? 320 : 140),
+                    curve: _drag == null ? Curves.easeOutBack : Curves.easeOut,
+                    start: lens * w + (_drag == null ? 0 : -3),
+                    top: _drag == null ? 0 : -2,
+                    bottom: _drag == null ? 0 : -2,
+                    width: w + (_drag == null ? 0 : 6),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: tone.withValues(alpha: _drag == null ? (cur < 0 ? 0 : 0.15) : 0.22),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(color: tone.withValues(alpha: _drag == null ? 0 : 0.25)),
+                      ),
+                    ),
+                  ),
+                  Row(children: [for (final it in shown) item(it)]),
+                ]),
+              );
+            }),
           ),
           34,
         ),
@@ -621,4 +705,46 @@ class FwdIcon extends StatelessWidget {
       Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
       color: color,
       size: size);
+}
+
+
+/// The app's own button, the same everywhere: a clean rounded face with a soft shadow, like the
+/// buttons over the mushaf page. [soft] is the second button beside a chief one.
+class SoftButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool soft;
+  final double height;
+  const SoftButton({super.key, required this.label, this.icon, this.onTap, this.soft = false, this.height = 54});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final cs = Theme.of(context).colorScheme;
+    final face = dark ? const Color(0xFF24302C) : Colors.white;
+    final ink = soft ? cs.onSurface : (dark ? const Color(0xFF8FD3B6) : kEmerald);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(height / 2),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.25 : 0.08), blurRadius: 14, offset: const Offset(0, 4))],
+      ),
+      child: Material(
+        color: face,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(height / 2),
+            side: BorderSide(color: soft ? cs.outlineVariant.withValues(alpha: 0.5) : ink.withValues(alpha: 0.35))),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(height / 2),
+          onTap: onTap,
+          child: SizedBox(
+            height: height,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (icon != null) ...[Icon(icon, color: ink, size: 21), const SizedBox(width: 8)],
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

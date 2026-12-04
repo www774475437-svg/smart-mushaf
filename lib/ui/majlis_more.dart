@@ -152,7 +152,7 @@ class _StudentToolsState extends State<StudentTools> {
             title: tr('وِرده الحالي'),
             subtitle: m.wird.isEmpty ? tr('لم يُحدَّد') : m.wird,
             onTap: () async {
-              final v = await askText(context, 'ما يحفظه الآن', initial: m.wird, hint: tr('مثال: من صفحة ١٠٥ إلى ١٠٧'), lines: 3);
+              final v = await askText(context, 'ما يحفظه الآن', initial: m.wird, hint: tr('مثال: من صفحة 105 إلى 107'), lines: 3);
               if (v != null) {
                 up(() {
                   m.wird = v;

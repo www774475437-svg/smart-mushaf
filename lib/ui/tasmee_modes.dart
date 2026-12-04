@@ -112,7 +112,7 @@ class SmartReviewScreen extends StatelessWidget {
             SizedBox(
               height: 54,
               child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: kEmerald, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                  style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                   onPressed: () => _recite(context, q.pageAyahs[pages.first].first, q.pageAyahs[pages.first].last, 'المراجعة الذكية'),
                   icon: const Icon(Icons.mic_rounded),
                   label: Text('${tr('ابدأ بالأضعف')}: ${tr('صفحة')} ${ar(pages.first)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
@@ -267,25 +267,7 @@ class _PageLinkScreenState extends State<PageLinkScreen> {
     );
   }
 
-  Widget _btn(String t, IconData i, VoidCallback onTap, {bool soft = false}) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: soft ? Colors.transparent : kEmerald.withValues(alpha: 0.07),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: soft ? cs.outlineVariant : kEmerald, width: soft ? 1 : 1.6)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: SizedBox(
-          height: 56,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(i, color: soft ? cs.onSurfaceVariant : kEmerald),
-            const SizedBox(width: 10),
-            Text(tr(t), style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: soft ? cs.onSurface : kEmerald)),
-          ]),
-        ),
-      ),
-    );
-  }
+  Widget _btn(String t, IconData i, VoidCallback onTap, {bool soft = false}) => SoftButton(label: tr(t), icon: i, onTap: onTap, soft: soft, height: 56);
 
   @override
   Widget build(BuildContext context) {
@@ -502,25 +484,7 @@ class _JuzExamScreenState extends State<JuzExamScreen> {
     if (r != null && r.$3 >= t && r.$1 + r.$2 >= 3 && mounted) setState(() => score[g] = (r.$1 * 100 / (r.$1 + r.$2)).round());
   }
 
-  Widget _btn(String t, IconData i, VoidCallback onTap, {bool soft = false, double h = 56}) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: soft ? Colors.transparent : kEmerald.withValues(alpha: 0.07),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: soft ? cs.outlineVariant : kEmerald, width: soft ? 1 : 1.6)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: SizedBox(
-          height: h,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(i, color: soft ? cs.onSurfaceVariant : kEmerald, size: 21),
-            const SizedBox(width: 8),
-            Text(tr(t), style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: soft ? cs.onSurface : kEmerald)),
-          ]),
-        ),
-      ),
-    );
-  }
+  Widget _btn(String t, IconData i, VoidCallback onTap, {bool soft = false, double h = 56}) => SoftButton(label: tr(t), icon: i, onTap: onTap, soft: soft, height: h);
 
   void _setJuz(int j) => setState(() {
         juz = j.clamp(1, 30);
@@ -560,9 +524,9 @@ class _JuzExamScreenState extends State<JuzExamScreen> {
               padding: const EdgeInsets.fromLTRB(10, 22, 10, 0),
               child: Column(children: [
                 for (final l in const [
-                  ('١', 'تُسحب خمسة مواضع متفرقة من الجزء.'),
-                  ('٢', 'في كل موضع تُعطى أول الآية.'),
-                  ('٣', 'تكمل منها خمس آيات غيبًا، ويسمعك التطبيق.'),
+                  ('1', 'تُسحب خمسة مواضع متفرقة من الجزء.'),
+                  ('2', 'في كل موضع تُعطى أول الآية.'),
+                  ('3', 'تكمل منها خمس آيات غيبًا، ويسمعك التطبيق.'),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),

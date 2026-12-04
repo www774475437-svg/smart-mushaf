@@ -276,7 +276,7 @@ class SettingsScreen extends StatelessWidget {
                 SwitchListTile(
                   secondary: const IconSquare(Icons.event_repeat_rounded, Color(0xFF2E7D32)),
                   title: Text(tr('المراجعة الذكية'), style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(tr('يذكّرك بمراجعة السور التي حفظتها: بعد ٣ أيام، ثم أسبوع، ثم شهر')),
+                  subtitle: Text(tr('يذكّرك بمراجعة السور التي حفظتها: بعد 3 أيام، ثم أسبوع، ثم شهر')),
                   value: st.smartReview,
                   onChanged: (v) => st.smartReview = v,
                 ),

@@ -56,7 +56,7 @@ Future<bool> ensureRules(BuildContext context) async {
           ),
         const SizedBox(height: 12),
         FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: kEmerald),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(tr('أوافق'))),
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
@@ -175,7 +175,7 @@ class HonourScreen extends StatelessWidget {
                   backgroundColor: i < 3 ? kGold : kEmerald.withValues(alpha: 0.1),
                   child: i < 3 ? Icon(Icons.emoji_events_rounded, color: i == 0 ? Colors.black : Colors.white, size: 20) : Text(ar(i + 1), style: const TextStyle(fontWeight: FontWeight.w700))),
               title: Text(list[i].name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${tr('حضر')} ${ar(list[i].week)}/٧ • ${tr('متتالية')} ${ar(list[i].streak)} ${tr('يوم')} • ${ar(list[i].minutes)} ${tr('دقيقة')}',
+              subtitle: Text('${tr('حضر')} ${ar(list[i].week)}/7 • ${tr('متتالية')} ${ar(list[i].streak)} ${tr('يوم')} • ${ar(list[i].minutes)} ${tr('دقيقة')}',
                   style: const TextStyle(fontSize: 12.5)),
             ),
           ),
@@ -307,7 +307,7 @@ class _TestScreenState extends State<TestScreen> {
           Row(children: [
             Expanded(
               child: FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: _red),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: _red, foregroundColor: Colors.white),
                   onPressed: () => _mark(false),
                   icon: const Icon(Icons.close_rounded),
                   label: Text(tr('أخطأ'))),
@@ -315,7 +315,7 @@ class _TestScreenState extends State<TestScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: kEmerald),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                   onPressed: () => _mark(true),
                   icon: const Icon(Icons.check_rounded),
                   label: Text(tr('أصاب'))),
@@ -381,7 +381,7 @@ Future<Map<String, dynamic>?> askVerdict(BuildContext context, Halaqa h, String 
                 subtitle: Text(public ? tr('تُنشر في المنتدى بلا اسم الطالب') : tr('تصل إلى الطالب وحده'), style: const TextStyle(fontSize: 12.5)),
                 onChanged: (v) => setS(() => public = v)),
             FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: kEmerald),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                 onPressed: () => Navigator.pop(ctx, {'verdict': verdict, 'note': note.text.trim(), 'public': public}),
                 icon: const Icon(Icons.send_rounded),
                 label: Text(tr('أرسل البطاقة'))),
@@ -586,7 +586,7 @@ void showReviewCall(BuildContext context, Halaqa h, Member m) {
             ListTile(dense: true, leading: Icon(i, color: i == Icons.fiber_manual_record_rounded ? _red : kGoldDeep), title: Text(tr(t), style: const TextStyle(height: 1.6))),
           const SizedBox(height: 8),
           FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: kEmerald),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
               onPressed: () {
                 Navigator.pop(ctx);
                 showSoon(context, title: tr('اتصال المراجعة'));

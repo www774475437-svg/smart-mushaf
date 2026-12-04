@@ -803,7 +803,7 @@ Future<void> publishDurra(BuildContext context,
           Row(children: [
             Expanded(
               child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: kEmerald, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                style: FilledButton.styleFrom(foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: Text(tr('انشر')),
               ),

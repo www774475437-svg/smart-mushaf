@@ -19,6 +19,7 @@ import 'gharib_sheet.dart';
 import '../data/layout.dart';
 import 'books.dart';
 import 'common.dart';
+import 'repeat_sheet.dart';
 import 'fihris.dart';
 import 'topics_screen.dart';
 import 'mushaf_lines.dart';
@@ -1579,8 +1580,8 @@ class _BigPlayer extends StatelessWidget {
             children: [
               IconButton(
                 tooltip: tr('تكرار'),
-                icon: Icon(a.looping ? Icons.repeat_on_rounded : Icons.repeat_rounded, color: green),
-                onPressed: a.toggleLoop,
+                icon: Icon(a.looping || AppSettings.I.repeatAyah > 1 || AppSettings.I.repeatRange > 1 ? Icons.repeat_on_rounded : Icons.repeat_rounded, color: green),
+                onPressed: () => showRepeatSheet(context),
               ),
               IconButton(
                 tooltip: tr('الآية السابقة'),

@@ -1040,7 +1040,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                                 }),
                                 _act(Icons.image_outlined, 'صورة', () {
                                   Navigator.of(context).push(MaterialPageRoute(
-                                      builder: (_) => ShareImageScreen(g: widget.g, tafsir: stripTashkeel(text))));
+                                      builder: (_) => ShareImageScreen(g: widget.g, tafsir: stripTashkeel(text), tafsirName: widget.t.title)));
                                 }),
                                 if (!first)
                                   _act(Icons.push_pin_outlined, 'الأول', () {

@@ -303,7 +303,7 @@ class _HijriScreenState extends State<HijriScreen> {
                 child: Text(tr('ضبط التاريخ بحسب رؤية بلدك'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
               ),
               IconButton(onPressed: () => _move(-1), icon: const Icon(Icons.remove_circle_outline_rounded)),
-              Text(_shift == 0 ? tr('٠') : (_shift > 0 ? '+${ar(_shift)}' : '-${ar(-_shift)}'),
+              Text(_shift == 0 ? tr('0') : (_shift > 0 ? '+${ar(_shift)}' : '-${ar(-_shift)}'),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               IconButton(onPressed: () => _move(1), icon: const Icon(Icons.add_circle_outline_rounded)),
             ]),
@@ -359,8 +359,8 @@ class _ZakatScreenState extends State<ZakatScreen> {
       final i = ard.indexOf(c);
       if (i >= 0) {
         b.write(i);
-      } else if (c == '٫' || c == ',') {
-        b.write(c == '٫' ? '.' : '');
+      } else if (c == '.' || c == ',') {
+        b.write(c == '.' ? '.' : '');
       } else {
         b.write(c);
       }
@@ -411,7 +411,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
               AppSettings.I.setText('zakatGold', v);
               setState(() {});
             },
-            decoration: dec('سعر غرام الذهب اليوم بعملتك', 'لمعرفة النصاب (٨٥ غرامًا من الذهب)'),
+            decoration: dec('سعر غرام الذهب اليوم بعملتك', 'لمعرفة النصاب (85 غرامًا من الذهب)'),
           ),
           const SizedBox(height: 16),
           SoftCard(
@@ -424,7 +424,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
               else if (!due)
                 Text(tr('المال لم يبلغ النصاب، فلا زكاة فيه.'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.8))
               else ...[
-                Text(tr('مقدار الزكاة (ربع العشر ٢٫٥٪)'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.8)),
+                Text(tr('مقدار الزكاة (ربع العشر 2.5٪)'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.8)),
                 Text(_fmt(zakat), style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: brown, height: 1.4)),
                 if (gold <= 0)
                   Text(tr('اكتب سعر غرام الذهب للتحقق من بلوغ النصاب.'), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
@@ -434,7 +434,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 12, 10, 0),
             child: Text(
-                tr('هذه حاسبة لزكاة النقود وما في حكمها، على نصاب الذهب (٨٥ غرامًا) وربع العشر بعد مرور سنة هجرية. زكاة الزروع والأنعام وما فيه تفصيل: اسأل عنها أهل العلم.'),
+                tr('هذه حاسبة لزكاة النقود وما في حكمها، على نصاب الذهب (85 غرامًا) وربع العشر بعد مرور سنة هجرية. زكاة الزروع والأنعام وما فيه تفصيل: اسأل عنها أهل العلم.'),
                 style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.8)),
           ),
         ],

@@ -198,7 +198,7 @@ void showTafsirOfDay(BuildContext context) {
           SizedBox(
             height: 52,
             child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: kEmerald, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                 onPressed: () {
                   if (g < q.ayahs.length - 1) ds.tafsirG = g + 1;
                   ds.setDone('tafsir', true);

@@ -5,6 +5,8 @@ import '../data/browse_data.dart';
 import '../data/quran.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
+import '../data/surah_names.dart';
+import '../data/tafsir.dart';
 import 'common.dart';
 import 'fiqh_book.dart';
 import 'reader.dart';
@@ -293,6 +295,7 @@ class _DhikrScreenState extends State<DhikrScreen> {
                   padding: const EdgeInsets.only(bottom: 14),
                   child: _DhikrCard(
                     d: items[i],
+                    chapter: chapter,
                     done: _done[i] ?? 0,
                     size: size,
                     onTap: () => _tap(i),
@@ -312,7 +315,82 @@ class _DhikrCard extends StatelessWidget {
   final int done;
   final double size;
   final VoidCallback onTap, onReset;
-  const _DhikrCard({required this.d, required this.done, required this.size, required this.onTap, required this.onReset});
+
+  /// The chapter of «فقه الأدعية والأذكار» that explains this remembrance, when there is one.
+  final String? chapter;
+  const _DhikrCard({required this.d, required this.done, required this.size, required this.onTap, required this.onReset, this.chapter});
+
+  static final Map<String, List<int>> _found = {};
+
+  /// The ayahs this remembrance is made of (empty when it is not from the Quran).
+  static List<int> ayahsOf(String text) => _found.putIfAbsent(text, () {
+        final q = QuranData.I;
+        final t = normalizeAr(text);
+        if (t.length < 14) return const [];
+        final n = q.norm;
+        final out = <int>[];
+        var covered = 0;
+        for (var g = 0; g < n.length && out.length < 12; g++) {
+          if (n[g].length >= 12 && t.contains(n[g])) {
+            out.add(g);
+            covered += n[g].length;
+          }
+        }
+        // an ayah only when most of the text is the ayah itself, not a hadith that quotes a few words
+        return covered * 10 >= t.length * 6 ? out : const [];
+      });
+
+  void _explain(BuildContext context) {
+    final gs = ayahsOf(d.text);
+    if (gs.isEmpty) {
+      if (chapter != null) openFiqhChapter(context, chapter!);
+      return;
+    }
+    final q = QuranData.I;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        maxChildSize: 0.94,
+        builder: (ctx, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(18, 0, 18, 30), children: [
+          Text(tr('الشرح'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          Text(tr('من التفسير الميسر'), style: TextStyle(fontSize: 12.5, color: softInk(ctx))),
+          const SizedBox(height: 10),
+          for (final g in gs) ...[
+            Text('﴿${q.ayahs[g].text}﴾', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: 22, height: 2.0)),
+            FutureBuilder<String>(
+              future: TafsirService.I.get('muyassar', g),
+              builder: (c, sn) => Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 6),
+                child: Text(sn.data ?? (sn.hasError ? tr('تعذّر تحميل التفسير') : '…'), textAlign: TextAlign.justify, style: const TextStyle(fontSize: 15.5, height: 1.9)),
+              ),
+            ),
+            // the source: a touch opens the ayah in the mushaf, and the back arrow there returns here
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => MushafScreen.open(ctx, q.ayahs[g].page, flashG: g),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(children: [
+                  Icon(Icons.menu_book_rounded, size: 17, color: brownOf(ctx)),
+                  const SizedBox(width: 6),
+                  Text('${tr('المصدر')}: ${tr('سورة')} ${surahName(q.ayahs[g].s)}، ${tr('الآية')} ${ar(q.ayahs[g].a)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brownOf(ctx))),
+                  const Spacer(),
+                  FwdIcon(color: brownOf(ctx), size: 18),
+                ]),
+              ),
+            ),
+            const Divider(height: 22),
+          ],
+          if (chapter != null)
+            SoftButton(label: tr('شرح الباب من «فقه الأدعية والأذكار»'), icon: Icons.auto_stories_rounded, soft: true, onTap: () => openFiqhChapter(ctx, chapter!)),
+        ]),
+      ),
+    );
+  }
 
   static String times(int n) {
     if (n == 1) return 'مرة واحدة';
@@ -325,13 +403,15 @@ class _DhikrCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final full = done >= d.count;
     final brown = brownOf(context);
+    final ayah = ayahsOf(d.text).isNotEmpty;
+    final canExplain = ayah || chapter != null;
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(d.text,
+        Text(ayah ? '﴿${d.text}﴾' : d.text,
             textAlign: TextAlign.justify,
-            style: TextStyle(fontFamily: 'Scheherazade', fontSize: size, height: 2.0, color: full ? softInk(context) : null)),
+            style: TextStyle(fontFamily: ayah ? quranFont() : 'Scheherazade', fontSize: size, height: 2.0, color: full ? softInk(context) : null)),
         const SizedBox(height: 8),
         Divider(height: 1, color: isDark(context) ? Colors.white10 : Colors.black12),
         Row(children: [
@@ -356,8 +436,26 @@ class _DhikrCard extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(full ? tr('تمّ') : times(d.count),
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: full ? const Color(0xFF2E8B63) : softInk(context))),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: d.count == 1 && canExplain
+                  // said once: nothing to count, so the place gives the explanation instead
+                  ? InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => _explain(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(border: Border.all(color: brown.withValues(alpha: 0.45)), borderRadius: BorderRadius.circular(20)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.auto_stories_outlined, size: 16, color: brown),
+                          const SizedBox(width: 6),
+                          Text(tr('الشرح'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brown)),
+                        ]),
+                      ),
+                    )
+                  : Text(full ? tr('تمّ') : times(d.count),
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: full ? const Color(0xFF2E8B63) : softInk(context))),
+            ),
           ),
           if (done > 0)
             IconButton(

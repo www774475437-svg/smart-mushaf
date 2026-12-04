@@ -324,7 +324,7 @@ class _IssueCertScreenState extends State<IssueCertScreen> {
                 decoration: InputDecoration(labelText: tr('نص الشهادة'))),
             const SizedBox(height: 16),
             FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: kEmerald),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 onPressed: _issue,
                 icon: const Icon(Icons.workspace_premium_rounded),
                 label: Text(tr('إصدار الشهادة'))),

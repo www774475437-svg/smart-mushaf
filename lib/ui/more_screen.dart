@@ -158,7 +158,6 @@ class MoreScreen extends StatelessWidget {
             GroupTile(icon: Icons.volunteer_activism_rounded, color: kEmerald, title: tr('الأدعية من القرآن والسنة'), onTap: () => go(const DuaScreen())),
             GroupTile(icon: Icons.auto_stories_rounded, color: kGoldDeep, title: tr('فقه الأدعية والأذكار'), subtitle: tr('كتاب عبد الرزاق البدر'), onTap: () => go(const FiqhBookScreen())),
             GroupTile(icon: Icons.menu_book_rounded, color: kEmerald, title: tr('شرح أسماء الله الحسنى'), onTap: () => go(const AsmaScreen())),
-            GroupTile(icon: Icons.grain_rounded, color: kEmerald, title: tr('المسبحة'), onTap: () => go(const TasbihScreen())),
             GroupTile(icon: Icons.calendar_month_rounded, color: kEmerald, title: tr('التقويم الهجري'), onTap: () => go(const HijriScreen())),
             GroupTile(icon: Icons.access_time_filled_rounded, color: const Color(0xFF6D4C41), title: tr('أوقات الصلاة والقبلة'), onTap: () => go(const PrayerScreen())),
           ]),

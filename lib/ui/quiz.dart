@@ -494,7 +494,7 @@ class _QuizScreenState extends State<QuizScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: kEmerald),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                       onPressed: _next,
                       icon: const Icon(Icons.arrow_back_rounded),
                       label: Text(tr('السؤال التالي')),

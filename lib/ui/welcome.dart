@@ -53,7 +53,7 @@ Future<void> showNews(BuildContext context) => showModalBottomSheet<void>(
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: kEmerald, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                  style: FilledButton.styleFrom(foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(tr('حسنًا')),
                 ),
@@ -200,7 +200,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       decoration: BoxDecoration(color: kEmerald, borderRadius: BorderRadius.circular(14)),
                       child: Column(children: [
                         Text(tr('وَرَتِّلِ ٱلْقُرْءَانَ تَرْتِيلًا'), style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 30, color: Colors.white, height: 1.8)),
-                        Text(tr('سورة المزمل: ٤'), style: TextStyle(color: kGold, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        Text(tr('سورة المزمل: 4'), style: TextStyle(color: kGold, fontSize: 12.5, fontWeight: FontWeight.w700)),
                       ]),
                     ),
                     const SizedBox(height: 12),
@@ -311,7 +311,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               const SizedBox(width: 6),
               FilledButton(
                 onPressed: _next,
-                style: FilledButton.styleFrom(backgroundColor: kEmerald, padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13)),
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13)),
                 child: Text(_i < _n - 1 ? tr('التالي') : tr('ابدأ الآن')),
               ),
             ]),

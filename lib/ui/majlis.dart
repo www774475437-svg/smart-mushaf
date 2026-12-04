@@ -252,7 +252,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
           icon: Icons.lock_outline_rounded,
           color: kGoldDeep,
           title: tr('إغلاق خانة المطوّر'),
-          subtitle: tr('تُفتح من جديد بالضغط على رقم الإصدار ١٥ مرة ثم المفتاح'),
+          subtitle: tr('تُفتح من جديد بالضغط على رقم الإصدار 15 مرة ثم المفتاح'),
           onTap: () async {
             if (await askSure(context, 'إغلاق خانة المطوّر؟')) st.lock();
           }),
@@ -343,7 +343,7 @@ void showJoin(BuildContext context, Halaqa h) {
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: kGoldDeep)),
         const SizedBox(height: 8),
         step(1, Icons.login_rounded, 'سجّل الدخول', 'بحسابك في أبل أو جوجل، ويصير لك رقم خاص بك.'),
-        step(2, Icons.workspace_premium_rounded, 'اشترك ٦ دولارات شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت.'),
+        step(2, Icons.workspace_premium_rounded, 'اشترك 6 دولارات شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت.'),
         if (h.women) step(3, Icons.verified_user_rounded, 'التحقق', 'تتواصل معك المشرفة ثم تقبل دخولك إلى المحفظة.'),
         const SizedBox(height: 8),
         sign(Icons.apple, 'المتابعة بحساب أبل'),
@@ -542,7 +542,7 @@ class _DevDashboardState extends State<DevDashboard> {
                     if (e.$2.regular) const Tag('مداوم', Color(0xFFE65100)),
                     if (e.$2.frozen) const Tag('مجمَّد', Color(0xFFC62828)),
                   ]),
-                  subtitle: Text('${e.$2.number} • ${e.$1.name} • ${tr('اشترك')} ${dateText(e.$2.joined)} • ${ar(e.$2.week)}/٧',
+                  subtitle: Text('${e.$2.number} • ${e.$1.name} • ${tr('اشترك')} ${dateText(e.$2.joined)} • ${ar(e.$2.week)}/7',
                       style: const TextStyle(fontSize: 12)),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentScreen(h: e.$1, m: e.$2))),
                 ),

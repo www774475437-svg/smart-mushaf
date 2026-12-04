@@ -1,0 +1,41 @@
+name: Tafsirs to the library
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tafsirs
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: library
+          path: lib
+      - name: Cache Quran data and fonts
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
+      - run: ls assets/data/tafsir_tabari.json.gz || python3 tool/build_data.py
+      - name: keep them in the library branch
+        run: |
+          mkdir -p lib/tafsir
+          cp assets/data/tafsir_*.json.gz lib/tafsir/
+          ls -la lib/tafsir
+          cd lib
+          git config user.name "www774475437-svg"
+          git config user.email "338496743+www774475437-svg@users.noreply.github.com"
+          git add -A tafsir
+          git commit -qm "التفاسير" || echo nothing
+          git push origin library

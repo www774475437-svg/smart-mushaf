@@ -121,7 +121,6 @@ class _BootState extends State<Boot> {
       future: _f,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.done && !snap.hasError) {
-          if (!AppSettings.I.seenWelcome) return WelcomeScreen(onDone: () => setState(() {}));
           return const RootNav();
         }
         return Scaffold(

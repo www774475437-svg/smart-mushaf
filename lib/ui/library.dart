@@ -537,7 +537,7 @@ class _DhikrShelf extends StatelessWidget {
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.menu_book_rounded),
             title: tr('شرح أسماء الله الحسنى'),
-            sub: 'سعيد بن علي بن وهف القحطاني • ٩٩ اسمًا',
+            sub: 'سعيد بن علي بن وهف القحطاني • 99 اسمًا',
             trailing: ok,
             onTap: () => go(const AsmaScreen()),
           ),

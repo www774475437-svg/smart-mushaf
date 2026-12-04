@@ -248,7 +248,7 @@ class PrayerCtl extends ChangeNotifier {
   }
 }
 
-/// The time as people read it: ٥:٣٠ م.
+/// The time as people read it: 5:30 م.
 String prayerHm(DateTime t) {
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
   return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'ص' : 'م'}';

@@ -291,7 +291,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 if (_model)
                   FilledButton(onPressed: () => Navigator.pop(c, 'use'), child: Text(tr('استعمل نموذج القرآن')))
                 else ...[
-                  FilledButton(onPressed: () => Navigator.pop(c, 'ctc'), child: Text(tr('حمّل النموذج الفوري (١٩ م.ب)'))),
+                  FilledButton(onPressed: () => Navigator.pop(c, 'ctc'), child: Text(tr('حمّل النموذج الفوري (19 م.ب)'))),
                 ],
                 TextButton(onPressed: () => Navigator.pop(c, 'online'), child: Text(tr('أكمل بالإنترنت'))),
               ],
@@ -913,7 +913,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: kEmerald, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), padding: const EdgeInsets.symmetric(vertical: 12)),
+                        style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), padding: const EdgeInsets.symmetric(vertical: 12)),
                         onPressed: () {
                           Navigator.pop(c);
                           if (done && widget.toG == null) _go(1);
@@ -942,7 +942,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       : TextButton.icon(
           onPressed: () => _getModel('ctc'),
           icon: Icon(Icons.download_for_offline_rounded, size: 18, color: green),
-          label: Text(tr('حمّل نموذج القرآن للتسميع بلا إنترنت (١٩ م.ب)'), style: TextStyle(color: green, fontSize: 12.5)),
+          label: Text(tr('حمّل نموذج القرآن للتسميع بلا إنترنت (19 م.ب)'), style: TextStyle(color: green, fontSize: 12.5)),
         );
 
   Future<void> _stopAll() async {
@@ -1105,7 +1105,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       final ks = ['ctc', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
                       return chips([
                         'الفوري (داخل التطبيق)',
-                        _have.contains('fc') ? 'القوي (بالتشكيل)' : 'القوي بالتشكيل (تحميل ١٧٤ م.ب)',
+                        _have.contains('fc') ? 'القوي (بالتشكيل)' : 'القوي بالتشكيل (تحميل 174 م.ب)',
                         for (final k in ks.skip(2)) _mName(k),
                       ], ks.indexOf(_kind), (i) {
                         final k = ks[i];
