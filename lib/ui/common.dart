@@ -383,7 +383,51 @@ bool get kMajlisOn => !kStoreBuild && majlisVisible.value;
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
 bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;
 
-const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5;
+const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5, kTabDurar = 6;
+
+/// «درر» sits beside «المجلس» and, like it, is only in the builds he tries himself.
+bool get kDurarOn => !kStoreBuild;
+
+/// The mark of «درر»: an open book drawn in one thin line, with a pearl above it.
+class DurarIcon extends StatelessWidget {
+  final double size;
+  final Color color;
+  const DurarIcon({super.key, this.size = 24, required this.color});
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _DurarPainter(color));
+}
+
+class _DurarPainter extends CustomPainter {
+  final Color color;
+  const _DurarPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.08
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    // the two pages meet at the spine
+    for (final d in const [-1.0, 1.0]) {
+      final x = w / 2 + d * w * 0.40;
+      canvas.drawPath(
+          Path()
+            ..moveTo(w / 2, h * 0.50)
+            ..quadraticBezierTo(w / 2 + d * w * 0.20, h * 0.38, x, h * 0.44)
+            ..lineTo(x, h * 0.84)
+            ..quadraticBezierTo(w / 2 + d * w * 0.20, h * 0.78, w / 2, h * 0.90),
+          p);
+    }
+    canvas.drawLine(Offset(w / 2, h * 0.50), Offset(w / 2, h * 0.90), p);
+    // the pearl
+    canvas.drawCircle(Offset(w / 2, h * 0.20), w * 0.115, p);
+  }
+
+  @override
+  bool shouldRepaint(_DurarPainter o) => o.color != color;
+}
 
 /// A request to show one of the main sections, made from a page that sits above them.
 final ValueNotifier<int?> navRequest = ValueNotifier<int?>(null);
@@ -422,6 +466,7 @@ class NavPill extends StatelessWidget {
     (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
     (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
     (kTabMajlis, Icons.groups_rounded, 'المجلس'),
+    (kTabDurar, Icons.auto_stories_outlined, 'درر'),
     (kTabListen, Icons.headphones_rounded, 'استمع'),
     (kTabLibrary, Icons.library_books_rounded, 'المكتبة'),
   ];
@@ -500,7 +545,7 @@ class NavPill extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(it.$2, size: 25, color: on ? tone : idle),
+                it.$1 == kTabDurar ? DurarIcon(size: 25, color: on ? tone : idle) : Icon(it.$2, size: 25, color: on ? tone : idle),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -521,7 +566,7 @@ class NavPill extends StatelessWidget {
           Container(
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            child: Row(children: [for (final it in _items) if (it.$1 != kTabMajlis || kMajlisOn) item(it)]),
+            child: Row(children: [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || kDurarOn)) item(it)]),
           ),
           34,
         ),

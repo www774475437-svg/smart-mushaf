@@ -1,0 +1,661 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/kutub.dart';
+import '../data/quran.dart' show normalizeAr;
+import '../services/durar_store.dart';
+import 'browse_kit.dart';
+import 'common.dart';
+import 'kutub.dart';
+
+// «درر»: what the readers quote from the books, one under another, each with its source.
+// The row under a quote: copy, repost, like, views, save.
+
+Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF0E1614) : Colors.white;
+Color _ink(BuildContext c) => isDark(c) ? const Color(0xFFEDE7DA) : const Color(0xFF14110C);
+Color _line(BuildContext c) => isDark(c) ? Colors.white.withValues(alpha: 0.09) : Colors.black.withValues(alpha: 0.08);
+
+String shortAuthor(String a) => a.split('(').first.trim();
+
+String _ago(int ms) {
+  final d = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
+  if (d.inMinutes < 1) return 'الآن';
+  if (d.inMinutes < 60) return '${ar(d.inMinutes)} د';
+  if (d.inHours < 24) return '${ar(d.inHours)} س';
+  if (d.inDays < 30) return '${ar(d.inDays)} ي';
+  final t = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${ar(t.day)}/${ar(t.month)}/${ar(t.year)}';
+}
+
+/// The round picture of a person: the first letter of his name until he has a picture.
+class DurarAvatar extends StatelessWidget {
+  final String name;
+  final double size;
+  const DurarAvatar(this.name, {super.key, this.size = 42});
+
+  static const _tones = [Color(0xFF0F5C4A), Color(0xFF8A5E24), Color(0xFF3F5873), Color(0xFF7A4B4B), Color(0xFF55603A)];
+
+  @override
+  Widget build(BuildContext context) {
+    final n = name.trim().isEmpty ? 'ق' : name.trim();
+    final tone = _tones[n.codeUnits.fold<int>(0, (a, b) => a + b) % _tones.length];
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
+      child: Text(n.characters.first, style: TextStyle(color: Colors.white, fontSize: size * 0.46, fontWeight: FontWeight.w700, height: 1.1)),
+    );
+  }
+}
+
+/// Opens the page of the book a quote was taken from, downloading the book when it is not on the phone.
+Future<void> openDurraSource(BuildContext context, Durra d) async {
+  final k = Kutub.I;
+  var b = await k.open(d.book);
+  if (b == null) {
+    if (k.list.isEmpty) await k.load();
+    final info = k.info(d.book);
+    if (!context.mounted) return;
+    if (info == null) {
+      toast(context, 'تعذّر فتح الكتاب. تأكد من الاتصال.');
+      return;
+    }
+    toast(context, 'يُحمَّل الكتاب…');
+    final ok = await k.download(info);
+    if (!context.mounted) return;
+    if (!ok) {
+      toast(context, 'تعذّر التحميل. تأكد من الاتصال ثم أعد المحاولة');
+      return;
+    }
+    b = await k.open(d.book);
+  }
+  if (b == null || !context.mounted) return;
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: d.book, book: b!, start: d.page)));
+}
+
+/// One quote in the list.
+class DurraRow extends StatelessWidget {
+  final Durra d;
+  const DurraRow(this.d, {super.key});
+
+  void _person(BuildContext c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const DurarProfileScreen()));
+
+  Future<void> _more(BuildContext c) async {
+    final v = await showModalBottomSheet<String>(
+      context: c,
+      backgroundColor: _bg(c),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.chrome_reader_mode_outlined), title: Text(tr('افتح الصفحة في الكتاب')), onTap: () => Navigator.pop(ctx, 'src')),
+          if (d.mine) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('احذف الدرّة')), onTap: () => Navigator.pop(ctx, 'del')),
+        ]),
+      ),
+    );
+    if (!c.mounted) return;
+    if (v == 'src') openDurraSource(c, d);
+    if (v == 'del') DurarStore.I.remove(d);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = DurarStore.I;
+    s.seen(d);
+    final soft = softInk(context);
+    final ink = _ink(context);
+
+    Widget act(IconData icon, String tip, VoidCallback f, {Color? on, String? n}) => Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Tooltip(
+              message: tr(tip),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  f();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, size: 19, color: on ?? soft),
+                    if (n != null) ...[
+                      const SizedBox(width: 4),
+                      Text(n, style: TextStyle(fontSize: 12.5, color: on ?? soft)),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        InkWell(customBorder: const CircleBorder(), onTap: () => _person(context), child: DurarAvatar(d.by)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(
+                child: InkWell(
+                  onTap: () => _person(context),
+                  child: Text(d.by, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
+                ),
+              ),
+              Text('  ·  ${_ago(d.at)}', style: TextStyle(fontSize: 12.5, color: soft)),
+              const Spacer(),
+              InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => _more(context),
+                child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.more_horiz_rounded, size: 19, color: soft)),
+              ),
+            ]),
+            if (d.reposted)
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Row(children: [
+                  Icon(Icons.repeat_rounded, size: 13, color: soft),
+                  const SizedBox(width: 4),
+                  Text(tr('أعدتَ نشرها'), style: TextStyle(fontSize: 11.5, color: soft)),
+                ]),
+              ),
+            const SizedBox(height: 4),
+            Text(d.text, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: 20, height: 1.85, color: ink)),
+            const SizedBox(height: 8),
+            // the source: a tap opens the very page
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => openDurraSource(context, d),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(border: Border.all(color: _line(context)), borderRadius: BorderRadius.circular(8)),
+                child: Row(children: [
+                  Icon(Icons.menu_book_outlined, size: 17, color: brownOf(context)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
+                      Text('${shortAuthor(d.author)}${d.cite.isEmpty ? '' : '  ·  ${d.cite}'}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: soft)),
+                    ]),
+                  ),
+                  FwdIcon(size: 18, color: soft),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Row(children: [
+              act(Icons.copy_rounded, 'نسخ', () {
+                Clipboard.setData(ClipboardData(text: d.copyText));
+                toast(context, 'نُسخت الدرّة مع مصدرها');
+              }),
+              act(Icons.repeat_rounded, 'إعادة نشر', () => s.repost(d), on: d.reposted ? const Color(0xFF1E8A5A) : null, n: d.reposted ? ar(1) : null),
+              act(d.liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, 'إعجاب', () => s.like(d),
+                  on: d.liked ? const Color(0xFFC0392B) : null, n: d.liked ? ar(1) : null),
+              act(Icons.bar_chart_rounded, 'المشاهدات', () {}, n: ar(d.views)),
+              act(d.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'حفظ', () => s.save(d), on: d.saved ? kGoldDeep : null),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The word «درر» written large and faint behind the page.
+class _Backdrop extends StatelessWidget {
+  const _Backdrop();
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: Center(
+          child: Text('درر',
+              style: TextStyle(
+                  fontFamily: 'Scheherazade',
+                  fontSize: 190,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  color: brownOf(context).withValues(alpha: isDark(context) ? 0.07 : 0.06))),
+        ),
+      );
+}
+
+class _Empty extends StatelessWidget {
+  final String text;
+  final bool toBooks;
+  const _Empty(this.text, {this.toBooks = false});
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(34),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr(text), textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.9, color: softInk(context))),
+            if (toBooks) ...[
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KutubScreen())),
+                icon: const Icon(Icons.menu_book_outlined, size: 19),
+                label: Text(tr('افتح كتب أهل العلم')),
+              ),
+            ],
+          ]),
+        ),
+      );
+}
+
+class DurarScreen extends StatefulWidget {
+  const DurarScreen({super.key});
+  @override
+  State<DurarScreen> createState() => _DurarScreenState();
+}
+
+class _DurarScreenState extends State<DurarScreen> {
+  int tab = 0;
+  String? sheikh;
+  bool searching = false;
+  String q = '';
+  final _qc = TextEditingController();
+
+  DurarStore get s => DurarStore.I;
+
+  @override
+  void initState() {
+    super.initState();
+    s.load();
+    Kutub.I.load();
+  }
+
+  @override
+  void dispose() {
+    _qc.dispose();
+    super.dispose();
+  }
+
+  List<String> get _sheikhs {
+    final out = <String>[];
+    for (final b in Kutub.I.list) {
+      final a = shortAuthor(b.author);
+      if (a.isNotEmpty && !out.contains(a)) out.add(a);
+    }
+    for (final d in s.all) {
+      final a = shortAuthor(d.author);
+      if (a.isNotEmpty && !out.contains(a)) out.add(a);
+    }
+    return out;
+  }
+
+  List<Durra> _filtered() {
+    Iterable<Durra> l = s.all;
+    if (tab == 2 && sheikh != null) l = l.where((d) => shortAuthor(d.author) == sheikh);
+    if (q.isNotEmpty) {
+      final n = normalizeAr(q);
+      l = l.where((d) => normalizeAr('${d.text} ${d.title} ${d.author} ${d.by}').contains(n));
+    }
+    return l.toList();
+  }
+
+  Widget _tabs(BuildContext context) {
+    final ink = _ink(context);
+    final soft = softInk(context);
+    Widget t(int i, String label) {
+      final on = tab == i;
+      return Expanded(
+        child: InkWell(
+          onTap: () => setState(() {
+            tab = i;
+            if (i != 2) sheikh = null;
+          }),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 8),
+              child: Text(tr(label), style: TextStyle(fontSize: 14.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? ink : soft)),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 3,
+              width: on ? 46 : 0,
+              decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2)),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+      child: Row(children: [t(0, 'لك'), t(1, 'من تتابعهم'), t(2, 'الشيوخ')]),
+    );
+  }
+
+  /// The sheikhs he pinned, at the top towards the left.
+  Widget _favs(BuildContext context) {
+    final brown = brownOf(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+      alignment: AlignmentDirectional.centerEnd,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        child: Row(children: [
+          for (final a in s.fav)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 6),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(7),
+                onTap: () => setState(() {
+                  final on = tab == 2 && sheikh == a;
+                  tab = 2;
+                  sheikh = on ? null : a;
+                }),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: tab == 2 && sheikh == a ? brown.withValues(alpha: 0.14) : Colors.transparent,
+                    border: Border.all(color: tab == 2 && sheikh == a ? brown : _line(context)),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(a, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tab == 2 && sheikh == a ? brown : _ink(context))),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _sheikhList(BuildContext context) {
+    final list = _sheikhs;
+    if (list.isEmpty) return const _Empty('تظهر أسماء الشيوخ هنا حين تتصل بالإنترنت وتُجلب قائمة الكتب.');
+    final brown = brownOf(context);
+    return ListView(padding: const EdgeInsets.only(bottom: 120), children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Text(tr('اختر شيخًا لترى الدرر المقتبسة من كتبه. وثبّت من تحب بعلامة الدبوس، إلى أربعة، فيظهرون في الأعلى.'),
+            style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+      ),
+      for (final a in list)
+        InkWell(
+          onTap: () => setState(() => sheikh = a),
+          child: Container(
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 4, 8),
+            child: Row(children: [
+              DurarAvatar(a, size: 38),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(a, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink(context))),
+                  Text('${ar(s.all.where((d) => shortAuthor(d.author) == a).length)} ${tr('درّة')}', style: TextStyle(fontSize: 12, color: softInk(context))),
+                ]),
+              ),
+              IconButton(
+                tooltip: tr(s.isFav(a) ? 'أزله من الأعلى' : 'ثبّته في الأعلى'),
+                onPressed: () {
+                  if (!s.toggleFav(a)) toast(context, 'المفضّلون أربعة. أزل واحدًا أولًا.');
+                },
+                icon: Icon(s.isFav(a) ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 20, color: s.isFav(a) ? brown : softInk(context)),
+              ),
+            ]),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _feed(BuildContext context) {
+    if (tab == 1) return const _Empty('حين تُربط الحسابات تتابع من تحب من القرّاء، وتظهر دررهم هنا.');
+    if (tab == 2 && sheikh == null && q.isEmpty) return _sheikhList(context);
+    final l = _filtered();
+    if (l.isEmpty) {
+      if (q.isNotEmpty) return const _Empty('لا درر بهذا اللفظ.');
+      if (tab == 2) return _Empty('لا درر من كتب $sheikh بعد. افتح كتابًا له، وظلّل النص، ثم اضغط علامة «درر» في أعلى الصفحة.', toBooks: true);
+      return const _Empty('لا درر بعد.\nافتح كتابًا من «كتب أهل العلم»، وظلّل النص الذي أعجبك، ثم اضغط علامة «درر» في أعلى الصفحة.', toBooks: true);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 120),
+      itemCount: l.length + (tab == 2 && sheikh != null ? 1 : 0),
+      itemBuilder: (c, i) {
+        if (tab == 2 && sheikh != null) {
+          if (i == 0) {
+            return Container(
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 4, 6),
+              child: Row(children: [
+                Expanded(child: Text('${tr('درر من كتب')} $sheikh', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _ink(context)))),
+                TextButton(onPressed: () => setState(() => sheikh = null), child: Text(tr('كل الشيوخ'))),
+              ]),
+            );
+          }
+          return DurraRow(l[i - 1], key: ValueKey(l[i - 1].id));
+        }
+        return DurraRow(l[i], key: ValueKey(l[i].id));
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([s, Kutub.I]),
+      builder: (context, _) {
+        final ink = _ink(context);
+        return ColoredBox(
+          color: _bg(context),
+          child: SafeArea(
+            bottom: false,
+            child: Column(children: [
+              // the top line: his own page, the name of the place, the search
+              SizedBox(
+                height: 52,
+                child: searching
+                    ? Row(children: [
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _qc,
+                            autofocus: true,
+                            onChanged: (v) => setState(() => q = v.trim()),
+                            decoration: InputDecoration(
+                              hintText: tr('ابحث في الدرر: نص، كتاب، شيخ'),
+                              isDense: true,
+                              filled: true,
+                              fillColor: _line(context),
+                              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            searching = false;
+                            q = '';
+                            _qc.clear();
+                          }),
+                          child: Text(tr('إلغاء')),
+                        ),
+                      ])
+                    : Row(children: [
+                        const SizedBox(width: 14),
+                        InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DurarProfileScreen())),
+                          child: DurarAvatar(s.shownName, size: 32),
+                        ),
+                        Expanded(
+                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            DurarIcon(size: 22, color: brownOf(context)),
+                            const SizedBox(width: 6),
+                            Text('درر', style: TextStyle(fontFamily: 'Scheherazade', fontSize: 26, fontWeight: FontWeight.w700, height: 1.2, color: ink)),
+                          ]),
+                        ),
+                        IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Icons.search_rounded, color: ink)),
+                        const SizedBox(width: 4),
+                      ]),
+              ),
+              _tabs(context),
+              if (s.fav.isNotEmpty) _favs(context),
+              Expanded(child: Stack(children: [const Positioned.fill(child: _Backdrop()), Positioned.fill(child: _feed(context))])),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A reader's own page: his name, and his quotes in tabs.
+class DurarProfileScreen extends StatefulWidget {
+  const DurarProfileScreen({super.key});
+  @override
+  State<DurarProfileScreen> createState() => _DurarProfileScreenState();
+}
+
+class _DurarProfileScreenState extends State<DurarProfileScreen> {
+  int tab = 0;
+  DurarStore get s => DurarStore.I;
+
+  Future<void> _rename() async {
+    final c = TextEditingController(text: s.name);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('اسمك في «درر»')),
+        content: TextField(controller: c, autofocus: true, maxLength: 30, decoration: InputDecoration(hintText: tr('الاسم الذي يظهر فوق دررك'))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('حفظ'))),
+        ],
+      ),
+    );
+    if (v != null) s.setName(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: s,
+      builder: (context, _) {
+        final ink = _ink(context);
+        final soft = softInk(context);
+        final mine = s.all.where((d) => d.mine).toList();
+        final lists = <(String, List<Durra>, String)>[
+          ('الدرر', mine, 'لم تنشر درّة بعد.'),
+          ('ما أعدتُ نشره', s.all.where((d) => d.reposted).toList(), 'ما تعيد نشره يبقى هنا في صفحتك.'),
+          ('محفوظاتي', s.all.where((d) => d.saved).toList(), 'ما تحفظه بعلامة الحفظ تجده هنا، ولا يراه غيرك.'),
+          ('ما أعجبني', s.all.where((d) => d.liked).toList(), 'ما يعجبك تجده هنا، ولا يراه غيرك.'),
+        ];
+        final l = lists[tab].$2;
+        return Scaffold(
+          backgroundColor: _bg(context),
+          appBar: AppBar(backgroundColor: _bg(context), surfaceTintColor: Colors.transparent, title: Text(tr('صفحتي'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+          body: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              child: Row(children: [
+                DurarAvatar(s.shownName, size: 64),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s.shownName, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                    const SizedBox(height: 2),
+                    Text('${ar(mine.length)} ${tr('درّة')}  ·  ${tr('اليوم')} ${ar(s.todayCount)} ${tr('من')} ${ar(DurarStore.perDay)}', style: TextStyle(fontSize: 12.5, color: soft)),
+                  ]),
+                ),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), visualDensity: VisualDensity.compact),
+                  onPressed: _rename,
+                  child: Text(tr('تعديل الاسم')),
+                ),
+              ]),
+            ),
+            Container(
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+              child: Row(children: [
+                for (var i = 0; i < lists.length; i++)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => tab = i),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 8),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(tr(lists[i].$1), style: TextStyle(fontSize: 13.5, fontWeight: tab == i ? FontWeight.w800 : FontWeight.w600, color: tab == i ? ink : soft)),
+                          ),
+                        ),
+                        Container(height: 3, width: tab == i ? 40 : 0, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+            Expanded(
+              child: l.isEmpty
+                  ? _Empty(lists[tab].$3)
+                  : ListView.builder(padding: const EdgeInsets.only(bottom: 40), itemCount: l.length, itemBuilder: (c, i) => DurraRow(l[i], key: ValueKey(l[i].id))),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// The sheet that shows a marked text before it is published as a quote.
+Future<void> publishDurra(BuildContext context, {required String text, required String book, required String title, required String author, required String cite, required int page}) async {
+  final s = DurarStore.I;
+  await s.load();
+  if (!context.mounted) return;
+  final t = text.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
+  if (t.isEmpty) {
+    toast(context, 'ظلّل النص الذي تريد اقتباسه أولًا: اضغط عليه مطوّلًا ثم اسحب.');
+    return;
+  }
+  final why = s.check(t);
+  if (why != null) {
+    toast(context, why);
+    return;
+  }
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: _bg(context),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('انشرها في «درر»'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _ink(ctx))),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.4),
+            child: SingleChildScrollView(
+              child: Text(t, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: 20, height: 1.85, color: _ink(ctx))),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('[$title${cite.isEmpty ? '' : ' ($cite)'}]', style: TextStyle(fontSize: 12.5, color: softInk(ctx))),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: kEmerald, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('انشر')),
+              ),
+            ),
+            const SizedBox(width: 10),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          ]),
+        ]),
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  s.add(text: t, book: book, title: title, author: author, cite: cite, page: page);
+  toast(context, 'نُشرت في «درر»');
+}

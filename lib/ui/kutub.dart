@@ -4,6 +4,7 @@ import '../data/kutub.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'durar.dart' show publishDurra;
 import 'library.dart' show BookCover;
 
 /// The library's books, by section, each with its download cloud.
@@ -199,6 +200,9 @@ class _KitabPageScreenState extends State<KitabPageScreen> {
   late final PageController _pc = PageController(initialPage: widget.start.clamp(0, widget.book.pages.length - 1));
   late int _i = widget.start.clamp(0, widget.book.pages.length - 1);
 
+  /// The words he marked on the page, kept for «درر».
+  String _picked = '';
+
   @override
   void dispose() {
     _pc.dispose();
@@ -262,6 +266,21 @@ class _KitabPageScreenState extends State<KitabPageScreen> {
                   tooltip: tr('ملاحظة على الصفحة'),
                   onPressed: _note,
                   icon: Icon(hasNote ? Icons.sticky_note_2_rounded : Icons.sticky_note_2_outlined, color: hasNote ? kGoldDeep : null)),
+              if (kDurarOn)
+                IconButton(
+                  tooltip: tr('انشر ما ظلّلته في «درر»'),
+                  onPressed: () {
+                    final v = _i < b.vols.length ? b.vols[_i] : '';
+                    publishDurra(context,
+                        text: _picked,
+                        book: widget.id,
+                        title: b.title,
+                        author: b.author,
+                        cite: v.isEmpty ? 'صـ ${_i + 1}' : (v.startsWith('/') ? v.substring(1) : v),
+                        page: _i);
+                  },
+                  icon: DurarIcon(size: 23, color: IconTheme.of(context).color ?? brownOf(context)),
+                ),
               CopyShare('${b.pages[_i]}\n\n${_cite(_i)}'),
               const TextSizeButton(),
             ],
@@ -271,9 +290,10 @@ class _KitabPageScreenState extends State<KitabPageScreen> {
             itemCount: b.pages.length,
             onPageChanged: (i) {
               setState(() => _i = i);
+              _picked = '';
               Kutub.I.setLast(widget.id, i);
             },
-            itemBuilder: (context, i) => _Page(id: widget.id, text: b.pages[i], no: i, vol: i < b.vols.length ? b.vols[i] : '', size: size, onNumber: _goTo),
+            itemBuilder: (context, i) => _Page(id: widget.id, text: b.pages[i], no: i, vol: i < b.vols.length ? b.vols[i] : '', size: size, onNumber: _goTo, onPick: (t) => _picked = t),
           ),
         );
       },
@@ -286,7 +306,8 @@ class _Page extends StatelessWidget {
   final int no;
   final double size;
   final VoidCallback onNumber;
-  const _Page({required this.id, required this.text, required this.no, required this.vol, required this.size, required this.onNumber});
+  final ValueChanged<String> onPick;
+  const _Page({required this.id, required this.text, required this.no, required this.vol, required this.size, required this.onNumber, required this.onPick});
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +322,11 @@ class _Page extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
       children: [
         // selectable: a long press picks the words, then copy
-        SelectableText(body, textAlign: TextAlign.justify, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: size, height: 1.95)),
+        SelectableText(body,
+            onSelectionChanged: (sel, _) {
+              if (sel.isValid && !sel.isCollapsed && sel.end <= body.length) onPick(body.substring(sel.start, sel.end));
+            },
+            textAlign: TextAlign.justify, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: size, height: 1.95)),
         if (foot.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),

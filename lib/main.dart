@@ -14,6 +14,7 @@ import 'services/audio.dart';
 import 'services/majlis_store.dart';
 import 'services/settings.dart';
 import 'services/store.dart';
+import 'ui/durar.dart';
 import 'ui/common.dart';
 import 'ui/welcome.dart';
 import 'ui/home.dart';
@@ -293,6 +294,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       const LibraryScreen(),
       _aboveBar(const SettingsScreen()),
       MushafScreen(page: UserStore.I.lastPage.clamp(1, 604), embedded: true),
+      kDurarOn ? const DurarScreen() : const SizedBox.shrink(),
     ];
     return PopScope(
       canPop: _i == _home,
