@@ -7,13 +7,18 @@ import '../data/durar_seed.dart';
 
 /// One quote taken from a page of a book.
 class Durra {
-  final String id, text, book, title, author, cite, by;
+  final String id, text, book, title, author, cite;
+  String by;
 
   /// The ayah a quote explains, when it was taken from a tafsir; [g] is its place in the mushaf.
   final String ayah;
   final int g;
   final int page, at;
   final bool mine;
+
+  /// Its place with everyone (empty while it is on this phone only), and who published it.
+  String cid, uid;
+  int likes, reposts;
   bool liked, saved, reposted;
   int views;
 
@@ -34,6 +39,10 @@ class Durra {
     this.saved = false,
     this.reposted = false,
     this.views = 0,
+    this.cid = '',
+    this.uid = '',
+    this.likes = 0,
+    this.reposts = 0,
   });
 
   factory Durra.of(Map m) => Durra(
@@ -53,6 +62,10 @@ class Durra {
         saved: m['s'] == true,
         reposted: m['r'] == true,
         views: (m['v'] as num?)?.toInt() ?? 0,
+        cid: '${m['ci'] ?? ''}',
+        uid: '${m['u'] ?? ''}',
+        likes: (m['lk'] as num?)?.toInt() ?? 0,
+        reposts: (m['rp'] as num?)?.toInt() ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -72,6 +85,10 @@ class Durra {
         's': saved,
         'r': reposted,
         'v': views,
+        if (cid.isNotEmpty) 'ci': cid,
+        if (uid.isNotEmpty) 'u': uid,
+        if (likes > 0) 'lk': likes,
+        if (reposts > 0) 'rp': reposts,
       };
 
   /// The quote with its source, as it is copied.
@@ -140,10 +157,83 @@ class DurarStore extends ChangeNotifier {
 
   String get shownName => name.trim().isEmpty ? 'قارئ' : name.trim();
 
-  void setName(String v) {
+  /// Set by the account so his changes reach everyone.
+  static void Function(String name)? onName;
+  static void Function(String name, bool on)? onFollow;
+  static void Function(Durra d)? onAdd, onRemove, onSeen;
+  static void Function(Durra d, String kind, bool on)? onMark;
+
+  void setName(String v, {bool fromCloud = false}) {
+    final old = shownName;
     name = v.trim();
+    // what he published keeps carrying his name
+    for (final d in all) {
+      if (d.mine && d.by == old) d.by = shownName;
+    }
     _p?.setString('durarName', name);
+    _save();
+    if (!fromCloud) onName?.call(shownName);
+  }
+
+  void mergeFollows(List<String> names) {
+    var ch = false;
+    for (final n in names) {
+      if (n.isNotEmpty && !follows.contains(n)) {
+        follows.add(n);
+        ch = true;
+      }
+    }
+    if (!ch) return;
+    _p?.setStringList('durarFollows', follows);
     notifyListeners();
+  }
+
+  /// One of his quotes reached everyone.
+  void sent(Durra d, String cid, String uid) {
+    d.cid = cid;
+    d.uid = uid;
+    _save();
+  }
+
+  /// What everyone published, laid over what is on the phone: his marks stay, the counts follow.
+  void merge(List<(String, Map<String, dynamic>)> docs, String me) {
+    final byCid = {for (final d in all) if (d.cid.isNotEmpty) d.cid: d};
+    final seen = <String>{};
+    for (final (id, m) in docs) {
+      seen.add(id);
+      final old = byCid[id];
+      final likes = (m['likes'] as num?)?.toInt() ?? 0, reps = (m['reposts'] as num?)?.toInt() ?? 0, views = (m['views'] as num?)?.toInt() ?? 0;
+      if (old != null) {
+        old.likes = likes < 0 ? 0 : likes;
+        old.reposts = reps < 0 ? 0 : reps;
+        if (views > old.views) old.views = views;
+        continue;
+      }
+      final text = '${m['text'] ?? ''}';
+      if (text.length < minLen) continue;
+      all.add(Durra(
+          id: id,
+          cid: id,
+          uid: '${m['uid'] ?? ''}',
+          text: text,
+          book: '${m['book'] ?? ''}',
+          title: '${m['title'] ?? ''}',
+          author: '${m['author'] ?? ''}',
+          cite: '${m['cite'] ?? ''}',
+          by: '${m['by'] ?? 'قارئ'}',
+          page: (m['page'] as num?)?.toInt() ?? 0,
+          at: (m['at'] as num?)?.toInt() ?? 0,
+          ayah: '${m['ayah'] ?? ''}',
+          g: (m['g'] as num?)?.toInt() ?? -1,
+          mine: m['uid'] == me,
+          likes: likes,
+          reposts: reps,
+          views: views));
+    }
+    // what its owner removed leaves the phones too (only among the newest, which were all read)
+    if (docs.length < 300) all.removeWhere((d) => d.cid.isNotEmpty && !seen.contains(d.cid) && !d.saved);
+    all.sort((a, b) => b.at.compareTo(a.at));
+    _save();
   }
 
   int get todayCount {
@@ -179,16 +269,20 @@ class DurarStore extends ChangeNotifier {
             ayah: ayah,
             g: g));
     _save();
+    onAdd?.call(all.first);
   }
 
   void remove(Durra d) {
     all.removeWhere((x) => x.id == d.id);
     _save();
+    onRemove?.call(d);
   }
 
   void like(Durra d) {
     d.liked = !d.liked;
+    d.likes = (d.likes + (d.liked ? 1 : -1)).clamp(0, 1 << 30);
     _save();
+    onMark?.call(d, 'likes', d.liked);
   }
 
   void save(Durra d) {
@@ -198,13 +292,16 @@ class DurarStore extends ChangeNotifier {
 
   void repost(Durra d) {
     d.reposted = !d.reposted;
+    d.reposts = (d.reposts + (d.reposted ? 1 : -1)).clamp(0, 1 << 30);
     _save();
+    onMark?.call(d, 'reposts', d.reposted);
   }
 
   /// Counted once each time the app is opened.
   void seen(Durra d) {
     if (!_seen.add(d.id)) return;
     d.views++;
+    onSeen?.call(d);
     _p?.setString('durar', jsonEncode([for (final x in all) x.toJson()]));
   }
 
@@ -216,6 +313,7 @@ class DurarStore extends ChangeNotifier {
 
   void toggleFollow(String by) {
     follows.contains(by) ? follows.remove(by) : follows.add(by);
+    onFollow?.call(by, follows.contains(by));
     _p?.setStringList('durarFollows', follows);
     notifyListeners();
   }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/kutub.dart';
 import '../data/quran.dart' show normalizeAr;
+import '../services/cloud.dart';
 import '../services/durar_store.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
@@ -236,9 +237,9 @@ class DurraRow extends StatelessWidget {
                 Clipboard.setData(ClipboardData(text: d.copyText));
                 toast(context, 'نُسخت الدرّة مع مصدرها');
               }),
-              act(Icons.repeat_rounded, 'إعادة نشر', () => s.repost(d), on: d.reposted ? const Color(0xFF1E8A5A) : null, n: d.reposted ? ar(1) : null),
+              act(Icons.repeat_rounded, 'إعادة نشر', () => s.repost(d), on: d.reposted ? const Color(0xFF1E8A5A) : null, n: d.reposts > 0 ? ar(d.reposts) : null),
               act(d.liked ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined, 'إعجاب', () => s.like(d),
-                  on: d.liked ? const Color(0xFF1565C0) : null, n: d.liked ? ar(1) : null),
+                  on: d.liked ? const Color(0xFF1565C0) : null, n: d.likes > 0 ? ar(d.likes) : (d.liked ? ar(1) : null)),
               act(Icons.bar_chart_rounded, 'المشاهدات', () {}, n: ar(d.views)),
               act(d.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'حفظ', () => s.save(d), on: d.saved ? kGoldDeep : null),
             ]),
@@ -309,6 +310,8 @@ class _DurarScreenState extends State<DurarScreen> {
     super.initState();
     s.load();
     Kutub.I.load();
+    // the account, and what the others published
+    Cloud.I.init().then((_) => Cloud.I.sync());
   }
 
   @override
@@ -722,6 +725,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                   ),
               ]),
             ),
+            if (me) const _AccountLine(),
             Container(
               decoration: BoxDecoration(border: Border(top: BorderSide(color: _line(context)), bottom: BorderSide(color: _line(context)))),
               child: Row(children: [
@@ -814,4 +818,54 @@ Future<void> publishDurra(BuildContext context,
   if (ok != true || !context.mounted) return;
   s.add(text: t, book: book, title: title, author: author, cite: cite, page: page, ayah: ayah, g: g);
   toast(context, 'نُشرت في «درر»');
+}
+
+
+/// On his own page: the account that carries his quotes to everyone.
+class _AccountLine extends StatelessWidget {
+  const _AccountLine();
+  @override
+  Widget build(BuildContext context) {
+    final c = Cloud.I;
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) {
+        final ink = _ink(context), soft = softInk(context);
+        if (c.signedIn) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+            child: Row(children: [
+              Icon(Icons.cloud_done_outlined, size: 18, color: soft),
+              const SizedBox(width: 8),
+              Expanded(child: Text(c.email.isEmpty ? tr('حسابك مربوط') : c.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft))),
+              TextButton(onPressed: c.signOut, child: Text(tr('خروج'), style: TextStyle(color: soft))),
+            ]),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(border: Border.all(color: _line(context)), borderRadius: BorderRadius.circular(10)),
+            child: Row(children: [
+              Expanded(
+                child: Text(tr('دررك الآن على هاتفك فقط. ادخل بحسابك لتصل إلى الجميع، وتبقى لك إن غيّرت الهاتف.'), style: TextStyle(fontSize: 13, height: 1.7, color: ink)),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: ink, foregroundColor: _bg(context), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                onPressed: c.busy
+                    ? null
+                    : () async {
+                        final err = await c.signIn();
+                        if (err != null && context.mounted) toast(context, err);
+                      },
+                child: Text(tr(c.busy ? 'لحظة…' : 'ادخل بحساب جوجل')),
+              ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
 }

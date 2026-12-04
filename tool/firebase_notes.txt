@@ -9,3 +9,4 @@ ios OAuth client id: 1081919849981-bgjho9b8jor9eqdvbsiv6ii0pc7uttjj.apps.googleu
 Android SHA-1 added (seen on Play «توقيع التطبيق»): 0D:A5:76:78:1F:84:82:04:3C:04:10:E7:9E:3E:74:2B:5D:7B:E5:D7
 Firestore rules published 2026-12-04: users/{uid} (+subcollections) owner-write, durar/{id} owner-write with likes/reposts subcollections; all public read.
 Play app id: 4973412212288570001 (developer 8984346814956444322)
+web OAuth client id: 1081919849981-sh0g1d7rgnec4rhs754c4bbeedk9k5gc.apps.googleusercontent.com
