@@ -8,6 +8,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../data/prayer.dart';
+import 'audio.dart';
 import 'prayer_ctl.dart';
 import 'store.dart';
 
@@ -29,12 +30,26 @@ class Notify {
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         // the permission is asked for when an alert is first turned on, not when the app opens
         iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
-      ));
+      ), onDidReceiveNotificationResponse: (r) => _tapped(r.payload));
+      // opened by touching the alert of a prayer: the whole adhan is heard
+      try {
+        final l = await _plugin.getNotificationAppLaunchDetails();
+        if (l?.didNotificationLaunchApp == true) _tapped(l?.notificationResponse?.payload);
+      } catch (_) {}
       _ready = true;
       await syncPlan();
       await PrayerCtl.I.init();
       await syncPrayers();
     } catch (_) {}
+  }
+
+  /// The alert carries only the first half minute of the adhan; a touch on it plays it whole.
+  static void _tapped(String? payload) {
+    if (payload == null || !payload.startsWith('adhan:')) return;
+    final id = payload.substring(6);
+    final name = kAlertSounds[id];
+    if (name == null) return;
+    Future.delayed(const Duration(milliseconds: 900), () => AudioCtl.I.playAdhan(id, name));
   }
 
   /// Asks for the notification permission (needed on Android 13 and later).
@@ -124,6 +139,7 @@ class Notify {
             details,
             androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
             uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+            payload: 'adhan:${c.sound}',
           );
         }
       }

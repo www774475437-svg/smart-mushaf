@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../services/cloud.dart';
+import '../services/settings.dart';
+import 'browse_kit.dart';
+import 'common.dart';
+
+/// «الحساب والنسخ الاحتياطي»: his records go with his account, so another phone finds them.
+class AccountScreen extends StatefulWidget {
+  const AccountScreen({super.key});
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> {
+  bool auto = true, busy = false;
+  final c = Cloud.I;
+
+  @override
+  void initState() {
+    super.initState();
+    c.init();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() {
+        auto = p.getBool('backupAuto') != false;
+        c.backupAt = p.getInt('backupAt') ?? c.backupAt;
+      });
+    });
+  }
+
+  String _when(int ms) {
+    if (ms <= 0) return tr('لم تُحفظ نسخة بعد');
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    String two(int n) => n < 10 ? '0$n' : '$n';
+    return '${d.year}/${two(d.month)}/${two(d.day)} • ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  Future<void> _run(Future<String?> Function() job, String done) async {
+    setState(() => busy = true);
+    final err = await job();
+    if (!mounted) return;
+    setState(() => busy = false);
+    toast(context, err ?? done);
+  }
+
+  Future<void> _restore() async {
+    final at = await c.remoteBackupAt();
+    if (!mounted) return;
+    if (at == 0) {
+      toast(context, 'لا نسخة محفوظة في حسابك بعد.');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (x) => AlertDialog(
+        title: Text(tr('استرجاع النسخة')),
+        content: Text('${tr('النسخة المحفوظة في حسابك بتاريخ')} ${_when(at)}.\n${tr('ستحلّ محلّ ما في هذا الهاتف من علامات وإحصائيات وحفظ.')}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(tr('استرجع'))),
+        ],
+      ),
+    );
+    if (ok == true) _run(c.restore, 'رجعت نسختك إلى هذا الهاتف');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('الحساب والنسخ الاحتياطي'))),
+      body: ListenableBuilder(
+        listenable: c,
+        builder: (context, _) {
+          final soft = softInk(context);
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 40), children: [
+            SoftCard(
+              child: c.signedIn
+                  ? Row(children: [
+                      Icon(Icons.cloud_done_rounded, color: brownOf(context)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr('حسابك مربوط'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          Text(c.email, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12.5, color: soft)),
+                        ]),
+                      ),
+                      TextButton(onPressed: c.signOut, child: Text(tr('خروج'))),
+                    ])
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(tr('ادخل بحسابك لتُحفظ علاماتك وإحصائياتك وحفظك، فتجدها إن غيّرت الهاتف.'), style: const TextStyle(height: 1.8)),
+                      const SizedBox(height: 12),
+                      SoftButton(
+                          label: tr(c.busy ? 'لحظة…' : 'ادخل بحساب جوجل'),
+                          icon: Icons.login_rounded,
+                          onTap: c.busy
+                              ? null
+                              : () async {
+                                  final err = await c.signIn();
+                                  if (err != null && context.mounted) toast(context, err);
+                                }),
+                    ]),
+            ),
+            if (c.signedIn) ...[
+              const SizedBox(height: 14),
+              SoftCard(
+                padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                child: Column(children: [
+                  Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('نسخ تلقائي كل يوم'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                        Text('${tr('آخر نسخة')}: ${_when(c.backupAt)}', style: TextStyle(fontSize: 12.5, color: soft)),
+                      ]),
+                    ),
+                    Switch(
+                        value: auto,
+                        onChanged: (v) {
+                          setState(() => auto = v);
+                          SharedPreferences.getInstance().then((p) => p.setBool('backupAuto', v));
+                        }),
+                  ]),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              SoftButton(label: tr(busy ? 'لحظة…' : 'انسخ الآن'), icon: Icons.cloud_upload_rounded, onTap: busy ? null : () => _run(c.backup, 'حُفظت نسختك في حسابك')),
+              const SizedBox(height: 10),
+              SoftButton(label: tr('استرجع نسختي إلى هذا الهاتف'), icon: Icons.cloud_download_rounded, soft: true, onTap: busy ? null : _restore),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 14, 6, 0),
+                child: Text(tr('تشمل النسخة: آخر صفحة، العلامات والفواصل والتظليل، الملاحظات، الختمة، خريطة الحفظ والأخطاء، إحصائيات القراءة والتسميع، وبنود «اليوم». لا يراها غيرك.'),
+                    style: TextStyle(fontSize: 12.5, height: 1.8, color: soft)),
+              ),
+            ],
+          ]);
+        },
+      ),
+    );
+  }
+}

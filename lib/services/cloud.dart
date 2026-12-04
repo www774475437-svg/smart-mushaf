@@ -6,7 +6,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'durar_store.dart';
+import 'store.dart';
 
 /// The accounts and what is shared between the readers (Firebase project «tibyan-quran»).
 /// Every call is safe without the internet: it fails quietly and the app goes on as it was.
@@ -83,6 +86,7 @@ class Cloud extends ChangeNotifier {
     if (u == null) return;
     await _profile();
     await sync();
+    await autoBackup();
   }
 
   /// Returns an Arabic error text, or null when signed in.
@@ -214,6 +218,72 @@ class Cloud extends ChangeNotifier {
     try {
       await _db.collection('durar').doc(d.cid).update({'views': FieldValue.increment(1)});
     } catch (_) {}
+  }
+
+  // ------------------------------------------------------------ his own records, kept with the account
+
+  /// When the last copy was sent or brought (0: never on this phone).
+  int backupAt = 0;
+
+  DocumentReference<Map<String, dynamic>> get _mine => _db.collection('private').doc(uid).collection('data').doc('main');
+
+  /// Sends what he recorded (reading, memorizing, marks, the day's items) to his account.
+  /// Returns an Arabic error text, or null when it went.
+  Future<String?> backup() async {
+    if (!signedIn) return 'ادخل بحسابك أولًا.';
+    try {
+      final p = await SharedPreferences.getInstance();
+      final store = UserStore.I.exportJson();
+      final day = p.getString('day1') ?? '';
+      if (store.length + day.length > 900000) return 'سجلّك أكبر من أن يُحفظ في نسخة واحدة.';
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await _mine.set({'store': store, 'day': day, 'at': now});
+      backupAt = now;
+      p.setInt('backupAt', now);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return 'تعذّر الحفظ. تحقّق من الإنترنت.';
+    }
+  }
+
+  /// When the copy kept with the account was made (0: none), to show before bringing it back.
+  Future<int> remoteBackupAt() async {
+    if (!signedIn) return 0;
+    try {
+      return ((await _mine.get()).data()?['at'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Puts the copy kept with the account in place of what is on this phone.
+  Future<String?> restore() async {
+    if (!signedIn) return 'ادخل بحسابك أولًا.';
+    try {
+      final d = (await _mine.get()).data();
+      if (d == null) return 'لا نسخة محفوظة في حسابك بعد.';
+      final ok = await UserStore.I.importJson('${d['store'] ?? ''}');
+      if (!ok) return 'النسخة المحفوظة غير سليمة.';
+      final p = await SharedPreferences.getInstance();
+      final day = '${d['day'] ?? ''}';
+      if (day.isNotEmpty) await p.setString('day1', day);
+      backupAt = (d['at'] as num?)?.toInt() ?? 0;
+      p.setInt('backupAt', backupAt);
+      notifyListeners();
+      return null;
+    } catch (_) {
+      return 'تعذّر الاسترجاع. تحقّق من الإنترنت.';
+    }
+  }
+
+  /// Once a day, quietly, while he is signed in.
+  Future<void> autoBackup() async {
+    if (!signedIn) return;
+    final p = await SharedPreferences.getInstance();
+    backupAt = p.getInt('backupAt') ?? 0;
+    if (p.getBool('backupAuto') == false) return;
+    if (DateTime.now().millisecondsSinceEpoch - backupAt > 20 * 3600000) await backup();
   }
 
   bool _syncing = false;

@@ -23,6 +23,8 @@ import 'tasmee.dart';
 import 'reader.dart';
 import 'search.dart';
 import 'share_image.dart';
+import 'account.dart';
+import 'stats.dart';
 import 'tools.dart';
 
 /// «تصفح»: the remembrances and supplications on top, then reading, then the tools to explore.
@@ -196,6 +198,12 @@ class HomeScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(children: [
+                    _pair(
+                      _Tool('الإحصائيات', Icons.insights_rounded, const Color(0xFF8A5E24), 'القراءة والحفظ والتسميع', () => go(const StatsScreen())),
+                      kStoreBuild
+                          ? const SizedBox()
+                          : _Tool('الحساب والنسخ', Icons.cloud_done_rounded, const Color(0xFF8A5E24), 'تنتقل بياناتك إلى أي هاتف', () => go(const AccountScreen())),
+                    ),
                     _pair(
                       _Tool('التقويم الهجري', Icons.calendar_month_rounded, const Color(0xFF34466F),
                           hijriText(DateTime.now(), AppSettings.I.numOf('hijriShift', 0)), () => go(const HijriScreen())),
