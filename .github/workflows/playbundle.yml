@@ -81,7 +81,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build the Google Play bundle (AAB)
-        run: flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
+        run: flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}0 --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
 
       - name: Name the bundle and show its size
         run: |
