@@ -27,9 +27,7 @@ const Map<String, String> kAlertSounds = {
   'afifi': 'حسين عفيفي',
   'kamal': 'عمر يوسف كمال',
   'najdi': 'كامل نجدي',
-  'afasy': 'مشاري راشد العفاسي',
   'qatami': 'ناصر القطامي',
-  'default': 'صوت تنبيهات الجوال',
 };
 
 /// Where each muezzin calls, shown under his name.
