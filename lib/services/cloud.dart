@@ -11,6 +11,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'durar_store.dart';
 import 'store.dart';
 
+const String kForumRules = '1. الكلام بأدب واحترام، فلا سبّ ولا سخرية من أحد.\n'
+    '2. موضوع المنتدى القرآن وعلومه وكلام أهل العلم.\n'
+    '3. لا يُنسب قول إلى عالم إلا بتثبّت، واذكر المصدر إن استطعت.\n'
+    '4. لا فتوى بغير علم، ومن سأل فليُحَل إلى أهل العلم.\n'
+    '5. من نشر رابطًا خارجيًّا أو رقم هاتفه حُظر.\n'
+    '6. لا إعلانات، ولا يُطلب مال ولا تبرعات.\n'
+    '7. لا جدال ولا خصومات، ومن اختلف مع أخيه فبالحسنى.\n'
+    '8. لا تكرّر الرسالة الواحدة.\n'
+    '9. لا تُنشر معلومات شخصية، لا لك ولا لغيرك.\n'
+    '10. من رأى مخالفة فليضغط «بلاغ» ولا يردّ عليها بنفسه.\n'
+    '11. قرار المشرف يُحترم، ومن عنده اعتراض فليراسل المطوّر.\n'
+    '12. من خالف نُبّه، فإن عاد أُوقف.';
+
+/// What a moderator may be allowed, each given or held back by the developer.
+const Map<String, String> kModPerms = {'del': 'حذف رسائل المنتدى', 'ban': 'إيقاف الأعضاء ورفع الإيقاف', 'rep': 'رؤية البلاغات'};
+
 /// The accounts and what is shared between the readers (Firebase project «tibyan-quran»).
 /// Every call is safe without the internet: it fails quietly and the app goes on as it was.
 class Cloud extends ChangeNotifier {
@@ -60,6 +76,153 @@ class Cloud extends ChangeNotifier {
   String get email => user?.email ?? '';
   bool get isOwner => signedIn && email == ownerEmail;
 
+  /// The developer: his own verified account, and no other.
+  bool get isDev => isOwner && (user?.emailVerified ?? false);
+
+  /// What the developer set for everyone (who may write in the forum, its rules, the notice...).
+  Map<String, dynamic> config = {};
+
+  /// The moderators and what each may do, and the readers kept out.
+  Map<String, Map<String, dynamic>> mods = {};
+  Map<String, Map<String, dynamic>> bans = {};
+
+  bool get isMod => isDev || mods.containsKey(uid);
+  bool can(String perm) => isDev || ((mods[uid]?['perms'] as List?)?.contains(perm) ?? false);
+  bool get banned => bans.containsKey(uid);
+
+  /// 0 everyone, 1 moderators only, 2 the developer alone.
+  int get forumWho => (config['who'] as num?)?.toInt() ?? 0;
+  bool get forumHidden => config['hidden'] == true;
+  int get forumGap => (config['gap'] as num?)?.toInt() ?? 30;
+  int get forumDaily => (config['daily'] as num?)?.toInt() ?? 0;
+  String get forumRules => '${config['rules'] ?? kForumRules}';
+  String get forumPinned => '${config['pinned'] ?? ''}';
+  String get notice => '${config['notice'] ?? ''}';
+  bool get publishOn => config['publish'] != false;
+
+  bool get canWriteForum => signedIn && !banned && (forumWho == 0 || (forumWho == 1 && isMod) || isDev);
+
+  bool _watching = false;
+  void _watch() {
+    if (_watching || !ready) return;
+    _watching = true;
+    _db.collection('config').doc('main').snapshots().listen((d) {
+      config = d.data() ?? {};
+      notifyListeners();
+    }, onError: (_) {});
+    _db.collection('mods').snapshots().listen((q) {
+      mods = {for (final d in q.docs) d.id: d.data()};
+      notifyListeners();
+    }, onError: (_) {});
+    _db.collection('bans').snapshots().listen((q) {
+      bans = {for (final d in q.docs) d.id: d.data()};
+      notifyListeners();
+    }, onError: (_) {});
+  }
+
+  Future<void> setConfig(Map<String, dynamic> m) async {
+    if (!isDev) return;
+    try {
+      await _db.collection('config').doc('main').set(m, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> forumStream() => _db.collection('forum').orderBy('at', descending: true).limit(200).snapshots();
+
+  /// Returns an Arabic reason when the message may not go, or null when it was sent.
+  Future<String?> forumSend(String text, {String re = '', String reBy = ''}) async {
+    final t = text.trim();
+    if (t.isEmpty) return 'اكتب رسالتك أولًا.';
+    if (t.length > 800) return 'الرسالة طويلة. اختصرها.';
+    if (!signedIn) return 'ادخل بحسابك لتكتب في المنتدى.';
+    if (banned) return 'حسابك موقوف عن الكتابة في المنتدى.';
+    if (!canWriteForum) return 'الكتابة في المنتدى مغلقة الآن.';
+    final p = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    if (!isMod) {
+      final last = p.getInt('forumLast') ?? 0;
+      final wait = forumGap - (now.millisecondsSinceEpoch - last) ~/ 1000;
+      if (wait > 0) return 'انتظر $wait ثانية قبل رسالتك التالية.';
+      final day = '${now.year}-${now.month}-${now.day}';
+      final n = p.getString('forumDay') == day ? (p.getInt('forumDayN') ?? 0) : 0;
+      if (forumDaily > 0 && n >= forumDaily) return 'بلغت حدّ اليوم من الرسائل ($forumDaily).';
+      p.setString('forumDay', day);
+      p.setInt('forumDayN', n + 1);
+    }
+    try {
+      await _db.collection('forum').add({
+        'uid': uid,
+        'by': DurarStore.I.shownName,
+        'text': t,
+        'at': now.millisecondsSinceEpoch,
+        if (re.isNotEmpty) 're': re.length > 120 ? re.substring(0, 120) : re,
+        if (reBy.isNotEmpty) 'reBy': reBy,
+        if (isMod) 'mod': true,
+      });
+      p.setInt('forumLast', now.millisecondsSinceEpoch);
+      return null;
+    } catch (_) {
+      return 'تعذّر الإرسال. تحقّق من الإنترنت.';
+    }
+  }
+
+  Future<void> forumDelete(String id) async {
+    try {
+      await _db.collection('forum').doc(id).delete();
+    } catch (_) {}
+  }
+
+  Future<void> report(String msgId, String text, String by, String ofUid) async {
+    if (!signedIn) return;
+    try {
+      await _db.collection('reports').add({'msg': msgId, 'text': text, 'by': by, 'of': ofUid, 'from': uid, 'fromName': DurarStore.I.shownName, 'at': DateTime.now().millisecondsSinceEpoch});
+    } catch (_) {}
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> reportsStream() => _db.collection('reports').orderBy('at', descending: true).limit(100).snapshots();
+  Future<void> dropReport(String id) async {
+    try {
+      await _db.collection('reports').doc(id).delete();
+    } catch (_) {}
+  }
+
+  Future<void> ban(String who, String name, String why, bool on) async {
+    if (!can('ban') || who.isEmpty) return;
+    try {
+      final ref = _db.collection('bans').doc(who);
+      on ? await ref.set({'name': name, 'why': why, 'by': DurarStore.I.shownName, 'at': DateTime.now().millisecondsSinceEpoch}) : await ref.delete();
+    } catch (_) {}
+  }
+
+  Future<void> setMod(String who, String name, List<String>? perms) async {
+    if (!isDev || who.isEmpty) return;
+    try {
+      final ref = _db.collection('mods').doc(who);
+      perms == null ? await ref.delete() : await ref.set({'name': name, 'perms': perms, 'at': DateTime.now().millisecondsSinceEpoch});
+    } catch (_) {}
+  }
+
+  // messages between a reader and the developer
+  Stream<QuerySnapshot<Map<String, dynamic>>> dmStream(String who) => _db.collection('dm').doc(who).collection('msgs').orderBy('at', descending: true).limit(150).snapshots();
+  Stream<QuerySnapshot<Map<String, dynamic>>> inboxStream() => _db.collection('dm').orderBy('at', descending: true).limit(100).snapshots();
+
+  Future<String?> dmSend(String who, String text, {String name = ''}) async {
+    final t = text.trim();
+    if (t.isEmpty) return 'اكتب رسالتك أولًا.';
+    if (!signedIn) return 'ادخل بحسابك أولًا.';
+    final mine = who == uid;
+    if (!mine && !isDev) return 'لا يمكن.';
+    try {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final ref = _db.collection('dm').doc(who);
+      await ref.collection('msgs').add({'dev': !mine, 'text': t.length > 1500 ? t.substring(0, 1500) : t, 'at': now});
+      await ref.set({if (mine) 'name': DurarStore.I.shownName else if (name.isNotEmpty) 'name': name, 'last': t.length > 80 ? t.substring(0, 80) : t, 'at': now, 'wait': mine}, SetOptions(merge: true));
+      return null;
+    } catch (_) {
+      return 'تعذّر الإرسال. تحقّق من الإنترنت.';
+    }
+  }
+
   /// Called the first time «درر» is opened; nothing of Firebase is touched before that.
   Future<void> init() => _starting ??= _init();
 
@@ -74,6 +237,7 @@ class Cloud extends ChangeNotifier {
       DurarStore.onName = saveName;
       DurarStore.onFollow = follow;
       FirebaseAuth.instance.authStateChanges().listen(_onUser);
+      _watch();
     } catch (_) {
       ready = false;
     }
@@ -184,7 +348,7 @@ class Cloud extends ChangeNotifier {
   /// Sends one quote of his to everyone. False when it did not go (it stays on the phone and
   /// goes with the next [sync]).
   Future<bool> publish(Durra d) async {
-    if (!signedIn || d.sample || d.text.length > 700) return false;
+    if (!signedIn || d.sample || d.text.length > 700 || !publishOn || banned) return false;
     try {
       final id = '${uid}_${d.at}';
       await _db.collection('durar').doc(id).set(_doc(d));

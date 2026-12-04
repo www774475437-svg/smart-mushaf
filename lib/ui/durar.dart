@@ -8,6 +8,7 @@ import '../services/durar_store.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'durar_forum.dart';
 import 'kutub.dart';
 import 'reader.dart' show MushafScreen;
 
@@ -256,13 +257,13 @@ class _Backdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IgnorePointer(
         child: Center(
-          child: Text('درر',
+          child: Text('دُرَر',
               style: TextStyle(
-                  fontFamily: 'Scheherazade',
-                  fontSize: 190,
+                  fontFamily: 'Ruqaa',
+                  fontSize: 170,
                   height: 1,
                   fontWeight: FontWeight.w700,
-                  color: brownOf(context).withValues(alpha: isDark(context) ? 0.07 : 0.06))),
+                  color: brownOf(context).withValues(alpha: isDark(context) ? 0.06 : 0.045))),
         ),
       );
 }
@@ -512,12 +513,28 @@ class _DurarScreenState extends State<DurarScreen> {
                           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                             DurarIcon(size: 22, color: brownOf(context)),
                             const SizedBox(width: 6),
-                            Text('درر', style: TextStyle(fontFamily: 'Scheherazade', fontSize: 26, fontWeight: FontWeight.w700, height: 1.2, color: ink)),
+                            Text('دُرَر', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 30, fontWeight: FontWeight.w700, height: 1.25, color: ink)),
                           ]),
                         ),
+                        IconButton(
+                            tooltip: tr('المنتدى'),
+                            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
+                            icon: Icon(Icons.forum_outlined, color: ink)),
                         IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Icons.search_rounded, color: ink)),
                         const SizedBox(width: 4),
                       ]),
+              ),
+              ListenableBuilder(
+                listenable: Cloud.I,
+                builder: (context, _) => Cloud.I.notice.isEmpty
+                    ? const SizedBox.shrink()
+                    : Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                        decoration: BoxDecoration(color: const Color(0xFFB3352E).withValues(alpha: 0.09), borderRadius: BorderRadius.circular(10)),
+                        child: Text(Cloud.I.notice, style: const TextStyle(color: Color(0xFFB3352E), fontWeight: FontWeight.w700, height: 1.6)),
+                      ),
               ),
               _tabs(context),
               if (s.fav.isNotEmpty) _favs(context),
@@ -688,41 +705,64 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
               title: Text(me ? tr('صفحتي') : name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
           body: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-              child: Row(children: [
-                DurarAvatar(name, size: 64),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
-                    const SizedBox(height: 6),
-                    Row(children: [
-                      _count(context, his.length, 'درّة'),
-                      if (me) _count(context, s.follows.length, 'يتابعهم'),
-                    ]),
-                    if (me)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Text('${tr('نشرت اليوم')} ${ar(s.todayCount)} ${tr('من')} ${ar(DurarStore.perDay)}', style: TextStyle(fontSize: 12, color: soft)),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              child: Column(children: [
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: brownOf(context), width: 2.5)),
+                  child: DurarAvatar(name, size: 84),
+                ),
+                const SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Flexible(child: Text(name, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 27, fontWeight: FontWeight.w700, height: 1.4, color: ink))),
+                  if (name == Cloud.ownerName || Cloud.I.mods.values.any((m) => m['name'] == name)) ...[
+                    const SizedBox(width: 6),
+                    Icon(Icons.verified_rounded, size: 20, color: brownOf(context)),
+                  ],
+                ]),
+                if (me)
+                  Text('${tr('نشرت اليوم')} ${ar(s.todayCount)} ${tr('من')} ${ar(DurarStore.perDay)}', style: TextStyle(fontSize: 12, color: soft)),
+                const SizedBox(height: 10),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  if (me) ...[
+                    SizedBox(width: 170, child: SoftButton(label: tr('حرّر اسمك'), icon: Icons.edit_outlined, height: 46, onTap: _rename)),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                        width: 150,
+                        child: SoftButton(
+                            label: tr('راسل المطوّر'),
+                            icon: Icons.mail_outline_rounded,
+                            height: 46,
+                            soft: true,
+                            onTap: () {
+                              if (!Cloud.I.signedIn) {
+                                toast(context, 'ادخل بحسابك أولًا.');
+                                return;
+                              }
+                              Navigator.of(context).push(MaterialPageRoute(builder: (_) => Cloud.I.isDev ? const InboxScreen() : DmScreen(who: Cloud.I.uid, name: name)));
+                            })),
+                  ] else
+                    SizedBox(width: 180, child: SoftButton(label: tr(following ? 'تتابعه' : 'متابعة'), icon: following ? Icons.check_rounded : Icons.person_add_alt_rounded, height: 46, soft: following, onTap: () => s.toggleFollow(name))),
+                ]),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(border: Border.all(color: _line(context)), borderRadius: BorderRadius.circular(18)),
+                  child: Row(children: [
+                    for (final e in [
+                      (his.length, 'الدرر'),
+                      (his.fold<int>(0, (a, d) => a + d.likes), 'الإعجابات'),
+                      (his.fold<int>(0, (a, d) => a + d.views), 'المشاهدات'),
+                      if (me) (s.follows.length, 'يتابع'),
+                    ])
+                      Expanded(
+                        child: Column(children: [
+                          Text(ar(e.$1), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
+                          Text(tr(e.$2), style: TextStyle(fontSize: 12, color: soft)),
+                        ]),
                       ),
                   ]),
                 ),
-                if (me)
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(foregroundColor: ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), visualDensity: VisualDensity.compact),
-                    onPressed: _rename,
-                    child: Text(tr('تعديل الاسم')),
-                  )
-                else
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: following ? _line(context) : ink,
-                        foregroundColor: following ? ink : _bg(context),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        visualDensity: VisualDensity.compact),
-                    onPressed: () => s.toggleFollow(name),
-                    child: Text(tr(following ? 'تتابعه' : 'متابعة')),
-                  ),
               ]),
             ),
             if (me) const _AccountLine(),

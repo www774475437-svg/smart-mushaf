@@ -7,7 +7,9 @@ import '../data/riwaya.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
 import 'books.dart';
+import '../services/cloud.dart';
 import 'common.dart';
+import 'durar_forum.dart';
 import 'reciters_screen.dart';
 import '../services/majlis_store.dart';
 import 'topics_screen.dart';
@@ -586,6 +588,15 @@ Future<void> versionTap(BuildContext context) async {
   _vLast = now;
   if (++_vTaps < 15) return;
   _vTaps = 0;
+  // the developer's own account opens his box of «درر» at once
+  if (kDurarOn) {
+    await Cloud.I.init();
+    if (!context.mounted) return;
+    if (Cloud.I.isDev) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevBoxScreen()));
+      return;
+    }
+  }
   final st = MajlisStore.I;
   await st.load();
   if (!context.mounted) return;

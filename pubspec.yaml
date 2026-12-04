@@ -64,6 +64,11 @@ flutter:
     - family: SurahNames
       fonts:
         - asset: assets/fonts/SurahNames.ttf
+    - family: Ruqaa
+      fonts:
+        - asset: assets/ruqaa/ArefRuqaa-Regular.ttf
+        - asset: assets/ruqaa/ArefRuqaa-Bold.ttf
+          weight: 700
     - family: Tajawal
       fonts:
         - asset: assets/fonts/Tajawal-Regular.ttf
