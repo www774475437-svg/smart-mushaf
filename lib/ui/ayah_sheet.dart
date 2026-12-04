@@ -613,6 +613,117 @@ class _AyahSheetState extends State<AyahSheet> {
   }
 }
 
+List<String> _ids(String k) => AppSettings.I.textOf(k).split('\n').where((e) => e.isNotEmpty).toList();
+
+/// The tafsirs in the order he arranged them; the hidden ones are left out unless [all].
+/// التفسير الميسر stands first until he puts another in its place.
+List<TafsirSource> shownTafsirs({bool all = false}) {
+  final st = AppSettings.I;
+  if (st.textOf('tafDef2').isEmpty) {
+    st.setText('tafDef2', '1');
+    if (st.tafsirId != 'muyassar') st.tafsirId = 'muyassar';
+  }
+  final order = _ids('tafOrder');
+  final hidden = _ids('tafHide').toSet();
+  final act = [...TafsirService.I.active];
+  final base = {for (var i = 0; i < act.length; i++) act[i].id: i};
+  int ix(TafsirSource t) {
+    if (t.id == st.tafsirId) return -1;
+    final i = order.indexOf(t.id);
+    return i < 0 ? 1000 + base[t.id]! : i;
+  }
+
+  act.sort((a, b) => ix(a).compareTo(ix(b)));
+  return all ? act : act.where((t) => t.id == st.tafsirId || !hidden.contains(t.id)).toList();
+}
+
+void hideTafsir(String id, bool hide) {
+  final h = _ids('tafHide');
+  h.remove(id);
+  if (hide) h.add(id);
+  AppSettings.I.setText('tafHide', h.join('\n'));
+}
+
+/// Arrange the tafsirs: drag to order them, hide one, or add more.
+Future<void> showTafsirOrder(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final list = shownTafsirs(all: true);
+        final hidden = _ids('tafHide').toSet();
+        final green = Theme.of(ctx).colorScheme.primary;
+        return SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.72,
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+                child: Row(children: [
+                  Expanded(child: Text(tr('ترتيب التفاسير'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('تم'))),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
+                child: Text(tr('اسحب التفسير من علامة الخطوط لتقدّمه أو تؤخّره. الأول يظهر تحت الآية. وعلامة العين تخفيه أو تظهره.'),
+                    style: TextStyle(fontSize: 12.5, height: 1.6, color: Theme.of(ctx).hintColor)),
+              ),
+              Expanded(
+                child: ReorderableListView.builder(
+                  buildDefaultDragHandles: false,
+                  itemCount: list.length,
+                  onReorder: (o, n) {
+                    if (n > o) n--;
+                    final t = list.removeAt(o);
+                    list.insert(n, t);
+                    AppSettings.I.setText('tafOrder', list.map((e) => e.id).join('\n'));
+                    // the first that is not hidden is the one shown under the ayah
+                    final first = list.firstWhere((e) => !hidden.contains(e.id), orElse: () => list.first);
+                    AppSettings.I.tafsirId = first.id;
+                    set(() {});
+                  },
+                  itemBuilder: (c, i) {
+                    final t = list[i];
+                    final off = hidden.contains(t.id);
+                    final first = t.id == AppSettings.I.tafsirId;
+                    return ListTile(
+                      key: ValueKey(t.id),
+                      leading: ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.drag_handle_rounded))),
+                      title: Text(t.title, style: TextStyle(fontWeight: FontWeight.w600, color: off ? Theme.of(c).hintColor : null)),
+                      subtitle: first ? Text(tr('الأول'), style: TextStyle(color: green, fontSize: 12, fontWeight: FontWeight.w700)) : null,
+                      trailing: first
+                          ? null
+                          : IconButton(
+                              tooltip: tr(off ? 'أظهره' : 'أخفه'),
+                              icon: Icon(off ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: off ? null : green),
+                              onPressed: () {
+                                hideTafsir(t.id, !off);
+                                set(() {});
+                              },
+                            ),
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                  onPressed: () async {
+                    await Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const TafsirsScreen()));
+                    set(() {});
+                  },
+                  icon: const Icon(Icons.library_add_rounded),
+                  label: Text(tr('أضف تفسيرًا آخر')),
+                ),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
+
 /// «المكتبة»: every tafsir of the ayah, one under the other.
 class LibraryScreen extends StatefulWidget {
   final int g;
@@ -653,7 +764,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final ay = q.ayahs[g];
     final green = Theme.of(context).colorScheme.primary;
     final ref = '[سورة ${surahName(ay.s)}: ${ar(ay.a)}]';
-    final order = [...TafsirService.I.active]..sort((a, b) => (a.id == AppSettings.I.tafsirId ? 0 : 1).compareTo(b.id == AppSettings.I.tafsirId ? 0 : 1));
+    final order = shownTafsirs();
     return Scaffold(
       backgroundColor: _sheetBg(context),
       appBar: AppBar(backgroundColor: _sheetBg(context), title: Text(tr('المكتبة'))),
@@ -707,7 +818,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
           ],
-          for (final t in order) _TafsirBlock(key: ValueKey('${t.id}:$g'), t: t, g: g, scale: scale, refText: ref),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: () async {
+                await showTafsirOrder(context);
+                if (mounted) setState(() {});
+              },
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: Text(tr('رتّب التفاسير')),
+            ),
+          ),
+          for (final t in order)
+            _TafsirBlock(key: ValueKey('${t.id}:$g:${AppSettings.I.tafsirId}'), t: t, g: g, scale: scale, refText: ref, onChanged: () => setState(() {})),
           Padding(
             padding: const EdgeInsets.only(top: 16),
             child: OutlinedButton.icon(
@@ -787,7 +910,8 @@ class _TafsirBlock extends StatefulWidget {
   final int g;
   final double scale;
   final String refText;
-  const _TafsirBlock({super.key, required this.t, required this.g, required this.scale, required this.refText});
+  final VoidCallback? onChanged;
+  const _TafsirBlock({super.key, required this.t, required this.g, required this.scale, required this.refText, this.onChanged});
   @override
   State<_TafsirBlock> createState() => _TafsirBlockState();
 }
@@ -841,7 +965,8 @@ class _TafsirBlockState extends State<_TafsirBlock> {
   void initState() {
     super.initState();
     f = TafsirService.I.get(widget.t.id, widget.g);
-    open = widget.t.id == AppSettings.I.tafsirId;
+    // a long tafsir opens at its beginning, with «المزيد» under it
+    open = false;
   }
 
   @override
@@ -897,7 +1022,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                                 alignment: AlignmentDirectional.centerStart,
                                 child: TextButton(
                                   onPressed: () => setState(() => open = !open),
-                                  child: Text(open ? tr('إخفاء') : 'متابعة القراءة'),
+                                  child: Text(tr(open ? 'أقل' : 'المزيد'), style: TextStyle(color: green, fontWeight: FontWeight.w800, fontSize: 15)),
                                 ),
                               ),
                             const Divider(height: 18),
@@ -921,6 +1046,13 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                                   _act(Icons.push_pin_outlined, 'الأول', () {
                                     AppSettings.I.tafsirId = widget.t.id;
                                     toast(context, 'صار ${widget.t.title} هو التفسير الأول');
+                                    widget.onChanged?.call();
+                                  }),
+                                if (!first)
+                                  _act(Icons.visibility_off_outlined, 'إخفاء', () {
+                                    hideTafsir(widget.t.id, true);
+                                    toast(context, 'أُخفي ${widget.t.title}. تعيده من «رتّب التفاسير».');
+                                    widget.onChanged?.call();
                                   }),
                               ],
                             ),

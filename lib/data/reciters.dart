@@ -55,6 +55,24 @@ class Reciter {
       );
 }
 
+/// The recitation the app starts with: ماهر المعيقلي, the continuous one he chose.
+const String kDefaultReciter = 'tm:133';
+
+/// The reciters shown first, in his order: the words of the name, and whether the mujawwad one is meant.
+const List<(List<String>, bool)> kFrontReciters = [
+  (['فارس', 'عباد'], false),
+  (['ياسر', 'الدوسري'], false),
+  (['محمد', 'أيوب'], false),
+  (['الحذيفي'], false),
+  (['علي', 'جابر'], false),
+  (['عبدالعزيز', 'الزهراني'], false),
+  (['عبدالله', 'المطرود'], false),
+  (['عبدالله', 'خياط'], false),
+  (['عبدالباسط', 'عبدالصمد'], true),
+  (['عبدالعزيز', 'الأحمد'], false),
+  (['صلاح', 'بو', 'خاطر'], false),
+];
+
 const List<List<String>> _everyAyah = [
   ['Maher_AlMuaiqly_64kbps', 'ماهر المعيقلي'],
   ['Alafasy_128kbps', 'مشاري راشد العفاسي'],
@@ -126,19 +144,31 @@ class Reciters extends ChangeNotifier {
     for (final r in _spoken)
       Reciter('tr:${r[0]}', 'معاني القرآن ب${r[1]}', RecKind.ayah, 'https://everyayah.com/data/${r[0]}/', sub: r[2]),
   ];
+  /// Kept inside the app so the first listening works before the list of reciters arrives.
+  final Reciter maher = const Reciter(kDefaultReciter, 'ماهر المعيقلي', RecKind.timed, 'https://cdn.mp3quran.net/audio/maher-muaiqly/r3/',
+      sub: 'تلاوة متصلة • المصحف المجود', readId: 133);
+
   List<Reciter> all = [];
   List<Reciter> custom = [];
 
   /// Whole-surah recitations with ayah timings: continuous sound + ayah highlight.
   List<Reciter> timed = [];
   bool loadingTimed = false;
-  String _currentId = 'ea:Maher_AlMuaiqly_64kbps';
+  String _currentId = kDefaultReciter;
   bool loadingAll = false;
   String? allError;
 
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
     _currentId = _p.getString('reciter') ?? _currentId;
+    // once: whoever still has the first default moves to the recitation he chose as the app's own
+    if (_p.getBool('recDef2') != true) {
+      if (_currentId == 'ea:Maher_AlMuaiqly_64kbps') {
+        _currentId = kDefaultReciter;
+        _p.setString('reciter', _currentId);
+      }
+      _p.setBool('recDef2', true);
+    }
     try {
       final raw = _p.getString('customReciters');
       if (raw != null) {
@@ -162,7 +192,63 @@ class Reciters extends ChangeNotifier {
     } catch (_) {}
   }
 
-  List<Reciter> get everything => [mukhtasar, hajuri, ...timed, ...perAyah, ...spoken, ...custom, ...all];
+  List<Reciter> get everything =>
+      [mukhtasar, hajuri, if (!timed.any((e) => e.id == kDefaultReciter)) maher, ...timed, ...perAyah, ...spoken, ...custom, ...all];
+
+  /// The riwaya of a recitation; حفص when it is the common one (the mujawwad and the teaching mushafs are حفص too).
+  static String riwayaOf(Reciter r) {
+    final s = r.sub.replaceAll('تلاوة متصلة • ', '').split(' - ').first.trim();
+    if (r.perAyah || s.isEmpty || s.contains('حفص') || s.contains('المجود') || s.contains('المعلم') || s.contains('مصحف')) return 'حفص عن عاصم';
+    return s;
+  }
+
+  static bool isHafs(Reciter r) => riwayaOf(r) == 'حفص عن عاصم';
+
+  /// مرتل or مجود or معلم.
+  static String styleOf(Reciter r) {
+    final s = '${r.name} ${r.sub}';
+    if (s.contains('مجود')) return 'مجود';
+    if (s.contains('معلم')) return 'معلم';
+    return 'مرتل';
+  }
+
+  static String _key(String n) => n.replaceAll(RegExp('[\u064b-\u0652\\s]'), '').replaceAll(RegExp('[أإآ]'), 'ا');
+
+  /// The name as it is listed: when a reciter has more than one recitation, its kind follows in brackets.
+  String label(Reciter r) {
+    if (r.name.contains('(') || !(r.timed || r.id.startsWith('mq:'))) return r.name;
+    final k = _key(r.name);
+    final pool = r.timed ? timed : all;
+    var n = 0;
+    for (final e in pool) {
+      if (_key(e.name) == k && ++n > 1) break;
+    }
+    if (n < 2 && styleOf(r) == 'مرتل') return r.name;
+    final riw = isHafs(r) ? '' : '، ${riwayaOf(r).split(' ').first}';
+    return '${r.name} (${styleOf(r)}$riw)';
+  }
+
+  /// The reciters he wants at the head of the list, the app's own first.
+  List<Reciter> get front {
+    final out = <Reciter>[byId(kDefaultReciter) ?? maher];
+    for (final f in kFrontReciters) {
+      final words = [for (final w in f.$1) _key(w)];
+      Reciter? hit;
+      for (final t in timed) {
+        final k = _key(t.name);
+        if (!isHafs(t) || !words.every(k.contains)) continue;
+        final muj = styleOf(t) == 'مجود';
+        if (muj == f.$2) {
+          hit = t;
+          break;
+        }
+        hit ??= t;
+      }
+      final h = hit;
+      if (h != null && !out.any((e) => e.id == h.id)) out.add(h);
+    }
+    return out;
+  }
 
   Reciter? byId(String id) {
     for (final r in everything) {
@@ -261,8 +347,7 @@ class Reciters extends ChangeNotifier {
           _p.setString('timedReciters', jsonEncode(out.map((e) => e.toJson()).toList()));
           // First run: prefer a continuous recitation.
           if (_p.getString('reciter') == null) {
-            final pick = out.firstWhere((e) => e.name.contains('المعيقلي'), orElse: () => out.first);
-            _currentId = pick.id;
+            _currentId = kDefaultReciter;
           }
         }
       }

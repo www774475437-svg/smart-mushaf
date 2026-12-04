@@ -237,8 +237,8 @@ class DurraRow extends StatelessWidget {
                 toast(context, 'نُسخت الدرّة مع مصدرها');
               }),
               act(Icons.repeat_rounded, 'إعادة نشر', () => s.repost(d), on: d.reposted ? const Color(0xFF1E8A5A) : null, n: d.reposted ? ar(1) : null),
-              act(d.liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, 'إعجاب', () => s.like(d),
-                  on: d.liked ? const Color(0xFFC0392B) : null, n: d.liked ? ar(1) : null),
+              act(d.liked ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined, 'إعجاب', () => s.like(d),
+                  on: d.liked ? const Color(0xFF1565C0) : null, n: d.liked ? ar(1) : null),
               act(Icons.bar_chart_rounded, 'المشاهدات', () {}, n: ar(d.views)),
               act(d.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'حفظ', () => s.save(d), on: d.saved ? kGoldDeep : null),
             ]),
