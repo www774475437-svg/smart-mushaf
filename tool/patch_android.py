@@ -243,3 +243,12 @@ for f in (app / 'build.gradle.kts', app / 'build.gradle'):
                 g = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r"\1\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'", g, count=1)
             f.write_text(g)
         print('proguard wired:', 'proguard-rules.pro' in g)
+
+# lint itself breaks on the Firebase plugin in a release build (a fault in lint, not in the app): the
+# release checks of lint are left out, the compiling and the tests of the build stay as they are
+for f in (pathlib.Path('android/build.gradle.kts'), pathlib.Path('android/build.gradle')):
+    if f.exists():
+        t = f.read_text()
+        if 'lintVital' not in t:
+            t += '\nsubprojects {\n    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }\n}\n'
+            f.write_text(t)
