@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -51,6 +55,23 @@ class Notify {
 
   static const _prayerBase = 200;
 
+  static final Set<String> _iosHas = {};
+
+  /// On an iPhone an alert can sound a file kept in the app's Library/Sounds: the opening of the chosen adhan is put there.
+  static Future<void> _iosSound(String id) async {
+    if (_android || kIsWeb || _iosHas.contains(id)) return;
+    try {
+      final dir = Directory('${(await getLibraryDirectory()).path}/Sounds');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      final f = File('${dir.path}/adhan_$id.caf');
+      if (!await f.exists()) {
+        final b = await rootBundle.load('assets/adhan/$id.caf');
+        await f.writeAsBytes(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes), flush: true);
+      }
+      _iosHas.add(id);
+    } catch (_) {}
+  }
+
   /// Sets the prayer alerts of the coming days to match the chosen prayers, place and sound.
   /// They are set again every time the app opens, so they never run out while the app is in use.
   static Future<void> syncPrayers() async {
@@ -71,17 +92,18 @@ class Notify {
         } catch (_) {}
       }
       final own = c.sound != 'default';
+      if (own) await _iosSound(c.sound);
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
-          'prayer_${c.sound}',
+          'prayer_adhan_${c.sound}',
           'أوقات الصلاة',
           channelDescription: 'تنبيه عند دخول وقت الصلاة',
           importance: Importance.max,
           priority: Priority.high,
           playSound: true,
-          sound: own ? RawResourceAndroidNotificationSound(c.sound) : null,
+          sound: own ? RawResourceAndroidNotificationSound('adhan_${c.sound}') : null,
         ),
-        iOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true),
+        iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true, sound: own && _iosHas.contains(c.sound) ? 'adhan_${c.sound}.caf' : null),
       );
       final now = DateTime.now();
       for (var d = 0; d < 6; d++) {

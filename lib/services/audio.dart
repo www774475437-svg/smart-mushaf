@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
+import '../data/tafsir.dart' show kLibraryUrl;
 import 'settings.dart';
 
 class AudioCtl extends ChangeNotifier {
@@ -374,6 +375,29 @@ class AudioCtl extends ChangeNotifier {
       await player.play().timeout(const Duration(seconds: 2));
       await player.stop();
     } catch (_) {}
+  }
+
+  /// The whole adhan of a muezzin, from the library, for hearing him before choosing him.
+  Future<bool> playAdhan(String id, String name) async {
+    try {
+      _queue = [];
+      _continue = false;
+      _timing = null;
+      surahPlaying = null;
+      currentG = null;
+      customTitle = 'الأذان • $name';
+      await player.stop();
+      await player.setLoopMode(LoopMode.off);
+      await player.setSpeed(1.0);
+      await player.setAudioSource(AudioSource.uri(Uri.parse('$kLibraryUrl/adhan/$id.mp3'),
+          tag: MediaItem(id: 'adhan:$id:${_tagN++}', title: 'الأذان', artist: name, album: 'تبيان القرآن')));
+      player.play();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      customTitle = null;
+      return false;
+    }
   }
 
   /// One ayah by the given reciter and nothing after it (the prompter in tasmee). Returns when

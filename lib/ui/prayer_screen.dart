@@ -693,25 +693,28 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     onChanged: (v) => c.setAlert(i, v),
                   ),
               ]),
-              const SectionTitle('صوت التنبيه'),
+              const SectionTitle('صوت الأذان'),
               card([
                 for (final e in kAlertSounds.entries)
                   choice(
-                    e.value,
+                    kAdhanPlace[e.key] == null ? e.value : '${e.value} • ${kAdhanPlace[e.key]}',
                     c.sound == e.key,
                     () => c.setSound(e.key),
                     before: e.key == 'default'
                         ? null
                         : IconButton(
-                            tooltip: tr('استمع'),
-                            onPressed: () => AudioCtl.I.chime(e.key),
+                            tooltip: tr('استمع إلى الأذان'),
+                            onPressed: () async {
+                              final ok = await AudioCtl.I.playAdhan(e.key, e.value);
+                              if (!ok && context.mounted) toast(context, 'تعذّر تشغيل الأذان. تأكد من الاتصال.');
+                            },
                             icon: Icon(Icons.play_circle_fill_rounded, color: softInk(context), size: 26),
                           ),
                   ),
               ]),
               Padding(
                 padding: const EdgeInsets.fromLTRB(26, 8, 26, 0),
-                child: Text(tr('الأصوات نغمات قصيرة صُنعت للتطبيق. على الآيفون يُسمع صوت تنبيهات الجوال.'),
+                child: Text(tr('اضغط علامة التشغيل لتسمع أذان المؤذن كاملًا قبل أن تختاره. عند دخول الوقت يُسمع أول الأذان، فالجوال لا يسمح للتنبيه بأكثر من ثلاثين ثانية.'),
                     style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
               ),
               const SectionTitle('تصحيح الأوقات بالدقائق'),

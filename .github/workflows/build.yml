@@ -38,7 +38,7 @@ jobs:
           key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
 
       - name: Download Quran data and fonts
-        run: python3 tool/build_data.py
+        run: python3 tool/build_data.py && bash tool/get_adhan.sh
 
       - name: Put the fast recitation model inside the app
         run: |
@@ -117,7 +117,7 @@ jobs:
           key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
 
       - name: Download Quran data and fonts
-        run: python3 tool/build_data.py
+        run: python3 tool/build_data.py && bash tool/get_adhan.sh
 
       - name: Create web project
         run: |

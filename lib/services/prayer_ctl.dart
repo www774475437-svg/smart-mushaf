@@ -16,13 +16,31 @@ class Place {
   const Place(this.name, this.lat, this.lng);
 }
 
-/// The sounds of the prayer alert that come with the app (short tones made for it), then the phone's own.
+/// The voices of the adhan for the prayer alert, each muezzin under his name; then the phone's own sound.
+/// وديع اليمني is the one the app starts with.
 const Map<String, String> kAlertSounds = {
-  'alert1': 'جرس هادئ',
-  'alert2': 'نغمتان صاعدتان',
-  'alert3': 'ثلاث نغمات',
-  'alert4': 'نغمة عميقة',
+  'wadi': 'وديع اليمني',
+  'mulla': 'علي بن أحمد ملا',
+  'hadrawi': 'فاروق حضراوي',
+  'fida': 'نايف فيده',
+  'abbas': 'ماجد العباس',
+  'afifi': 'حسين عفيفي',
+  'kamal': 'عمر يوسف كمال',
+  'najdi': 'كامل نجدي',
+  'afasy': 'مشاري راشد العفاسي',
+  'qatami': 'ناصر القطامي',
   'default': 'صوت تنبيهات الجوال',
+};
+
+/// Where each muezzin calls, shown under his name.
+const Map<String, String> kAdhanPlace = {
+  'mulla': 'المسجد الحرام',
+  'hadrawi': 'المسجد الحرام',
+  'fida': 'المسجد الحرام',
+  'abbas': 'المسجد الحرام',
+  'afifi': 'المسجد النبوي',
+  'kamal': 'المسجد النبوي',
+  'najdi': 'المسجد النبوي',
 };
 
 /// Everything the prayer times depend on, kept in one place for the card, the page, the widget and the alerts.
@@ -37,7 +55,7 @@ class PrayerCtl extends ChangeNotifier {
   bool hanafi = false;
   String highLat = 'auto';
   double fajrAngle = 18, ishaAngle = 17;
-  String sound = 'alert1';
+  String sound = 'wadi';
 
   /// Minutes added to each time: fajr, sunrise, dhuhr, asr, maghrib, isha.
   List<int> adj = List.filled(6, 0);
@@ -59,8 +77,9 @@ class PrayerCtl extends ChangeNotifier {
     highLat = p.getString('prHigh') ?? 'auto';
     fajrAngle = p.getDouble('prFajrA') ?? 18;
     ishaAngle = p.getDouble('prIshaA') ?? 17;
-    sound = p.getString('prSound') ?? 'alert1';
-    if (!kAlertSounds.containsKey(sound)) sound = 'alert1';
+    sound = p.getString('prSound') ?? 'wadi';
+    // the old tones are gone: whoever had one hears the adhan
+    if (!kAlertSounds.containsKey(sound)) sound = 'wadi';
     for (var i = 0; i < 6; i++) {
       adj[i] = p.getInt('prAdj$i') ?? 0;
       alert[i] = p.getBool('prOn$i') ?? false;
