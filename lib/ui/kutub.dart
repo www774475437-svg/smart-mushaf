@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../data/kutub.dart';
+import '../data/tafsir.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar.dart' show publishDurra;
-import 'library.dart' show BookCover;
+import 'library.dart' show BookCover, BookTile;
 
 /// The library's books, by section, each with its download cloud.
 class KutubScreen extends StatefulWidget {
@@ -39,27 +40,38 @@ class _KutubScreenState extends State<KutubScreen> {
       body: ListenableBuilder(
         listenable: k,
         builder: (context, _) {
-          if (k.list.isEmpty) {
-            return Center(
-              child: k.loading
-                  ? const CircularProgressIndicator()
-                  : Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(tr(k.error ?? 'لا كتب بعد.'), textAlign: TextAlign.center),
-                        const SizedBox(height: 10),
-                        OutlinedButton(onPressed: k.load, child: Text(tr('أعد المحاولة'))),
-                      ]),
-                    ),
-            );
-          }
           final brown = brownOf(context);
+          final svc = TafsirService.I;
+          // the tafsirs are the very ones of the app: one copy, also reached from here
+          final tafsirs = [...kTafsirs, ...svc.library.where((t) => t.group == 'tafsir')];
+          final lugha = svc.library.where((t) => t.group == 'lugha').toList();
           return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
               child: Text(tr('الكتب لا تُثقل التطبيق: يُحمَّل الكتاب حين تفتحه أول مرة، ثم يبقى في جوالك بلا إنترنت.'),
                   style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
             ),
+            if (tafsirs.isNotEmpty) ...[
+              const SectionTitle('التفسير'),
+              ListCard([for (final t in tafsirs) BookTile(t, key: ValueKey('t${t.id}'))]),
+            ],
+            if (lugha.isNotEmpty) ...[
+              const SectionTitle('غريب القرآن والإعراب'),
+              ListCard([for (final t in lugha) BookTile(t, key: ValueKey('l${t.id}'))]),
+            ],
+            if (k.list.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(28),
+                child: Center(
+                  child: k.loading
+                      ? const CircularProgressIndicator()
+                      : Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(tr(k.error ?? 'لا كتب بعد.'), textAlign: TextAlign.center),
+                          const SizedBox(height: 10),
+                          OutlinedButton(onPressed: k.load, child: Text(tr('أعد المحاولة'))),
+                        ]),
+                ),
+              ),
             for (final sec in kKutubSections.entries)
               if (k.list.any((b) => b.sec == sec.key)) ...[
                 SectionTitle(sec.value),

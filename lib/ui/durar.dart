@@ -8,6 +8,7 @@ import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'kutub.dart';
+import 'reader.dart' show MushafScreen;
 
 // «درر»: what the readers quote from the books, one under another, each with its source.
 // The row under a quote: copy, repost, like, views, save.
@@ -16,7 +17,31 @@ Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF0E1614) : Colors.white;
 Color _ink(BuildContext c) => isDark(c) ? const Color(0xFFEDE7DA) : const Color(0xFF14110C);
 Color _line(BuildContext c) => isDark(c) ? Colors.white.withValues(alpha: 0.09) : Colors.black.withValues(alpha: 0.08);
 
-String shortAuthor(String a) => a.split('(').first.trim();
+/// The name a sheikh is known by, short enough for a line.
+String shortAuthor(String a) {
+  const known = <String, String>{
+    'البخاري': 'الإمام البخاري',
+    'مسلم بن الحجاج': 'الإمام مسلم',
+    'النووي': 'الإمام النووي',
+    'القاسم بن سلا': 'أبو عبيد القاسم بن سلام',
+    'الآجُرِّي': 'الآجري',
+    'الآجري': 'الآجري',
+    'الجمزوري': 'الجمزوري',
+    'ابن الجزري': 'ابن الجزري',
+    'السعدي': 'السعدي',
+    'ابن كثير': 'ابن كثير',
+    'الطبري': 'الطبري',
+    'البغوي': 'البغوي',
+    'القرطبي': 'القرطبي',
+    'الوادعي': 'مقبل الوادعي',
+    'العثيمين': 'ابن عثيمين',
+  };
+  final plain = a.replaceAll(RegExp('[\u064b-\u0652\u0670]'), '');
+  for (final e in known.entries) {
+    if (a.contains(e.key) || plain.contains(e.key)) return e.value;
+  }
+  return a.split('(').first.trim();
+}
 
 String _ago(int ms) {
   final d = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
@@ -52,6 +77,11 @@ class DurarAvatar extends StatelessWidget {
 
 /// Opens the page of the book a quote was taken from, downloading the book when it is not on the phone.
 Future<void> openDurraSource(BuildContext context, Durra d) async {
+  // a quote from a tafsir leads to its ayah in the mushaf
+  if (d.g >= 0) {
+    MushafScreen.open(context, d.page.clamp(1, 604), flashG: d.g);
+    return;
+  }
   final k = Kutub.I;
   var b = await k.open(d.book);
   if (b == null) {
@@ -80,7 +110,7 @@ class DurraRow extends StatelessWidget {
   final Durra d;
   const DurraRow(this.d, {super.key});
 
-  void _person(BuildContext c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const DurarProfileScreen()));
+  void _person(BuildContext c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: d.by)));
 
   Future<void> _more(BuildContext c) async {
     final v = await showModalBottomSheet<String>(
@@ -89,8 +119,8 @@ class DurraRow extends StatelessWidget {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: const Icon(Icons.chrome_reader_mode_outlined), title: Text(tr('افتح الصفحة في الكتاب')), onTap: () => Navigator.pop(ctx, 'src')),
-          if (d.mine) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('احذف الدرّة')), onTap: () => Navigator.pop(ctx, 'del')),
+          ListTile(leading: const Icon(Icons.chrome_reader_mode_outlined), title: Text(tr(d.g >= 0 ? 'افتح الآية في المصحف' : 'افتح الصفحة في الكتاب')), onTap: () => Navigator.pop(ctx, 'src')),
+          if (d.mine || d.sample) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('احذف الدرّة')), onTap: () => Navigator.pop(ctx, 'del')),
         ]),
       ),
     );
@@ -148,6 +178,13 @@ class DurraRow extends StatelessWidget {
                 ),
               ),
               Text('  ·  ${_ago(d.at)}', style: TextStyle(fontSize: 12.5, color: soft)),
+              if (d.sample)
+                Container(
+                  margin: const EdgeInsetsDirectional.only(start: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(border: Border.all(color: _line(context)), borderRadius: BorderRadius.circular(5)),
+                  child: Text(tr('مثال'), style: TextStyle(fontSize: 10.5, color: soft)),
+                ),
               const Spacer(),
               InkWell(
                 customBorder: const CircleBorder(),
@@ -165,6 +202,11 @@ class DurraRow extends StatelessWidget {
                 ]),
               ),
             const SizedBox(height: 4),
+            if (d.ayah.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('﴿${d.ayah}﴾', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 21, height: 1.9, color: brownOf(context))),
+              ),
             Text(d.text, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: 20, height: 1.85, color: ink)),
             const SizedBox(height: 8),
             // the source: a tap opens the very page
@@ -175,12 +217,12 @@ class DurraRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(border: Border.all(color: _line(context)), borderRadius: BorderRadius.circular(8)),
                 child: Row(children: [
-                  Icon(Icons.menu_book_outlined, size: 17, color: brownOf(context)),
+                  Icon(d.g >= 0 ? Icons.auto_stories_outlined : Icons.menu_book_outlined, size: 17, color: brownOf(context)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
-                      Text('${shortAuthor(d.author)}${d.cite.isEmpty ? '' : '  ·  ${d.cite}'}',
+                      Text('${shortAuthor(d.author)}${d.cite.isEmpty ? '' : '  ·  ${arText(d.cite)}'}',
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: soft)),
                     ]),
                   ),
@@ -256,7 +298,6 @@ class DurarScreen extends StatefulWidget {
 
 class _DurarScreenState extends State<DurarScreen> {
   int tab = 0;
-  String? sheikh;
   bool searching = false;
   String q = '';
   final _qc = TextEditingController();
@@ -289,12 +330,14 @@ class _DurarScreenState extends State<DurarScreen> {
     return out;
   }
 
+  void _openSheikh(String a) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarSheikhScreen(name: a)));
+
   List<Durra> _filtered() {
     Iterable<Durra> l = s.all;
-    if (tab == 2 && sheikh != null) l = l.where((d) => shortAuthor(d.author) == sheikh);
+    if (tab == 1) l = l.where((d) => s.follows_(d.by));
     if (q.isNotEmpty) {
       final n = normalizeAr(q);
-      l = l.where((d) => normalizeAr('${d.text} ${d.title} ${d.author} ${d.by}').contains(n));
+      l = l.where((d) => normalizeAr('${d.ayah} ${d.text} ${d.title} ${d.author} ${d.by}').contains(n));
     }
     return l.toList();
   }
@@ -306,10 +349,7 @@ class _DurarScreenState extends State<DurarScreen> {
       final on = tab == i;
       return Expanded(
         child: InkWell(
-          onTap: () => setState(() {
-            tab = i;
-            if (i != 2) sheikh = null;
-          }),
+          onTap: () => setState(() => tab = i),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 8),
@@ -348,19 +388,14 @@ class _DurarScreenState extends State<DurarScreen> {
               padding: const EdgeInsetsDirectional.only(start: 6),
               child: InkWell(
                 borderRadius: BorderRadius.circular(7),
-                onTap: () => setState(() {
-                  final on = tab == 2 && sheikh == a;
-                  tab = 2;
-                  sheikh = on ? null : a;
-                }),
+                onTap: () => _openSheikh(a),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: tab == 2 && sheikh == a ? brown.withValues(alpha: 0.14) : Colors.transparent,
-                    border: Border.all(color: tab == 2 && sheikh == a ? brown : _line(context)),
+                    border: Border.all(color: brown.withValues(alpha: 0.45)),
                     borderRadius: BorderRadius.circular(7),
                   ),
-                  child: Text(a, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tab == 2 && sheikh == a ? brown : _ink(context))),
+                  child: Text(a, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _ink(context))),
                 ),
               ),
             ),
@@ -381,7 +416,7 @@ class _DurarScreenState extends State<DurarScreen> {
       ),
       for (final a in list)
         InkWell(
-          onTap: () => setState(() => sheikh = a),
+          onTap: () => _openSheikh(a),
           child: Container(
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
             padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 4, 8),
@@ -408,33 +443,17 @@ class _DurarScreenState extends State<DurarScreen> {
   }
 
   Widget _feed(BuildContext context) {
-    if (tab == 1) return const _Empty('حين تُربط الحسابات تتابع من تحب من القرّاء، وتظهر دررهم هنا.');
-    if (tab == 2 && sheikh == null && q.isEmpty) return _sheikhList(context);
+    if (tab == 2 && q.isEmpty) return _sheikhList(context);
     final l = _filtered();
     if (l.isEmpty) {
       if (q.isNotEmpty) return const _Empty('لا درر بهذا اللفظ.');
-      if (tab == 2) return _Empty('لا درر من كتب $sheikh بعد. افتح كتابًا له، وظلّل النص، ثم اضغط علامة «درر» في أعلى الصفحة.', toBooks: true);
-      return const _Empty('لا درر بعد.\nافتح كتابًا من «كتب أهل العلم»، وظلّل النص الذي أعجبك، ثم اضغط علامة «درر» في أعلى الصفحة.', toBooks: true);
+      if (tab == 1) return const _Empty('لم تتابع أحدًا بعد.\nاضغط على اسم قارئ لتفتح صفحته، ثم اضغط «متابعة»، فتظهر درره هنا.');
+      return const _Empty('لا درر بعد.\nافتح كتابًا أو تفسيرًا، وظلّل النص الذي أعجبك، ثم اضغط علامة «درر».', toBooks: true);
     }
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 120),
-      itemCount: l.length + (tab == 2 && sheikh != null ? 1 : 0),
-      itemBuilder: (c, i) {
-        if (tab == 2 && sheikh != null) {
-          if (i == 0) {
-            return Container(
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 4, 6),
-              child: Row(children: [
-                Expanded(child: Text('${tr('درر من كتب')} $sheikh', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _ink(context)))),
-                TextButton(onPressed: () => setState(() => sheikh = null), child: Text(tr('كل الشيوخ'))),
-              ]),
-            );
-          }
-          return DurraRow(l[i - 1], key: ValueKey(l[i - 1].id));
-        }
-        return DurraRow(l[i], key: ValueKey(l[i].id));
-      },
+      itemCount: l.length,
+      itemBuilder: (c, i) => DurraRow(l[i], key: ValueKey(l[i].id)),
     );
   }
 
@@ -483,7 +502,7 @@ class _DurarScreenState extends State<DurarScreen> {
                         const SizedBox(width: 14),
                         InkWell(
                           customBorder: const CircleBorder(),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DurarProfileScreen())),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: s.shownName))),
                           child: DurarAvatar(s.shownName, size: 32),
                         ),
                         Expanded(
@@ -508,9 +527,109 @@ class _DurarScreenState extends State<DurarScreen> {
   }
 }
 
-/// A reader's own page: his name, and his quotes in tabs.
+/// A small tidy heading above a group of rows.
+Widget _heading(BuildContext c, String t) => Container(
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 8),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(c)))),
+      child: Row(children: [
+        Container(width: 3, height: 15, decoration: BoxDecoration(color: brownOf(c), borderRadius: BorderRadius.circular(2))),
+        const SizedBox(width: 8),
+        Text(tr(t), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _ink(c))),
+      ]),
+    );
+
+Widget _count(BuildContext c, int n, String label) => Padding(
+      padding: const EdgeInsetsDirectional.only(end: 18),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(ar(n), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: _ink(c))),
+        const SizedBox(width: 4),
+        Text(tr(label), style: TextStyle(fontSize: 12.5, color: softInk(c))),
+      ]),
+    );
+
+/// A sheikh's page: his name, his books in the library, and what the readers quoted from him.
+class DurarSheikhScreen extends StatelessWidget {
+  final String name;
+  const DurarSheikhScreen({super.key, required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = DurarStore.I;
+    return ListenableBuilder(
+      listenable: Listenable.merge([s, Kutub.I]),
+      builder: (context, _) {
+        final ink = _ink(context);
+        final brown = brownOf(context);
+        final l = s.all.where((d) => shortAuthor(d.author) == name).toList();
+        final books = Kutub.I.list.where((b) => shortAuthor(b.author) == name).toList();
+        final fav = s.isFav(name);
+        return Scaffold(
+          backgroundColor: _bg(context),
+          appBar: AppBar(backgroundColor: _bg(context), surfaceTintColor: Colors.transparent, title: Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+          body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: Row(children: [
+                DurarAvatar(name, size: 60),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                    const SizedBox(height: 6),
+                    Row(children: [_count(context, l.length, 'درّة'), _count(context, books.length, 'كتاب')]),
+                  ]),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: fav ? brown : ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), visualDensity: VisualDensity.compact),
+                  onPressed: () {
+                    if (!s.toggleFav(name)) toast(context, 'المفضّلون أربعة. أزل واحدًا أولًا.');
+                  },
+                  icon: Icon(fav ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 17),
+                  label: Text(tr(fav ? 'مثبَّت' : 'تثبيت')),
+                ),
+              ]),
+            ),
+            if (books.isNotEmpty) ...[
+              _heading(context, 'كتبه في المكتبة'),
+              for (final b in books)
+                InkWell(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KutubScreen())),
+                  child: Container(
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 11, 10, 11),
+                    child: Row(children: [
+                      Icon(Icons.menu_book_outlined, size: 19, color: brown),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(b.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: ink))),
+                      Text('${ar(b.pages)} ${tr('صفحة')}', style: TextStyle(fontSize: 12, color: softInk(context))),
+                      const SizedBox(width: 4),
+                      FwdIcon(size: 18, color: softInk(context)),
+                    ]),
+                  ),
+                ),
+            ],
+            _heading(context, 'الدرر من كتبه'),
+            if (l.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(28),
+                child: Text(tr('لا درر من كتبه بعد. افتح كتابًا له، وظلّل النص، ثم اضغط علامة «درر».'),
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.9, color: softInk(context))),
+              )
+            else
+              for (final d in l) DurraRow(d, key: ValueKey(d.id)),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// A reader's page: his name, and his quotes in tabs. His own page also holds what he saved and liked.
 class DurarProfileScreen extends StatefulWidget {
-  const DurarProfileScreen({super.key});
+  final String name;
+  const DurarProfileScreen({super.key, required this.name});
   @override
   State<DurarProfileScreen> createState() => _DurarProfileScreenState();
 }
@@ -518,6 +637,9 @@ class DurarProfileScreen extends StatefulWidget {
 class _DurarProfileScreenState extends State<DurarProfileScreen> {
   int tab = 0;
   DurarStore get s => DurarStore.I;
+
+  /// Opened as his own page; it stays his when he changes his name on it.
+  late final bool _mine = DurarStore.I.isMe(widget.name);
 
   Future<void> _rename() async {
     final c = TextEditingController(text: s.name);
@@ -540,41 +662,68 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) {
+        // his own page follows his name when he changes it
+        final me = s.isMe(widget.name) || _mine;
+        final name = me ? s.shownName : widget.name;
         final ink = _ink(context);
         final soft = softInk(context);
-        final mine = s.all.where((d) => d.mine).toList();
+        final his = s.all.where((d) => me ? s.owns(d) : d.by == name).toList();
         final lists = <(String, List<Durra>, String)>[
-          ('الدرر', mine, 'لم تنشر درّة بعد.'),
-          ('ما أعدتُ نشره', s.all.where((d) => d.reposted).toList(), 'ما تعيد نشره يبقى هنا في صفحتك.'),
-          ('محفوظاتي', s.all.where((d) => d.saved).toList(), 'ما تحفظه بعلامة الحفظ تجده هنا، ولا يراه غيرك.'),
-          ('ما أعجبني', s.all.where((d) => d.liked).toList(), 'ما يعجبك تجده هنا، ولا يراه غيرك.'),
+          ('الدرر', his, me ? 'لم تنشر درّة بعد.' : 'لم ينشر درّة بعد.'),
+          if (me) ('أعدتُ نشره', s.all.where((d) => d.reposted).toList(), 'ما تعيد نشره يبقى هنا في صفحتك.'),
+          if (me) ('محفوظاتي', s.all.where((d) => d.saved).toList(), 'ما تحفظه بعلامة الحفظ تجده هنا، ولا يراه غيرك.'),
+          if (me) ('أعجبني', s.all.where((d) => d.liked).toList(), 'ما يعجبك تجده هنا، ولا يراه غيرك.'),
         ];
-        final l = lists[tab].$2;
+        final t = tab.clamp(0, lists.length - 1);
+        final l = lists[t].$2;
+        final following = s.follows_(name);
         return Scaffold(
           backgroundColor: _bg(context),
-          appBar: AppBar(backgroundColor: _bg(context), surfaceTintColor: Colors.transparent, title: Text(tr('صفحتي'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+          appBar: AppBar(
+              backgroundColor: _bg(context),
+              surfaceTintColor: Colors.transparent,
+              title: Text(me ? tr('صفحتي') : name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
           body: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
               child: Row(children: [
-                DurarAvatar(s.shownName, size: 64),
+                DurarAvatar(name, size: 64),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.shownName, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
-                    const SizedBox(height: 2),
-                    Text('${ar(mine.length)} ${tr('درّة')}  ·  ${tr('اليوم')} ${ar(s.todayCount)} ${tr('من')} ${ar(DurarStore.perDay)}', style: TextStyle(fontSize: 12.5, color: soft)),
+                    Text(name, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      _count(context, his.length, 'درّة'),
+                      if (me) _count(context, s.follows.length, 'يتابعهم'),
+                    ]),
+                    if (me)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text('${tr('نشرت اليوم')} ${ar(s.todayCount)} ${tr('من')} ${ar(DurarStore.perDay)}', style: TextStyle(fontSize: 12, color: soft)),
+                      ),
                   ]),
                 ),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), visualDensity: VisualDensity.compact),
-                  onPressed: _rename,
-                  child: Text(tr('تعديل الاسم')),
-                ),
+                if (me)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(foregroundColor: ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), visualDensity: VisualDensity.compact),
+                    onPressed: _rename,
+                    child: Text(tr('تعديل الاسم')),
+                  )
+                else
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: following ? _line(context) : ink,
+                        foregroundColor: following ? ink : _bg(context),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        visualDensity: VisualDensity.compact),
+                    onPressed: () => s.toggleFollow(name),
+                    child: Text(tr(following ? 'تتابعه' : 'متابعة')),
+                  ),
               ]),
             ),
             Container(
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: _line(context)), bottom: BorderSide(color: _line(context)))),
               child: Row(children: [
                 for (var i = 0; i < lists.length; i++)
                   Expanded(
@@ -585,10 +734,10 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                           padding: const EdgeInsets.only(top: 10, bottom: 8),
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(tr(lists[i].$1), style: TextStyle(fontSize: 13.5, fontWeight: tab == i ? FontWeight.w800 : FontWeight.w600, color: tab == i ? ink : soft)),
+                            child: Text(tr(lists[i].$1), style: TextStyle(fontSize: 13.5, fontWeight: t == i ? FontWeight.w800 : FontWeight.w600, color: t == i ? ink : soft)),
                           ),
                         ),
-                        Container(height: 3, width: tab == i ? 40 : 0, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
+                        Container(height: 3, width: t == i ? 40 : 0, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
                       ]),
                     ),
                   ),
@@ -596,7 +745,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
             ),
             Expanded(
               child: l.isEmpty
-                  ? _Empty(lists[tab].$3)
+                  ? _Empty(lists[t].$3)
                   : ListView.builder(padding: const EdgeInsets.only(bottom: 40), itemCount: l.length, itemBuilder: (c, i) => DurraRow(l[i], key: ValueKey(l[i].id))),
             ),
           ]),
@@ -607,7 +756,8 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
 }
 
 /// The sheet that shows a marked text before it is published as a quote.
-Future<void> publishDurra(BuildContext context, {required String text, required String book, required String title, required String author, required String cite, required int page}) async {
+Future<void> publishDurra(BuildContext context,
+    {required String text, required String book, required String title, required String author, required String cite, required int page, String ayah = '', int g = -1}) async {
   final s = DurarStore.I;
   await s.load();
   if (!context.mounted) return;
@@ -632,6 +782,11 @@ Future<void> publishDurra(BuildContext context, {required String text, required 
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('انشرها في «درر»'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _ink(ctx))),
           const SizedBox(height: 10),
+          if (ayah.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text('﴿$ayah﴾', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 20, height: 1.9, color: brownOf(ctx))),
+            ),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.4),
             child: SingleChildScrollView(
@@ -657,6 +812,6 @@ Future<void> publishDurra(BuildContext context, {required String text, required 
     ),
   );
   if (ok != true || !context.mounted) return;
-  s.add(text: t, book: book, title: title, author: author, cite: cite, page: page);
+  s.add(text: t, book: book, title: title, author: author, cite: cite, page: page, ayah: ayah, g: g);
   toast(context, 'نُشرت في «درر»');
 }

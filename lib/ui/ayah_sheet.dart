@@ -11,6 +11,7 @@ import '../services/settings.dart';
 import '../services/store.dart';
 import '../services/tts.dart';
 import 'common.dart';
+import 'durar.dart' show publishDurra;
 import 'settings_screen.dart';
 import 'tasmee.dart';
 import 'reciter_sheet.dart';
@@ -630,6 +631,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     g = widget.g;
   }
 
+  String _asbabPick = '';
+
   @override
   void dispose() {
     Tts.I.stop();
@@ -640,6 +643,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final n = g + d;
     if (n < 0 || n > 6235) return;
     Tts.I.stop();
+    _asbabPick = '';
     setState(() => g = n);
   }
 
@@ -670,8 +674,38 @@ class _LibraryScreenState extends State<LibraryScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: _cardBg(context), borderRadius: BorderRadius.circular(16)),
-              child: SelectableText(q.asbab[g]!, style: TextStyle(fontSize: 17 * scale, height: 1.9)),
+              child: SelectableText(q.asbab[g]!,
+                  onSelectionChanged: (sel, _) {
+                    final t = q.asbab[g]!;
+                    if (sel.isValid && !sel.isCollapsed && sel.end <= t.length) _asbabPick = t.substring(sel.start, sel.end);
+                  },
+                  style: TextStyle(fontSize: 17 * scale, height: 1.9)),
             ),
+            if (kDurarOn)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: () {
+                    final whole = q.asbab[g]!;
+                    final text = _asbabPick.trim().isNotEmpty ? _asbabPick : (whole.length <= 600 ? whole : '');
+                    if (text.isEmpty) {
+                      toast(context, 'النص طويل. ظلّل المقطع الذي تريده أولًا: اضغط عليه مطوّلًا ثم اسحب.');
+                      return;
+                    }
+                    publishDurra(context,
+                        text: text,
+                        book: 'asbab',
+                        title: 'الصحيح المسند من أسباب النزول',
+                        author: 'مقبل بن هادي الوادعي',
+                        cite: ref.replaceAll('[', '').replaceAll(']', ''),
+                        page: ay.page,
+                        ayah: q.clean[g],
+                        g: g);
+                  },
+                  icon: const Icon(Icons.auto_stories_outlined, size: 18),
+                  label: Text(tr('انشرها في «درر»')),
+                ),
+              ),
           ],
           for (final t in order) _TafsirBlock(key: ValueKey('${t.id}:$g'), t: t, g: g, scale: scale, refText: ref),
           Padding(
@@ -762,6 +796,28 @@ class _TafsirBlockState extends State<_TafsirBlock> {
   late Future<String> f;
   bool open = false;
 
+  /// The words he marked in this tafsir, kept for «درر».
+  String _picked = '';
+
+  void _durra(String whole) {
+    final ay = QuranData.I.ayahs[widget.g];
+    // a short tafsir goes whole; of a long one he marks the part he wants
+    final text = _picked.trim().isNotEmpty ? _picked : (whole.length <= 600 ? whole : '');
+    if (text.isEmpty) {
+      toast(context, 'التفسير طويل. ظلّل المقطع الذي تريده أولًا: اضغط عليه مطوّلًا ثم اسحب.');
+      return;
+    }
+    publishDurra(context,
+        text: text,
+        book: 'tafsir:${widget.t.id}',
+        title: widget.t.title,
+        author: widget.t.author,
+        cite: widget.refText.replaceAll('[', '').replaceAll(']', ''),
+        page: ay.page,
+        ayah: QuranData.I.clean[widget.g],
+        g: widget.g);
+  }
+
   Widget _act(IconData icon, String label, VoidCallback onTap) {
     final green = Theme.of(context).colorScheme.primary;
     return InkWell(
@@ -830,6 +886,9 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             SelectableText(shown,
+                                onSelectionChanged: (sel, _) {
+                                  if (sel.isValid && !sel.isCollapsed && sel.end <= shown.length) _picked = shown.substring(sel.start, sel.end);
+                                },
                                 textDirection: widget.t.rtl ? TextDirection.rtl : TextDirection.ltr,
                                 textAlign: widget.t.rtl ? TextAlign.right : TextAlign.left,
                                 style: TextStyle(fontSize: 17 * widget.scale, height: 1.9)),
@@ -845,6 +904,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
+                                if (kDurarOn && widget.t.lang == 'ar') _act(Icons.auto_stories_outlined, 'درر', () => _durra(stripTashkeel(text))),
                                 _act(Icons.copy_rounded, 'نسخ', () {
                                   Clipboard.setData(ClipboardData(text: '${widget.t.title} ${widget.refText}:\n${stripTashkeel(text)}'));
                                   toast(context, 'نُسخ التفسير');
