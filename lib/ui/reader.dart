@@ -674,7 +674,7 @@ class _MushafScreenState extends State<MushafScreen> {
   bool get st_night => AppSettings.I.theme == ReadTheme.night;
 
   Widget _bottomArea(PageColors col) {
-    final ic = st_night ? const Color(0xFF7BCBB0) : kEmerald;
+    final ic = st_night ? const Color(0xFFC9A24A) : kGoldDeep;
     return IgnorePointer(
       ignoring: !bars,
       child: AnimatedOpacity(
@@ -1240,7 +1240,7 @@ class AudioBar extends StatelessWidget {
       builder: (context, _) {
         final a = AudioCtl.I;
         final dark = AppSettings.I.theme == ReadTheme.night;
-        final green = dark ? const Color(0xFF7BCBB0) : kEmerald;
+        final green = dark ? const Color(0xFFC9A24A) : kGoldDeep;
         final bg = dark ? const Color(0xFF161618) : const Color(0xFFF4F0E8);
         if (a.error != null && !a.active) {
           return Container(

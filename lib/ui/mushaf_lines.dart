@@ -127,7 +127,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final night = st.theme == ReadTheme.night;
     if (st.topicColors && !Topics.I.ready) Topics.I.load();
     // the ayah marks: a warm brown that sits quietly on the cream page
-    final info = night ? const Color(0xFF7BCBB0) : const Color(0xFFA5803A);
+    final info = night ? const Color(0xFFC9A24A) : const Color(0xFFA5803A); // gold in both, as in the printed mushaf
     final small = TextStyle(color: labelBrown(AppSettings.I.theme), fontSize: 15, fontWeight: FontWeight.w500);
 
     final body = LayoutBuilder(builder: (context, c) {
@@ -372,7 +372,8 @@ class SurahFrame extends StatelessWidget {
         h = height;
         w = h * ratio;
       }
-      final ink = night ? const Color(0xFFE9DDC4) : col.text;
+      // at night the name is in bright gold on the dark plate, so it reads at a glance
+      final ink = night ? const Color(0xFFE8C46E) : col.text;
       return Center(
         child: GestureDetector(
           // a long press on the name opens the card of the surah
@@ -382,13 +383,23 @@ class SurahFrame extends StatelessWidget {
           width: w,
           height: h,
           child: Stack(fit: StackFit.expand, children: [
-            Image.asset(night ? 'assets/images/surah_frame_night.png' : 'assets/images/surah_frame.png',
-                fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+            night
+                // the ornament a little quieter, so it does not glare on the black page
+                ? ColorFiltered(
+                    colorFilter: const ColorFilter.matrix(<double>[
+                      0.80, 0, 0, 0, 0,
+                      0, 0.74, 0, 0, 0,
+                      0, 0, 0.60, 0, 0,
+                      0, 0, 0, 1, 0,
+                    ]),
+                    child: Image.asset('assets/images/surah_frame_night.png', fit: BoxFit.fill, filterQuality: FilterQuality.high),
+                  )
+                : Image.asset('assets/images/surah_frame.png', fit: BoxFit.fill, filterQuality: FilterQuality.high),
             // the name keeps to the middle plate
             Center(
               child: SizedBox(
-                width: w * 0.44,
-                height: h * 0.74,
+                width: w * (night ? 0.48 : 0.44),
+                height: h * (night ? 0.80 : 0.74),
                 child: FittedBox(
                   fit: BoxFit.contain,
                   child: AppFonts.surahNames
