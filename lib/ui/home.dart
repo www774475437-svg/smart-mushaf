@@ -395,11 +395,16 @@ class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
                       style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: dark ? Color.lerp(tone, Colors.white, 0.5) : tone, height: 1.6)),
                 ),
                 const Spacer(),
-                Text(tr(widget.note),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.5)),
+                SizedBox(
+                  height: 36,
+                  child: Center(
+                    child: Text(tr(widget.note),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.5)),
+                  ),
+                ),
               ]),
             ),
           ]),
@@ -475,19 +480,28 @@ class _DoorArt extends CustomPainter {
     final w = s.width, h = s.height;
     final a = v * 2 * math.pi;
     if (art == 2) {
-      final o = Offset(w / 2, h / 2 + 1.2 * math.sin(a * 2));
-      final r = h * 0.47;
+      // the same size and level as the face of the other card
+      final r = h * 0.40;
+      final o = Offset(w / 2, h * 0.58 + 1.4 * math.sin(a * 2));
       _face(c, o, r, _hand);
       c.save();
       c.clipPath(Path()..addOval(Rect.fromCircle(center: o, radius: r)));
-      // a soft light coming down, and three small lights rising from the open hand
+      // one quiet light above the open hand, breathing slowly
       final t = (math.sin(a * 2) + 1) / 2;
-      c.drawCircle(o + Offset(r * 0.08, -r * 0.48), r * (0.42 + 0.06 * t), Paint()..color = Colors.white.withValues(alpha: 0.10 + 0.08 * t));
-      final sc = r * 2 / 30;
-      c.translate(o.dx - 11.6 * sc, o.dy - 14.4 * sc);
+      final lo = o + Offset(0, -r * 0.40);
+      c.drawCircle(
+          lo,
+          r * (0.30 + 0.05 * t),
+          Paint()
+            ..shader = RadialGradient(colors: [Colors.white.withValues(alpha: 0.50 + 0.25 * t), Colors.white.withValues(alpha: 0)])
+                .createShader(Rect.fromCircle(center: lo, radius: r * (0.30 + 0.05 * t))));
+      c.drawCircle(lo, r * 0.065, Paint()..color = Colors.white.withValues(alpha: 0.85 + 0.15 * t));
+      // the whole hand, set in the middle of the circle (its outline spans 1..22 by 11..22)
+      final sc = r * 1.08 / 21;
+      c.translate(o.dx - 11.5 * sc, o.dy + r * 0.20 - 16.5 * sc);
       c.scale(sc);
       final white = Paint()..color = Colors.white;
-      c.drawRect(const Rect.fromLTWH(1, 11, 4, 11), white);
+      c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(1, 11, 4, 11), const Radius.circular(0.8)), white);
       c.drawPath(
           Path()
             ..moveTo(20, 17)
@@ -506,11 +520,6 @@ class _DoorArt extends CustomPainter {
             ..relativeCubicTo(-0.01, -1.1, -0.9, -2, -2.01, -2)
             ..close(),
           white);
-      const dots = [(14.5, 8.8, 1.2, 0.0), (18.2, 5.9, 0.95, 1.6), (11.6, 4.9, 0.8, 3.2)];
-      for (final d in dots) {
-        final k = (math.sin(a * 2 + d.$4) + 1) / 2;
-        c.drawCircle(Offset(d.$1, d.$2 - 0.9 * k), d.$3, Paint()..color = Colors.white.withValues(alpha: 0.45 + 0.55 * k));
-      }
       c.restore();
       return;
     }

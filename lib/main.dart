@@ -117,41 +117,67 @@ class Boot extends StatefulWidget {
 
 class _BootState extends State<Boot> {
   late Future<void> _f;
+  bool _in = false;
   @override
   void initState() {
     super.initState();
-    _f = QuranData.I.load().then((_) => MushafLayout.I.load());
+    // the mark of the app stands alone for two seconds, while the mushaf is being read in
+    _f = Future.wait([
+      QuranData.I.load().then((_) => MushafLayout.I.load()),
+      Future<void>.delayed(const Duration(milliseconds: 2000)),
+    ]);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _in = true);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final night = AppSettings.I.theme == ReadTheme.night;
     return FutureBuilder<void>(
       future: _f,
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.done && !snap.hasError) {
-          return const RootNav();
-        }
-        return Scaffold(
-          backgroundColor: kEmeraldDark,
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: Image.asset('assets/images/logo.png', width: 120, height: 120),
+        final done = snap.connectionState == ConnectionState.done && !snap.hasError;
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 380),
+          switchInCurve: Curves.easeOut,
+          child: done
+              ? const RootNav(key: ValueKey('root'))
+              : Scaffold(
+                  key: const ValueKey('boot'),
+                  backgroundColor: night ? Colors.black : const Color(0xFFF4F2EC),
+                  body: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedOpacity(
+                          opacity: _in ? 1 : 0,
+                          duration: const Duration(milliseconds: 450),
+                          child: AnimatedScale(
+                            scale: _in ? 1 : 0.94,
+                            duration: const Duration(milliseconds: 600),
+                            curve: Curves.easeOutCubic,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(34),
+                                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: night ? 0.5 : 0.14), blurRadius: 26, offset: const Offset(0, 10))],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(34),
+                                child: Image.asset('assets/images/logo.png', width: 138, height: 138),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (snap.hasError)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 18),
+                            child: Text(tr('حدث خطأ في تحميل المصحف'), style: TextStyle(color: night ? Colors.white70 : Colors.black54)),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 18),
-                Text(tr('تبيان القرآن'),
-                    style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 18),
-                if (snap.hasError)
-                  Text(tr('حدث خطأ في تحميل المصحف'), style: TextStyle(color: Colors.white70))
-                else
-                  const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(color: kGold, strokeWidth: 2.4)),
-              ],
-            ),
-          ),
         );
       },
     );

@@ -985,4 +985,11 @@ const Map<String, String> kEnMore = {
   'تكبير': 'Zoom in',
   'أمسك الجوال مستويًا، واستدر حتى يقف الخط مستقيمًا إلى الأعلى.': 'Hold the phone flat and turn until the line stands straight up.',
   'اضغط المسجد ليفتح لك الطريق إليه في الخرائط.': 'Tap a mosque to open the way to it in Maps.',
+  'السور': 'Surahs',
+  'من سورة': 'From surah',
+  'إلى سورة': 'To surah',
+  'أتممتُ الوِرد': 'Wird done',
+  'العودة إلى ما يقرؤه القارئ': 'Back to what is being recited',
+  'كل الختمات والأوراد': 'All khatmas and wirds',
+  'الختمة متوقفة مؤقتًا': 'The khatma is paused',
 };

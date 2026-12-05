@@ -334,13 +334,17 @@ class _ArenaScreenState extends State<ArenaScreen> {
                 decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
                 child: Text(tr('لم يتقنها أحد بعد. كن أول من يتقنها اليوم.'), textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
               )
-            else
+            else ...[
+              _Podium(top: top, me: c.uid),
+              if (top.length > 3) const SizedBox(height: 12),
+            ],
+            if (top.length > 3)
               Container(
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
                 child: Column(children: [
-                  for (var i = 0; i < top.length; i++) ...[
-                    if (i > 0) Divider(height: 1, indent: 60, color: cs.outlineVariant.withValues(alpha: 0.4)),
+                  for (var i = 3; i < top.length; i++) ...[
+                    if (i > 3) Divider(height: 1, indent: 60, color: cs.outlineVariant.withValues(alpha: 0.4)),
                     InkWell(
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: '${top[i]['n'] ?? ''}'))),
                       child: Container(
@@ -372,6 +376,75 @@ class _ArenaScreenState extends State<ArenaScreen> {
             ),
           ]);
         },
+      ),
+    );
+  }
+}
+
+/// The first three of the day on three steps: the first in the middle and highest, in gold;
+/// the second and the third on his two sides, in silver and bronze.
+class _Podium extends StatelessWidget {
+  final List<Map<String, dynamic>> top;
+  final String? me;
+  const _Podium({required this.top, this.me});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final soft = softInk(context);
+    Widget place(int rank) {
+      if (rank > top.length) return const Expanded(child: SizedBox());
+      final e = top[rank - 1];
+      final name = '${e['n'] ?? ''}';
+      final tone = rank == 1 ? _gold : (rank == 2 ? _silver : _bronze);
+      final stepH = rank == 1 ? 74.0 : (rank == 2 ? 54.0 : 40.0);
+      final av = rank == 1 ? 62.0 : 50.0;
+      final mine = me != null && e['u'] == me;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: name))),
+          child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: tone, width: 2.4)),
+              child: DurarAvatar(name, size: av),
+            ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: mine ? brownOf(context) : null)),
+            ),
+            Text('${ar((e['p'] as num?)?.toInt() ?? 0)}%', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: tone, height: 1.4)),
+            Text(_triesText((e['a'] as num?)?.toInt() ?? 1), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: soft)),
+            const SizedBox(height: 6),
+            Container(
+              height: stepH,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tone.withValues(alpha: 0.95), tone.withValues(alpha: 0.55)]),
+              ),
+              child: Text(ar(rank), style: TextStyle(fontSize: rank == 1 ? 30 : 24, fontWeight: FontWeight.w800, color: Colors.white)),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 0),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
+      child: SizedBox(
+        height: 232,
+        // the first in the middle, the second and the third on his two sides
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [place(2), place(1), place(3)]),
       ),
     );
   }

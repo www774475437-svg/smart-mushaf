@@ -12,12 +12,14 @@ import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
+import '../services/notify.dart';
 import '../services/store.dart';
 import 'ayah_sheet.dart';
 import '../data/gharib.dart';
 import 'gharib_sheet.dart';
 import '../data/layout.dart';
 import 'books.dart';
+import 'khatma.dart';
 import 'common.dart';
 import 'repeat_sheet.dart';
 import 'fihris.dart';
@@ -68,7 +70,13 @@ class _MushafScreenState extends State<MushafScreen> {
   int page = 1;
   bool bars = true;
   int? selectedG;
-  bool? _builtScroll;
+  int? _builtScroll;
+  final BookScrollCtl _bsc = BookScrollCtl();
+  Widget? _scrollW, _bookW;
+  String _scrollKey = '', _bookKey = '';
+
+  /// How the page is read now: 0 turning pages, 1 the mushaf as one vertical strip, 2 a book as one vertical strip.
+  int get _mode => !AppSettings.I.scrollMode ? 0 : (AppSettings.I.books.isEmpty ? 1 : 2);
   Timer? _autoTimer;
   bool autoOn = false;
   bool autoWide = false;
@@ -217,7 +225,11 @@ class _MushafScreenState extends State<MushafScreen> {
     _saveTimer = Timer(const Duration(milliseconds: 450), () {
       if (!mounted) return;
       UserStore.I.setLastPage(page);
-      MushafLayout.I.preload(page);
+      MushafLayout.I.preload(page).then((_) {
+        for (final p in [page + 1, page - 1, page + 2]) {
+          warmMushafPage(p);
+        }
+      });
     });
   }
 
@@ -228,6 +240,8 @@ class _MushafScreenState extends State<MushafScreen> {
     pos.sort((a, b) => a.index.compareTo(b.index));
     final p = pos.first.index + 1;
     if (p != page) {
+      // the page after the next is made ready while this one is still passing
+      warmMushafPage(p > page ? p + 2 : p - 2);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _setPage(p);
       });
@@ -246,6 +260,7 @@ class _MushafScreenState extends State<MushafScreen> {
     final wasOn = prev == null || QuranData.I.ayahs[prev].page == page;
     // in vertical reading the page glides after the reciter by itself; only the start of a recitation jumps to its page
     if (AppSettings.I.scrollMode && AppSettings.I.books.isEmpty && prev != null && MushafLayout.I.ready) return;
+    if (_mode == 2 && prev != null) return;
     if (p != page && wasOn) _goTo(p);
   }
 
@@ -316,6 +331,8 @@ class _MushafScreenState extends State<MushafScreen> {
           _isc.jumpTo(index: p - 1);
         }
       }
+    } else if (AppSettings.I.scrollMode) {
+      _bsc.toPage(p);
     } else if (_pc.hasClients) {
       if (animate && (p - page).abs() <= 3) {
         _pc.animateToPage(p - 1, duration: const Duration(milliseconds: 420), curve: Curves.easeInOut);
@@ -439,7 +456,8 @@ class _MushafScreenState extends State<MushafScreen> {
         final st = AppSettings.I;
         final col = pageColors(st.theme);
         // a page read with its books is turned sideways like the mushaf itself
-        final scroll = st.scrollMode && st.books.isEmpty;
+        final mode = _mode;
+        final scroll = mode == 1;
         final bk = st.books.join(',');
         if (bk != _cacheBooks) {
           final was = _cacheBooks;
@@ -447,16 +465,18 @@ class _MushafScreenState extends State<MushafScreen> {
           _pageCache.clear();
           if (was.isEmpty != bk.isEmpty) _pickHint();
         }
-        if (_builtScroll != null && _builtScroll != scroll) {
+        if (_builtScroll != null && _builtScroll != mode) {
           _autoTimer?.cancel();
           autoOn = false;
-          if (!scroll) {
+          _scrollW = null;
+          _bookW = null;
+          if (mode == 0) {
             final old = _pc;
             _pc = PageController(initialPage: page - 1);
             WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
           }
         }
-        _builtScroll = scroll;
+        _builtScroll = mode;
         return Scaffold(
           backgroundColor: col.bg,
           body: Listener(
@@ -472,7 +492,7 @@ class _MushafScreenState extends State<MushafScreen> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => bars = !bars),
-                  child: scroll ? _scrollView() : _pageView(),
+                  child: scroll ? _scrollView() : (mode == 2 ? _bookScroll() : _pageView()),
                 ),
               ),
               _topBar(col),
@@ -488,6 +508,13 @@ class _MushafScreenState extends State<MushafScreen> {
                     onClose: () => setState(() => _hint = null),
                   ),
                 ),
+              Positioned(
+                top: MediaQuery.of(context).padding.top + (_hint != null ? 168 : (bars ? 60 : 30)),
+                left: 0,
+                right: 0,
+                child: _khatmaDone(),
+              ),
+              Positioned(left: 0, right: 0, top: 120, bottom: 220, child: _backToReciter()),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
               // when the bars have left, the reciting button stays within reach; not over a tafsir
               // or a translation, where it would cover the text (the one in the bar remains)
@@ -567,15 +594,136 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   Widget _scrollView() {
-    return ScrollablePositionedList.builder(
-      key: const ValueKey('scroll'),
-      itemCount: 604,
-      initialScrollIndex: page - 1,
-      itemScrollController: _isc,
-      itemPositionsListener: _ipl,
-      scrollOffsetController: _soc,
-      padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top, bottom: MediaQuery.of(context).padding.bottom + 60),
-      itemBuilder: (_, i) => MushafPage(page: i + 1, expand: false, selectedG: selectedG, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning),
+    // The very same list is handed back while nothing in it changed, so passing from a page to
+    // the next (which only moves the number in the bar) does not build the pages again.
+    final mq = MediaQuery.of(context);
+    final key = '$selectedG|${mq.padding.top}|${mq.padding.bottom}|${mq.size.height}';
+    if (_scrollW == null || key != _scrollKey) {
+      _scrollKey = key;
+      final sel = selectedG;
+      _scrollW = ScrollablePositionedList.builder(
+        key: const ValueKey('scroll'),
+        itemCount: 604,
+        initialScrollIndex: page - 1,
+        itemScrollController: _isc,
+        itemPositionsListener: _ipl,
+        scrollOffsetController: _soc,
+        minCacheExtent: mq.size.height * 0.6,
+        padding: EdgeInsets.only(top: mq.padding.top, bottom: mq.padding.bottom + 60),
+        itemBuilder: (_, i) => RepaintBoundary(
+            child: MushafPage(page: i + 1, expand: false, selectedG: sel, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning)),
+      );
+    }
+    return _scrollW!;
+  }
+
+  /// A tafsir or a translation read downwards: every ayah with its book under it, one after another.
+  Widget _bookScroll() {
+    final key = '$selectedG|${AppSettings.I.books.join(',')}';
+    if (_bookW == null || key != _bookKey) {
+      _bookKey = key;
+      _bookW = BookPage(
+        key: const ValueKey('bookscroll'),
+        page: page,
+        books: List<String>.of(AppSettings.I.books),
+        selectedG: selectedG,
+        onLongPress: _openAyah,
+        continuous: true,
+        controller: _bsc,
+        onPage: (p) {
+          if (mounted && p != page) _setPage(p);
+        },
+      );
+    }
+    return _bookW!;
+  }
+
+  /// Marks today's wird of the khatma as read, from the top of its last page.
+  Widget _khatmaDone() {
+    return ListenableBuilder(
+      listenable: UserStore.I,
+      builder: (context, _) {
+        final us = UserStore.I;
+        final next = us.khatmaNext;
+        if (!us.hasKhatma || us.khatmaPaused || next == 0 || us.khatmaTo(next) != page) return const SizedBox.shrink();
+        return Center(
+          child: Pulse(
+            low: 0.94,
+            child: Material(
+              color: const Color(0xFF2E8B63),
+              shape: const StadiumBorder(),
+              elevation: 3,
+              shadowColor: Colors.black38,
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: () {
+                  us.toggleKhatmaDay(next);
+                  Notify.syncKhatma();
+                  toast(context, 'سُجّل الورد ${ar(next)} في ختمتك');
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.check_circle_rounded, color: Colors.white, size: 19),
+                    const SizedBox(width: 7),
+                    Text(tr('أتممتُ الوِرد'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// While a recitation goes on in another page: an arrow at the middle of the side that page
+  /// lies on, which brings the reader back to what is being recited.
+  Widget _backToReciter() {
+    return ListenableBuilder(
+      listenable: AudioCtl.I,
+      builder: (context, _) {
+        final a = AudioCtl.I;
+        final g = a.active ? a.currentG : null;
+        if (g == null) return const SizedBox.shrink();
+        final rp = QuranData.I.ayahs[g].page;
+        if (rp == page) return const SizedBox.shrink();
+        final ahead = rp > page;
+        final vertical = _mode != 0;
+        return Align(
+          // the mushaf reads from right to left: the pages ahead lie to the left
+          alignment: ahead ? Alignment.centerLeft : Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Pulse(
+              low: 0.9,
+              child: Tooltip(
+                message: 'العودة إلى ما يقرؤه القارئ • ص ${ar(rp)}',
+                child: Material(
+                  color: const Color(0xFF2E8B63).withValues(alpha: 0.94),
+                  shape: const CircleBorder(side: BorderSide(color: Colors.white70, width: 1.4)),
+                  elevation: 4,
+                  shadowColor: Colors.black45,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => _goTo(rp),
+                    child: SizedBox(
+                      width: 46,
+                      height: 46,
+                      child: Icon(
+                          vertical
+                              ? (ahead ? Icons.keyboard_double_arrow_down_rounded : Icons.keyboard_double_arrow_up_rounded)
+                              : (ahead ? Icons.keyboard_double_arrow_left_rounded : Icons.keyboard_double_arrow_right_rounded),
+                          color: Colors.white,
+                          size: 26),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -653,6 +801,40 @@ class _MushafScreenState extends State<MushafScreen> {
                         ),
                       ),
                       SizedBox(width: cs < 40 ? 4 : 6),
+                      if (UserStore.I.hasKhatma) ...[
+                        Tooltip(
+                          message: 'الختمة',
+                          child: Material(
+                            color: face,
+                            shape: const CircleBorder(),
+                            elevation: 2.5,
+                            shadowColor: Colors.black38,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => showKhatmaSheet(context, onGo: _fromIndex),
+                              child: SizedBox(
+                                width: cs,
+                                height: cs,
+                                child: Stack(alignment: Alignment.center, children: [
+                                  SizedBox(
+                                    width: cs - 5,
+                                    height: cs - 5,
+                                    child: CircularProgressIndicator(
+                                      value: UserStore.I.khatmaDone.length / UserStore.I.khatmaDays,
+                                      strokeWidth: 2.4,
+                                      strokeCap: StrokeCap.round,
+                                      color: const Color(0xFF2E8B63),
+                                      backgroundColor: ic.withValues(alpha: 0.10),
+                                    ),
+                                  ),
+                                  Icon(Icons.auto_stories_rounded, color: ic, size: cs * 0.44),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: cs < 40 ? 4 : 6),
+                      ],
                       if (AppSettings.I.books.isEmpty) ...[
                         circle(autoOn ? Icons.pause_circle_outline_rounded : Icons.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
                             color: autoOn ? col.accent : null),
@@ -986,6 +1168,7 @@ class _MushafPageState extends State<MushafPage> {
       if (st.notes.containsKey(id)) b.write('|n$id');
     }
     if (st.isPageBookmarked(widget.page)) b.write('|pb');
+    if (st.hasKhatma) b.write('|k${st.khatmaNext}${st.khatmaPaused ? 'p' : ''}');
     return b.toString();
   }
 
@@ -1497,9 +1680,9 @@ class _BigPlayer extends StatelessWidget {
               GestureDetector(
                 onTap: a.stop,
                 child: CircleAvatar(
-                  radius: 13,
+                  radius: 16,
                   backgroundColor: Colors.grey.withValues(alpha: 0.22),
-                  child: const Icon(Icons.close_rounded, size: 16, color: kGoldDeep),
+                  child: const Icon(Icons.close_rounded, size: 18, color: kGoldDeep),
                 ),
               ),
               Expanded(
@@ -1528,16 +1711,28 @@ class _BigPlayer extends StatelessWidget {
                   a.currentG != null &&
                   page != null &&
                   q.ayahs[a.currentG!].page != page)
-                GestureDetector(
-                  onTap: onLocate,
-                  child: CircleAvatar(
-                    radius: 13,
-                    backgroundColor: green,
-                    child: const Icon(Icons.replay_rounded, size: 17, color: Colors.white),
+                Pulse(
+                  low: 0.88,
+                  child: Tooltip(
+                    message: tr('العودة إلى ما يقرؤه القارئ'),
+                    child: GestureDetector(
+                      onTap: onLocate,
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFF2E8B63),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.2),
+                          boxShadow: const [BoxShadow(color: Color(0x332E8B63), blurRadius: 8, offset: Offset(0, 2))],
+                        ),
+                        child: const Icon(Icons.undo_rounded, size: 19, color: Colors.white),
+                      ),
+                    ),
                   ),
                 )
               else
-                const SizedBox(width: 26),
+                const SizedBox(width: 32),
             ],
           ),
           StreamBuilder<Duration>(

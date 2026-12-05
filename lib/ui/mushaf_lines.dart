@@ -85,8 +85,10 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   }
 
   /// Natural width of each line at font size 100.
-  List<double> _measure(List<LLine> lines, String font, bool glyphs) {
-    return _widths.putIfAbsent('$font:${widget.page}', () {
+  List<double> _measure(List<LLine> lines, String font, bool glyphs) => _measureFor(widget.page, lines, font, glyphs);
+
+  static List<double> _measureFor(int page, List<LLine> lines, String font, bool glyphs) {
+    return _widths.putIfAbsent('$font:$page', () {
       final out = <double>[];
       for (final l in lines) {
         if (l.kind != 'w') {
@@ -129,6 +131,13 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     // the ayah marks: a warm brown that sits quietly on the cream page
     final info = night ? const Color(0xFFC9A24A) : const Color(0xFFA5803A); // gold in both, as in the printed mushaf
     final small = TextStyle(color: labelBrown(AppSettings.I.theme), fontSize: 15, fontWeight: FontWeight.w500);
+    // the ayah today's wird of the khatma begins at: its number is filled green, with «ابدأ» above it
+    int? khG;
+    final us = UserStore.I;
+    if (widget.showInfo && widget.recite == null && us.hasKhatma && !us.khatmaPaused && us.khatmaNext > 0) {
+      final kf = q.pageAyahs[us.khatmaFrom(us.khatmaNext)];
+      if (kf.isNotEmpty) khG = kf.first;
+    }
 
     final body = LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
@@ -237,6 +246,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             final bg = bgs[k];
             final startRun = k == 0 || bgs[k - 1] != bg;
             final endRun = k == n - 1 || bgs[k + 1] != bg;
+            final khHere = wd.end && khG != null && wd.g == khG;
             kids.add(GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false))
@@ -254,6 +264,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 padding: EdgeInsets.symmetric(horizontal: gap),
                 decoration: key == widget.reciteStart
                     ? const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFF2E9E5B), width: 3.5)))
+                    : khHere
+                    ? const BoxDecoration(color: Color(0xFF2E8B63), shape: BoxShape.circle)
                     : bg == null
                     ? null
                     : BoxDecoration(
@@ -270,9 +282,28 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                     textDirection: TextDirection.rtl,
                     softWrap: false,
                     overflow: TextOverflow.visible,
-                    style: TextStyle(fontFamily: font, fontSize: fs, color: fgs[k], height: glyphs ? 1.3 : 1.6)),
+                    style: TextStyle(fontFamily: font, fontSize: fs, color: khHere ? Colors.white : fgs[k], height: glyphs ? 1.3 : 1.6)),
               ),
             ));
+            if (khHere) {
+              final cell = kids.removeLast();
+              kids.add(Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+                cell,
+                Positioned(
+                  top: -lineH * 0.30,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: lineH * 0.16, vertical: lineH * 0.02),
+                      decoration: BoxDecoration(color: const Color(0xFF2E8B63), borderRadius: BorderRadius.circular(lineH)),
+                      child: Text('ابدأ',
+                          textDirection: TextDirection.rtl,
+                          softWrap: false,
+                          style: TextStyle(fontFamily: 'Tajawal', fontSize: lineH * 0.25, height: 1.25, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ]));
+            }
           }
           child = FittedBox(
             fit: BoxFit.scaleDown,
@@ -426,4 +457,16 @@ class SurahFrame extends StatelessWidget {
       );
     });
   }
+}
+
+/// Gets a page ready before it is reached: its font is loaded and its lines measured, so the
+/// page itself is drawn without a pause when the reader scrolls to it.
+Future<void> warmMushafPage(int page) async {
+  final lay = MushafLayout.I;
+  if (!lay.ready || page < 1 || page > lay.pages.length) return;
+  if (lay.qcf) await lay.ensureFont(page);
+  final glyphs = lay.qcf && lay.fontReady(page);
+  final font = glyphs ? 'QCF$page' : 'UthmanicHafs';
+  if (_MushafLinesPageState._widths.containsKey('$font:$page')) return;
+  _MushafLinesPageState._measureFor(page, lay.pages[page - 1], font, glyphs);
 }

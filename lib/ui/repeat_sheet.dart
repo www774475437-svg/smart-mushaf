@@ -44,8 +44,48 @@ class _RepeatSheetState extends State<_RepeatSheet> {
 
   String _ref(int g) => '${surahName(q.ayahs[g].s)}: ${ar(q.ayahs[g].a)}';
 
+  /// Whole surahs: from the first ayah of one to the last ayah of another.
+  Future<void> _pickSurah(bool start) async {
+    var v = q.ayahs[start ? from : to].s - 1;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SizedBox(
+        height: 320,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(tr(start ? 'من سورة' : 'إلى سورة'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+          Expanded(
+            child: CupertinoPicker(
+              itemExtent: 40,
+              scrollController: FixedExtentScrollController(initialItem: v),
+              onSelectedItemChanged: (i) => v = i,
+              children: [for (var s = 1; s <= 114; s++) Center(child: Text('${ar(s)}. ${surahName(s)}', style: const TextStyle(fontSize: 18)))],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: SoftButton(label: tr('تم'), onTap: () => Navigator.pop(ctx)),
+          ),
+        ]),
+      ),
+    );
+    if (!mounted) return;
+    final s = v + 1;
+    setState(() {
+      if (start) {
+        from = q.surahStart[s];
+        if (to < from) to = q.surahEndG(s);
+      } else {
+        to = q.surahEndG(s);
+        if (to < from) from = q.surahStart[s];
+      }
+    });
+  }
+
   Future<void> _pick(bool start) async {
-    final s = q.ayahs[from].s;
+    final s = q.ayahs[start ? from : to].s;
     final first = q.surahStart[s], n = q.surahCount[s];
     var v = (start ? from : to) - first;
     await showModalBottomSheet<void>(
@@ -157,6 +197,14 @@ class _RepeatSheetState extends State<_RepeatSheet> {
           ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+            child: Text(tr('السور'), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
+          ),
+          _card([
+            _line('من سورة', surahName(q.ayahs[from].s), () => _pickSurah(true)),
+            _line('إلى سورة', surahName(q.ayahs[to].s), () => _pickSurah(false)),
+          ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Text(tr('المقطع'), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
           ),
           _card([_line('من', _ref(from), () => _pick(true)), _line('إلى', _ref(to), () => _pick(false))]),

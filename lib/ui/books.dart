@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../data/layout.dart';
 import '../data/quran.dart';
@@ -160,12 +161,25 @@ class HintCard extends StatelessWidget {
 const String _basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 /// One page of the mushaf read ayah by ayah, each ayah followed by the chosen books.
+/// Moves a book read in one long vertical strip to a page of the mushaf.
+class BookScrollCtl {
+  _BookPageState? _s;
+  void toPage(int p) => _s?._toPage(p);
+}
+
 class BookPage extends StatefulWidget {
   final int page;
   final List<String> books;
   final int? selectedG;
   final void Function(int g) onLongPress;
-  const BookPage({super.key, required this.page, required this.books, this.selectedG, required this.onLongPress});
+
+  /// Vertical reading: the whole mushaf as one strip of ayahs with their tafsir, starting at [page];
+  /// [onPage] tells which page of the mushaf the top of the screen is in.
+  final bool continuous;
+  final BookScrollCtl? controller;
+  final ValueChanged<int>? onPage;
+  const BookPage(
+      {super.key, required this.page, required this.books, this.selectedG, required this.onLongPress, this.continuous = false, this.controller, this.onPage});
   @override
   State<BookPage> createState() => _BookPageState();
 }
@@ -195,10 +209,60 @@ class _BookPageState extends State<BookPage> {
     _ready = Future.wait([for (final b in widget.books) TafsirService.I.fullList(TafsirService.I.byId(b))]).then((_) {});
   }
 
+  // vertical reading
+  final ItemScrollController _isc = ItemScrollController();
+  final ItemPositionsListener _ipl = ItemPositionsListener.create();
+  late final ValueNotifier<int> _top = ValueNotifier<int>(_firstOf(widget.page));
+
+  int _firstOf(int p) {
+    final ids = QuranData.I.pageAyahs[p.clamp(1, 604)];
+    return ids.isEmpty ? 0 : ids.first;
+  }
+
+  void _toPage(int p) {
+    if (_isc.isAttached) _isc.jumpTo(index: _firstOf(p));
+  }
+
+  void _onPos() {
+    if (!mounted) return;
+    var first = -1;
+    for (final p in _ipl.itemPositions.value) {
+      if (p.itemTrailingEdge > 0.10 && (first < 0 || p.index < first)) first = p.index;
+    }
+    if (first < 0 || first == _top.value) return;
+    final was = QuranData.I.ayahs[_top.value].page;
+    final now = QuranData.I.ayahs[first].page;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _top.value = first;
+      if (now != was) widget.onPage?.call(now);
+    });
+  }
+
+  /// The size of the ayahs: the reading size, changed with the tafsir when two fingers pinch.
+  late double _ayah = AppSettings.I.fontSize;
+  double? _ayahStart;
+
+  void _onSet() {
+    if (!mounted || _pinchStart != null) return;
+    final st = AppSettings.I;
+    if (st.fontSize != _ayah || st.bookFont != _font) {
+      setState(() {
+        _ayah = st.fontSize;
+        _font = st.bookFont;
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _prepare();
+    widget.controller?._s = this;
+    if (widget.continuous) _ipl.itemPositions.addListener(_onPos);
+    AppSettings.I.addListener(_onSet);
     AudioCtl.I.addListener(_follow);
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
   }
@@ -207,10 +271,15 @@ class _BookPageState extends State<BookPage> {
   void didUpdateWidget(covariant BookPage old) {
     super.didUpdateWidget(old);
     _prepare();
+    widget.controller?._s = this;
   }
 
   @override
   void dispose() {
+    if (widget.controller?._s == this) widget.controller?._s = null;
+    _ipl.itemPositions.removeListener(_onPos);
+    AppSettings.I.removeListener(_onSet);
+    _top.dispose();
     AudioCtl.I.removeListener(_follow);
     _scroll.dispose();
     super.dispose();
@@ -237,7 +306,7 @@ class _BookPageState extends State<BookPage> {
           }
           any = true;
           found++;
-          if (out.isNotEmpty) out.add(TextSpan(text: ' ', style: TextStyle(fontFamily: quranFont(), fontSize: (AppSettings.I.fontSize + 3) * (wd.end ? 0.15 : 0.35))));
+          if (out.isNotEmpty) out.add(TextSpan(text: ' ', style: TextStyle(fontFamily: quranFont(), fontSize: (_ayah + 3) * (wd.end ? 0.15 : 0.35))));
           out.add(TextSpan(text: wd.c, style: TextStyle(fontFamily: 'QCF$pg', color: wd.end ? col.accent : null)));
         }
       }
@@ -252,6 +321,14 @@ class _BookPageState extends State<BookPage> {
     if (!mounted || !AudioCtl.I.active) return;
     final g = AudioCtl.I.currentG;
     if (g == null || g == _followed) return;
+    if (widget.continuous) {
+      // the strip moves down with the reciter while the reader is still near what is recited
+      if (!AppSettings.I.followAudio || !_isc.isAttached) return;
+      if ((QuranData.I.ayahs[g].page - QuranData.I.ayahs[_top.value].page).abs() > 1) return;
+      _followed = g;
+      _isc.scrollTo(index: g, alignment: 0.04, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+      return;
+    }
     final ids = QuranData.I.pageAyahs[widget.page];
     final i = ids.indexOf(g);
     if (i < 0) return;
@@ -399,11 +476,17 @@ class _BookPageState extends State<BookPage> {
             child: Column(children: [
               SizedBox(
                 height: 30,
-                child: Row(children: [
-                  Text('الجزء ${first?.juz ?? 1}', style: small),
-                  const Spacer(),
-                  Text(surahName(first?.s ?? 1), style: small),
-                ]),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _top,
+                  builder: (context, tg, _) {
+                    final f = widget.continuous ? q.ayahs[tg] : first;
+                    return Row(children: [
+                      Text('الجزء ${f?.juz ?? 1}', style: small),
+                      const Spacer(),
+                      Text(surahName(f?.s ?? 1), style: small),
+                    ]);
+                  },
+                ),
               ),
               Expanded(
                 child: Listener(
@@ -412,20 +495,40 @@ class _BookPageState extends State<BookPage> {
                     if (_fingers.length == 2) {
                       _pinchStart = _spread();
                       _fontStart = _font;
+                      _ayahStart = _ayah;
                     }
                   },
                   onPointerMove: (e) {
                     if (!_fingers.containsKey(e.pointer)) return;
                     _fingers[e.pointer] = e.position;
                     if (_fingers.length == 2 && _pinchStart != null && _pinchStart! > 20) {
-                      final f = (_fontStart! * _spread() / _pinchStart!).clamp(13.0, 30.0);
-                      if ((f - _font).abs() > 0.4) setState(() => _font = f);
+                      final k = _spread() / _pinchStart!;
+                      final f = (_fontStart! * k).clamp(13.0, 30.0);
+                      // the ayahs grow and shrink with the tafsir under them
+                      final a = ((_ayahStart ?? _ayah) * k).clamp(16.0, 40.0);
+                      if ((f - _font).abs() > 0.4 || (a - _ayah).abs() > 0.5) {
+                        setState(() {
+                          _font = f;
+                          _ayah = a;
+                        });
+                      }
                     }
                   },
                   onPointerUp: (e) => _lift(e.pointer),
                   onPointerCancel: (e) => _lift(e.pointer),
                   // only the ayahs on screen are built (a heavy tafsir under every ayah was what made it stutter)
-                  child: CustomScrollView(
+                  child: widget.continuous
+                      ? ScrollablePositionedList.builder(
+                          itemCount: q.ayahs.length,
+                          initialScrollIndex: _firstOf(widget.page),
+                          itemScrollController: _isc,
+                          itemPositionsListener: _ipl,
+                          minCacheExtent: 700,
+                          addAutomaticKeepAlives: false,
+                          padding: const EdgeInsets.only(bottom: 90),
+                          itemBuilder: (context, g) => _ayahItem(g, col, th, src, pageMark: true),
+                        )
+                      : CustomScrollView(
                     controller: _scroll,
                     cacheExtent: 900,
                     slivers: [
@@ -435,51 +538,7 @@ class _BookPageState extends State<BookPage> {
                         delegate: SliverChildBuilderDelegate(
                           childCount: ids.length,
                           addAutomaticKeepAlives: false,
-                          (context, idx) {
-                      final g = ids[idx];
-                      final ay = q.ayahs[g];
-                      return Column(key: _keys.putIfAbsent(g, () => GlobalKey()), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        if (ay.a == 1) ...[
-                          Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: SurahFrame(s: ay.s, col: col, height: 44)),
-                          if (ay.s != 1 && ay.s != 9)
-                            Text(_basmala,
-                                textAlign: TextAlign.center,
-                                textDirection: TextDirection.rtl,
-                                style: TextStyle(fontFamily: quranFont(), fontSize: st.fontSize + 1, height: 2, color: col.text)),
-                        ],
-                        GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onLongPress: () => widget.onLongPress(g),
-                          child: ListenableBuilder(
-                            listenable: AudioCtl.I,
-                            builder: (c, _) {
-                              final playing = AudioCtl.I.active && AudioCtl.I.currentG == g;
-                              final bg = playing
-                                  ? col.accent.withValues(alpha: 0.22)
-                                  : g == widget.selectedG
-                                  ? kEmerald.withValues(alpha: 0.15)
-                                  : null;
-                              return Container(
-                                margin: const EdgeInsets.symmetric(vertical: 4),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: bg == null ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-                                child: Text.rich(
-                                  TextSpan(children: _mushafSpans(ay, col) ?? [
-                                    TextSpan(text: '${ay.text} '),
-                                    if (ay.sajda) TextSpan(text: tr('۩ '), style: TextStyle(color: col.accent)),
-                                    TextSpan(text: ayahMark(ay.a), style: TextStyle(color: col.accent)),
-                                  ]),
-                                  textDirection: TextDirection.rtl,
-                                  textAlign: TextAlign.start,
-                                  style: TextStyle(fontFamily: quranFont(), fontSize: st.fontSize + 3, height: 2.0, color: col.text),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        for (final t in src) _card(t, g, col, th, src.length > 1),
-                      ]);
-                          },
+                          (context, idx) => _ayahItem(ids[idx], col, th, src),
                         ),
                       ),
                     ),
@@ -488,10 +547,79 @@ class _BookPageState extends State<BookPage> {
               ),
             ]),
           ),
-          PositionedDirectional(end: 8, bottom: 6, child: IgnorePointer(child: PageNumberBadge(page: widget.page, col: col))),
+          PositionedDirectional(
+            end: 8,
+            bottom: 6,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<int>(
+                valueListenable: _top,
+                builder: (context, tg, _) => PageNumberBadge(page: widget.continuous ? q.ayahs[tg].page : widget.page, col: col),
+              ),
+            ),
+          ),
         ]),
       ),
     );
+  }
+
+  /// One ayah as the mushaf writes it, with the chosen books under it.
+  Widget _ayahItem(int g, PageColors col, ReadTheme th, List<TafsirSource> src, {bool pageMark = false}) {
+    final q = QuranData.I;
+    final ay = q.ayahs[g];
+    final newPage = pageMark && g > 0 && q.ayahs[g - 1].page != ay.page;
+    return Column(key: widget.continuous ? ValueKey(g) : _keys.putIfAbsent(g, () => GlobalKey()), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (newPage)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
+          child: Row(children: [
+            Expanded(child: Container(height: 1, color: labelBrown(th).withValues(alpha: 0.25))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text('${tr('صفحة')} ${ar(ay.page)}', style: TextStyle(color: labelBrown(th), fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ),
+            Expanded(child: Container(height: 1, color: labelBrown(th).withValues(alpha: 0.25))),
+          ]),
+        ),
+      if (ay.a == 1) ...[
+        Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: SurahFrame(s: ay.s, col: col, height: 44)),
+        if (ay.s != 1 && ay.s != 9)
+          Text(_basmala,
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(fontFamily: quranFont(), fontSize: _ayah + 1, height: 2, color: col.text)),
+      ],
+      GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onLongPress: () => widget.onLongPress(g),
+        child: ListenableBuilder(
+          listenable: AudioCtl.I,
+          builder: (c, _) {
+            final playing = AudioCtl.I.active && AudioCtl.I.currentG == g;
+            final bg = playing
+                ? col.accent.withValues(alpha: 0.22)
+                : g == widget.selectedG
+                ? kEmerald.withValues(alpha: 0.15)
+                : null;
+            return Container(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: bg == null ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+              child: Text.rich(
+                TextSpan(children: _mushafSpans(ay, col) ?? [
+                  TextSpan(text: '${ay.text} '),
+                  if (ay.sajda) TextSpan(text: tr('۩ '), style: TextStyle(color: col.accent)),
+                  TextSpan(text: ayahMark(ay.a), style: TextStyle(color: col.accent)),
+                ]),
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.start,
+                style: TextStyle(fontFamily: quranFont(), fontSize: _ayah + 3, height: 2.0, color: col.text),
+              ),
+            );
+          },
+        ),
+      ),
+      for (final t in src) _card(t, g, col, th, src.length > 1),
+    ]);
   }
 
   void _lift(int pointer) {
@@ -499,6 +627,7 @@ class _BookPageState extends State<BookPage> {
     if (_fingers.length < 2 && _pinchStart != null) {
       _pinchStart = null;
       if (_font != AppSettings.I.bookFont) AppSettings.I.bookFont = _font;
+      if (_ayah != AppSettings.I.fontSize) AppSettings.I.fontSize = _ayah;
     }
   }
 }

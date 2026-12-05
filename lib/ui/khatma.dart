@@ -462,3 +462,140 @@ class _KhatmaHistory extends StatelessWidget {
     );
   }
 }
+
+/// The page he stopped at inside today's wird (or its first page when he has not begun it).
+int khatmaResumePage() {
+  final st = UserStore.I;
+  final next = st.khatmaNext;
+  if (!st.hasKhatma || next == 0) return st.lastPage.clamp(1, 604);
+  final a = st.khatmaFrom(next), b = st.khatmaTo(next);
+  final lp = st.lastPage;
+  return lp > a && lp <= b ? lp : a;
+}
+
+/// The khatma, from inside the mushaf: its name, today's wird from where to where, and one
+/// button that takes him back to where he stopped. [onGo] opens a page of the mushaf.
+Future<void> showKhatmaSheet(BuildContext context, {required void Function(int page, int? g) onGo}) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ListenableBuilder(
+        listenable: UserStore.I,
+        builder: (ctx, _) {
+          final st = UserStore.I;
+          final q = QuranData.I;
+          final dark = isDark(ctx);
+          final cs = Theme.of(ctx).colorScheme;
+          final soft = softInk(ctx);
+          final brown = brownOf(ctx);
+          final next = st.khatmaNext;
+          final n = st.khatmaDays;
+          Widget round(IconData i, String tip, VoidCallback f) => Tooltip(
+                message: tip,
+                child: Material(
+                  color: cs.surface,
+                  shape: const CircleBorder(),
+                  child: InkWell(customBorder: const CircleBorder(), onTap: f, child: SizedBox(width: 44, height: 44, child: Icon(i, color: brown, size: 22))),
+                ),
+              );
+          Widget side(String top, int page, bool first) {
+            final ids = q.pageAyahs[page];
+            final a = q.ayahs[ids.isEmpty ? 0 : (first ? ids.first : ids.last)];
+            return Expanded(
+              child: Column(children: [
+                Text(top, style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(surahName(a.s), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                Text('الآية ${ar(a.a)}', style: TextStyle(fontSize: 13, color: soft, height: 1.6)),
+                Text('ص ${ar(page)}', style: TextStyle(fontSize: 13, color: soft, height: 1.6)),
+              ]),
+            );
+          }
+
+          final body = <Widget>[
+            Row(children: [
+              round(Icons.format_list_bulleted_rounded, tr('كل الختمات والأوراد'), () {
+                Navigator.pop(ctx);
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen()));
+              }),
+              const Spacer(),
+              round(Icons.close_rounded, tr('إغلاق'), () => Navigator.pop(ctx)),
+            ]),
+            const SizedBox(height: 6),
+            Center(
+              child: ProgressRing(
+                value: n == 0 ? 0 : st.khatmaDone.length / n,
+                size: 74,
+                stroke: 7,
+                alive: false,
+                child: Text('${ar(n == 0 ? 0 : (st.khatmaDone.length * 100 / n).round())}%', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brown)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(st.khatmaName.isEmpty ? tr('الختمة') : st.khatmaName,
+                textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.5)),
+          ];
+          if (st.khatmaFinished) {
+            body.addAll([
+              const SizedBox(height: 8),
+              Text(tr('أتممت الختمة، تقبّل الله منك'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _green, height: 1.7)),
+              const SizedBox(height: 16),
+              SoftButton(
+                  label: tr('ختمة جديدة'),
+                  icon: Icons.add_rounded,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showNewKhatma(context);
+                  }),
+            ]);
+          } else {
+            final from = st.khatmaFrom(next), to = st.khatmaTo(next);
+            final at = khatmaResumePage();
+            body.addAll([
+              Text('الورد رقم ${ar(next)} من ${ar(n)}', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: soft, height: 1.7)),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+                decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(24)),
+                child: Row(children: [
+                  side(tr('من'), from, true),
+                  Icon(uiRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, color: soft, size: 22),
+                  side(tr('إلى'), to, false),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              SoftButton(
+                  label: at == from ? 'ابدأ من ص ${ar(from)}' : 'استئناف من ص ${ar(at)}',
+                  icon: Icons.play_arrow_rounded,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    final ids = q.pageAyahs[at];
+                    onGo(at, at == from && ids.isNotEmpty ? ids.first : null);
+                  }),
+              const SizedBox(height: 10),
+              SoftButton(
+                  label: tr('أتممتُ هذا الوِرد'),
+                  icon: Icons.check_rounded,
+                  soft: true,
+                  onTap: () {
+                    st.toggleKhatmaDay(next);
+                    Notify.syncKhatma();
+                  }),
+              if (st.khatmaPaused)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(tr('الختمة متوقفة مؤقتًا'), textAlign: TextAlign.center, style: TextStyle(color: soft, fontWeight: FontWeight.w600)),
+                ),
+            ]);
+          }
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
+            decoration: BoxDecoration(color: dark ? const Color(0xFF070709) : const Color(0xFFF2F2F7), borderRadius: const BorderRadius.vertical(top: Radius.circular(30))),
+            child: SafeArea(
+              top: false,
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 14, 18, 18), children: body),
+            ),
+          );
+        },
+      ),
+    );
