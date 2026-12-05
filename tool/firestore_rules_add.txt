@@ -1,0 +1,12 @@
+// To add inside  match /databases/{database}/documents { ... }  (not published yet, 2026-12-05)
+// The quotes in packs of a hundred, and the day's document (the arena's best + the day's totals).
+match /durarPack/{id} {
+  allow read: if true;
+  allow create, update: if request.auth != null
+    && !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
+}
+match /day/{id} {
+  allow read: if true;
+  allow create, update: if request.auth != null
+    && !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
+}

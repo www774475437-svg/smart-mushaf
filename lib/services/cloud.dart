@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'durar_store.dart';
 import 'store.dart';
+import 'use_time.dart';
 
 const String kForumRules = '1. الكلام بأدب واحترام، فلا سبّ ولا سخرية من أحد.\n'
     '2. موضوع المنتدى القرآن وعلومه وكلام أهل العلم.\n'
@@ -345,13 +347,50 @@ class Cloud extends ChangeNotifier {
         'views': 0,
       };
 
+  // ------------------------------------------------------------ the quotes, a hundred to a read
+  //
+  // Every quote is also kept in a pack: durarPack/p{n} holds up to a hundred of them, and
+  // durarPack/head says which pack is being filled. A reader brings a whole pack with one read,
+  // and the next pack only when he reaches the end of what he has. The counts under a quote
+  // (likes, reposts, views) and the removals live in the same pack, each changed with one write.
+
+  DocumentReference<Map<String, dynamic>> get _head => _db.collection('durarPack').doc('head');
+  DocumentReference<Map<String, dynamic>> _pack(int n) => _db.collection('durarPack').doc('p$n');
+
+  final Map<int, Map<String, dynamic>> _packs = {};
+  final Map<String, int> _packOf = {};
+  int _headN = 0, _headAt = 0;
+
+  /// True while older packs remain to be brought.
+  bool get hasMore => _packs.isNotEmpty && (_packs.keys.reduce((a, b) => a < b ? a : b)) > 1;
+
   /// Sends one quote of his to everyone. False when it did not go (it stays on the phone and
   /// goes with the next [sync]).
   Future<bool> publish(Durra d) async {
     if (!signedIn || d.sample || d.text.length > 700 || !publishOn || banned) return false;
     try {
       final id = '${uid}_${d.at}';
-      await _db.collection('durar').doc(id).set(_doc(d));
+      final item = {..._doc(d), 'id': id}..remove('likes')..remove('reposts')..remove('views');
+      final act = _actNow();
+      var into = 1;
+      await _db.runTransaction((tx) async {
+        final h = (await tx.get(_head)).data();
+        var n = (h?['n'] as num?)?.toInt() ?? 1, c = (h?['c'] as num?)?.toInt() ?? 0;
+        if (c >= 100) {
+          n++;
+          c = 0;
+        }
+        into = n;
+        tx.set(_head, {'n': n, 'c': c + 1}, SetOptions(merge: true));
+        tx.set(_pack(n), {
+          'n': n,
+          'items': FieldValue.arrayUnion([item])
+        }, SetOptions(merge: true));
+        tx.set(_db.collection('durar').doc(id), _doc(d));
+        if (act != null) tx.set(_dayRef(arenaDay()), act, SetOptions(merge: true));
+      });
+      if (act != null) _actDone();
+      _packOf[id] = into;
       DurarStore.I.sent(d, id, uid);
       return true;
     } catch (_) {
@@ -363,25 +402,275 @@ class Cloud extends ChangeNotifier {
     if (!signedIn || d.cid.isEmpty) return;
     try {
       await _db.collection('durar').doc(d.cid).delete();
+      final n = _packOf[d.cid];
+      if (n != null) {
+        await _pack(n).set({
+          'rm': {d.cid: true}
+        }, SetOptions(merge: true));
+      }
     } catch (_) {}
   }
 
-  /// His mark on a quote («أعجبني» or «أعاد نشره»), and the count everyone sees.
+  /// His mark on a quote («أعجبني» or «أعاد نشره»), and the count everyone sees: one write.
   Future<void> mark(Durra d, String kind, bool on) async {
     if (!signedIn || d.cid.isEmpty) return;
+    final n = _packOf[d.cid];
+    if (n == null) return;
     try {
-      final ref = _db.collection('durar').doc(d.cid);
-      final mine = ref.collection(kind).doc(uid);
-      on ? await mine.set({'at': DateTime.now().millisecondsSinceEpoch}) : await mine.delete();
-      await ref.update({kind: FieldValue.increment(on ? 1 : -1)});
+      await _pack(n).set({
+        kind == 'likes' ? 'lk' : 'rp': {d.cid: FieldValue.increment(on ? 1 : -1)}
+      }, SetOptions(merge: true));
     } catch (_) {}
   }
 
+  final Set<String> _seen = {};
+
+  /// The views are gathered and sent together, not one write for each.
   Future<void> viewed(Durra d) async {
     if (!signedIn || d.cid.isEmpty || d.uid == uid) return;
+    _seen.add(d.cid);
+    if (_seen.length >= 40) await flushViews();
+  }
+
+  Future<void> flushViews() async {
+    if (!signedIn || _seen.isEmpty) return;
+    final by = <int, Map<String, dynamic>>{};
+    for (final id in _seen) {
+      final n = _packOf[id];
+      if (n != null) (by[n] ??= {})[id] = FieldValue.increment(1);
+    }
+    _seen.clear();
     try {
-      await _db.collection('durar').doc(d.cid).update({'views': FieldValue.increment(1)});
+      for (final e in by.entries) {
+        await _pack(e.key).set({'vw': e.value}, SetOptions(merge: true));
+      }
     } catch (_) {}
+  }
+
+  void _keepPack(int n, Map<String, dynamic> m, {bool full = false}) {
+    _packs[n] = m;
+    if (full) {
+      SharedPreferences.getInstance().then((p) => p.setString('dp$n', jsonEncode(m))).catchError((_) => false);
+    }
+  }
+
+  Future<bool> _bring(int n, {bool fresh = false}) async {
+    if (n < 1) return false;
+    if (!fresh) {
+      if (_packs.containsKey(n)) return true;
+      final p = await SharedPreferences.getInstance();
+      final had = p.getString('dp$n');
+      if (had != null && had.isNotEmpty) {
+        try {
+          _packs[n] = Map<String, dynamic>.from(jsonDecode(had) as Map);
+          return true;
+        } catch (_) {}
+      }
+    }
+    final m = (await _pack(n).get()).data();
+    if (m == null) return false;
+    // a pack that is no longer being filled is kept on the phone and not read again
+    _keepPack(n, _plain(m), full: n < _headN);
+    return true;
+  }
+
+  /// Firestore values made plain, so a pack can be kept as text.
+  Map<String, dynamic> _plain(Map<String, dynamic> m) => Map<String, dynamic>.from(jsonDecode(jsonEncode(m, toEncodable: (o) => '$o')) as Map);
+
+  void _lay() {
+    final docs = <(String, Map<String, dynamic>)>[];
+    final gone = <String>{};
+    for (final e in _packs.entries) {
+      final m = e.value;
+      final lk = m['lk'] as Map? ?? const {}, rp = m['rp'] as Map? ?? const {}, vw = m['vw'] as Map? ?? const {}, rm = m['rm'] as Map? ?? const {};
+      for (final x in (m['items'] as List? ?? const [])) {
+        final it = Map<String, dynamic>.from(x as Map);
+        final id = '${it['id'] ?? ''}';
+        if (id.isEmpty) continue;
+        _packOf[id] = e.key;
+        if (rm[id] == true) {
+          gone.add(id);
+          continue;
+        }
+        it['likes'] = lk[id] ?? 0;
+        it['reposts'] = rp[id] ?? 0;
+        it['views'] = vw[id] ?? 0;
+        docs.add((id, it));
+      }
+    }
+    DurarStore.I.merge(docs, uid, prune: false, gone: gone);
+  }
+
+  /// The next hundred, when he reaches the end of what he has: one read, or none if the phone kept it.
+  Future<void> loadMore() async {
+    if (!ready || _syncing || !hasMore) return;
+    _syncing = true;
+    try {
+      final low = _packs.keys.reduce((a, b) => a < b ? a : b);
+      if (await _bring(low - 1)) _lay();
+    } catch (_) {}
+    _syncing = false;
+    notifyListeners();
+  }
+
+  /// For the developer, once: the quotes published before the packs are laid into them.
+  Future<String> migratePacks() async {
+    if (!isDev) return 'للمطوّر وحده';
+    try {
+      final h = (await _head.get()).data();
+      if (h != null) return 'الحِزم موجودة من قبل';
+      final q = await _db.collection('durar').orderBy('at').limit(500).get();
+      var n = 1, c = 0;
+      var items = <Map<String, dynamic>>[];
+      Future<void> put() async {
+        if (items.isEmpty) return;
+        await _pack(n).set({'n': n, 'items': items});
+      }
+
+      for (final x in q.docs) {
+        if (c >= 100) {
+          await put();
+          n++;
+          c = 0;
+          items = [];
+        }
+        items.add({...x.data(), 'id': x.id}..remove('likes')..remove('reposts')..remove('views'));
+        c++;
+      }
+      await put();
+      await _head.set({'n': n, 'c': c});
+      return 'نُقلت ${q.docs.length} درّة إلى ${n} حزمة';
+    } catch (e) {
+      return 'تعذّر النقل';
+    }
+  }
+
+  // ------------------------------------------------------------ the day: the arena and the count of the active
+  //
+  // day/d{n} is one document for a day: the page everyone memorizes, the best of those who
+  // recited it, how many took part, and the day's totals (who opened the app, minutes read and
+  // heard, recitations). A reader writes to it once a day at most.
+
+  DocumentReference<Map<String, dynamic>> _dayRef(int d) => _db.collection('day').doc('d$d');
+
+  /// The day's document as last read, and when.
+  Map<String, dynamic> dayDoc = {};
+  int _dayDocDay = 0, _dayDocAt = 0;
+
+  /// What the day's count gains from this reader, or null when today was already sent.
+  Map<String, dynamic>? _actNow() {
+    final u = UseTime.I;
+    if (u.todaySent) return null;
+    return {
+      'act': FieldValue.increment(1),
+      'rd': FieldValue.increment(u.rdDay ~/ 60),
+      'ls': FieldValue.increment(u.lsDay ~/ 60),
+      'ts': FieldValue.increment(u.tsDay),
+    };
+  }
+
+  void _actDone() {
+    UseTime.I.markSent(arenaDay());
+    _stats();
+  }
+
+  /// His lifetime totals on his own page, for him and for whoever opens it.
+  Future<void> _stats() async {
+    if (!signedIn) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await _db.collection('users').doc(uid).set({
+        'st': {...UseTime.I.totals, 'win': p.getInt('x_arWins') ?? 0, 'pg': UserStore.I.dayPages.values.fold<int>(0, (a, b) => a + b)}
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  /// On opening the app: a day that ended without being sent is sent now, once.
+  Future<void> flushActivity() async {
+    if (!signedIn) return;
+    final u = UseTime.I;
+    final pd = u.pending;
+    if (pd == null) return;
+    final d = (pd['d'] as num?)?.toInt() ?? 0;
+    if (d <= 0) return;
+    try {
+      await _dayRef(d).set({
+        'act': FieldValue.increment(1),
+        'rd': FieldValue.increment((pd['rd'] as num?)?.toInt() ?? 0),
+        'ls': FieldValue.increment((pd['ls'] as num?)?.toInt() ?? 0),
+        'ts': FieldValue.increment((pd['ts'] as num?)?.toInt() ?? 0),
+      }, SetOptions(merge: true));
+      u.clearPending();
+      _stats();
+    } catch (_) {}
+  }
+
+  /// Reads today's document (one read), not more often than every three minutes.
+  Future<void> arenaLoad({bool force = false}) async {
+    if (!ready) return;
+    final d = arenaDay(), now = DateTime.now().millisecondsSinceEpoch;
+    if (!force && _dayDocDay == d && now - _dayDocAt < 180000) return;
+    try {
+      final m = (await _dayRef(d).get()).data();
+      dayDoc = m == null ? {} : _plain(m);
+      _dayDocDay = d;
+      _dayDocAt = now;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// The best of today, in order: the higher share first, then the fewer tries, then who came first.
+  List<Map<String, dynamic>> get arenaTop =>
+      _dayDocDay == arenaDay() ? [for (final e in (dayDoc['top'] as List? ?? const [])) Map<String, dynamic>.from(e as Map)] : [];
+  int get arenaCount => _dayDocDay == arenaDay() ? ((dayDoc['c'] as num?)?.toInt() ?? 0) : 0;
+
+  static int _order(Map<String, dynamic> a, Map<String, dynamic> b) {
+    int v(Map<String, dynamic> m, String k) => (m[k] as num?)?.toInt() ?? 0;
+    if (v(a, 'p') != v(b, 'p')) return v(b, 'p').compareTo(v(a, 'p'));
+    if (v(a, 'a') != v(b, 'a')) return v(a, 'a').compareTo(v(b, 'a'));
+    return v(a, 't').compareTo(v(b, 't'));
+  }
+
+  /// Writes his result of today's page among the best. [first] when this is his first entry today.
+  /// Returns an Arabic error text, or null when it went.
+  Future<String?> arenaSubmit(int pct, int tries, {required bool first, required String name}) async {
+    if (!signedIn) return 'ادخل بحسابك ليُكتب اسمك بين المتسابقين.';
+    if (banned) return 'حسابك موقوف.';
+    final d = arenaDay(), ref = _dayRef(d);
+    final act = _actNow();
+    try {
+      await _db.runTransaction((tx) async {
+        final m = (await tx.get(ref)).data() ?? {};
+        final top = [for (final e in (m['top'] as List? ?? const [])) Map<String, dynamic>.from(e as Map)];
+        top.removeWhere((e) => e['u'] == uid);
+        top.add({'u': uid, 'n': name.length > 40 ? name.substring(0, 40) : name, 'p': pct, 'a': tries, 't': DateTime.now().millisecondsSinceEpoch});
+        top.sort(_order);
+        tx.set(ref, {
+          'page': arenaPage(d),
+          'top': top.length > 50 ? top.sublist(0, 50) : top,
+          if (first) 'c': FieldValue.increment(1),
+          ...?act,
+        }, SetOptions(merge: true));
+      });
+      if (act != null) _actDone();
+      await arenaLoad(force: true);
+      return null;
+    } on FirebaseException catch (e) {
+      return e.code == 'permission-denied' ? 'الميدان لم يُفتح بعد. يُفتح قريبًا.' : 'تعذّر إرسال النتيجة. تحقّق من الإنترنت.';
+    } catch (_) {
+      return 'تعذّر إرسال النتيجة. تحقّق من الإنترنت.';
+    }
+  }
+
+  /// For the developer: a day's totals (one read).
+  Future<Map<String, int>> devDay(int d) async {
+    try {
+      final m = (await _dayRef(d).get()).data() ?? {};
+      int v(String k) => (m[k] as num?)?.toInt() ?? 0;
+      return {'act': v('act'), 'rd': v('rd'), 'ls': v('ls'), 'ts': v('ts'), 'c': v('c')};
+    } catch (_) {
+      return {};
+    }
   }
 
   // ------------------------------------------------------------ his own records, kept with the account
@@ -452,20 +741,33 @@ class Cloud extends ChangeNotifier {
 
   bool _syncing = false;
 
-  /// What he wrote before signing in goes up; what the others published comes down.
+  /// What he wrote before signing in goes up; what the others published comes down: the pack
+  /// being filled (and the one before it while that is still short), two or three reads, and not
+  /// more often than every three minutes.
   Future<void> sync() async {
-    if (!signedIn || _syncing) return;
+    if (!ready || _syncing) return;
     _syncing = true;
     final s = DurarStore.I;
     try {
       await s.load();
-      for (final d in [...s.all]) {
-        if (d.mine && !d.sample && d.cid.isEmpty) await publish(d);
+      if (signedIn) {
+        for (final d in [...s.all]) {
+          if (d.mine && !d.sample && d.cid.isEmpty) await publish(d);
+        }
+        await flushViews();
       }
-      final q = await _db.collection('durar').orderBy('at', descending: true).limit(300).get();
-      s.merge([
-        for (final x in q.docs) (x.id, x.data()),
-      ], uid);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - _headAt > 180000) {
+        final h = (await _head.get()).data();
+        _headN = (h?['n'] as num?)?.toInt() ?? 0;
+        _headAt = now;
+        if (_headN > 0) {
+          await _bring(_headN, fresh: true);
+          final c = ((_packs[_headN]?['items'] as List?)?.length) ?? 0;
+          if (c < 30 && _headN > 1) await _bring(_headN - 1);
+          _lay();
+        }
+      }
     } catch (_) {}
     _syncing = false;
     notifyListeners();

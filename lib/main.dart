@@ -22,6 +22,8 @@ import 'ui/listen.dart';
 import 'ui/library.dart';
 import 'ui/hifz_plan.dart';
 import 'ui/khatma.dart';
+import 'services/cloud.dart';
+import 'services/use_time.dart';
 import 'services/notify.dart';
 import 'services/prayer_ctl.dart';
 import 'ui/majlis.dart';
@@ -51,6 +53,9 @@ Future<void> main() async {
   try {
     await PrayerCtl.I.init();
   } catch (_) {}
+  UseTime.I.start().then((_) {
+    if (!kStoreBuild) Cloud.I.init().then((_) => Cloud.I.flushActivity());
+  });
   runApp(const SmartMushafApp());
   // the books he reads are read into memory while the app is idle, so opening them never stutters
   Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));

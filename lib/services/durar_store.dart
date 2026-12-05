@@ -196,7 +196,7 @@ class DurarStore extends ChangeNotifier {
   }
 
   /// What everyone published, laid over what is on the phone: his marks stay, the counts follow.
-  void merge(List<(String, Map<String, dynamic>)> docs, String me) {
+  void merge(List<(String, Map<String, dynamic>)> docs, String me, {bool prune = true, Set<String> gone = const {}}) {
     final byCid = {for (final d in all) if (d.cid.isNotEmpty) d.cid: d};
     final seen = <String>{};
     for (final (id, m) in docs) {
@@ -231,7 +231,8 @@ class DurarStore extends ChangeNotifier {
           views: views));
     }
     // what its owner removed leaves the phones too (only among the newest, which were all read)
-    if (docs.length < 300) all.removeWhere((d) => d.cid.isNotEmpty && !seen.contains(d.cid) && !d.saved);
+    if (prune && docs.length < 300) all.removeWhere((d) => d.cid.isNotEmpty && !seen.contains(d.cid) && !d.saved);
+    if (gone.isNotEmpty) all.removeWhere((d) => gone.contains(d.cid) && !d.saved);
     all.sort((a, b) => b.at.compareTo(a.at));
     _save();
   }

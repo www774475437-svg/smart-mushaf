@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../services/cloud.dart';
 import '../services/durar_store.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../services/settings.dart';
+import '../services/use_time.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 
@@ -769,6 +772,16 @@ class DevBoxScreen extends StatelessWidget {
                 _row(context, Icons.admin_panel_settings_outlined, 'المشرفون', '${c.mods.length} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => go(const ModsScreen())),
                 _row(context, Icons.forum_outlined, 'إشراف المنتدى', 'من يكتب، والفاصل، والحدّ اليومي، والقواعد', () => go(const ForumAdminScreen())),
                 const Divider(height: 28),
+                const _DevNumbers(),
+                _row(context, Icons.local_fire_department_outlined, 'استهلاك Firebase', 'القراءات والكتابات اليوم', () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication)),
+                _row(context, Icons.shop_outlined, 'Google Play', 'التنزيلات والتقييمات', () => launchUrl(Uri.parse('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/app-dashboard'), mode: LaunchMode.externalApplication)),
+                _row(context, Icons.apple, 'App Store Connect', 'التنزيلات و TestFlight', () => launchUrl(Uri.parse('https://appstoreconnect.apple.com/apps'), mode: LaunchMode.externalApplication)),
+                _row(context, Icons.inventory_2_outlined, 'انقل الدرر القديمة إلى الحِزم', 'مرة واحدة: لتُقرأ كل مئة درّة بقراءة واحدة', () async {
+                  toast(context, 'جارٍ النقل…');
+                  final m = await c.migratePacks();
+                  if (context.mounted) toast(context, m);
+                }),
+                const Divider(height: 28),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
                   child: Text(tr('النشر في «درر»: شغّل وأوقف'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brownOf(context))),
@@ -786,6 +799,52 @@ class DevBoxScreen extends StatelessWidget {
                     onChanged: (v) => c.setConfig({'hidden': !v})),
               ]),
       ),
+    );
+  }
+}
+
+/// Today's and yesterday's totals for the developer: who was active, and how long all of them read and listened.
+class _DevNumbers extends StatefulWidget {
+  const _DevNumbers();
+  @override
+  State<_DevNumbers> createState() => _DevNumbersState();
+}
+
+class _DevNumbersState extends State<_DevNumbers> {
+  Map<String, int> a = {}, b = {};
+  @override
+  void initState() {
+    super.initState();
+    final d = arenaDay();
+    Cloud.I.devDay(d).then((v) => mounted ? setState(() => a = v) : null);
+    Cloud.I.devDay(d - 1).then((v) => mounted ? setState(() => b = v) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String h(int m) => m < 60 ? '$m د' : '${m ~/ 60} س';
+    Widget line(String t, Map<String, int> m) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            SizedBox(width: 54, child: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w800))),
+            for (final e in [('${m['act'] ?? 0}', 'نشِط'), (h(m['rd'] ?? 0), 'قراءة'), (h(m['ls'] ?? 0), 'استماع'), ('${m['ts'] ?? 0}', 'تسميع'), ('${m['c'] ?? 0}', 'أتقن')])
+              Expanded(
+                child: Column(children: [
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(e.$1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+                  Text(tr(e.$2), style: TextStyle(fontSize: 11, color: softInk(context))),
+                ]),
+              ),
+          ]),
+        );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        line('اليوم', a),
+        line('أمس', b),
+        Text(tr('من دخل بحسابه فقط، ويُرسَل عدّ اليوم مرة واحدة. اليوم يكتمل غدًا.'), style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.6)),
+      ]),
     );
   }
 }

@@ -8,6 +8,8 @@ import '../services/durar_store.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import '../services/use_time.dart';
+import 'arena.dart';
 import 'durar_forum.dart';
 import 'kutub.dart';
 import 'reader.dart' show MushafScreen;
@@ -318,6 +320,7 @@ class _DurarScreenState extends State<DurarScreen> {
   @override
   void dispose() {
     _qc.dispose();
+    Cloud.I.flushViews();
     super.dispose();
   }
 
@@ -344,36 +347,6 @@ class _DurarScreenState extends State<DurarScreen> {
       l = l.where((d) => normalizeAr('${d.ayah} ${d.text} ${d.title} ${d.author} ${d.by}').contains(n));
     }
     return l.toList();
-  }
-
-  Widget _tabs(BuildContext context) {
-    final ink = _ink(context);
-    final soft = softInk(context);
-    Widget t(int i, String label) {
-      final on = tab == i;
-      return Expanded(
-        child: InkWell(
-          onTap: () => setState(() => tab = i),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 10, bottom: 8),
-              child: Text(tr(label), style: TextStyle(fontSize: 14.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? ink : soft)),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              height: 3,
-              width: on ? 46 : 0,
-              decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2)),
-            ),
-          ]),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
-      child: Row(children: [t(0, 'لك'), t(1, 'من تتابعهم'), t(2, 'الشيوخ')]),
-    );
   }
 
   /// The sheikhs he pinned, at the top towards the left.
@@ -454,10 +427,17 @@ class _DurarScreenState extends State<DurarScreen> {
       if (tab == 1) return const _Empty('لم تتابع أحدًا بعد.\nاضغط على اسم قارئ لتفتح صفحته، ثم اضغط «متابعة»، فتظهر درره هنا.');
       return const _Empty('لا درر بعد.\nافتح كتابًا أو تفسيرًا، وظلّل النص الذي أعجبك، ثم اضغط علامة «درر».', toBooks: true);
     }
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 120),
-      itemCount: l.length,
-      itemBuilder: (c, i) => DurraRow(l[i], key: ValueKey(l[i].id)),
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        // near the end: the hundred before these
+        if (n.metrics.axis == Axis.vertical && n.metrics.pixels > n.metrics.maxScrollExtent - 900) Cloud.I.loadMore();
+        return false;
+      },
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 120),
+        itemCount: l.length,
+        itemBuilder: (c, i) => DurraRow(l[i], key: ValueKey(l[i].id)),
+      ),
     );
   }
 
@@ -521,6 +501,11 @@ class _DurarScreenState extends State<DurarScreen> {
                             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
                             icon: Icon(Icons.forum_outlined, color: ink)),
                         IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Icons.search_rounded, color: ink)),
+                        GlassMenuButton<int>(
+                          icon: Icon(Icons.tune_rounded, color: ink),
+                          items: const [(0, 'كل الدرر', Icons.auto_stories_outlined), (1, 'من تتابعهم', Icons.people_outline_rounded), (2, 'الشيوخ', Icons.school_outlined)],
+                          onSelected: (v) => setState(() => tab = v),
+                        ),
                         const SizedBox(width: 4),
                       ]),
               ),
@@ -536,7 +521,23 @@ class _DurarScreenState extends State<DurarScreen> {
                         child: Text(Cloud.I.notice, style: const TextStyle(color: Color(0xFFB3352E), fontWeight: FontWeight.w700, height: 1.6)),
                       ),
               ),
-              _tabs(context),
+              if (!searching) const ArenaStrip(),
+              if (tab != 0 && !searching)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Row(children: [
+                    Text(tr(tab == 1 ? 'من تتابعهم' : 'الشيوخ'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
+                    const Spacer(),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => setState(() => tab = 0),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Text(tr('كل الدرر'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brownOf(context))),
+                      ),
+                    ),
+                  ]),
+                ),
               if (s.fav.isNotEmpty) _favs(context),
               Expanded(child: Stack(children: [const Positioned.fill(child: _Backdrop()), Positioned.fill(child: _feed(context))])),
             ]),
@@ -765,6 +766,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                 ),
               ]),
             ),
+            if (me) const _LifeLine(),
             if (me) const _AccountLine(),
             Container(
               decoration: BoxDecoration(border: Border(top: BorderSide(color: _line(context)), bottom: BorderSide(color: _line(context)))),
@@ -906,6 +908,45 @@ class _AccountLine extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+String _span(int sec) {
+  final m = sec ~/ 60;
+  if (m < 60) return '${ar(m)} د';
+  final h = m ~/ 60;
+  return h < 100 ? '${ar(h)} س ${ar(m % 60)} د' : '${ar(h)} س';
+}
+
+/// His lifetime in the app: how long he read and listened, how often he recited, the days he came.
+class _LifeLine extends StatelessWidget {
+  const _LifeLine();
+  @override
+  Widget build(BuildContext context) {
+    final u = UseTime.I;
+    return ListenableBuilder(
+      listenable: Listenable.merge([u, AppSettings.I]),
+      builder: (context, _) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(color: brownOf(context).withValues(alpha: 0.07), borderRadius: BorderRadius.circular(18)),
+        child: Row(children: [
+          for (final e in [
+            (_span(u.rd), 'قراءة'),
+            (_span(u.ls), 'استماع'),
+            (ar(u.ts), 'تسميع'),
+            (ar(u.days), 'يوم نشاط'),
+            (ar(ArenaMine.wins), 'صفحة أتقنها'),
+          ])
+            Expanded(
+              child: Column(children: [
+                FittedBox(fit: BoxFit.scaleDown, child: Text(e.$1, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink(context)))),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(tr(e.$2), style: TextStyle(fontSize: 11.5, color: softInk(context)))),
+              ]),
+            ),
+        ]),
+      ),
     );
   }
 }

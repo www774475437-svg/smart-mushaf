@@ -12,3 +12,4 @@ Play app id: 4973412212288570001 (developer 8984346814956444322)
 web OAuth client id: 1081919849981-sh0g1d7rgnec4rhs754c4bbeedk9k5gc.apps.googleusercontent.com
 Firestore rules 2026-12-04: added private/{uid}/** (owner read+write only) for each reader's backup.
 Firestore rules 2026-12-04 (2): config, mods, bans, forum, reports, dm added; developer = www774475437@gmail.com verified; moderators = docs in mods/.
+TODO 2026-12-05: publish rules for durarPack/{id} and day/{id} (text in tool/firestore_rules_add.txt). Until then the arena board, packs and the daily count fail quietly.

@@ -8,6 +8,7 @@ import '../data/layout.dart';
 import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
+import '../services/use_time.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/offline_asr.dart';
@@ -38,6 +39,9 @@ class TasmeeScreen extends StatefulWidget {
 
   /// What the last finished recitation came to (right words, the others, when), for the pages that send him here to be examined.
   static (int, int, int)? lastResult;
+
+  /// How many words the page of the last result has (a page left in the middle is judged by all of them).
+  static int lastWords = 0;
   @override
   State<TasmeeScreen> createState() => _TasmeeScreenState();
 }
@@ -732,6 +736,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     }
     final all = ok + red + hint + tk + skip;
     TasmeeScreen.lastResult = (ok, all - ok, DateTime.now().millisecondsSinceEpoch);
+    TasmeeScreen.lastWords = words.length;
+    if (all >= 3) UseTime.I.recited();
     if (all < 3) return;
     final pct = (100 * ok / all).round();
     final q = QuranData.I;
