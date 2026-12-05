@@ -394,7 +394,15 @@ class Cloud extends ChangeNotifier {
       DurarStore.I.sent(d, id, uid);
       return true;
     } catch (_) {
-      return false;
+      // the packs are not open yet: the quote alone, as it was kept before
+      try {
+        final id = '${uid}_${d.at}';
+        await _db.collection('durar').doc(id).set(_doc(d));
+        DurarStore.I.sent(d, id, uid);
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
   }
 
@@ -758,9 +766,17 @@ class Cloud extends ChangeNotifier {
       }
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now - _headAt > 180000) {
-        final h = (await _head.get()).data();
+        Map<String, dynamic>? h;
+        try {
+          h = (await _head.get()).data();
+        } catch (_) {}
         _headN = (h?['n'] as num?)?.toInt() ?? 0;
         _headAt = now;
+        if (_headN == 0) {
+          // the packs are not there yet: the quotes as they were kept before, one by one
+          final q = await _db.collection('durar').orderBy('at', descending: true).limit(100).get();
+          s.merge([for (final x in q.docs) (x.id, x.data())], uid, prune: false);
+        }
         if (_headN > 0) {
           await _bring(_headN, fresh: true);
           final c = ((_packs[_headN]?['items'] as List?)?.length) ?? 0;
