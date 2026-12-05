@@ -424,12 +424,16 @@ class _Tool extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // a small family of quiet colours, each tile taking one, so the grid is of one piece yet not flat
+    const family = [Color(0xFF8A5E24), Color(0xFF2E6B57), Color(0xFF9A6B3A), Color(0xFF4F6B7A)];
+    final t = family[title.codeUnits.fold<int>(0, (a, b) => a + b) % family.length];
     return SoftCard(
       radius: 24,
+      tint: t,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        TintSquare(icon, brownOf(context)),
+        TintSquare(icon, t),
         const SizedBox(height: 10),
         Text(tr(title), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
         const SizedBox(height: 6),

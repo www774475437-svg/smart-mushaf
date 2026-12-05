@@ -51,14 +51,14 @@ PageColors pageColors(ReadTheme t) {
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 
 ThemeData buildTheme(bool dark) {
-  final bg = dark ? const Color(0xFF0B1311) : const Color(0xFFFBF8F1); // warm cream
+  final bg = dark ? const Color(0xFF0B1311) : const Color(0xFFF2F1ED); // the quiet grey of the phone's settings, a breath warmer
   final scheme = ColorScheme.fromSeed(
     seedColor: kEmerald,
     brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
     primary: dark ? const Color(0xFF7BCBB0) : kEmerald,
     secondary: kGold,
-    surface: dark ? const Color(0xFF131D1A) : const Color(0xFFFFFDF9),
+    surface: dark ? const Color(0xFF16201D) : Colors.white,
   );
   return ThemeData(
     useMaterial3: true,
@@ -124,7 +124,7 @@ ThemeData buildTheme(bool dark) {
         color: scheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20), side: BorderSide(color: dark ? Colors.white10 : const Color(0x0F000000)))),
+            borderRadius: BorderRadius.circular(22), side: BorderSide(color: dark ? Colors.white10 : Colors.transparent))),
     dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), surfaceTintColor: Colors.transparent),
     bottomSheetTheme: const BottomSheetThemeData(
         surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)))),
@@ -214,12 +214,82 @@ class IconSquare extends StatelessWidget {
   const IconSquare(this.icon, this.color, {super.key, this.size = 34});
   @override
   Widget build(BuildContext context) {
-    // calm: a plain brown icon, no coloured box
-    return SizedBox(
+    // one family for every row: a soft tinted square, the mark in the app's brown
+    final c = isDark(context) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
+    return Container(
       width: size,
       height: size,
-      child: Icon(icon, color: isDark(context) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24), size: size * 0.72),
+      decoration: BoxDecoration(color: c.withValues(alpha: isDark(context) ? 0.16 : 0.11), borderRadius: BorderRadius.circular(size * 0.28)),
+      child: Icon(icon, color: c, size: size * 0.6),
     );
+  }
+}
+
+/// Crystal: what is behind shows through, blurred, under a bright edge and a soft light from above.
+/// The bottom bar, the round buttons over the pages and the floating sheets are all made of it.
+class Glass extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final double tint;
+  final bool lifted;
+  const Glass({super.key, required this.child, this.radius = 28, this.tint = 1, this.lifted = true});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final r = BorderRadius.circular(radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: lifted
+            ? [
+                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 22, offset: const Offset(0, 8)),
+                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.2 : 0.04), blurRadius: 3, offset: const Offset(0, 1)),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: r,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? [Colors.white.withValues(alpha: 0.16 * tint), Colors.white.withValues(alpha: 0.07 * tint)]
+                    : [Colors.white.withValues(alpha: 0.82 * tint), Colors.white.withValues(alpha: 0.62 * tint)],
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.9), width: 1.2),
+            ),
+            child: Material(type: MaterialType.transparency, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round crystal button, one size everywhere.
+class GlassCircle extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+  final double size;
+  final Color? color;
+  final String? tip;
+  const GlassCircle(this.icon, {super.key, this.onTap, this.size = 46, this.color, this.tip});
+  @override
+  Widget build(BuildContext context) {
+    final w = Glass(
+      radius: size / 2,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: size, height: size, child: Icon(icon, size: size * 0.46, color: color ?? (isDark(context) ? Colors.white : const Color(0xFF1F1B14)))),
+      ),
+    );
+    return tip == null ? w : Tooltip(message: tip!, child: w);
   }
 }
 
@@ -234,7 +304,7 @@ class GroupCard extends StatelessWidget {
     for (var i = 0; i < children.length; i++) {
       items.add(children[i]);
       if (i < children.length - 1) {
-        items.add(Divider(height: 1, indent: 16, endIndent: 56, color: dark ? Colors.white10 : Colors.black12));
+        items.add(Divider(height: 1, thickness: 0.6, indent: 16, endIndent: 62, color: dark ? Colors.white10 : const Color(0x1A000000)));
       }
     }
     return Padding(
@@ -255,7 +325,6 @@ class GroupCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(24),
-              boxShadow: dark ? null : const [BoxShadow(color: Color(0x0F5A4020), blurRadius: 12, offset: Offset(0, 3))],
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(children: items),
@@ -538,26 +607,7 @@ class _NavPillState extends State<NavPill> {
     final tone = _tone(context);
     final rtl = uiRtl;
 
-    Widget glass(Widget child, double r) => DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(r),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.13), blurRadius: 18, offset: const Offset(0, 6))],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(r),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: bg.withValues(alpha: dark ? 0.78 : 0.90),
-                  borderRadius: BorderRadius.circular(r),
-                  border: Border.all(color: line, width: 1),
-                ),
-                child: Material(type: MaterialType.transparency, child: child),
-              ),
-            ),
-          ),
-        );
+    Widget glass(Widget child, double r) => Glass(radius: r, child: child);
 
     Widget circle(IconData icon, VoidCallback? f, String tip, {Color? color}) => Tooltip(
           message: tip,
@@ -640,11 +690,17 @@ class _NavPillState extends State<NavPill> {
                     top: _drag == null ? 0 : -2,
                     bottom: _drag == null ? 0 : -2,
                     width: w + (_drag == null ? 0 : 6),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: tone.withValues(alpha: _drag == null ? (cur < 0 ? 0 : 0.15) : 0.22),
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: tone.withValues(alpha: _drag == null ? 0 : 0.25)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: _drag == null
+                              ? (cur < 0 ? Colors.transparent : (dark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.065)))
+                              : (dark ? Colors.white.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.95)),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: Colors.white.withValues(alpha: _drag == null ? 0 : (dark ? 0.3 : 1)), width: 1.2),
+                          boxShadow: _drag == null ? null : [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 14, offset: const Offset(0, 4))],
+                        ),
                       ),
                     ),
                   ),

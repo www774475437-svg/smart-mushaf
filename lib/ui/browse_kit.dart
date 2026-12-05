@@ -29,16 +29,29 @@ class SoftCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? color;
   final double radius;
-  const SoftCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.radius = 22});
+
+  /// A colour that melts into the white from one corner, as on the adhkar and dua cards.
+  final Color? tint;
+  const SoftCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.radius = 22, this.tint});
 
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
+    final face = color ?? Theme.of(context).colorScheme.surface;
+    final t = tint;
     return Container(
       decoration: BoxDecoration(
-        color: color ?? Theme.of(context).colorScheme.surface,
+        color: t == null ? face : null,
+        gradient: t == null
+            ? null
+            : LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [Color.alphaBlend(t.withValues(alpha: dark ? 0.26 : 0.13), face), face],
+              ),
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: dark ? null : const [BoxShadow(color: Color(0x0F5A4020), blurRadius: 12, offset: Offset(0, 3))],
+        border: t == null ? null : Border.all(color: t.withValues(alpha: dark ? 0.26 : 0.16)),
+        boxShadow: dark ? null : const [BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, 2))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(
