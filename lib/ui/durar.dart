@@ -15,7 +15,7 @@ import 'reader.dart' show MushafScreen;
 // «درر»: what the readers quote from the books, one under another, each with its source.
 // The row under a quote: copy, repost, like, views, save.
 
-Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF0E1614) : Colors.white;
+Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : Colors.white;
 Color _ink(BuildContext c) => isDark(c) ? const Color(0xFFEDE7DA) : const Color(0xFF14110C);
 Color _line(BuildContext c) => isDark(c) ? Colors.white.withValues(alpha: 0.09) : Colors.black.withValues(alpha: 0.08);
 

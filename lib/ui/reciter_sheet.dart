@@ -82,8 +82,8 @@ class AudioTafsirService {
   }
 }
 
-Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF0E1614) : const Color(0xFFF4F0E8);
-Color _card(BuildContext c) => isDark(c) ? const Color(0xFF17211E) : const Color(0xFFFFFCF7);
+Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : const Color(0xFFF4F0E8);
+Color _card(BuildContext c) => isDark(c) ? const Color(0xFF111113) : const Color(0xFFFFFCF7);
 
 /// «اختيار التلاوة»: one tidy list to pick the reciter, plus audio tafsir.
 Future<void> showReciterSheet(BuildContext context, {int? page}) {
@@ -131,14 +131,14 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     await AudioCtl.I.stop();
     Tts.I.speak(parts.join('\n'), key: 'page:${widget.page}');
     if (mounted) {
-      toast(context, 'قراءة التفسير الميسر لهذه الصفحة');
+      toast(context, tr('قراءة التفسير الميسر لهذه الصفحة'));
       Navigator.pop(context);
     }
   }
 
   Future<void> _openTafsir(AudioTafsir t) async {
     final s = _surah;
-    toast(context, 'جارٍ التحميل…');
+    toast(context, tr('جارٍ التحميل…'));
     List<Map<String, dynamic>> ls = [];
     try {
       ls = await AudioTafsirService.lessons(t.id, s);

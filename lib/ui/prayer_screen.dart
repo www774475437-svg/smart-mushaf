@@ -306,9 +306,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
                             await c.setAlert(i, true);
                           }
                           await Notify.syncPrayers();
-                          if (context.mounted) toast(context, 'فُعّلت تنبيهات الصلوات الخمس');
+                          if (context.mounted) toast(context, tr('فُعّلت تنبيهات الصلوات الخمس'));
                         } else if (context.mounted) {
-                          toast(context, 'لم يُسمح بالإشعارات. اسمح بها من إعدادات الجوال ثم عد.');
+                          toast(context, tr('لم يُسمح بالإشعارات. اسمح بها من إعدادات الجوال ثم عد.'));
                         }
                         if (mounted) setState(() {});
                       },
@@ -757,7 +757,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                             tooltip: tr('استمع إلى الأذان'),
                             onPressed: () async {
                               final ok = await AudioCtl.I.playAdhan(e.key, e.value);
-                              if (!ok && context.mounted) toast(context, 'تعذّر تشغيل الأذان. تأكد من الاتصال.');
+                              if (!ok && context.mounted) toast(context, tr('تعذّر تشغيل الأذان. تأكد من الاتصال.'));
                             },
                             icon: Icon(Icons.play_circle_fill_rounded, color: softInk(context), size: 26),
                           ),
@@ -800,8 +800,8 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
               ]),
               const SectionTitle('وقت العصر'),
               card([
-                choice('الشافعي والمالكي والحنبلي', !c.hanafi, () => c.setHanafi(false), sub: 'ظلّ كل شيء مثله'),
-                choice('الحنفي', c.hanafi, () => c.setHanafi(true), sub: 'ظلّ كل شيء مثلاه'),
+                choice('الشافعي والمالكي والحنبلي', !c.hanafi, () => c.setHanafi(false), sub: tr('ظلّ كل شيء مثله')),
+                choice('الحنفي', c.hanafi, () => c.setHanafi(true), sub: tr('ظلّ كل شيء مثلاه')),
               ]),
               const SectionTitle('طريقة الحساب'),
               card([

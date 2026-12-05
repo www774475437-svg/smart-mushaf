@@ -158,7 +158,7 @@ class CopyShare extends StatelessWidget {
         icon: Icon(Icons.copy_rounded, size: 19, color: c),
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: text));
-          if (context.mounted) toast(context, 'تم النسخ');
+          if (context.mounted) toast(context, tr('تم النسخ'));
         },
       ),
       IconButton(

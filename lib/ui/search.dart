@@ -46,7 +46,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     if (!mounted) return;
     if (!_sttReady) {
-      toast(context, 'البحث بالصوت غير متاح هنا. جرّبه في تطبيق الأندرويد واسمح بالميكروفون.');
+      toast(context, tr('البحث بالصوت غير متاح هنا. جرّبه في تطبيق الأندرويد واسمح بالميكروفون.'));
       return;
     }
     FocusScope.of(context).unfocus();

@@ -48,7 +48,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
           mimeType: 'image/png', name: 'ayah_${ay.s}_${ay.a}.png');
       await Share.shareXFiles([file], text: 'سورة ${surahName(ay.s)}: ${ay.a}');
     } catch (_) {
-      if (mounted) toast(context, 'تعذّرت المشاركة');
+      if (mounted) toast(context, tr('تعذّرت المشاركة'));
     }
     if (mounted) setState(() => busy = false);
   }
@@ -91,7 +91,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (withName) ...[
-                      SurahFrame(s: ay.s, col: pageColors(light ? ReadTheme.day : ReadTheme.night), height: 40),
+                      SurahFrame(s: ay.s, col: pageColors(ReadTheme.day), height: 44, forceNight: false),
                       const SizedBox(height: 12),
                     ],
                     Text('﴿${ay.text}﴾',

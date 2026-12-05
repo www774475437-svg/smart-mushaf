@@ -142,10 +142,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       if (mounted) {
         setState(() => _have.add(k));
         AppSettings.I.tasModel = k;
-        toast(context, 'صار التسميع يعمل بلا إنترنت');
+        toast(context, tr('صار التسميع يعمل بلا إنترنت'));
       }
     } catch (_) {
-      if (mounted) toast(context, 'تعذّر التحميل، تأكد من الإنترنت وأعد المحاولة (يكمل من حيث توقف)');
+      if (mounted) toast(context, tr('تعذّر التحميل، تأكد من الإنترنت وأعد المحاولة (يكمل من حيث توقف)'));
     }
     if (mounted) setState(() => _dl = null);
   }
@@ -550,7 +550,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     if (!mounted) return;
     _prompting = false;
     if (!ok) {
-      toast(context, 'تعذّر تشغيل صوت القارئ، تأكد من الإنترنت');
+      toast(context, tr('تعذّر تشغيل صوت القارئ، تأكد من الإنترنت'));
     } else {
       while (idx < words.length && words[idx].g == g) {
         state[words[idx].key] = 3;
@@ -739,7 +739,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final pages = _sPages, slips = Map<int, int>.of(_slips);
     if (done) _newSession(); // what comes next is a new session
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = dark ? Colors.white : const Color(0xFF1B2B26);
+    final ink = dark ? Colors.white : const Color(0xFF1B1B1D);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1172,7 +1172,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   Widget _page(BuildContext context) {
     final q = QuranData.I;
     final col = pageColors(AppSettings.I.theme);
-    final green = AppSettings.I.theme == ReadTheme.night ? const Color(0xFF7BCBB0) : kEmerald;
+    final green = AppSettings.I.theme == ReadTheme.night ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
     final okN = state.values.where((v) => v == 1).length;
     final badN = state.values.where((v) => v == 2 || v == 3 || v == 6).length;
     final tkN = state.values.where((v) => v == 4).length;
@@ -1298,7 +1298,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               return Container(
                 margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
                 padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-                decoration: BoxDecoration(color: kEmeraldDark, borderRadius: BorderRadius.circular(14), border: Border.all(color: kGold, width: 1.2)),
+                decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(22), border: Border.all(color: Colors.white24, width: 1)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Icon(t[0] as IconData, color: kGold, size: 22),
@@ -1317,7 +1317,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     const Spacer(),
                     FilledButton(
                       onPressed: () => _tour >= tips.length - 1 ? close() : setState(() => _tour++),
-                      style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kEmeraldDark, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 18)),
+                      style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 18)),
                       child: Text(_tour >= tips.length - 1 ? tr('تم') : 'التالي'),
                     ),
                     const SizedBox(width: 6),

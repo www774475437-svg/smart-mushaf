@@ -11,7 +11,7 @@ Future<void> openFiqhChapter(BuildContext context, String part) async {
   if (!context.mounted) return;
   final p = FiqhBook.I.pageOfChapter(part);
   if (p < 0) {
-    toast(context, 'تعذّر فتح هذا الموضع من الكتاب');
+    toast(context, tr('تعذّر فتح هذا الموضع من الكتاب'));
     return;
   }
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => FiqhPageScreen(start: p)));

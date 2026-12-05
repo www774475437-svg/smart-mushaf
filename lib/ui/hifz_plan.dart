@@ -166,7 +166,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                         onTap: () async {
                           st.planDone();
                           await Notify.syncPlan();
-                          if (context.mounted) toast(context, 'بارك الله فيك، سُجّل ورد اليوم');
+                          if (context.mounted) toast(context, tr('بارك الله فيك، سُجّل ورد اليوم'));
                         }),
                 ]),
               GroupCard(title: tr('التذكير'), children: [

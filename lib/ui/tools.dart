@@ -513,7 +513,7 @@ class _QadaScreenState extends State<QadaScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                 onPressed: () {
                   _set(_owed, _done + 1);
-                  toast(context, 'سُجّل يوم قضاء');
+                  toast(context, tr('سُجّل يوم قضاء'));
                 },
                 icon: const Icon(Icons.check_rounded),
                 label: Text(tr('قضيت يومًا اليوم'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),

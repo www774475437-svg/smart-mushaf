@@ -108,7 +108,7 @@ class _BookTileState extends State<BookTile> {
       widget.onChanged?.call();
       return true;
     } catch (_) {
-      if (mounted) toast(context, 'تعذّر التنزيل. تحقق من الإنترنت.');
+      if (mounted) toast(context, tr('تعذّر التنزيل. تحقق من الإنترنت.'));
       return false;
     } finally {
       if (mounted) setState(() => _prog = null);
@@ -323,7 +323,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     RowTile(
                       leading: TintSquare(Icons.local_library_rounded, brown),
                       title: tr('كتب أهل العلم'),
-                      sub: 'صحيح البخاري ومسلم، وفضائل القرآن، والتجويد، وغيرها • تُحمَّل عند الحاجة',
+                      sub: tr('صحيح البخاري ومسلم، وفضائل القرآن، والتجويد، وغيرها • تُحمَّل عند الحاجة'),
                       onTap: () => _go(const KutubScreen()),
                     ),
                     RowTile(
@@ -347,13 +347,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     RowTile(
                       leading: TintSquare(Icons.volunteer_activism_rounded, brown),
                       title: tr('الأذكار والدعاء والأسماء الحسنى'),
-                      sub: 'حصن المسلم، فقه الأدعية والأذكار، شرح الأسماء الحسنى',
+                      sub: tr('حصن المسلم، فقه الأدعية والأذكار، شرح الأسماء الحسنى'),
                       onTap: () => _go(const _DhikrShelf()),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.headphones_rounded, brown),
                       title: tr('التفاسير والشروح الصوتية'),
-                      sub: 'في خانة «استمع»',
+                      sub: tr('في خانة «استمع»'),
                       onTap: () => navRequest.value = kTabListen,
                     ),
                   ]),
@@ -362,7 +362,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     RowTile(
                       leading: TintSquare(Icons.record_voice_over_rounded, brown),
                       title: tr('الحفظ والتسميع'),
-                      sub: 'التسميع بالصوت، واختبار الإخفاء',
+                      sub: tr('التسميع بالصوت، واختبار الإخفاء'),
                       onTap: () => _go(const MemorizeScreen()),
                     ),
                     RowTile(
@@ -386,13 +386,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     RowTile(
                       leading: TintSquare(Icons.quiz_rounded, brown),
                       title: tr('اختبار الحفظ'),
-                      sub: 'ثمانية أنواع من الأسئلة',
+                      sub: tr('ثمانية أنواع من الأسئلة'),
                       onTap: () => _go(const QuizScreen(kind: 2)),
                     ),
                     RowTile(
                       leading: TintSquare(Icons.emoji_events_rounded, brown),
                       title: tr('الإنجازات'),
-                      sub: 'الأهداف والأوسمة',
+                      sub: tr('الأهداف والأوسمة'),
                       onTap: () => _go(const AchievementsScreen()),
                     ),
                   ]),
@@ -401,7 +401,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     RowTile(
                       leading: TintSquare(Icons.bookmarks_rounded, brown),
                       title: tr('الفهرس والعلامات'),
-                      sub: 'السور والأجزاء، وعلاماتك وتظليلاتك',
+                      sub: tr('السور والأجزاء، وعلاماتك وتظليلاتك'),
                       onTap: () => showFihris(context, page: lp, onGo: (p, g) {
                         mushafRequest.value = (p, g);
                         navRequest.value = kTabMushaf;
@@ -410,7 +410,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     RowTile(
                       leading: TintSquare(Icons.format_list_numbered_rtl_rounded, brown),
                       title: tr('فهرس السور'),
-                      sub: 'السور والأجزاء، وقراءة السورة بالرواية المختارة',
+                      sub: tr('السور والأجزاء، وقراءة السورة بالرواية المختارة'),
                       onTap: () => _go(const IndexScreen()),
                     ),
                     RowTile(
@@ -516,28 +516,28 @@ class _DhikrShelf extends StatelessWidget {
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.auto_stories_rounded),
             title: tr('فقه الأدعية والأذكار'),
-            sub: 'عبد الرزاق بن عبد المحسن البدر • ثلاثة أجزاء',
+            sub: tr('عبد الرزاق بن عبد المحسن البدر • ثلاثة أجزاء'),
             trailing: ok,
             onTap: () => go(const FiqhBookScreen()),
           ),
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.wb_sunny_rounded),
             title: tr('حصن المسلم'),
-            sub: 'سعيد بن علي بن وهف القحطاني • الأذكار بأبوابها',
+            sub: tr('سعيد بن علي بن وهف القحطاني • الأذكار بأبوابها'),
             trailing: ok,
             onTap: () => go(const AdhkarScreen()),
           ),
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.volunteer_activism_rounded),
             title: tr('الأدعية من القرآن والسنة'),
-            sub: 'أدعية القرآن بنص المصحف، وأبواب الدعاء المأثور',
+            sub: tr('أدعية القرآن بنص المصحف، وأبواب الدعاء المأثور'),
             trailing: ok,
             onTap: () => go(const DuaScreen()),
           ),
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.menu_book_rounded),
             title: tr('شرح أسماء الله الحسنى'),
-            sub: 'سعيد بن علي بن وهف القحطاني • 99 اسمًا',
+            sub: tr('سعيد بن علي بن وهف القحطاني • 99 اسمًا'),
             trailing: ok,
             onTap: () => go(const AsmaScreen()),
           ),

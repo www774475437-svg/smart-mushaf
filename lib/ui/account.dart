@@ -49,7 +49,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final at = await c.remoteBackupAt();
     if (!mounted) return;
     if (at == 0) {
-      toast(context, 'لا نسخة محفوظة في حسابك بعد.');
+      toast(context, tr('لا نسخة محفوظة في حسابك بعد.'));
       return;
     }
     final ok = await showDialog<bool>(

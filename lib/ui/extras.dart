@@ -62,7 +62,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 onTap: () async {
                   final b = await Kutub.I.open(id);
                   if (b == null || !context.mounted) {
-                    if (context.mounted) toast(context, 'الكتاب غير محمَّل. حمّله من «كتب أهل العلم»');
+                    if (context.mounted) toast(context, tr('الكتاب غير محمَّل. حمّله من «كتب أهل العلم»'));
                     return;
                   }
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: id, book: b, start: page)));

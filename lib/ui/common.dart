@@ -43,22 +43,23 @@ PageColors pageColors(ReadTheme t) {
       return const PageColors(Color(0xFFF4EAD2), Color(0xFF2D2316), Color(0xFF94701F), Color(0xFFB8913F),
           Color(0xFFF1E5C8), Color(0xFFE9DCBC));
     case ReadTheme.night:
-      return const PageColors(Color(0xFF0C1210), Color(0xFFE9E3D2), Color(0xFFD6B55E), Color(0xFF7D6731),
-          Color(0xFF131C19), Color(0xFF18221E));
+      return const PageColors(Color(0xFF000000), Color(0xFFF4F1EA), Color(0xFFD6B55E), Color(0xFF7D6731),
+          Color(0xFF121214), Color(0xFF1A1A1C));
   }
 }
 
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 
 ThemeData buildTheme(bool dark) {
-  final bg = dark ? const Color(0xFF0B1311) : const Color(0xFFF2F2F7); // the grey of the phone's settings
+  final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7); // the grey of the phone's settings
   final scheme = ColorScheme.fromSeed(
     seedColor: kEmerald,
     brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
-    primary: dark ? const Color(0xFF7BCBB0) : kEmerald,
+    // the app's accent is its warm brown; green is kept for what is right or done
+    primary: dark ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24),
     secondary: kGold,
-    surface: dark ? const Color(0xFF16201D) : Colors.white,
+    surface: dark ? const Color(0xFF101012) : Colors.white,
   );
   return ThemeData(
     useMaterial3: true,
@@ -73,16 +74,16 @@ ThemeData buildTheme(bool dark) {
     }),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-            backgroundColor: dark ? const Color(0xFF2B7A63) : kEmerald,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: dark ? const Color(0xFF1B2421) : const Color(0xFFE4E4EA),
+            backgroundColor: dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14),
+            foregroundColor: dark ? Colors.black : Colors.white,
+            disabledBackgroundColor: dark ? const Color(0xFF1C1C1E) : const Color(0xFFE4E4EA),
             elevation: 0,
             minimumSize: const Size(64, 48),
             shape: const StadiumBorder(),
             textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
     elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-            backgroundColor: dark ? const Color(0xFF24302C) : Colors.white,
+            backgroundColor: dark ? const Color(0xFF202022) : Colors.white,
             foregroundColor: scheme.primary,
             elevation: 1.5,
             shadowColor: Colors.black.withValues(alpha: 0.22),
@@ -90,7 +91,7 @@ ThemeData buildTheme(bool dark) {
             textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
     outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-            backgroundColor: dark ? const Color(0xFF24302C) : Colors.white,
+            backgroundColor: dark ? const Color(0xFF202022) : Colors.white,
             foregroundColor: dark ? Colors.white : const Color(0xFF2A2318),
             minimumSize: const Size(64, 46),
             side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
@@ -182,7 +183,7 @@ void toast(BuildContext c, String m) {
             curve: Curves.easeOutCubic,
             builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, -14 * (1 - v)), child: child)),
             child: Material(
-              color: dark ? const Color(0xFF22302B) : const Color(0xFFF3F1EC),
+              color: dark ? const Color(0xFF202022) : const Color(0xFFF3F1EC),
               elevation: 6,
               shadowColor: Colors.black38,
               shape: const StadiumBorder(),
@@ -684,7 +685,7 @@ class Pills<T> extends StatelessWidget {
               duration: const Duration(milliseconds: 180),
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
               decoration: BoxDecoration(
-                color: v == selected ? (isDark(context) ? const Color(0xFF24302C) : Colors.white) : Colors.transparent,
+                color: v == selected ? (isDark(context) ? const Color(0xFF202022) : Colors.white) : Colors.transparent,
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(color: v == selected ? cs.primary : cs.outlineVariant.withValues(alpha: 0.7), width: v == selected ? 1.5 : 1),
                 boxShadow: v == selected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))] : null,
@@ -902,7 +903,7 @@ class _NavPillState extends State<NavPill> {
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
-    final bg = dark ? const Color(0xFF1B2623) : const Color(0xFFFFFEFB);
+    final bg = dark ? const Color(0xFF161618) : const Color(0xFFFFFEFB);
     final line = dark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.07);
     final idle = dark ? const Color(0xFFD9D3C4) : const Color(0xFF3A342A);
     final tone = _tone(context);
@@ -1170,8 +1171,8 @@ class SoftButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     final cs = Theme.of(context).colorScheme;
-    final face = soft ? (dark ? const Color(0xFF24302C) : Colors.white) : (dark ? const Color(0xFF2B7A63) : kEmerald);
-    final ink = soft ? cs.onSurface : Colors.white;
+    final face = soft ? (dark ? const Color(0xFF202022) : Colors.white) : (dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14));
+    final ink = soft ? cs.onSurface : (dark ? Colors.black : Colors.white);
     return Pulse(
         child: DecoratedBox(
       decoration: BoxDecoration(

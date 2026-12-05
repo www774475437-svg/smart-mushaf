@@ -580,7 +580,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Widget _topBar(PageColors col) {
     final ic = st_night ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810);
-    final face = st_night ? const Color(0xFF1B2622) : Colors.white;
+    final face = st_night ? const Color(0xFF161618) : Colors.white;
     final cs = MediaQuery.of(context).size.width < 380 ? 36.0 : 42.0;
     Widget circle(IconData icon, String tip, VoidCallback onTap, {Color? color}) => Tooltip(
           message: tip,
@@ -726,7 +726,7 @@ class _MushafScreenState extends State<MushafScreen> {
                           child: Tooltip(
                             message: 'العودة إلى الصفحة ${ar(_backPage!)}',
                             child: Material(
-                              color: st_night ? const Color(0xFF1B2622) : Colors.white,
+                              color: st_night ? const Color(0xFF161618) : Colors.white,
                               shape: const CircleBorder(),
                               elevation: 2,
                               child: InkWell(
@@ -822,7 +822,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final now = DateTime.now();
       if (now.difference(_mushafTap).inMilliseconds < 500 && AppSettings.I.books.isNotEmpty) {
         AppSettings.I.books = [];
-        toast(context, 'مصحف المدينة النبوية');
+        toast(context, tr('مصحف المدينة النبوية'));
       }
       _mushafTap = now;
       return;
@@ -833,7 +833,7 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   Color get _autoTone => st_night ? const Color(0xFFBFA878) : const Color(0xFF9A7B45);
-  Color get _autoFace => st_night ? const Color(0xFF1B2622) : const Color(0xFFFFFBF2);
+  Color get _autoFace => st_night ? const Color(0xFF161618) : const Color(0xFFFFFBF2);
 
   /// The little dial: nearly clear, its hand going round once for every page. A touch opens the control.
   Widget _autoDial(PageColors col) {
@@ -1005,7 +1005,7 @@ class _MushafPageState extends State<MushafPage> {
     _flashTimer = Timer(const Duration(seconds: 6), () {
       if (mounted) setState(() => _flash = null);
     });
-    if (keys.isEmpty) toast(context, 'ليس في هذه الصفحة كلمات لها غريب في الكتب');
+    if (keys.isEmpty) toast(context, tr('ليس في هذه الصفحة كلمات لها غريب في الكتب'));
   }
 
   void _maybe() {
@@ -1241,7 +1241,7 @@ class AudioBar extends StatelessWidget {
         final a = AudioCtl.I;
         final dark = AppSettings.I.theme == ReadTheme.night;
         final green = dark ? const Color(0xFF7BCBB0) : kEmerald;
-        final bg = dark ? const Color(0xFF1B2623) : const Color(0xFFF4F0E8);
+        final bg = dark ? const Color(0xFF161618) : const Color(0xFFF4F0E8);
         if (a.error != null && !a.active) {
           return Container(
             margin: const EdgeInsets.fromLTRB(40, 0, 40, 0),

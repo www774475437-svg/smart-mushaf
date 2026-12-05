@@ -27,7 +27,7 @@ class _KutubScreenState extends State<KutubScreen> {
   Future<void> _tap(KitabInfo b) async {
     if (!k.have.contains(b.id)) {
       final ok = await k.download(b);
-      if (!ok && mounted) toast(context, 'تعذّر التحميل. تأكد من الاتصال ثم أعد المحاولة');
+      if (!ok && mounted) toast(context, tr('تعذّر التحميل. تأكد من الاتصال ثم أعد المحاولة'));
       if (!ok || !mounted) return;
     }
     if (mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabScreen(id: b.id)));

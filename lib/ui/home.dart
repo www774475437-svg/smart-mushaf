@@ -87,7 +87,7 @@ class HomeScreen extends StatelessWidget {
                       child: _Door(
                         title: tr('الأذكار'),
                         line: evening ? 'اقرأ أذكار المساء' : 'اقرأ أذكار الصباح',
-                        note: 'الصباح والمساء والنوم وسائر الأحوال',
+                        note: tr('الصباح والمساء والنوم وسائر الأحوال'),
                         art: evening ? 1 : 0,
                         tone: adhkarTone,
                         onTap: () => go(const AdhkarScreen()),
@@ -97,8 +97,8 @@ class HomeScreen extends StatelessWidget {
                     Expanded(
                       child: _Door(
                         title: tr('الأدعية'),
-                        line: 'من القرآن والسنة',
-                        note: 'أدعية القرآن، والمأثور، وآداب الدعاء',
+                        line: tr('من القرآن والسنة'),
+                        note: tr('أدعية القرآن، والمأثور، وآداب الدعاء'),
                         art: 2,
                         tone: duaTone,
                         onTap: () => go(const DuaScreen()),
@@ -269,7 +269,7 @@ class HomeScreen extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
                       child: Material(
-                        color: dark ? const Color(0xFF131D1A) : Colors.white,
+                        color: dark ? const Color(0xFF0D0D0F) : Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         child: ListTile(
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

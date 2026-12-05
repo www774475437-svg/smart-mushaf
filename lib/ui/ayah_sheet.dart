@@ -21,8 +21,8 @@ import 'share_image.dart';
 const List<Color> kFasilColors = [Color(0xFFB3352E), Color(0xFFC9A227), Color(0xFF3F8F3A), Color(0xFF2F68C4)];
 const List<String> kFasilNames = ['الأحمر', 'الأصفر', 'الأخضر', 'الأزرق'];
 
-Color _sheetBg(BuildContext c) => isDark(c) ? const Color(0xFF0E1614) : const Color(0xFFF4F0E8);
-Color _cardBg(BuildContext c) => isDark(c) ? const Color(0xFF17211E) : const Color(0xFFFFFCF7);
+Color _sheetBg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : const Color(0xFFF4F0E8);
+Color _cardBg(BuildContext c) => isDark(c) ? const Color(0xFF111113) : const Color(0xFFFFFCF7);
 
 Future<void> showAyahSheet(BuildContext context, int g) {
   return showModalBottomSheet(
@@ -231,7 +231,7 @@ class _AyahSheetState extends State<AyahSheet> {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.record_voice_over_rounded, color: kEmerald),
+                    leading: const Icon(Icons.record_voice_over_rounded, color: kGoldDeep),
                     title: Text(tr('سمِّع هذه الصفحة')),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -240,7 +240,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 56),
                   ListTile(
-                    leading: const Icon(Icons.sticky_note_2_outlined, color: kEmerald),
+                    leading: const Icon(Icons.sticky_note_2_outlined, color: kGoldDeep),
                     title: Text(UserStore.I.notes.containsKey(g) ? tr('تعديل الملاحظة') : 'كتابة ملاحظة'),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -249,7 +249,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 56),
                   ListTile(
-                    leading: const Icon(Icons.image_outlined, color: kEmerald),
+                    leading: const Icon(Icons.image_outlined, color: kGoldDeep),
                     title: Text(tr('مشاركة الآية كصورة')),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -258,7 +258,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 56),
                   ListTile(
-                    leading: const Icon(Icons.repeat_one_rounded, color: kEmerald),
+                    leading: const Icon(Icons.repeat_one_rounded, color: kGoldDeep),
                     title: Text(tr('كرّر الآية للحفظ')),
                     subtitle: Text('عدد التكرار من الإعدادات: ${ar(AppSettings.I.repeatAyah)}'),
                     onTap: () {
@@ -270,7 +270,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   if (kUnfinishedOn) const Divider(height: 1, indent: 56),
                   if (kUnfinishedOn) ListTile(
-                    leading: const Icon(Icons.lightbulb_outline_rounded, color: kEmerald),
+                    leading: const Icon(Icons.lightbulb_outline_rounded, color: kGoldDeep),
                     title: Text(tr('اسأل الذكاء الاصطناعي')),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -508,27 +508,54 @@ class _AyahSheetState extends State<AyahSheet> {
                       if (snap.connectionState != ConnectionState.done) {
                         return const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator());
                       }
-                      final t = snap.hasError ? 'افتح المكتبة لقراءة التفاسير' : (snap.data ?? '');
-                      final short = t.length > 150 ? '${t.substring(0, 150)} … ' : '$t ';
-                      return Text.rich(
-                        TextSpan(children: [
-                          TextSpan(text: short),
-                          TextSpan(text: tr('متابعة القراءة'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
-                        ]),
-                        style: const TextStyle(fontSize: 16, height: 1.8),
-                      );
+                      final t = snap.hasError ? tr('افتح المكتبة لقراءة التفاسير') : (snap.data ?? '');
+                      final long = t.length > 1400;
+                      String name = '';
+                      for (final x in shownTafsirs(all: true)) {
+                        if (x.id == AppSettings.I.tafsirId) name = x.title;
+                      }
+                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (name.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text(name, style: const TextStyle(color: kGoldDeep, fontSize: 14, fontWeight: FontWeight.w700)),
+                          ),
+                        Text(long ? '${t.substring(0, 1400)} …' : t, style: const TextStyle(fontSize: 16, height: 1.8)),
+                        if (long)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(tr('عرض المزيد'), style: TextStyle(color: green, fontWeight: FontWeight.w700, fontSize: 14.5)),
+                          ),
+                      ]);
                     },
                   ),
                 ),
+                for (final x in shownTafsirs().where((e) => e.id != AppSettings.I.tafsirId).take(2)) ...[
+                  const SizedBox(height: 10),
+                  _TafsirPeek(key: ValueKey('${x.id}:$g'), t: x, g: g, onOpen: _openLibrary),
+                ],
                 const SizedBox(height: 10),
                 _Tile(
                   onTap: _openLibrary,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   child: Row(children: [
                     Icon(Icons.local_library_rounded, color: green),
                     const SizedBox(width: 10),
-                    Text(tr('المكتبة'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
-                    const Spacer(),
+                    Expanded(child: Text(tr('كل التفاسير'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16))),
                     const FwdIcon(color: Colors.grey),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+                _Tile(
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen()));
+                    if (mounted) setState(() {});
+                  },
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                  child: Row(children: [
+                    Icon(Icons.add_circle_outline_rounded, color: green),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(tr('أضف تفسيرًا آخر'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16))),
                   ]),
                 ),
                 const _Title('المشاركة'),
@@ -768,10 +795,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return Scaffold(
       backgroundColor: _sheetBg(context),
       appBar: AppBar(backgroundColor: _sheetBg(context), title: Text(tr('المكتبة'))),
-      body: ListView(
+      body: SingleChildScrollView(
         key: ValueKey(g),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-        children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Text('${ay.text} ${ayahMark(ay.a)}',
@@ -800,13 +827,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     final whole = q.asbab[g]!;
                     final text = _asbabPick.trim().isNotEmpty ? _asbabPick : (whole.length <= 600 ? whole : '');
                     if (text.isEmpty) {
-                      toast(context, 'النص طويل. ظلّل المقطع الذي تريده أولًا: اضغط عليه مطوّلًا ثم اسحب.');
+                      toast(context, tr('النص طويل. ظلّل المقطع الذي تريده أولًا: اضغط عليه مطوّلًا ثم اسحب.'));
                       return;
                     }
                     publishDurra(context,
                         text: text,
                         book: 'asbab',
-                        title: 'الصحيح المسند من أسباب النزول',
+                        title: tr('الصحيح المسند من أسباب النزول'),
                         author: 'مقبل بن هادي الوادعي',
                         cite: ref.replaceAll('[', '').replaceAll(']', ''),
                         page: ay.page,
@@ -862,7 +889,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           ],
-        ],
+        ]),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -928,7 +955,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
     // a short tafsir goes whole; of a long one he marks the part he wants
     final text = _picked.trim().isNotEmpty ? _picked : (whole.length <= 600 ? whole : '');
     if (text.isEmpty) {
-      toast(context, 'التفسير طويل. ظلّل المقطع الذي تريده أولًا: اضغط عليه مطوّلًا ثم اسحب.');
+      toast(context, tr('التفسير طويل. ظلّل المقطع الذي تريده أولًا: اضغط عليه مطوّلًا ثم اسحب.'));
       return;
     }
     publishDurra(context,
@@ -1032,7 +1059,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                                 if (kDurarOn && widget.t.lang == 'ar') _act(Icons.auto_stories_outlined, 'درر', () => _durra(stripTashkeel(text))),
                                 _act(Icons.copy_rounded, 'نسخ', () {
                                   Clipboard.setData(ClipboardData(text: '${widget.t.title} ${widget.refText}:\n${stripTashkeel(text)}'));
-                                  toast(context, 'نُسخ التفسير');
+                                  toast(context, tr('نُسخ التفسير'));
                                 }),
                                 _act(Icons.ios_share_rounded, 'مشاركة', () {
                                   Share.share(
@@ -1062,6 +1089,50 @@ class _TafsirBlockState extends State<_TafsirBlock> {
           ],
         );
       },
+    );
+  }
+}
+
+/// In the sheet of an ayah: the name of a further tafsir and its first three lines, then «عرض المزيد».
+class _TafsirPeek extends StatefulWidget {
+  final TafsirSource t;
+  final int g;
+  final VoidCallback onOpen;
+  const _TafsirPeek({super.key, required this.t, required this.g, required this.onOpen});
+  @override
+  State<_TafsirPeek> createState() => _TafsirPeekState();
+}
+
+class _TafsirPeekState extends State<_TafsirPeek> {
+  late final Future<String> f = TafsirService.I.get(widget.t.id, widget.g);
+  @override
+  Widget build(BuildContext context) {
+    final tone = Theme.of(context).colorScheme.primary;
+    return _Tile(
+      onTap: widget.onOpen,
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+      child: FutureBuilder<String>(
+        future: f,
+        builder: (context, snap) {
+          final done = snap.connectionState == ConnectionState.done;
+          final text = snap.hasError ? tr('هذا التفسير يحتاج إلى الإنترنت.') : (snap.data ?? '');
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.t.title, style: const TextStyle(color: kGoldDeep, fontSize: 14, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            if (!done)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator())
+            else ...[
+              Text(text,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: widget.t.rtl ? TextDirection.rtl : TextDirection.ltr,
+                  style: const TextStyle(fontSize: 15.5, height: 1.8)),
+              const SizedBox(height: 6),
+              Text(tr('عرض المزيد'), style: TextStyle(color: tone, fontWeight: FontWeight.w700, fontSize: 14.5)),
+            ],
+          ]);
+        },
+      ),
     );
   }
 }

@@ -430,7 +430,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
       AppSettings.I.riwaya = r.id;
       if (mounted) toast(context, 'حُمّلت رواية ${r.name}');
     } catch (_) {
-      if (mounted) toast(context, 'تعذّر تحميل الرواية، تأكد من الإنترنت');
+      if (mounted) toast(context, tr('تعذّر تحميل الرواية، تأكد من الإنترنت'));
     }
     if (mounted) setState(() => busy.remove(r.id));
   }
@@ -500,7 +500,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
       have[t.id] = true;
       if (mounted) toast(context, 'حُمّل ${t.title}');
     } catch (_) {
-      if (mounted) toast(context, 'تعذّر التحميل، تأكد من الإنترنت');
+      if (mounted) toast(context, tr('تعذّر التحميل، تأكد من الإنترنت'));
     }
     if (mounted) setState(() => prog.remove(t.id));
   }
@@ -601,7 +601,7 @@ Future<void> versionTap(BuildContext context) async {
   await st.load();
   if (!context.mounted) return;
   if (st.dev) {
-    toast(context, 'خانة المطوّر مفتوحة في المجلس');
+    toast(context, tr('خانة المطوّر مفتوحة في المجلس'));
     return;
   }
   final c = TextEditingController();

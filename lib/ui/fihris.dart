@@ -53,8 +53,8 @@ class _FihrisState extends State<_Fihris> {
   Color get brown => night ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
   Color get ink => night ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810);
   Color get dim => night ? const Color(0xFF9C9684) : const Color(0xFF8C8577);
-  Color get card => night ? const Color(0xFF1B2622) : Colors.white;
-  Color get sel => night ? const Color(0xFF2A3833) : const Color(0xFFF1ECE2);
+  Color get card => night ? const Color(0xFF161618) : Colors.white;
+  Color get sel => night ? const Color(0xFF28282A) : const Color(0xFFF1ECE2);
 
   List<int> get quarters {
     if (_quarters != null) return _quarters!;
@@ -80,7 +80,7 @@ class _FihrisState extends State<_Fihris> {
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
-            color: (night ? const Color(0xFF101815) : const Color(0xFFF2F2F7)).withValues(alpha: 0.95),
+            color: (night ? const Color(0xFF08080A) : const Color(0xFFF2F2F7)).withValues(alpha: 0.95),
             child: ListenableBuilder(
               listenable: Listenable.merge([UserStore.I, AppSettings.I]),
               builder: (context, _) => Column(children: [

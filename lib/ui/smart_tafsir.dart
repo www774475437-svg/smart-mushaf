@@ -225,7 +225,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                           } catch (_) {}
                         }
                         if (parts.isEmpty) {
-                          if (context.mounted) toast(context, 'هذا التفسير يحتاج إلى الإنترنت');
+                          if (context.mounted) toast(context, tr('هذا التفسير يحتاج إلى الإنترنت'));
                           return;
                         }
                         Tts.I.speak(parts.join('\n'), key: key);

@@ -47,6 +47,7 @@ class MemorizeScreen extends StatefulWidget {
 
 class _MemorizeScreenState extends State<MemorizeScreen> {
   int s = 1, from = 1, to = 7;
+  late int _tab = widget.tab.clamp(0, 2);
 
   void _setSurah(int v) {
     setState(() {
@@ -60,19 +61,20 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     final n = q.surahCount[s];
-    return DefaultTabController(
-      length: 3,
-      initialIndex: widget.tab.clamp(0, 2),
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(tr('الحفظ والتسميع')),
-          bottom: TabBar(tabs: [
-            Tab(text: tr('التسميع بالصوت')),
-            Tab(text: tr('اختبار الإخفاء')),
-            Tab(text: tr('أخطائي')),
-          ]),
-        ),
-        body: TabBarView(
+    return Scaffold(
+        appBar: AppBar(title: Text(tr('الحفظ والتسميع'))),
+        body: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
+            child: LensTabs(
+              selected: _tab,
+              onChanged: (i) => setState(() => _tab = i),
+              items: [(null, tr('التسميع بالصوت')), (null, tr('اختبار الإخفاء')), (null, tr('أخطائي'))],
+            ),
+          ),
+          Expanded(
+              child: IndexedStack(
+          index: _tab,
           children: [
             _withPicker(n, (fromG, toG) => _StartCard(
                   icon: Icons.mic_rounded,
@@ -92,15 +94,15 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
                 )),
             const _MistakesTab(),
           ],
-        ),
-      ),
+        )),
+        ]),
     );
   }
 
   Widget _withPicker(int n, Widget Function(int fromG, int toG) child) {
     final q = QuranData.I;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.only(top: 6, bottom: 30),
       children: [
         ListenableBuilder(
           listenable: Listenable.merge([UserStore.I, AppSettings.I]),
@@ -134,17 +136,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
             ]);
           },
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => TasmeeScreen(page: QuranData.I.at(s, from).page))),
-            icon: const Icon(Icons.mic_rounded),
-            label: Text(tr('سمِّع داخل صفحة المصحف')),
-          ),
-        ),
-        GroupCard(children: [
+        GroupCard(title: 'المقطع', children: [
           ListTile(
             leading: const IconSquare(Icons.menu_book_rounded, kEmerald),
             title: Text(tr('السورة')),
@@ -179,9 +171,16 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
             ),
           ),
         ]),
-        const SizedBox(height: 8),
         child(q.gOf(s, from), q.gOf(s, to)),
-        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+          child: SoftButton(
+            soft: true,
+            icon: Icons.menu_book_rounded,
+            label: tr('سمِّع داخل صفحة المصحف'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: QuranData.I.at(s, from).page))),
+          ),
+        ),
         ListenableBuilder(
           listenable: UserStore.I,
           builder: (context, _) {
@@ -210,29 +209,21 @@ class _StartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: kEmerald,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      margin: const EdgeInsets.fromLTRB(18, 0, 18, 0),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(26)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(icon, color: kGold, size: 28),
-            const SizedBox(width: 10),
-            Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+            IconSquare(icon, kGoldDeep, size: 40),
+            const SizedBox(width: 12),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
           ]),
-          const SizedBox(height: 10),
-          Text(text, style: const TextStyle(color: Colors.white70, height: 1.7)),
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: onTap,
-            style: FilledButton.styleFrom(
-                backgroundColor: kGold, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(48)),
-            child: Text(button, style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
+          const SizedBox(height: 12),
+          Text(text, style: TextStyle(height: 1.75, fontSize: 14.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.72))),
+          const SizedBox(height: 16),
+          SoftButton(label: tr(button), icon: icon, onTap: onTap),
         ],
       ),
     );
@@ -853,7 +844,7 @@ class _HideTestScreenState extends State<HideTestScreen> {
                             TextButton(
                               onPressed: () {
                                 UserStore.I.addMistake(g, []);
-                                toast(context, 'حُفظت في «أخطائي»');
+                                toast(context, tr('حُفظت في «أخطائي»'));
                               },
                               child: Text(tr('أخطأت فيها'), style: TextStyle(color: Colors.red)),
                             ),

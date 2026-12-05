@@ -354,14 +354,17 @@ class SurahFrame extends StatelessWidget {
   final int s;
   final PageColors col;
   final double height;
-  const SurahFrame({super.key, required this.s, required this.col, required this.height});
+
+  /// Forces the day or the night plate, whatever the reading theme (the shared image has its own colours).
+  final bool? forceNight;
+  const SurahFrame({super.key, required this.s, required this.col, required this.height, this.forceNight});
 
   /// Width over height of the plate.
   static const double ratio = 2364 / 264;
 
   @override
   Widget build(BuildContext context) {
-    final night = AppSettings.I.theme == ReadTheme.night;
+    final night = forceNight ?? (AppSettings.I.theme == ReadTheme.night);
     return LayoutBuilder(builder: (context, c) {
       // as wide as the line when it can be, never taller than its row
       var w = c.maxWidth, h = w / ratio;

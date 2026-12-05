@@ -170,7 +170,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
 
       final fa = find(a), fb = find(b);
       if (fa == null || fb == null || fb < fa) {
-        toast(context, 'ليس في هذه الصفحة: اكتب رقم آيتين من الصفحة نفسها');
+        toast(context, tr('ليس في هذه الصفحة: اكتب رقم آيتين من الصفحة نفسها'));
         return;
       }
       from = fa;
@@ -216,7 +216,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
   Future<void> _exam({required bool second}) async {
     final pct = await _tasmee(_i('from'), _i('to'), 'طريقة الحفظ');
     if (pct == null || !mounted) {
-      if (mounted) toast(context, 'لم يكتمل التسميع، أعده حتى آخر المقطع');
+      if (mounted) toast(context, tr('لم يكتمل التسميع، أعده حتى آخر المقطع'));
       return;
     }
     s!['tries'] = _i('tries') + 1;

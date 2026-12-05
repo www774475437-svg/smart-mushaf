@@ -230,7 +230,7 @@ class _BackupScreenState extends State<BackupScreen> {
       ], text: tr('نسخة احتياطية من تبيان القرآن'));
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: text));
-      if (mounted) toast(context, 'نُسخت النسخة الاحتياطية، ألصقها في مكان تحفظه');
+      if (mounted) toast(context, tr('نُسخت النسخة الاحتياطية، ألصقها في مكان تحفظه'));
     }
   }
 
@@ -260,7 +260,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 title: tr('نسخ النسخة نصًّا'),
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: UserStore.I.exportJson()));
-                  if (context.mounted) toast(context, 'نُسخت النسخة الاحتياطية');
+                  if (context.mounted) toast(context, tr('نُسخت النسخة الاحتياطية'));
                 }),
           ]),
           GroupCard(title: tr('استرجاع نسخة'), children: [

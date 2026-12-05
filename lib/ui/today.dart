@@ -279,7 +279,7 @@ class TodayEditScreen extends StatelessWidget {
             if (ds.items.contains('listen'))
               ListenableBuilder(
                 listenable: ListenWird.I,
-                builder: (context, _) => GroupCard(title: 'مقدار الاستماع كل يوم', children: [
+                builder: (context, _) => GroupCard(title: tr('مقدار الاستماع كل يوم'), children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -296,7 +296,7 @@ class TodayEditScreen extends StatelessWidget {
                 ]),
               ),
             if (ds.items.contains('tafsir'))
-              GroupCard(title: 'كتاب التفسير', children: [
+              GroupCard(title: tr('كتاب التفسير'), children: [
                 for (final t in TafsirService.I.active.where((t) => t.lang == 'ar' && t.group == 'tafsir'))
                   RadioListTile<String>(
                     dense: true,
@@ -309,7 +309,7 @@ class TodayEditScreen extends StatelessWidget {
                     },
                   ),
               ]),
-            GroupCard(title: 'يوم الراحة', children: [
+            GroupCard(title: tr('يوم الراحة'), children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

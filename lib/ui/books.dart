@@ -18,7 +18,7 @@ Color labelBrown(ReadTheme t) => t == ReadTheme.night
 
 /// The soft card a tafsir or a translation sits in.
 Color cardBeige(ReadTheme t) => t == ReadTheme.night
-    ? const Color(0xFF18221E)
+    ? const Color(0xFF121214)
     : t == ReadTheme.paper
     ? const Color(0xFFEADDBF)
     : const Color(0xFFF3EAE0);
@@ -71,7 +71,7 @@ class _BadgePainter extends CustomPainter {
     final night = theme == ReadTheme.night;
     // the same warm gold as the ayah marks
     final tone = night ? const Color(0xFF7BCBB0) : const Color(0xFFA5803A);
-    final fill = Paint()..color = night ? const Color(0xFF1C2925) : const Color(0xFFF6EFE0);
+    final fill = Paint()..color = night ? const Color(0xFF19191B) : const Color(0xFFF6EFE0);
     final line = Paint()
       ..color = tone
       ..style = PaintingStyle.stroke
@@ -122,7 +122,7 @@ class HintCard extends StatelessWidget {
     final col = pageColors(st.theme);
     final night = st.theme == ReadTheme.night;
     return Material(
-      color: night ? const Color(0xFF1E2A26) : const Color(0xFFF1EFEA),
+      color: night ? const Color(0xFF1A1A1C) : const Color(0xFFF1EFEA),
       elevation: 3,
       shadowColor: Colors.black26,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Colors.black.withValues(alpha: 0.06))),
@@ -550,7 +550,7 @@ class _BookPickerState extends State<_BookPicker> {
       _offline.add(t.id);
       return true;
     } catch (_) {
-      if (mounted) toast(context, 'تعذّر التحميل. تحقق من الإنترنت.');
+      if (mounted) toast(context, tr('تعذّر التحميل. تحقق من الإنترنت.'));
       return false;
     } finally {
       if (mounted) setState(() => _loading.remove(t.id));
@@ -590,8 +590,8 @@ class _BookPickerState extends State<_BookPicker> {
   Widget build(BuildContext context) {
     final th = AppSettings.I.theme;
     final night = th == ReadTheme.night;
-    final sheet = night ? const Color(0xFF101815) : const Color(0xFFF3EFE9);
-    final card = night ? const Color(0xFF18221E) : const Color(0xFFFEFBF6);
+    final sheet = night ? const Color(0xFF08080A) : const Color(0xFFF3EFE9);
+    final card = night ? const Color(0xFF121214) : const Color(0xFFFEFBF6);
     final text = night ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810);
     final brown = labelBrown(th);
     const green = Color(0xFF2E7D4F);
@@ -666,7 +666,7 @@ class _BookPickerState extends State<_BookPicker> {
     Widget mushafCard() => Container(
           margin: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: night ? const Color(0xFF24332D) : const Color(0xFFEBDDC6),
+            color: night ? const Color(0xFF232325) : const Color(0xFFEBDDC6),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: brown.withValues(alpha: 0.45)),
           ),
@@ -860,13 +860,13 @@ Future<void> applyLanguage(BuildContext context, String code) async {
     st.lang = 'ar';
     // only a translation is taken away: an Arabic tafsir he chose stays
     st.books = [for (final b in st.books) if (TafsirService.I.byId(b).lang == 'ar') b];
-    toast(context, 'العربية');
+    toast(context, tr('العربية'));
     return;
   }
   final svc = TafsirService.I;
   final mine = svc.library.where((t) => t.group == 'lang' && t.lang == code).toList();
   if (mine.isEmpty) {
-    toast(context, 'لا ترجمة لهذه اللغة بعد');
+    toast(context, tr('لا ترجمة لهذه اللغة بعد'));
     return;
   }
   final t = mine.firstWhere((t) => svc.downloaded.contains(t.id), orElse: () => mine.first);
@@ -875,7 +875,7 @@ Future<void> applyLanguage(BuildContext context, String code) async {
     try {
       await svc.download(t, (_) {});
     } catch (_) {
-      if (context.mounted) toast(context, 'تعذّر التحميل. تحقق من الإنترنت.');
+      if (context.mounted) toast(context, tr('تعذّر التحميل. تحقق من الإنترنت.'));
       return;
     }
   }
