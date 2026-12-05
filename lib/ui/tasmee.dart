@@ -108,6 +108,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     page = widget.page.clamp(1, 604);
     _build();
     for (final k in const ['ctc', 'fc', 'base', 'tiny']) {

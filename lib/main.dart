@@ -85,9 +85,12 @@ class SmartMushafApp extends StatelessWidget {
           darkTheme: buildTheme(true),
           themeMode: night ? ThemeMode.dark : ThemeMode.light,
           // a wide screen (iPad, an unfolded phone): the app keeps a phone's comfortable width in the middle
-          builder: (context, child) {
+          navigatorKey: BarRoutes.navKey,
+          navigatorObservers: [BarRoutes.I],
+          builder: (context, nav) {
             final mq = MediaQuery.of(context);
             const maxW = 720.0;
+            final child = nav == null ? null : _WithBar(child: nav);
             if (child == null || mq.size.width <= maxW) return child ?? const SizedBox.shrink();
             return ColoredBox(
               color: pageColors(AppSettings.I.theme).bg,
@@ -339,6 +342,110 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
                 ),
               ),
       ),
+    );
+  }
+}
+
+
+/// The bar at the bottom over every page opened above the main sections: it stays where it is,
+/// draws small when the page is scrolled down, and stands aside over dialogs and while typing.
+class _WithBar extends StatelessWidget {
+  final Widget child;
+  const _WithBar({required this.child});
+
+  static const double _h = 76;
+
+  bool _onScroll(UserScrollNotification n) {
+    final b = BarRoutes.I;
+    if (!b.show.value || n.metrics.axis != Axis.vertical || !AppSettings.I.navShrink) return false;
+    if (n.direction == ScrollDirection.reverse && !b.small.value && n.metrics.pixels > 30) {
+      b.small.value = true;
+    } else if (n.direction == ScrollDirection.forward && b.small.value) {
+      b.small.value = false;
+    }
+    return false;
+  }
+
+  void _push(Widget w) => BarRoutes.navKey.currentState?.push(MaterialPageRoute(builder: (_) => w));
+
+  @override
+  Widget build(BuildContext context) {
+    final b = BarRoutes.I;
+    return ValueListenableBuilder<bool>(
+      valueListenable: b.show,
+      builder: (context, shown, _) {
+        final mq = MediaQuery.of(context);
+        final typing = mq.viewInsets.bottom > 0;
+        final on = shown && !typing;
+        // the opened page ends above the bar, as the main sections do
+        final page = on
+            ? MediaQuery(
+                data: mq.copyWith(
+                  padding: mq.padding.copyWith(bottom: mq.padding.bottom + _h),
+                  viewPadding: mq.viewPadding.copyWith(bottom: mq.viewPadding.bottom + _h),
+                ),
+                child: child,
+              )
+            : child;
+        return Stack(children: [
+          Positioned.fill(child: NotificationListener<UserScrollNotification>(onNotification: _onScroll, child: page)),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: mq.padding.bottom + _h + 40,
+            child: IgnorePointer(
+              ignoring: !on,
+              child: AnimatedSlide(
+                offset: on ? Offset.zero : const Offset(0, 1),
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: AnimatedOpacity(
+                  opacity: on ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Overlay(
+                      clipBehavior: Clip.none,
+                      initialEntries: [
+                        OverlayEntry(
+                          builder: (context) => Align(
+                            alignment: Alignment.bottomCenter,
+                            child: SafeArea(
+                              top: false,
+                              child: ValueListenableBuilder<bool>(
+                                valueListenable: b.small,
+                                builder: (context, small, _) => ValueListenableBuilder<int>(
+                                  valueListenable: rootTab,
+                                  builder: (context, tab, _) => NavPill(
+                                    selected: tab,
+                                    collapsed: small,
+                                    showSearch: tab == kTabMushaf,
+                                    onExpand: () => b.small.value = false,
+                                    onTap: (i) {
+                                      if (i == tab && small) {
+                                        b.small.value = false;
+                                        return;
+                                      }
+                                      b.toTab(i);
+                                    },
+                                    onSearch: () => _push(const SearchScreen()),
+                                    onMic: () => _push(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true)),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]);
+      },
     );
   }
 }

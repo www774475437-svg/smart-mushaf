@@ -41,6 +41,12 @@ class HalaqaScreen extends StatefulWidget {
 }
 
 class _HalaqaScreenState extends State<HalaqaScreen> {
+  @override
+  void initState() {
+    super.initState();
+    keepBarAway(context);
+  }
+
   final _msg = TextEditingController();
   final _scroll = ScrollController();
   final _rec = AudioRecorder();
@@ -849,6 +855,7 @@ class _StudentScreenState extends State<StudentScreen> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     if (!m.seen) {
       m.seen = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => st.save());
@@ -1164,6 +1171,7 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     if (h.live && !teacher) {
       h.present[st.myNumber] = _now();
       WidgetsBinding.instance.addPostFrameCallback((_) => st.save());

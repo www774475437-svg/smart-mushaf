@@ -182,6 +182,7 @@ class _PageLinkScreenState extends State<PageLinkScreen> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     _load();
   }
 
@@ -383,6 +384,12 @@ class AlikeScreen extends StatefulWidget {
 }
 
 class _AlikeScreenState extends State<AlikeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    keepBarAway(context);
+  }
+
   late int juz = QuranData.I.juzOfPage(UserStore.I.lastPage.clamp(1, 604));
 
   Widget _ayah(int g, Set<String> others) {
@@ -454,6 +461,12 @@ class JuzExamScreen extends StatefulWidget {
 }
 
 class _JuzExamScreenState extends State<JuzExamScreen> {
+  @override
+  void initState() {
+    super.initState();
+    keepBarAway(context);
+  }
+
   late int juz = QuranData.I.juzOfPage(UserStore.I.lastPage.clamp(1, 604));
   List<int> spots = [];
   final Map<int, int> score = {};

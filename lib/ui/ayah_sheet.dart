@@ -766,6 +766,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     g = widget.g;
   }
 

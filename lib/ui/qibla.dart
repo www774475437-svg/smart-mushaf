@@ -2,11 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:apple_maps_flutter/apple_maps_flutter.dart' as am;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/prayer.dart';
 import '../services/settings.dart';
@@ -14,7 +18,15 @@ import 'browse_kit.dart';
 import 'common.dart';
 
 const _kaaba = LatLng(21.4225, 39.8262);
-const _green = Color(0xFF2E8B63);
+
+/// The light gold the dial turns to when the phone faces the qibla.
+const _okGold = Color(0xFFE9C46A);
+
+/// Within how many degrees the phone counts as facing the qibla.
+const _okDeg = 4.0;
+
+/// On the iPhone the map is Apple's, from the satellite; elsewhere the open street map.
+bool get _apple => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 double _rad(double d) => d * math.pi / 180;
 
@@ -23,24 +35,6 @@ double _km(LatLng a, LatLng b) {
   final dLat = _rad(b.latitude - a.latitude), dLng = _rad(b.longitude - a.longitude);
   final h = math.pow(math.sin(dLat / 2), 2) + math.cos(_rad(a.latitude)) * math.cos(_rad(b.latitude)) * math.pow(math.sin(dLng / 2), 2);
   return 6371.0 * 2 * math.asin(math.min(1.0, math.sqrt(h.toDouble())));
-}
-
-/// The shortest way over the globe from [a] to [b], as points to draw.
-List<LatLng> _arc(LatLng a, LatLng b, [int n = 72]) {
-  final la1 = _rad(a.latitude), lo1 = _rad(a.longitude), la2 = _rad(b.latitude), lo2 = _rad(b.longitude);
-  final d = 2 *
-      math.asin(math.sqrt(math.pow(math.sin((la2 - la1) / 2), 2) + math.cos(la1) * math.cos(la2) * math.pow(math.sin((lo2 - lo1) / 2), 2)));
-  if (d == 0) return [a, b];
-  final out = <LatLng>[];
-  for (var i = 0; i <= n; i++) {
-    final f = i / n;
-    final x = math.sin((1 - f) * d) / math.sin(d), y = math.sin(f * d) / math.sin(d);
-    final px = x * math.cos(la1) * math.cos(lo1) + y * math.cos(la2) * math.cos(lo2);
-    final py = x * math.cos(la1) * math.sin(lo1) + y * math.cos(la2) * math.sin(lo2);
-    final pz = x * math.sin(la1) + y * math.sin(la2);
-    out.add(LatLng(math.atan2(pz, math.sqrt(px * px + py * py)) * 180 / math.pi, math.atan2(py, px) * 180 / math.pi));
-  }
-  return out;
 }
 
 class _Mosque {
@@ -83,10 +77,19 @@ class _Mosques {
 
 String _dist(double km) => km < 1 ? '${ar((km * 1000).round())} م' : '${km.toStringAsFixed(1)} كم';
 
-/// The heading of the phone from its compass, where it has one.
+/// Opens the way to a mosque in the phone's own maps.
+void _goTo(_Mosque m) {
+  final la = m.at.latitude, lo = m.at.longitude;
+  final u = _apple ? 'https://maps.apple.com/?daddr=$la,$lo' : 'https://www.google.com/maps/dir/?api=1&destination=$la,$lo';
+  launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+}
+
+/// The heading of the phone from its compass, where it has one. [turned] goes on past 360 and below 0,
+/// so the map turns the short way round instead of spinning back.
 class _Compass extends ChangeNotifier {
   StreamSubscription<CompassEvent>? _s;
   double? heading;
+  double turned = 0;
 
   void start() {
     try {
@@ -94,8 +97,16 @@ class _Compass extends ChangeNotifier {
         final h = e.heading;
         if (h == null) return;
         final v = (h + 360) % 360;
-        if (heading == null || (v - heading!).abs() > 0.8) {
+        if (heading == null) {
           heading = v;
+          turned = v;
+          notifyListeners();
+          return;
+        }
+        final d = ((v - heading! + 540) % 360) - 180;
+        if (d.abs() > 0.6) {
+          heading = v;
+          turned += d;
           notifyListeners();
         }
       }, onError: (_) {});
@@ -112,115 +123,336 @@ class _Compass extends ChangeNotifier {
 /// How far the phone must turn to face the qibla: negative to the left, positive to the right.
 double _turn(double heading, double qibla) => ((qibla - heading + 540) % 360) - 180;
 
-/// The ring round the reader's place: the four directions, the line to the qibla with the Kaaba on the
-/// ring, and the wedge of where the phone points. It turns green when the phone faces the qibla.
-class _RingPainter extends CustomPainter {
-  final double qibla;
-  final double? heading;
+/// The dial over the map. The top of the phone is always up; the directions and the line to the
+/// qibla turn round the reader as he turns. When the line stands straight up he faces the qibla,
+/// and the dial turns from brown to light gold.
+class _DialPainter extends CustomPainter {
+  final double qibla, heading;
+  final bool live, ok;
   final Color tone;
-  const _RingPainter(this.qibla, this.heading, this.tone);
+  final List<String> marks;
+  const _DialPainter({required this.qibla, required this.heading, required this.live, required this.ok, required this.tone, required this.marks});
 
   @override
   void paint(Canvas canvas, Size s) {
     final c = s.center(Offset.zero);
-    final r = s.width / 2 - 16;
-    final ok = heading != null && _turn(heading!, qibla).abs() < 5;
-    final col = ok ? _green : tone;
+    final r = math.min(s.width, s.height) / 2 - 22;
+    final col = ok ? _okGold : tone;
     Offset dir(double deg) => Offset(math.sin(_rad(deg)), -math.cos(_rad(deg)));
-    // where the phone points
-    if (heading != null) {
-      final path = Path()..moveTo(c.dx, c.dy);
-      path.arcTo(Rect.fromCircle(center: c, radius: r * 0.62), _rad(heading! - 90 - 22), _rad(44), false);
-      path.close();
-      canvas.drawPath(
-          path,
-          Paint()
-            ..shader = RadialGradient(colors: [col.withValues(alpha: 0.55), col.withValues(alpha: 0.0)])
-                .createShader(Rect.fromCircle(center: c, radius: r * 0.62)));
+    final halo = Paint()..color = Colors.white.withValues(alpha: 0.75);
+
+    // a soft glass disc, so the dial reads over any photo
+    canvas.drawCircle(c, r, Paint()..color = Colors.white.withValues(alpha: 0.10));
+    canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = Colors.white.withValues(alpha: 0.55));
+    canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.6..color = col);
+
+    // ticks every 30°, turning with the world
+    for (var d = 0; d < 360; d += 30) {
+      final a = d - heading;
+      final big = d % 90 == 0;
+      canvas.drawLine(c + dir(a) * (r - 5), c + dir(a) * (r - (big ? 15 : 10)),
+          Paint()..strokeWidth = big ? 2.6 : 1.8..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: 0.9));
     }
-    canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..color = col.withValues(alpha: 0.9));
+
+    // the top of the phone: a fixed guide straight up, and a small mark above the ring
+    if (live) {
+      final dash = Paint()..strokeWidth = 2..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: 0.75);
+      for (var y = 14.0; y < r - 18; y += 12) {
+        canvas.drawLine(c - Offset(0, y), c - Offset(0, y + 5), dash);
+      }
+      final top = c - Offset(0, r + 4);
+      final tri = Path()
+        ..moveTo(top.dx, top.dy + 8)
+        ..lineTo(top.dx - 9, top.dy - 7)
+        ..lineTo(top.dx + 9, top.dy - 7)
+        ..close();
+      canvas.drawPath(tri, Paint()..color = Colors.white);
+      canvas.drawPath(tri, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..strokeJoin = StrokeJoin.round..color = col);
+    }
+
     // the line to the qibla
-    final tip = c + dir(qibla) * r;
-    canvas.drawLine(c, tip, Paint()..strokeWidth = 4..strokeCap = StrokeCap.round..color = col);
+    final qa = qibla - heading;
+    final tip = c + dir(qa) * r;
+    if (ok) {
+      canvas.drawLine(c, tip, Paint()..strokeWidth = 16..strokeCap = StrokeCap.round..color = _okGold.withValues(alpha: 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    }
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 8..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: 0.8));
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 4.5..strokeCap = StrokeCap.round..color = col);
+
     // the four directions on the ring
-    const names = [(0, 'N'), (90, 'E'), (180, 'S'), (270, 'W')];
-    for (final e in names) {
-      if (((e.$1 - qibla + 540) % 360 - 180).abs() < 16) continue;
-      final p = c + dir(e.$1.toDouble()) * r;
-      canvas.drawCircle(p, 11, Paint()..color = Colors.white);
-      canvas.drawCircle(p, 11, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Colors.black12);
+    for (var i = 0; i < 4; i++) {
+      final deg = i * 90.0;
+      if ((((deg - qibla + 540) % 360) - 180).abs() < 14) continue;
+      final p = c + dir(deg - heading) * r;
+      canvas.drawCircle(p, 13, halo);
+      canvas.drawCircle(p, 13, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = col.withValues(alpha: 0.7));
       final tp = TextPainter(
-          text: TextSpan(text: e.$2, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF1F1B14))),
+          text: TextSpan(
+              text: marks[i],
+              style: TextStyle(fontFamily: 'Tajawal', fontSize: 12.5, fontWeight: FontWeight.w800, color: i == 0 ? tone : const Color(0xFF1F1B14), height: 1.1)),
           textDirection: TextDirection.ltr)
         ..layout();
       tp.paint(canvas, p - Offset(tp.width / 2, tp.height / 2));
     }
+
     // the Kaaba where the line meets the ring
-    canvas.drawCircle(tip, 16, Paint()..color = ok ? _green : Colors.white);
-    canvas.drawCircle(tip, 16, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = col.withValues(alpha: 0.5));
-    final box = RRect.fromRectAndRadius(Rect.fromCenter(center: tip, width: 15, height: 15), const Radius.circular(2.5));
+    canvas.drawCircle(tip, 19, Paint()..color = ok ? _okGold : Colors.white);
+    canvas.drawCircle(tip, 19, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = col);
+    final box = RRect.fromRectAndRadius(Rect.fromCenter(center: tip, width: 17, height: 17), const Radius.circular(2.5));
     canvas.drawRRect(box, Paint()..color = const Color(0xFF17140F));
-    canvas.drawRect(Rect.fromLTWH(tip.dx - 7.5, tip.dy - 3.6, 15, 2.6), Paint()..color = const Color(0xFFD6B55E));
+    canvas.drawRect(Rect.fromLTWH(tip.dx - 8.5, tip.dy - 4, 17, 2.8), Paint()..color = const Color(0xFFD6B55E));
+
     // the reader himself
-    canvas.drawCircle(c, 9, Paint()..color = Colors.white);
-    canvas.drawCircle(c, 6, Paint()..color = col);
+    canvas.drawCircle(c, 11, Paint()..color = Colors.white);
+    canvas.drawCircle(c, 7, Paint()..color = col);
   }
 
   @override
-  bool shouldRepaint(_RingPainter o) => o.qibla != qibla || o.heading != heading || o.tone != tone;
+  bool shouldRepaint(_DialPainter o) => o.qibla != qibla || o.heading != heading || o.ok != ok || o.tone != tone || o.live != live;
 }
 
-Widget _chip(BuildContext context, Widget child, {Color? color}) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-      decoration: BoxDecoration(
-        color: color ?? (isDark(context) ? const Color(0xF21C1C1E) : const Color(0xF2FFFFFF)),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3))],
-      ),
-      child: child,
-    );
+List<String> _marks() => uiRtl ? const ['ش', 'ق', 'ج', 'غ'] : const ['N', 'E', 'S', 'W'];
 
-List<Widget> _layers(BuildContext context, LatLng me, double qibla, double? heading, double ring, List<_Mosque> mosques, {bool names = false}) {
-  final brown = brownOf(context);
-  final ok = heading != null && _turn(heading, qibla).abs() < 5;
-  return [
-    TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.tibyan.quran', maxZoom: 19),
-    PolylineLayer(polylines: [Polyline(points: _arc(me, _kaaba), strokeWidth: 4, color: (ok ? _green : brown).withValues(alpha: 0.85))]),
-    MarkerLayer(markers: [
-      for (final m in mosques.take(12))
-        Marker(
-          point: m.at,
-          width: names ? 190 : 34,
-          height: 40,
-          alignment: names ? Alignment.centerRight : Alignment.center,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(color: brown, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-              child: const Icon(Icons.mosque_rounded, color: Colors.white, size: 18),
+/// The map round the reader, turned so that where the phone points is up, with the mosques near him.
+/// On the iPhone it is Apple's satellite map; elsewhere the open street map.
+class _QiblaMap extends StatefulWidget {
+  final LatLng me;
+  final double zoom;
+  final double heading;
+  final List<_Mosque> mosques;
+  final bool names;
+  const _QiblaMap({super.key, required this.me, required this.zoom, required this.heading, required this.mosques, this.names = false});
+  @override
+  State<_QiblaMap> createState() => _QiblaMapState();
+}
+
+class _QiblaMapState extends State<_QiblaMap> {
+  am.AppleMapController? _ac;
+  final _osm = MapController();
+  Set<am.Annotation> _ann = const {};
+  List<_Mosque>? _annFor;
+  double _sentH = -999, _sentZ = -1;
+  DateTime _sentAt = DateTime(2000);
+
+  @override
+  void didUpdateWidget(_QiblaMap old) {
+    super.didUpdateWidget(old);
+    if (old.zoom != widget.zoom && !_apple) {
+      try {
+        _osm.move(widget.me, widget.zoom);
+      } catch (_) {}
+    }
+    _sendApple();
+  }
+
+  /// Turns Apple's map with the phone; not more often than the map can follow.
+  void _sendApple({bool force = false}) {
+    final c = _ac;
+    if (c == null) return;
+    final h = (widget.heading % 360 + 360) % 360;
+    final now = DateTime.now();
+    if (!force && (h - _sentH).abs() < 0.6 && widget.zoom == _sentZ) return;
+    if (!force && now.difference(_sentAt).inMilliseconds < 60 && widget.zoom == _sentZ) return;
+    _sentH = h;
+    _sentZ = widget.zoom;
+    _sentAt = now;
+    try {
+      c.moveCamera(am.CameraUpdate.newCameraPosition(
+          am.CameraPosition(target: am.LatLng(widget.me.latitude, widget.me.longitude), zoom: widget.zoom, heading: h)));
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_apple) {
+      if (!identical(_annFor, widget.mosques)) {
+        _annFor = widget.mosques;
+        _ann = {
+          for (final (i, m) in widget.mosques.take(15).indexed)
+            am.Annotation(
+              annotationId: am.AnnotationId('m$i'),
+              position: am.LatLng(m.at.latitude, m.at.longitude),
+              infoWindow: am.InfoWindow(title: m.name, snippet: _dist(m.km), onTap: () => _goTo(m)),
             ),
-            if (names) ...[
-              const SizedBox(width: 4),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: const [BoxShadow(color: Color(0x2A000000), blurRadius: 6)]),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF1F1B14), height: 1.2)),
-                    Text(_dist(m.km), style: TextStyle(fontSize: 10.5, color: brown, height: 1.2)),
-                  ]),
+        };
+      }
+      return am.AppleMap(
+        initialCameraPosition: am.CameraPosition(
+            target: am.LatLng(widget.me.latitude, widget.me.longitude), zoom: widget.zoom, heading: (widget.heading % 360 + 360) % 360),
+        mapType: am.MapType.hybrid,
+        compassEnabled: false,
+        rotateGesturesEnabled: false,
+        scrollGesturesEnabled: false,
+        zoomGesturesEnabled: false,
+        pitchGesturesEnabled: false,
+        myLocationEnabled: false,
+        onMapCreated: (c) {
+          _ac = c;
+          _sendApple(force: true);
+        },
+        annotations: _ann,
+      );
+    }
+    // the open street map, turned as a whole; each mosque turned back so it stands upright
+    final brown = brownOf(context);
+    final a = -_rad(widget.heading);
+    return LayoutBuilder(builder: (context, box) {
+      final d = math.sqrt(box.maxWidth * box.maxWidth + box.maxHeight * box.maxHeight);
+      return ClipRect(
+        child: OverflowBox(
+          minWidth: d,
+          maxWidth: d,
+          minHeight: d,
+          maxHeight: d,
+          child: Transform.rotate(
+            angle: a,
+            child: FlutterMap(
+              mapController: _osm,
+              options: MapOptions(
+                initialCenter: widget.me,
+                initialZoom: widget.zoom,
+                interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+              ),
+              children: [
+                TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.tibyan.quran', maxZoom: 19),
+                MarkerLayer(markers: [
+                  for (final m in widget.mosques.take(12))
+                    Marker(
+                      point: m.at,
+                      width: widget.names ? 190 : 34,
+                      height: widget.names ? 190 : 34,
+                      child: Transform.rotate(
+                        angle: -a,
+                        child: Center(
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(color: brown, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                              child: const Icon(Icons.mosque_rounded, color: Colors.white, size: 17),
+                            ),
+                            if (widget.names) ...[
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  decoration: BoxDecoration(
+                                      color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: const [BoxShadow(color: Color(0x2A000000), blurRadius: 6)]),
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                                    Text(m.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF1F1B14), height: 1.2)),
+                                    Text(_dist(m.km), style: TextStyle(fontSize: 10.5, color: brown, height: 1.2)),
+                                  ]),
+                                ),
+                              ),
+                            ],
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// The map and the dial together, turning smoothly with the phone.
+class _QiblaView extends StatelessWidget {
+  final LatLng me;
+  final double qibla, zoom;
+  final _Compass compass;
+  final List<_Mosque> mosques;
+  final bool names;
+  final double dialPad;
+  const _QiblaView({required this.me, required this.qibla, required this.zoom, required this.compass, required this.mosques, this.names = false, this.dialPad = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    return ListenableBuilder(
+      listenable: compass,
+      builder: (context, _) {
+        final live = compass.heading != null;
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: live ? compass.turned : 0.0),
+          duration: const Duration(milliseconds: 140),
+          builder: (context, v, _) {
+            final h = (v % 360 + 360) % 360;
+            final ok = live && _turn(compass.heading!, qibla).abs() < _okDeg;
+            return Stack(fit: StackFit.expand, children: [
+              IgnorePointer(ignoring: !names, child: _QiblaMap(me: me, zoom: zoom, heading: v, mosques: mosques, names: names)),
+              IgnorePointer(
+                child: Padding(
+                  padding: EdgeInsets.all(dialPad),
+                  child: CustomPaint(painter: _DialPainter(qibla: qibla, heading: h, live: live, ok: ok, tone: brown, marks: _marks())),
                 ),
               ),
-            ],
-          ]),
-        ),
-      Marker(point: me, width: ring, height: ring, child: IgnorePointer(child: CustomPaint(painter: _RingPainter(qibla, heading, brown)))),
-    ]),
-  ];
+            ]);
+          },
+        );
+      },
+    );
+  }
 }
 
-/// On the prayer page: a small live map with the line to Makkah; a press opens the whole map.
+/// The words under the dial: turn right, turn left, or facing the qibla.
+class _TurnLine extends StatelessWidget {
+  final double qibla;
+  final _Compass compass;
+  final bool big;
+  const _TurnLine({required this.qibla, required this.compass, this.big = false});
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    return ListenableBuilder(
+      listenable: compass,
+      builder: (context, _) {
+        final h = compass.heading;
+        final fs = big ? 19.0 : 13.5;
+        if (h == null) {
+          return Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.screen_rotation_alt_rounded, size: fs + 2, color: softInk(context)),
+            const SizedBox(width: 6),
+            Flexible(child: Text(tr('حرّك الجوال لتعمل البوصلة'), style: TextStyle(fontSize: fs - 3, fontWeight: FontWeight.w700, color: softInk(context)))),
+          ]);
+        }
+        final t = _turn(h, qibla);
+        final ok = t.abs() < _okDeg;
+        final col = ok ? const Color(0xFFB98A2E) : brown;
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(ok ? Icons.check_circle_rounded : (t > 0 ? Icons.rotate_right_rounded : Icons.rotate_left_rounded), size: fs + 4, color: col),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+                ok ? tr('متجه نحو القبلة') : '${tr(t > 0 ? 'استدر يمينًا' : 'استدر يسارًا')} ${ar(t.abs().round())}°',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: fs, fontWeight: FontWeight.w800, color: col)),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// A gentle tap on the hand the moment the phone comes to face the qibla.
+class _Buzz {
+  bool _was = false;
+  void check(_Compass c, double qibla) {
+    final h = c.heading;
+    final ok = h != null && _turn(h, qibla).abs() < _okDeg;
+    if (ok && !_was) HapticFeedback.mediumImpact();
+    _was = ok;
+  }
+}
+
+/// On the prayer page: a small live map with the dial; a press opens the whole map.
 class QiblaMapCard extends StatefulWidget {
   final double lat, lng;
   const QiblaMapCard({super.key, required this.lat, required this.lng});
@@ -230,19 +462,24 @@ class QiblaMapCard extends StatefulWidget {
 
 class _QiblaMapCardState extends State<QiblaMapCard> {
   final _compass = _Compass();
+  final _buzz = _Buzz();
   List<_Mosque> _m = const [];
 
   @override
   void initState() {
     super.initState();
     _compass.start();
+    _compass.addListener(_onTurn);
     _Mosques.near(LatLng(widget.lat, widget.lng)).then((l) {
       if (mounted) setState(() => _m = l);
     }).catchError((_) {});
   }
 
+  void _onTurn() => _buzz.check(_compass, PrayerTimes.qibla(widget.lat, widget.lng));
+
   @override
   void dispose() {
+    _compass.removeListener(_onTurn);
     _compass.dispose();
     super.dispose();
   }
@@ -268,48 +505,22 @@ class _QiblaMapCardState extends State<QiblaMapCard> {
         ClipRRect(
           borderRadius: BorderRadius.circular(20),
           child: SizedBox(
-            height: 210,
-            child: Stack(children: [
-              IgnorePointer(
-                child: ListenableBuilder(
-                  listenable: _compass,
-                  builder: (context, _) => FlutterMap(
-                    options: MapOptions(initialCenter: me, initialZoom: 14, interactionOptions: const InteractionOptions(flags: InteractiveFlag.none)),
-                    children: _layers(context, me, q, _compass.heading, 170, _m),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 10,
-                left: 10,
-                right: 10,
-                child: ListenableBuilder(
-                  listenable: _compass,
-                  builder: (context, _) {
-                    final h = _compass.heading;
-                    final t = h == null ? null : _turn(h, q);
-                    return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      if (_m.isNotEmpty) _chip(context, Text('${ar(_m.length)} مساجد قريبة', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))) else const SizedBox(),
-                      if (t != null)
-                        _chip(
-                            context,
-                            Text(t.abs() < 5 ? tr('متجه نحو القبلة') : '${t > 0 ? '↷' : '↶'} ${ar(t.abs().round())}°',
-                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: t.abs() < 5 ? Colors.white : brown)),
-                            color: t.abs() < 5 ? _green : null),
-                    ]);
-                  },
-                ),
-              ),
-            ]),
+            height: 230,
+            child: IgnorePointer(child: _QiblaView(me: me, qibla: q, zoom: 15, compass: _compass, mosques: _m, dialPad: 4)),
           ),
         ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: _TurnLine(qibla: q, compass: _compass)),
+          if (_m.isNotEmpty) Text('${ar(_m.length)} مساجد قريبة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+        ]),
       ]),
     );
   }
 }
 
-/// «القبلة والمساجد»: the map with the reader's place, the line to Makkah, the ring of directions that
-/// turns green when the phone faces the qibla, and the mosques near him.
+/// «القبلة والمساجد»: the map round the reader turning with his phone, the dial whose line to Makkah
+/// stands straight up when he faces the qibla, and the mosques near him.
 class QiblaScreen extends StatefulWidget {
   final double lat, lng;
   const QiblaScreen({super.key, required this.lat, required this.lng});
@@ -319,16 +530,19 @@ class QiblaScreen extends StatefulWidget {
 
 class _QiblaScreenState extends State<QiblaScreen> {
   final _compass = _Compass();
-  final _map = MapController();
+  final _buzz = _Buzz();
   List<_Mosque> _m = const [];
   bool _loading = true;
+  double _zoom = 16;
 
   LatLng get me => LatLng(widget.lat, widget.lng);
+  double get _q => PrayerTimes.qibla(widget.lat, widget.lng);
 
   @override
   void initState() {
     super.initState();
     _compass.start();
+    _compass.addListener(_onTurn);
     _Mosques.near(me).then((l) {
       if (mounted) {
         setState(() {
@@ -344,8 +558,11 @@ class _QiblaScreenState extends State<QiblaScreen> {
     });
   }
 
+  void _onTurn() => _buzz.check(_compass, _q);
+
   @override
   void dispose() {
+    _compass.removeListener(_onTurn);
     _compass.dispose();
     super.dispose();
   }
@@ -356,108 +573,124 @@ class _QiblaScreenState extends State<QiblaScreen> {
       showDragHandle: true,
       builder: (ctx) => ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(8, 0, 8, 20), children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
           child: Text(tr('المساجد القريبة'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: Text(tr('اضغط المسجد ليفتح لك الطريق إليه في الخرائط.'), style: TextStyle(fontSize: 12.5, color: softInk(ctx))),
         ),
         for (final m in _m)
           ListTile(
             leading: IconSquare(Icons.mosque_rounded, brownOf(ctx)),
             title: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text(_dist(m.km)),
+            trailing: Icon(Icons.directions_rounded, color: brownOf(ctx)),
             onTap: () {
               Navigator.pop(ctx);
-              _map.move(m.at, 16);
+              _goTo(m);
             },
           ),
       ]),
     );
   }
 
+  Widget _round(IconData icon, VoidCallback onTap, {String? tip}) => Pulse(
+        low: 0.9,
+        child: Tooltip(
+          message: tip ?? '',
+          child: GestureDetector(
+            onTap: onTap,
+            child: SizedBox(
+              width: 50,
+              height: 50,
+              child: Glass(radius: 25, child: Center(child: Icon(icon, color: brownOf(context), size: 24))),
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final q = PrayerTimes.qibla(widget.lat, widget.lng);
+    final q = _q;
     final brown = brownOf(context);
     final km = _km(me, _kaaba);
+    final bottom = MediaQuery.of(context).padding.bottom;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('القبلة والمساجد'))),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        title: Glass(
+          radius: 20,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text(tr('القبلة والمساجد'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      ),
       body: Stack(children: [
-        ListenableBuilder(
-          listenable: _compass,
-          builder: (context, _) => FlutterMap(
-            mapController: _map,
-            options: MapOptions(
-              initialCenter: me,
-              initialZoom: 14.5,
-              minZoom: 3,
-              maxZoom: 18,
-              interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
-            ),
-            children: _layers(context, me, q, _compass.heading, 250, _m, names: true),
-          ),
+        Positioned.fill(
+          child: LayoutBuilder(builder: (context, box) {
+            final pad = math.max(18.0, (box.maxWidth - math.min(box.maxWidth, box.maxHeight * 0.62)) / 2);
+            return _QiblaView(me: me, qibla: q, zoom: _zoom, compass: _compass, mosques: _m, names: true, dialPad: pad);
+          }),
         ),
         Positioned(
-          top: 12,
-          left: 12,
-          right: 12,
-          child: ListenableBuilder(
-            listenable: _compass,
-            builder: (context, _) {
-              final h = _compass.heading;
-              final t = h == null ? null : _turn(h, q);
-              final ok = t != null && t.abs() < 5;
-              return Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                _chip(
-                    context,
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text('${ar(km.round())} كم', style: TextStyle(fontWeight: FontWeight.w800, color: ok ? Colors.white : brown)),
-                      Text('  •  ', style: TextStyle(color: ok ? Colors.white70 : softInk(context))),
-                      Text(ok ? tr('متجه نحو القبلة') : 'القبلة ${ar(q.round())}°', style: TextStyle(fontWeight: FontWeight.w800, color: ok ? Colors.white : brown)),
-                      if (ok) const Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.check_rounded, color: Colors.white, size: 18)),
-                    ]),
-                    color: ok ? _green : null),
-                if (t != null && !ok)
-                  _chip(context, Text('${t > 0 ? '↷' : '↶'} ${ar(t.abs().round())}°', style: TextStyle(fontWeight: FontWeight.w800, color: brown))),
-                if (h == null) _chip(context, Text(tr('حرّك الجوال لتعمل البوصلة'), style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600))),
-              ]);
-            },
-          ),
-        ),
-        Positioned(
-          bottom: MediaQuery.of(context).padding.bottom + 16,
           left: 14,
           right: 14,
-          child: Row(children: [
-            Pulse(
-              low: 0.9,
-              child: GestureDetector(
-                onTap: () => _map.move(me, 14.5),
-                child: _chip(context, Icon(Icons.my_location_rounded, color: brown, size: 22)),
+          bottom: bottom + 14,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              _round(Icons.remove_rounded, () => setState(() => _zoom = math.max(12, _zoom - 1)), tip: tr('تصغير')),
+              const SizedBox(width: 10),
+              _round(Icons.add_rounded, () => setState(() => _zoom = math.min(18.5, _zoom + 1)), tip: tr('تكبير')),
+              const Spacer(),
+              Pulse(
+                low: 0.94,
+                child: GestureDetector(
+                  onTap: _m.isEmpty ? null : _list,
+                  child: Glass(
+                    radius: 25,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.mosque_rounded, color: brown, size: 19),
+                        const SizedBox(width: 7),
+                        Text(_loading ? tr('جارٍ البحث عن المساجد…') : (_m.isEmpty ? tr('لم تُعرف مساجد قريبة') : '${ar(_m.length)} مساجد قريبة'),
+                            style: TextStyle(fontWeight: FontWeight.w800, color: brown, fontSize: 13.5)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Glass(
+              radius: 26,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  _TurnLine(qibla: q, compass: _compass, big: true),
+                  const SizedBox(height: 6),
+                  Text('${tr('القبلة')} ${ar(q.round())}°  •  ${tr('مكة')} ${ar(km.round())} كم',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: softInk(context))),
+                  const SizedBox(height: 2),
+                  Text(tr('أمسك الجوال مستويًا، واستدر حتى يقف الخط مستقيمًا إلى الأعلى.'),
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.6)),
+                ]),
               ),
             ),
-            const Spacer(),
-            Pulse(
-              low: 0.94,
-              child: GestureDetector(
-                onTap: _m.isEmpty ? null : _list,
-                child: _chip(
-                    context,
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.mosque_rounded, color: brown, size: 18),
-                      const SizedBox(width: 6),
-                      Text(_loading ? tr('جارٍ البحث عن المساجد…') : (_m.isEmpty ? tr('لم تُعرف مساجد قريبة') : '${ar(_m.length)} مساجد قريبة'),
-                          style: TextStyle(fontWeight: FontWeight.w800, color: brown, fontSize: 13.5)),
-                    ])),
-              ),
-            ),
-            const Spacer(),
-            const SizedBox(width: 48),
           ]),
         ),
-        Positioned(
-          bottom: 2,
-          left: 6,
-          child: Text('© OpenStreetMap', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 9.5, color: Colors.black.withValues(alpha: 0.6))),
-        ),
+        if (!_apple)
+          Positioned(
+            bottom: bottom + 2,
+            left: 6,
+            child: Text('© OpenStreetMap', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 9.5, color: Colors.black.withValues(alpha: 0.6))),
+          ),
       ]),
     );
   }

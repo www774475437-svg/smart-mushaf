@@ -111,6 +111,7 @@ class _MushafScreenState extends State<MushafScreen> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     page = widget.page.clamp(1, 604);
     MushafLayout.I.preload(page);
     selectedG = widget.flashG;

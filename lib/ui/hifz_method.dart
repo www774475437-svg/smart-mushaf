@@ -116,6 +116,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     ds.load().then((_) {
       if (mounted) setState(() {});
     });

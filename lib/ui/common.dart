@@ -75,7 +75,7 @@ ThemeData buildTheme(bool dark) {
     }),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-            backgroundColor: dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14),
+            backgroundColor: dark ? const Color(0xFFF2F2F2).withValues(alpha: 0.92) : const Color(0xFF1F1B14).withValues(alpha: 0.90),
             foregroundColor: dark ? Colors.black : Colors.white,
             disabledBackgroundColor: dark ? const Color(0xFF1C1C1E) : const Color(0xFFE4E4EA),
             elevation: 0,
@@ -84,7 +84,7 @@ ThemeData buildTheme(bool dark) {
             textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
     elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-            backgroundColor: dark ? const Color(0xFF202022) : Colors.white,
+            backgroundColor: dark ? Colors.white.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.78),
             foregroundColor: scheme.primary,
             elevation: 1.5,
             shadowColor: Colors.black.withValues(alpha: 0.22),
@@ -92,7 +92,7 @@ ThemeData buildTheme(bool dark) {
             textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
     outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-            backgroundColor: dark ? const Color(0xFF202022) : Colors.white,
+            backgroundColor: dark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.72),
             foregroundColor: dark ? Colors.white : const Color(0xFF2A2318),
             minimumSize: const Size(64, 46),
             side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
@@ -349,16 +349,32 @@ class CrystalBack extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Container(
-      width: 38,
-      height: 38,
+    return DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: dark ? Colors.white.withValues(alpha: 0.13) : Colors.white.withValues(alpha: 0.86),
-        border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.16 : 1), width: 1),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.3 : 0.10), blurRadius: 12, offset: const Offset(0, 3))],
       ),
-      child: Icon(rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, size: 27, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? [Colors.white.withValues(alpha: 0.18), Colors.white.withValues(alpha: 0.09)]
+                    : [Colors.white.withValues(alpha: 0.82), Colors.white.withValues(alpha: 0.60)],
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.95), width: 1),
+            ),
+            child: Icon(rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, size: 27, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1176,28 +1192,51 @@ class SoftButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     final cs = Theme.of(context).colorScheme;
-    final face = soft ? (dark ? const Color(0xFF202022) : Colors.white) : (dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14));
     final ink = soft ? cs.onSurface : (dark ? Colors.black : Colors.white);
+    final r = BorderRadius.circular(height / 2);
+    // a pane of glass: what lies behind shows through a little, blurred, with a bright edge
+    final faces = soft
+        ? (dark
+            ? [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.08)]
+            : [Colors.white.withValues(alpha: 0.80), Colors.white.withValues(alpha: 0.58)])
+        : (dark
+            ? [const Color(0xFFF6F4EF).withValues(alpha: 0.95), const Color(0xFFE6E2DA).withValues(alpha: 0.88)]
+            : [const Color(0xFF332B20).withValues(alpha: 0.93), const Color(0xFF1F1B14).withValues(alpha: 0.86)]);
+    final edge = soft
+        ? (dark ? Colors.white.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.95))
+        : Colors.white.withValues(alpha: dark ? 0.55 : 0.16);
     return Pulse(
         child: DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(height / 2),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.25 : 0.08), blurRadius: 14, offset: const Offset(0, 4))],
+        borderRadius: r,
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.25 : 0.09), blurRadius: 16, offset: const Offset(0, 5))],
       ),
-      child: Material(
-        color: face,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(height / 2),
-            side: soft ? BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)) : BorderSide.none),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(height / 2),
-          onTap: onTap,
-          child: SizedBox(
-            height: height,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              if (icon != null) ...[Icon(icon, color: ink, size: 21), const SizedBox(width: 8)],
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink))),
-            ]),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Material(
+            color: Colors.transparent,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: r,
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: faces),
+                border: Border.all(color: edge, width: 1),
+              ),
+              child: InkWell(
+                borderRadius: r,
+                onTap: onTap,
+                child: SizedBox(
+                  height: height,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    if (icon != null) ...[Icon(icon, color: ink, size: 21), const SizedBox(width: 8)],
+                    Flexible(
+                        child: Text(label,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink))),
+                  ]),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -1351,3 +1390,84 @@ class _RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RingPainter o) => o.v != v || o.t != t || o.tone != tone;
 }
+
+/// Keeps the bar at the bottom over the pages opened above the main sections, so it never leaves.
+/// It stands aside over a dialog or a sheet, while typing, and over the pages that have their own
+/// controls at the bottom (the mushaf, reciting, a chat box), which call [keepBarAway].
+class BarRoutes extends NavigatorObserver {
+  BarRoutes._();
+  static final BarRoutes I = BarRoutes._();
+  static final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
+
+  final List<Route<dynamic>> _stack = [];
+  final Set<Route<dynamic>> _away = {};
+
+  /// Whether the bar is shown over an opened page, and whether it is drawn small.
+  final ValueNotifier<bool> show = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> small = ValueNotifier<bool>(false);
+
+  void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+
+  void _update() {
+    final top = _stack.isEmpty ? null : _stack.last;
+    final v = _stack.length > 1 && top is PageRoute && !_away.contains(top);
+    if (v != show.value) {
+      show.value = v;
+      if (v) small.value = false;
+    }
+  }
+
+  void _awayFor(BuildContext c) {
+    final r = ModalRoute.of(c);
+    if (r == null) return;
+    _away.add(r);
+    _update();
+  }
+
+  /// Back to the main sections, on the place [tab].
+  void toTab(int tab) {
+    final nav = navKey.currentState;
+    if (nav == null) return;
+    nav.popUntil((r) => r.isFirst);
+    navRequest.value = tab;
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.add(route);
+    _later();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.remove(route);
+    _away.remove(route);
+    _later();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.remove(route);
+    _away.remove(route);
+    _later();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final i = oldRoute == null ? -1 : _stack.indexOf(oldRoute);
+    if (newRoute != null) {
+      if (i >= 0) {
+        _stack[i] = newRoute;
+      } else {
+        _stack.add(newRoute);
+      }
+    }
+    if (oldRoute != null) _away.remove(oldRoute);
+    _later();
+  }
+}
+
+/// A page with its own controls at the bottom asks the bar to stand aside while it is open.
+void keepBarAway(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (c.mounted) BarRoutes.I._awayFor(c);
+    });

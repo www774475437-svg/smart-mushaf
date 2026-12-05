@@ -977,4 +977,12 @@ const Map<String, String> kEnMore = {
   'نشِط': 'Active',
   'أتقن': 'Mastered',
   'من دخل بحسابه فقط، ويُرسَل عدّ اليوم مرة واحدة. اليوم يكتمل غدًا.': 'Signed-in readers only; a day is counted once. Today completes tomorrow.',
+  'استدر يمينًا': 'Turn right',
+  'استدر يسارًا': 'Turn left',
+  'مكة': 'Makkah',
+  'القبلة': 'Qibla',
+  'تصغير': 'Zoom out',
+  'تكبير': 'Zoom in',
+  'أمسك الجوال مستويًا، واستدر حتى يقف الخط مستقيمًا إلى الأعلى.': 'Hold the phone flat and turn until the line stands straight up.',
+  'اضغط المسجد ليفتح لك الطريق إليه في الخرائط.': 'Tap a mosque to open the way to it in Maps.',
 };

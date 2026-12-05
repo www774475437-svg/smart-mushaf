@@ -16,6 +16,7 @@ d['NSSpeechRecognitionUsageDescription'] = 'يُستخدم التعرّف على
 d['NSLocationWhenInUseUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSLocationAlwaysAndWhenInUseUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSLocationAlwaysUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
+d['io.flutter.embedded_views_preview'] = True
 # Google sign-in: the app's own client, and the address Google returns to
 IOS_CLIENT = '1081919849981-bgjho9b8jor9eqdvbsiv6ii0pc7uttjj'
 d['GIDClientID'] = IOS_CLIENT + '.apps.googleusercontent.com'

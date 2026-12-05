@@ -84,6 +84,12 @@ class _Composer extends StatefulWidget {
 }
 
 class _ComposerState extends State<_Composer> {
+  @override
+  void initState() {
+    super.initState();
+    keepBarAway(context);
+  }
+
   final c = TextEditingController();
   bool busy = false;
   static const quick = ['وعليكم السلام ورحمة الله وبركاته', 'جزاك الله خيرًا', 'وصلت رسالتك، وسأنظر فيها بإذن الله.', 'تمّ بحمد الله.'];
