@@ -544,7 +544,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
                 if (e.$2['pub'] == true) const Tag('عام', kGoldDeep),
               ]),
               subtitle: Text('${e.$2['by'] ?? e.$1.sheikh} • ${e.$1.name} • ${dateText((e.$2['t'] as num).toInt())}', style: const TextStyle(fontSize: 12)),
-              trailing: PopupMenuButton<String>(
+              trailing: GlassMenuButton<String>(
                 onSelected: (v) {
                   if (v == 'play') showSoon(context, title: tr('تسجيل الدرس'));
                   if (v == 'pub') e.$2['pub'] = e.$2['pub'] != true;
@@ -554,10 +554,10 @@ class _LessonsScreenState extends State<LessonsScreen> {
                     setState(() {});
                   }
                 },
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: 'play', child: Text(tr('استمع أو حمّل'))),
-                  if (isDev) PopupMenuItem(value: 'pub', child: Text(e.$2['pub'] == true ? tr('إلغاء نشره للجميع') : tr('انشره لجميع المشتركين'))),
-                  if (isDev || (teacher && e.$1 == h)) PopupMenuItem(value: 'del', child: Text(tr('حذف'))),
+                items: [
+                  ('play', tr('استمع أو حمّل'), Icons.play_circle_outline_rounded),
+                  if (isDev) ('pub', e.$2['pub'] == true ? tr('إلغاء نشره للجميع') : tr('انشره لجميع المشتركين'), Icons.public_rounded),
+                  if (isDev || (teacher && e.$1 == h)) ('del', tr('حذف'), Icons.delete_outline_rounded),
                 ],
               ),
             ),

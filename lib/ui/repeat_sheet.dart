@@ -142,7 +142,7 @@ class _RepeatSheetState extends State<_RepeatSheet> {
     final dark = isDark(context);
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
-      decoration: BoxDecoration(color: dark ? const Color(0xFF0F1715) : const Color(0xFFF2F1ED), borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
+      decoration: BoxDecoration(color: dark ? const Color(0xFF0F1715) : const Color(0xFFF2F2F7), borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
       child: SafeArea(
         top: false,
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), children: [

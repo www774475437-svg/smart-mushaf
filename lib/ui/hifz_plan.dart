@@ -68,7 +68,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                     leading: const IconSquare(Icons.menu_book_rounded, kEmerald),
                     title: Text(tr('من سورة')),
                     subtitle: Text('صفحة ${ar(q.surahPage(surah))}'),
-                    trailing: DropdownButton<int>(
+                    trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
                       value: surah,
                       underline: const SizedBox.shrink(),
                       items: [for (var i = 1; i <= 114; i++) DropdownMenuItem(value: i, child: Text('${ar(i)}. ${surahName(i)}'))],

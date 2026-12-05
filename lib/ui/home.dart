@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -86,7 +88,7 @@ class HomeScreen extends StatelessWidget {
                         title: tr('الأذكار'),
                         line: evening ? 'اقرأ أذكار المساء' : 'اقرأ أذكار الصباح',
                         note: 'الصباح والمساء والنوم وسائر الأحوال',
-                        icon: evening ? Icons.nightlight_round : Icons.wb_sunny_rounded,
+                        art: evening ? 1 : 0,
                         tone: adhkarTone,
                         onTap: () => go(const AdhkarScreen()),
                       ),
@@ -97,7 +99,7 @@ class HomeScreen extends StatelessWidget {
                         title: tr('الأدعية'),
                         line: 'من القرآن والسنة',
                         note: 'أدعية القرآن، والمأثور، وآداب الدعاء',
-                        icon: Icons.volunteer_activism_rounded,
+                        art: 2,
                         tone: duaTone,
                         onTap: () => go(const DuaScreen()),
                       ),
@@ -359,59 +361,202 @@ class _TasmeeCard extends StatelessWidget {
   }
 }
 
-/// One of the two large cards on top.
-class _Door extends StatelessWidget {
+/// One of the two large cards on top. Its colour drifts slowly, and its picture lives: the sun
+/// climbs in the morning, the moon sways among its lights in the evening, and the hands of the
+/// supplication rise a little under a soft light.
+class _Door extends StatefulWidget {
   final String title, line, note;
-  final IconData icon;
+
+  /// 0 the morning sun, 1 the evening moon, 2 the raised hands.
+  final int art;
   final Color tone;
   final VoidCallback onTap;
-  const _Door({required this.title, required this.line, required this.note, required this.icon, required this.tone, required this.onTap});
+  const _Door({required this.title, required this.line, required this.note, required this.art, required this.tone, required this.onTap});
+
+  @override
+  State<_Door> createState() => _DoorState();
+}
+
+class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 16))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(26),
-      onTap: onTap,
-      child: Container(
-        height: 196,
-        padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [
-              Color.alphaBlend(tone.withValues(alpha: dark ? 0.30 : 0.16), Theme.of(context).colorScheme.surface),
-              Theme.of(context).colorScheme.surface,
-            ],
-          ),
-          border: Border.all(color: tone.withValues(alpha: 0.22)),
-          boxShadow: dark ? null : const [BoxShadow(color: Color(0x0F5A4020), blurRadius: 12, offset: Offset(0, 3))],
+    final face = Theme.of(context).colorScheme.surface;
+    final tone = widget.tone;
+    final hsl = HSLColor.fromColor(tone);
+    return Pulse(
+      low: 0.97,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(26),
+        onTap: widget.onTap,
+        child: SizedBox(
+          height: 196,
+          child: Stack(children: [
+            // the ground: the same colours as before, moving like slow water
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _c,
+                  builder: (context, _) {
+                    final a = _c.value * 2 * math.pi;
+                    final near = hsl.withHue((hsl.hue + 26 * math.sin(a)) % 360).toColor();
+                    final far = hsl.withHue((hsl.hue - 22 * math.sin(a + 1.3)) % 360).toColor();
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(26),
+                        gradient: LinearGradient(
+                          begin: Alignment(0.95 * math.cos(a), -1),
+                          end: Alignment(-0.95 * math.cos(a), 1),
+                          stops: [0, 0.58 + 0.12 * math.sin(a), 1],
+                          colors: [
+                            Color.alphaBlend(near.withValues(alpha: dark ? 0.32 : 0.19), face),
+                            face,
+                            Color.alphaBlend(far.withValues(alpha: dark ? 0.16 : 0.09), face),
+                          ],
+                        ),
+                        border: Border.all(color: tone.withValues(alpha: 0.22)),
+                        boxShadow: dark ? null : const [BoxShadow(color: Color(0x0F5A4020), blurRadius: 12, offset: Offset(0, 3))],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+              child: Column(children: [
+                RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _c,
+                    builder: (_, __) => CustomPaint(size: const Size.square(62), painter: _DoorArt(widget.art, _c.value, tone)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(tr(widget.title), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.4)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(tr(widget.line),
+                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: dark ? Color.lerp(tone, Colors.white, 0.5) : tone, height: 1.6)),
+                ),
+                const Spacer(),
+                Text(tr(widget.note),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.5)),
+              ]),
+            ),
+          ]),
         ),
-        child: Column(children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(color: tone, shape: BoxShape.circle, boxShadow: [BoxShadow(color: tone.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]),
-            child: Icon(icon, color: Colors.white, size: 30),
-          ),
-          const SizedBox(height: 10),
-          Text(tr(title), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.4)),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(tr(line), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: dark ? Color.lerp(tone, Colors.white, 0.5) : tone, height: 1.6)),
-          ),
-          const Spacer(),
-          Text(tr(note),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.5)),
-        ]),
       ),
     );
   }
+}
+
+/// The living picture in the round face of a large card.
+class _DoorArt extends CustomPainter {
+  final int art;
+  final double v;
+  final Color tone;
+  const _DoorArt(this.art, this.v, this.tone);
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width;
+    final mid = Offset(w / 2, w / 2);
+    final a = v * 2 * math.pi;
+    final white = Paint()..color = Colors.white;
+    // a breath of light round the face
+    c.drawCircle(mid, w / 2 - 1 + 2.0 * (math.sin(a * 2) + 1) / 2, Paint()..color = tone.withValues(alpha: 0.16));
+    c.drawCircle(mid, w / 2 - 3, Paint()..color = tone);
+    c.save();
+    c.clipPath(Path()..addOval(Rect.fromCircle(center: mid, radius: w / 2 - 3)));
+    if (art == 0) {
+      // the sun climbs and comes back, its rays turning
+      final k = (math.sin(a) + 1) / 2;
+      final p = Offset(w * (0.42 + 0.10 * k), w * (0.62 - 0.16 * k));
+      c.drawCircle(p, w * 0.33, Paint()..color = Colors.white.withValues(alpha: 0.10 + 0.08 * k));
+      c.drawCircle(p, w * 0.145, white);
+      final ray = Paint()
+        ..color = Colors.white
+        ..strokeWidth = w * 0.045
+        ..strokeCap = StrokeCap.round;
+      for (var i = 0; i < 8; i++) {
+        final r = a + i * math.pi / 4;
+        final d = Offset(math.cos(r), math.sin(r));
+        c.drawLine(p + d * (w * 0.215), p + d * (w * (0.27 + 0.015 * math.sin(a * 4 + i))), ray);
+      }
+    } else if (art == 1) {
+      // the moon sways, and three small lights come and go beside it
+      final k = math.sin(a);
+      final r = w * 0.215;
+      c.save();
+      c.translate(w * (0.46 + 0.025 * k), w * (0.52 - 0.03 * k));
+      c.rotate(-0.55 + 0.14 * k);
+      c.drawPath(
+          Path.combine(
+            PathOperation.difference,
+            Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: r)),
+            Path()..addOval(Rect.fromCircle(center: Offset(r * 0.52, -r * 0.12), radius: r * 0.88)),
+          ),
+          white);
+      c.restore();
+      const lights = [(0.70, 0.30, 0.0, 0.034), (0.79, 0.53, 2.1, 0.026), (0.63, 0.71, 4.2, 0.022)];
+      for (final l in lights) {
+        final t = (math.sin(a * 3 + l.$3) + 1) / 2;
+        c.drawCircle(Offset(w * l.$1, w * l.$2), w * l.$4 * (0.7 + 0.3 * t), Paint()..color = Colors.white.withValues(alpha: 0.30 + 0.70 * t));
+      }
+    } else {
+      // two open hands raised together, a soft light coming down on them
+      final t = (math.sin(a * 2) + 1) / 2;
+      c.drawCircle(Offset(w / 2, w * 0.12), w * (0.24 + 0.05 * t), Paint()..color = Colors.white.withValues(alpha: 0.10 + 0.12 * t));
+      final sc = w * 0.0305;
+      c.translate(w / 2 - 12 * sc, w / 2 - 11.4 * sc - w * 0.02 * t);
+      c.scale(sc);
+      final hand = Path()
+        ..moveTo(11.3, 20.5)
+        ..cubicTo(8.2, 20.5, 6.2, 18.6, 5.6, 15.8)
+        ..lineTo(3.0, 10.6)
+        ..cubicTo(2.5, 9.6, 3.0, 8.6, 3.9, 8.3)
+        ..cubicTo(4.7, 8.0, 5.5, 8.4, 5.9, 9.2)
+        ..lineTo(6.6, 10.6)
+        ..lineTo(6.6, 5.2)
+        ..cubicTo(6.6, 4.3, 7.2, 3.7, 8.0, 3.7)
+        ..cubicTo(8.8, 3.7, 9.3, 4.3, 9.3, 5.2)
+        ..lineTo(9.3, 4.2)
+        ..cubicTo(9.3, 3.3, 9.8, 2.8, 10.5, 2.8)
+        ..cubicTo(11.1, 2.8, 11.6, 3.3, 11.6, 4.2)
+        ..lineTo(11.6, 20.5)
+        ..close();
+      final cut = Paint()
+        ..color = tone
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.7
+        ..strokeCap = StrokeCap.round;
+      for (final flip in const [false, true]) {
+        c.save();
+        if (flip) {
+          c.translate(24, 0);
+          c.scale(-1, 1);
+        }
+        c.drawPath(hand, white);
+        c.drawLine(const Offset(9.3, 5.5), const Offset(9.3, 10.5), cut);
+        c.restore();
+      }
+    }
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DoorArt o) => o.v != v || o.art != art || o.tone != tone;
 }
 
 /// A card of «استكشف»: a coloured square, the name, and a quiet line under it.

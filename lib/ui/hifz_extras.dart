@@ -43,12 +43,12 @@ void showTasmeeRangeSheet(BuildContext context) {
               const SizedBox(height: 10),
               Center(
                 child: bySurah
-                    ? DropdownButton<int>(
+                    ? DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
                         value: surah,
                         items: [for (var i = 1; i <= 114; i++) DropdownMenuItem(value: i, child: Text('${ar(i)}. ${surahName(i)}'))],
                         onChanged: (v) => set(() => surah = v ?? surah),
                       )
-                    : DropdownButton<int>(
+                    : DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
                         value: juz,
                         items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text('الجزء ${ar(j)}'))],
                         onChanged: (v) => set(() => juz = v ?? juz),

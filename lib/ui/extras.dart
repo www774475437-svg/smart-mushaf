@@ -251,7 +251,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
         ),
         const SizedBox(height: 12),
         if (juz == null)
-          DropdownButtonFormField<int>(
+          DropdownButtonFormField<int>(borderRadius: BorderRadius.circular(20), 
             value: surah,
             isExpanded: true,
             decoration: InputDecoration(labelText: tr('السورة'), border: OutlineInputBorder()),
@@ -259,7 +259,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
             onChanged: (v) => setState(() => surah = v ?? surah),
           )
         else
-          DropdownButtonFormField<int>(
+          DropdownButtonFormField<int>(borderRadius: BorderRadius.circular(20), 
             value: juz,
             isExpanded: true,
             decoration: InputDecoration(labelText: tr('الجزء'), border: OutlineInputBorder()),

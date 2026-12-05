@@ -436,7 +436,7 @@ class _DevDashboardState extends State<DevDashboard> {
           title: Text(tr('إدخال عضو مجانًا')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              DropdownButton<Halaqa>(
+              DropdownButton<Halaqa>(borderRadius: BorderRadius.circular(20), 
                   isExpanded: true,
                   value: h,
                   items: [for (final x in st.list) DropdownMenuItem(value: x, child: Text(x.name))],

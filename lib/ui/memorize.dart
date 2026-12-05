@@ -148,7 +148,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           ListTile(
             leading: const IconSquare(Icons.menu_book_rounded, kEmerald),
             title: Text(tr('السورة')),
-            trailing: DropdownButton<int>(
+            trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
               value: s,
               underline: const SizedBox.shrink(),
               items: [for (var i = 1; i <= 114; i++) DropdownMenuItem(value: i, child: Text('${ar(i)}. ${surahName(i)}'))],
@@ -158,7 +158,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           ListTile(
             leading: const IconSquare(Icons.first_page_rounded, kGoldDeep),
             title: Text(tr('من الآية')),
-            trailing: DropdownButton<int>(
+            trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
               value: from,
               underline: const SizedBox.shrink(),
               items: [for (var i = 1; i <= n; i++) DropdownMenuItem(value: i, child: Text(ar(i)))],
@@ -171,7 +171,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           ListTile(
             leading: const IconSquare(Icons.last_page_rounded, kGoldDeep),
             title: Text(tr('إلى الآية')),
-            trailing: DropdownButton<int>(
+            trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
               value: to,
               underline: const SizedBox.shrink(),
               items: [for (var i = from; i <= n; i++) DropdownMenuItem(value: i, child: Text(ar(i)))],

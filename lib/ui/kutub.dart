@@ -84,10 +84,10 @@ class _KutubScreenState extends State<KutubScreen> {
                       trailing: k.busy.containsKey(b.id)
                           ? SizedBox(width: 28, height: 28, child: CircularProgressIndicator(value: k.busy[b.id], strokeWidth: 2.6))
                           : k.have.contains(b.id)
-                              ? PopupMenuButton<String>(
-                                  icon: Icon(Icons.more_vert_rounded, color: softInk(context)),
+                              ? GlassMenuButton<String>(
+                                  icon: Icon(Icons.more_horiz_rounded, color: softInk(context)),
                                   onSelected: (_) => k.remove(b),
-                                  itemBuilder: (_) => [PopupMenuItem(value: 'del', child: Text(tr('احذفه من الجوال')))],
+                                  items: [('del', tr('احذفه من الجوال'), Icons.delete_outline_rounded)],
                                 )
                               : Icon(Icons.cloud_download_outlined, color: brown),
                       onTap: () => _tap(b),

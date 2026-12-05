@@ -51,7 +51,7 @@ PageColors pageColors(ReadTheme t) {
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 
 ThemeData buildTheme(bool dark) {
-  final bg = dark ? const Color(0xFF0B1311) : const Color(0xFFF2F1ED); // the quiet grey of the phone's settings, a breath warmer
+  final bg = dark ? const Color(0xFF0B1311) : const Color(0xFFF2F2F7); // the grey of the phone's settings
   final scheme = ColorScheme.fromSeed(
     seedColor: kEmerald,
     brightness: dark ? Brightness.dark : Brightness.light,
@@ -73,20 +73,19 @@ ThemeData buildTheme(bool dark) {
     }),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-            backgroundColor: dark ? const Color(0xFF24302C) : Colors.white,
-            foregroundColor: scheme.primary,
-            disabledBackgroundColor: dark ? const Color(0xFF1B2421) : const Color(0xFFF1EEE7),
-            elevation: 2.5,
-            shadowColor: Colors.black.withValues(alpha: 0.28),
-            minimumSize: const Size(64, 46),
-            shape: StadiumBorder(side: BorderSide(color: scheme.primary.withValues(alpha: 0.30))),
+            backgroundColor: dark ? const Color(0xFF2B7A63) : kEmerald,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: dark ? const Color(0xFF1B2421) : const Color(0xFFE4E4EA),
+            elevation: 0,
+            minimumSize: const Size(64, 48),
+            shape: const StadiumBorder(),
             textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
     elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
             backgroundColor: dark ? const Color(0xFF24302C) : Colors.white,
             foregroundColor: scheme.primary,
-            elevation: 2.5,
-            shadowColor: Colors.black.withValues(alpha: 0.28),
+            elevation: 1.5,
+            shadowColor: Colors.black.withValues(alpha: 0.22),
             shape: const StadiumBorder(),
             textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -100,9 +99,13 @@ ThemeData buildTheme(bool dark) {
     textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(shape: const StadiumBorder(), textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14))),
     switchTheme: SwitchThemeData(
+      // the phone's own switch: a full white knob on a green or a grey track
       thumbColor: const WidgetStatePropertyAll(Colors.white),
-      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? scheme.primary : (dark ? Colors.white24 : const Color(0xFFD9D4C8))),
+      thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
+      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? const Color(0xFF34C759) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackOutlineWidth: const WidgetStatePropertyAll(0),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
     sliderTheme: SliderThemeData(
       activeTrackColor: scheme.primary,
@@ -124,7 +127,7 @@ ThemeData buildTheme(bool dark) {
         color: scheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22), side: BorderSide(color: dark ? Colors.white10 : Colors.transparent))),
+            borderRadius: BorderRadius.circular(26), side: BorderSide(color: dark ? Colors.white10 : Colors.transparent))),
     dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), surfaceTintColor: Colors.transparent),
     bottomSheetTheme: const BottomSheetThemeData(
         surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)))),
@@ -132,8 +135,18 @@ ThemeData buildTheme(bool dark) {
         style: ButtonStyle(shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))))),
     snackBarTheme: SnackBarThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
     dividerTheme: DividerThemeData(color: dark ? Colors.white10 : const Color(0x14000000), thickness: 1),
+    // the way back: a round crystal button, the same on every page
+    actionIconTheme: ActionIconThemeData(backButtonIconBuilder: (c) => const CrystalBack()),
+    popupMenuTheme: PopupMenuThemeData(
+        color: dark ? const Color(0xF224302C) : const Color(0xF5FFFFFF),
+        surfaceTintColor: Colors.transparent,
+        elevation: 14,
+        shadowColor: Colors.black38,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: Colors.white.withValues(alpha: dark ? 0.12 : 0.9))),
+        textStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 15, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF1C1810))),
     appBarTheme: AppBarTheme(
       backgroundColor: bg,
+      scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: true,
@@ -289,7 +302,292 @@ class GlassCircle extends StatelessWidget {
         child: SizedBox(width: size, height: size, child: Icon(icon, size: size * 0.46, color: color ?? (isDark(context) ? Colors.white : const Color(0xFF1F1B14)))),
       ),
     );
-    return tip == null ? w : Tooltip(message: tip!, child: w);
+    final b = Pulse(low: 0.9, child: w);
+    return tip == null ? b : Tooltip(message: tip!, child: b);
+  }
+}
+
+/// The beat of a button under the finger: it sinks a little, then springs back.
+class Pulse extends StatefulWidget {
+  final Widget child;
+  final double low;
+  const Pulse({super.key, required this.child, this.low = 0.95});
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> {
+  bool _down = false;
+  void _set(bool v) {
+    if (mounted && _down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+          scale: _down ? widget.low : 1,
+          duration: Duration(milliseconds: _down ? 90 : 460),
+          curve: _down ? Curves.easeOut : Curves.elasticOut,
+          child: widget.child,
+        ),
+      );
+}
+
+/// The round way-back button: white and a little see-through, like the phone's.
+class CrystalBack extends StatelessWidget {
+  const CrystalBack({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: dark ? Colors.white.withValues(alpha: 0.13) : Colors.white.withValues(alpha: 0.86),
+        border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.16 : 1), width: 1),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.3 : 0.10), blurRadius: 12, offset: const Offset(0, 3))],
+      ),
+      child: Icon(rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, size: 27, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+    );
+  }
+}
+
+/// A strip of places with one lens that slides to the chosen one and follows the finger,
+/// like the bar at the bottom. Used above pages that have several faces.
+class LensTabs extends StatefulWidget {
+  final List<(IconData?, String)> items;
+  final int selected;
+  final ValueChanged<int> onChanged;
+  final Color? tone;
+  final bool dark;
+  const LensTabs({super.key, required this.items, required this.selected, required this.onChanged, this.tone, this.dark = false});
+  @override
+  State<LensTabs> createState() => _LensTabsState();
+}
+
+class _LensTabsState extends State<LensTabs> {
+  int? _drag;
+  @override
+  Widget build(BuildContext context) {
+    final dark = widget.dark || isDark(context);
+    final tone = widget.tone ?? (dark ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24));
+    final idle = dark ? const Color(0xFFB9AE96) : const Color(0xFF6E6A62);
+    final n = widget.items.length;
+    final withIcons = widget.items.any((e) => e.$1 != null);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final at = _drag ?? widget.selected;
+    return Container(
+      height: withIcons ? 62 : 44,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: dark ? Colors.white.withValues(alpha: 0.07) : const Color(0x12000000),
+        borderRadius: BorderRadius.circular(withIcons ? 24 : 22),
+      ),
+      child: LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth / n;
+        int idx(double dx) => ((rtl ? c.maxWidth - dx : dx) / w).floor().clamp(0, n - 1);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) {
+            final i = idx(d.localPosition.dx);
+            if (i != widget.selected) {
+              HapticFeedback.selectionClick();
+              widget.onChanged(i);
+            }
+          },
+          onHorizontalDragStart: (d) => setState(() => _drag = idx(d.localPosition.dx)),
+          onHorizontalDragUpdate: (d) {
+            final i = idx(d.localPosition.dx);
+            if (i != _drag) {
+              HapticFeedback.selectionClick();
+              setState(() => _drag = i);
+            }
+          },
+          onHorizontalDragCancel: () => setState(() => _drag = null),
+          onHorizontalDragEnd: (_) {
+            final i = _drag;
+            setState(() => _drag = null);
+            if (i != null && i != widget.selected) widget.onChanged(i);
+          },
+          child: Stack(clipBehavior: Clip.none, children: [
+            AnimatedPositionedDirectional(
+              duration: Duration(milliseconds: _drag == null ? 340 : 150),
+              curve: _drag == null ? Curves.easeOutBack : Curves.easeOut,
+              start: at * w - (_drag == null ? 0 : 3),
+              top: _drag == null ? 0 : -3,
+              bottom: _drag == null ? 0 : -3,
+              width: w + (_drag == null ? 0 : 6),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: dark ? Colors.white.withValues(alpha: _drag == null ? 0.14 : 0.22) : Colors.white,
+                  borderRadius: BorderRadius.circular(withIcons ? 21 : 19),
+                  border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.14 : 1)),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: _drag == null ? 0.08 : 0.18), blurRadius: _drag == null ? 8 : 16, offset: const Offset(0, 3))],
+                ),
+              ),
+            ),
+            Row(children: [
+              for (var i = 0; i < n; i++)
+                Expanded(
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    if (widget.items[i].$1 != null) ...[
+                      Icon(widget.items[i].$1, size: 23, color: i == at ? tone : idle),
+                      const SizedBox(height: 2),
+                    ],
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(widget.items[i].$2,
+                          maxLines: 1,
+                          style: TextStyle(fontSize: 13, fontWeight: i == at ? FontWeight.w800 : FontWeight.w600, color: i == at ? tone : idle)),
+                    ),
+                  ]),
+                ),
+            ]),
+          ]),
+        );
+      }),
+    );
+  }
+}
+
+/// A crystal menu that opens out of its button; a finger held down slides over the rows and the
+/// row under it lights, and lifting the finger chooses it.
+class GlassMenuButton<T> extends StatelessWidget {
+  final List<(T, String, IconData?)> items;
+  final ValueChanged<T> onSelected;
+  final Widget? icon;
+  const GlassMenuButton({super.key, required this.items, required this.onSelected, this.icon});
+  @override
+  Widget build(BuildContext context) => IconButton(
+        icon: icon ?? const Icon(Icons.more_horiz_rounded),
+        onPressed: () async {
+          final box = context.findRenderObject() as RenderBox;
+          final at = box.localToGlobal(box.size.center(Offset.zero));
+          final v = await showGlassMenu<T>(context, at, items);
+          if (v != null) onSelected(v);
+        },
+      );
+}
+
+Future<T?> showGlassMenu<T>(BuildContext context, Offset at, List<(T, String, IconData?)> items) {
+  HapticFeedback.selectionClick();
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: '',
+    barrierColor: Colors.black.withValues(alpha: 0.06),
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (ctx, a, _) => _GlassMenu<T>(at: at, items: items, anim: a),
+  );
+}
+
+class _GlassMenu<T> extends StatefulWidget {
+  final Offset at;
+  final List<(T, String, IconData?)> items;
+  final Animation<double> anim;
+  const _GlassMenu({required this.at, required this.items, required this.anim});
+  @override
+  State<_GlassMenu<T>> createState() => _GlassMenuState<T>();
+}
+
+class _GlassMenuState<T> extends State<_GlassMenu<T>> {
+  static const _rowH = 50.0;
+  int? _hot;
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final dark = isDark(context);
+    const w = 250.0;
+    final h = widget.items.length * _rowH + 12;
+    final left = (widget.at.dx - w / 2).clamp(12.0, mq.size.width - w - 12);
+    final down = widget.at.dy + 18 + h < mq.size.height - mq.padding.bottom - 12;
+    final top = down ? widget.at.dy + 18 : widget.at.dy - 18 - h;
+    final ax = ((widget.at.dx - left) / w) * 2 - 1;
+    int? rowAt(Offset p) {
+      final i = ((p.dy - 6) / _rowH).floor();
+      return (i < 0 || i >= widget.items.length || p.dx < 0 || p.dx > w) ? null : i;
+    }
+
+    void pick(int? i) {
+      if (i == null) return;
+      HapticFeedback.selectionClick();
+      Navigator.of(context).pop(widget.items[i].$1);
+    }
+
+    return Stack(children: [
+      Positioned(
+        left: left,
+        top: top,
+        width: w,
+        height: h,
+        child: AnimatedBuilder(
+          animation: widget.anim,
+          builder: (_, child) {
+            final v = Curves.easeOutBack.transform(widget.anim.value.clamp(0.0, 1.0));
+            return Opacity(
+              opacity: widget.anim.value.clamp(0.0, 1.0),
+              child: Transform.scale(scale: 0.3 + 0.7 * v, alignment: Alignment(ax.clamp(-1.0, 1.0), down ? -1 : 1), child: child),
+            );
+          },
+          child: Glass(
+            radius: 26,
+            tint: 1.1,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanDown: (d) => setState(() => _hot = rowAt(d.localPosition)),
+              onPanUpdate: (d) {
+                final i = rowAt(d.localPosition);
+                if (i != _hot) {
+                  if (i != null) HapticFeedback.selectionClick();
+                  setState(() => _hot = i);
+                }
+              },
+              onPanCancel: () => setState(() => _hot = null),
+              onPanEnd: (_) => pick(_hot),
+              onTapUp: (d) => pick(rowAt(d.localPosition)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(children: [
+                  for (var i = 0; i < widget.items.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 110),
+                      height: _rowH,
+                      margin: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: _hot == i ? (dark ? Colors.white.withValues(alpha: 0.14) : Colors.black.withValues(alpha: 0.07)) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(children: [
+                        if (widget.items[i].$3 != null) ...[
+                          Icon(widget.items[i].$3, size: 21, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          child: Text(widget.items[i].$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontFamily: 'Tajawal',
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600,
+                                  decoration: TextDecoration.none,
+                                  color: dark ? Colors.white : const Color(0xFF1F1B14))),
+                        ),
+                      ]),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
   }
 }
 
@@ -324,7 +622,7 @@ class GroupCard extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(26),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(children: items),
@@ -579,7 +877,10 @@ class _NavPillState extends State<NavPill> {
   /// While a finger slides along the bar: the place under it (the lens follows), else null.
   int? _drag;
 
-  static const _mic = -2;
+  /// Where the finger is along the bar (from its start), the width of one place, and whether a finger is on it.
+  double _dx = 0, _w = 60;
+  bool _touch = false;
+
   static const _items = <(int, IconData, String)>[
     (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
     (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
@@ -611,45 +912,59 @@ class _NavPillState extends State<NavPill> {
 
     Widget circle(IconData icon, VoidCallback? f, String tip, {Color? color}) => Tooltip(
           message: tip,
-          child: glass(
+          child: Pulse(
+            low: 0.9,
+            child: glass(
             InkWell(
               customBorder: const CircleBorder(),
               onTap: f,
               child: SizedBox(width: 56, height: 56, child: Icon(icon, size: 25, color: color ?? idle)),
             ),
             28,
-          ),
+          )),
         );
 
     final shown = [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || kDurarOn)) it];
     final cur = shown.indexWhere((e) => e.$1 == selected);
-    final lens = _drag ?? (cur < 0 ? 0 : cur);
-    Widget item((int, IconData, String) it) {
-      final on = _drag == null ? it.$1 == selected : shown[_drag!].$1 == it.$1;
+    final live = _drag != null; // the drop is awake: under the finger, or on its way to a tapped place
+    Widget item((int, IconData, String) it, int i) {
+      final on = live ? _drag == i : it.$1 == selected;
       return Expanded(
         child: InkWell(
           borderRadius: BorderRadius.circular(28),
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
           onTap: () {
             HapticFeedback.selectionClick();
-            if (it.$1 == _mic) {
-              onMic?.call();
-            } else {
-              onTap(it.$1);
-            }
+            // the drop wakes, flies to the place, then settles into the quiet grey
+            setState(() {
+              _touch = false;
+              _drag = i;
+              _dx = (i + 0.5) * _w;
+            });
+            Future.delayed(const Duration(milliseconds: 380), () {
+              if (mounted && !_touch) setState(() => _drag = null);
+            });
+            onTap(it.$1);
           },
           child: SizedBox.expand(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                it.$1 == kTabDurar ? DurarIcon(size: 25, color: on ? tone : idle) : Icon(it.$2, size: 25, color: on ? tone : idle),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(tr(it.$3),
-                      maxLines: 1,
-                      style: TextStyle(fontSize: 11.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? tone : idle)),
-                ),
-              ],
+            child: AnimatedScale(
+              scale: on && live ? 1.16 : 1,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  it.$1 == kTabDurar ? DurarIcon(size: 25, color: on ? tone : idle) : Icon(it.$2, size: 25, color: on ? tone : idle),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(tr(it.$3),
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 11.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? tone : idle)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -658,58 +973,74 @@ class _NavPillState extends State<NavPill> {
 
     final full = Row(children: [
       Expanded(
-        child: glass(
-          Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            child: LayoutBuilder(builder: (context, c) {
-              final w = c.maxWidth / shown.length;
-              int at(double dx) => ((uiRtl ? c.maxWidth - dx : dx) / w).floor().clamp(0, shown.length - 1);
-              return GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onHorizontalDragStart: (d) => setState(() => _drag = at(d.localPosition.dx)),
-                onHorizontalDragUpdate: (d) {
-                  final i = at(d.localPosition.dx);
-                  if (i != _drag) {
-                    HapticFeedback.selectionClick();
-                    setState(() => _drag = i);
-                  }
-                },
-                onHorizontalDragCancel: () => setState(() => _drag = null),
-                onHorizontalDragEnd: (_) {
-                  final i = _drag;
-                  setState(() => _drag = null);
-                  if (i != null && shown[i].$1 != selected) onTap(shown[i].$1);
-                },
-                child: Stack(children: [
-                  // the lens: it slides to the chosen place, and swells a little under the finger
-                  AnimatedPositionedDirectional(
-                    duration: Duration(milliseconds: _drag == null ? 320 : 140),
-                    curve: _drag == null ? Curves.easeOutBack : Curves.easeOut,
-                    start: lens * w + (_drag == null ? 0 : -3),
-                    top: _drag == null ? 0 : -2,
-                    bottom: _drag == null ? 0 : -2,
-                    width: w + (_drag == null ? 0 : 6),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: _drag == null
-                              ? (cur < 0 ? Colors.transparent : (dark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.065)))
-                              : (dark ? Colors.white.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.95)),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(color: Colors.white.withValues(alpha: _drag == null ? 0 : (dark ? 0.3 : 1)), width: 1.2),
-                          boxShadow: _drag == null ? null : [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 14, offset: const Offset(0, 4))],
+        child: SizedBox(
+          height: 64,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(child: glass(const SizedBox.expand(), 34)),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+                child: LayoutBuilder(builder: (context, c) {
+                  final w = c.maxWidth / shown.length;
+                  _w = w;
+                  double pos(double dx) => uiRtl ? c.maxWidth - dx : dx;
+                  int at(double dx) => (pos(dx) / w).floor().clamp(0, shown.length - 1);
+                  const grow = 18.0; // the drop is wider than its place, and rises above the bar
+                  final lw = live ? w + grow : w;
+                  final start = live ? (_dx - lw / 2).clamp(-8.0, c.maxWidth - lw + 8.0) : (cur < 0 ? 0.0 : cur * w);
+                  return GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragStart: (d) => setState(() {
+                      _touch = true;
+                      _dx = pos(d.localPosition.dx);
+                      _drag = at(d.localPosition.dx);
+                    }),
+                    onHorizontalDragUpdate: (d) {
+                      final i = at(d.localPosition.dx);
+                      if (i != _drag) HapticFeedback.selectionClick();
+                      setState(() {
+                        _dx = pos(d.localPosition.dx);
+                        _drag = i;
+                      });
+                    },
+                    onHorizontalDragCancel: () => setState(() {
+                      _touch = false;
+                      _drag = null;
+                    }),
+                    onHorizontalDragEnd: (_) {
+                      final i = _drag;
+                      setState(() {
+                        _touch = false;
+                        _drag = null;
+                      });
+                      if (i != null && shown[i].$1 != selected) onTap(shown[i].$1);
+                    },
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      // the lens: a drop of glass that follows the finger, then rests as a quiet grey
+                      AnimatedPositionedDirectional(
+                        duration: Duration(milliseconds: _touch ? 70 : (live ? 300 : 380)),
+                        curve: _touch ? Curves.linear : (live ? Curves.easeOutCubic : Curves.easeOutBack),
+                        start: start,
+                        top: live ? -9 : 0,
+                        bottom: live ? -9 : 0,
+                        width: lw,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween<double>(end: live ? 1 : 0),
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOut,
+                            builder: (_, t, __) => CustomPaint(painter: _DropPainter(t, dark, cur >= 0)),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Row(children: [for (final it in shown) item(it)]),
-                ]),
-              );
-            }),
-          ),
-          34,
+                      Material(type: MaterialType.transparency, child: Row(children: [for (var i = 0; i < shown.length; i++) item(shown[i], i)])),
+                    ]),
+                  );
+                }),
+              ),
+            ),
+          ]),
         ),
       ),
       if (showSearch) ...[
@@ -752,6 +1083,67 @@ class _NavPillState extends State<NavPill> {
   }
 }
 
+/// The lens of the bar. At rest ([t] = 0) a quiet grey pill; awake ([t] = 1) a drop of glass:
+/// clear in the middle, bright at the top, a thin sheen of colour round its edge, and a shadow under it.
+class _DropPainter extends CustomPainter {
+  final double t;
+  final bool dark, rest;
+  const _DropPainter(this.t, this.dark, this.rest);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final rr = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2));
+    if (rest && t < 1) {
+      canvas.drawRRect(rr, Paint()..color = (dark ? Colors.white : Colors.black).withValues(alpha: (dark ? 0.12 : 0.065) * (1 - t)));
+    }
+    if (t <= 0) return;
+    // the shadow it throws on the bar
+    canvas.drawRRect(
+        rr.shift(const Offset(0, 5)),
+        Paint()
+          ..color = Colors.black.withValues(alpha: (dark ? 0.40 : 0.16) * t)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+    // the body: clear glass, brighter above
+    canvas.drawRRect(
+        rr,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark
+                ? [Colors.white.withValues(alpha: 0.30 * t), Colors.white.withValues(alpha: 0.12 * t)]
+                : [Colors.white.withValues(alpha: 0.98 * t), Colors.white.withValues(alpha: 0.72 * t)],
+          ).createShader(Offset.zero & s));
+    // the sheen of colour that runs round the edge of a drop
+    canvas.drawRRect(
+        rr.deflate(0.9),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..shader = SweepGradient(colors: [
+            Colors.white.withValues(alpha: t),
+            const Color(0xFF8FD0FF).withValues(alpha: 0.85 * t),
+            Colors.white.withValues(alpha: t),
+            const Color(0xFFFFB7DA).withValues(alpha: 0.75 * t),
+            Colors.white.withValues(alpha: t),
+            const Color(0xFFFFE19A).withValues(alpha: 0.85 * t),
+            Colors.white.withValues(alpha: t),
+          ]).createShader(Offset.zero & s));
+    // the light caught at the top
+    final hi = RRect.fromRectAndRadius(Rect.fromLTWH(s.width * 0.2, 3, s.width * 0.6, s.height * 0.22), Radius.circular(s.height * 0.11));
+    canvas.drawRRect(
+        hi,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white.withValues(alpha: (dark ? 0.30 : 0.9) * t), Colors.white.withValues(alpha: 0)],
+          ).createShader(hi.outerRect));
+  }
+
+  @override
+  bool shouldRepaint(_DropPainter o) => o.t != t || o.dark != dark || o.rest != rest;
+}
+
 /// The small arrow at the end of a row that leads further in: it points the way the language reads.
 class FwdIcon extends StatelessWidget {
   final Color? color;
@@ -778,9 +1170,10 @@ class SoftButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     final cs = Theme.of(context).colorScheme;
-    final face = dark ? const Color(0xFF24302C) : Colors.white;
-    final ink = soft ? cs.onSurface : (dark ? const Color(0xFF8FD3B6) : kEmerald);
-    return DecoratedBox(
+    final face = soft ? (dark ? const Color(0xFF24302C) : Colors.white) : (dark ? const Color(0xFF2B7A63) : kEmerald);
+    final ink = soft ? cs.onSurface : Colors.white;
+    return Pulse(
+        child: DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(height / 2),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.25 : 0.08), blurRadius: 14, offset: const Offset(0, 4))],
@@ -789,7 +1182,7 @@ class SoftButton extends StatelessWidget {
         color: face,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(height / 2),
-            side: BorderSide(color: soft ? cs.outlineVariant.withValues(alpha: 0.5) : ink.withValues(alpha: 0.35))),
+            side: soft ? BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)) : BorderSide.none),
         child: InkWell(
           borderRadius: BorderRadius.circular(height / 2),
           onTap: onTap,
@@ -802,6 +1195,6 @@ class SoftButton extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }

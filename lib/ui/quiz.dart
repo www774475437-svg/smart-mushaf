@@ -402,7 +402,7 @@ class _QuizScreenState extends State<QuizScreen> {
                 ),
               ),
               if (scope == 1)
-                DropdownButton<int>(
+                DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
                   value: juz,
                   underline: const SizedBox.shrink(),
                   items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text('الجزء ${ar(j)}'))],

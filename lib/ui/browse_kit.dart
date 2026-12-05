@@ -39,7 +39,7 @@ class SoftCard extends StatelessWidget {
     final dark = isDark(context);
     final face = color ?? Theme.of(context).colorScheme.surface;
     final t = tint;
-    return Container(
+    final box = Container(
       decoration: BoxDecoration(
         color: t == null ? face : null,
         gradient: t == null
@@ -59,6 +59,7 @@ class SoftCard extends StatelessWidget {
         child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
       ),
     );
+    return onTap == null ? box : Pulse(low: 0.97, child: box);
   }
 }
 

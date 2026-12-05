@@ -54,7 +54,7 @@ class _FihrisState extends State<_Fihris> {
   Color get ink => night ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810);
   Color get dim => night ? const Color(0xFF9C9684) : const Color(0xFF8C8577);
   Color get card => night ? const Color(0xFF1B2622) : Colors.white;
-  Color get sel => night ? const Color(0xFF2A3833) : const Color(0xFFEDE6DA);
+  Color get sel => night ? const Color(0xFF2A3833) : const Color(0xFFF1ECE2);
 
   List<int> get quarters {
     if (_quarters != null) return _quarters!;
@@ -80,14 +80,13 @@ class _FihrisState extends State<_Fihris> {
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
-            color: (night ? const Color(0xFF101815) : const Color(0xFFF4F1EA)).withValues(alpha: 0.93),
+            color: (night ? const Color(0xFF101815) : const Color(0xFFF2F2F7)).withValues(alpha: 0.95),
             child: ListenableBuilder(
               listenable: Listenable.merge([UserStore.I, AppSettings.I]),
               builder: (context, _) => Column(children: [
                 _head(),
                 _bookCard(),
                 _tabs(),
-                Divider(height: 1, color: night ? Colors.white12 : Colors.black12),
                 Expanded(
                   child: switch (tab) {
                     0 => _surahs(),
@@ -126,7 +125,7 @@ class _FihrisState extends State<_Fihris> {
       );
 
   Widget _bookCard() => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
         child: Material(
           color: card,
           shape: const StadiumBorder(),
@@ -151,42 +150,25 @@ class _FihrisState extends State<_Fihris> {
         ),
       );
 
-  Widget _tabs() {
-    const items = [
-      (Icons.format_list_bulleted_rounded, 'السور'),
-      (Icons.grid_view_rounded, 'الأجزاء'),
-      (Icons.edit_note_rounded, 'الملاحظات'),
-      (Icons.bookmark_rounded, 'العلامات'),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: Row(children: [
-        for (var i = 0; i < items.length; i++)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => tab = i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(color: tab == i ? sel : Colors.transparent, borderRadius: BorderRadius.circular(22)),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(items[i].$1, color: tab == i ? brown : dim, size: 24),
-                  const SizedBox(height: 3),
-                  Text(items[i].$2,
-                      style: TextStyle(color: tab == i ? brown : dim, fontSize: 13, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ),
-          ),
-      ]),
-    );
-  }
+  Widget _tabs() => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+        child: LensTabs(
+          dark: night,
+          tone: brown,
+          selected: tab,
+          onChanged: (i) => setState(() => tab = i),
+          items: [
+            (Icons.format_list_bulleted_rounded, tr('السور')),
+            (Icons.grid_view_rounded, tr('الأجزاء')),
+            (Icons.edit_note_rounded, tr('الملاحظات')),
+            (Icons.bookmark_rounded, tr('العلامات')),
+          ],
+        ),
+      );
 
   Widget _group(List<Widget> rows) => Container(
         margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-        decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(22)),
+        decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(26)),
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
           for (var i = 0; i < rows.length; i++) ...[
