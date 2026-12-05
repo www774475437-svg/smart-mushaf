@@ -30,6 +30,9 @@ class ListenWird extends ChangeNotifier {
   Timer? _t;
   int _last = 0, _idle = 0, _n = 0;
 
+  /// Once the day's minutes are heard: the ayah it was in then, so it stops at its end, not in its middle.
+  int? _stopAfter;
+
   Future<void> load() async {
     if (loaded) return;
     final p = _p = await SharedPreferences.getInstance();
@@ -83,6 +86,7 @@ class ListenWird extends ChangeNotifier {
     on = true;
     _last = g;
     _idle = 0;
+    _stopAfter = null;
     notifyListeners();
     await _play();
     _t?.cancel();
@@ -122,7 +126,21 @@ class ListenWird extends ChangeNotifier {
       g = c;
       if (++_n % 5 == 0) _save();
       notifyListeners();
-      if (!bySurah) _goal();
+      if (!bySurah && reached) {
+        _stopAfter ??= c;
+        if (c != _stopAfter) {
+          // the ayah he was in is finished: the recitation stops here, and tomorrow goes on from this one
+          a.stop();
+          _goal();
+        }
+      }
+      return;
+    }
+    if (_stopAfter != null) {
+      // the surah ended while the last ayah was being finished
+      final e = q.surahEndG(q.ayahs[_last].s);
+      g = e >= 6235 ? 0 : e + 1;
+      _goal();
       return;
     }
     if (++_idle < 2) return;

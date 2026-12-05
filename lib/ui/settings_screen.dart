@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/quran.dart' show normalizeAr;
@@ -6,6 +7,7 @@ import '../data/reciters.dart';
 import '../data/riwaya.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
+import 'account.dart';
 import 'books.dart';
 import '../services/cloud.dart';
 import 'common.dart';
@@ -309,6 +311,23 @@ class SettingsScreen extends StatelessWidget {
                 }, () {
                   if (st.ttsRate < 0.8) st.ttsRate = ((st.ttsRate + 0.05) * 100).round() / 100;
                 }),
+              ]),
+              _grp(tr('الحساب والمشاركة'), [
+                if (!kStoreBuild)
+                  GroupTile(
+                    icon: Icons.cloud_done_rounded,
+                    color: const Color(0xFF8A5E24),
+                    title: tr('الحساب والنسخ'),
+                    subtitle: tr('تنتقل بياناتك إلى أي هاتف'),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+                  ),
+                GroupTile(
+                  icon: Icons.ios_share_rounded,
+                  color: const Color(0xFF8A5E24),
+                  title: tr('الأجر بالنشر'),
+                  subtitle: tr('ادعُ غيرك إلى التطبيق'),
+                  onTap: () => Share.share('تطبيق «تبيان القرآن»: مصحف وتسميع وتفاسير وأذكار.\nhttps://github.com/www774475437-svg/smart-mushaf/releases/latest'),
+                ),
               ]),
               _grp(tr('عن التطبيق'), [
                 GroupTile(

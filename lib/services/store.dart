@@ -73,6 +73,13 @@ class UserStore extends ChangeNotifier {
   int khatmaDays = 0;
   int khatmaStart = 0;
   Set<int> khatmaDone = {};
+
+  /// The name he gave the khatma, whether it is resting, whether it starts again when done,
+  /// the minute of the day of its reminder (-1 none), and the khatmas he completed before.
+  String khatmaName = '';
+  bool khatmaPaused = false, khatmaLoop = false;
+  int khatmaPauseAt = 0, khatmaRem = -1;
+  List<Map<String, dynamic>> khatmaHist = [];
   Map<int, String> notes = {};
 
   /// Four coloured place-markers (الفواصل): colour -> [ayah index, time].
@@ -109,6 +116,12 @@ class UserStore extends ChangeNotifier {
         khatmaDays = m['kd'] as int? ?? 0;
         khatmaStart = m['ks'] as int? ?? 0;
         khatmaDone = Set<int>.from((m['kdn'] as List? ?? []).map((e) => e as int));
+        khatmaName = m['kn'] as String? ?? '';
+        khatmaPaused = m['kp'] as bool? ?? false;
+        khatmaLoop = m['kl'] as bool? ?? false;
+        khatmaPauseAt = m['kpa'] as int? ?? 0;
+        khatmaRem = m['kr'] as int? ?? -1;
+        khatmaHist = [for (final e in (m['kh'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
         final fw = m['fw'] as Map<String, dynamic>? ?? {};
         fawasil = fw.map((k, v) => MapEntry(int.parse(k), List<int>.from(v as List)));
         final n = m['n'] as Map<String, dynamic>? ?? {};
@@ -145,6 +158,12 @@ class UserStore extends ChangeNotifier {
           'kd': khatmaDays,
           'ks': khatmaStart,
           'kdn': khatmaDone.toList(),
+          'kn': khatmaName,
+          'kp': khatmaPaused,
+          'kl': khatmaLoop,
+          'kpa': khatmaPauseAt,
+          'kr': khatmaRem,
+          'kh': khatmaHist,
           'n': notes.map((k, v) => MapEntry(k.toString(), v)),
           'fw': fawasil.map((k, v) => MapEntry(k.toString(), v)),
           'dp': dayPages,
@@ -384,30 +403,106 @@ class UserStore extends ChangeNotifier {
   int get khatmaToday {
     if (!hasKhatma) return 0;
     final start = DateTime.fromMillisecondsSinceEpoch(khatmaStart);
-    final now = DateTime.now();
+    // while it rests, the days do not run
+    final now = khatmaPaused && khatmaPauseAt > 0 ? DateTime.fromMillisecondsSinceEpoch(khatmaPauseAt) : DateTime.now();
     final d = DateTime(now.year, now.month, now.day).difference(DateTime(start.year, start.month, start.day)).inDays;
     return (d + 1).clamp(1, khatmaDays);
+  }
+
+  /// The first wird not yet read (0 when all are read): where «استئناف» continues.
+  int get khatmaNext {
+    for (var d = 1; d <= khatmaDays; d++) {
+      if (!khatmaDone.contains(d)) return d;
+    }
+    return 0;
+  }
+
+  bool get khatmaFinished => hasKhatma && khatmaNext == 0;
+
+  /// How many days he is behind the plan.
+  int get khatmaLate {
+    final n = khatmaNext;
+    if (n == 0 || khatmaPaused) return 0;
+    final l = khatmaToday - n;
+    return l < 0 ? 0 : l;
+  }
+
+  DateTime khatmaDateOf(int day) {
+    final s = DateTime.fromMillisecondsSinceEpoch(khatmaStart);
+    return DateTime(s.year, s.month, s.day + day - 1);
   }
 
   int get pagesPerDay => hasKhatma ? (604 / khatmaDays).ceil() : 0;
   int khatmaFrom(int day) => ((day - 1) * pagesPerDay + 1).clamp(1, 604);
   int khatmaTo(int day) => (day * pagesPerDay).clamp(1, 604);
 
-  void startKhatma(int days) {
+  void startKhatma(int days, {String name = '', bool loop = false, int rem = -1}) {
     khatmaDays = days;
     khatmaStart = DateTime.now().millisecondsSinceEpoch;
     khatmaDone = {};
+    khatmaName = name;
+    khatmaLoop = loop;
+    khatmaRem = rem;
+    khatmaPaused = false;
+    khatmaPauseAt = 0;
     _save();
   }
 
+  /// When the last wird is read the khatma goes to the record, and a continuous one starts again.
+  void _khatmaCheck() {
+    if (!khatmaFinished) return;
+    khatmaHist.insert(0, {'n': khatmaName, 'd': khatmaDays, 'e': DateTime.now().millisecondsSinceEpoch});
+    if (khatmaHist.length > 60) khatmaHist = khatmaHist.sublist(0, 60);
+    if (khatmaLoop) {
+      khatmaStart = DateTime.now().millisecondsSinceEpoch;
+      khatmaDone = {};
+    }
+  }
+
   void toggleKhatmaDay(int day) {
-    if (!khatmaDone.remove(day)) khatmaDone.add(day);
+    if (!khatmaDone.remove(day)) {
+      khatmaDone.add(day);
+      _khatmaCheck();
+    }
+    _save();
+  }
+
+  /// Marks every wird that ends at or before [page] as read.
+  void khatmaReadTo(int page) {
+    for (var d = 1; d <= khatmaDays; d++) {
+      if (khatmaTo(d) <= page) khatmaDone.add(d);
+    }
+    _khatmaCheck();
+    _save();
+  }
+
+  void setKhatmaPaused(bool v) {
+    if (v == khatmaPaused) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (v) {
+      khatmaPauseAt = now;
+    } else if (khatmaPauseAt > 0) {
+      // the days it rested are not counted against him
+      khatmaStart += now - khatmaPauseAt;
+      khatmaPauseAt = 0;
+    }
+    khatmaPaused = v;
+    _save();
+  }
+
+  void restartKhatma() {
+    khatmaStart = DateTime.now().millisecondsSinceEpoch;
+    khatmaDone = {};
+    khatmaPaused = false;
+    khatmaPauseAt = 0;
     _save();
   }
 
   void stopKhatma() {
     khatmaDays = 0;
     khatmaDone = {};
+    khatmaPaused = false;
+    khatmaPauseAt = 0;
     _save();
   }
 }

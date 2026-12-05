@@ -1,153 +1,301 @@
 import 'package:flutter/material.dart';
 
-import '../services/settings.dart';
-
 import '../data/quran.dart';
 import '../data/surah_names.dart';
+import '../services/notify.dart';
+import '../services/prayer_ctl.dart';
+import '../services/settings.dart';
 import '../services/store.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'reader.dart';
+import 'tools.dart' show hijriText;
 
+const _red = Color(0xFFB3463F);
+const _green = Color(0xFF2E8B63);
+const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+const _months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+String _lateText(int l) => l == 1
+    ? 'أنت متأخر يومًا واحدًا عن الختمة'
+    : l == 2
+        ? 'أنت متأخر يومين عن الختمة'
+        : 'أنت متأخر ${ar(l)} أيام عن الختمة';
+
+/// «الختمة»: the khatma in hand with its ring, the wird to read now, and every wird of its days;
+/// the record of the khatmas completed; and the sheet that starts a new one.
 class KhatmaScreen extends StatelessWidget {
   const KhatmaScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الختمة'))),
+      appBar: AppBar(title: Text(tr('الختمة')), actions: [
+        IconButton(tooltip: tr('الختمات المكتملة'), icon: const Icon(Icons.history_rounded), onPressed: () => go(const _KhatmaHistory())),
+        IconButton(tooltip: tr('ختمة جديدة'), icon: const Icon(Icons.add_rounded), onPressed: () => showNewKhatma(context)),
+        const SizedBox(width: 4),
+      ]),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
           final st = UserStore.I;
-          if (!st.hasKhatma) return const _NewKhatma();
-          final q = QuranData.I;
-          final today = st.khatmaToday;
+          final brown = brownOf(context);
+          final soft = softInk(context);
           final cs = Theme.of(context).colorScheme;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 16, offset: const Offset(0, 4))],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${tr('ورد اليوم')} ${ar(today)}', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 2),
-                          Text('ختمة في ${ar(st.khatmaDays)} يومًا • ${ar(st.pagesPerDay)} صفحة في اليوم', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
-                        ]),
-                      ),
-                      // how far the khatma has gone, in a ring
-                      SizedBox(
-                        width: 58,
-                        height: 58,
-                        child: Stack(alignment: Alignment.center, children: [
-                          SizedBox(
-                            width: 58,
-                            height: 58,
-                            child: CircularProgressIndicator(
-                                value: st.khatmaDone.length / st.khatmaDays, strokeWidth: 5, strokeCap: StrokeCap.round, backgroundColor: kGoldDeep.withValues(alpha: 0.14), color: kGoldDeep),
-                          ),
-                          Text('${ar((st.khatmaDone.length * 100 / st.khatmaDays).round())}%', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                        ]),
-                      ),
-                    ]),
-                    const Divider(height: 26),
-                    Row(children: [
-                      const Icon(Icons.menu_book_rounded, color: kGoldDeep, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                            'من صفحة ${ar(st.khatmaFrom(today))} (سورة ${surahName(q.surahOfPage(st.khatmaFrom(today)))}) إلى صفحة ${ar(st.khatmaTo(today))}',
-                            style: const TextStyle(fontWeight: FontWeight.w700, height: 1.6)),
-                      ),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text('أتممت ${ar(st.khatmaDone.length)} من ${ar(st.khatmaDays)} وردًا', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SoftButton(label: tr('اقرأ ورد اليوم'), icon: Icons.play_arrow_rounded, onTap: () => MushafScreen.open(context, st.khatmaFrom(today))),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: SoftButton(
-                              label: st.khatmaDone.contains(today) ? tr('تمّ') : tr('أتممت الورد'),
-                              icon: st.khatmaDone.contains(today) ? Icons.check_circle_rounded : Icons.check_rounded,
-                              soft: true,
-                              onTap: () => st.toggleKhatmaDay(today)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(tr('الأيام'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (var d = 1; d <= st.khatmaDays; d++)
-                    GestureDetector(
-                      onTap: () => MushafScreen.open(context, st.khatmaFrom(d)),
-                      onLongPress: () => st.toggleKhatmaDay(d),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: st.khatmaDone.contains(d)
-                              ? kEmerald
-                              : d == today
-                                  ? kGoldDeep.withValues(alpha: 0.14)
-                                  : cs.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: d == today ? kGoldDeep : cs.outlineVariant.withValues(alpha: 0.5), width: d == today ? 1.5 : 1),
-                        ),
-                        child: Text(ar(d),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w700, color: st.khatmaDone.contains(d) ? Colors.white : null)),
-                      ),
-                    ),
-                ],
-              ),
+          if (!st.hasKhatma) {
+            return ListView(padding: const EdgeInsets.fromLTRB(18, 30, 18, 40), children: [
+              Center(child: ProgressRing(value: 0, size: 132, stroke: 11, child: Icon(Icons.menu_book_rounded, color: brown, size: 40))),
+              const SizedBox(height: 18),
+              Text(tr('لا ختمة الآن'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text(tr('اضغط على اليوم لقراءته، واضغط مطولاً لتعليمه.'), style: TextStyle(fontSize: 12.5)),
-              const SizedBox(height: 20),
-              TextButton.icon(
-                onPressed: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (c) => AlertDialog(
-                      content: Text(tr('إنهاء هذه الختمة والبدء من جديد؟')),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
-                        TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('نعم'))),
-                      ],
+              Text(tr('اختر مدة، ويقسم التطبيق المصحف إلى ورد لكل يوم، ويذكّرك به.'),
+                  textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
+              const SizedBox(height: 22),
+              SoftButton(label: tr('أضف ختمة جديدة'), icon: Icons.add_rounded, onTap: () => showNewKhatma(context)),
+            ]);
+          }
+          final q = QuranData.I;
+          final n = st.khatmaDays;
+          final next = st.khatmaNext;
+          final today = st.khatmaToday;
+          final late = st.khatmaLate;
+          final done = st.khatmaDone.length;
+          (int, int) first(int d) {
+            final ids = q.pageAyahs[st.khatmaFrom(d)];
+            final a = q.ayahs[ids.isEmpty ? 0 : ids.first];
+            return (a.s, a.a);
+          }
+
+          (int, int) last(int d) {
+            final ids = q.pageAyahs[st.khatmaTo(d)];
+            final a = q.ayahs[ids.isEmpty ? 6235 : ids.last];
+            return (a.s, a.a);
+          }
+
+          void open(int d) {
+            final ids = q.pageAyahs[st.khatmaFrom(d)];
+            MushafScreen.open(context, st.khatmaFrom(d), flashG: ids.isEmpty ? null : ids.first);
+          }
+
+          Widget end(String top, (int, int) x) => Expanded(
+                child: Column(children: [
+                  Text(top, style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(surahName(x.$1), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
+                  Text('الآية ${ar(x.$2)}', style: TextStyle(fontSize: 12.5, color: soft)),
+                ]),
+              );
+
+          return ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+              decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Center(
+                  child: ProgressRing(
+                    value: done / n,
+                    size: 138,
+                    stroke: 12,
+                    child: Text('${ar((done * 100 / n).round())}%', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: brown)),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(st.khatmaName.isEmpty ? tr('الختمة') : st.khatmaName,
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.5)),
+                Text('أتممت ${ar(done)} من ${ar(n)} وردًا • ${ar(st.pagesPerDay)} صفحة في اليوم',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, height: 1.7)),
+                if (late > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(_lateText(late), textAlign: TextAlign.center, style: const TextStyle(color: _red, fontWeight: FontWeight.w700, height: 1.6)),
+                  ),
+                if (!st.khatmaFinished)
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        st.setKhatmaPaused(!st.khatmaPaused);
+                        Notify.syncKhatma();
+                      },
+                      icon: Icon(st.khatmaPaused ? Icons.play_circle_outline_rounded : Icons.pause_circle_outline_rounded, size: 20),
+                      label: Text(st.khatmaPaused ? tr('الختمة متوقفة • أكملها') : tr('إيقاف مؤقت')),
                     ),
-                  );
-                  if (ok == true) st.stopKhatma();
-                },
-                icon: const Icon(Icons.restart_alt_rounded),
-                label: Text(tr('ختمة جديدة')),
+                  ),
+                const Divider(height: 22),
+                if (st.khatmaFinished) ...[
+                  const Icon(Icons.verified_rounded, color: _green, size: 40),
+                  const SizedBox(height: 8),
+                  Text(tr('أتممت الختمة، تقبّل الله منك'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.6)),
+                  const SizedBox(height: 14),
+                  SoftButton(label: tr('ختمة جديدة'), icon: Icons.add_rounded, onTap: () => showNewKhatma(context)),
+                ] else ...[
+                  Text('الورد رقم ${ar(next)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    end(tr('من'), first(next)),
+                    Icon(Icons.arrow_back_rounded, color: soft, size: 20),
+                    end(tr('إلى'), last(next)),
+                  ]),
+                  const SizedBox(height: 16),
+                  SoftButton(label: done == 0 ? tr('ابدأ القراءة') : tr('استئناف'), icon: Icons.play_arrow_rounded, onTap: () => open(next)),
+                  const SizedBox(height: 10),
+                  SoftButton(
+                      label: tr('أتممتُ هذا الوِرد'),
+                      icon: Icons.check_rounded,
+                      soft: true,
+                      onTap: () {
+                        st.toggleKhatmaDay(next);
+                        Notify.syncKhatma();
+                      }),
+                  const SizedBox(height: 10),
+                  SoftButton(label: tr('أضف الصفحات التي قرأتها'), icon: Icons.playlist_add_check_rounded, soft: true, onTap: () => _readTo(context)),
+                ],
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
+              child: Text(tr('الأوراد اليومية'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
+              child: Column(children: [
+                for (var d = 1; d <= n; d++) ...[
+                  if (d > 1) Divider(height: 1, indent: 58, color: cs.outlineVariant.withValues(alpha: 0.4)),
+                  Builder(builder: (context) {
+                    final isDone = st.khatmaDone.contains(d);
+                    final isLate = !isDone && !st.khatmaPaused && d < today;
+                    final isNow = !isDone && d == next;
+                    final date = st.khatmaDateOf(d);
+                    final f = first(d), l = last(d);
+                    return InkWell(
+                      onTap: () => open(d),
+                      onLongPress: () {
+                        st.toggleKhatmaDay(d);
+                        Notify.syncKhatma();
+                      },
+                      child: Container(
+                        color: isNow ? brown.withValues(alpha: 0.07) : (isLate ? _red.withValues(alpha: 0.05) : null),
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Row(children: [
+                          Icon(
+                              isDone
+                                  ? Icons.check_circle_rounded
+                                  : isLate
+                                      ? Icons.error_rounded
+                                      : isNow
+                                          ? Icons.menu_book_rounded
+                                          : Icons.radio_button_unchecked_rounded,
+                              size: 26,
+                              color: isDone ? _green : (isLate ? _red : (isNow ? brown : soft.withValues(alpha: 0.6)))),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('الورد رقم ${ar(d)}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: isNow ? brown : null)),
+                              Text(f.$1 == l.$1 ? surahName(f.$1) : '${surahName(f.$1)} - ${surahName(l.$1)}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: soft, height: 1.6)),
+                            ]),
+                          ),
+                          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            if (isDone)
+                              Text(tr('تمّ'), style: const TextStyle(color: _green, fontWeight: FontWeight.w700, fontSize: 13))
+                            else if (isLate)
+                              Text(tr('متأخر'), style: const TextStyle(color: _red, fontWeight: FontWeight.w700, fontSize: 13))
+                            else if (d == today)
+                              Text(tr('اليوم'), style: TextStyle(color: brown, fontWeight: FontWeight.w700, fontSize: 13)),
+                            Text('${_weekdays[date.weekday - 1]}، ${ar(date.day)} ${_months[date.month - 1]}', style: TextStyle(fontSize: 12, color: soft)),
+                          ]),
+                        ]),
+                      ),
+                    );
+                  }),
+                ],
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+              child: Text(tr('اضغط على الورد لقراءته، واضغط مطولًا لتعليمه أو رفع علامته.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+            ),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: () async {
+                    if (await _sure(context, tr('تبدأ الختمة من وردها الأول، وتُرفع علامات ما قرأت. هل تعيدها؟'))) {
+                      st.restartKhatma();
+                      Notify.syncKhatma();
+                    }
+                  },
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: Text(tr('إعادة الختمة')),
+                ),
               ),
-            ],
-          );
+              Expanded(
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: _red),
+                  onPressed: () async {
+                    if (await _sure(context, tr('تُحذف هذه الختمة. هل تحذفها؟'))) {
+                      st.stopKhatma();
+                      Notify.syncKhatma();
+                    }
+                  },
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: Text(tr('حذف الختمة')),
+                ),
+              ),
+            ]),
+          ]);
         },
       ),
     );
   }
 }
+
+Future<bool> _sure(BuildContext context, String text) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      content: Text(text, style: const TextStyle(height: 1.7)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('نعم'))),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// He read ahead outside the app's count: he says the page he reached, and every wird up to it is ticked.
+Future<void> _readTo(BuildContext context) async {
+  final c = TextEditingController();
+  final v = await showDialog<int>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('إلى أي صفحة وصلت؟'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(hintText: tr('رقم الصفحة من 1 إلى 604')),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, int.tryParse(c.text.trim())), child: Text(tr('حفظ'))),
+      ],
+    ),
+  );
+  if (v == null || v < 1) return;
+  UserStore.I.khatmaReadTo(v > 604 ? 604 : v);
+  Notify.syncKhatma();
+}
+
+/// The sheet that starts a khatma: its name, its length, when to remind, and whether it goes round again.
+Future<void> showNewKhatma(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _NewKhatma(),
+    );
 
 class _NewKhatma extends StatefulWidget {
   const _NewKhatma();
@@ -156,31 +304,161 @@ class _NewKhatma extends StatefulWidget {
 }
 
 class _NewKhatmaState extends State<_NewKhatma> {
+  late final TextEditingController _name = TextEditingController(
+      text: 'الختمة - ${hijriText(DateTime.now(), AppSettings.I.numOf('hijriShift', 0)).split(' ').skip(1).join(' ')}');
   int days = 30;
+
+  /// -1 no reminder, -2 a time he sets, 0 2 3 4 5 after that prayer.
+  int remKind = -1;
+  TimeOfDay time = const TimeOfDay(hour: 16, minute: 0);
+  bool loop = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  int get _rem {
+    if (remKind == -1) return -1;
+    if (remKind == -2) return time.hour * 60 + time.minute;
+    final t = PrayerCtl.I.timesFor(DateTime.now());
+    if (t == null) return -1;
+    final at = t.times[remKind].add(const Duration(minutes: 20));
+    return at.hour * 60 + at.minute;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Icon(Icons.event_available_rounded, size: 64, color: kGoldDeep),
-        const SizedBox(height: 10),
-        Text(tr('ابدأ ختمة جديدة'), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Text(tr('اختر عدد الأيام، ويقسم التطبيق المصحف إلى ورد يومي.'), textAlign: TextAlign.center),
-        const SizedBox(height: 20),
-        Center(
-          child: Pills<int>(
-            values: const [3, 7, 10, 15, 20, 30, 40, 60, 90],
-            selected: days,
-            label: (d) => '${ar(d)} يومًا',
-            onChanged: (d) => setState(() => days = d),
-          ),
+    final soft = softInk(context);
+    final cs = Theme.of(context).colorScheme;
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(6, 18, 6, 8),
+          child: Text(t, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: soft)),
+        );
+    Widget box(Widget child) => Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22)),
+          child: child,
+        );
+    const prayers = {0: 'بعد الفجر', 2: 'بعد الظهر', 3: 'بعد العصر', 4: 'بعد المغرب', 5: 'بعد العشاء'};
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 14, 18, 24), children: [
+        Row(children: [
+          Expanded(child: Text(tr('أضف ختمة جديدة'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء'))),
+        ]),
+        head(tr('اسم الختمة')),
+        box(TextField(controller: _name, decoration: const InputDecoration(border: InputBorder.none, isDense: true))),
+        head(tr('مدة الختمة')),
+        box(Pills<int>(
+          values: const [3, 7, 10, 15, 20, 30, 40, 60, 90],
+          selected: days,
+          label: (d) => '${ar(d)} يومًا',
+          onChanged: (d) => setState(() => days = d),
+        )),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: Text('الورد اليومي: ${ar((604 / days).ceil())} صفحة تقريبًا', style: TextStyle(fontSize: 12.5, color: soft)),
         ),
-        const SizedBox(height: 16),
-        Text('الورد اليومي: ${ar((604 / days).ceil())} صفحة تقريبًا', textAlign: TextAlign.center),
+        head(tr('وقت التذكير')),
+        box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Pills<int>(
+            values: [-1, -2, if (PrayerCtl.I.ready) ...prayers.keys],
+            selected: remKind,
+            label: (k) => k == -1 ? tr('بلا تذكير') : (k == -2 ? tr('وقت محدد') : tr(prayers[k]!)),
+            onChanged: (k) => setState(() => remKind = k),
+          ),
+          if (remKind == -2) ...[
+            const Divider(height: 22),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                final t = await showTimePicker(context: context, initialTime: time);
+                if (t != null) setState(() => time = t);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  Expanded(child: Text(tr('وقت التذكير'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(20)),
+                    child: Text(
+                        '${ar(time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod)}:${time.minute.toString().padLeft(2, '0')} ${time.period == DayPeriod.am ? 'ص' : 'م'}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ])),
+        const SizedBox(height: 14),
+        box(Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('ختمة مستمرة'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+              Text(tr('عند إتمامها تبدأ من جديد بالخطة نفسها من اليوم الأول.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+            ]),
+          ),
+          Switch(value: loop, onChanged: (v) => setState(() => loop = v)),
+        ])),
+        if (UserStore.I.hasKhatma && !UserStore.I.khatmaFinished)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+            child: Text(tr('تحلّ هذه الختمة محلّ ختمتك الحالية.'), style: TextStyle(fontSize: 12.5, color: soft)),
+          ),
         const SizedBox(height: 20),
-        SoftButton(label: tr('ابدأ الختمة'), icon: Icons.play_arrow_rounded, onTap: () => UserStore.I.startKhatma(days)),
-      ],
+        SoftButton(
+          label: tr('إنشاء'),
+          icon: Icons.check_rounded,
+          onTap: () async {
+            final rem = _rem;
+            if (rem >= 0) await Notify.ask();
+            UserStore.I.startKhatma(days, name: _name.text.trim(), loop: loop, rem: rem);
+            Notify.syncKhatma();
+            if (context.mounted) Navigator.pop(context);
+          },
+        ),
+      ]),
+    );
+  }
+}
+
+class _KhatmaHistory extends StatelessWidget {
+  const _KhatmaHistory();
+  @override
+  Widget build(BuildContext context) {
+    final h = UserStore.I.khatmaHist;
+    final soft = softInk(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('الختمات المكتملة'))),
+      body: h.isEmpty
+          ? Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.check_circle_outline_rounded, size: 60, color: soft.withValues(alpha: 0.6)),
+                const SizedBox(height: 12),
+                Text(tr('لا توجد ختمات مكتملة'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              ]),
+            )
+          : ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
+              Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(26)),
+                child: Column(children: [
+                  for (final e in h)
+                    ListTile(
+                      leading: const Icon(Icons.verified_rounded, color: _green),
+                      title: Text('${e['n'] ?? ''}'.isEmpty ? tr('الختمة') : '${e['n']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Builder(builder: (_) {
+                        final d = DateTime.fromMillisecondsSinceEpoch((e['e'] as num?)?.toInt() ?? 0);
+                        return Text('في ${ar((e['d'] as num?)?.toInt() ?? 0)} يومًا • أُتمّت ${ar(d.day)} ${_months[d.month - 1]} ${ar(d.year)}');
+                      }),
+                    ),
+                ]),
+              ),
+            ]),
     );
   }
 }

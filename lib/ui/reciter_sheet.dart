@@ -82,8 +82,8 @@ class AudioTafsirService {
   }
 }
 
-Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : const Color(0xFFF4F0E8);
-Color _card(BuildContext c) => isDark(c) ? const Color(0xFF111113) : const Color(0xFFFFFCF7);
+Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : const Color(0xFFF2F2F7);
+Color _card(BuildContext c) => isDark(c) ? const Color(0xFF111113) : const Color(0xFFFFFFFF);
 
 /// «اختيار التلاوة»: one tidy list to pick the reciter, plus audio tafsir.
 Future<void> showReciterSheet(BuildContext context, {int? page}) {
@@ -165,7 +165,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 children: [
                   for (final l in ls)
                     ListTile(
-                      leading: const Icon(Icons.play_circle_outline_rounded, color: kEmerald),
+                      leading: _mark(false),
                       title: Text('${l['name'] ?? 'درس'}'),
                       onTap: () {
                         Tts.I.stop();
@@ -183,19 +183,30 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     );
   }
 
+  /// The round mark before a row: full when it is the one in use.
+  Widget _mark(bool on) {
+    final tone = Theme.of(context).colorScheme.primary;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: on ? tone : tone.withValues(alpha: 0.11)),
+      child: Icon(Icons.play_arrow_rounded, size: 22, color: on ? Colors.white : tone),
+    );
+  }
+
   Widget _section(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(6, 20, 6, 10),
-        child: Text(t, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        padding: const EdgeInsets.fromLTRB(10, 22, 10, 8),
+        child: Text(tr(t), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55))),
       );
 
   Widget _group(List<Widget> rows) {
     final items = <Widget>[];
     for (var i = 0; i < rows.length; i++) {
-      if (i > 0) items.add(const Divider(height: 1, indent: 52));
+      if (i > 0) items.add(Divider(height: 1, indent: 60, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)));
       items.add(rows[i]);
     }
     return Container(
-      decoration: BoxDecoration(color: _card(context), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: _card(context), borderRadius: BorderRadius.circular(26)),
       clipBehavior: Clip.antiAlias,
       child: Column(children: items),
     );
@@ -205,7 +216,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     final sel = Reciters.I.currentId == r.id;
     final green = Theme.of(context).colorScheme.primary;
     return ListTile(
-      leading: Icon(sel ? Icons.play_arrow_rounded : Icons.play_arrow_outlined, color: sel ? green : kGoldDeep.withValues(alpha: 0.6)),
+      leading: _mark(sel),
       title: Text(r.name, style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, fontSize: 16.5, color: sel ? green : null)),
       subtitle: r.id == kMukhtasarId
           ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', style: const TextStyle(color: kGoldDeep))
@@ -285,7 +296,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                     builder: (context, snap) => _group([
                       _reciter(rs.mukhtasar),
                       ListTile(
-                        leading: Icon(Icons.play_arrow_outlined, color: kGoldDeep.withValues(alpha: 0.6)),
+                        leading: _mark(false),
                         title: Text(tr('تفسير ابن كثير — يحيى الحجوري'), style: TextStyle(fontSize: 16.5)),
                         subtitle: Text('دروس مسجَّلة • سورة ${surahName(_surah)}', style: const TextStyle(color: kGoldDeep)),
                         trailing: const FwdIcon(color: Colors.grey),
@@ -294,7 +305,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                       ),
                       for (final t in snap.data ?? const <AudioTafsir>[])
                         ListTile(
-                          leading: Icon(Icons.play_arrow_outlined, color: kGoldDeep.withValues(alpha: 0.6)),
+                          leading: _mark(false),
                           title: Text(t.name, style: const TextStyle(fontSize: 16.5)),
                           subtitle: Text(tr('تفسير مسجَّل بالصوت'), style: TextStyle(color: kGoldDeep)),
                           trailing: const FwdIcon(color: Colors.grey),
@@ -308,8 +319,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                   _group([
                     for (final r in rs.spoken)
                       ListTile(
-                        leading: Icon(rs.currentId == r.id ? Icons.play_arrow_rounded : Icons.play_arrow_outlined,
-                            color: rs.currentId == r.id ? green : kGoldDeep.withValues(alpha: 0.6)),
+                        leading: _mark(rs.currentId == r.id),
                         title: Text(r.name,
                             style: TextStyle(
                                 fontSize: 16.5,

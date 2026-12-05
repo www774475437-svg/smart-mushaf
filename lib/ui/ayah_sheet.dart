@@ -21,8 +21,8 @@ import 'share_image.dart';
 const List<Color> kFasilColors = [Color(0xFFB3352E), Color(0xFFC9A227), Color(0xFF3F8F3A), Color(0xFF2F68C4)];
 const List<String> kFasilNames = ['الأحمر', 'الأصفر', 'الأخضر', 'الأزرق'];
 
-Color _sheetBg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : const Color(0xFFF4F0E8);
-Color _cardBg(BuildContext c) => isDark(c) ? const Color(0xFF111113) : const Color(0xFFFFFCF7);
+Color _sheetBg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : const Color(0xFFF2F2F7);
+Color _cardBg(BuildContext c) => isDark(c) ? const Color(0xFF111113) : const Color(0xFFFFFFFF);
 
 Future<void> showAyahSheet(BuildContext context, int g) {
   return showModalBottomSheet(

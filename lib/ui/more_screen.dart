@@ -143,7 +143,6 @@ class MoreScreen extends StatelessWidget {
             GroupTile(icon: Icons.search_rounded, color: const Color(0xFF00838F), title: tr('البحث'), onTap: () => go(const SearchScreen())),
           ]),
           GroupCard(title: tr('التدبّر'), children: [
-            GroupTile(icon: Icons.lightbulb_rounded, color: kGoldDeep, title: tr('التفسير الذكي'), onTap: () => go(const SmartTafsirScreen())),
             GroupTile(
                 icon: Icons.headphones_rounded,
                 color: const Color(0xFF2E7D32),
@@ -156,7 +155,6 @@ class MoreScreen extends StatelessWidget {
           GroupCard(title: tr('العبادة'), children: [
             GroupTile(icon: Icons.wb_sunny_rounded, color: kGoldDeep, title: tr('الأذكار'), subtitle: tr('الصباح والمساء والنوم وسائر الأحوال'), onTap: () => go(const AdhkarScreen())),
             GroupTile(icon: Icons.volunteer_activism_rounded, color: kEmerald, title: tr('الأدعية من القرآن والسنة'), onTap: () => go(const DuaScreen())),
-            GroupTile(icon: Icons.auto_stories_rounded, color: kGoldDeep, title: tr('فقه الأدعية والأذكار'), subtitle: tr('كتاب عبد الرزاق البدر'), onTap: () => go(const FiqhBookScreen())),
             GroupTile(icon: Icons.menu_book_rounded, color: kEmerald, title: tr('شرح أسماء الله الحسنى'), onTap: () => go(const AsmaScreen())),
             GroupTile(icon: Icons.calendar_month_rounded, color: kEmerald, title: tr('التقويم الهجري'), onTap: () => go(const HijriScreen())),
             GroupTile(icon: Icons.access_time_filled_rounded, color: const Color(0xFF6D4C41), title: tr('أوقات الصلاة والقبلة'), onTap: () => go(const PrayerScreen())),

@@ -7,6 +7,8 @@ import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
+import '../data/reciters.dart';
+import '../services/audio.dart';
 import '../services/tts.dart';
 import 'common.dart';
 import 'reader.dart';
@@ -206,32 +208,23 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                   icon: const Icon(Icons.menu_book_rounded),
                   label: Text(tr('افتح الصفحة في المصحف')),
                 ),
+                // a man reads the tafsir, not the phone's voice: «المختصر الصوتي», ayah then its meaning
                 ListenableBuilder(
-                  listenable: Tts.I,
+                  listenable: AudioCtl.I,
                   builder: (context, _) {
-                    final key = 'page:$tafsirId:$page';
-                    final on = Tts.I.speaking && Tts.I.key == key;
+                    final a = AudioCtl.I;
+                    final on = a.active && a.playingReciter?.id == kMukhtasarId && a.currentG != null && ids.contains(a.currentG);
                     return TextButton.icon(
-                      onPressed: () async {
+                      onPressed: () {
                         if (on) {
-                          Tts.I.stop();
+                          a.stop();
                           return;
                         }
-                        final parts = <String>[];
-                        for (final g in ids) {
-                          try {
-                            final t = await TafsirService.I.get(tafsirId, g);
-                            parts.add('الآية ${q.ayahs[g].a}. $t');
-                          } catch (_) {}
-                        }
-                        if (parts.isEmpty) {
-                          if (context.mounted) toast(context, tr('هذا التفسير يحتاج إلى الإنترنت'));
-                          return;
-                        }
-                        Tts.I.speak(parts.join('\n'), key: key);
+                        if (ids.isEmpty) return;
+                        a.playRange(ids.first, ids.last, reciter: Reciters.I.mukhtasar);
                       },
-                      icon: Icon(on ? Icons.stop_rounded : Icons.volume_up_rounded),
-                      label: Text(on ? tr('إيقاف') : 'استمع لتفسير الصفحة'),
+                      icon: Icon(on ? Icons.stop_rounded : Icons.headphones_rounded),
+                      label: Text(on ? tr('إيقاف') : tr('استمع: المختصر الصوتي')),
                     );
                   },
                 ),

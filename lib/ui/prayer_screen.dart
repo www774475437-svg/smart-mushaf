@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
+import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -11,6 +11,7 @@ import '../services/prayer_ctl.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'qibla.dart';
 import 'tools.dart';
 
 const List<IconData> kPrayerIcons = [
@@ -77,20 +78,51 @@ class PrayerCard extends StatelessWidget {
         builder: (context, _) {
           final c = PrayerCtl.I;
           if (!c.ready) {
+            Widget frost(Widget w) => ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5), child: w);
+            const sample = ['5:12', '12:25', '3:40', '6:05', '7:30'];
             return SoftCard(
               onTap: open,
-              padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-              child: Row(children: [
-                TintSquare(Icons.access_time_filled_rounded, brown, size: 46),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(tr('أوقات الصلاة'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.5)),
-                    Text(tr('حدّد موقعك لتظهر الأوقات والصلاة القادمة هنا'),
-                        style: TextStyle(fontSize: 13, color: softInk(context), height: 1.6)),
-                  ]),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  TintSquare(Icons.access_time_filled_rounded, brown, size: 46),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tr('أوقات الصلاة'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                      Text(tr('حدّد موقعك لتظهر الأوقات'), style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                  frost(Text('02:30:00',
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: brown, height: 1.5, fontFeatures: const [FontFeature.tabularFigures()]))),
+                ]),
+                const SizedBox(height: 12),
+                Row(children: [
+                  for (var k = 0; k < 5; k++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Column(children: [
+                          Text(PrayerTimes.names[const [0, 2, 3, 4, 5][k]], style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+                          const SizedBox(height: 3),
+                          frost(Text(sample[k], style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800))),
+                        ]),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(color: brown.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.my_location_rounded, size: 16, color: brown),
+                      const SizedBox(width: 6),
+                      Text(tr('اضغط لتحديد موقعك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
+                    ]),
+                  ),
                 ),
-                FwdIcon(color: softInk(context)),
               ]),
             );
           }
@@ -230,36 +262,25 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(26),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: [Color(0xFF9A6A2C), Color(0xFF6E4A1E), Color(0xFF3F3220)],
-                  ),
+                  color: Theme.of(context).colorScheme.surface,
                 ),
                 child: Column(children: [
-                  const Icon(Icons.location_on_rounded, color: Color(0xFFF6E3B8), size: 46),
+                  Icon(Icons.location_on_rounded, color: brown, size: 46),
                   const SizedBox(height: 10),
                   Text(tr('حدّد موقعك لحساب أوقات الصلاة'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.6)),
+                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.6)),
                   const SizedBox(height: 6),
                   Text(tr('الأوقات تُحسب على جوالك بلا إنترنت، وموقعك يبقى عندك.'),
-                      textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.7)),
+                      textAlign: TextAlign.center, style: TextStyle(color: softInk(context), fontSize: 13.5, height: 1.7)),
                   const SizedBox(height: 18),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFF6E3B8),
-                      foregroundColor: const Color(0xFF3F3220),
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    onPressed: _busy ? null : _locate,
-                    icon: const Icon(Icons.my_location_rounded),
-                    label: Text(_busy ? tr('جارٍ تحديد الموقع…') : 'حدّد موقعي تلقائيًّا', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  SoftButton(
+                    label: _busy ? tr('جارٍ تحديد الموقع…') : tr('حدّد موقعي تلقائيًّا'),
+                    icon: Icons.my_location_rounded,
+                    onTap: _busy ? null : _locate,
                   ),
                   const SizedBox(height: 8),
                   TextButton(
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFF1D9A6)),
                     onPressed: () => showCitySearch(context),
                     child: Text(tr('أو اكتب اسم مدينتك'), style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
@@ -288,7 +309,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
             final span = nx.$2.difference(prev).inSeconds;
             final gone = span <= 0 ? 0.0 : (now.difference(prev).inSeconds / span).clamp(0.0, 1.0).toDouble();
-            final q = PrayerTimes.qibla(c.lat!, c.lng!);
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
               children: [
@@ -335,17 +355,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(26),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [Color(0xFF9A6A2C), Color(0xFF6E4A1E), Color(0xFF3F3220)],
-                    ),
+                    color: Theme.of(context).colorScheme.surface,
                   ),
                   child: Column(children: [
                     Text(hijriText(now, AppSettings.I.numOf('hijriShift', 0)),
-                        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
                     Text('${ar(now.day)} ${_gMonths[now.month - 1]} ${ar(now.year)}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.6)),
+                        style: TextStyle(color: softInk(context), fontSize: 13, height: 1.6)),
                     const SizedBox(height: 6),
                     InkWell(
                       borderRadius: BorderRadius.circular(12),
@@ -353,37 +369,37 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.near_me_rounded, size: 14, color: Color(0xFFF1D9A6)),
+                          Icon(Icons.near_me_rounded, size: 14, color: brown),
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(c.city.isEmpty ? tr('موقعك المحفوظ') : c.city,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 13.5, fontWeight: FontWeight.w600)),
+                                style: TextStyle(color: brown, fontSize: 13.5, fontWeight: FontWeight.w600)),
                           ),
-                          const FwdIcon(size: 18, color: Color(0xFFF1D9A6)),
+                          FwdIcon(size: 18, color: brown),
                         ]),
                       ),
                     ),
                     const SizedBox(height: 12),
                     Text('الصلاة القادمة: ${PrayerTimes.names[ni]}',
-                        style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                        style: TextStyle(color: softInk(context), fontSize: 15, fontWeight: FontWeight.w600)),
                     Text(_left(nx.$2.difference(now)),
                         textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                            color: Color(0xFFF6E3B8),
+                        style: TextStyle(
+                            color: brown,
                             fontSize: 44,
                             fontWeight: FontWeight.w800,
                             height: 1.35,
-                            fontFeatures: [FontFeature.tabularFigures()])),
+                            fontFeatures: const [FontFeature.tabularFigures()])),
                     const SizedBox(height: 10),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: LinearProgressIndicator(
                         value: gone,
                         minHeight: 6,
-                        backgroundColor: Colors.white.withValues(alpha: 0.18),
-                        color: const Color(0xFFF6E3B8),
+                        backgroundColor: brown.withValues(alpha: 0.14),
+                        color: brown,
                       ),
                     ),
                   ]),
@@ -443,25 +459,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   child: Text(tr('الجرس تحت كل صلاة يشغّل تنبيهها أو يوقفه.'), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                 ),
                 const SizedBox(height: 14),
-                SoftCard(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                  child: Row(children: [
-                    SizedBox(
-                      width: 64,
-                      height: 64,
-                      child: CustomPaint(painter: _QiblaPainter(q, brown, softInk(context))),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(tr('اتجاه القبلة'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
-                        Text('${ar(q.round())}° من الشمال باتجاه عقارب الساعة',
-                            style: TextStyle(fontSize: 13.5, color: softInk(context), height: 1.7)),
-                        Text(tr('الرسم يفترض أن أعلى الجوال نحو الشمال.'), style: TextStyle(fontSize: 12, color: softInk(context), height: 1.6)),
-                      ]),
-                    ),
-                  ]),
-                ),
+                QiblaMapCard(lat: c.lat!, lng: c.lng!),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
                   child: Text(

@@ -167,11 +167,21 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       AnimationController(vsync: this, duration: const Duration(milliseconds: 190), value: 1);
   StreamSubscription<Uri?>? _sub;
 
+  String? _lastErr;
+
+  void _onAudio() {
+    final e = AudioCtl.I.error;
+    if (e == _lastErr) return;
+    _lastErr = e;
+    if (e != null && mounted && (e.contains('الإنترنت') || e.contains('الاتصال'))) showNetNotice(context);
+  }
+
   @override
   void initState() {
     super.initState();
     rootTab.value = _i;
     navRequest.addListener(_onNav);
+    AudioCtl.I.addListener(_onAudio);
     majlisVisible.addListener(_onMajlis);
     MajlisStore.I.load();
     Notify.init();
@@ -218,6 +228,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     navRequest.removeListener(_onNav);
+    AudioCtl.I.removeListener(_onAudio);
     majlisVisible.removeListener(_onMajlis);
     _sub?.cancel();
     _fade.dispose();

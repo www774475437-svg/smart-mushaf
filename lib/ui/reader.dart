@@ -1241,7 +1241,7 @@ class AudioBar extends StatelessWidget {
         final a = AudioCtl.I;
         final dark = AppSettings.I.theme == ReadTheme.night;
         final green = dark ? const Color(0xFFC9A24A) : kGoldDeep;
-        final bg = dark ? const Color(0xFF161618) : const Color(0xFFF4F0E8);
+        final bg = dark ? const Color(0xFF161618) : const Color(0xFFF2F2F7);
         if (a.error != null && !a.active) {
           return Container(
             margin: const EdgeInsets.fromLTRB(40, 0, 40, 0),

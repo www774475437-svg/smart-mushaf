@@ -124,85 +124,53 @@ class _ListenScreenState extends State<ListenScreen> {
                   // the reciter in use, and listening from where the reading stopped
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(26),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                          colors: [Color(0xFF9A6A2C), Color(0xFF6E4A1E), Color(0xFF3F3220)],
-                        ),
-                      ),
+                    child: SoftCard(
+                      radius: 26,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         Row(children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: Colors.white24)),
-                            child: const Icon(Icons.headphones_rounded, color: Color(0xFFF6E3B8), size: 28),
-                          ),
+                          TintSquare(Icons.headphones_rounded, brown, size: 50),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(tr('القارئ الحالي'), style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                              Text(tr('القارئ الحالي'), style: TextStyle(color: softInk(context), fontSize: 12.5, fontWeight: FontWeight.w600)),
                               Text(cur.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1.5)),
+                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.5)),
                               if (cur.sub.isNotEmpty)
-                                Text(cur.sub,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 12.5, height: 1.5)),
+                                Text(cur.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: softInk(context), fontSize: 12.5, height: 1.5)),
                             ]),
                           ),
                           TextButton(
-                            style: TextButton.styleFrom(foregroundColor: const Color(0xFFF6E3B8)),
                             onPressed: () => _go(const RecitersScreen()),
-                            child: Text(tr('تغيير'), style: TextStyle(fontWeight: FontWeight.w800)),
+                            child: Text(tr('تغيير'), style: const TextStyle(fontWeight: FontWeight.w800)),
                           ),
                         ]),
                         const SizedBox(height: 14),
                         Row(children: [
                           Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFF6E3B8),
-                                foregroundColor: const Color(0xFF3F3220),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              ),
-                              onPressed: () {
+                            flex: 6,
+                            child: SoftButton(
+                              height: 50,
+                              icon: Icons.play_arrow_rounded,
+                              label: 'من حيث وقفت • ${ar(lp)}',
+                              onTap: () {
                                 final ids = q.pageAyahs[lp];
                                 if (ids.isEmpty) return;
                                 AudioCtl.I.playRange(ids.first, q.surahEndG(q.ayahs[ids.first].s), continueAfter: true);
                               },
-                              icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text('من حيث وقفت • صفحة ${ar(lp)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white38),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              ),
-                              onPressed: () => AudioCtl.I.playSurah(ls),
-                              icon: const Icon(Icons.queue_music_rounded, size: 20),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text('سورة ${surahName(ls)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                              ),
+                            flex: 5,
+                            child: SoftButton(
+                              height: 50,
+                              soft: true,
+                              icon: Icons.queue_music_rounded,
+                              label: 'سورة ${surahName(ls)}',
+                              onTap: () => AudioCtl.I.playSurah(ls),
                             ),
                           ),
                         ]),

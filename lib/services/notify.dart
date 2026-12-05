@@ -147,6 +147,34 @@ class Notify {
   }
 
   /// Sets or removes the daily reminder to match the saved plan.
+  static const _khatmaId = 72;
+
+  /// The daily reminder of the khatma, at the minute he chose.
+  static Future<void> syncKhatma() async {
+    if (!supported || !_ready) return;
+    try {
+      await _plugin.cancel(_khatmaId);
+      final st = UserStore.I;
+      if (!st.hasKhatma || st.khatmaRem < 0 || st.khatmaPaused || st.khatmaFinished) return;
+      final now = DateTime.now();
+      var at = DateTime(now.year, now.month, now.day, st.khatmaRem ~/ 60, st.khatmaRem % 60);
+      if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+      await _plugin.zonedSchedule(
+        _khatmaId,
+        'حان وقت ورد الختمة',
+        'اقرأ وردك اليوم من المصحف',
+        tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        const NotificationDetails(
+          android: AndroidNotificationDetails('khatma', 'ورد الختمة',
+              channelDescription: 'تذكير يومي بورد الختمة', importance: Importance.high, priority: Priority.high),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    } catch (_) {}
+  }
+
   static Future<void> syncPlan() async {
     if (!supported || !_ready) return;
     try {

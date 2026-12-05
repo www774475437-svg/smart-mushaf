@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
@@ -12,7 +11,6 @@ import 'asma.dart';
 import 'books.dart';
 import 'browse_kit.dart';
 import 'common.dart';
-import 'fiqh_book.dart';
 import 'hifz_extras.dart';
 import 'hifz_plan.dart';
 import 'khatma.dart';
@@ -25,7 +23,7 @@ import 'tasmee.dart';
 import 'reader.dart';
 import 'search.dart';
 import 'share_image.dart';
-import 'account.dart';
+import 'smart_tafsir.dart';
 import 'stats.dart';
 import 'tools.dart';
 
@@ -89,7 +87,7 @@ class HomeScreen extends StatelessWidget {
                         line: evening ? 'اقرأ أذكار المساء' : 'اقرأ أذكار الصباح',
                         note: tr('الصباح والمساء والنوم وسائر الأحوال'),
                         art: evening ? 1 : 0,
-                        tone: adhkarTone,
+                        tone: evening ? const Color(0xFF4E5BA6) : adhkarTone,
                         onTap: () => go(const AdhkarScreen()),
                       ),
                     ),
@@ -108,43 +106,10 @@ class HomeScreen extends StatelessWidget {
                 ),
                 // the prayer times, right under the adhkar
                 const PrayerCard(),
+                const _KhatmaCard(),
                 // what he set for himself today
                 const TodayCard(),
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
-                // continue reading
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                  child: SoftCard(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 14, 14),
-                    onTap: () => MushafScreen.open(context, lp),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Row(children: [
-                        TintSquare(Icons.menu_book_rounded, brownOf(context), size: 46),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(tr('متابعة القراءة'), style: TextStyle(color: softInk(context), fontSize: 12.5, fontWeight: FontWeight.w600)),
-                            Text('سورة ${surahName(q.surahOfPage(lp))}',
-                                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
-                          ]),
-                        ),
-                        Text('صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
-                            style: TextStyle(color: brownOf(context), fontWeight: FontWeight.w700, fontSize: 13)),
-                        FwdIcon(color: softInk(context)),
-                      ]),
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(
-                          value: lp / 604,
-                          minHeight: 5,
-                          backgroundColor: brownOf(context).withValues(alpha: 0.15),
-                          color: brownOf(context),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
                 if (DateTime.now().weekday == DateTime.friday)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
@@ -191,20 +156,13 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (st.hasKhatma)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                    child: _KhatmaMini(),
-                  ),
                 const SectionTitle('استكشف'),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(children: [
                     _pair(
-                      _Tool('الإحصائيات', Icons.insights_rounded, const Color(0xFF8A5E24), 'القراءة والحفظ والتسميع', () => go(const StatsScreen())),
-                      kStoreBuild
-                          ? const SizedBox()
-                          : _Tool('الحساب والنسخ', Icons.cloud_done_rounded, const Color(0xFF8A5E24), 'تنتقل بياناتك إلى أي هاتف', () => go(const AccountScreen())),
+                      _Tool('الإحصائيات', Icons.bar_chart_rounded, const Color(0xFF8A5E24), 'القراءة والحفظ والتسميع', () => go(const StatsScreen())),
+                      _Tool('التفسير الذكي', Icons.lightbulb_rounded, const Color(0xFF8A5E24), 'تفسير الصفحة والبحث فيه', () => go(const SmartTafsirScreen())),
                     ),
                     _pair(
                       _Tool('التقويم الهجري', Icons.calendar_month_rounded, const Color(0xFF34466F),
@@ -221,26 +179,15 @@ class HomeScreen extends StatelessWidget {
                           () => go(const AchievementsScreen())),
                     ),
                     _pair(
-                      _Tool('الختمة', Icons.event_available_rounded, const Color(0xFF2F6F5E),
-                          st.hasKhatma ? 'اليوم ${ar(st.khatmaToday)} من ${ar(st.khatmaDays)}' : 'ابدأ ختمة', () => go(const KhatmaScreen())),
+                      _Tool('خريطة الحفظ', Icons.grid_view_rounded, const Color(0xFF3E7C4A), 'صفحات المصحف بألوان حفظك',
+                          () => go(const HifzMapScreen())),
                       _Tool('الزكاة', Icons.percent_rounded, const Color(0xFF5B6878), 'حاسبة الزكاة', () => go(const ZakatScreen())),
                     ),
                     _pair(
                       _Tool('قضاء رمضان', Icons.nights_stay_rounded, const Color(0xFF9A5633),
                           left > 0 ? 'بقي ${ar(left)}' : 'سجّل أيامك', () => go(const QadaScreen())),
-                      _Tool('خريطة الحفظ', Icons.grid_view_rounded, const Color(0xFF3E7C4A), 'صفحات المصحف بألوان حفظك',
-                          () => go(const HifzMapScreen())),
-                    ),
-                    _pair(
-                      _Tool('فقه الأدعية والأذكار', Icons.auto_stories_rounded, const Color(0xFF6E4A1E), 'كتاب عبد الرزاق البدر',
-                          () => go(const FiqhBookScreen())),
-                      _Tool('الأجر بالنشر', Icons.ios_share_rounded, const Color(0xFF6E8440), 'ادعُ غيرك إلى التطبيق',
-                          () => Share.share('تطبيق «تبيان القرآن»: مصحف وتسميع وتفاسير وأذكار.\nhttps://github.com/www774475437-svg/smart-mushaf/releases/latest')),
-                    ),
-                    _pair(
                       _Tool('المزيد', Icons.apps_rounded, const Color(0xFF455A64), 'الاختبارات والتدبّر وسائر الأقسام',
                           () => go(MoreScreen(onTab: onTab))),
-                      const SizedBox(),
                     ),
                   ]),
                 ),
@@ -361,13 +308,14 @@ class _TasmeeCard extends StatelessWidget {
   }
 }
 
-/// One of the two large cards on top. Its colour drifts slowly, and its picture lives: the sun
-/// climbs in the morning, the moon sways among its lights in the evening, and the hands of the
-/// supplication rise a little under a soft light.
+/// One of the two large cards on top: a white card with a breath of colour moving in its corners,
+/// and a living picture. On the adhkar card the sun and the moon are two round faces, the one of
+/// this hour in front and the other turning slowly behind it; on the dua card an open hand under
+/// a soft light.
 class _Door extends StatefulWidget {
   final String title, line, note;
 
-  /// 0 the morning sun, 1 the evening moon, 2 the raised hands.
+  /// 0 the morning (the sun in front), 1 the evening (the moon in front), 2 the open hand.
   final int art;
   final Color tone;
   final VoidCallback onTap;
@@ -378,7 +326,7 @@ class _Door extends StatefulWidget {
 }
 
 class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 16))..repeat();
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
 
   @override
   void dispose() {
@@ -395,35 +343,35 @@ class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
     return Pulse(
       low: 0.97,
       child: InkWell(
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(28),
         onTap: widget.onTap,
         child: SizedBox(
-          height: 196,
+          height: 204,
           child: Stack(children: [
-            // the ground: the same colours as before, moving like slow water
             Positioned.fill(
               child: RepaintBoundary(
                 child: AnimatedBuilder(
                   animation: _c,
                   builder: (context, _) {
                     final a = _c.value * 2 * math.pi;
-                    final near = hsl.withHue((hsl.hue + 26 * math.sin(a)) % 360).toColor();
-                    final far = hsl.withHue((hsl.hue - 22 * math.sin(a + 1.3)) % 360).toColor();
+                    final near = hsl.withHue((hsl.hue + 22 * math.sin(a)) % 360).toColor();
+                    final far = hsl.withHue((hsl.hue - 18 * math.sin(a + 1.3)) % 360).toColor();
                     return DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(26),
+                        borderRadius: BorderRadius.circular(28),
                         gradient: LinearGradient(
                           begin: Alignment(0.95 * math.cos(a), -1),
                           end: Alignment(-0.95 * math.cos(a), 1),
-                          stops: [0, 0.58 + 0.12 * math.sin(a), 1],
+                          stops: [0, 0.34 + 0.06 * math.sin(a), 0.72, 1],
                           colors: [
-                            Color.alphaBlend(near.withValues(alpha: dark ? 0.32 : 0.19), face),
+                            Color.alphaBlend(near.withValues(alpha: dark ? 0.30 : 0.16), face),
                             face,
-                            Color.alphaBlend(far.withValues(alpha: dark ? 0.16 : 0.09), face),
+                            face,
+                            Color.alphaBlend(far.withValues(alpha: dark ? 0.20 : 0.12), face),
                           ],
                         ),
-                        border: Border.all(color: tone.withValues(alpha: 0.22)),
-                        boxShadow: dark ? null : const [BoxShadow(color: Color(0x0F5A4020), blurRadius: 12, offset: Offset(0, 3))],
+                        border: Border.all(color: dark ? Colors.white10 : tone.withValues(alpha: 0.16)),
+                        boxShadow: dark ? null : const [BoxShadow(color: Color(0x12000000), blurRadius: 18, offset: Offset(0, 6))],
                       ),
                     );
                   },
@@ -436,7 +384,7 @@ class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
                 RepaintBoundary(
                   child: AnimatedBuilder(
                     animation: _c,
-                    builder: (_, __) => CustomPaint(size: const Size.square(62), painter: _DoorArt(widget.art, _c.value, tone)),
+                    builder: (_, __) => CustomPaint(size: const Size(112, 72), painter: _DoorArt(widget.art, _c.value, dark)),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -461,102 +409,217 @@ class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
   }
 }
 
-/// The living picture in the round face of a large card.
+/// The living picture of a large card.
 class _DoorArt extends CustomPainter {
   final int art;
   final double v;
-  final Color tone;
-  const _DoorArt(this.art, this.v, this.tone);
+  final bool dark;
+  const _DoorArt(this.art, this.v, this.dark);
 
-  @override
-  void paint(Canvas c, Size s) {
-    final w = s.width;
-    final mid = Offset(w / 2, w / 2);
-    final a = v * 2 * math.pi;
+  static const _sun = Color(0xFFB8862F), _moon = Color(0xFF4E5BA6), _hand = Color(0xFF3E7A66);
+
+  void _face(Canvas c, Offset o, double r, Color col, {double shade = 0.22}) {
+    c.drawCircle(o + Offset(0, r * 0.14), r, Paint()
+      ..color = Colors.black.withValues(alpha: shade)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.28));
+    c.drawCircle(o, r, Paint()..color = col);
+    c.drawCircle(o, r, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.07
+      ..color = Colors.white.withValues(alpha: dark ? 0.35 : 0.85));
+    // the light caught on the upper edge
+    c.drawArc(Rect.fromCircle(center: o, radius: r * 0.82), -2.4, 1.1, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.07
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withValues(alpha: 0.22));
+  }
+
+  void _sunMark(Canvas c, Offset o, double r, double a) {
     final white = Paint()..color = Colors.white;
-    // a breath of light round the face
-    c.drawCircle(mid, w / 2 - 1 + 2.0 * (math.sin(a * 2) + 1) / 2, Paint()..color = tone.withValues(alpha: 0.16));
-    c.drawCircle(mid, w / 2 - 3, Paint()..color = tone);
-    c.save();
-    c.clipPath(Path()..addOval(Rect.fromCircle(center: mid, radius: w / 2 - 3)));
-    if (art == 0) {
-      // the sun climbs and comes back, its rays turning
-      final k = (math.sin(a) + 1) / 2;
-      final p = Offset(w * (0.42 + 0.10 * k), w * (0.62 - 0.16 * k));
-      c.drawCircle(p, w * 0.33, Paint()..color = Colors.white.withValues(alpha: 0.10 + 0.08 * k));
-      c.drawCircle(p, w * 0.145, white);
-      final ray = Paint()
-        ..color = Colors.white
-        ..strokeWidth = w * 0.045
-        ..strokeCap = StrokeCap.round;
-      for (var i = 0; i < 8; i++) {
-        final r = a + i * math.pi / 4;
-        final d = Offset(math.cos(r), math.sin(r));
-        c.drawLine(p + d * (w * 0.215), p + d * (w * (0.27 + 0.015 * math.sin(a * 4 + i))), ray);
-      }
-    } else if (art == 1) {
-      // the moon sways, and three small lights come and go beside it
-      final k = math.sin(a);
-      final r = w * 0.215;
-      c.save();
-      c.translate(w * (0.46 + 0.025 * k), w * (0.52 - 0.03 * k));
-      c.rotate(-0.55 + 0.14 * k);
-      c.drawPath(
-          Path.combine(
-            PathOperation.difference,
-            Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: r)),
-            Path()..addOval(Rect.fromCircle(center: Offset(r * 0.52, -r * 0.12), radius: r * 0.88)),
-          ),
-          white);
-      c.restore();
-      const lights = [(0.70, 0.30, 0.0, 0.034), (0.79, 0.53, 2.1, 0.026), (0.63, 0.71, 4.2, 0.022)];
-      for (final l in lights) {
-        final t = (math.sin(a * 3 + l.$3) + 1) / 2;
-        c.drawCircle(Offset(w * l.$1, w * l.$2), w * l.$4 * (0.7 + 0.3 * t), Paint()..color = Colors.white.withValues(alpha: 0.30 + 0.70 * t));
-      }
-    } else {
-      // two open hands raised together, a soft light coming down on them
-      final t = (math.sin(a * 2) + 1) / 2;
-      c.drawCircle(Offset(w / 2, w * 0.12), w * (0.24 + 0.05 * t), Paint()..color = Colors.white.withValues(alpha: 0.10 + 0.12 * t));
-      final sc = w * 0.0305;
-      c.translate(w / 2 - 12 * sc, w / 2 - 11.4 * sc - w * 0.02 * t);
-      c.scale(sc);
-      final hand = Path()
-        ..moveTo(11.3, 20.5)
-        ..cubicTo(8.2, 20.5, 6.2, 18.6, 5.6, 15.8)
-        ..lineTo(3.0, 10.6)
-        ..cubicTo(2.5, 9.6, 3.0, 8.6, 3.9, 8.3)
-        ..cubicTo(4.7, 8.0, 5.5, 8.4, 5.9, 9.2)
-        ..lineTo(6.6, 10.6)
-        ..lineTo(6.6, 5.2)
-        ..cubicTo(6.6, 4.3, 7.2, 3.7, 8.0, 3.7)
-        ..cubicTo(8.8, 3.7, 9.3, 4.3, 9.3, 5.2)
-        ..lineTo(9.3, 4.2)
-        ..cubicTo(9.3, 3.3, 9.8, 2.8, 10.5, 2.8)
-        ..cubicTo(11.1, 2.8, 11.6, 3.3, 11.6, 4.2)
-        ..lineTo(11.6, 20.5)
-        ..close();
-      final cut = Paint()
-        ..color = tone
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.7
-        ..strokeCap = StrokeCap.round;
-      for (final flip in const [false, true]) {
-        c.save();
-        if (flip) {
-          c.translate(24, 0);
-          c.scale(-1, 1);
-        }
-        c.drawPath(hand, white);
-        c.drawLine(const Offset(9.3, 5.5), const Offset(9.3, 10.5), cut);
-        c.restore();
-      }
+    c.drawCircle(o, r * 0.30, white);
+    final ray = Paint()
+      ..color = Colors.white
+      ..strokeWidth = r * 0.11
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 8; i++) {
+      final t = a + i * math.pi / 4;
+      final d = Offset(math.cos(t), math.sin(t));
+      c.drawLine(o + d * (r * 0.46), o + d * (r * (0.60 + 0.05 * math.sin(a * 4 + i))), ray);
     }
+  }
+
+  void _moonMark(Canvas c, Offset o, double r, double a) {
+    final k = math.sin(a);
+    c.save();
+    c.translate(o.dx - r * 0.06, o.dy);
+    c.rotate(-0.5 + 0.12 * k);
+    final m = r * 0.46;
+    c.drawPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: m)),
+          Path()..addOval(Rect.fromCircle(center: Offset(m * 0.50, -m * 0.12), radius: m * 0.86)),
+        ),
+        Paint()..color = Colors.white);
     c.restore();
+    const lights = [(0.42, -0.36, 0.0, 0.075), (0.58, 0.10, 2.1, 0.055)];
+    for (final l in lights) {
+      final t = (math.sin(a * 3 + l.$3) + 1) / 2;
+      c.drawCircle(o + Offset(r * l.$1, r * l.$2), r * l.$4 * (0.7 + 0.3 * t), Paint()..color = Colors.white.withValues(alpha: 0.35 + 0.65 * t));
+    }
   }
 
   @override
-  bool shouldRepaint(_DoorArt o) => o.v != v || o.art != art || o.tone != tone;
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final a = v * 2 * math.pi;
+    if (art == 2) {
+      final o = Offset(w / 2, h / 2 + 1.2 * math.sin(a * 2));
+      final r = h * 0.47;
+      _face(c, o, r, _hand);
+      c.save();
+      c.clipPath(Path()..addOval(Rect.fromCircle(center: o, radius: r)));
+      // a soft light coming down, and three small lights rising from the open hand
+      final t = (math.sin(a * 2) + 1) / 2;
+      c.drawCircle(o + Offset(r * 0.08, -r * 0.48), r * (0.42 + 0.06 * t), Paint()..color = Colors.white.withValues(alpha: 0.10 + 0.08 * t));
+      final sc = r * 2 / 30;
+      c.translate(o.dx - 11.6 * sc, o.dy - 14.4 * sc);
+      c.scale(sc);
+      final white = Paint()..color = Colors.white;
+      c.drawRect(const Rect.fromLTWH(1, 11, 4, 11), white);
+      c.drawPath(
+          Path()
+            ..moveTo(20, 17)
+            ..relativeLineTo(-7, 0)
+            ..relativeLineTo(-2.09, -0.73)
+            ..relativeLineTo(0.33, -0.94)
+            ..lineTo(13, 16)
+            ..relativeLineTo(2.82, 0)
+            ..relativeCubicTo(0.65, 0, 1.18, -0.53, 1.18, -1.18)
+            ..relativeCubicTo(0, -0.49, -0.31, -0.93, -0.77, -1.11)
+            ..lineTo(8.97, 11)
+            ..lineTo(7, 11)
+            ..relativeLineTo(0, 9.02)
+            ..lineTo(14, 22)
+            ..relativeLineTo(8.01, -3)
+            ..relativeCubicTo(-0.01, -1.1, -0.9, -2, -2.01, -2)
+            ..close(),
+          white);
+      const dots = [(14.5, 8.8, 1.2, 0.0), (18.2, 5.9, 0.95, 1.6), (11.6, 4.9, 0.8, 3.2)];
+      for (final d in dots) {
+        final k = (math.sin(a * 2 + d.$4) + 1) / 2;
+        c.drawCircle(Offset(d.$1, d.$2 - 0.9 * k), d.$3, Paint()..color = Colors.white.withValues(alpha: 0.45 + 0.55 * k));
+      }
+      c.restore();
+      return;
+    }
+    // two round faces: the one of this hour in front, the other turning slowly behind it
+    final R = h * 0.40;
+    final front = Offset(w * 0.44, h * 0.58 + 1.4 * math.sin(a * 2));
+    final ang = -0.72 + 0.26 * math.sin(a);
+    final back = front + Offset(math.cos(ang), math.sin(ang)) * (R * 1.12);
+    final day = art == 0;
+    _face(c, back, R * 0.80, day ? _moon : _sun, shade: 0.14);
+    if (day) {
+      _moonMark(c, back, R * 0.80, a);
+    } else {
+      _sunMark(c, back, R * 0.80, a);
+    }
+    _face(c, front, R, day ? _sun : _moon);
+    if (day) {
+      _sunMark(c, front, R, a);
+    } else {
+      _moonMark(c, front, R, a);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DoorArt o) => o.v != v || o.art != art || o.dark != dark;
+}
+
+/// The khatma on the browse page, in a card of the same build as the prayer times: its living ring,
+/// the wird to read now, and one press to go on reading.
+class _KhatmaCard extends StatelessWidget {
+  const _KhatmaCard();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: UserStore.I, builder: (context, _) => _card(context));
+
+  Widget _card(BuildContext context) {
+    final st = UserStore.I;
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen()));
+    final has = st.hasKhatma;
+    final n = st.khatmaDays;
+    final next = has ? st.khatmaNext : 0;
+    final late = has ? st.khatmaLate : 0;
+    String title, sub;
+    if (!has) {
+      title = tr('الختمة');
+      sub = tr('ابدأ ختمة، ويقسم التطبيق المصحف على أيامك');
+    } else if (next == 0) {
+      title = tr('أتممت الختمة');
+      sub = tr('تقبّل الله منك • ابدأ ختمة جديدة');
+    } else {
+      title = 'الورد ${ar(next)} من ${ar(n)}';
+      sub = late > 0
+          ? (late == 1 ? 'متأخر يومًا واحدًا' : (late == 2 ? 'متأخر يومين' : 'متأخر ${ar(late)} أيام'))
+          : 'من صفحة ${ar(st.khatmaFrom(next))} إلى صفحة ${ar(st.khatmaTo(next))}';
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: SoftCard(
+        onTap: open,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Row(children: [
+          ProgressRing(
+            value: has ? st.khatmaDone.length / n : 0,
+            size: 62,
+            stroke: 7,
+            child: has
+                ? Text('${ar((st.khatmaDone.length * 100 / n).round())}%', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brown))
+                : Icon(Icons.menu_book_rounded, color: brown, size: 24),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (has && next > 0) Text(st.khatmaName.isEmpty ? tr('الختمة') : st.khatmaName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
+              Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: late > 0 ? const Color(0xFFB3463F) : soft, height: 1.6)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          if (has && next > 0)
+            Pulse(
+              low: 0.92,
+              child: Material(
+                color: brown.withValues(alpha: 0.12),
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    final ids = QuranData.I.pageAyahs[st.khatmaFrom(next)];
+                    MushafScreen.open(context, st.khatmaFrom(next), flashG: ids.isEmpty ? null : ids.first);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.play_arrow_rounded, size: 20, color: brown),
+                      const SizedBox(width: 3),
+                      Text(st.khatmaDone.isEmpty ? tr('ابدأ') : tr('استئناف'), style: TextStyle(fontWeight: FontWeight.w800, color: brown, fontSize: 13.5)),
+                    ]),
+                  ),
+                ),
+              ),
+            )
+          else
+            FwdIcon(color: soft),
+        ]),
+      ),
+    );
+  }
 }
 
 /// A card of «استكشف»: a coloured square, the name, and a quiet line under it.
@@ -641,27 +704,6 @@ class _WeekCard extends StatelessWidget {
             ]),
           ),
         ]),
-      ),
-    );
-  }
-}
-
-class _KhatmaMini extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final st = UserStore.I;
-    final day = st.khatmaToday;
-    final done = st.khatmaDone.contains(day);
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        leading: IconSquare(done ? Icons.check_rounded : Icons.event_note_rounded, brownOf(context)),
-        title: Text('ورد اليوم ${ar(day)} من ${ar(st.khatmaDays)}', style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('من صفحة ${ar(st.khatmaFrom(day))} إلى ${ar(st.khatmaTo(day))}${done ? ' • تمّ' : ''}'),
-        trailing: const FwdIcon(),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen())),
       ),
     );
   }

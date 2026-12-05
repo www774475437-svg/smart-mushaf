@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
@@ -166,6 +167,10 @@ Timer? _toastTimer;
 void toast(BuildContext c, String m) {
   final overlay = Overlay.maybeOf(c, rootOverlay: true);
   if (overlay == null) return;
+  if (m.contains('الإنترنت') || m.contains('الاتصال') || m.contains('الشبكة')) {
+    showNetNotice(c);
+    return;
+  }
   _toastTimer?.cancel();
   _toastEntry?.remove();
   final dark = Theme.of(c).brightness == Brightness.dark;
@@ -1198,4 +1203,151 @@ class SoftButton extends StatelessWidget {
       ),
     ));
   }
+}
+
+OverlayEntry? _netEntry;
+Timer? _netTimer;
+
+/// Wherever something in the app needs the network and does not find it: a crossed network mark
+/// in a pane of glass in the middle of the page, «تأكد من اتصال الشبكة» under it, gone after a few seconds.
+void showNetNotice(BuildContext c) {
+  final overlay = Overlay.maybeOf(c, rootOverlay: true);
+  if (overlay == null) return;
+  _netTimer?.cancel();
+  _netEntry?.remove();
+  final dark = Theme.of(c).brightness == Brightness.dark;
+  final entry = OverlayEntry(
+    builder: (ctx) => Positioned.fill(
+      child: IgnorePointer(
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
+            builder: (_, v, child) => Opacity(opacity: v.clamp(0.0, 1.0), child: Transform.scale(scale: 0.86 + 0.14 * v, child: child)),
+            child: SizedBox(
+              width: 220,
+              child: Glass(
+                radius: 30,
+                tint: 1.15,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.wifi_off_rounded, size: 54, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+                    const SizedBox(height: 12),
+                    Text(tr('تأكد من اتصال الشبكة'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            height: 1.5,
+                            decoration: TextDecoration.none,
+                            color: dark ? Colors.white : const Color(0xFF1F1B14))),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  _netEntry = entry;
+  overlay.insert(entry);
+  _netTimer = Timer(const Duration(seconds: 5), () {
+    if (_netEntry == entry) {
+      entry.remove();
+      _netEntry = null;
+    }
+  });
+}
+
+/// A ring of progress that is alive: a point of light travels along what is done, and the ring breathes.
+class ProgressRing extends StatefulWidget {
+  final double value, size, stroke;
+  final Color? color;
+  final Widget? child;
+  final bool alive;
+  const ProgressRing({super.key, required this.value, this.size = 64, this.stroke = 7, this.color, this.child, this.alive = true});
+  @override
+  State<ProgressRing> createState() => _ProgressRingState();
+}
+
+class _ProgressRingState extends State<ProgressRing> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 4));
+  @override
+  void initState() {
+    super.initState();
+    if (widget.alive) _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = widget.color ?? Theme.of(context).colorScheme.primary;
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, child) => CustomPaint(
+            painter: _RingPainter(widget.value.clamp(0.0, 1.0), _c.value, tone, widget.stroke, isDark(context)),
+            child: child,
+          ),
+          child: Center(child: widget.child),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  final double v, t, stroke;
+  final Color tone;
+  final bool dark;
+  const _RingPainter(this.v, this.t, this.tone, this.stroke, this.dark);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final c = s.center(Offset.zero);
+    final r = s.width / 2 - stroke / 2 - 2;
+    final a = t * 2 * math.pi;
+    // a soft breath round it
+    canvas.drawCircle(c, r + stroke / 2 + 1.5 * (math.sin(a) + 1) / 2, Paint()..color = tone.withValues(alpha: 0.06));
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..color = tone.withValues(alpha: dark ? 0.22 : 0.13));
+    final sweep = 2 * math.pi * v;
+    if (v > 0) {
+      canvas.drawArc(
+          Rect.fromCircle(center: c, radius: r),
+          -math.pi / 2,
+          sweep,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = stroke
+            ..strokeCap = StrokeCap.round
+            ..color = tone);
+    }
+    // the point of light: along what is done, or all the way round while nothing is done yet
+    final run = v > 0 ? sweep : 2 * math.pi;
+    final at = -math.pi / 2 + run * t;
+    final p = c + Offset(math.cos(at), math.sin(at)) * r;
+    canvas.drawCircle(p, stroke * 0.62, Paint()..color = Colors.white.withValues(alpha: v > 0 ? 0.55 : 0.0));
+    if (v <= 0) canvas.drawCircle(p, stroke * 0.5, Paint()..color = tone.withValues(alpha: 0.55));
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) => o.v != v || o.t != t || o.tone != tone;
 }

@@ -44,6 +44,16 @@ class _TodayCardState extends State<TodayCard> {
 
   void _go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
+  bool _hint = false;
+
+  /// A small word beside the listening row when he tries to tick it himself.
+  void _listenHint() {
+    setState(() => _hint = true);
+    Future.delayed(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _hint = false);
+    });
+  }
+
   String _sub(String k) {
     final st = UserStore.I;
     final q = QuranData.I;
@@ -82,7 +92,7 @@ class _TodayCardState extends State<TodayCard> {
       case 'listen':
         // the wird's own listening: it goes on from where it stopped, whatever else was heard since
         ListenWird.I.start();
-        MushafScreen.open(context, ListenWird.I.page);
+        MushafScreen.open(context, ListenWird.I.page, flashG: ListenWird.I.g);
     }
   }
 
@@ -146,12 +156,27 @@ class _TodayCardState extends State<TodayCard> {
                             Text(tr(kDayKinds[k]!.$1),
                                 style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, decoration: ds.isDone(k) ? TextDecoration.lineThrough : null)),
                             Text(_sub(k), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
+                            if (k == 'listen' && _hint)
+                              Container(
+                                margin: const EdgeInsets.only(top: 5),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(color: brown.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                                child: Text(tr('اضغط «الاستماع» لإكمال وِردك، وتوضع العلامة تلقائيًا'),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: brown, height: 1.5)),
+                              ),
                           ]),
                         ),
                         // the tick: a square, like a line ticked in a notebook
                         IconButton(
                           tooltip: tr('تمّ'),
-                          onPressed: () => ds.setDone(k, !ds.isDone(k)),
+                          onPressed: () {
+                            // the listening ticks itself when the day's amount is heard
+                            if (k == 'listen') {
+                              if (!ds.isDone(k)) _listenHint();
+                              return;
+                            }
+                            ds.setDone(k, !ds.isDone(k));
+                          },
                           icon: Icon(ds.isDone(k) ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: ds.isDone(k) ? kEmerald : soft, size: 27),
                         ),
                       ]),
