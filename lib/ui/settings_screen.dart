@@ -122,7 +122,7 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.apps_rounded,
                     color: kGoldDeep,
                     title: tr('أيقونة التطبيق'),
-                    subtitle: tr('اختر من تسع أيقونات'),
+                    subtitle: tr('اختر من عشر أيقونات'),
                     onTap: () => showAppIconPicker(context),
                   ),
                 Padding(

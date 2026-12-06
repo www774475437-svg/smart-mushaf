@@ -1021,7 +1021,8 @@ const Map<String, String> kEnMore = {
   'الخضراء المخملية': 'Green velvet',
   'الزرقاء المخملية': 'Teal velvet',
   'الأولى': 'Original',
-  'اختر من تسع أيقونات': 'Choose from nine icons',
+  'اختر من عشر أيقونات': 'Choose from ten icons',
+  'الكرسي الأسود': 'Black stand',
   'تغيّرت أيقونة التطبيق': 'App icon changed',
   'تعذّر تغيير الأيقونة': 'Could not change the icon',
 };
