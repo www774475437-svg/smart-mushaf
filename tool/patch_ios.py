@@ -55,3 +55,58 @@ for e in json.loads((ic / 'Contents.json').read_text())['images']:
     px = round(float(e['size'].split('x')[0]) * int(e['scale'][0]))
     big.resize((px, px), Image.LANCZOS).save(ic / e['filename'])
 print('ios patched', 'team set' if team else 'no team')
+
+# ---------------- extra icons the reader can choose in the settings ----------------
+ALT = {'IconGreen': 'green', 'IconBlack': 'black', 'IconNavy': 'navy'}
+xc = ios / 'Runner/Assets.xcassets'
+for name, src in ALT.items():
+    d = xc / f'{name}.appiconset'
+    d.mkdir(parents=True, exist_ok=True)
+    Image.open(f'tool/icons/{src}.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(d / 'icon.png')
+    (d / 'Contents.json').write_text(json.dumps({
+        'images': [{'filename': 'icon.png', 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'}],
+        'info': {'author': 'xcode', 'version': 1}}))
+s = pbx.read_text()
+n_before = s.count('ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;')
+assert n_before >= 1, 'no app icon setting in the project'
+if 'ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES' not in s:
+    s = s.replace('ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;',
+                  'ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;\n\t\t\t\tASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "%s";'
+                  '\n\t\t\t\tASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;' % ' '.join(ALT))
+    pbx.write_text(s)
+
+# the channel the app uses to switch the icon
+ad = ios / 'Runner/AppDelegate.swift'
+a = ad.read_text()
+if 'AppIconChannel' not in a:
+    m = re.search(r'GeneratedPluginRegistrant\.register\(with: ([^)]+)\)', a)
+    assert m, 'AppDelegate has no plugin registration'
+    reg = m.group(1)
+    a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "AppIconChannel") { AppIconChannel.register(with: r) }' % reg, 1)
+    a += '''
+
+class AppIconChannel: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let ch = FlutterMethodChannel(name: "tibyan/icon", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(AppIconChannel(), channel: ch)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "supported":
+      result(UIApplication.shared.supportsAlternateIcons)
+    case "get":
+      result(UIApplication.shared.alternateIconName ?? "")
+    case "set":
+      let n = call.arguments as? String ?? ""
+      UIApplication.shared.setAlternateIconName(n.isEmpty ? nil : n) { err in
+        DispatchQueue.main.async { result(err == nil) }
+      }
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+}
+'''
+    ad.write_text(a)
+print('ios icons ready:', ', '.join(ALT))

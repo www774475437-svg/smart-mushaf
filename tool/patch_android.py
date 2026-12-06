@@ -73,7 +73,8 @@ if 'android.permission.INTERNET' not in m:
     m = re.sub(r'(<manifest[^>]*>)', r'\1\n' + perms, m, count=1)
 m = re.sub(r'android:label="[^"]*"', 'android:label="المصحف الذكي"', m, count=1)
 # background playback with lock-screen controls (just_audio_background)
-m = m.replace('android:name=".MainActivity"', 'android:name="com.ryanheise.audioservice.AudioServiceActivity"')
+# MainActivity itself is a kind of AudioServiceActivity (written below), so the lock-screen player keeps working
+# and the app can also switch its icon
 if 'com.ryanheise.audioservice.AudioService"' not in m:
     svc = (
         '        <service android:name="com.ryanheise.audioservice.AudioService"\n'
@@ -148,6 +149,8 @@ if kdir is None:
     kdir = app / 'src/main/kotlin/com/abualathari/smart_mushaf'
     kdir.mkdir(parents=True, exist_ok=True)
 shutil.copy('tool/widgets/Widgets.kt', kdir / 'Widgets.kt')
+_w = (kdir / 'Widgets.kt').read_text().replace('AudioServiceActivity::class.java', 'MainActivity::class.java')
+(kdir / 'Widgets.kt').write_text(_w.replace('import com.ryanheise.audioservice.AudioServiceActivity\n', ''))
 (res / 'drawable').mkdir(parents=True, exist_ok=True)
 (res / 'layout').mkdir(parents=True, exist_ok=True)
 (res / 'xml').mkdir(parents=True, exist_ok=True)
@@ -252,3 +255,87 @@ for f in (pathlib.Path('android/build.gradle.kts'), pathlib.Path('android/build.
         if 'lintVital' not in t:
             t += '\nsubprojects {\n    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }\n}\n'
             f.write_text(t)
+
+
+# ---------------- the app icon the reader chooses in the settings ----------------
+# Each icon is an alias of the main screen; only one of them is on at a time.
+ICONS = [('IconGold', 'ic_launcher', True), ('IconGreen', 'ic_launcher_green', False),
+         ('IconBlack', 'ic_launcher_black', False), ('IconNavy', 'ic_launcher_navy', False)]
+mk = kdir / 'MainActivity.kt'
+pkg = 'com.abualathari.smart_mushaf'
+if mk.exists():
+    mm = re.search(r'^package\s+([\w.]+)', mk.read_text(), re.M)
+    if mm:
+        pkg = mm.group(1)
+names = ', '.join('"%s"' % n for n, _, _ in ICONS)
+mk.write_text(f"""package {pkg}
+
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : AudioServiceActivity() {{
+    private val icons = listOf({names})
+
+    private fun comp(n: String) = ComponentName(packageName, "{pkg}." + n)
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tibyan/icon").setMethodCallHandler {{ call, result ->
+            when (call.method) {{
+                "supported" -> result.success(true)
+                "get" -> {{
+                    var cur = ""
+                    try {{
+                        for (n in icons.drop(1)) {{
+                            if (packageManager.getComponentEnabledSetting(comp(n)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) cur = n
+                        }}
+                    }} catch (e: Exception) {{ }}
+                    result.success(cur)
+                }}
+                "set" -> {{
+                    val want = (call.arguments as? String)?.takeIf {{ it.isNotEmpty() }} ?: icons[0]
+                    if (want !in icons) {{
+                        result.success(false)
+                    }} else {{
+                        try {{
+                            val pm = packageManager
+                            // the chosen one first, so the app is never left without an icon
+                            pm.setComponentEnabledSetting(comp(want), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+                            for (n in icons) {{
+                                if (n != want) pm.setComponentEnabledSetting(comp(n), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                            }}
+                            result.success(true)
+                        }} catch (e: Exception) {{
+                            result.success(false)
+                        }}
+                    }}
+                }}
+                else -> result.notImplemented()
+            }}
+        }}
+    }}
+}}
+""")
+m = man.read_text()
+if 'IconGold' not in m:
+    launcher = re.compile(r'\s*<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*/>\s*'
+                          r'<category android:name="android.intent.category.LAUNCHER"\s*/>\s*</intent-filter>')
+    m, n = launcher.subn('', m, count=1)
+    assert n == 1, 'launcher entry not found'
+    al = ''
+    for name, mip, on in ICONS:
+        al += (f'        <activity-alias android:name="{pkg}.{name}" android:targetActivity=".MainActivity"\n'
+               f'            android:icon="@mipmap/{mip}" android:roundIcon="@mipmap/{mip}" android:exported="true"'
+               f' android:enabled="{"true" if on else "false"}">\n'
+               '            <intent-filter>\n'
+               '                <action android:name="android.intent.action.MAIN"/>\n'
+               '                <category android:name="android.intent.category.LAUNCHER"/>\n'
+               '            </intent-filter>\n'
+               '        </activity-alias>\n')
+    m = m.replace('</application>', al + '    </application>', 1)
+    assert 'android:name=".MainActivity"' in m, 'main screen is not .MainActivity'
+    man.write_text(m)
+print('icons ready:', pkg)

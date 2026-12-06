@@ -8,6 +8,7 @@ import '../data/riwaya.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
 import 'account.dart';
+import 'app_icon.dart';
 import 'books.dart';
 import '../services/cloud.dart';
 import 'common.dart';
@@ -116,6 +117,14 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (AppIconSwitch.possible)
+                  GroupTile(
+                    icon: Icons.apps_rounded,
+                    color: kGoldDeep,
+                    title: tr('أيقونة التطبيق'),
+                    subtitle: tr('الذهبية، الخضراء، السوداء، الزرقاء'),
+                    onTap: () => showAppIconPicker(context),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                   child: Row(

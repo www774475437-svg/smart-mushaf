@@ -1010,4 +1010,13 @@ const Map<String, String> kEnMore = {
   'وصلك': 'Received',
   'الأجوبة': 'Answers',
   'ملف PDF': 'PDF file',
+  'أيقونة التطبيق': 'App icon',
+  'اختر الأيقونة التي تظهر على شاشة جوالك': 'Choose the icon on your home screen',
+  'الذهبية': 'Gold',
+  'الخضراء': 'Green',
+  'السوداء': 'Black',
+  'الزرقاء': 'Navy',
+  'الذهبية، الخضراء، السوداء، الزرقاء': 'Gold, green, black, navy',
+  'تغيّرت أيقونة التطبيق': 'App icon changed',
+  'تعذّر تغيير الأيقونة': 'Could not change the icon',
 };
