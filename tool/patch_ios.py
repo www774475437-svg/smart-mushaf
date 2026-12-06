@@ -57,7 +57,7 @@ for e in json.loads((ic / 'Contents.json').read_text())['images']:
 print('ios patched', 'team set' if team else 'no team')
 
 # ---------------- extra icons the reader can choose in the settings ----------------
-ALT = {'IconGreen': 'green', 'IconBlack': 'black', 'IconNavy': 'navy'}
+ALT = {'IconMaroon': 'maroon', 'IconTeal': 'teal'}
 xc = ios / 'Runner/Assets.xcassets'
 for name, src in ALT.items():
     d = xc / f'{name}.appiconset'

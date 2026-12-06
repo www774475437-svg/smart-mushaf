@@ -7,10 +7,9 @@ import 'common.dart';
 
 /// The icons the reader can give the app on his home screen. The first is the app's own.
 const kAppIcons = <(String, String, String)>[
-  ('', 'gold', 'الذهبية'),
-  ('IconGreen', 'green', 'الخضراء'),
-  ('IconBlack', 'black', 'السوداء'),
-  ('IconNavy', 'navy', 'الزرقاء'),
+  ('', 'green', 'الخضراء'),
+  ('IconMaroon', 'maroon', 'العنابية'),
+  ('IconTeal', 'teal', 'الزرقاء'),
 ];
 
 class AppIconSwitch {
@@ -23,7 +22,7 @@ class AppIconSwitch {
     if (!possible) return '';
     try {
       final v = await _ch.invokeMethod<String>('get');
-      return (v == null || v == 'IconGold') ? '' : v;
+      return (v == null || v == 'IconMain') ? '' : v;
     } catch (_) {
       return '';
     }
@@ -43,7 +42,7 @@ String appIconLabel(String name) {
   for (final i in kAppIcons) {
     if (i.$1 == name) return tr(i.$3);
   }
-  return tr('الذهبية');
+  return tr('الخضراء');
 }
 
 /// The sheet with the four icons; a tap gives the app that icon.

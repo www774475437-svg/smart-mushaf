@@ -259,8 +259,7 @@ for f in (pathlib.Path('android/build.gradle.kts'), pathlib.Path('android/build.
 
 # ---------------- the app icon the reader chooses in the settings ----------------
 # Each icon is an alias of the main screen; only one of them is on at a time.
-ICONS = [('IconGold', 'ic_launcher', True), ('IconGreen', 'ic_launcher_green', False),
-         ('IconBlack', 'ic_launcher_black', False), ('IconNavy', 'ic_launcher_navy', False)]
+ICONS = [('IconMain', 'ic_launcher', True), ('IconMaroon', 'ic_launcher_maroon', False), ('IconTeal', 'ic_launcher_teal', False)]
 mk = kdir / 'MainActivity.kt'
 pkg = 'com.abualathari.smart_mushaf'
 if mk.exists():
@@ -320,7 +319,7 @@ class MainActivity : AudioServiceActivity() {{
 }}
 """)
 m = man.read_text()
-if 'IconGold' not in m:
+if 'IconMain' not in m:
     launcher = re.compile(r'\s*<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*/>\s*'
                           r'<category android:name="android.intent.category.LAUNCHER"\s*/>\s*</intent-filter>')
     m, n = launcher.subn('', m, count=1)
