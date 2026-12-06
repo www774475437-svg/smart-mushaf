@@ -57,12 +57,12 @@ for e in json.loads((ic / 'Contents.json').read_text())['images']:
 print('ios patched', 'team set' if team else 'no team')
 
 # ---------------- extra icons the reader can choose in the settings ----------------
-ALT = {'IconSilver': 'silverm', 'IconVelvet': 'velvet', 'IconMaroon': 'maroon', 'IconTeal': 'teal', 'IconGold': 'gold', 'IconFlatGreen': 'flatgreen', 'IconBlack': 'black', 'IconNavy': 'navy', 'IconClassic': 'classic'}
+ALT = {'IconStand': 'stand', 'IconSilver': 'silverm', 'IconVelvet': 'velvet', 'IconMaroon': 'maroon', 'IconTeal': 'teal', 'IconGold': 'gold', 'IconFlatGreen': 'flatgreen', 'IconBlack': 'black', 'IconNavy': 'navy', 'IconClassic': 'classic'}
 xc = ios / 'Runner/Assets.xcassets'
 for name, src in ALT.items():
     d = xc / f'{name}.appiconset'
     d.mkdir(parents=True, exist_ok=True)
-    Image.open(f'tool/icons/{src}.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(d / 'icon.png')
+    Image.open(f'tool/icons/{src}.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(d / 'icon.png', optimize=True)
     (d / 'Contents.json').write_text(json.dumps({
         'images': [{'filename': 'icon.png', 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'}],
         'info': {'author': 'xcode', 'version': 1}}))

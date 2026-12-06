@@ -259,7 +259,7 @@ for f in (pathlib.Path('android/build.gradle.kts'), pathlib.Path('android/build.
 
 # ---------------- the app icon the reader chooses in the settings ----------------
 # Each icon is an alias of the main screen; only one of them is on at a time.
-ICONS = [('IconMain', 'ic_launcher', True), ('IconSilver', 'ic_launcher_silverm', False), ('IconVelvet', 'ic_launcher_velvet', False), ('IconMaroon', 'ic_launcher_maroon', False), ('IconTeal', 'ic_launcher_teal', False), ('IconGold', 'ic_launcher_gold', False), ('IconFlatGreen', 'ic_launcher_flatgreen', False), ('IconBlack', 'ic_launcher_black', False), ('IconNavy', 'ic_launcher_navy', False), ('IconClassic', 'ic_launcher_classic', False)]
+ICONS = [('IconMain', 'ic_launcher', True), ('IconStand', 'ic_launcher_stand', False), ('IconSilver', 'ic_launcher_silverm', False), ('IconVelvet', 'ic_launcher_velvet', False), ('IconMaroon', 'ic_launcher_maroon', False), ('IconTeal', 'ic_launcher_teal', False), ('IconGold', 'ic_launcher_gold', False), ('IconFlatGreen', 'ic_launcher_flatgreen', False), ('IconBlack', 'ic_launcher_black', False), ('IconNavy', 'ic_launcher_navy', False), ('IconClassic', 'ic_launcher_classic', False)]
 mk = kdir / 'MainActivity.kt'
 pkg = 'com.abualathari.smart_mushaf'
 if mk.exists():

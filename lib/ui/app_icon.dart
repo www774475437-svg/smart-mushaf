@@ -2,12 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/cloud.dart';
 import '../services/settings.dart';
 import 'common.dart';
 
 /// The icons the reader can give the app on his home screen. The first is the app's own.
 const kAppIcons = <(String, String, String)>[
-  ('', 'stand', 'الكرسي الأسود'),
+  ('', 'goldbook', 'المصحف الذهبي'),
+  ('IconStand', 'stand', 'الكرسي الأسود'),
   ('IconSilver', 'silverm', 'الفضية'),
   ('IconVelvet', 'velvet', 'الخضراء المخملية'),
   ('IconMaroon', 'maroon', 'العنابية'),
@@ -45,11 +47,14 @@ class AppIconSwitch {
   }
 }
 
+/// Icons the developer hid from readers (by their picture name).
+List<String> appIconsHidden() => ((Cloud.I.config['iconsHidden'] as List?) ?? const []).map((e) => '$e').toList();
+
 String appIconLabel(String name) {
   for (final i in kAppIcons) {
     if (i.$1 == name) return tr(i.$3);
   }
-  return tr('الكرسي الأسود');
+  return tr('المصحف الذهبي');
 }
 
 /// The sheet with the four icons; a tap gives the app that icon.
@@ -68,6 +73,11 @@ Future<void> showAppIconPicker(BuildContext context, {VoidCallback? onChanged}) 
             const SizedBox(height: 6),
             Text(tr('اختر الأيقونة التي تظهر على شاشة جوالك'),
                 textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
+            if (Cloud.I.isDev) ...[
+              const SizedBox(height: 6),
+              Text(tr('للمطوّر: اضغط مطوّلًا على أيقونة لتخفيها عن القرّاء أو تظهرها'),
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: kGoldDeep)),
+            ],
             const SizedBox(height: 18),
             GridView.count(
               shrinkWrap: true,
@@ -76,8 +86,19 @@ Future<void> showAppIconPicker(BuildContext context, {VoidCallback? onChanged}) 
               mainAxisSpacing: 10,
               childAspectRatio: 0.74,
               children: [
-                for (final i in kAppIcons)
+                for (final i in kAppIcons.where((i) => Cloud.I.isDev || i.$1.isEmpty || i.$1 == cur || !appIconsHidden().contains(i.$2)))
                   GestureDetector(
+                      onLongPress: !Cloud.I.isDev || i.$1.isEmpty
+                          ? null
+                          : () async {
+                              final h = appIconsHidden();
+                              final hide = !h.contains(i.$2);
+                              hide ? h.add(i.$2) : h.remove(i.$2);
+                              await Cloud.I.setConfig({'iconsHidden': h});
+                              Cloud.I.config['iconsHidden'] = h;
+                              setS(() {});
+                              if (context.mounted) toast(context, hide ? tr('أُخفيت عن القرّاء') : tr('تظهر للقرّاء'));
+                            },
                       onTap: () async {
                         if (i.$1 == cur) return;
                         final ok = await AppIconSwitch.set(i.$1);
@@ -97,10 +118,17 @@ Future<void> showAppIconPicker(BuildContext context, {VoidCallback? onChanged}) 
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: i.$1 == cur ? kGoldDeep : Colors.transparent, width: 2.4),
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: AspectRatio(aspectRatio: 1, child: Image.asset('assets/images/icon_${i.$2}.png', fit: BoxFit.cover)),
-                          ),
+                          child: Stack(children: [
+                            Opacity(
+                              opacity: appIconsHidden().contains(i.$2) ? 0.35 : 1,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: AspectRatio(aspectRatio: 1, child: Image.asset('assets/images/icon_${i.$2}.png', fit: BoxFit.cover)),
+                              ),
+                            ),
+                            if (appIconsHidden().contains(i.$2))
+                              const Positioned.fill(child: Center(child: Icon(Icons.visibility_off_rounded, color: Colors.white, size: 26))),
+                          ]),
                         ),
                         const SizedBox(height: 8),
                         Text(tr(i.$3),
