@@ -10,6 +10,7 @@ import 'account.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar.dart' show DurarAvatar, DurarProfileScreen;
+import 'durar_more.dart';
 import 'tasmee.dart';
 
 /// The share of right words a page needs to count as mastered.
@@ -324,6 +325,23 @@ class _ArenaScreenState extends State<ArenaScreen> {
                 ]),
               ]),
             ),
+            const SizedBox(height: 12),
+            SoftCard(
+              radius: 24,
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotifScreen())),
+              child: Row(children: [
+                TintSquare(Icons.sports_score_rounded, brown, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr('تحدَّ صديقًا'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text(tr('اختر صفحة أو سورة أو جزءًا، وأرسلها إليه برقمه أو اسمه'), style: TextStyle(fontSize: 12.5, color: soft)),
+                  ]),
+                ),
+                FwdIcon(color: soft),
+              ]),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
               child: Text(tr('المتصدّرون اليوم'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -368,6 +386,34 @@ class _ArenaScreenState extends State<ArenaScreen> {
                   ],
                 ]),
               ),
+            ...(() {
+              final fr = [for (final e in top) if (e['u'] == c.uid || DurarStore.I.follows.contains('${e['n']}')) e];
+              if (fr.length < 2) return <Widget>[];
+              return <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
+                  child: Text(tr('بينك وبين من تتابعهم'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
+                  child: Column(children: [
+                    for (var i = 0; i < fr.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 16, 8),
+                        child: Row(children: [
+                          _medal(i + 1),
+                          const SizedBox(width: 10),
+                          DurarAvatar('${fr[i]['n'] ?? ''}', size: 34),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text('${fr[i]['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+                          Text('${ar((fr[i]['p'] as num?)?.toInt() ?? 0)}%', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brown)),
+                        ]),
+                      ),
+                  ]),
+                ),
+              ];
+            })(),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
               child: Text(

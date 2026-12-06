@@ -42,6 +42,9 @@ class TasmeeScreen extends StatefulWidget {
 
   /// How many words the page of the last result has (a page left in the middle is judged by all of them).
   static int lastWords = 0;
+
+  /// Whether the last recitation reached the last word of what was asked.
+  static bool lastDone = false;
   @override
   State<TasmeeScreen> createState() => _TasmeeScreenState();
 }
@@ -738,6 +741,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final all = ok + red + hint + tk + skip;
     TasmeeScreen.lastResult = (ok, all - ok, DateTime.now().millisecondsSinceEpoch);
     TasmeeScreen.lastWords = words.length;
+    TasmeeScreen.lastDone = done;
     if (all >= 3) UseTime.I.recited();
     if (all < 3) return;
     final pct = (100 * ok / all).round();

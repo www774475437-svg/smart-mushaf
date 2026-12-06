@@ -13,6 +13,9 @@ class Durra {
   /// The ayah a quote explains, when it was taken from a tafsir; [g] is its place in the mushaf.
   final String ayah;
   final int g;
+
+  /// The question of the week this quote answers (empty: an ordinary quote).
+  final String qw;
   final int page, at;
   final bool mine;
 
@@ -34,6 +37,7 @@ class Durra {
     required this.at,
     this.ayah = '',
     this.g = -1,
+    this.qw = '',
     this.mine = true,
     this.liked = false,
     this.saved = false,
@@ -57,6 +61,7 @@ class Durra {
         at: (m['at'] as num).toInt(),
         ayah: '${m['ay'] ?? ''}',
         g: (m['g'] as num?)?.toInt() ?? -1,
+        qw: '${m['qw'] ?? ''}',
         mine: m['me'] != false,
         liked: m['l'] == true,
         saved: m['s'] == true,
@@ -80,6 +85,7 @@ class Durra {
         'at': at,
         if (ayah.isNotEmpty) 'ay': ayah,
         if (g >= 0) 'g': g,
+        if (qw.isNotEmpty) 'qw': qw,
         'me': mine,
         'l': liked,
         's': saved,
@@ -109,6 +115,44 @@ class DurarStore extends ChangeNotifier {
   List<Durra> all = [];
   List<String> fav = [];
 
+  /// Set while he goes to the books to answer the question of the week: the next quote answers it.
+  String answering = '';
+
+  /// His collections: a name, and the quotes he gathered under it (by their ids).
+  Map<String, List<String>> cols = {};
+
+  void _saveCols() => _p?.setString('durarCols', jsonEncode(cols));
+
+  void colAdd(String name, Durra d) {
+    final n = name.trim();
+    if (n.isEmpty) return;
+    final l = cols.putIfAbsent(n, () => []);
+    if (!l.contains(d.id)) l.insert(0, d.id);
+    // a gathered quote is kept on the phone like a saved one
+    if (!d.saved) d.saved = true;
+    _saveCols();
+    _save();
+    notifyListeners();
+  }
+
+  void colRemove(String name, Durra d) {
+    cols[name]?.remove(d.id);
+    _saveCols();
+    notifyListeners();
+  }
+
+  void colDelete(String name) {
+    cols.remove(name);
+    _saveCols();
+    notifyListeners();
+  }
+
+  List<Durra> colOf(String name) {
+    final ids = cols[name] ?? const [];
+    final by = {for (final d in all) d.id: d};
+    return [for (final i in ids) if (by[i] != null) by[i]!];
+  }
+
   /// The readers he follows, by name, until the accounts are linked.
   List<String> follows = [];
   String name = '';
@@ -124,6 +168,10 @@ class DurarStore extends ChangeNotifier {
     } catch (_) {}
     fav = p.getStringList('durarFav') ?? [];
     follows = p.getStringList('durarFollows') ?? [];
+    try {
+      final m = jsonDecode(p.getString('durarCols') ?? '{}') as Map;
+      cols = {for (final e in m.entries) '${e.key}': [for (final x in (e.value as List)) '$x']};
+    } catch (_) {}
     if (p.getBool('durarSeed1') != true) {
       // examples, so the page can be seen and tried before anyone else is there
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -225,6 +273,7 @@ class DurarStore extends ChangeNotifier {
           at: (m['at'] as num?)?.toInt() ?? 0,
           ayah: '${m['ayah'] ?? ''}',
           g: (m['g'] as num?)?.toInt() ?? -1,
+          qw: '${m['qw'] ?? ''}',
           mine: m['uid'] == me,
           likes: likes,
           reposts: reps,
@@ -253,8 +302,11 @@ class DurarStore extends ChangeNotifier {
     return null;
   }
 
-  void add({required String text, required String book, required String title, required String author, required String cite, required int page, String ayah = '', int g = -1}) {
+  void add({required String text, required String book, required String title, required String author, required String cite, required int page, String ayah = '', int g = -1, String qw = ''}) {
     final now = DateTime.now().millisecondsSinceEpoch;
+    // a quote taken while answering the question of the week belongs to that question
+    final q = qw.isNotEmpty ? qw : answering;
+    answering = '';
     all.insert(
         0,
         Durra(
@@ -268,7 +320,8 @@ class DurarStore extends ChangeNotifier {
             page: page,
             at: now,
             ayah: ayah,
-            g: g));
+            g: g,
+            qw: q));
     _save();
     onAdd?.call(all.first);
   }

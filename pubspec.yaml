@@ -38,6 +38,7 @@ dependencies:
   latlong2: ^0.9.1
   flutter_compass: ^0.8.1
   apple_maps_flutter: ^1.4.0
+  pdf: ^3.11.1
 
 flutter:
   uses-material-design: true

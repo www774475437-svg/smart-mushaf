@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -307,6 +308,20 @@ class Cloud extends ChangeNotifier {
         await ref.set({'name': name, 'at': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
       }
       if (name != s.name) s.setName(name, fromCloud: true);
+      // his own number of seven digits, by which a friend finds him
+      myNo = (d.data()?['no'] as num?)?.toInt() ?? 0;
+      if (myNo == 0) {
+        final r = math.Random();
+        for (var i = 0; i < 4 && myNo == 0; i++) {
+          final n = 1000000 + r.nextInt(9000000);
+          final had = await _db.collection('users').where('no', isEqualTo: n).limit(1).get();
+          if (had.docs.isEmpty) {
+            await ref.set({'no': n}, SetOptions(merge: true));
+            myNo = n;
+          }
+        }
+      }
+      notifyListeners();
       // the readers he follows come back with his account
       final f = await ref.collection('follows').limit(300).get();
       s.mergeFollows([for (final x in f.docs) '${x.data()['name'] ?? ''}']);
@@ -342,6 +357,7 @@ class Cloud extends ChangeNotifier {
         'at': d.at,
         'ayah': d.ayah,
         'g': d.g,
+        if (d.qw.isNotEmpty) 'qw': d.qw,
         'likes': 0,
         'reposts': 0,
         'views': 0,
@@ -574,11 +590,17 @@ class Cloud extends ChangeNotifier {
       'rd': FieldValue.increment(u.rdDay ~/ 60),
       'ls': FieldValue.increment(u.lsDay ~/ 60),
       'ts': FieldValue.increment(u.tsDay),
+      // that he saw the developer's notice goes with the day's one write, never alone
+      if (_ntPend.isNotEmpty) 'nt': {_ntPend: FieldValue.increment(1)},
     };
   }
 
   void _actDone() {
     UseTime.I.markSent(arenaDay());
+    if (_ntPend.isNotEmpty) {
+      _ntPend = '';
+      SharedPreferences.getInstance().then((p) => p.remove('ntPend'));
+    }
     _stats();
   }
 
@@ -588,7 +610,7 @@ class Cloud extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       await _db.collection('users').doc(uid).set({
-        'st': {...UseTime.I.totals, 'win': p.getInt('x_arWins') ?? 0, 'pg': UserStore.I.dayPages.values.fold<int>(0, (a, b) => a + b)}
+        'st': {...UseTime.I.totals, 'win': p.getInt('x_arWins') ?? 0, 'cw': chWon, 'cl': chLost, 'pg': UserStore.I.dayPages.values.fold<int>(0, (a, b) => a + b)}
       }, SetOptions(merge: true));
     } catch (_) {}
   }
@@ -679,6 +701,299 @@ class Cloud extends ChangeNotifier {
     } catch (_) {
       return {};
     }
+  }
+
+
+  // ------------------------------------------------------------ what the developer lays over «درر»
+  //
+  // All of it lives in the one document everyone already listens to (config/main), so none of it
+  // costs a reader another read: his corrections of a quote, what he hid, what he pinned, the
+  // question of the week, the limits of the challenges, and the record of what he did.
+
+  Map get _edits => config['edits'] as Map? ?? const {};
+  bool isEdited(Durra d) => d.cid.isNotEmpty && _edits[d.cid] != null;
+  String textOf(Durra d) => d.cid.isEmpty ? d.text : '${_edits[d.cid] ?? d.text}';
+  bool isHidden(Durra d) => d.cid.isNotEmpty && (config['hide'] as Map?)?[d.cid] == true;
+
+  /// What is pinned on top of «درر»: {id} a quote, or {text} his own word; with {note} above it.
+  Map<String, dynamic>? get pin => config['pin'] is Map ? Map<String, dynamic>.from(config['pin'] as Map) : null;
+
+  /// The question of the week: {q, id}.
+  Map<String, dynamic>? get qow => config['qow'] is Map && '${(config['qow'] as Map)['q'] ?? ''}'.isNotEmpty ? Map<String, dynamic>.from(config['qow'] as Map) : null;
+
+  int get chMax => (config['chMax'] as num?)?.toInt() ?? 10;
+
+  /// How many challenges this reader may send a day: his own grant while it lasts, else everyone's.
+  int chLimitOf(String who) {
+    final per = (config['chPer'] as Map?)?[who];
+    if (per is Map) {
+      final u = (per['u'] as num?)?.toInt() ?? 0;
+      if (u == 0 || u > DateTime.now().millisecondsSinceEpoch) return (per['n'] as num?)?.toInt() ?? chMax;
+    }
+    return chMax;
+  }
+
+  List<Map<String, dynamic>> _list(String k) => [for (final e in (config[k] as List? ?? const [])) Map<String, dynamic>.from(e as Map)];
+  List<Map<String, dynamic>> get devLog => _list('log');
+  List<Map<String, dynamic>> get annLog => _list('ann');
+
+  /// One more line in the record of what the developer did (the last 80 are kept).
+  Future<void> _logAdd(String what) async {
+    final l = devLog..add({'t': what, 'at': DateTime.now().millisecondsSinceEpoch});
+    await setConfig({'log': l.length > 80 ? l.sublist(l.length - 80) : l});
+  }
+
+  Future<void> devEdit(Durra d, String? text) async {
+    if (!isDev || d.cid.isEmpty) return;
+    await setConfig({
+      'edits': {d.cid: text == null || text.trim().isEmpty || text.trim() == d.text ? FieldValue.delete() : text.trim()}
+    });
+    await _logAdd('عدّل درّة ${d.by}');
+  }
+
+  Future<void> devHide(Durra d, bool on) async {
+    if (!isDev || d.cid.isEmpty) return;
+    await setConfig({
+      'hide': {d.cid: on ? true : FieldValue.delete()}
+    });
+    await _logAdd('${on ? 'أخفى' : 'أظهر'} درّة ${d.by}');
+  }
+
+  Future<void> devPin({Durra? d, String text = '', String note = ''}) async {
+    if (!isDev) return;
+    if (d == null && text.trim().isEmpty) {
+      await setConfig({'pin': FieldValue.delete()});
+      await _logAdd('أزال المثبّت');
+      return;
+    }
+    await setConfig({
+      'pin': {if (d != null) 'id': d.cid, if (d == null) 'text': text.trim(), 'note': note.trim(), 'at': DateTime.now().millisecondsSinceEpoch}
+    });
+    await _logAdd(d != null ? 'ثبّت درّة ${d.by}' : 'ثبّت كلمة منه');
+  }
+
+  Future<void> devQow(String q) async {
+    if (!isDev) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await setConfig({'qow': q.trim().isEmpty ? FieldValue.delete() : {'q': q.trim(), 'id': 'q$now', 'at': now}});
+    await _logAdd(q.trim().isEmpty ? 'أغلق سؤال الأسبوع' : 'طرح سؤال الأسبوع');
+  }
+
+  /// The notice for everyone, kept in the record of notices with its time.
+  Future<void> announce(String text) async {
+    if (!isDev) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final t = text.trim();
+    final l = annLog;
+    if (t.isNotEmpty) l.add({'t': t, 'id': 'n$now', 'at': now});
+    await setConfig({'notice': t, 'noticeId': t.isEmpty ? '' : 'n$now', 'ann': l.length > 40 ? l.sublist(l.length - 40) : l});
+  }
+
+  String _ntPend = '';
+
+  /// Called when the notice is shown to this reader: counted once, with his day's write.
+  Future<void> noticeSeen() async {
+    final id = '${config['noticeId'] ?? ''}';
+    if (id.isEmpty) return;
+    final p = await SharedPreferences.getInstance();
+    if (p.getString('ntSeen') == id) {
+      _ntPend = p.getString('ntPend') ?? '';
+      return;
+    }
+    p.setString('ntSeen', id);
+    p.setString('ntPend', id);
+    _ntPend = id;
+  }
+
+  /// For the developer: how many saw each notice, from the documents of the last days (one read a day).
+  Future<Map<String, int>> noticeOpens({int days = 3}) async {
+    final out = <String, int>{};
+    try {
+      for (var i = 0; i < days; i++) {
+        final m = (await _dayRef(arenaDay() - i).get()).data()?['nt'] as Map?;
+        for (final e in (m ?? const {}).entries) {
+          out['${e.key}'] = (out['${e.key}'] ?? 0) + ((e.value as num?)?.toInt() ?? 0);
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  Future<void> chSetMax(int n) async {
+    await setConfig({'chMax': n});
+    await _logAdd('جعل حدّ التحديات $n في اليوم');
+  }
+
+  /// A reader's own limit: [n] a day until [until] (0: always); null takes it back.
+  Future<void> chGrant(String who, String name, int? n, {int until = 0}) async {
+    if (!isDev || who.isEmpty) return;
+    await setConfig({
+      'chPer': {who: n == null ? FieldValue.delete() : {'n': n, 'u': until, 'name': name}}
+    });
+    await _logAdd(n == null ? 'أعاد $name إلى الحدّ العام' : 'أعطى $name $n تحديات في اليوم');
+  }
+
+  Future<void> chArchive(String who, bool on) async {
+    if (!isDev || who.isEmpty) return;
+    await setConfig({'chArch': on ? FieldValue.arrayUnion([who]) : FieldValue.arrayRemove([who])});
+  }
+
+  bool chArchived(String who) => (config['chArch'] as List?)?.contains(who) ?? false;
+
+  /// A reader asks the developer for more challenges a day.
+  Future<String?> chAskMore() async {
+    if (!signedIn) return 'ادخل بحسابك أولًا.';
+    try {
+      await _db.collection('reports').add({'type': 'chreq', 'from': uid, 'fromName': DurarStore.I.shownName, 'no': myNo, 'at': DateTime.now().millisecondsSinceEpoch});
+      return null;
+    } catch (_) {
+      return 'تعذّر إرسال الطلب. تحقّق من الإنترنت.';
+    }
+  }
+
+  // ------------------------------------------------------------ a challenge between two friends
+  //
+  // inbox/{uid} is one document: what reached this reader (a challenge, or the answer to one of
+  // his). The sender recites first and his result travels inside the challenge; the friend reads
+  // his inbox (one read), recites, and his answer is one write into the sender's inbox. Neither
+  // is shown the other's result before he has recited himself.
+
+  int myNo = 0;
+  int chWon = 0, chLost = 0;
+  List<Map<String, dynamic>> inbox = [];
+  int _inboxAt = 0;
+
+  /// What he sent and what was settled, kept on the phone: {id, n, r, p, op, at, out}.
+  List<Map<String, dynamic>> chHist = [];
+
+  DocumentReference<Map<String, dynamic>> _inboxOf(String who) => _db.collection('inbox').doc(who);
+
+  Future<void> _chLoadLocal() async {
+    final p = await SharedPreferences.getInstance();
+    try {
+      chHist = [for (final e in jsonDecode(p.getString('chHist') ?? '[]') as List) Map<String, dynamic>.from(e as Map)];
+    } catch (_) {}
+    _count();
+  }
+
+  void _count() {
+    chWon = chHist.where((e) => e['op'] != null && (e['p'] as num) > (e['op'] as num)).length;
+    chLost = chHist.where((e) => e['op'] != null && (e['p'] as num) < (e['op'] as num)).length;
+  }
+
+  Future<void> _chSave() async {
+    if (chHist.length > 120) chHist = chHist.sublist(0, 120);
+    _count();
+    final p = await SharedPreferences.getInstance();
+    p.setString('chHist', jsonEncode(chHist));
+    notifyListeners();
+  }
+
+  /// How many challenges he sent today, and whether he may send another.
+  Future<int> chSentToday() async {
+    final p = await SharedPreferences.getInstance();
+    return p.getInt('chDay') == arenaDay() ? (p.getInt('chN') ?? 0) : 0;
+  }
+
+  /// Finds readers by the seven digits or by the beginning of the name.
+  Future<List<Map<String, dynamic>>> findReaders(String q) async {
+    final t = q.trim();
+    if (!ready || t.isEmpty) return [];
+    try {
+      final col = _db.collection('users');
+      final n = int.tryParse(t);
+      final r = (n != null && t.length == 7)
+          ? await col.where('no', isEqualTo: n).limit(1).get()
+          : await col.orderBy('name').startAt([t]).endAt(['$t']).limit(8).get();
+      return [
+        for (final d in r.docs)
+          if (d.id != uid) {'u': d.id, 'n': '${d.data()['name'] ?? ''}', 'no': (d.data()['no'] as num?)?.toInt() ?? 0}
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Sends a challenge with his own result inside it. Returns an Arabic error text, or null.
+  Future<String?> chSend(String to, String toName, Map<String, dynamic> range, int pct, int tries) async {
+    if (!signedIn) return 'ادخل بحسابك أولًا.';
+    if (banned) return 'حسابك موقوف.';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final id = '${uid.substring(0, 6)}$now';
+    final item = {'k': 'ch', 'id': id, 'f': uid, 'fn': DurarStore.I.shownName, 'no': myNo, 'r': range, 'p': pct, 'a': tries, 'at': now};
+    try {
+      await _inboxOf(to).set({'items': FieldValue.arrayUnion([item])}, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      return e.code == 'permission-denied' ? 'التحديات لم تُفتح بعد. تُفتح قريبًا.' : 'تعذّر الإرسال. تحقّق من الإنترنت.';
+    } catch (_) {
+      return 'تعذّر الإرسال. تحقّق من الإنترنت.';
+    }
+    final p = await SharedPreferences.getInstance();
+    final n = p.getInt('chDay') == arenaDay() ? (p.getInt('chN') ?? 0) : 0;
+    p.setInt('chDay', arenaDay());
+    p.setInt('chN', n + 1);
+    chHist.insert(0, {'id': id, 'n': toName, 'r': range['t'], 'p': pct, 'a': tries, 'at': now, 'out': true});
+    await _chSave();
+    return null;
+  }
+
+  /// Reads what reached him (one read), not more often than every two minutes.
+  Future<void> inboxLoad({bool force = false}) async {
+    if (!signedIn) return;
+    if (chHist.isEmpty) await _chLoadLocal();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (!force && now - _inboxAt < 120000) return;
+    try {
+      final m = (await _inboxOf(uid).get()).data();
+      _inboxAt = now;
+      inbox = [for (final e in (m?['items'] as List? ?? const [])) Map<String, dynamic>.from(e as Map)]..sort((a, b) => ((b['at'] as num?) ?? 0).compareTo((a['at'] as num?) ?? 0));
+      // the answers to what he sent settle his record, then leave the inbox
+      final done = inbox.where((e) => e['k'] == 'res').toList();
+      for (final r in done) {
+        final h = chHist.firstWhere((e) => e['id'] == r['id'], orElse: () => {});
+        if (h.isNotEmpty && h['op'] == null) {
+          h['op'] = r['p'];
+          h['oa'] = r['a'];
+        }
+      }
+      if (done.isNotEmpty) {
+        await _chSave();
+        _stats();
+        try {
+          await _inboxOf(uid).update({'items': FieldValue.arrayRemove(done)});
+        } catch (_) {}
+        inbox.removeWhere((e) => e['k'] == 'res');
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// His answer to a challenge: one write to the sender, and the challenge leaves his inbox.
+  Future<String?> chAnswer(Map<String, dynamic> ch, int pct, int tries) async {
+    if (!signedIn) return 'ادخل بحسابك أولًا.';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    try {
+      await _inboxOf('${ch['f']}').set({
+        'items': FieldValue.arrayUnion([
+          {'k': 'res', 'id': ch['id'], 'f': uid, 'fn': DurarStore.I.shownName, 'p': pct, 'a': tries, 'at': now}
+        ])
+      }, SetOptions(merge: true));
+    } catch (_) {
+      return 'تعذّر إرسال النتيجة. تحقّق من الإنترنت.';
+    }
+    chHist.insert(0, {'id': ch['id'], 'n': ch['fn'], 'r': (ch['r'] as Map?)?['t'], 'p': pct, 'a': tries, 'op': ch['p'], 'oa': ch['a'], 'at': now, 'out': false});
+    await _chSave();
+    _stats();
+    await inboxDrop(ch);
+    return null;
+  }
+
+  Future<void> inboxDrop(Map<String, dynamic> item) async {
+    inbox.removeWhere((e) => e['id'] == item['id'] && e['k'] == item['k']);
+    notifyListeners();
+    try {
+      await _inboxOf(uid).update({'items': FieldValue.arrayRemove([item])});
+    } catch (_) {}
   }
 
   // ------------------------------------------------------------ his own records, kept with the account

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/settings.dart';
 import '../services/use_time.dart';
+import 'durar_more.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 
@@ -290,6 +291,7 @@ class _ForumScreenState extends State<ForumScreen> {
           body: (c.forumHidden && !c.isMod)
               ? Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('المنتدى مغلق الآن. يعود قريبًا بإذن الله.'), textAlign: TextAlign.center)))
               : Column(children: [
+                  const QowCard(),
                   if (c.forumPinned.isNotEmpty)
                     Container(
                       width: double.infinity,
@@ -535,7 +537,8 @@ class ReportsScreen extends StatelessWidget {
       body: StreamBuilder(
         stream: c.reportsStream(),
         builder: (context, sn) {
-          final docs = sn.data?.docs ?? const [];
+          // a request for more challenges is not a report: it has its own page
+          final docs = [for (final d in sn.data?.docs ?? const []) if (d.data()['type'] != 'chreq') d];
           if (docs.isEmpty) return Center(child: Text(tr('لا بلاغات.'), style: TextStyle(color: softInk(context))));
           return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 40), children: [
             for (final d in docs)
@@ -771,8 +774,9 @@ class DevBoxScreen extends StatelessWidget {
                 _row(context, Icons.mark_email_unread_outlined, 'الرسائل', 'رسائل القرّاء واقتراحاتهم', () => go(const InboxScreen())),
                 _row(context, Icons.campaign_outlined, 'إعلان للجميع', c.notice.isEmpty ? 'سطر فوق «درر»، تفتحه وتغلقه' : c.notice, () async {
                   final v = await _ask(context, 'إعلان للجميع', initial: c.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
-                  if (v != null) c.setConfig({'notice': v.trim()});
+                  if (v != null) c.announce(v);
                 }),
+                _row(context, Icons.auto_stories_outlined, 'درر والتحديات', 'التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات', () => go(const DevToolsScreen())),
                 _row(context, Icons.flag_outlined, 'البلاغات', 'الرسائل المبلّغ عنها', () => go(const ReportsScreen())),
                 _row(context, Icons.gpp_bad_outlined, 'المخالفون', '${tr('الموقوفون')}: ${c.bans.length}', () => go(const BansScreen())),
                 _row(context, Icons.admin_panel_settings_outlined, 'المشرفون', '${c.mods.length} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => go(const ModsScreen())),

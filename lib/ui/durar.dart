@@ -11,6 +11,7 @@ import 'common.dart';
 import '../services/use_time.dart';
 import 'arena.dart';
 import 'durar_forum.dart';
+import 'durar_more.dart';
 import 'kutub.dart';
 import 'reader.dart' show MushafScreen;
 
@@ -124,6 +125,8 @@ class DurraRow extends StatelessWidget {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(leading: const Icon(Icons.chrome_reader_mode_outlined), title: Text(tr(d.g >= 0 ? 'افتح الآية في المصحف' : 'افتح الصفحة في الكتاب')), onTap: () => Navigator.pop(ctx, 'src')),
+          ListTile(leading: const Icon(Icons.create_new_folder_outlined), title: Text(tr('أضفها إلى مجموعة')), onTap: () => Navigator.pop(ctx, 'col')),
+          if (Cloud.I.isDev && !d.sample) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: Text(tr('إجراءات المطوّر')), onTap: () => Navigator.pop(ctx, 'dev')),
           if (d.mine || d.sample) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('احذف الدرّة')), onTap: () => Navigator.pop(ctx, 'del')),
         ]),
       ),
@@ -131,6 +134,8 @@ class DurraRow extends StatelessWidget {
     if (!c.mounted) return;
     if (v == 'src') openDurraSource(c, d);
     if (v == 'del') DurarStore.I.remove(d);
+    if (v == 'col') addToCollection(c, d);
+    if (v == 'dev') devDurraMenu(c, d);
   }
 
   @override
@@ -166,8 +171,18 @@ class DurraRow extends StatelessWidget {
           ),
         );
 
+    final answer = d.qw.isNotEmpty;
     return Container(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
+      // an answer to the question of the week: a calm graded tint, a little apart from the rest
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: _line(context))),
+        gradient: answer
+            ? LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [
+                const Color(0xFF3F5873).withValues(alpha: isDark(context) ? 0.20 : 0.08),
+                const Color(0xFF2E8B63).withValues(alpha: isDark(context) ? 0.10 : 0.04),
+              ])
+            : null,
+      ),
       padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         InkWell(customBorder: const CircleBorder(), onTap: () => _person(context), child: DurarAvatar(d.by)),
@@ -205,13 +220,20 @@ class DurraRow extends StatelessWidget {
                   Text(tr('أعدتَ نشرها'), style: TextStyle(fontSize: 11.5, color: soft)),
                 ]),
               ),
+            if (answer)
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Text(tr('جواب سؤال الأسبوع'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF3F5873))),
+              ),
             const SizedBox(height: 4),
             if (d.ayah.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text('﴿${d.ayah}﴾', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 21, height: 1.9, color: brownOf(context))),
               ),
-            Text(d.text, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: 20, height: 1.85, color: ink)),
+            Text(Cloud.I.textOf(d), textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: 20, height: 1.85, color: ink)),
+            if (Cloud.I.isEdited(d)) Text(tr('صحّحها المطوّر'), style: TextStyle(fontSize: 11, color: soft)),
+            if (Cloud.I.isDev && Cloud.I.isHidden(d)) Text(tr('مخفية عن الناس'), style: const TextStyle(fontSize: 11, color: Color(0xFFB3463F), fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             // the source: a tap opens the very page
             InkWell(
@@ -314,7 +336,10 @@ class _DurarScreenState extends State<DurarScreen> {
     s.load();
     Kutub.I.load();
     // the account, and what the others published
-    Cloud.I.init().then((_) => Cloud.I.sync());
+    Cloud.I.init().then((_) {
+      Cloud.I.sync();
+      Cloud.I.inboxLoad();
+    });
   }
 
   @override
@@ -341,6 +366,7 @@ class _DurarScreenState extends State<DurarScreen> {
 
   List<Durra> _filtered() {
     Iterable<Durra> l = s.all;
+    if (!Cloud.I.isDev) l = l.where((d) => !Cloud.I.isHidden(d));
     if (tab == 1) l = l.where((d) => s.follows_(d.by));
     if (q.isNotEmpty) {
       final n = normalizeAr(q);
@@ -500,6 +526,17 @@ class _DurarScreenState extends State<DurarScreen> {
                             tooltip: tr('المنتدى'),
                             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
                             icon: Icon(Icons.forum_outlined, color: ink)),
+                        ListenableBuilder(
+                          listenable: Cloud.I,
+                          builder: (context, _) => IconButton(
+                              tooltip: tr('الإشعارات والتحديات'),
+                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotifScreen())),
+                              icon: Badge(
+                                  isLabelVisible: Cloud.I.inbox.any((e) => e['k'] == 'ch'),
+                                  backgroundColor: const Color(0xFFB3352E),
+                                  smallSize: 9,
+                                  child: Icon(Icons.notifications_none_rounded, color: ink))),
+                        ),
                         IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Icons.search_rounded, color: ink)),
                         GlassMenuButton<int>(
                           icon: Icon(Icons.tune_rounded, color: ink),
@@ -514,6 +551,7 @@ class _DurarScreenState extends State<DurarScreen> {
                 builder: (context, _) => Cloud.I.notice.isEmpty
                     ? const SizedBox.shrink()
                     : Container(
+                        key: _NoticeSeen.mark(),
                         width: double.infinity,
                         margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
                         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -522,6 +560,7 @@ class _DurarScreenState extends State<DurarScreen> {
                       ),
               ),
               if (!searching) const ArenaStrip(),
+              if (!searching && tab == 0) const PinnedCard(),
               if (tab != 0 && !searching)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
@@ -767,6 +806,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
               ]),
             ),
             if (me) const _LifeLine(),
+            if (me) const MyStrip(),
             if (me) const _AccountLine(),
             Container(
               decoration: BoxDecoration(border: Border(top: BorderSide(color: _line(context)), bottom: BorderSide(color: _line(context)))),
@@ -948,5 +988,13 @@ class _LifeLine extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// Tells the account that the developer's notice was shown to this reader (counted once).
+class _NoticeSeen {
+  static Key? mark() {
+    Cloud.I.noticeSeen();
+    return null;
   }
 }

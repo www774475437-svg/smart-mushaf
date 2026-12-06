@@ -145,11 +145,14 @@ class HintCard extends StatelessWidget {
               AppSettings.I.closeHint(id);
               onClose?.call();
             },
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: col.text.withValues(alpha: 0.08)),
-              child: Icon(Icons.close_rounded, size: 18, color: col.text),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: col.text.withValues(alpha: 0.10)),
+                child: Icon(Icons.close_rounded, size: 24, color: col.text),
+              ),
             ),
           ),
         ]),

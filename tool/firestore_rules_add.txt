@@ -10,3 +10,10 @@ match /day/{id} {
   allow create, update: if request.auth != null
     && !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
 }
+
+// 2026-12-05 (2): what reaches a reader from his friends (a challenge, or the answer to one).
+match /inbox/{uid} {
+  allow read: if request.auth != null && request.auth.uid == uid;
+  allow create, update: if request.auth != null
+    && !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
+}
