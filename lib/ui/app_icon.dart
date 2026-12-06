@@ -7,9 +7,15 @@ import 'common.dart';
 
 /// The icons the reader can give the app on his home screen. The first is the app's own.
 const kAppIcons = <(String, String, String)>[
-  ('', 'green', 'الخضراء'),
+  ('', 'silver', 'الفضية'),
+  ('IconVelvet', 'velvet', 'الخضراء المخملية'),
   ('IconMaroon', 'maroon', 'العنابية'),
-  ('IconTeal', 'teal', 'الزرقاء'),
+  ('IconTeal', 'teal', 'الزرقاء المخملية'),
+  ('IconGold', 'gold', 'الذهبية'),
+  ('IconFlatGreen', 'flatgreen', 'الخضراء'),
+  ('IconBlack', 'black', 'السوداء'),
+  ('IconNavy', 'navy', 'الزرقاء'),
+  ('IconClassic', 'classic', 'الأولى'),
 ];
 
 class AppIconSwitch {
@@ -42,7 +48,7 @@ String appIconLabel(String name) {
   for (final i in kAppIcons) {
     if (i.$1 == name) return tr(i.$3);
   }
-  return tr('الخضراء');
+  return tr('الفضية');
 }
 
 /// The sheet with the four icons; a tap gives the app that icon.
@@ -62,12 +68,15 @@ Future<void> showAppIconPicker(BuildContext context, {VoidCallback? onChanged}) 
             Text(tr('اختر الأيقونة التي تظهر على شاشة جوالك'),
                 textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
             const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 4,
+              mainAxisSpacing: 10,
+              childAspectRatio: 0.74,
               children: [
                 for (final i in kAppIcons)
-                  Expanded(
-                    child: GestureDetector(
+                  GestureDetector(
                       onTap: () async {
                         if (i.$1 == cur) return;
                         final ok = await AppIconSwitch.set(i.$1);
@@ -94,11 +103,13 @@ Future<void> showAppIconPicker(BuildContext context, {VoidCallback? onChanged}) 
                         ),
                         const SizedBox(height: 8),
                         Text(tr(i.$3),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
                             style: TextStyle(
-                                fontSize: 13, fontWeight: i.$1 == cur ? FontWeight.w800 : FontWeight.w500, color: i.$1 == cur ? kGoldDeep : null)),
+                                fontSize: 11.5, fontWeight: i.$1 == cur ? FontWeight.w800 : FontWeight.w500, color: i.$1 == cur ? kGoldDeep : null)),
                       ]),
                     ),
-                  ),
               ],
             ),
           ]),
