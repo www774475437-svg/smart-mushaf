@@ -871,45 +871,13 @@ const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabS
 /// «درر» sits beside «المجلس» and, like it, is only in the builds he tries himself.
 bool get kDurarOn => !kStoreBuild;
 
-/// The mark of «درر»: an open book drawn in one thin line, with a pearl above it.
+/// The mark of «درر»: a cut jewel, full like the other marks of the bar.
 class DurarIcon extends StatelessWidget {
   final double size;
   final Color color;
   const DurarIcon({super.key, this.size = 24, required this.color});
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _DurarPainter(color));
-}
-
-class _DurarPainter extends CustomPainter {
-  final Color color;
-  const _DurarPainter(this.color);
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width, h = s.height;
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.08
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    // the two pages meet at the spine
-    for (final d in const [-1.0, 1.0]) {
-      final x = w / 2 + d * w * 0.40;
-      canvas.drawPath(
-          Path()
-            ..moveTo(w / 2, h * 0.50)
-            ..quadraticBezierTo(w / 2 + d * w * 0.20, h * 0.38, x, h * 0.44)
-            ..lineTo(x, h * 0.84)
-            ..quadraticBezierTo(w / 2 + d * w * 0.20, h * 0.78, w / 2, h * 0.90),
-          p);
-    }
-    canvas.drawLine(Offset(w / 2, h * 0.50), Offset(w / 2, h * 0.90), p);
-    // the pearl
-    canvas.drawCircle(Offset(w / 2, h * 0.20), w * 0.115, p);
-  }
-
-  @override
-  bool shouldRepaint(_DurarPainter o) => o.color != color;
+  Widget build(BuildContext context) => Icon(Icons.diamond_rounded, size: size, color: color);
 }
 
 /// A request to show one of the main sections, made from a page that sits above them.

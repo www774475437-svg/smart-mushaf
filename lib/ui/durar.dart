@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/kutub.dart';
 import '../data/quran.dart' show normalizeAr;
@@ -70,12 +72,128 @@ class DurarAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = name.trim().isEmpty ? 'ق' : name.trim();
     final tone = _tones[n.codeUnits.fold<int>(0, (a, b) => a + b) % _tones.length];
+    final face = Cloud.I.faceOf(n);
+    if (face != null) {
+      return ClipOval(
+        child: Image.memory(face, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size)),
+      );
+    }
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
       child: Text(n.characters.first, style: TextStyle(color: Colors.white, fontSize: size * 0.46, fontWeight: FontWeight.w700, height: 1.1)),
+    );
+  }
+}
+
+/// He chooses a picture for his account: it goes to be looked at, and shows to the others once accepted.
+Future<void> pickFace(BuildContext context) async {
+  final c = Cloud.I;
+  if (!c.signedIn) {
+    toast(context, 'ادخل بحسابك أولًا.');
+    return;
+  }
+  final v = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(tr('تُراجَع الصورة قبل أن يراها الناس. اختر صورة لائقة بلا وجوه نساء ولا ما يخالف.'),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.7, color: softInk(ctx))),
+        ),
+        ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(tr('اختر صورة من الهاتف')), onTap: () => Navigator.pop(ctx, 'pick')),
+        if (c.myFace != null) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('أزل صورتي')), onTap: () => Navigator.pop(ctx, 'drop')),
+      ]),
+    ),
+  );
+  if (v == 'drop') {
+    await c.faceDrop();
+    if (context.mounted) toast(context, 'أُزيلت صورتك');
+    return;
+  }
+  if (v != 'pick') return;
+  try {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 128, maxHeight: 128, imageQuality: 50);
+    if (x == null) return;
+    final err = await c.faceSend(await x.readAsBytes());
+    if (context.mounted) toast(context, err ?? 'أُرسلت صورتك للمراجعة، وتظهر للناس بعد قبولها');
+  } catch (_) {
+    if (context.mounted) toast(context, 'تعذّر فتح الصور');
+  }
+}
+
+/// The quotes nearest to one: of the same ayah, the same book or sheikh, the same reader, or sharing
+/// its words. No quote twice, and the readers mixed so that one does not follow himself.
+List<Durra> relatedDurar(Durra d) {
+  final s = DurarStore.I;
+  Set<String> words(Durra x) => {
+        for (final w in normalizeAr('${x.ayah} ${x.text}').split(RegExp(r'\s+')))
+          if (w.length >= 4) w
+      };
+  final mine = words(d);
+  final seen = <String>{normalizeAr(d.text)};
+  final scored = <(double, Durra)>[];
+  final rest = <Durra>[];
+  for (final x in s.all) {
+    if (x.id == d.id) continue;
+    if (!Cloud.I.isDev && Cloud.I.isHidden(x)) continue;
+    if (!seen.add(normalizeAr(x.text))) continue;
+    var sc = words(x).intersection(mine).length * 1.5;
+    if (d.g >= 0 && x.g == d.g) sc += 4;
+    if (d.book.isNotEmpty && x.book == d.book) {
+      sc += 3;
+    } else if (shortAuthor(x.author) == shortAuthor(d.author)) {
+      sc += 2;
+    }
+    if (x.by == d.by) sc += 2;
+    if (sc > 0) {
+      scored.add((sc, x));
+    } else {
+      rest.add(x);
+    }
+  }
+  scored.sort((a, b) => b.$1.compareTo(a.$1));
+  final pool = [for (final e in scored.take(40)) e.$2, ...rest.take(scored.length >= 12 ? 0 : 12 - scored.length)];
+  final out = <Durra>[];
+  while (pool.isNotEmpty) {
+    final i = out.isEmpty ? 0 : pool.indexWhere((x) => x.by != out.last.by);
+    out.add(pool.removeAt(i < 0 ? 0 : i));
+  }
+  return out;
+}
+
+/// One quote opened by itself, and under it the quotes near it, to go on reading.
+class DurraScreen extends StatelessWidget {
+  final Durra d;
+  const DurraScreen(this.d, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([DurarStore.I, Cloud.I]),
+      builder: (context, _) {
+        final l = relatedDurar(d);
+        return Scaffold(
+          backgroundColor: _bg(context),
+          appBar: AppBar(
+              backgroundColor: _bg(context),
+              surfaceTintColor: Colors.transparent,
+              title: Text('دُرَّة', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 26, fontWeight: FontWeight.w700, color: _ink(context)))),
+          body: ListView.builder(
+            padding: EdgeInsets.only(bottom: barRoom(context) + 20),
+            itemCount: l.length + 2,
+            itemBuilder: (c, i) {
+              if (i == 0) return DurraRow(d, open: false, key: ValueKey('h${d.id}'));
+              if (i == 1) return l.isEmpty ? const SizedBox.shrink() : _heading(context, 'درر في معناها');
+              return DurraRow(l[i - 2], key: ValueKey(l[i - 2].id));
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -113,7 +231,14 @@ Future<void> openDurraSource(BuildContext context, Durra d) async {
 /// One quote in the list.
 class DurraRow extends StatelessWidget {
   final Durra d;
-  const DurraRow(this.d, {super.key});
+
+  /// A press on the words opens the quote by itself with those near it (not on that page's own head).
+  final bool open;
+  const DurraRow(this.d, {super.key, this.open = true});
+
+  void _open(BuildContext c) {
+    if (open) Navigator.of(c).push(MaterialPageRoute(builder: (_) => DurraScreen(d)));
+  }
 
   void _person(BuildContext c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: d.by)));
 
@@ -231,7 +356,14 @@ class DurraRow extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text('﴿${d.ayah}﴾', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 21, height: 1.9, color: brownOf(context))),
               ),
-            Text(Cloud.I.textOf(d), textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: 20, height: 1.85, color: ink)),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _open(context),
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(Cloud.I.textOf(d), textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: 20, height: 1.85, color: ink)),
+              ),
+            ),
             if (Cloud.I.isEdited(d)) Text(tr('صحّحها المطوّر'), style: TextStyle(fontSize: 11, color: soft)),
             if (Cloud.I.isDev && Cloud.I.isHidden(d)) Text(tr('مخفية عن الناس'), style: const TextStyle(fontSize: 11, color: Color(0xFFB3463F), fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
@@ -327,13 +459,37 @@ class _DurarScreenState extends State<DurarScreen> {
   bool searching = false;
   String q = '';
   final _qc = TextEditingController();
+  final _sc = ScrollController();
+
+  /// The time of the newest quote he was shown. What came after it waits until he asks for it.
+  /// Zero: his first visit, when everything is shown.
+  int _shownAt = -1;
+  bool _down = false;
 
   DurarStore get s => DurarStore.I;
+
+  int get _newest => s.all.fold<int>(0, (a, d) => d.at > a ? d.at : a);
+  bool _waits(Durra d) => _shownAt > 0 && d.at > _shownAt && !s.owns(d) && (Cloud.I.isDev || !Cloud.I.isHidden(d));
+
+  Future<void> _keepShown(int at) async {
+    _shownAt = at;
+    (await SharedPreferences.getInstance()).setInt('durarShownAt', at);
+  }
+
+  void _showNew() {
+    HapticFeedback.selectionClick();
+    setState(() => _down = false);
+    _keepShown(_newest);
+    if (_sc.hasClients) _sc.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+  }
 
   @override
   void initState() {
     super.initState();
     s.load();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _shownAt = p.getInt('durarShownAt') ?? 0);
+    });
     Kutub.I.load();
     // the account, and what the others published
     Cloud.I.init().then((_) {
@@ -345,6 +501,7 @@ class _DurarScreenState extends State<DurarScreen> {
   @override
   void dispose() {
     _qc.dispose();
+    _sc.dispose();
     Cloud.I.flushViews();
     super.dispose();
   }
@@ -368,6 +525,7 @@ class _DurarScreenState extends State<DurarScreen> {
     Iterable<Durra> l = s.all;
     if (!Cloud.I.isDev) l = l.where((d) => !Cloud.I.isHidden(d));
     if (tab == 1) l = l.where((d) => s.follows_(d.by));
+    if (q.isEmpty) l = l.where((d) => !_waits(d));
     if (q.isNotEmpty) {
       final n = normalizeAr(q);
       l = l.where((d) => normalizeAr('${d.ayah} ${d.text} ${d.title} ${d.author} ${d.by}').contains(n));
@@ -457,9 +615,14 @@ class _DurarScreenState extends State<DurarScreen> {
       onNotification: (n) {
         // near the end: the hundred before these
         if (n.metrics.axis == Axis.vertical && n.metrics.pixels > n.metrics.maxScrollExtent - 900) Cloud.I.loadMore();
+        if (n.metrics.axis == Axis.vertical) {
+          final down = n.metrics.pixels > 140;
+          if (down != _down) setState(() => _down = down);
+        }
         return false;
       },
       child: ListView.builder(
+        controller: _sc,
         padding: const EdgeInsets.only(bottom: 120),
         itemCount: l.length,
         itemBuilder: (c, i) => DurraRow(l[i], key: ValueKey(l[i].id)),
@@ -473,6 +636,9 @@ class _DurarScreenState extends State<DurarScreen> {
       listenable: Listenable.merge([s, Kutub.I]),
       builder: (context, _) {
         final ink = _ink(context);
+        // the first visit shows everything; from then on what he saw stays as he left it
+        if (_shownAt == 0 && s.all.any((d) => !d.sample)) _keepShown(_newest);
+        final fresh = (tab == 2 || q.isNotEmpty) ? 0 : s.all.where(_waits).length;
         return ColoredBox(
           color: _bg(context),
           child: SafeArea(
@@ -510,17 +676,28 @@ class _DurarScreenState extends State<DurarScreen> {
                       ])
                     : Row(children: [
                         const SizedBox(width: 14),
-                        InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: s.shownName))),
-                          child: DurarAvatar(s.shownName, size: 32),
+                        // his own page: his picture with the word beside it, so that it is known for a door
+                        Pulse(
+                          low: 0.94,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(30),
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: s.shownName))),
+                            child: Container(
+                              padding: const EdgeInsetsDirectional.fromSTEB(3, 3, 11, 3),
+                              decoration: BoxDecoration(color: _line(context), borderRadius: BorderRadius.circular(30)),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                ListenableBuilder(listenable: Cloud.I, builder: (_, __) => DurarAvatar(s.shownName, size: 30)),
+                                const SizedBox(width: 7),
+                                Text(tr('ملفي'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink)),
+                              ]),
+                            ),
+                          ),
                         ),
                         Expanded(
-                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            DurarIcon(size: 22, color: brownOf(context)),
-                            const SizedBox(width: 6),
-                            Text('دُرَر', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 30, fontWeight: FontWeight.w700, height: 1.25, color: ink)),
-                          ]),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('دُرَر', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 30, fontWeight: FontWeight.w700, height: 1.25, color: ink)),
+                          ),
                         ),
                         IconButton(
                             tooltip: tr('المنتدى'),
@@ -578,7 +755,54 @@ class _DurarScreenState extends State<DurarScreen> {
                   ]),
                 ),
               if (s.fav.isNotEmpty) _favs(context),
-              Expanded(child: Stack(children: [const Positioned.fill(child: _Backdrop()), Positioned.fill(child: _feed(context))])),
+              Expanded(
+                child: Stack(children: [
+                  const Positioned.fill(child: _Backdrop()),
+                  Positioned.fill(child: _feed(context)),
+                  // new quotes came: a mark at the top once he has gone down a little; a press brings them
+                  Positioned(
+                    top: 10,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      ignoring: !(fresh > 0 && _down),
+                      child: AnimatedSlide(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        offset: fresh > 0 && _down ? Offset.zero : const Offset(0, -1.6),
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 200),
+                          opacity: fresh > 0 && _down ? 1 : 0,
+                          child: Center(
+                            child: Pulse(
+                              low: 0.94,
+                              child: Material(
+                                color: brownOf(context),
+                                elevation: 6,
+                                shadowColor: Colors.black45,
+                                shape: const StadiumBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: _showNew,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      Icon(Icons.arrow_upward_rounded, size: 17, color: isDark(context) ? Colors.black : Colors.white),
+                                      const SizedBox(width: 6),
+                                      Text('${tr('منشورات جديدة')} ${ar(fresh)}',
+                                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: isDark(context) ? Colors.black : Colors.white)),
+                                    ]),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
             ]),
           ),
         );
@@ -747,12 +971,57 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
               child: Column(children: [
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: brownOf(context), width: 2.5)),
-                  child: DurarAvatar(name, size: 84),
+                // the head of the page: a band of the app's colour, and his picture standing on its edge
+                SizedBox(
+                  height: 150,
+                  child: Stack(alignment: Alignment.topCenter, children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 96,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [
+                            brownOf(context).withValues(alpha: isDark(context) ? 0.34 : 0.22),
+                            brownOf(context).withValues(alpha: isDark(context) ? 0.10 : 0.06),
+                          ]),
+                        ),
+                        child: Align(
+                          alignment: const Alignment(-0.86, -0.1),
+                          child: Text('دُرَر',
+                              style: TextStyle(fontFamily: 'Ruqaa', fontSize: 54, height: 1, color: brownOf(context).withValues(alpha: isDark(context) ? 0.22 : 0.16))),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 46,
+                      child: GestureDetector(
+                        onTap: me ? () => pickFace(context) : null,
+                        child: Stack(clipBehavior: Clip.none, children: [
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(color: _bg(context), shape: BoxShape.circle, border: Border.all(color: brownOf(context), width: 2.5)),
+                            child: ListenableBuilder(listenable: Cloud.I, builder: (_, __) => DurarAvatar(name, size: 90)),
+                          ),
+                          if (me)
+                            PositionedDirectional(
+                              bottom: 2,
+                              end: -2,
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(color: brownOf(context), shape: BoxShape.circle, border: Border.all(color: _bg(context), width: 2.5)),
+                                child: Icon(Icons.photo_camera_rounded, size: 16, color: isDark(context) ? Colors.black : Colors.white),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ]),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Flexible(child: Text(name, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 27, fontWeight: FontWeight.w700, height: 1.4, color: ink))),
                   if (name == Cloud.ownerName || Cloud.I.mods.values.any((m) => m['name'] == name)) ...[
@@ -760,6 +1029,16 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                     Icon(Icons.verified_rounded, size: 20, color: brownOf(context)),
                   ],
                 ]),
+                if (me)
+                  ListenableBuilder(
+                    listenable: Cloud.I,
+                    builder: (_, __) => Cloud.I.facePending
+                        ? Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: Text(tr('صورتك بانتظار المراجعة، ولا يراها غيرك الآن'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: brownOf(context))),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 if (me)
                   Text('${tr('نشرت اليوم')} ${ar(s.todayCount)} ${tr('من')} ${ar(DurarStore.perDay)}', style: TextStyle(fontSize: 12, color: soft)),
                 const SizedBox(height: 10),

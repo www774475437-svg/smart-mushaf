@@ -17,9 +17,9 @@ class Place {
 }
 
 /// The voices of the adhan for the prayer alert, each muezzin under his name; then the phone's own sound.
-/// وديع اليمني is the one the app starts with.
+/// ناصر القطامي is the one the app starts with.
 const Map<String, String> kAlertSounds = {
-  'wadi': 'وديع اليمني',
+  'qatami': 'ناصر القطامي',
   'mulla': 'علي بن أحمد ملا',
   'hadrawi': 'فاروق حضراوي',
   'fida': 'نايف فيده',
@@ -27,7 +27,6 @@ const Map<String, String> kAlertSounds = {
   'afifi': 'حسين عفيفي',
   'kamal': 'عمر يوسف كمال',
   'najdi': 'كامل نجدي',
-  'qatami': 'ناصر القطامي',
 };
 
 /// Where each muezzin calls, shown under his name.
@@ -53,7 +52,7 @@ class PrayerCtl extends ChangeNotifier {
   bool hanafi = false;
   String highLat = 'auto';
   double fajrAngle = 18, ishaAngle = 17;
-  String sound = 'wadi';
+  String sound = 'qatami';
 
   /// Minutes added to each time: fajr, sunrise, dhuhr, asr, maghrib, isha.
   List<int> adj = List.filled(6, 0);
@@ -75,9 +74,9 @@ class PrayerCtl extends ChangeNotifier {
     highLat = p.getString('prHigh') ?? 'auto';
     fajrAngle = p.getDouble('prFajrA') ?? 18;
     ishaAngle = p.getDouble('prIshaA') ?? 17;
-    sound = p.getString('prSound') ?? 'wadi';
+    sound = p.getString('prSound') ?? 'qatami';
     // the old tones are gone: whoever had one hears the adhan
-    if (!kAlertSounds.containsKey(sound)) sound = 'wadi';
+    if (!kAlertSounds.containsKey(sound)) sound = 'qatami';
     for (var i = 0; i < 6; i++) {
       adj[i] = p.getInt('prAdj$i') ?? 0;
       // the five prayers alert from the start; sunrise never does

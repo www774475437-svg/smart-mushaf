@@ -17,3 +17,14 @@ match /inbox/{uid} {
   allow create, update: if request.auth != null
     && !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
 }
+
+// 2026-12-07: the readers' pictures. A reader sends his own; the developer and the moderators look at them.
+match /faceReq/{uid} {
+  allow create, update: if request.auth != null && request.auth.uid == uid
+    && !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
+  allow read: if request.auth != null;
+  allow delete: if request.auth != null && (request.auth.uid == uid
+    || request.auth.token.email == 'www774475437@gmail.com'
+    || exists(/databases/$(database)/documents/mods/$(request.auth.uid)));
+}
+// the accepted pictures live in  durarPack/faces  (covered by the durarPack rule above)

@@ -478,6 +478,7 @@ class ForumAdminScreen extends StatelessWidget {
           _head(context, 'المراجعة'),
           if (c.can('rep')) _row(context, Icons.flag_outlined, 'البلاغات', 'رسائل بلّغ عنها الأعضاء', () => go(const ReportsScreen())),
           if (c.can('ban')) _row(context, Icons.gpp_bad_outlined, 'الموقوفون', '${c.bans.length}', () => go(const BansScreen())),
+          if (c.can('face')) _row(context, Icons.account_circle_outlined, 'مراجعة الصور', 'صور الحسابات التي تنتظر القبول', () => go(const FaceReviewScreen())),
           if (c.isDev) ...[
             _head(context, 'المحتوى'),
             _row(context, Icons.push_pin_outlined, 'الرسالة المثبّتة', c.forumPinned.isEmpty ? 'لا شيء' : c.forumPinned, () async {

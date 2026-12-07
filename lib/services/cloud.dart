@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -28,7 +29,7 @@ const String kForumRules = '1. الكلام بأدب واحترام، فلا س�
     '12. من خالف نُبّه، فإن عاد أُوقف.';
 
 /// What a moderator may be allowed, each given or held back by the developer.
-const Map<String, String> kModPerms = {'del': 'حذف رسائل المنتدى', 'ban': 'إيقاف الأعضاء ورفع الإيقاف', 'rep': 'رؤية البلاغات'};
+const Map<String, String> kModPerms = {'del': 'حذف رسائل المنتدى', 'ban': 'إيقاف الأعضاء ورفع الإيقاف', 'rep': 'رؤية البلاغات', 'face': 'مراجعة صور الحسابات'};
 
 /// The accounts and what is shared between the readers (Firebase project «tibyan-quran»).
 /// Every call is safe without the internet: it fails quietly and the app goes on as it was.
@@ -233,6 +234,7 @@ class Cloud extends ChangeNotifier {
     try {
       await Firebase.initializeApp(options: kIsWeb ? _web : (onApple ? _ios : _android));
       ready = true;
+      facesLocal();
       DurarStore.onAdd = publish;
       DurarStore.onRemove = remove;
       DurarStore.onMark = mark;
@@ -863,6 +865,138 @@ class Cloud extends ChangeNotifier {
   List<Map<String, dynamic>> inbox = [];
   int _inboxAt = 0;
 
+  // ---- the readers' pictures. A reader sends a small picture; it waits until the developer or a
+  // moderator accepts it; the accepted ones live together in one document, read again only when
+  // its number changes (the number travels with the head of the packs, which is read anyway).
+
+  /// The accepted pictures, by the name over the quotes.
+  Map<String, Uint8List> faces = {};
+
+  /// His own picture as he chose it, and whether it still waits to be looked at.
+  Uint8List? myFace;
+  bool facePending = false;
+  int _facesV = -1;
+  bool _facesLoaded = false;
+
+  DocumentReference<Map<String, dynamic>> get _facesRef => _db.collection('durarPack').doc('faces');
+
+  void _facesTake(Map<String, dynamic> m) {
+    final out = <String, Uint8List>{};
+    m.forEach((k, v) {
+      try {
+        if (v is Map && '${v['n'] ?? ''}'.isNotEmpty) out['${v['n']}'] = base64Decode('${v['p']}');
+      } catch (_) {}
+    });
+    faces = out;
+  }
+
+  Future<void> facesLocal() async {
+    if (_facesLoaded) return;
+    _facesLoaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      _facesV = p.getInt('facesV') ?? -1;
+      _facesTake(Map<String, dynamic>.from(jsonDecode(p.getString('facesJson') ?? '{}') as Map));
+      final mine = p.getString('myFace') ?? '';
+      if (mine.isNotEmpty) myFace = base64Decode(mine);
+      facePending = p.getBool('facePending') ?? false;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Called with the number kept in the head of the packs: one read, and only when it changed.
+  Future<void> _facesCheck(int v) async {
+    await facesLocal();
+    if (v == _facesV) return;
+    try {
+      final m = (await _facesRef.get()).data() ?? {};
+      _facesTake(m);
+      _facesV = v;
+      final p = await SharedPreferences.getInstance();
+      p.setInt('facesV', v);
+      p.setString('facesJson', jsonEncode(m));
+      // his own picture was looked at: accepted, or not
+      if (facePending && signedIn) {
+        final got = m[uid];
+        if (got is Map) {
+          facePending = false;
+          myFace = base64Decode('${got['p']}');
+          p.setBool('facePending', false);
+          p.setString('myFace', '${got['p']}');
+        }
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// The picture of a name: his own as he chose it, or the accepted one of another.
+  Uint8List? faceOf(String name) => (myFace != null && DurarStore.I.isMe(name)) ? myFace : faces[name];
+
+  /// Sends his picture to be looked at. Returns an Arabic error text, or null when sent.
+  Future<String?> faceSend(Uint8List bytes) async {
+    if (!signedIn) return 'ادخل بحسابك أولًا.';
+    if (bytes.length > 30000) return 'الصورة كبيرة. اختر صورة أخرى أو قصّها.';
+    final b = base64Encode(bytes);
+    try {
+      await _db.collection('faceReq').doc(uid).set({'p': b, 'n': DurarStore.I.shownName, 'at': DateTime.now().millisecondsSinceEpoch});
+      myFace = bytes;
+      facePending = true;
+      final p = await SharedPreferences.getInstance();
+      p.setString('myFace', b);
+      p.setBool('facePending', true);
+      notifyListeners();
+      return null;
+    } catch (_) {
+      return 'تعذّر إرسال الصورة. تأكد من الاتصال ثم أعد المحاولة.';
+    }
+  }
+
+  /// Takes his picture away, from his phone and from everyone.
+  Future<void> faceDrop() async {
+    myFace = null;
+    facePending = false;
+    final p = await SharedPreferences.getInstance();
+    p.remove('myFace');
+    p.setBool('facePending', false);
+    notifyListeners();
+    if (!signedIn) return;
+    try {
+      await _db.collection('faceReq').doc(uid).delete();
+    } catch (_) {}
+    try {
+      await _facesRef.set({uid: FieldValue.delete()}, SetOptions(merge: true));
+      await _head.set({'fv': FieldValue.increment(1)}, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  /// The pictures waiting to be looked at (one read for all of them).
+  Future<List<Map<String, dynamic>>> faceReqs() async {
+    try {
+      final q = await _db.collection('faceReq').orderBy('at').limit(60).get();
+      return [for (final d in q.docs) {...d.data(), 'uid': d.id}];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Accepts a waiting picture (it shows to everyone at their next visit) or refuses it.
+  Future<bool> faceJudge(Map<String, dynamic> r, bool ok) async {
+    if (!can('face')) return false;
+    try {
+      if (ok) {
+        await _facesRef.set({
+          '${r['uid']}': {'n': r['n'], 'p': r['p']}
+        }, SetOptions(merge: true));
+        await _head.set({'fv': FieldValue.increment(1)}, SetOptions(merge: true));
+      }
+      await _db.collection('faceReq').doc('${r['uid']}').delete();
+      _logAdd('${ok ? 'قبل' : 'رفض'} صورة ${r['n']}');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// What he sent and what was settled, kept on the phone: {id, n, r, p, op, at, out}.
   List<Map<String, dynamic>> chHist = [];
 
@@ -1087,6 +1221,7 @@ class Cloud extends ChangeNotifier {
         } catch (_) {}
         _headN = (h?['n'] as num?)?.toInt() ?? 0;
         _headAt = now;
+        _facesCheck((h?['fv'] as num?)?.toInt() ?? 0);
         if (_headN == 0) {
           // the packs are not there yet: the quotes as they were kept before, one by one
           final q = await _db.collection('durar').orderBy('at', descending: true).limit(100).get();

@@ -12,6 +12,7 @@ import 'app_icon.dart';
 import 'books.dart';
 import '../services/cloud.dart';
 import 'common.dart';
+import 'durar.dart' show pickFace;
 import 'durar_forum.dart';
 import 'hifz_extras.dart';
 import 'reciters_screen.dart';
@@ -354,6 +355,16 @@ class SettingsScreen extends StatelessWidget {
                     title: tr('الحساب والنسخ'),
                     subtitle: tr('تنتقل بياناتك إلى أي هاتف'),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+                  ),
+                if (!kStoreBuild)
+                  GroupTile(
+                    icon: Icons.account_circle_rounded,
+                    color: const Color(0xFF8A5E24),
+                    title: tr('صورة الحساب'),
+                    subtitle: tr('تظهر على دررك بعد مراجعتها'),
+                    onTap: () => Cloud.I.init().then((_) {
+                      if (context.mounted) pickFace(context);
+                    }),
                   ),
                 GroupTile(
                   icon: Icons.backup_rounded,

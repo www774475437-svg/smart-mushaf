@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -1081,6 +1082,85 @@ class MyStrip extends StatelessWidget {
 
 // =============================================================== the developer's tools for «درر»
 
+/// The pictures the readers sent for their accounts, waiting to be accepted or refused.
+class FaceReviewScreen extends StatefulWidget {
+  const FaceReviewScreen({super.key});
+  @override
+  State<FaceReviewScreen> createState() => _FaceReviewScreenState();
+}
+
+class _FaceReviewScreenState extends State<FaceReviewScreen> {
+  List<Map<String, dynamic>>? _l;
+
+  @override
+  void initState() {
+    super.initState();
+    Cloud.I.faceReqs().then((v) {
+      if (mounted) setState(() => _l = v);
+    });
+  }
+
+  Future<void> _judge(Map<String, dynamic> r, bool ok) async {
+    final done = await Cloud.I.faceJudge(r, ok);
+    if (!mounted) return;
+    if (!done) {
+      toast(context, 'تعذّر الحفظ. تأكد من الاتصال.');
+      return;
+    }
+    setState(() => _l!.remove(r));
+    toast(context, ok ? 'قُبلت الصورة، وتظهر للناس' : 'رُفضت الصورة');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _l;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('مراجعة الصور'))),
+      body: !Cloud.I.can('face')
+          ? Center(child: Text(tr('هذه الخانة للمطوّر ومن أذن له.')))
+          : l == null
+              ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+              : l.isEmpty
+                  ? Center(child: Text(tr('لا صور تنتظر المراجعة.'), style: TextStyle(color: softInk(context))))
+                  : ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
+                      for (final r in l)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: SoftCard(
+                            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                            child: Row(children: [
+                              ClipOval(
+                                child: Builder(builder: (_) {
+                                  try {
+                                    return Image.memory(base64Decode('${r['p']}'), width: 76, height: 76, fit: BoxFit.cover);
+                                  } catch (_) {
+                                    return const SizedBox(width: 76, height: 76);
+                                  }
+                                }),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  InkWell(
+                                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: '${r['n']}'))),
+                                    child: Text('${r['n']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(children: [
+                                    Expanded(child: SoftButton(label: tr('قبول'), icon: Icons.check_rounded, height: 42, onTap: () => _judge(r, true))),
+                                    const SizedBox(width: 8),
+                                    Expanded(child: SoftButton(label: tr('رفض'), icon: Icons.close_rounded, height: 42, soft: true, onTap: () => _judge(r, false))),
+                                  ]),
+                                ]),
+                              ),
+                            ]),
+                          ),
+                        ),
+                    ]),
+    );
+  }
+}
+
 class DevToolsScreen extends StatelessWidget {
   const DevToolsScreen({super.key});
   @override
@@ -1109,6 +1189,7 @@ class DevToolsScreen extends StatelessWidget {
                   final t = await _askText(context, 'سؤال الأسبوع', initial: '${c.qow?['q'] ?? ''}', hint: 'اتركه فارغًا لإغلاقه', lines: 3);
                   if (t != null) await c.devQow(t);
                 }),
+                _tile(context, Icons.account_circle_outlined, 'مراجعة الصور', 'صور الحسابات التي تنتظر القبول', () => go(const FaceReviewScreen())),
                 _tile(context, Icons.sports_score_rounded, 'طلبات التحديات', 'من طلب تحديات أكثر', () => go(const ChRequestsScreen())),
                 _tile(context, Icons.speed_rounded, 'حدّ التحديات اليومي للجميع', '${ar(c.chMax)} في اليوم', () async {
                   final t = await _askText(context, 'حدّ التحديات اليومي للجميع', initial: '${c.chMax}');
