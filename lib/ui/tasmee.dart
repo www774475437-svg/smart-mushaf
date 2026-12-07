@@ -1296,7 +1296,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           if (_tour >= 0 && !widget.follow)
             Builder(builder: (_) {
               const tips = [
-                [Icons.mic_rounded, 'ابدأ التسميع', 'اضغط الزر الأخضر العريض واقرأ من حفظك. الآيات مخفية، وكل كلمة تقرؤها تظهر. ابدأ من أول الصفحة أو من أي آية فيها.'],
+                [Icons.mic_rounded, 'ابدأ التسميع', 'اضغط الزر العريض في الأسفل واقرأ من حفظك. الآيات مخفية، وكل كلمة تقرؤها تظهر. ابدأ من أول الصفحة أو من أي آية فيها.'],
                 [Icons.lightbulb_outline_rounded, 'ذكّرني', 'إذا نسيت كلمة اضغط «ذكّرني» فتظهر لك وحدها، وتُحسب تذكيرًا باللون الأصفر.'],
                 [Icons.record_voice_over_rounded, 'الملقّن', 'شغّل الزر الذهبي: إذا سكتَّ عشر ثوانٍ قرأ لك القارئ الآية ثم ينتظرك. أو قل «تبيان».'],
                 [Icons.tune_rounded, 'الخيارات والملخص', 'من أعلى الصفحة تختار مستوى الدقة والنموذج. وعند الإيقاف يظهر ملخص بأخطائك ومواضعها.'],
@@ -1306,32 +1306,70 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     _tour = -1;
                     AppSettings.I.tasTourSeen = true;
                   });
+              final dark = isDark(context);
+              final tone = Theme.of(context).colorScheme.primary;
+              final face = Theme.of(context).colorScheme.surface;
+              final last = _tour >= tips.length - 1;
+              // a light card of the app's own colour, with the step marked by small dots
               return Container(
-                margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-                decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(22), border: Border.all(color: Colors.white24, width: 1)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Icon(t[0] as IconData, color: kGold, size: 22),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(t[1] as String, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15.5))),
-                    InkWell(onTap: close, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.close_rounded, color: Colors.white70, size: 20))),
-                  ]),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text(t[2] as String, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.65)),
+                margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                padding: const EdgeInsets.fromLTRB(14, 14, 10, 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                    colors: [Color.alphaBlend(tone.withValues(alpha: dark ? 0.26 : 0.14), face), face],
                   ),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Text('${ar(_tour + 1)} / ${ar(tips.length)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700, fontSize: 13)),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed: () => _tour >= tips.length - 1 ? close() : setState(() => _tour++),
-                      style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 18)),
-                      child: Text(_tour >= tips.length - 1 ? tr('تم') : 'التالي'),
+                  border: Border.all(color: tone.withValues(alpha: dark ? 0.30 : 0.22)),
+                  boxShadow: dark ? null : const [BoxShadow(color: Color(0x1A000000), blurRadius: 18, offset: Offset(0, 6))],
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(14)),
+                      child: Icon(t[0] as IconData, color: dark ? Colors.black : Colors.white, size: 24),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t[1] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5, height: 1.5)),
+                        const SizedBox(height: 2),
+                        Text(t[2] as String, style: TextStyle(fontSize: 13.5, height: 1.75, color: dark ? Colors.white70 : const Color(0xFF4A443A))),
+                      ]),
+                    ),
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: close,
+                      child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.close_rounded, color: dark ? Colors.white60 : Colors.black45, size: 22)),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const SizedBox(width: 4),
+                    for (var i = 0; i < tips.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        margin: const EdgeInsetsDirectional.only(end: 6),
+                        width: i == _tour ? 22 : 7,
+                        height: 7,
+                        decoration: BoxDecoration(color: i == _tour ? tone : tone.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(4)),
+                      ),
+                    const Spacer(),
+                    if (!last) TextButton(onPressed: close, child: Text(tr('تخطٍّ'), style: TextStyle(color: dark ? Colors.white60 : Colors.black54))),
+                    const SizedBox(width: 4),
+                    FilledButton(
+                      onPressed: () => last ? close() : setState(() => _tour++),
+                      style: FilledButton.styleFrom(
+                          backgroundColor: tone,
+                          foregroundColor: dark ? Colors.black : Colors.white,
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 22)),
+                      child: Text(last ? tr('تم') : tr('التالي')),
+                    ),
+                    const SizedBox(width: 4),
                   ]),
                 ]),
               );

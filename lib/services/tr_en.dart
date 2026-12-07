@@ -567,7 +567,7 @@ const Map<String, String> kEnMore = {
   'الفوري (داخل التطبيق)': 'Instant (inside the app)',
   'القوي (بالتشكيل)': 'Strong (with vowels)',
   'القوي بالتشكيل (تحميل 174 م.ب)': 'Strong with vowels (174 MB download)',
-  'اضغط الزر الأخضر العريض واقرأ من حفظك. الآيات مخفية، وكل كلمة تقرؤها تظهر. ابدأ من أول الصفحة أو من أي آية فيها.': 'Tap the wide green button and recite from memory. The ayahs are hidden and each word you recite appears. Start from the top of the page or from any ayah in it.',
+  'اضغط الزر العريض في الأسفل واقرأ من حفظك. الآيات مخفية، وكل كلمة تقرؤها تظهر. ابدأ من أول الصفحة أو من أي آية فيها.': 'Tap the wide button at the bottom and recite from memory. The ayahs are hidden and each word you recite appears. Start from the top of the page or from any ayah in it.',
   'ذكّرني': 'Remind me',
   'إذا نسيت كلمة اضغط «ذكّرني» فتظهر لك وحدها، وتُحسب تذكيرًا باللون الأصفر.': 'If you forget a word, tap “Remind me” and it alone appears, counted as a reminder in yellow.',
   'شغّل الزر الذهبي: إذا سكتَّ عشر ثوانٍ قرأ لك القارئ الآية ثم ينتظرك. أو قل «تبيان».': 'Turn on the golden button: if you are silent for ten seconds the reciter reads the ayah to you, then waits. Or say “Tibyan”.',
