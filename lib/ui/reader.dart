@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -14,12 +15,14 @@ import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/notify.dart';
 import '../services/store.dart';
+import '../services/wird_run.dart';
 import 'ayah_sheet.dart';
 import '../data/gharib.dart';
 import 'gharib_sheet.dart';
 import '../data/layout.dart';
 import 'books.dart';
 import 'khatma.dart';
+import 'car_mode.dart';
 import 'common.dart';
 import 'repeat_sheet.dart';
 import 'fihris.dart';
@@ -126,6 +129,8 @@ class _MushafScreenState extends State<MushafScreen> {
     _pc = PageController(initialPage: page - 1);
     _ipl.itemPositions.addListener(_onPos);
     AudioCtl.I.addListener(_onAudio);
+    WirdRun.I.addListener(_onWird);
+    WirdRun.I.load();
     _followTimer = Timer.periodic(const Duration(milliseconds: 400), (_) => _followTick());
     WidgetsBinding.instance.addPostFrameCallback((_) => UserStore.I.setLastPage(page));
     if (widget.embedded) {
@@ -187,6 +192,7 @@ class _MushafScreenState extends State<MushafScreen> {
     }
     _ipl.itemPositions.removeListener(_onPos);
     AudioCtl.I.removeListener(_onAudio);
+    WirdRun.I.removeListener(_onWird);
     _followTimer?.cancel();
     WakelockPlus.disable();
     _pc.dispose();
@@ -217,9 +223,25 @@ class _MushafScreenState extends State<MushafScreen> {
     showGharibSheet(context, w, refs);
   }
 
+  /// The wird in hand moved to another page: the mushaf follows it.
+  void _onWird() {
+    if (!mounted) return;
+    final w = WirdRun.I;
+    if (w.active && w.curPage != page && !_wirdMove) {
+      _wirdMove = true;
+      _goTo(w.curPage);
+      _wirdMove = false;
+    }
+    if (w.active != _wirdWas) setState(() => _wirdWas = w.active);
+  }
+
+  bool _wirdMove = false, _wirdWas = false;
+
   void _setPage(int p) {
     if (p == page) return;
     setState(() => page = p);
+    // he turned the page himself while the wird walks: it goes on from there
+    if (WirdRun.I.active && !_wirdMove) WirdRun.I.userTo(p);
     // Saving and loading fonts wait until the page has settled, so the turn itself stays smooth.
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 450), () {
@@ -514,6 +536,7 @@ class _MushafScreenState extends State<MushafScreen> {
                 right: 0,
                 child: _khatmaDone(),
               ),
+              Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom + 150, child: _wirdBar()),
               Positioned(left: 0, right: 0, top: 120, bottom: 220, child: _backToReciter()),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
               // when the bars have left, the reciting button stays within reach; not over a tafsir
@@ -645,7 +668,7 @@ class _MushafScreenState extends State<MushafScreen> {
       builder: (context, _) {
         final us = UserStore.I;
         final next = us.khatmaNext;
-        if (!us.hasKhatma || us.khatmaPaused || next == 0 || us.khatmaTo(next) != page) return const SizedBox.shrink();
+        if (WirdRun.I.active || !us.hasKhatma || us.khatmaPaused || next == 0 || us.khatmaTo(next) != page) return const SizedBox.shrink();
         return Center(
           child: Pulse(
             low: 0.94,
@@ -670,6 +693,49 @@ class _MushafScreenState extends State<MushafScreen> {
                   ]),
                 ),
               ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// While the wird walks: pause, the time a page stays, and leaving it.
+  Widget _wirdBar() {
+    return ListenableBuilder(
+      listenable: WirdRun.I,
+      builder: (context, _) {
+        final w = WirdRun.I;
+        if (!w.active) return const SizedBox.shrink();
+        final dark = isDark(context);
+        final ink = dark ? Colors.white : const Color(0xFF1F1B14);
+        Widget b(IconData i, VoidCallback f, String tip, {Color? c}) => Tooltip(
+              message: tip,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  f();
+                },
+                child: SizedBox(width: 42, height: 42, child: Icon(i, size: 23, color: c ?? ink)),
+              ),
+            );
+        return Center(
+          child: Glass(
+            radius: 26,
+            tint: 0.9,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                b(Icons.close_rounded, w.stop, tr('إيقاف الورد')),
+                b(w.paused ? Icons.play_arrow_rounded : Icons.pause_rounded, w.toggle, w.paused ? tr('متابعة') : tr('توقف'), c: WirdRun.kGreen),
+                b(Icons.remove_rounded, () => w.faster(true), tr('أسرع')),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(w.secsLabel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink, height: 1.1)),
+                  Text(tr('للصفحة'), style: TextStyle(fontSize: 10.5, color: ink.withValues(alpha: 0.6), height: 1.1)),
+                ]),
+                b(Icons.add_rounded, () => w.faster(false), tr('أبطأ')),
+              ]),
             ),
           ),
         );
@@ -1144,6 +1210,7 @@ class _MushafPageState extends State<MushafPage> {
     AudioCtl.I.removeListener(_maybe);
     UserStore.I.removeListener(_maybe);
     gharibFlash.removeListener(_onFlash);
+    WirdRun.I.removeListener(_maybe);
     _flashTimer?.cancel();
     for (final r in _recs.values) {
       r.dispose();
@@ -1169,6 +1236,7 @@ class _MushafPageState extends State<MushafPage> {
     }
     if (st.isPageBookmarked(widget.page)) b.write('|pb');
     if (st.hasKhatma) b.write('|k${st.khatmaNext}${st.khatmaPaused ? 'p' : ''}');
+    b.write('|${WirdRun.I.sig(ids)}');
     return b.toString();
   }
 
@@ -1207,6 +1275,7 @@ class _MushafPageState extends State<MushafPage> {
     AudioCtl.I.addListener(_maybe);
     UserStore.I.addListener(_maybe);
     gharibFlash.addListener(_onFlash);
+    WirdRun.I.addListener(_maybe);
     Gharib.I.load();
   }
 
@@ -1521,6 +1590,12 @@ class AudioBar extends StatelessWidget {
                   onPressed: a.stop,
                 ),
               ],
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: tr('وضع السيارة'),
+                icon: Icon(Icons.directions_car_rounded, color: green, size: 21),
+                onPressed: () => openCarMode(context),
+              ),
               IconButton(
                 icon: Icon(a.active && a.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: green, size: 32),
                 onPressed: a.active ? a.toggle : onPlay,

@@ -926,11 +926,12 @@ class _NavPillState extends State<NavPill> {
     final dark = isDark(context);
     final bg = dark ? const Color(0xFF161618) : const Color(0xFFFFFEFB);
     final line = dark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.07);
-    final idle = dark ? const Color(0xFFD9D3C4) : const Color(0xFF3A342A);
+    final idle = dark ? const Color(0xFFEDE7D8) : const Color(0xFF1F1B14);
     final tone = _tone(context);
     final rtl = uiRtl;
 
-    Widget glass(Widget child, double r) => Glass(radius: r, child: child);
+    // see-through like frosted glass: the page shows faintly behind the bar
+    Widget glass(Widget child, double r) => Glass(radius: r, tint: 0.8, child: child);
 
     Widget circle(IconData icon, VoidCallback? f, String tip, {Color? color}) => Tooltip(
           message: tip,
@@ -977,13 +978,19 @@ class _NavPillState extends State<NavPill> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  it.$1 == kTabDurar ? DurarIcon(size: 25, color: on ? tone : idle) : Icon(it.$2, size: 25, color: on ? tone : idle),
+                  if (it.$1 == kTabMushaf)
+                    // our golden mushaf, a little see-through
+                    Opacity(opacity: on ? 0.96 : 0.84, child: Image.asset('assets/images/book_s.png', width: 34, height: 30, fit: BoxFit.contain, filterQuality: FilterQuality.medium))
+                  else if (it.$1 == kTabDurar)
+                    DurarIcon(size: 28, color: on ? tone : idle)
+                  else
+                    Icon(it.$2, size: 28, color: on ? tone : idle),
                   const SizedBox(height: 2),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(tr(it.$3),
                         maxLines: 1,
-                        style: TextStyle(fontSize: 11.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? tone : idle)),
+                        style: TextStyle(fontSize: 12, fontWeight: on ? FontWeight.w800 : FontWeight.w700, color: on ? tone : idle)),
                   ),
                 ],
               ),
@@ -996,9 +1003,9 @@ class _NavPillState extends State<NavPill> {
     final full = Row(children: [
       Expanded(
         child: SizedBox(
-          height: 64,
+          height: 70,
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(child: glass(const SizedBox.expand(), 34)),
+            Positioned.fill(child: glass(const SizedBox.expand(), 35)),
             Positioned.fill(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),

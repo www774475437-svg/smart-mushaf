@@ -29,6 +29,8 @@ import 'services/prayer_ctl.dart';
 import 'ui/majlis.dart';
 import 'ui/prayer_screen.dart';
 import 'ui/reader.dart';
+import 'ui/car_mode.dart';
+import 'services/wird_run.dart';
 import 'ui/search.dart';
 import 'ui/tasmee.dart';
 import 'services/widget_bridge.dart';
@@ -53,6 +55,8 @@ Future<void> main() async {
   try {
     await PrayerCtl.I.init();
   } catch (_) {}
+  CarWatch.start();
+  WirdRun.I.load();
   UseTime.I.start().then((_) {
     if (!kStoreBuild) Cloud.I.init().then((_) => Cloud.I.flushActivity());
   });
@@ -157,16 +161,8 @@ class _BootState extends State<Boot> {
                             scale: _in ? 1 : 0.94,
                             duration: const Duration(milliseconds: 600),
                             curve: Curves.easeOutCubic,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(34),
-                                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: night ? 0.5 : 0.14), blurRadius: 26, offset: const Offset(0, 10))],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(34),
-                                child: Image.asset('assets/images/logo.png', width: 138, height: 138),
-                              ),
-                            ),
+                            // the golden mushaf alone on the plain page
+                            child: Image.asset('assets/images/book.png', width: 178, height: 178, filterQuality: FilterQuality.medium),
                           ),
                         ),
                         if (snap.hasError)

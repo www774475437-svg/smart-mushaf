@@ -285,6 +285,14 @@ class MainActivity : AudioServiceActivity() {{
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tibyan/icon").setMethodCallHandler {{ call, result ->
             when (call.method) {{
                 "supported" -> result.success(true)
+                "car" -> {{
+                    var car = false
+                    try {{
+                        val um = getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager
+                        car = um.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_CAR
+                    }} catch (e: Exception) {{ }}
+                    result.success(car)
+                }}
                 "get" -> {{
                     var cur = ""
                     try {{

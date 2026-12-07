@@ -6,6 +6,7 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
+import '../services/wird_run.dart';
 import 'adhkar.dart';
 import 'asma.dart';
 import 'books.dart';
@@ -14,6 +15,8 @@ import 'common.dart';
 import 'hifz_extras.dart';
 import 'hifz_plan.dart';
 import 'khatma.dart';
+import 'car_mode.dart';
+import 'quran_counts.dart';
 import 'today.dart';
 import 'more_screen.dart';
 import 'fihris.dart';
@@ -162,25 +165,29 @@ class HomeScreen extends StatelessWidget {
                   child: Column(children: [
                     _pair(
                       _Tool('الإحصائيات', Icons.bar_chart_rounded, const Color(0xFF8A5E24), 'القراءة والحفظ والتسميع', () => go(const StatsScreen())),
-                      _Tool('التفسير الذكي', Icons.lightbulb_rounded, const Color(0xFF8A5E24), 'تفسير الصفحة والبحث فيه', () => go(const SmartTafsirScreen())),
+                      _Tool('أعداد القرآن', Icons.pin_rounded, const Color(0xFF8A5E24), 'كم وردت كل كلمة ومواضعها', () => go(const QuranCountsScreen())),
                     ),
                     _pair(
+                      _Tool('التفسير الذكي', Icons.lightbulb_rounded, const Color(0xFF8A5E24), 'تفسير الصفحة والبحث فيه', () => go(const SmartTafsirScreen())),
                       _Tool('التقويم الهجري', Icons.calendar_month_rounded, const Color(0xFF34466F),
                           hijriText(DateTime.now(), AppSettings.I.numOf('hijriShift', 0)), () => go(const HijriScreen())),
-                      _Tool('أسماء الله الحسنى', Icons.menu_book_rounded, const Color(0xFF66508C), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                     ),
                     _pair(
+                      _Tool('أسماء الله الحسنى', Icons.menu_book_rounded, const Color(0xFF66508C), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                       _Tool('الفهرس والعلامات', Icons.bookmarks_rounded, const Color(0xFF8A5E24), 'السور والأجزاء وعلاماتك',
                           () => showFihris(context, page: lp, onGo: (p, g) {
                                 mushafRequest.value = (p, g);
                                 navRequest.value = kTabMushaf;
                               })),
-                      _Tool('الإنجازات', Icons.emoji_events_rounded, const Color(0xFF7A2F3E), 'الأهداف والأوسمة',
-                          () => go(const AchievementsScreen())),
                     ),
                     _pair(
+                      _Tool('الإنجازات', Icons.emoji_events_rounded, const Color(0xFF7A2F3E), 'الأهداف والأوسمة',
+                          () => go(const AchievementsScreen())),
                       _Tool('خريطة الحفظ', Icons.grid_view_rounded, const Color(0xFF3E7C4A), 'صفحات المصحف بألوان حفظك',
                           () => go(const HifzMapScreen())),
+                    ),
+                    _pair(
+                      _Tool('وضع السيارة', Icons.directions_car_rounded, const Color(0xFF455A64), 'أزرار كبيرة للاستماع وأنت تقود', () => openCarMode(context)),
                       _Tool('الزكاة', Icons.percent_rounded, const Color(0xFF5B6878), 'حاسبة الزكاة', () => go(const ZakatScreen())),
                     ),
                     _pair(
@@ -609,8 +616,9 @@ class _KhatmaCard extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () {
-                    final ids = QuranData.I.pageAyahs[st.khatmaFrom(next)];
-                    MushafScreen.open(context, st.khatmaFrom(next), flashG: ids.isEmpty ? null : ids.first);
+                    // the wird begins walking by itself as the mushaf opens on it
+                    WirdRun.I.start();
+                    MushafScreen.open(context, st.khatmaFrom(next));
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),

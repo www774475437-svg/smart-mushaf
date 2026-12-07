@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
 import '../data/quran.dart';
@@ -9,6 +10,7 @@ import '../data/topics.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
+import '../services/wird_run.dart';
 import 'ayah_sheet.dart' show kFasilColors;
 import 'books.dart';
 import 'common.dart';
@@ -60,6 +62,8 @@ class MushafLinesPage extends StatefulWidget {
 }
 
 class _MushafLinesPageState extends State<MushafLinesPage> {
+  final GlobalKey _khKey = GlobalKey();
+  Offset? _khDown;
   static final Map<String, List<double>> _widths = {};
   static const _hafs = 'UthmanicHafs';
 
@@ -134,10 +138,20 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     // the ayah today's wird of the khatma begins at: its number is filled green, with «ابدأ» above it
     int? khG;
     final us = UserStore.I;
-    if (widget.showInfo && widget.recite == null && us.hasKhatma && !us.khatmaPaused && us.khatmaNext > 0) {
-      final kf = q.pageAyahs[us.khatmaFrom(us.khatmaNext)];
+    final wr = WirdRun.I;
+    // after today's wird: its last ayah carries a gold mark for the rest of the day
+    final khGold = widget.showInfo && widget.recite == null && wr.doneToday && !wr.active;
+    if (khGold) {
+      khG = wr.doneG;
+    } else if (widget.showInfo && widget.recite == null && us.hasKhatma && !us.khatmaPaused && us.khatmaNext > 0) {
+      final kf = q.pageAyahs[wr.active ? us.khatmaFrom(wr.day) : us.khatmaFrom(us.khatmaNext)];
       if (kf.isNotEmpty) khG = kf.first;
     }
+    final khColor = khGold ? const Color(0xFFC9981A) : WirdRun.kGreen;
+    final khLabel = khGold
+        ? (wr.justDone ? 'تم ورد اليوم' : (wr.canStart ? 'ضاعف وردك لهذا اليوم' : 'تم ورد اليوم'))
+        : (wr.active ? null : 'ابدأ');
+    final wirdOn = widget.showInfo && widget.recite == null && (wr.active || wr.glowing);
 
     final body = LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
@@ -194,6 +208,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             if (widget.marks != null && widget.marks!.contains('$i:$k')) {
               bgs[k] = Colors.red.withValues(alpha: 0.16);
               fgs[k] = Colors.red.shade700;
+            } else if (wirdOn && wr.tint(wd.g, night) != null) {
+              bgs[k] = wr.tint(wd.g, night);
             } else if (wd.g == audioG) {
               bgs[k] = col.accent.withValues(alpha: 0.24);
             } else if (wd.g == widget.selectedG) {
@@ -265,7 +281,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 decoration: key == widget.reciteStart
                     ? const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFF2E9E5B), width: 3.5)))
                     : khHere
-                    ? const BoxDecoration(color: Color(0xFF2E8B63), shape: BoxShape.circle)
+                    ? BoxDecoration(color: khColor, shape: BoxShape.circle)
                     : bg == null
                     ? null
                     : BoxDecoration(
@@ -285,7 +301,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                     style: TextStyle(fontFamily: font, fontSize: fs, color: khHere ? Colors.white : fgs[k], height: glyphs ? 1.3 : 1.6)),
               ),
             ));
-            if (khHere) {
+            if (khHere && khLabel != null) {
               final cell = kids.removeLast();
               kids.add(Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
                 cell,
@@ -293,9 +309,15 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                   top: -lineH * 0.30,
                   child: IgnorePointer(
                     child: Container(
+                      key: _khKey,
                       padding: EdgeInsets.symmetric(horizontal: lineH * 0.16, vertical: lineH * 0.02),
-                      decoration: BoxDecoration(color: const Color(0xFF2E8B63), borderRadius: BorderRadius.circular(lineH)),
-                      child: Text('ابدأ',
+                      // a little see-through: calm in the middle, a firmer edge
+                      decoration: BoxDecoration(
+                        color: khColor.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(lineH),
+                        border: Border.all(color: khColor, width: 1.3),
+                      ),
+                      child: Text(khLabel,
                           textDirection: TextDirection.rtl,
                           softWrap: false,
                           style: TextStyle(fontFamily: 'Tajawal', fontSize: lineH * 0.25, height: 1.25, fontWeight: FontWeight.w800, color: Colors.white)),
@@ -329,6 +351,25 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
 
     if (!widget.showInfo) return Container(color: col.bg, padding: const EdgeInsets.all(6), child: body);
 
+    // the little label above the ayah number sits outside its line, so its touch is read here
+    final tapBody = Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (e) => _khDown = e.position,
+      onPointerUp: (e) {
+        final d = _khDown;
+        _khDown = null;
+        if (d == null || (e.position - d).distance > 14) return;
+        final box = _khKey.currentContext?.findRenderObject();
+        if (box is! RenderBox || !box.attached) return;
+        final r = (box.localToGlobal(Offset.zero) & box.size).inflate(10);
+        if (!r.contains(e.position)) return;
+        final wr = WirdRun.I;
+        if (wr.active || (wr.doneToday && wr.justDone)) return;
+        if (wr.start()) HapticFeedback.mediumImpact();
+      },
+      child: body,
+    );
+
     final inner = Padding(
       padding: EdgeInsets.fromLTRB(8, 4, 8, widget.compact ? 0 : 4),
       child: Column(
@@ -349,7 +390,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               ],
             ),
           ),
-          Expanded(child: body),
+          Expanded(child: tapBody),
           // in page turning: tall enough for the round reciting button to sit below the last line
           SizedBox(
             height: widget.compact ? 34 : 48,

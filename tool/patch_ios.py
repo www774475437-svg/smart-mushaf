@@ -83,6 +83,8 @@ if 'AppIconChannel' not in a:
     assert m, 'AppDelegate has no plugin registration'
     reg = m.group(1)
     a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "AppIconChannel") { AppIconChannel.register(with: r) }' % reg, 1)
+    if 'import AVFoundation' not in a:
+        a = 'import AVFoundation\n' + a
     a += '''
 
 class AppIconChannel: NSObject, FlutterPlugin {
@@ -97,6 +99,10 @@ class AppIconChannel: NSObject, FlutterPlugin {
       result(UIApplication.shared.supportsAlternateIcons)
     case "get":
       result(UIApplication.shared.alternateIconName ?? "")
+    case "car":
+      // true only for a car's own audio (CarPlay); earphones and speakers are other kinds of port
+      let outs = AVAudioSession.sharedInstance().currentRoute.outputs
+      result(outs.contains { $0.portType == .carAudio })
     case "set":
       let n = call.arguments as? String ?? ""
       UIApplication.shared.setAlternateIconName(n.isEmpty ? nil : n) { err in
