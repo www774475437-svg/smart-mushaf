@@ -871,13 +871,13 @@ const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabS
 /// «درر» sits beside «المجلس» and, like it, is only in the builds he tries himself.
 bool get kDurarOn => !kStoreBuild;
 
-/// The mark of «درر»: a cut jewel, full like the other marks of the bar.
+/// The mark of «درر»: a paper plane, a word sent on to others; full like the other marks of the bar.
 class DurarIcon extends StatelessWidget {
   final double size;
   final Color color;
   const DurarIcon({super.key, this.size = 24, required this.color});
   @override
-  Widget build(BuildContext context) => Icon(Icons.diamond_rounded, size: size, color: color);
+  Widget build(BuildContext context) => Icon(Icons.send_rounded, size: size, color: color);
 }
 
 /// A request to show one of the main sections, made from a page that sits above them.
