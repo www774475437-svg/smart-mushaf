@@ -10,6 +10,7 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'hajuri.dart';
 import 'hifz_plan.dart';
+import 'smart_tafsir.dart';
 import 'tasmee.dart';
 
 /// Everything that is not on the home page, in tidy groups.
