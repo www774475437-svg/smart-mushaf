@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher, Brightness;
+
 import 'package:flutter/foundation.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,8 +25,28 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  ReadTheme get theme => ReadTheme.values[(_p.getInt('theme') ?? 0).clamp(0, 2)];
-  set theme(ReadTheme v) => _set('theme', v.index);
+  /// What he chose himself; [theme] is what is shown, which follows the phone when he asked for that.
+  ReadTheme get themeSaved => ReadTheme.values[(_p.getInt('theme') ?? 0).clamp(0, 2)];
+  bool get themeAuto => _p.getBool('themeAuto') ?? false;
+  set themeAuto(bool v) => _set('themeAuto', v);
+  ReadTheme get theme {
+    final s = themeSaved;
+    if (!themeAuto) return s;
+    if (PlatformDispatcher.instance.platformBrightness == Brightness.dark) return ReadTheme.night;
+    return s == ReadTheme.night ? ReadTheme.day : s;
+  }
+
+  set theme(ReadTheme v) {
+    _p.setBool('themeAuto', false);
+    _set('theme', v.index);
+  }
+
+  /// The colour of the app's marks and buttons (an index into kAccents).
+  int get accent => (_p.getInt('accent') ?? 0).clamp(0, 5);
+  set accent(int v) => _set('accent', v);
+
+  /// The phone went light or dark.
+  void poke() => notifyListeners();
 
   // ---- tasmee ----
   bool get tasOffline => _p.getBool('tasOffline2') ?? true;

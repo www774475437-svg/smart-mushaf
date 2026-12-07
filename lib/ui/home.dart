@@ -28,6 +28,8 @@ import 'search.dart';
 import 'share_image.dart';
 import 'smart_tafsir.dart';
 import 'stats.dart';
+import 'report.dart';
+import 'tests_hub.dart';
 import 'tools.dart';
 
 /// «تصفح»: the remembrances and supplications on top, then reading, then the tools to explore.
@@ -109,10 +111,12 @@ class HomeScreen extends StatelessWidget {
                 ),
                 // the prayer times, right under the adhkar
                 const PrayerCard(),
+                const HijriCard(),
                 const _KhatmaCard(),
                 // what he set for himself today
                 const TodayCard(),
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
+                const TestsCard(),
                 if (DateTime.now().weekday == DateTime.friday)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
@@ -169,8 +173,8 @@ class HomeScreen extends StatelessWidget {
                     ),
                     _pair(
                       _Tool('التفسير الذكي', Icons.lightbulb_rounded, const Color(0xFF8A5E24), 'تفسير الصفحة والبحث فيه', () => go(const SmartTafsirScreen())),
-                      _Tool('التقويم الهجري', Icons.calendar_month_rounded, const Color(0xFF34466F),
-                          hijriText(DateTime.now(), AppSettings.I.numOf('hijriShift', 0)), () => go(const HijriScreen())),
+                      _Tool('التقرير الأسبوعي', Icons.insights_rounded, const Color(0xFF34466F), 'ما قرأته وسمّعته في سبعة أيام',
+                          () => go(const WeeklyReportScreen())),
                     ),
                     _pair(
                       _Tool('أسماء الله الحسنى', Icons.menu_book_rounded, const Color(0xFF66508C), 'الأسماء وشرحها', () => go(const AsmaScreen())),
@@ -193,7 +197,7 @@ class HomeScreen extends StatelessWidget {
                     _pair(
                       _Tool('قضاء رمضان', Icons.nights_stay_rounded, const Color(0xFF9A5633),
                           left > 0 ? 'بقي ${ar(left)}' : 'سجّل أيامك', () => go(const QadaScreen())),
-                      _Tool('المزيد', Icons.apps_rounded, const Color(0xFF455A64), 'الاختبارات والتدبّر وسائر الأقسام',
+                      _Tool('المزيد', Icons.apps_rounded, const Color(0xFF455A64), 'خطة الحفظ والتدبّر',
                           () => go(MoreScreen(onTab: onTab))),
                     ),
                   ]),

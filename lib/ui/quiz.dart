@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/store.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'reader.dart';
 
@@ -345,140 +346,197 @@ class _QuizScreenState extends State<QuizScreen> {
     final cs = Theme.of(context).colorScheme;
     final c = cur;
     final q = QuranData.I;
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    final dark = isDark(context);
+    const good = Color(0xFF2E9E5B), bad = Color(0xFFD0483F);
+    Widget stat(String n, String t, Color col) => Expanded(
+          child: Column(children: [
+            Text(n, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: col, height: 1.3)),
+            Text(tr(t), style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
+          ]),
+        );
     return Scaffold(
       appBar: AppBar(
         title: Text(const ['اختبار أكمل الآية', 'اختبار المتشابهات', 'اختبار الحفظ', 'أسئلة أخطائي'][widget.kind]),
-        actions: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: 16),
-              child: Text('${ar(right)} من ${ar(total)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-            ),
-          ),
-        ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 10),
         children: [
+          // the result so far, in one calm card
+          SoftCard(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: Column(children: [
+              Row(children: [
+                stat(ar(right), 'صحيح', good),
+                stat(ar(total - right), 'خطأ', bad),
+                stat(total == 0 ? '—' : '${ar((right * 100 / total).round())}%', 'النسبة', brown),
+              ]),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: total == 0 ? 0 : right / total,
+                  minHeight: 6,
+                  color: good,
+                  backgroundColor: total == 0 ? brown.withValues(alpha: 0.12) : bad.withValues(alpha: 0.28),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
           if (widget.kind == 3)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text('بقي ${ar(UserStore.I.mistakes.length)} موضعًا أخطأت فيه. كل جواب صحيح يقرّبه من الحذف.',
-                  style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: brown, fontWeight: FontWeight.w600, height: 1.7)),
             ),
-          if (widget.kind == 2)
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (var t = 0; t < kQuizTypes.length; t++)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: ChoiceChip(
-                        label: Text(kQuizTypes[t]),
-                        selected: type == t,
-                        onSelected: (_) {
-                          type = t;
-                          _next();
-                        },
-                      ),
+          if (widget.kind != 3) ...[
+            LensTabs(
+              items: [(null, tr('محفوظي')), (null, tr('جزء')), (null, tr('القرآن كله'))],
+              selected: scope,
+              onChanged: (v) {
+                scope = v;
+                _rebuild();
+              },
+            ),
+            if (scope == 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: SoftCard(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 10, 2),
+                  child: Row(children: [
+                    Expanded(child: Text(tr('الجزء الذي تُختبر فيه'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700))),
+                    DropdownButton<int>(
+                      borderRadius: BorderRadius.circular(20),
+                      value: juz,
+                      underline: const SizedBox.shrink(),
+                      items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text('الجزء ${ar(j)}'))],
+                      onChanged: (v) {
+                        juz = v ?? juz;
+                        _rebuild();
+                      },
                     ),
-                ],
+                  ]),
+                ),
+              ),
+          ],
+          if (widget.kind == 2)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: SizedBox(
+                height: 42,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (var t = 0; t < kQuizTypes.length; t++)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: Pills<int>(
+                          values: [t],
+                          selected: type,
+                          label: (_) => kQuizTypes[t],
+                          onChanged: (_) {
+                            type = t;
+                            _next();
+                          },
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-          if (widget.kind != 3)
-          Row(
-            children: [
-              Expanded(
-                child: Pills<int>(
-                  values: const [0, 1, 2],
-                  selected: scope,
-                  label: (v) => v == 0 ? 'محفوظي' : (v == 1 ? 'جزء' : 'القرآن كله'),
-                  onChanged: (v) {
-                    scope = v;
-                    _rebuild();
-                  },
-                ),
-              ),
-              if (scope == 1)
-                DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
-                  value: juz,
-                  underline: const SizedBox.shrink(),
-                  items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text('الجزء ${ar(j)}'))],
-                  onChanged: (v) {
-                    juz = v ?? juz;
-                    _rebuild();
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           if (c == null)
-            Padding(
-              padding: const EdgeInsets.all(30),
+            SoftCard(
+              padding: const EdgeInsets.all(26),
               child: Text(
                 widget.kind == 3
                     ? tr('لا أخطاء عندك الآن، بارك الله فيك. ما تخطئ فيه في التسميع أو الاختبارات يظهر هنا أسئلةً حتى تتقنه.')
                     : scope == 0
-                    ? 'لم تسجّل محفوظًا بعد. علّم السور التي حفظتها في «التسميع»، أو اختر جزءًا من الأعلى.'
-                    : 'لا توجد أسئلة في هذا الموضع. اختر جزءًا آخر.',
+                        ? 'لم تسجّل محفوظًا بعد. علّم السور التي حفظتها في «التسميع»، أو اختر جزءًا من الأعلى.'
+                        : 'لا توجد أسئلة في هذا الموضع. اختر جزءًا آخر.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(height: 1.8),
               ),
             )
           else ...[
-            Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: kGoldDeep)),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cs.surface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: kGold.withValues(alpha: 0.5)),
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(color: brown.withValues(alpha: dark ? 0.18 : 0.11), borderRadius: BorderRadius.circular(30)),
+                child: Text('السؤال ${ar(total + (chosen == null ? 1 : 0))}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
               ),
-              child: Text(c.prompt,
-                  textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 22, height: 2.0)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, height: 1.6))),
+            ]),
+            const SizedBox(height: 10),
+            SoftCard(
+              tint: brown,
+              radius: 24,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(c.prompt, textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 22, height: 2.0)),
+              ),
             ),
             const SizedBox(height: 12),
             for (var i = 0; i < c.options.length; i++)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: chosen == null
-                      ? cs.surface
-                      : (i == c.correct
-                          ? const Color(0xFF43A047).withValues(alpha: 0.22)
-                          : (i == chosen ? Colors.red.withValues(alpha: 0.2) : cs.surface)),
-                  borderRadius: BorderRadius.circular(16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => _pick(i),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                            color: chosen != null && i == c.correct ? const Color(0xFF43A047) : Colors.grey.withValues(alpha: 0.3)),
+                padding: const EdgeInsets.only(bottom: 9),
+                child: Builder(builder: (context) {
+                  final isRight = chosen != null && i == c.correct;
+                  final isWrong = chosen != null && i == chosen && i != c.correct;
+                  final edge = isRight ? good : (isWrong ? bad : (dark ? Colors.white10 : const Color(0x14000000)));
+                  return Pulse(
+                    low: 0.98,
+                    child: Material(
+                      color: isRight ? good.withValues(alpha: 0.16) : (isWrong ? bad.withValues(alpha: 0.14) : cs.surface),
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => _pick(i),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(12, 11, 14, 11),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: edge, width: isRight || isWrong ? 1.6 : 1)),
+                          child: Row(children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: isRight ? good : (isWrong ? bad : brown.withValues(alpha: dark ? 0.18 : 0.11)),
+                                shape: BoxShape.circle,
+                              ),
+                              child: isRight
+                                  ? const Icon(Icons.check_rounded, size: 19, color: Colors.white)
+                                  : (isWrong
+                                      ? const Icon(Icons.close_rounded, size: 19, color: Colors.white)
+                                      : Text(ar(i + 1), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: brown))),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(c.options[i],
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: c.quranOptions
+                                      ? TextStyle(fontFamily: quranFont(), fontSize: 19, height: 1.9)
+                                      : const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                            ),
+                          ]),
+                        ),
                       ),
-                      child: Text(c.options[i],
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: c.quranOptions
-                              ? TextStyle(fontFamily: quranFont(), fontSize: 19, height: 1.9)
-                              : const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
-                  ),
-                ),
+                  );
+                }),
               ),
             if (chosen != null) ...[
               const SizedBox(height: 4),
               Text(
                 '${chosen == c.correct ? 'أحسنت' : 'الجواب الصحيح ملوّن بالأخضر'} • ${q.ayahs[c.g].ref}',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontWeight: FontWeight.w700, color: chosen == c.correct ? const Color(0xFF2E7D32) : Colors.red),
+                style: TextStyle(fontWeight: FontWeight.w700, color: chosen == c.correct ? good : bad),
               ),
               const SizedBox(height: 10),
               Row(

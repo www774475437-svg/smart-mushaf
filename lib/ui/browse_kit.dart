@@ -6,7 +6,7 @@ import '../services/settings.dart';
 import 'common.dart';
 
 /// The calm brown of the app's icons and marks.
-Color brownOf(BuildContext c) => isDark(c) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
+Color brownOf(BuildContext c) => accentOf(isDark(c));
 
 Color softInk(BuildContext c) => isDark(c) ? const Color(0xFFB9AE96) : const Color(0xFF8C8577);
 

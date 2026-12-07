@@ -1610,16 +1610,17 @@ class AudioBar extends StatelessWidget {
 
 /// Quick options sheet for reading.
 Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChanged}) {
-  return showModalBottomSheet(
-    context: context,
-    showDragHandle: true,
+  return showGlassPanel<void>(
+    context,
     builder: (ctx) => ListenableBuilder(
       listenable: AppSettings.I,
       builder: (ctx, _) {
         final st = AppSettings.I;
         return SafeArea(
+          top: false,
+          bottom: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

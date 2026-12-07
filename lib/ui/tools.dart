@@ -188,7 +188,104 @@ String hijriText(DateTime d, [int shift = 0]) {
   return '${ar(h.$3)} ${hijriMonths[(h.$2 - 1).clamp(0, 11)]} ${ar(h.$1)}';
 }
 
-/// «التقويم الهجري»: today's date, the month as a grid, and the coming occasions.
+/// The known occasions of the Hijri year: month, day, name.
+const List<(int, int, String)> kHijriMarks = [
+  (1, 1, 'رأس السنة الهجرية'),
+  (1, 10, 'يوم عاشوراء'),
+  (9, 1, 'أول رمضان'),
+  (9, 21, 'العشر الأواخر من رمضان'),
+  (10, 1, 'عيد الفطر'),
+  (12, 1, 'عشر ذي الحجة'),
+  (12, 9, 'يوم عرفة'),
+  (12, 10, 'عيد الأضحى'),
+  (12, 11, 'أيام التشريق'),
+];
+
+/// The occasions around a day: the name, how many days from that day (less than zero when it has
+/// passed), its date, and its Hijri date. Each occasion once, the nearest of it.
+List<(String, int, DateTime, (int, int, int))> hijriOccasions(DateTime today, int shift, {bool past = false}) {
+  final out = <(String, int, DateTime, (int, int, int))>[];
+  for (var k = past ? 1 : 0; k <= (past ? 200 : 360); k++) {
+    final i = past ? -k : k;
+    final d = DateTime(today.year, today.month, today.day + i);
+    final x = hijriOf(d, shift);
+    for (final m in kHijriMarks) {
+      if (m.$1 == x.$2 && m.$2 == x.$3 && !out.any((c) => c.$1 == m.$3)) out.add((m.$3, i, d, x));
+    }
+  }
+  return out;
+}
+
+/// «بعد 64 يومًا», «بعد يومين», «قبل 3 أيام».
+String daysAway(int n) {
+  if (n == 0) return 'اليوم';
+  final k = n.abs();
+  final w = k == 1 ? 'يوم' : (k == 2 ? 'يومين' : (k <= 10 ? '${ar(k)} أيام' : '${ar(k)} يومًا'));
+  return '${n > 0 ? 'بعد' : 'قبل'} $w';
+}
+
+String _hijriDate((int, int, int) h) => '${ar(h.$3)} ${hijriMonths[(h.$2 - 1).clamp(0, 11)]} ${ar(h.$1)} هـ';
+String _gregDate(DateTime d) => '${d.day}/${d.month}/${d.year} م';
+
+/// The Hijri calendar on the browse page, right under the prayer times: how long until the nearest
+/// occasion, today's date, and the occasion after it. A press opens the whole calendar.
+class HijriCard extends StatelessWidget {
+  final bool open;
+  const HijriCard({super.key, this.open = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    final shift = AppSettings.I.numOf('hijriShift', 0);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final all = hijriOccasions(today, shift);
+    if (all.isEmpty) return const SizedBox.shrink();
+    final first = all.first;
+    final next = all.length > 1 ? all[1] : null;
+    final name = first.$1 == 'أول رمضان' ? 'رمضان' : first.$1;
+    final card = SoftCard(
+      onTap: open ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())) : null,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Row(children: [
+        Container(
+          width: 62,
+          height: 62,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.18 : 0.11), borderRadius: BorderRadius.circular(18)),
+          child: first.$2 == 0
+              ? Icon(Icons.celebration_rounded, color: brown, size: 28)
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(ar(first.$2), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brown, height: 1.15)),
+                  ),
+                  Text(first.$2 == 1 ? tr('يوم') : (first.$2 == 2 ? tr('يومان') : (first.$2 <= 10 ? tr('أيام') : tr('يومًا'))),
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: brown, height: 1.3)),
+                ]),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(first.$2 == 0 ? 'اليوم $name' : 'بقي على $name',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5)),
+            Text('${tr('اليوم')} ${hijriText(today, shift)} هـ',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600, height: 1.6)),
+            if (next != null)
+              Text('ثم ${next.$1} ${daysAway(next.$2)}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+          ]),
+        ),
+        if (open) FwdIcon(color: soft),
+      ]),
+    );
+    return open ? Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 6), child: card) : card;
+  }
+}
+
+/// «التقويم الهجري»: today's date, the nearest occasion, the month as a grid, then the occasions
+/// to come and those that have passed, each with its two dates and how far it is.
 class HijriScreen extends StatefulWidget {
   const HijriScreen({super.key});
   @override
@@ -203,9 +300,44 @@ class _HijriScreenState extends State<HijriScreen> {
     AppSettings.I.setNum('hijriShift', _shift);
   }
 
+  Widget _list(BuildContext context, List<(String, int, DateTime, (int, int, int))> items) {
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    return SoftCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Column(children: [
+        for (var i = 0; i < items.length; i++) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(items[i].$1, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.5)),
+                  Text('${_hijriDate(items[i].$4)}  •  ${_gregDate(items[i].$3)}', style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: (items[i].$2 >= 0 ? brown : soft).withValues(alpha: isDark(context) ? 0.18 : 0.11),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Text(daysAway(items[i].$2),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: items[i].$2 >= 0 ? brown : soft)),
+              ),
+            ]),
+          ),
+          if (i < items.length - 1) Divider(height: 1, color: isDark(context) ? Colors.white10 : Colors.black12),
+        ],
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final brown = brownOf(context);
+    final soft = softInk(context);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final h = hijriOf(today, _shift);
@@ -213,56 +345,64 @@ class _HijriScreenState extends State<HijriScreen> {
     final first = DateTime(today.year, today.month, today.day - (h.$3 - 1));
     var len = 29;
     if (hijriOf(DateTime(first.year, first.month, first.day + 29), _shift).$2 == h.$2) len = 30;
-    // the occasions still ahead, within a year
-    const marks = <(int, int, String)>[
-      (1, 1, 'رأس السنة الهجرية'),
-      (1, 10, 'يوم عاشوراء'),
-      (9, 1, 'أول رمضان'),
-      (10, 1, 'عيد الفطر'),
-      (12, 9, 'يوم عرفة'),
-      (12, 10, 'عيد الأضحى'),
-    ];
-    final coming = <(String, int, DateTime)>[];
-    for (var i = 0; i <= 360 && coming.length < marks.length; i++) {
-      final d = DateTime(today.year, today.month, today.day + i);
-      final x = hijriOf(d, _shift);
-      for (final m in marks) {
-        if (m.$1 == x.$2 && m.$2 == x.$3 && !coming.any((c) => c.$1 == m.$3)) coming.add((m.$3, i, d));
-      }
-    }
+    final coming = hijriOccasions(today, _shift);
+    final gone = hijriOccasions(today, _shift, past: true).take(4).toList();
+    final marked = {for (final m in kHijriMarks) if (m.$1 == h.$2) m.$2};
     const week = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
     final lead = first.weekday % 7; // Sunday first
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+          child: Text(tr(t), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        );
     return Scaffold(
       appBar: AppBar(title: Text(tr('التقويم الهجري'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 10),
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              gradient: const LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [Color(0xFF34466F), Color(0xFF263352), Color(0xFF1B2338)],
+          SoftCard(
+            tint: brown,
+            radius: 26,
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            child: Row(children: [
+              Container(
+                width: 84,
+                height: 84,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: brown, borderRadius: BorderRadius.circular(24)),
+                child: Text(ar(h.$3),
+                    style: TextStyle(color: isDark(context) ? const Color(0xFF14110A) : Colors.white, fontSize: 40, fontWeight: FontWeight.w800, height: 1.2)),
               ),
-            ),
-            child: Column(children: [
-              Text(ar(h.$3), style: const TextStyle(color: Colors.white, fontSize: 56, fontWeight: FontWeight.w800, height: 1.2)),
-              Text('${hijriMonths[(h.$2 - 1).clamp(0, 11)]} ${ar(h.$1)} هـ',
-                  style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 20, fontWeight: FontWeight.w700, height: 1.7)),
-              Text('${week[today.weekday % 7]} • ${today.day}/${today.month}/${today.year} م',
-                  style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.8)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('اليوم'), style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w700, height: 1.5)),
+                  Text('${hijriMonths[(h.$2 - 1).clamp(0, 11)]} ${ar(h.$1)} هـ',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.5)),
+                  Text('${week[today.weekday % 7]}  •  ${_gregDate(today)}', style: TextStyle(fontSize: 13.5, color: soft, height: 1.7)),
+                ]),
+              ),
             ]),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          HijriCard(key: ValueKey(_shift), open: false),
+          const SizedBox(height: 12),
           SoftCard(
             padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
             child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+                child: Row(children: [
+                  Icon(Icons.calendar_month_rounded, color: brown, size: 20),
+                  const SizedBox(width: 8),
+                  Text('شهر ${hijriMonths[(h.$2 - 1).clamp(0, 11)]}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                  const Spacer(),
+                  Text('${ar(len)} يومًا', style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
+                ]),
+              ),
               Row(children: [
                 for (final w in week)
                   Expanded(
-                    child: Center(child: Text(w, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: softInk(context)))),
+                    child: Center(child: Text(w, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: soft))),
                   ),
               ]),
               const SizedBox(height: 8),
@@ -276,17 +416,22 @@ class _HijriScreenState extends State<HijriScreen> {
                           final day = r * 7 + c - lead + 1;
                           if (day < 1 || day > len) return const SizedBox(height: 38);
                           final on = day == h.$3;
+                          final mark = marked.contains(day);
                           return Center(
                             child: Container(
                               width: 38,
                               height: 38,
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(color: on ? brown : Colors.transparent, shape: BoxShape.circle),
+                              decoration: BoxDecoration(
+                                color: on ? brown : Colors.transparent,
+                                shape: BoxShape.circle,
+                                border: mark && !on ? Border.all(color: brown.withValues(alpha: 0.6), width: 1.4) : null,
+                              ),
                               child: Text(ar(day),
                                   style: TextStyle(
                                       fontSize: 15,
-                                      fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                                      color: on ? (isDark(context) ? const Color(0xFF1B1408) : Colors.white) : null)),
+                                      fontWeight: on || mark ? FontWeight.w800 : FontWeight.w600,
+                                      color: on ? (isDark(context) ? const Color(0xFF1B1408) : Colors.white) : (mark ? brown : null))),
                             ),
                           );
                         }),
@@ -295,9 +440,11 @@ class _HijriScreenState extends State<HijriScreen> {
                 ),
             ]),
           ),
-          const SizedBox(height: 14),
+          if (coming.isNotEmpty) ...[head('المواسم القادمة'), _list(context, coming)],
+          if (gone.isNotEmpty) ...[head('مواسم مضت'), _list(context, gone)],
+          head('ضبط التاريخ'),
           SoftCard(
-            padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
             child: Row(children: [
               Expanded(
                 child: Text(tr('ضبط التاريخ بحسب رؤية بلدك'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
@@ -311,30 +458,8 @@ class _HijriScreenState extends State<HijriScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
             child: Text(tr('التاريخ بالحساب، وقد يختلف يومًا عن رؤية الهلال في بلدك؛ قدّمه أو أخّره من هنا.'),
-                style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+                style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
           ),
-          if (coming.isNotEmpty) ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(8, 18, 8, 8),
-              child: Text(tr('المواسم القادمة'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            ),
-            SoftCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Column(children: [
-                for (var i = 0; i < coming.length; i++) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(children: [
-                      Expanded(child: Text(coming[i].$1, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700))),
-                      Text(coming[i].$2 == 0 ? 'اليوم' : 'بعد ${ar(coming[i].$2)} يومًا',
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: brown)),
-                    ]),
-                  ),
-                  if (i < coming.length - 1) Divider(height: 1, color: isDark(context) ? Colors.white10 : Colors.black12),
-                ],
-              ]),
-            ),
-          ],
         ],
       ),
     );

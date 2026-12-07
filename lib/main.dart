@@ -40,6 +40,7 @@ import 'ui/settings_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppSettings.I.init();
+  WidgetsBinding.instance.addObserver(_Bright());
   await UserStore.I.init();
   await Reciters.I.init();
   try {
@@ -63,6 +64,12 @@ Future<void> main() async {
   runApp(const SmartMushafApp());
   // the books he reads are read into memory while the app is idle, so opening them never stutters
   Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));
+}
+
+/// The phone went light or dark: the app follows when the reader asked it to.
+class _Bright with WidgetsBindingObserver {
+  @override
+  void didChangePlatformBrightness() => AppSettings.I.poke();
 }
 
 class SmartMushafApp extends StatelessWidget {

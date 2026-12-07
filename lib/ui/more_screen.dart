@@ -5,23 +5,11 @@ import '../services/settings.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/store.dart';
-import 'adhkar.dart';
-import 'asma.dart';
 import 'extras.dart';
-import 'fiqh_book.dart';
-import 'tools.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'hajuri.dart';
-import 'hifz_extras.dart';
 import 'hifz_plan.dart';
-import 'khatma.dart';
-import 'memorize.dart';
-import 'quiz.dart';
-import 'report.dart';
-import 'prayer_screen.dart';
-import 'reciters_screen.dart';
-import 'search.dart';
-import 'smart_tafsir.dart';
 import 'tasmee.dart';
 
 /// Everything that is not on the home page, in tidy groups.
@@ -32,23 +20,12 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    void tab(int i) {
-      Navigator.pop(context);
-      onTab(i);
-    }
-
     return Scaffold(
       appBar: AppBar(title: Text(tr('المزيد'))),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 30),
+        padding: EdgeInsets.only(bottom: barRoom(context)),
         children: [
           GroupCard(title: tr('الحفظ'), children: [
-            GroupTile(
-                icon: Icons.grid_view_rounded,
-                color: const Color(0xFF2E7D32),
-                title: tr('خريطة الحفظ'),
-                subtitle: tr('صفحات المصحف كلها ملوّنة بحسب حفظك'),
-                onTap: () => go(const HifzMapScreen())),
             GroupTile(
                 icon: Icons.flag_rounded,
                 color: const Color(0xFF1565C0),
@@ -56,91 +33,11 @@ class MoreScreen extends StatelessWidget {
                 subtitle: tr('ورد كل يوم مع تذكير'),
                 onTap: () => go(const HifzPlanScreen())),
             GroupTile(
-                icon: Icons.mic_rounded,
-                color: const Color(0xFFC62828),
-                title: tr('سمِّع داخل المصحف'),
-                onTap: () => go(TasmeeScreen(page: UserStore.I.lastPage))),
-            GroupTile(
-                icon: Icons.spatial_audio_off_rounded,
-                color: const Color(0xFFAD1457),
-                title: tr('تسميع سورة أو جزء كامل'),
-                subtitle: tr('من أول آية إلى آخرها والصفحات تنتقل وحدها'),
-                onTap: () => showTasmeeRangeSheet(context)),
-            GroupTile(
                 icon: Icons.hearing_rounded,
                 color: const Color(0xFF00838F),
                 title: tr('القراءة بالمتابعة'),
                 subtitle: tr('اقرأ بصوتك والتظليل يتبعك ويقلّب الصفحة'),
                 onTap: () => go(TasmeeScreen(page: UserStore.I.lastPage, follow: true))),
-            GroupTile(icon: Icons.record_voice_over_rounded, color: kEmerald, title: tr('الحفظ والتسميع والمراجعة'), onTap: () => go(const MemorizeScreen())),
-            if (kMajlisOn) GroupTile(icon: Icons.groups_rounded, color: kEmeraldDark, title: tr('مجلس الحفاظ'), onTap: () => tab(2)),
-          ]),
-          GroupCard(title: tr('الاختبارات والمتابعة'), children: [
-            GroupTile(
-                icon: Icons.school_rounded,
-                color: kEmerald,
-                title: tr('اختبار الحفظ'),
-                subtitle: tr('ثمانية أنواع: التالية والسابقة والكلمة الناقصة والترتيب وغيرها'),
-                onTap: () => go(const QuizScreen(kind: 2))),
-            GroupTile(
-                icon: Icons.fact_check_rounded,
-                color: const Color(0xFFC62828),
-                title: tr('أسئلة أخطائي'),
-                subtitle: tr('ما أخطأت فيه يعود أسئلةً حتى تتقنه'),
-                onTap: () => go(const QuizScreen(kind: 3))),
-            GroupTile(
-                icon: Icons.format_quote_rounded,
-                color: const Color(0xFF00695C),
-                title: tr('اختبار أول الآية'),
-                subtitle: tr('يظهر أول الآية وتكملها من حفظك'),
-                onTap: () => go(const FirstWordsScreen())),
-            GroupTile(
-                icon: Icons.quiz_rounded,
-                color: const Color(0xFF6A4C93),
-                title: tr('اختبار أكمل الآية'),
-                subtitle: tr('اختر تكملة الآية أو الآية التي بعدها'),
-                onTap: () => go(const QuizScreen(kind: 0))),
-            GroupTile(
-                icon: Icons.compare_arrows_rounded,
-                color: const Color(0xFF00838F),
-                title: tr('اختبار المتشابهات'),
-                subtitle: tr('الآيات التي يشتبه بعضها ببعض'),
-                onTap: () => go(const QuizScreen(kind: 1))),
-            GroupTile(
-                icon: Icons.insights_rounded,
-                color: kGoldDeep,
-                title: tr('التقرير الأسبوعي'),
-                subtitle: tr('ما قرأته وسمّعته في سبعة أيام'),
-                onTap: () => go(const WeeklyReportScreen())),
-            GroupTile(
-                icon: Icons.workspace_premium_rounded,
-                color: const Color(0xFFB8860B),
-                title: tr('الأهداف والأوسمة'),
-                subtitle: tr('ما أنجزته وما بقي لك'),
-                onTap: () => go(const AchievementsScreen())),
-            GroupTile(
-                icon: Icons.backup_rounded,
-                color: const Color(0xFF455A64),
-                title: tr('النسخ الاحتياطي'),
-                subtitle: tr('احفظ بياناتك واسترجعها'),
-                onTap: () => go(const BackupScreen())),
-          ]),
-          GroupCard(title: tr('القراءة والاستماع'), children: [
-            GroupTile(
-                icon: Icons.sticky_note_2_rounded,
-                color: const Color(0xFFB8860B),
-                title: tr('ملاحظاتي'),
-                subtitle: tr('ما كتبته على الآيات، مع البحث فيه'),
-                onTap: () => go(const NotesScreen())),
-            GroupTile(
-                icon: Icons.timer_rounded,
-                color: const Color(0xFF5D4037),
-                title: tr('مؤقّت القراءة'),
-                subtitle: tr('حدّد مدة الجلسة ويرنّ عند نهايتها'),
-                onTap: () => showReadTimer(context)),
-            GroupTile(icon: Icons.mic_external_on_rounded, color: const Color(0xFF6A4C93), title: tr('القرّاء'), onTap: () => go(const RecitersScreen())),
-            GroupTile(icon: Icons.event_available_rounded, color: const Color(0xFF1565C0), title: tr('الختمة'), onTap: () => go(const KhatmaScreen())),
-            GroupTile(icon: Icons.search_rounded, color: const Color(0xFF00838F), title: tr('البحث'), onTap: () => go(const SearchScreen())),
           ]),
           GroupCard(title: tr('التدبّر'), children: [
             GroupTile(
@@ -151,13 +48,6 @@ class MoreScreen extends StatelessWidget {
                 onTap: () => go(const HajuriTafsirScreen())),
             if (kUnfinishedOn || QuranData.I.asbab.isNotEmpty)
               GroupTile(icon: Icons.history_edu_rounded, color: const Color(0xFF6D4C41), title: tr('أسباب النزول'), onTap: () => go(const AsbabScreen())),
-          ]),
-          GroupCard(title: tr('العبادة'), children: [
-            GroupTile(icon: Icons.wb_sunny_rounded, color: kGoldDeep, title: tr('الأذكار'), subtitle: tr('الصباح والمساء والنوم وسائر الأحوال'), onTap: () => go(const AdhkarScreen())),
-            GroupTile(icon: Icons.volunteer_activism_rounded, color: kEmerald, title: tr('الأدعية من القرآن والسنة'), onTap: () => go(const DuaScreen())),
-            GroupTile(icon: Icons.menu_book_rounded, color: kEmerald, title: tr('شرح أسماء الله الحسنى'), onTap: () => go(const AsmaScreen())),
-            GroupTile(icon: Icons.calendar_month_rounded, color: kEmerald, title: tr('التقويم الهجري'), onTap: () => go(const HijriScreen())),
-            GroupTile(icon: Icons.access_time_filled_rounded, color: const Color(0xFF6D4C41), title: tr('أوقات الصلاة والقبلة'), onTap: () => go(const PrayerScreen())),
           ]),
         ],
       ),

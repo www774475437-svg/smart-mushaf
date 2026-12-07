@@ -13,6 +13,7 @@ import 'books.dart';
 import '../services/cloud.dart';
 import 'common.dart';
 import 'durar_forum.dart';
+import 'hifz_extras.dart';
 import 'reciters_screen.dart';
 import '../services/majlis_store.dart';
 import 'topics_screen.dart';
@@ -111,7 +112,31 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(tr('اللون'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      Text(tr('المظهر'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      const SizedBox(height: 12),
+                      LensTabs(
+                        items: [
+                          (Icons.brightness_auto_rounded, tr('حسب الجهاز')),
+                          (Icons.light_mode_rounded, tr('فاتح')),
+                          (Icons.dark_mode_rounded, tr('ليلي')),
+                        ],
+                        selected: st.themeAuto ? 0 : (st.theme == ReadTheme.night ? 2 : 1),
+                        onChanged: (i) {
+                          if (i == 0) {
+                            st.themeAuto = true;
+                          } else if (i == 1) {
+                            st.theme = st.themeSaved == ReadTheme.night ? ReadTheme.day : st.themeSaved;
+                          } else {
+                            st.theme = ReadTheme.night;
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      Text(tr('لون التطبيق'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      const SizedBox(height: 12),
+                      _accents(context, st),
+                      const SizedBox(height: 20),
+                      Text(tr('لون الصفحة'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                       const SizedBox(height: 12),
                       _themeDots(st),
                     ],
@@ -331,6 +356,13 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
                   ),
                 GroupTile(
+                  icon: Icons.backup_rounded,
+                  color: const Color(0xFF8A5E24),
+                  title: tr('النسخ الاحتياطي'),
+                  subtitle: tr('احفظ بياناتك واسترجعها'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
+                ),
+                GroupTile(
                   icon: Icons.ios_share_rounded,
                   color: const Color(0xFF8A5E24),
                   title: tr('الأجر بالنشر'),
@@ -379,6 +411,45 @@ class SettingsScreen extends StatelessWidget {
         },
       )),
     ));
+  }
+
+  /// The colours of the app: a round face of each, its name under it, and a ring on the chosen one.
+  Widget _accents(BuildContext context, AppSettings st) {
+    final dark = isDark(context);
+    return Wrap(spacing: 10, runSpacing: 10, children: [
+      for (var i = 0; i < kAccents.length; i++)
+        Pulse(
+          low: 0.94,
+          child: GestureDetector(
+            onTap: () => st.accent = i,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 92,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: dark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF6F5F1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                    color: i == st.accent ? (dark ? kAccents[i].$3 : kAccents[i].$2) : Colors.transparent, width: 2),
+              ),
+              child: Column(children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: dark ? kAccents[i].$3 : kAccents[i].$2,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.3 : 0.9), width: 2),
+                  ),
+                  child: i == st.accent ? Icon(Icons.check_rounded, size: 20, color: dark ? Colors.black : Colors.white) : null,
+                ),
+                const SizedBox(height: 8),
+                Text(tr(kAccents[i].$1), style: TextStyle(fontSize: 13.5, fontWeight: i == st.accent ? FontWeight.w800 : FontWeight.w600)),
+              ]),
+            ),
+          ),
+        ),
+    ]);
   }
 
   Widget _themeDots(AppSettings st) {

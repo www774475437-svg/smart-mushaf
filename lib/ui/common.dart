@@ -51,6 +51,20 @@ PageColors pageColors(ReadTheme t) {
 
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 
+/// The colours the reader may give the app: the name, its tone on light pages and on dark ones.
+const List<(String, Color, Color)> kAccents = [
+  ('الأصلي', Color(0xFF8A5E24), Color(0xFFD2B27A)),
+  ('الكحلي', Color(0xFF26386B), Color(0xFFA3B4EA)),
+  ('العنّابي', Color(0xFF7A2F3E), Color(0xFFE3A6B1)),
+  ('الفيروزي', Color(0xFF1F6F78), Color(0xFF8FD0D6)),
+  ('البنفسجي', Color(0xFF5B4A8A), Color(0xFFBDB0E8)),
+  ('الرمادي', Color(0xFF4F5B66), Color(0xFFB7C3CE)),
+];
+Color accentOf(bool dark) {
+  final a = kAccents[AppSettings.I.accent];
+  return dark ? a.$3 : a.$2;
+}
+
 ThemeData buildTheme(bool dark) {
   final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7); // the grey of the phone's settings
   final scheme = ColorScheme.fromSeed(
@@ -58,7 +72,7 @@ ThemeData buildTheme(bool dark) {
     brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
     // the app's accent is its warm brown; green is kept for what is right or done
-    primary: dark ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24),
+    primary: accentOf(dark),
     secondary: kGold,
     surface: dark ? const Color(0xFF101012) : Colors.white,
   );
@@ -130,7 +144,7 @@ ThemeData buildTheme(bool dark) {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26), side: BorderSide(color: dark ? Colors.white10 : Colors.transparent))),
-    dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), surfaceTintColor: Colors.transparent),
+    dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)), surfaceTintColor: Colors.transparent),
     bottomSheetTheme: const BottomSheetThemeData(
         surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)))),
     segmentedButtonTheme: SegmentedButtonThemeData(
@@ -397,7 +411,7 @@ class _LensTabsState extends State<LensTabs> {
   @override
   Widget build(BuildContext context) {
     final dark = widget.dark || isDark(context);
-    final tone = widget.tone ?? (dark ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24));
+    final tone = widget.tone ?? accentOf(dark);
     final idle = dark ? const Color(0xFFB9AE96) : const Color(0xFF6E6A62);
     final n = widget.items.length;
     final withIcons = widget.items.any((e) => e.$1 != null);
@@ -505,6 +519,52 @@ Future<T?> showGlassMenu<T>(BuildContext context, Offset at, List<(T, String, Ic
     barrierColor: Colors.black.withValues(alpha: 0.06),
     transitionDuration: const Duration(milliseconds: 260),
     pageBuilder: (ctx, a, _) => _GlassMenu<T>(at: at, items: items, anim: a),
+  );
+}
+
+/// A crystal panel that grows out of a corner of the screen, like the menus of the phone:
+/// what is behind shows through it, and a touch outside closes it.
+Future<T?> showGlassPanel<T>(BuildContext context, {required WidgetBuilder builder, bool left = true, double top = 0}) {
+  HapticFeedback.selectionClick();
+  final dir = Directionality.of(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: '',
+    barrierColor: Colors.black.withValues(alpha: 0.10),
+    transitionDuration: const Duration(milliseconds: 320),
+    pageBuilder: (ctx, a, _) {
+      final mq = MediaQuery.of(ctx);
+      final w = math.min(344.0, mq.size.width - 24);
+      final t = top > 0 ? top : mq.padding.top + 62;
+      return Stack(children: [
+        Positioned(
+          left: left ? 12 : null,
+          right: left ? null : 12,
+          top: t,
+          width: w,
+          child: AnimatedBuilder(
+            animation: a,
+            builder: (_, child) {
+              final x = a.value.clamp(0.0, 1.0);
+              final v = Curves.easeOutBack.transform(x);
+              return Opacity(
+                opacity: x,
+                child: Transform.scale(scale: 0.25 + 0.75 * v, alignment: left ? Alignment.topLeft : Alignment.topRight, child: child),
+              );
+            },
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: math.max(200.0, mq.size.height - t - mq.padding.bottom - 24)),
+              child: Glass(
+                radius: 30,
+                tint: 1.12,
+                child: Directionality(textDirection: dir, child: Builder(builder: builder)),
+              ),
+            ),
+          ),
+        ),
+      ]);
+    },
   );
 }
 
@@ -706,9 +766,12 @@ class Pills<T> extends StatelessWidget {
               duration: const Duration(milliseconds: 180),
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
               decoration: BoxDecoration(
-                color: v == selected ? (isDark(context) ? const Color(0xFF202022) : Colors.white) : Colors.transparent,
+                color: v == selected
+                    ? (isDark(context) ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.92))
+                    : (isDark(context) ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.42)),
                 borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: v == selected ? cs.primary : cs.outlineVariant.withValues(alpha: 0.7), width: v == selected ? 1.5 : 1),
+                border: Border.all(
+                    color: v == selected ? cs.primary : (isDark(context) ? Colors.white12 : Colors.white.withValues(alpha: 0.9)), width: v == selected ? 1.5 : 1.2),
                 boxShadow: v == selected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))] : null,
               ),
               child: Text(label(v),
