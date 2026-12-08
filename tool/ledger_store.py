@@ -207,7 +207,16 @@ for s in subs:
         ok(api('POST', '/v1/subscriptionAvailabilities', {'data': {'type': 'subscriptionAvailabilities', 'attributes': {'availableInNewTerritories': True},
            'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': s['id']}},
                              'availableTerritories': {'data': [{'type': 'territories', 'id': t} for t in ts_no_china]}}}}), 'availability ' + pid)
-    if not api('GET', f"/v1/subscriptions/{s['id']}/appStoreReviewScreenshot").get('data'):
+    if not api('GET', f"/v1/subscriptions/{s['id']}/subscriptionLocalizations").get('data'):
+        yr = 'yearly' in pid
+        ok(api('POST', '/v1/subscriptionLocalizations', {'data': {'type': 'subscriptionLocalizations', 'attributes': {'locale': 'ar-SA',
+           'name': 'الاشتراك السنوي' if yr else 'الاشتراك الشهري', 'description': 'قيود وأشخاص بلا حدّ في دفترك لمدة ' + ('سنة' if yr else 'شهر')},
+           'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': s['id']}}}}}), 'name and description ' + pid)
+    old = api('GET', f"/v1/subscriptions/{s['id']}/appStoreReviewScreenshot").get('data')
+    if old and (old['attributes'].get('assetDeliveryState') or {}).get('state') == 'FAILED':
+        api('DELETE', f"/v1/subscriptionAppStoreReviewScreenshots/{old['id']}")
+        old = None
+    if not old:
         print(('done: ' if upload('subscriptionAppStoreReviewScreenshots', 'subscription', 'subscriptions', s['id']) else 'FAILED: ') + 'review picture ' + pid)
 for p in iaps:
     pid = p['attributes']['productId']
@@ -217,7 +226,15 @@ for p in iaps:
         ok(api('POST', '/v1/inAppPurchaseAvailabilities', {'data': {'type': 'inAppPurchaseAvailabilities', 'attributes': {'availableInNewTerritories': True},
            'relationships': {'inAppPurchase': {'data': {'type': 'inAppPurchases', 'id': p['id']}},
                              'availableTerritories': {'data': [{'type': 'territories', 'id': t} for t in ts_no_china]}}}}), 'availability ' + pid)
-    if not api('GET', f"/v2/inAppPurchases/{p['id']}/appStoreReviewScreenshot").get('data'):
+    if not api('GET', f"/v2/inAppPurchases/{p['id']}/inAppPurchaseLocalizations").get('data'):
+        ok(api('POST', '/v1/inAppPurchaseLocalizations', {'data': {'type': 'inAppPurchaseLocalizations', 'attributes': {'locale': 'ar-SA',
+           'name': 'دعم الدفتر', 'description': 'دعم مرة واحدة لتطوير دفتر الحسابات'},
+           'relationships': {'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': p['id']}}}}}), 'name and description ' + pid)
+    old = api('GET', f"/v2/inAppPurchases/{p['id']}/appStoreReviewScreenshot").get('data')
+    if old and (old['attributes'].get('assetDeliveryState') or {}).get('state') == 'FAILED':
+        api('DELETE', f"/v1/inAppPurchaseAppStoreReviewScreenshots/{old['id']}")
+        old = None
+    if not old:
         print(('done: ' if upload('inAppPurchaseAppStoreReviewScreenshots', 'inAppPurchaseV2', 'inAppPurchases', p['id']) else 'FAILED: ') + 'review picture ' + pid)
 
 if DO != 'submit':
