@@ -5,7 +5,7 @@ name: Smart Ledger iOS
 # (the app record «دفتر الحسابات الذكي» was created in App Store Connect on 2026-12-08)
 # 2026-12-08: books mark, moving bar marks, location string; then the account (Google / Apple sign-in)
 # The app is signed while it is built, so the Sign in with Apple right is inside it.
-# 2026-12-08: membership (subscriptions, support), developer panel, account deletion
+# 2026-12-08: membership (subscriptions, support), developer panel, account deletion; plans and support at the bottom
 on:
   workflow_dispatch:
   push:
