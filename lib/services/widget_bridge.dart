@@ -1,16 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 
+import 'audio.dart';
 import 'prayer_ctl.dart';
+import '../ui/tools.dart' show hijriText;
 import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import 'settings.dart';
 import 'store.dart';
 
-/// Sends the app's data to the Android home-screen widgets.
+/// Sends the app's data to the home-screen widgets (Android and iPhone) and to the Apple Watch.
 class WidgetBridge {
   static Timer? _deb;
   static const _names = [
@@ -18,10 +21,36 @@ class WidgetBridge {
     'StreakWidget', 'TasmeeWidget', 'PlayerWidget', 'MajlisWidget', 'FawasilWidget', 'HifzWidget',
   ];
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+  static bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
+  static const _watch = MethodChannel('tibyan/watch');
 
   static void init() {
     if (!supported) return;
+    if (_ios) {
+      HomeWidget.setAppGroupId('group.com.abualathari.smartMushaf');
+      // the watch's buttons move the recitation on the phone
+      _watch.setMethodCallHandler((c) async {
+        if (c.method != 'cmd') return;
+        final a = AudioCtl.I;
+        switch (c.arguments as String?) {
+          case 'toggle':
+            if (a.currentG == null && !a.playing) {
+              final q = QuranData.I;
+              final ids = q.pageAyahs[UserStore.I.lastPage.clamp(1, 604)];
+              if (ids.isNotEmpty) await a.playRange(ids.first, q.surahEndG(q.ayahs[ids.first].s), continueAfter: true);
+            } else {
+              await a.toggle();
+            }
+          case 'next':
+            await a.next();
+          case 'previous':
+            await a.previous();
+        }
+        schedule();
+      });
+      AudioCtl.I.addListener(_watchSoon);
+    }
     UserStore.I.addListener(schedule);
     Reciters.I.addListener(schedule);
     schedule();
@@ -48,6 +77,29 @@ class WidgetBridge {
 
   static Future<void> _set(String k, String v) => HomeWidget.saveWidgetData<String>(k, v);
 
+  static Timer? _wdeb;
+  static void _watchSoon() {
+    _wdeb?.cancel();
+    _wdeb = Timer(const Duration(milliseconds: 800), () => _toWatch(null));
+  }
+
+  /// The watch keeps the times, the city, and what is being recited.
+  static Future<void> _toWatch(List<DateTime>? times) async {
+    try {
+      final a = AudioCtl.I;
+      final g = a.currentG;
+      final m = <String, dynamic>{
+        'city': PrayerCtl.I.city,
+        'hijri': '${hijriText(DateTime.now(), AppSettings.I.numOf('hijriShift', 0))} هـ',
+        'reciter': Reciters.I.current.name,
+        'title': g == null ? 'سورة ${surahName(QuranData.I.surahOfPage(UserStore.I.lastPage))}' : QuranData.I.ayahs[g].ref,
+        'playing': a.playing,
+      };
+      if (times != null) m['times'] = [for (final d in times) d.millisecondsSinceEpoch.toDouble()];
+      await _watch.invokeMethod('update', m);
+    } catch (_) {}
+  }
+
   static Future<void> update() async {
     if (!supported || !QuranData.I.loaded) return;
     try {
@@ -58,6 +110,9 @@ class WidgetBridge {
       await _set('co_s', 'صفحة $lp • الجزء ${q.juzOfPage(lp)} • اضغط لتكمل');
       await _set('co_u', 'smartmushaf://page?n=$lp');
 
+      await _set('kh_done', '${st.khatmaDone.length}');
+      await _set('kh_total', '${st.hasKhatma ? st.khatmaDays : 0}');
+      await _set('kh_name', st.khatmaName.isEmpty ? 'الختمة' : st.khatmaName);
       if (st.hasKhatma) {
         final d = st.khatmaToday;
         await _set('kh_m', 'ورد اليوم $d من ${st.khatmaDays}');
@@ -119,10 +174,13 @@ class WidgetBridge {
       if (t != null && t2 != null) {
         await _set('pr_times', [...t.times, t2.times[0]].map((e) => e.millisecondsSinceEpoch).join(','));
       }
+      await _set('pr_city', PrayerCtl.I.city);
+      await _set('pr_hijri', '${hijriText(now, AppSettings.I.numOf('hijriShift', 0))} هـ');
 
       for (final n in _names) {
-        await HomeWidget.updateWidget(name: n, androidName: n);
+        await HomeWidget.updateWidget(name: n, androidName: n, iOSName: n);
       }
+      if (_ios) await _toWatch(t == null || t2 == null ? null : [...t.times, t2.times[0]]);
     } catch (_) {}
   }
 }

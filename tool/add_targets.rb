@@ -1,0 +1,111 @@
+# Adds the home/lock-screen widgets and the Apple Watch app to the generated iOS project.
+require 'xcodeproj'
+require 'fileutils'
+
+team = ENV['APPLE_TEAM_ID'].to_s
+build_name = ENV['BUILD_NAME'] || '1.0.0'
+build_num = ENV['BUILD_NUM'] || '1'
+proj_path = 'ios/Runner.xcodeproj'
+proj = Xcodeproj::Project.open(proj_path)
+app = proj.targets.find { |t| t.name == 'Runner' }
+raise 'no Runner target' unless app
+
+def copy_dir(src, dst)
+  FileUtils.mkdir_p(dst)
+  Dir.glob("#{src}/*").each { |f| FileUtils.cp(f, dst) }
+end
+
+copy_dir('tool/ios_ext/Widgets', 'ios/TibyanWidgets')
+copy_dir('tool/ios_ext/Watch', 'ios/TibyanWatch')
+
+# the app itself shares the group with the widgets
+File.write('ios/Runner/Runner.entitlements', File.read('tool/ios_ext/Widgets/Widgets.entitlements'))
+app.build_configurations.each do |c|
+  c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'Runner/Runner.entitlements'
+end
+
+def common(t, team, name, num)
+  t.build_configurations.each do |c|
+    s = c.build_settings
+    s['DEVELOPMENT_TEAM'] = team unless team.empty?
+    s['CODE_SIGN_STYLE'] = 'Manual'
+    s['MARKETING_VERSION'] = name
+    s['CURRENT_PROJECT_VERSION'] = num
+    s['SWIFT_VERSION'] = '5.0'
+    s['GENERATE_INFOPLIST_FILE'] = 'NO'
+    s['SKIP_INSTALL'] = 'YES'
+    s['FLUTTER_BUILD_NAME'] = name
+    s['FLUTTER_BUILD_NUMBER'] = num
+  end
+end
+
+# ---------------- widgets ----------------
+w = proj.new_target(:app_extension, 'TibyanWidgets', :ios, '16.0')
+wg = proj.main_group.new_group('TibyanWidgets', 'TibyanWidgets')
+w.add_file_references([wg.new_file('TibyanWidgets.swift')])
+wg.new_file('Info.plist')
+wg.new_file('Widgets.entitlements')
+w.add_system_framework('WidgetKit')
+w.add_system_framework('SwiftUI')
+common(w, team, build_name, build_num)
+w.build_configurations.each do |c|
+  s = c.build_settings
+  s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.abualathari.smartMushaf.Widgets'
+  s['INFOPLIST_FILE'] = 'TibyanWidgets/Info.plist'
+  s['CODE_SIGN_ENTITLEMENTS'] = 'TibyanWidgets/Widgets.entitlements'
+  s['PRODUCT_NAME'] = 'TibyanWidgets'
+  s['TARGETED_DEVICE_FAMILY'] = '1'
+  s['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+  s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']
+  s['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
+end
+app.add_dependency(w)
+embed = app.new_copy_files_build_phase('Embed App Extensions')
+embed.dst_subfolder_spec = '13'
+bf = embed.add_file_reference(w.product_reference, true)
+bf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+
+# ---------------- Apple Watch ----------------
+wa = proj.new_target(:application, 'TibyanWatch', :watchos, '9.0')
+wag = proj.main_group.new_group('TibyanWatch', 'TibyanWatch')
+wa.add_file_references([wag.new_file('TibyanWatchApp.swift')])
+common(wa, team, build_name, build_num)
+wa.build_configurations.each do |c|
+  s = c.build_settings
+  s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.abualathari.smartMushaf.watchkitapp'
+  s['PRODUCT_NAME'] = 'TibyanWatch'
+  s['SDKROOT'] = 'watchos'
+  s['WATCHOS_DEPLOYMENT_TARGET'] = '9.0'
+  s['TARGETED_DEVICE_FAMILY'] = '4'
+  s['GENERATE_INFOPLIST_FILE'] = 'YES'
+  s['INFOPLIST_KEY_CFBundleDisplayName'] = 'تبيان'
+  s['INFOPLIST_KEY_WKCompanionAppBundleIdentifier'] = 'com.abualathari.smartMushaf'
+  s['INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp'] = 'NO'
+  s['INFOPLIST_KEY_UISupportedInterfaceOrientations'] = 'UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown'
+  s['ASSETCATALOG_COMPILER_APPICON_NAME'] = 'AppIcon'
+  s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks']
+end
+# the watch's icon, from the app's own
+assets = 'ios/TibyanWatch/Assets.xcassets'
+FileUtils.mkdir_p("#{assets}/AppIcon.appiconset")
+File.write("#{assets}/Contents.json", '{"info":{"author":"xcode","version":1}}')
+File.write("#{assets}/AppIcon.appiconset/Contents.json",
+           '{"images":[{"filename":"icon.png","idiom":"universal","platform":"watchos","size":"1024x1024"}],"info":{"author":"xcode","version":1}}')
+FileUtils.cp('ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png', "#{assets}/AppIcon.appiconset/icon.png") rescue nil
+wa.add_resources([wag.new_file('Assets.xcassets')])
+app.add_dependency(wa)
+wembed = app.new_copy_files_build_phase('Embed Watch Content')
+wembed.dst_subfolder_spec = '16'
+wembed.dst_path = '$(CONTENTS_FOLDER_PATH)/Watch'
+wbf = wembed.add_file_reference(wa.product_reference, true)
+wbf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+
+# the copy phases must run before the Flutter scripts that strip and sign
+[embed, wembed].each do |ph|
+  app.build_phases.delete(ph)
+  i = app.build_phases.index { |p| p.respond_to?(:name) && p.name.to_s.include?('Thin Binary') } || app.build_phases.length
+  app.build_phases.insert(i, ph)
+end
+
+proj.save
+puts 'added TibyanWidgets and TibyanWatch'

@@ -63,6 +63,14 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Add the widgets and the Apple Watch app
+        env:
+          BUILD_NAME: 1.0.${{ github.run_number }}
+          BUILD_NUM: ${{ github.run_number }}
+        run: |
+          gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
+          ruby tool/add_targets.rb
+
       - name: Build (unsigned archive)
         run: flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
 
@@ -93,12 +101,15 @@ jobs:
           json.dump({"key_id": e["ASC_KEY_ID"], "issuer_id": e["ASC_ISSUER_ID"], "key": e["ASC_KEY_P8"], "in_house": False},
                     open(os.path.join(e["RUNNER_TEMP"], "asc.json"), "w"))
           PY
-          fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier com.abualathari.smartMushaf \
-            --provisioning_name "Tibyan App Store" --force --output_path "$RUNNER_TEMP/pp" --filename appstore.mobileprovision
-          rm -f "$RUNNER_TEMP/asc.json"
-          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/appstore.mobileprovision")")
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$RUNNER_TEMP/pp/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          for pair in "com.abualathari.smartMushaf:Tibyan App Store" "com.abualathari.smartMushaf.Widgets:Tibyan Widgets Store" "com.abualathari.smartMushaf.watchkitapp:Tibyan Watch Store"; do
+            BID="${pair%%:*}"; NAME="${pair#*:}"; F="$(echo "$BID" | tr . _).mobileprovision"
+            fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BID" \
+              --provisioning_name "$NAME" --force --output_path "$RUNNER_TEMP/pp" --filename "$F"
+            UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/$F")")
+            cp "$RUNNER_TEMP/pp/$F" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          done
+          rm -f "$RUNNER_TEMP/asc.json"
           cat > eo.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -107,7 +118,7 @@ jobs:
           <key>teamID</key><string>${APPLE_TEAM_ID}</string>
           <key>signingStyle</key><string>manual</string>
           <key>signingCertificate</key><string>Apple Distribution</string>
-          <key>provisioningProfiles</key><dict><key>com.abualathari.smartMushaf</key><string>Tibyan App Store</string></dict>
+          <key>provisioningProfiles</key><dict><key>com.abualathari.smartMushaf</key><string>Tibyan App Store</string><key>com.abualathari.smartMushaf.Widgets</key><string>Tibyan Widgets Store</string><key>com.abualathari.smartMushaf.watchkitapp</key><string>Tibyan Watch Store</string></dict>
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF

@@ -21,7 +21,8 @@ d['io.flutter.embedded_views_preview'] = True
 # Google sign-in: the app's own client, and the address Google returns to
 IOS_CLIENT = '1081919849981-bgjho9b8jor9eqdvbsiv6ii0pc7uttjj'
 d['GIDClientID'] = IOS_CLIENT + '.apps.googleusercontent.com'
-d['CFBundleURLTypes'] = [{'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['com.googleusercontent.apps.' + IOS_CLIENT]}]
+d['CFBundleURLTypes'] = [{'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['com.googleusercontent.apps.' + IOS_CLIENT]},
+                       {'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['smartmushaf']}]
 p.write_bytes(plistlib.dumps(d))
 
 # deployment target (the speech and recognition plugins need a recent iOS)
@@ -117,3 +118,52 @@ class AppIconChannel: NSObject, FlutterPlugin {
 '''
     ad.write_text(a)
 print('ios icons ready:', ', '.join(ALT))
+
+
+# ---------------- the Apple Watch: the phone sends it the times and obeys its buttons ----------------
+a = ad.read_text()
+if 'WatchChannel' not in a:
+    m = re.search(r'GeneratedPluginRegistrant\.register\(with: ([^)]+)\)', a)
+    reg = m.group(1)
+    a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "WatchChannel") { WatchChannel.register(with: r) }' % reg, 1)
+    if 'import WatchConnectivity' not in a:
+        a = 'import WatchConnectivity\n' + a
+    a += """
+
+class WatchChannel: NSObject, FlutterPlugin, WCSessionDelegate {
+  static var ch: FlutterMethodChannel?
+  static let me = WatchChannel()
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let c = FlutterMethodChannel(name: "tibyan/watch", binaryMessenger: registrar.messenger())
+    ch = c
+    registrar.addMethodCallDelegate(me, channel: c)
+    if WCSession.isSupported() {
+      WCSession.default.delegate = me
+      WCSession.default.activate()
+    }
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "update", let m = call.arguments as? [String: Any] else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    if WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled {
+      try? WCSession.default.updateApplicationContext(m)
+    }
+    result(true)
+  }
+
+  func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    guard let cmd = message["cmd"] as? String else { return }
+    DispatchQueue.main.async { WatchChannel.ch?.invokeMethod("cmd", arguments: cmd) }
+  }
+
+  func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
+  func sessionDidBecomeInactive(_ session: WCSession) {}
+  func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
+}
+"""
+    ad.write_text(a)
+print('watch channel ready')
