@@ -16,6 +16,7 @@ d['NSMicrophoneUsageDescription'] = 'يستعمل التطبيق الميكرو�
 d['NSLocationUsageDescription'] = 'يستعمل التطبيق موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSLocationWhenInUseUsageDescription'] = d['NSLocationUsageDescription']
 d['LSApplicationCategoryType'] = 'public.app-category.education'
+d['ITSAppUsesNonExemptEncryption'] = False
 d['CFBundleURLTypes'] = [{'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['smartmushaf']}]
 p.write_bytes(plistlib.dumps(d))
 
