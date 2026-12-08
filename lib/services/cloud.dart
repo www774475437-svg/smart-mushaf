@@ -68,7 +68,7 @@ class Cloud extends ChangeNotifier {
     iosClientId: _iosClient,
   );
 
-  static bool get onApple => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get onApple => !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
 
   bool ready = false, busy = false;
   User? user;
