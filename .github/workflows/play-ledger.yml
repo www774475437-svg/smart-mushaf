@@ -1,0 +1,41 @@
+name: Smart Ledger Google Play
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'smart-ledger release tag whose .aab is sent (empty: the latest)'
+        default: ''
+      track:
+        default: 'internal'
+      status:
+        default: 'completed'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Get the bundle
+        run: |
+          T="${{ inputs.tag }}"
+          [ -z "$T" ] && T=$(curl -s https://api.github.com/repos/www774475437-svg/smart-ledger/releases/latest | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])")
+          echo "tag $T"
+          U=$(curl -s https://api.github.com/repos/www774475437-svg/smart-ledger/releases/tags/$T | python3 -c "import sys,json;print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.aab')][0])")
+          curl -sL "$U" -o "$RUNNER_TEMP/app.aab" && ls -la "$RUNNER_TEMP/app.aab"
+      - name: Send
+        env:
+          AAB: ${{ runner.temp }}/app.aab
+          TRACK: ${{ inputs.track }}
+          STATUS: ${{ inputs.status }}
+        run: |
+          python3 -m pip install google-auth requests -q
+          python3 tool/play_ledger.py
