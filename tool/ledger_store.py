@@ -121,6 +121,37 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
         'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
         'supportUrl': 'https://t.me/alhsaar4', 'marketingUrl': 'https://www774475437-svg.github.io/smart-ledger/'}}}), 'page texts ' + l['attributes']['locale'])
 
+# the 6.9-inch pictures (the size Apple asks for), from the store-shots branch of smart-ledger
+import glob
+files = sorted(glob.glob('shots/*.png'))
+for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
+    sets = api('GET', f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets").get('data', [])
+    st = next((x for x in sets if x['attributes']['screenshotDisplayType'] == 'APP_IPHONE_67'), None)
+    have = len(api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', [])) if st else 0
+    if have >= len(files) or not files:
+        print('6.9-inch pictures already there:', have)
+        continue
+    if st is None:
+        st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'},
+                 'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id']}}}}}).get('data')
+    else:
+        for sh in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
+            api('DELETE', f"/v1/appScreenshots/{sh['id']}")
+    up = 0
+    for f in files:
+        blob = open(f, 'rb').read()
+        r = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(blob)},
+                'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}}).get('data')
+        if not r:
+            continue
+        for op in r['attributes']['uploadOperations']:
+            q = urllib.request.Request(op['url'], method=op['method'], data=blob[op['offset']:op['offset'] + op['length']],
+                                       headers={h['name']: h['value'] for h in op['requestHeaders']})
+            urllib.request.urlopen(q, timeout=180).read()
+        up += 'error' not in api('PATCH', f"/v1/appScreenshots/{r['id']}", {'data': {'type': 'appScreenshots', 'id': r['id'],
+                                 'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
+    print('done: 6.9-inch pictures %d of %d' % (up, len(files)))
+
 # Apple's reviewer: the developer's contact as given for his other apps on this account
 contact = {k: None for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')}
 for other in api('GET', '/v1/apps?limit=50').get('data', []):

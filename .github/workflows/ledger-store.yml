@@ -22,4 +22,5 @@ jobs:
       MIN_BUILD: ${{ inputs.min_build }}
     steps:
       - uses: actions/checkout@v4
+      - run: git clone -q --depth 1 -b store-shots https://github.com/www774475437-svg/smart-ledger shots || mkdir shots
       - run: pip install -q pyjwt cryptography && python3 tool/ledger_store.py
