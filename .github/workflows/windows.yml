@@ -1,0 +1,75 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: 'Store build: without Majlis'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Download Quran data and fonts
+        shell: bash
+        run: python tool/build_data.py && bash tool/get_adhan.sh
+
+      - name: Put the fast recitation model inside the app
+        shell: bash
+        run: |
+          B=https://github.com/www774475437-svg/smart-mushaf-store/releases/download
+          curl -fsSL -o assets/asr/model.int8.onnx $B/asr-quran-ctc2-a75/model.int8.onnx
+          curl -fsSL -o assets/asr/tokens.txt $B/asr-quran-ctc2-a75/tokens.txt
+          curl -fsSL -o assets/asr/silero_vad.onnx $B/asr-quran-base/silero_vad.onnx
+
+      - name: Create Windows project
+        shell: bash
+        run: |
+          flutter create --org com.abualathari --project-name smart_mushaf --platforms windows .
+          cp tool/windows/main_windows.dart lib/main_windows.dart
+          flutter pub add just_audio_media_kit:^2.1.0 media_kit_libs_windows_audio
+          python - <<'PY'
+          import re, pathlib
+          # the window's title and the app's icon
+          rc = pathlib.Path('windows/runner/main.cpp')
+          s = rc.read_text(encoding='utf-8')
+          s = re.sub(r'window\.Create\(L"[^"]*"', 'window.Create(L"Tibyan Al-Quran"', s)
+          s = s.replace('Win32Window::Size size(1280, 720);', 'Win32Window::Size size(520, 900);')
+          rc.write_text(s, encoding='utf-8')
+          PY
+          python -m pip install pillow -q
+          python -c "from PIL import Image; Image.open('assets/images/logo.png').convert('RGBA').save('windows/runner/resources/app_icon.ico', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+
+      - name: Build
+        shell: bash
+        run: flutter build windows --release -t lib/main_windows.dart --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "Tibyan-Quran-Windows-1.0.${{ github.run_number }}.zip"
+          Get-ChildItem *.zip
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows
+          name: نسخة ويندوز
+          files: Tibyan-Quran-Windows-*.zip
+          make_latest: false
