@@ -1,0 +1,10 @@
+Sign in: the app asks the user to sign in once with Sign in with Apple or Google before the ledger opens; any Apple ID works, so no demo account is needed. After signing in the user types a name and gets an account number.
+
+The ledger itself (people, entries, reports) is stored on the device only. The account holds only the user's name and number.
+
+Account deletion: Settings > حسابك > «حذف حسابي نهائيًا» (Delete my account permanently).
+
+Subscriptions (Smart Ledger Plus, monthly / yearly): the app is free up to 100 people and 350 entries. Past that, adding new entries/people needs the subscription; everything already written stays readable, editable and exportable. Settings > «عضوية دفتر الحسابات» opens the membership page with both plans, Restore Purchases, Terms of Use (Apple standard EULA) and Privacy Policy.
+Tips (ledger.tip.*) are optional one-time consumable support on the same page, they unlock nothing.
+
+Voice: the microphone is used only to write entries by voice; speech recognition runs on the device (a model downloaded once on request).

@@ -1,0 +1,208 @@
+"""The App Store page of «دفتر الحسابات الذكي» through the App Store Connect API: what is there (DO=look),
+filling what is missing (DO=prepare), and sending it to Apple's review with its subscriptions and tips (DO=submit)."""
+import hashlib, json, os, sys, time, urllib.request, urllib.error
+import jwt
+
+e = os.environ
+tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
+                 e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
+D = 'tool/store/ledger/'
+
+
+def api(method, path, body=None):
+    req = urllib.request.Request('https://api.appstoreconnect.apple.com' + path, method=method,
+                                 data=json.dumps(body).encode() if body else None,
+                                 headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+    try:
+        r = urllib.request.urlopen(req, timeout=60).read()
+        return json.loads(r) if r else {}
+    except urllib.error.HTTPError as x:
+        msg = x.read().decode()[:3000]
+        print('HTTP', x.code, method, path.split('?')[0], msg)
+        return {'error': x.code, 'msg': msg}
+
+
+def ok(r, what):
+    good = 'error' not in r
+    print(('done: ' if good else 'FAILED: ') + what)
+    return good
+
+
+def rd(name):
+    return open(D + name, encoding='utf-8').read().strip()
+
+
+def pages(path):
+    out = []
+    while path:
+        r = api('GET', path)
+        out += r.get('data', [])
+        path = (r.get('links', {}).get('next') or '').replace('https://api.appstoreconnect.apple.com', '') or None
+    return out
+
+
+app = api('GET', '/v1/apps?filter[bundleId]=com.abualathari.smartLedger')['data'][0]
+aid = app['id']
+print('app:', app['attributes']['name'], aid, app['attributes'].get('primaryLocale'))
+vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=5')['data']
+for v in vs:
+    a = v['attributes']
+    b = api('GET', f"/v1/appStoreVersions/{v['id']}/build").get('data')
+    print('version', a['versionString'], a.get('appStoreState'), '| copyright', a.get('copyright'), '| build', b and b['attributes']['version'])
+    for l in api('GET', f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations").get('data', []):
+        la = l['attributes']
+        print('  page', la['locale'], {k: len(la.get(k) or '') for k in ('description', 'keywords', 'promotionalText')}, la.get('supportUrl'))
+        for s in api('GET', f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets?include=appScreenshots").get('data', []):
+            print('    screenshots', s['attributes']['screenshotDisplayType'], len((s.get('relationships', {}).get('appScreenshots', {}).get('data')) or []))
+builds = api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5').get('data', [])
+for b in builds:
+    print('build', b['attributes']['version'], b['attributes']['processingState'])
+groups = api('GET', f'/v1/apps/{aid}/subscriptionGroups').get('data', [])
+subs = []
+for g in groups:
+    for s in api('GET', f"/v1/subscriptionGroups/{g['id']}/subscriptions").get('data', []):
+        subs.append(s)
+        av = api('GET', f"/v1/subscriptions/{s['id']}/subscriptionAvailability").get('data')
+        sh = api('GET', f"/v1/subscriptions/{s['id']}/appStoreReviewScreenshot").get('data')
+        print('subscription', s['attributes']['productId'], s['attributes'].get('state'), '| availability', bool(av), '| review shot', bool(sh))
+iaps = api('GET', f'/v1/apps/{aid}/inAppPurchasesV2?limit=50').get('data', [])
+for p in iaps:
+    av = api('GET', f"/v2/inAppPurchases/{p['id']}/inAppPurchaseAvailability").get('data')
+    sh = api('GET', f"/v2/inAppPurchases/{p['id']}/appStoreReviewScreenshot").get('data')
+    print('in-app', p['attributes']['productId'], p['attributes'].get('state'), '| availability', bool(av), '| review shot', bool(sh))
+
+DO = e.get('DO', 'look')
+if DO not in ('prepare', 'submit'):
+    sys.exit(0)
+
+print('================ prepare')
+ts = [t['id'] for t in pages('/v1/territories?limit=200')]
+ts_no_china = [t for t in ts if t != 'CHN']
+
+if 'data' not in api('GET', f'/v1/apps/{aid}/appAvailabilityV2'):
+    ok(api('POST', '/v2/appAvailabilities', {
+        'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': True},
+                 'relationships': {'app': {'data': {'type': 'apps', 'id': aid}},
+                                   'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${t%s}' % t} for t in ts]}}},
+        'included': [{'type': 'territoryAvailabilities', 'id': '${t%s}' % t, 'attributes': {'available': t != 'CHN'},
+                      'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in ts]}), 'availability in %d countries (China mainland needs its own filings)' % len(ts_no_china))
+else:
+    print('availability already set')
+if not api('GET', f'/v1/appPriceSchedules/{aid}/manualPrices?limit=5').get('data'):
+    pts = api('GET', f'/v1/apps/{aid}/appPricePoints?filter[territory]=USA&limit=200').get('data', [])
+    free = next((x['id'] for x in pts if float(x['attributes']['customerPrice']) == 0.0), None)
+    ok(api('POST', '/v1/appPriceSchedules', {
+        'data': {'type': 'appPriceSchedules', 'relationships': {
+            'app': {'data': {'type': 'apps', 'id': aid}}, 'baseTerritory': {'data': {'type': 'territories', 'id': 'USA'}},
+            'manualPrices': {'data': [{'type': 'appPrices', 'id': '${p0}'}]}}},
+        'included': [{'type': 'appPrices', 'id': '${p0}', 'attributes': {'startDate': None},
+                      'relationships': {'appPricePoint': {'data': {'type': 'appPricePoints', 'id': free}}}}]}), 'price: free')
+else:
+    print('price already set')
+
+ver = next((v for v in vs if (v['attributes'].get('appStoreState') or '') in
+            ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')), None)
+if ver is None:
+    print('FAILED: no version open for changes')
+    sys.exit(0)
+vid = ver['id']
+ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid,
+   'attributes': {'copyright': '2026 أبو عبد الرحمن الأثري', 'releaseType': 'AFTER_APPROVAL'}}}), 'copyright, release after approval')
+
+want = int(e.get('MIN_BUILD') or 0)
+bs = [b for b in builds if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired') and int(b['attributes']['version']) >= want]
+build_ok = bool(bs) and ok(api('PATCH', f'/v1/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': bs[0]['id']}}),
+                           'build %s attached' % (bs[0]['attributes']['version'] if bs else ''))
+if not bs:
+    print('FAILED: no ready build numbered %d or later yet' % want)
+
+for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
+    ok(api('PATCH', f"/v1/appStoreVersionLocalizations/{l['id']}", {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': {
+        'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
+        'supportUrl': 'https://t.me/alhsaar4', 'marketingUrl': 'https://www774475437-svg.github.io/smart-ledger/'}}}), 'page texts ' + l['attributes']['locale'])
+
+# Apple's reviewer: the developer's contact as given for his other apps on this account
+contact = {k: None for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')}
+for other in api('GET', '/v1/apps?limit=50').get('data', []):
+    if other['id'] == aid or all(contact.values()):
+        continue
+    for ov in api('GET', f"/v1/apps/{other['id']}/appStoreVersions?limit=3").get('data', []):
+        od = (api('GET', f"/v1/appStoreVersions/{ov['id']}/appStoreReviewDetail").get('data') or {}).get('attributes', {})
+        for k in contact:
+            contact[k] = contact[k] or od.get(k)
+if e.get('PHONE'):
+    contact['contactPhone'] = e['PHONE']
+print('contact known:', {k: bool(v) for k, v in contact.items()})
+attrs = dict({k: v for k, v in contact.items() if v}, demoAccountRequired=False, notes=rd('review_notes.txt'))
+rdv = api('GET', f'/v1/appStoreVersions/{vid}/appStoreReviewDetail').get('data')
+if rdv:
+    ok(api('PATCH', f"/v1/appStoreReviewDetails/{rdv['id']}", {'data': {'type': 'appStoreReviewDetails', 'id': rdv['id'], 'attributes': attrs}}), 'review contact and notes')
+else:
+    ok(api('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': attrs,
+       'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}}), 'review contact and notes')
+
+shot = open(D + 'review.png', 'rb').read()
+
+
+def upload(kind, rel_name, rel_type, rid):
+    r = api('POST', f'/v1/{kind}', {'data': {'type': kind, 'attributes': {'fileName': 'review.png', 'fileSize': len(shot)},
+            'relationships': {rel_name: {'data': {'type': rel_type, 'id': rid}}}}}).get('data')
+    if not r:
+        return False
+    for op in r['attributes']['uploadOperations']:
+        q = urllib.request.Request(op['url'], method=op['method'], data=shot[op['offset']:op['offset'] + op['length']],
+                                   headers={h['name']: h['value'] for h in op['requestHeaders']})
+        urllib.request.urlopen(q, timeout=180).read()
+    return 'error' not in api('PATCH', f"/v1/{kind}/{r['id']}", {'data': {'type': kind, 'id': r['id'],
+                              'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(shot).hexdigest()}}})
+
+
+note = 'Settings > «عضوية دفتر الحسابات» (Smart Ledger membership). Free up to 100 people and 350 entries; the subscription removes the limits.'
+for s in subs:
+    pid = s['attributes']['productId']
+    api('PATCH', f"/v1/subscriptions/{s['id']}", {'data': {'type': 'subscriptions', 'id': s['id'], 'attributes': {'reviewNote': note}}})
+    if not api('GET', f"/v1/subscriptions/{s['id']}/subscriptionAvailability").get('data'):
+        ok(api('POST', '/v1/subscriptionAvailabilities', {'data': {'type': 'subscriptionAvailabilities', 'attributes': {'availableInNewTerritories': True},
+           'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': s['id']}},
+                             'availableTerritories': {'data': [{'type': 'territories', 'id': t} for t in ts_no_china]}}}}), 'availability ' + pid)
+    if not api('GET', f"/v1/subscriptions/{s['id']}/appStoreReviewScreenshot").get('data'):
+        print(('done: ' if upload('subscriptionAppStoreReviewScreenshots', 'subscription', 'subscriptions', s['id']) else 'FAILED: ') + 'review picture ' + pid)
+for p in iaps:
+    pid = p['attributes']['productId']
+    api('PATCH', f"/v2/inAppPurchases/{p['id']}", {'data': {'type': 'inAppPurchases', 'id': p['id'],
+        'attributes': {'reviewNote': 'One-time optional support (tip) on the membership page; it unlocks nothing.'}}})
+    if not api('GET', f"/v2/inAppPurchases/{p['id']}/inAppPurchaseAvailability").get('data'):
+        ok(api('POST', '/v1/inAppPurchaseAvailabilities', {'data': {'type': 'inAppPurchaseAvailabilities', 'attributes': {'availableInNewTerritories': True},
+           'relationships': {'inAppPurchase': {'data': {'type': 'inAppPurchases', 'id': p['id']}},
+                             'availableTerritories': {'data': [{'type': 'territories', 'id': t} for t in ts_no_china]}}}}), 'availability ' + pid)
+    if not api('GET', f"/v2/inAppPurchases/{p['id']}/appStoreReviewScreenshot").get('data'):
+        print(('done: ' if upload('inAppPurchaseAppStoreReviewScreenshots', 'inAppPurchaseV2', 'inAppPurchases', p['id']) else 'FAILED: ') + 'review picture ' + pid)
+
+if DO != 'submit':
+    sys.exit(0)
+print('================ submit')
+if not build_ok:
+    print('FAILED: not sent, the build is not attached')
+    sys.exit(0)
+rs = api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&limit=5').get('data', [])
+sub = rs[0] if rs else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+                           'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}}).get('data')
+if not sub:
+    print('FAILED: the review request could not be opened')
+    sys.exit(0)
+if not api('GET', f"/v1/reviewSubmissions/{sub['id']}/items").get('data'):
+    if not ok(api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}}), 'version added to the review request'):
+        sys.exit(0)
+# the first subscriptions and in-app purchases go to review together with this version
+for s in subs:
+    if s['attributes'].get('state') in ('READY_TO_SUBMIT', 'MISSING_METADATA', 'DEVELOPER_ACTION_NEEDED', 'REJECTED'):
+        ok(api('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions', 'relationships': {
+            'subscription': {'data': {'type': 'subscriptions', 'id': s['id']}}}}}), 'subscription sent with the version: ' + s['attributes']['productId'])
+for p in iaps:
+    if p['attributes'].get('state') in ('READY_TO_SUBMIT', 'MISSING_METADATA', 'DEVELOPER_ACTION_NEEDED', 'REJECTED'):
+        ok(api('POST', '/v1/inAppPurchaseSubmissions', {'data': {'type': 'inAppPurchaseSubmissions', 'relationships': {
+            'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': p['id']}}}}}), 'in-app sent with the version: ' + p['attributes']['productId'])
+r = api('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}})
+print('SENT TO APPLE REVIEW:', r['data']['attributes'].get('state') if 'data' in r else 'FAILED')
