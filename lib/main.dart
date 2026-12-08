@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show ScrollDirection, RenderRepaintBoundary;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -101,21 +104,9 @@ class SmartMushafApp extends StatelessWidget {
           // a wide screen (iPad, an unfolded phone): the app keeps a phone's comfortable width in the middle
           navigatorKey: BarRoutes.navKey,
           navigatorObservers: [BarRoutes.I],
-          builder: (context, nav) {
-            final mq = MediaQuery.of(context);
-            const maxW = 720.0;
-            final child = nav == null ? null : _WithBar(child: nav);
-            if (child == null || mq.size.width <= maxW) return child ?? const SizedBox.shrink();
-            return ColoredBox(
-              color: pageColors(AppSettings.I.theme).bg,
-              child: Center(
-                child: SizedBox(
-                  width: maxW,
-                  child: MediaQuery(data: mq.copyWith(size: Size(maxW, mq.size.height)), child: ClipRect(child: child)),
-                ),
-              ),
-            );
-          },
+          builder: (context, nav) => AppSettings.shots
+              ? RepaintBoundary(key: shotKey, child: _frame(context, nav))
+              : _frame(context, nav),
           home: const Boot(),
         );
       },
@@ -226,7 +217,11 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     MajlisStore.I.load();
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) maybeShowNews(context);
+      if (AppSettings.shots) {
+        _shots();
+      } else if (mounted) {
+        maybeShowNews(context);
+      }
     });
     if (WidgetBridge.supported) {
       WidgetBridge.init();
@@ -234,6 +229,19 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         if (u != null) _fromWidget(u);
       }).catchError((_) {});
       _sub = HomeWidget.widgetClicked.listen(_fromWidget, onError: (_) {});
+    }
+  }
+
+  /// For the store pictures (--dart-define=SHOTS=1): the main sections one after another, 12 seconds each.
+  Future<void> _shots() async {
+    for (final t in [kTabMushaf, kTabBrowse, kTabListen, kTabLibrary]) {
+      if (!mounted) return;
+      _show(t);
+      // ignore: avoid_print
+      print('SHOT $t');
+      await Future.delayed(const Duration(seconds: 8));
+      await _saveShot('shot_$t');
+      await Future.delayed(const Duration(seconds: 2));
     }
   }
 
@@ -479,5 +487,41 @@ class _WithBar extends StatelessWidget {
         ]);
       },
     );
+  }
+}
+
+/// What the navigator shows, kept to a phone's comfortable width on a wide screen.
+Widget _frame(BuildContext context, Widget? nav) {
+  final mq = MediaQuery.of(context);
+  const maxW = 720.0;
+  final child = nav == null ? null : _WithBar(child: nav);
+  if (child == null || mq.size.width <= maxW) return child ?? const SizedBox.shrink();
+  return ColoredBox(
+    color: pageColors(AppSettings.I.theme).bg,
+    child: Center(
+      child: SizedBox(
+        width: maxW,
+        child: MediaQuery(data: mq.copyWith(size: Size(maxW, mq.size.height)), child: ClipRect(child: child)),
+      ),
+    ),
+  );
+}
+
+/// The whole app as one picture, for the store pictures (SHOTS=1 only).
+final shotKey = GlobalKey();
+
+Future<void> _saveShot(String name) async {
+  try {
+    final b = shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (b == null) return;
+    final img = await b.toImage(pixelRatio: 3.0);
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    final dir = await getApplicationDocumentsDirectory();
+    File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+    // ignore: avoid_print
+    print('SAVED ${dir.path}/$name.png');
+  } catch (e) {
+    // ignore: avoid_print
+    print('SHOT FAILED $e');
   }
 }

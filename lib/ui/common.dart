@@ -882,7 +882,8 @@ String hizbLabel(int hq) {
 /// «المجلس» shows everywhere while it is tried on TestFlight; a visitor sees the circles and «قريبًا» at the subscription.
 /// Before a version goes to App Review this is decided again.
 /// A build made for the stores carries no «المجلس» at all; it is only in the builds he tries himself.
-const bool kStoreBuild = bool.fromEnvironment('STORE');
+/// --dart-define=STORE=1 (or =true) makes the store build.
+const bool kStoreBuild = String.fromEnvironment('STORE') == '1' || bool.fromEnvironment('STORE');
 bool get kMajlisOn => !kStoreBuild && majlisVisible.value;
 
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.

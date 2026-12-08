@@ -11,6 +11,10 @@ on:
         description: 'Sign and send to the Mac App Store'
         type: boolean
         default: true
+      page:
+        description: 'Store page: none, prepare, submit'
+        type: string
+        default: 'prepare'
 
 permissions:
   contents: write
@@ -92,16 +96,6 @@ jobs:
           kill $PID || true
           tail -80 $GITHUB_WORKSPACE/shots/run.log
 
-      - name: Keep the pictures on the mac-shots branch
-        if: always()
-        run: |
-          cd shots
-          git init -q -b mac-shots
-          git config user.name "${{ github.repository_owner }}"
-          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
-          git add -A && git commit -q -m "صور تجربة نسخة الماك"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mac-shots
-
       - name: Sign and send to the Mac App Store
         if: ${{ inputs.upload }}
         run: |
@@ -152,3 +146,39 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           xcrun altool --validate-app -f "$RUNNER_TEMP/Tibyan.pkg" -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" || true
           xcrun altool --upload-app -f "$RUNNER_TEMP/Tibyan.pkg" -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Store pictures (the app draws each section itself)
+        if: ${{ inputs.page != 'none' }}
+        run: |
+          flutter build macos --release --build-name=$MAC_VER --build-number=$MAC_BUILD --dart-define=STORE=1 --dart-define=SHOTS=1
+          APP="$PWD/build/macos/Build/Products/Release/Tibyan Al-Quran.app"
+          D=~/Library/Containers/com.abualathari.smartMushaf/Data/Documents
+          rm -f $D/shot_*.png
+          "$APP/Contents/MacOS/Tibyan Al-Quran" > shots/shots_run.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 120); do [ "$(grep -c SAVED shots/shots_run.log)" -ge 4 ] && break; sleep 1; done
+          screencapture -x shots/screen_shots.png || true
+          kill $PID || true
+          grep -E "SHOT|SAVED" shots/shots_run.log || true
+          cp $D/shot_*.png shots/ || true
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          python3 tool/mac_shots.py
+          cp mac_store/*.png shots/
+
+      - name: Store page (texts, pictures, build, review contact)
+        if: ${{ inputs.page == 'prepare' || inputs.page == 'submit' }}
+        env:
+          DO: ${{ inputs.page }}
+          WAIT_MIN: '30'
+        run: python3 tool/mac_page.py
+
+      - name: Keep the pictures on the mac-shots branch
+        if: always()
+        run: |
+          cd shots
+          git init -q -b mac-shots
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "صور تجربة نسخة الماك"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mac-shots
+
