@@ -230,6 +230,19 @@ class BigHead extends StatelessWidget {
   }
 }
 
+/// A main page: its big title and buttons stay at the top while what is under them scrolls.
+class HeadedList extends StatelessWidget {
+  final Widget head;
+  final EdgeInsetsGeometry? padding;
+  final List<Widget> children;
+  const HeadedList({super.key, required this.head, this.padding, required this.children});
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        head,
+        Expanded(child: ListView(padding: padding, children: children)),
+      ]);
+}
+
 /// A card of rows, each with a leading widget, a title, a line under it and something at its end.
 class ListCard extends StatelessWidget {
   final List<Widget> rows;

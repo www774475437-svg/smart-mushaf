@@ -215,13 +215,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
             final hits = f.isEmpty
                 ? const <TafsirSource>[]
                 : [...tafsirs, ...lugha, ...langs].where((t) => normalizeAr('${t.name} ${t.author} ${t.langName}').contains(f)).toList();
-            return ListView(
+            return HeadedList(
               padding: EdgeInsets.only(bottom: barRoom(context)),
+              head: BigHead('المكتبة', actions: [
+                (Icons.search_rounded, 'البحث في القرآن', () => _go(const SearchScreen())),
+                (Icons.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
+              ]),
               children: [
-                BigHead('المكتبة', actions: [
-                  (Icons.search_rounded, 'البحث في القرآن', () => _go(const SearchScreen())),
-                  (Icons.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
-                ]),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: TextField(

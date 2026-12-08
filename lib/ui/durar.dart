@@ -967,7 +967,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
               backgroundColor: _bg(context),
               surfaceTintColor: Colors.transparent,
               title: Text(me ? tr('صفحتي') : name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
-          body: Column(children: [
+          body: ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 20), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
               child: Column(children: [
@@ -1108,11 +1108,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                   ),
               ]),
             ),
-            Expanded(
-              child: l.isEmpty
-                  ? _Empty(lists[t].$3)
-                  : ListView.builder(padding: const EdgeInsets.only(bottom: 40), itemCount: l.length, itemBuilder: (c, i) => DurraRow(l[i], key: ValueKey(l[i].id))),
-            ),
+            if (l.isEmpty) SizedBox(height: 240, child: _Empty(lists[t].$3)) else for (final d in l) DurraRow(d, key: ValueKey(d.id)),
           ]),
         );
       },

@@ -938,7 +938,7 @@ class _NavPillState extends State<NavPill> {
     (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
     (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
     (kTabMajlis, Icons.groups_rounded, 'المجلس'),
-    (kTabDurar, Icons.auto_stories_outlined, 'درر'),
+    (kTabDurar, Icons.send_rounded, 'درر'),
     (kTabListen, Icons.headphones_rounded, 'استمع'),
     (kTabLibrary, Icons.library_books_rounded, 'المكتبة'),
   ];

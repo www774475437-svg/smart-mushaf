@@ -53,29 +53,13 @@ class HomeScreen extends StatelessWidget {
             final hour = DateTime.now().hour;
             final evening = hour >= 15 || hour < 3;
             final left = AppSettings.I.numOf('qadaOwed', 0) - AppSettings.I.numOf('qadaDone', 0);
-            return ListView(
+            return HeadedList(
               padding: EdgeInsets.only(bottom: barRoom(context)),
+              head: BigHead('تصفح', actions: [
+                (Icons.search_rounded, tr('البحث'), () => go(const SearchScreen())),
+                (Icons.settings_rounded, tr('الإعدادات'), () => onTab(4)),
+              ]),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 14, 16, 4),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(tr('تصفح'), style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.3))),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(26),
-                          boxShadow: dark ? null : const [BoxShadow(color: Color(0x145A4020), blurRadius: 12, offset: Offset(0, 3))],
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(tooltip: tr('البحث'), onPressed: () => go(const SearchScreen()), icon: const Icon(Icons.search_rounded)),
-                          IconButton(tooltip: tr('الإعدادات'), onPressed: () => onTab(4), icon: const Icon(Icons.settings_rounded)),
-                        ]),
-                      ),
-                    ],
-                  ),
-                ),
                 AppSettings.I.hintSeen('home_mic')
                     ? const SizedBox.shrink()
                     : Padding(

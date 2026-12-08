@@ -114,13 +114,13 @@ class _ListenScreenState extends State<ListenScreen> {
               final mujawwad = [...rs.perAyah, ...rs.all].where((r) => has(r, 'مجود')).toList();
               final muallim = [...rs.perAyah, ...rs.all].where((r) => has(r, 'معلم')).toList();
               final others = rs.all.where((r) => r.sub.isNotEmpty && !r.sub.contains('حفص')).toList();
-              return ListView(
+              return HeadedList(
                 padding: EdgeInsets.only(bottom: barRoom(context) + 70),
+                head: BigHead('استمع', actions: [
+                  (Icons.search_rounded, 'البحث', () => _go(const SearchScreen())),
+                  (Icons.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
+                ]),
                 children: [
-                  BigHead('استمع', actions: [
-                    (Icons.search_rounded, 'البحث', () => _go(const SearchScreen())),
-                    (Icons.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
-                  ]),
                   // the reciter in use, and listening from where the reading stopped
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),

@@ -65,7 +65,7 @@ class TasmeeModesScreen extends StatelessWidget {
         ]);
     return Scaffold(
       appBar: AppBar(title: Text(tr('أوضاع الحفظ والتسميع'))),
-      body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      body: ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 20), children: [
         group('الحفظ الجديد', [
           row(Icons.school_rounded, kEmerald, 'طريقة الحفظ', 'قراءة فاستماع فتكرار، ثم يسمّع لك التطبيق ولا تنتقل حتى تتقن', const HifzMethodScreen()),
         ]),
@@ -278,7 +278,7 @@ class _PageLinkScreenState extends State<PageLinkScreen> {
     final pg = page;
     return Scaffold(
       appBar: AppBar(title: Text(tr('ربط الصفحات'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 40), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, barRoom(context) + 20), children: [
         _tabs(cs),
         const SizedBox(height: 14),
         if (joins.isEmpty)
@@ -414,7 +414,7 @@ class _AlikeScreenState extends State<AlikeScreen> {
     final groups = alikeGroups().values.where((v) => v.any((g) => q.ayahs[g].juz == juz)).toList();
     return Scaffold(
       appBar: AppBar(title: Text(tr('المتشابهات'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
         Row(children: [
           Text(tr('الجزء'), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(width: 12),
@@ -514,7 +514,7 @@ class _JuzExamScreenState extends State<JuzExamScreen> {
     final p1 = q.ayahs[q.juzStartG[juz]].page, p2 = q.ayahs[_end].page;
     return Scaffold(
       appBar: AppBar(title: Text(tr('اختبار الجزء'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 40), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, barRoom(context) + 20), children: [
         // the juz, large in the middle, with a step on each side
         Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),

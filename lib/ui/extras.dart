@@ -10,6 +10,7 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
 import '../services/store.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'reader.dart';
 import '../data/kutub.dart';
@@ -241,7 +242,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
     final q = QuranData.I;
     Widget body;
     if (!started) {
-      body = ListView(padding: const EdgeInsets.all(16), children: [
+      body = ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, barRoom(context) + 20), children: [
         Text(tr('يظهر لك أول الآية، وتكملها أنت من حفظك، ثم تكشفها لتتأكد.'), style: TextStyle(height: 1.8, fontSize: 15)),
         const SizedBox(height: 14),
         SegmentedButton<bool>(
@@ -285,7 +286,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
       );
     } else if (at >= qs.length) {
       final pct = (right * 100 / qs.length).round();
-      body = ListView(padding: const EdgeInsets.all(18), children: [
+      body = ListView(padding: EdgeInsets.fromLTRB(18, 18, 18, barRoom(context) + 20), children: [
         const SizedBox(height: 10),
         Center(
           child: Container(
@@ -320,7 +321,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
       final head = ws.take(ws.length > 6 ? 3 : 2).join(' ');
       final style = TextStyle(fontFamily: quranFont(), fontSize: 26, height: 2.1);
       body = Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).padding.bottom),
         child: Column(children: [
           LinearProgressIndicator(value: at / qs.length, minHeight: 6, borderRadius: BorderRadius.circular(6)),
           const SizedBox(height: 8),

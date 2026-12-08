@@ -15,6 +15,7 @@ import 'common.dart';
 import 'durar.dart' show pickFace;
 import 'durar_forum.dart';
 import 'hifz_extras.dart';
+import 'licenses.dart';
 import 'reciters_screen.dart';
 import '../services/majlis_store.dart';
 import 'topics_screen.dart';
@@ -415,6 +416,13 @@ class SettingsScreen extends StatelessWidget {
                   color: Color(0xFF607D8B),
                   title: tr('المصادر'),
                   subtitle: tr('نص المصحف والتفاسير من مصادر مفتوحة (Tanzil، مجمع الملك فهد، Quran.com)، والتلاوات من EveryAyah و MP3Quran'),
+                ),
+                GroupTile(
+                  icon: Icons.gavel_rounded,
+                  color: const Color(0xFF607D8B),
+                  title: tr('التراخيص'),
+                  subtitle: tr('أصحاب نماذج الصوت والمصادر المفتوحة ورخصهم'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LicensesScreen())),
                 ),
               ]),
             ],

@@ -66,11 +66,19 @@ class AppSettings extends ChangeNotifier {
   set tasShowHeard(bool v) => _set('tasShowHeard', v);
 
   /// 0 forgiving, 1 normal, 2 exact
-  int get tasStrict => (_p.getInt('tasStrict') ?? 1).clamp(0, 2);
+  int get tasStrict => (_p.getInt('tasStrict') ?? 0).clamp(0, 2);
   set tasStrict(int v) => _set('tasStrict', v);
 
   /// seconds of silence before the next word is shown by itself; 0 = never
   int get tasAutoHint => _p.getInt('tasAutoHint') ?? 0;
+
+  /// Seconds of silence before the first word is shown, written (0: never).
+  int get tasWordSecs => _p.getInt('tasWordSecs') ?? 5;
+  set tasWordSecs(int v) => _set('tasWordSecs', v);
+
+  /// Reciting from another place of the Quran moves the page there by itself.
+  bool get tasLeap => _p.getBool('tasLeap') ?? true;
+  set tasLeap(bool v) => _set('tasLeap', v);
   set tasAutoHint(int v) => _set('tasAutoHint', v);
 
   /// A light note under the page when the ayah he is in has look-alikes elsewhere
@@ -91,7 +99,7 @@ class AppSettings extends ChangeNotifier {
   set tasPromptSecs(int v) => _set('tasPromptSecs', v);
   bool get tasChime => _p.getBool('tasChime') ?? true;
   set tasChime(bool v) => _set('tasChime', v);
-  String get tasPromptReciter => _p.getString('tasPromptReciter') ?? 'Muhammad_Ayyoub_128kbps';
+  String get tasPromptReciter => _p.getString('tasPromptReciter') ?? 'ea:Maher_AlMuaiqly_64kbps';
   set tasPromptReciter(String v) => _set('tasPromptReciter', v);
 
   bool get tasAutoNext => _p.getBool('tasAutoNext') ?? false;

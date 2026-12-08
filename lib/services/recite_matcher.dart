@@ -480,3 +480,123 @@ class SelfFix {
     return n;
   }
 }
+
+const List<List<String>> _openers = [
+  ['اعوذ', 'بالله', 'من', 'الشيطان', 'الرجيم'],
+  ['بسم', 'الله', 'الرحمن', 'الرحيم'],
+];
+
+/// How many of the words heard from [from] are the isti'adha and the basmala said before an
+/// ayah (whole, or as far as they have been said yet): they are not part of what is recited.
+int openerLen(List<String> heard, int from) {
+  var at = from;
+  for (final o in _openers) {
+    final left = heard.length - at;
+    if (left <= 0) break;
+    final n = left < o.length ? left : o.length;
+    var same = 0;
+    for (var k = 0; k < n; k++) {
+      if (sameWord(heard[at + k], o[k])) same++;
+    }
+    // said whole, one garbled word is forgiven; still being said, every word must agree
+    if (sameWord(heard[at], o[0]) && (n == o.length ? same >= n - 1 : same == n)) at += n;
+  }
+  return at - from;
+}
+
+/// A place in the whole Quran that a run of heard words belongs to.
+class LocHit {
+  /// The ayah and the word in it where the run begins, and where he goes on after it.
+  final int g, pos, endG, endPos;
+
+  /// How many words the run holds.
+  final int n;
+  const LocHit(this.g, this.pos, this.endG, this.endPos, this.n);
+}
+
+/// Finds where in the whole Quran he is reciting from, when it is not the page that is open.
+/// Only a run that fits one place alone counts: words that come in many places (a refrain, the
+/// opening of look-alike ayahs) wait until the words around them settle which place it is.
+class QuranLocator {
+  final List<String> _flat = [];
+  final List<int> _g = [], _pos = [];
+  final Map<String, List<int>> _at = {};
+
+  /// [ayahWords]: the everyday spelling of every ayah's words, in the order of the mushaf;
+  /// the first ayah is numbered [firstG].
+  QuranLocator(List<List<String>> ayahWords, {int firstG = 0}) {
+    for (var a = 0; a < ayahWords.length; a++) {
+      final ws = ayahWords[a];
+      for (var p = 0; p < ws.length; p++) {
+        final k = _key(ws[p]);
+        if (k.length >= 2) (_at[k] ??= []).add(_flat.length);
+        _flat.add(ws[p]);
+        _g.add(a + firstG);
+        _pos.add(p);
+      }
+    }
+  }
+
+  /// The strong letters of a word: what the speech engines agree on however they spell it.
+  static String _key(String w) {
+    var x = w;
+    if ((x.startsWith('و') || x.startsWith('ف')) && x.length > 3) x = x.substring(1);
+    return x.replaceAll(_weak, '');
+  }
+
+  /// [heard]: the last words said that landed nowhere on the open page.
+  LocHit? find(List<String> heard, {int minWords = 4, int minLetters = 12, int window = 10}) {
+    var h = heard;
+    // what comes before the last isti'adha or basmala belongs to the place he left
+    for (var i = h.length - 1; i >= 0; i--) {
+      final o = openerLen(h, i);
+      if (o >= 4) {
+        h = h.sublist(i + o);
+        break;
+      }
+    }
+    if (h.length > window) h = h.sublist(h.length - window);
+    final n = h.length;
+    if (n < minWords) return null;
+    var letters = 0;
+    for (final w in h) {
+      letters += w.length;
+    }
+    if (letters < minLetters) return null;
+    // the rarest words of the run point to the fewest places to look at
+    final order = <int>[];
+    for (var j = 0; j < n; j++) {
+      final k = _key(h[j]);
+      if (k.length >= 2 && _at.containsKey(k)) order.add(j);
+    }
+    if (order.isEmpty) return null;
+    order.sort((a, b) => _at[_key(h[a])]!.length.compareTo(_at[_key(h[b])]!.length));
+    final tried = <int>{};
+    var best = -1, bestN = 0, second = 0;
+    for (final j in order.take(3)) {
+      for (final p in _at[_key(h[j])]!) {
+        final s = p - j;
+        if (s < 0 || s + n > _flat.length || !tried.add(s)) continue;
+        var m = 0;
+        for (var k = 0; k < n; k++) {
+          if (sameWord(h[k], _flat[s + k])) m++;
+          // too many misses already: this place cannot win
+          if (k + 1 - m > n - bestN + 1 && k + 1 - m > 2) break;
+        }
+        if (m > bestN) {
+          second = bestN;
+          bestN = m;
+          best = s;
+        } else if (m > second) {
+          second = m;
+        }
+      }
+    }
+    if (best < 0) return null;
+    if (bestN / n < 0.8) return null; // not clearly from the Quran's words in a row
+    if ((bestN - second) / n < 0.2) return null; // two places fit: wait for more words
+    final e = best + n;
+    if (e >= _flat.length) return LocHit(_g[best], _pos[best], _g[best], _pos[best], n);
+    return LocHit(_g[best], _pos[best], _g[e], _pos[e], n);
+  }
+}
