@@ -3,7 +3,7 @@ name: Smart Ledger iOS
 # Builds the iPhone version of «دفتر الحسابات الذكي» (its code lives in the smart-ledger repository)
 # and uploads it to App Store Connect / TestFlight with this account's signing, which is kept here.
 # (the app record «دفتر الحسابات الذكي» was created in App Store Connect on 2026-12-08)
-# 2026-12-08: books mark, moving bar marks, location string
+# 2026-12-08: books mark, moving bar marks, location string (2)
 on:
   workflow_dispatch:
   push:
