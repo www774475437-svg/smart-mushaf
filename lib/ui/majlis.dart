@@ -233,7 +233,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
   Widget _devBox() {
     return GroupCard(title: 'خانة المطوّر', children: [
       GroupTile(
-          icon: Icons.insights_rounded,
+          icon: Icons.query_stats_rounded,
           color: kEmerald,
           title: tr('لوحة المطوّر'),
           subtitle: tr('المشتركون والقنوات والدخل والإحصاءات'),

@@ -557,7 +557,7 @@ class _NewKhatmaState extends State<_NewKhatma> {
   /// -1 no reminder, -2 a time he sets, 0 2 3 4 5 after that prayer.
   int remKind = -1;
   TimeOfDay time = const TimeOfDay(hour: 16, minute: 0);
-  bool loop = false, activate = true;
+  bool loop = false, makeActive = true;
 
   @override
   void dispose() {
@@ -698,11 +698,11 @@ class _NewKhatmaState extends State<_NewKhatma> {
           const SizedBox(height: 12),
           toggle(
               tr('اجعلها الختمة المفعّلة'),
-              activate
+              makeActive
                   ? 'تبقى «${st.khatmaName.isEmpty ? tr('الختمة') : st.khatmaName}» محفوظة في قائمة ختماتك، وتعود إليها متى شئت.'
                   : tr('تُضاف إلى قائمة ختماتك، وتبقى ختمتك الحالية هي المفعّلة.'),
-              activate,
-              (v) => setState(() => activate = v)),
+              makeActive,
+              (v) => setState(() => makeActive = v)),
         ],
         const SizedBox(height: 20),
         SoftButton(
@@ -717,7 +717,7 @@ class _NewKhatmaState extends State<_NewKhatma> {
             final rem = _rem;
             if (rem >= 0) await Notify.ask();
             UserStore.I.startKhatma(pl.count,
-                name: _name.text.trim(), loop: loop, rem: rem, plan: pl.plan, open: pl.kind == 3, activate: activate || !hasOld);
+                name: _name.text.trim(), loop: loop, rem: rem, plan: pl.plan, open: pl.kind == 3, activate: makeActive || !hasOld);
             Notify.syncKhatma();
             if (context.mounted) {
               Navigator.pop(context);

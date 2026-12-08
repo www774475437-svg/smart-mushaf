@@ -1199,7 +1199,7 @@ class DevToolsScreen extends StatelessWidget {
                 _tile(context, Icons.person_search_outlined, 'حدّ شخص بعينه', 'ابحث برقمه أو اسمه ثم أعطه', () => go(const _GrantFind())),
                 _tile(context, Icons.campaign_outlined, 'سجل الإعلانات', '${ar(c.annLog.length)} إعلان', () => go(const _AnnLog())),
                 _tile(context, Icons.history_rounded, 'سجل الإجراءات', 'ما عدّلته وثبّتّه وأعطيته', () => go(const _ActLog())),
-                _tile(context, Icons.insights_rounded, 'إحصائيات درر', 'الأكثر إعجابًا، والكتب، والأنشط', () => go(const _DurarStats())),
+                _tile(context, Icons.query_stats_rounded, 'إحصائيات درر', 'الأكثر إعجابًا، والكتب، والأنشط', () => go(const _DurarStats())),
               ]),
       ),
     );
