@@ -1,0 +1,39 @@
+name: Send to Google Play
+
+# Sends a built .aab (from the play-aab release) to Google Play, keyless through the play-upload service account.
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: 'aab file name in the play-aab release'
+        type: string
+        required: true
+      track:
+        description: 'alpha (closed testing) or production'
+        type: string
+        default: 'alpha'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Get the file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download play-aab -p "${{ inputs.file }}" -D "$RUNNER_TEMP" && ls -la "$RUNNER_TEMP"
+      - name: Send
+        env:
+          TRACK: ${{ inputs.track }}
+        run: |
+          python3 -m pip install google-auth requests -q
+          python3 tool/play_upload.py "$RUNNER_TEMP/${{ inputs.file }}"
