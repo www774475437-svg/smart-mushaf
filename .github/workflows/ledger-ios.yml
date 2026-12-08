@@ -3,7 +3,8 @@ name: Smart Ledger iOS
 # Builds the iPhone version of «دفتر الحسابات الذكي» (its code lives in the smart-ledger repository)
 # and uploads it to App Store Connect / TestFlight with this account's signing, which is kept here.
 # (the app record «دفتر الحسابات الذكي» was created in App Store Connect on 2026-12-08)
-# 2026-12-08: books mark, moving bar marks, location string (2)
+# 2026-12-08: books mark, moving bar marks, location string; then the account (Google / Apple sign-in)
+# The app is signed while it is built, so the Sign in with Apple right is inside it.
 on:
   workflow_dispatch:
   push:
@@ -50,29 +51,16 @@ jobs:
         working-directory: app
         run: bash tool/get_fonts.sh
 
-      - name: Create iOS project
-        working-directory: app
-        run: |
-          flutter create --org com.abualathari --project-name smart_ledger --platforms ios .
-          rm -rf test
-          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
-          APPLE_TEAM_ID=$APPLE_TEAM_ID python3 tool/patch_ios.py
-
-      - name: Build (unsigned archive)
-        working-directory: app
-        run: |
-          flutter pub get
-          N=$((100 + ${{ github.run_number }}))
-          flutter build ipa --release --no-codesign --build-name=1.0.$N --build-number=$N --dart-define=BUILD=$N
-
       - name: Register the app identifier and check the app record
         id: asc
+        env:
+          APPLE_SIGNIN: '1'
         run: |
           if [ -z "$ASC_KEY_P8" ]; then echo "ready=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
           python3 tool/library_asc.py
 
-      - name: Sign and upload to App Store Connect
+      - name: Signing certificate and profile
         if: steps.asc.outputs.ready == '1'
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
@@ -94,13 +82,30 @@ jobs:
           json.dump({"key_id": e["ASC_KEY_ID"], "issuer_id": e["ASC_ISSUER_ID"], "key": e["ASC_KEY_P8"], "in_house": False},
                     open(os.path.join(e["RUNNER_TEMP"], "asc.json"), "w"))
           PY
+          # --force makes a fresh profile, so it carries the Sign in with Apple right of the identifier
           fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID" \
             --provisioning_name "$PROFILE_NAME" --force --output_path "$RUNNER_TEMP/pp" --filename appstore.mobileprovision
           rm -f "$RUNNER_TEMP/asc.json"
           UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/appstore.mobileprovision")")
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           cp "$RUNNER_TEMP/pp/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
-          cat > eo.plist <<EOF2
+          echo "SIGN_IN_BUILD=1" >> "$GITHUB_ENV"
+
+      - name: Create iOS project
+        working-directory: app
+        run: |
+          flutter create --org com.abualathari --project-name smart_ledger --platforms ios .
+          rm -rf test
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          APPLE_TEAM_ID=$APPLE_TEAM_ID PROFILE_NAME="$PROFILE_NAME" python3 tool/patch_ios.py
+
+      - name: Build
+        working-directory: app
+        run: |
+          flutter pub get
+          N=$((100 + ${{ github.run_number }}))
+          if [ "$SIGN_IN_BUILD" = "1" ]; then
+            cat > "$RUNNER_TEMP/eo.plist" <<EOF2
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
@@ -112,9 +117,17 @@ jobs:
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
-          xcodebuild -exportArchive -archivePath app/build/ios/archive/Runner.xcarchive -exportOptionsPlist eo.plist -exportPath "$RUNNER_TEMP/ipa"
-          ls -la "$RUNNER_TEMP/ipa"
-          xcrun altool --upload-app -f "$RUNNER_TEMP"/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+            flutter build ipa --release --build-name=1.0.$N --build-number=$N --dart-define=BUILD=$N --export-options-plist="$RUNNER_TEMP/eo.plist"
+            codesign -d --entitlements - build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
+          else
+            flutter build ipa --release --no-codesign --build-name=1.0.$N --build-number=$N --dart-define=BUILD=$N
+          fi
+
+      - name: Upload to App Store Connect
+        if: steps.asc.outputs.ready == '1'
+        run: |
+          ls -la app/build/ios/ipa
+          xcrun altool --upload-app -f app/build/ios/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
       - name: TestFlight testers
         if: steps.asc.outputs.ready == '1'
