@@ -48,6 +48,7 @@ class ListenScreen extends StatefulWidget {
 }
 
 class _ListenScreenState extends State<ListenScreen> {
+  String _rq = '';
   @override
   void initState() {
     super.initState();
@@ -114,6 +115,12 @@ class _ListenScreenState extends State<ListenScreen> {
               final mujawwad = [...rs.perAyah, ...rs.all].where((r) => has(r, 'مجود')).toList();
               final muallim = [...rs.perAyah, ...rs.all].where((r) => has(r, 'معلم')).toList();
               final others = rs.all.where((r) => r.sub.isNotEmpty && !r.sub.contains('حفص')).toList();
+              final rq = normalizeAr(_rq.trim());
+              List<Reciter>? found;
+              if (rq.isNotEmpty) {
+                final ids = <String>{};
+                found = [for (final r in rs.everything) if (normalizeAr('${r.name} ${r.sub}').contains(rq) && ids.add(r.id)) r];
+              }
               return HeadedList(
                 padding: EdgeInsets.only(bottom: barRoom(context) + 70),
                 head: BigHead('استمع', actions: [
@@ -121,6 +128,29 @@ class _ListenScreenState extends State<ListenScreen> {
                   (Icons.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
                 ]),
                 children: [
+                  // a reciter is found by his name, as a book is in the library
+                  Padding(
+                    key: const ValueKey('recSearch'),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: TextField(
+                      onChanged: (v) => setState(() => _rq = v),
+                      decoration: InputDecoration(
+                        hintText: tr('ابحث عن قارئ'),
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: Theme.of(context).colorScheme.surface,
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                      ),
+                    ),
+                  ),
+                  if (found != null) ...[
+                    const SizedBox(height: 12),
+                    if (found.isEmpty)
+                      Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(rs.all.isEmpty && rs.loadingAll ? tr('جارٍ تحميل قائمة القرّاء…') : tr('لا نتائج'))))
+                    else
+                      ListCard([for (final r in found.take(60)) _rec(r)]),
+                  ] else ...[
                   // the reciter in use, and listening from where the reading stopped
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -255,6 +285,7 @@ class _ListenScreenState extends State<ListenScreen> {
                       onTap: () => _go(const RecitersScreen()),
                     ),
                   ]),
+                  ],
                 ],
               );
             },

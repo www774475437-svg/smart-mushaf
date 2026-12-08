@@ -14,12 +14,14 @@ import 'common.dart';
 import 'extras.dart';
 import 'fihris.dart';
 import 'fiqh_book.dart';
+import 'hajuri.dart';
 import 'hifz_extras.dart';
 import 'hifz_plan.dart';
 import 'index_screen.dart';
 import 'kutub.dart';
 import 'memorize.dart';
 import 'more_screen.dart';
+import 'mukhtasar_audio.dart';
 import 'quiz.dart';
 import 'reader.dart';
 import 'search.dart';
@@ -215,6 +217,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
             final hits = f.isEmpty
                 ? const <TafsirSource>[]
                 : [...tafsirs, ...lugha, ...langs].where((t) => normalizeAr('${t.name} ${t.author} ${t.langName}').contains(f)).toList();
+            final heardBooks = <(String, String, IconData, Widget)>[
+              ('شرح تفسير ابن كثير', 'دروس الشيخ يحيى الحجوري مسموعة، سورة سورة', Icons.school_rounded, const HajuriTafsirScreen()),
+              ('المختصر في التفسير', 'مسموع: تُتلى الآية ثم يُقرأ تفسيرها • مركز تفسير', Icons.record_voice_over_rounded, const MukhtasarAudioScreen()),
+            ];
+            Widget heardTile((String, String, IconData, Widget) a) => RowTile(
+                  leading: TintSquare(a.$3, brownOf(context)),
+                  title: tr(a.$1),
+                  sub: tr(a.$2),
+                  onTap: () => _go(a.$4),
+                );
+            final audio = [for (final a in heardBooks) heardTile(a)];
+            final audioHits = f.isEmpty ? const <Widget>[] : [for (final a in heardBooks) if (normalizeAr('${a.$1} ${a.$2} كتب مسموعة صوتي').contains(f)) heardTile(a)];
             return HeadedList(
               padding: EdgeInsets.only(bottom: barRoom(context)),
               head: BigHead('المكتبة', actions: [
@@ -238,10 +252,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
                 if (f.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  if (hits.isEmpty)
+                  if (hits.isEmpty && audioHits.isEmpty)
                     Padding(padding: EdgeInsets.all(30), child: Center(child: Text(tr('لا نتائج'))))
                   else
-                    ListCard([for (final t in hits) BookTile(t, key: ValueKey('h${t.id}'), onChanged: () => setState(() {}))]),
+                    ListCard([...audioHits, for (final t in hits) BookTile(t, key: ValueKey('h${t.id}'), onChanged: () => setState(() {}))]),
                 ] else ...[
                   // what the mushaf shows now
                   Padding(
@@ -318,6 +332,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             : null),
                     ListCard([for (final t in mine.take(4)) BookTile(t, key: ValueKey('m${t.id}'), onChanged: () => setState(() {}))]),
                   ],
+                  // the tafsirs that are listened to are books too
+                  const SectionTitle('الكتب المسموعة'),
+                  ListCard([for (final a in audio) a]),
                   const SectionTitle('أبواب المكتبة'),
                   ListCard([
                     RowTile(

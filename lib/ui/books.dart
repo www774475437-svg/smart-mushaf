@@ -470,27 +470,14 @@ class _BookPageState extends State<BookPage> {
     final src = [for (final b in widget.books) TafsirService.I.byId(b)];
     final small = TextStyle(color: labelBrown(th), fontSize: 15, fontWeight: FontWeight.w500);
     final first = ids.isEmpty ? null : q.ayahs[ids.first];
+    final mq = MediaQuery.of(context);
+    final topPad = mq.padding.top + 40;
     return Container(
       color: col.bg,
-      child: SafeArea(
-        child: Stack(children: [
+      child: Stack(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(children: [
-              SizedBox(
-                height: 30,
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _top,
-                  builder: (context, tg, _) {
-                    final f = widget.continuous ? q.ayahs[tg] : first;
-                    return Row(children: [
-                      Text('الجزء ${f?.juz ?? 1}', style: small),
-                      const Spacer(),
-                      Text(surahName(f?.s ?? 1), style: small),
-                    ]);
-                  },
-                ),
-              ),
               Expanded(
                 child: Listener(
                   onPointerDown: (e) {
@@ -528,7 +515,7 @@ class _BookPageState extends State<BookPage> {
                           itemPositionsListener: _ipl,
                           minCacheExtent: 700,
                           addAutomaticKeepAlives: false,
-                          padding: const EdgeInsets.only(bottom: 90),
+                          padding: EdgeInsets.only(top: topPad, bottom: 90 + mq.padding.bottom),
                           itemBuilder: (context, g) => _ayahItem(g, col, th, src, pageMark: true),
                         )
                       : CustomScrollView(
@@ -536,7 +523,7 @@ class _BookPageState extends State<BookPage> {
                     cacheExtent: 900,
                     slivers: [
                     SliverPadding(
-                      padding: const EdgeInsets.only(bottom: 70),
+                      padding: EdgeInsets.only(top: topPad, bottom: 70 + mq.padding.bottom),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           childCount: ids.length,
@@ -550,9 +537,42 @@ class _BookPageState extends State<BookPage> {
               ),
             ]),
           ),
+          // the juz and the surah float over the page, which runs under them to the very top
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Container(
+                padding: EdgeInsets.fromLTRB(14, mq.padding.top + 4, 14, 12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [col.bg.withValues(alpha: 0.92), col.bg.withValues(alpha: 0.75), col.bg.withValues(alpha: 0)],
+                    stops: const [0, 0.6, 1],
+                  ),
+                ),
+                child: SizedBox(
+                height: 30,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _top,
+                  builder: (context, tg, _) {
+                    final f = widget.continuous ? q.ayahs[tg] : first;
+                    return Row(children: [
+                      Text('الجزء ${f?.juz ?? 1}', style: small),
+                      const Spacer(),
+                      Text(surahName(f?.s ?? 1), style: small),
+                    ]);
+                  },
+                ),
+              ),
+              ),
+            ),
+          ),
           PositionedDirectional(
             end: 8,
-            bottom: 6,
+            bottom: 6 + mq.padding.bottom,
             child: IgnorePointer(
               child: ValueListenableBuilder<int>(
                 valueListenable: _top,
@@ -561,7 +581,6 @@ class _BookPageState extends State<BookPage> {
             ),
           ),
         ]),
-      ),
     );
   }
 
