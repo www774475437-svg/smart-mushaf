@@ -190,7 +190,7 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
     ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': {
         'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
         'supportUrl': SITE + 'support.html', 'marketingUrl': SITE}}}), 'page texts ' + l['attributes']['locale'])
-    if os.path.exists('tool/store/whatsnew.txt') and any(x['attributes'].get('appStoreState') == 'READY_FOR_DISTRIBUTION' for x in vs):
+    if os.path.exists('tool/store/whatsnew.txt') and any(x['attributes'].get('appStoreState') in ('READY_FOR_SALE', 'READY_FOR_DISTRIBUTION') for x in vs):
         ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid,
            'attributes': {'whatsNew': rd('whatsnew.txt')}}}), 'what is new ' + l['attributes']['locale'])
     files = [ln.strip() for ln in open('tool/store/shots.txt') if ln.strip() and not ln.startswith('#')] if os.path.exists('tool/store/shots.txt') else []
