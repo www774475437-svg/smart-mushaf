@@ -67,6 +67,7 @@ jobs:
         env:
           BUILD_NAME: 1.0.${{ github.run_number }}
           BUILD_NUM: ${{ github.run_number }}
+          WITH_WATCH: '0'
         run: |
           gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
           ruby tool/add_targets.rb
@@ -103,7 +104,8 @@ jobs:
           PY
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           for pair in "com.abualathari.smartMushaf:Tibyan App Store" "com.abualathari.smartMushaf.Widgets:Tibyan Widgets Store" "com.abualathari.smartMushaf.watchkitapp:Tibyan Watch Store"; do
-            BID="${pair%%:*}"; NAME="${pair#*:}"; F="$(echo "$BID" | tr . _).mobileprovision"
+            BID="${pair%%:*}"; NAME="${pair#*:}"
+            if [ "$BID" = "com.abualathari.smartMushaf.watchkitapp" ] && [ ! -d ios/TibyanWatch ]; then continue; fi; F="$(echo "$BID" | tr . _).mobileprovision"
             fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BID" \
               --provisioning_name "$NAME" --force --output_path "$RUNNER_TEMP/pp" --filename "$F"
             UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/$F")")

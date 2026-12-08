@@ -16,7 +16,7 @@ def copy_dir(src, dst)
 end
 
 copy_dir('tool/ios_ext/Widgets', 'ios/TibyanWidgets')
-copy_dir('tool/ios_ext/Watch', 'ios/TibyanWatch')
+copy_dir('tool/ios_ext/Watch', 'ios/TibyanWatch') if ENV['WITH_WATCH'] == '1'
 
 # the app itself shares the group with the widgets
 File.write('ios/Runner/Runner.entitlements', File.read('tool/ios_ext/Widgets/Widgets.entitlements'))
@@ -65,6 +65,8 @@ embed.dst_subfolder_spec = '13'
 bf = embed.add_file_reference(w.product_reference, true)
 bf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 
+with_watch = ENV['WITH_WATCH'] == '1'
+if with_watch
 # ---------------- Apple Watch ----------------
 wa = proj.new_target(:application, 'TibyanWatch', :watchos, '9.0')
 wag = proj.main_group.new_group('TibyanWatch', 'TibyanWatch')
@@ -105,12 +107,14 @@ wembed.dst_path = '$(CONTENTS_FOLDER_PATH)/Watch'
 wbf = wembed.add_file_reference(wa.product_reference, true)
 wbf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 
+end
+
 # the copy phases must run before the Flutter scripts that strip and sign
-[embed, wembed].each do |ph|
+(with_watch ? [embed, wembed] : [embed]).each do |ph|
   app.build_phases.delete(ph)
   i = app.build_phases.index { |p| p.respond_to?(:name) && p.name.to_s.include?('Thin Binary') } || app.build_phases.length
   app.build_phases.insert(i, ph)
 end
 
 proj.save
-puts 'added TibyanWidgets and TibyanWatch'
+puts with_watch ? 'added TibyanWidgets and TibyanWatch' : 'added TibyanWidgets'
