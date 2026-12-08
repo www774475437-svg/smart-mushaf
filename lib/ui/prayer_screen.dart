@@ -563,7 +563,7 @@ class _CitySearchState extends State<_CitySearch> {
             hintText: tr('مثال: مكة المكرمة'),
             filled: true,
             isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
             suffixIcon: IconButton(onPressed: _go, icon: const Icon(Icons.search_rounded)),
           ),
         ),

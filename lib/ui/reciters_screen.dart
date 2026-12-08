@@ -168,7 +168,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
                       hintText: tr('ابحث في جميع القرّاء…'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       filled: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                       contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     ),
                     onChanged: (v) {

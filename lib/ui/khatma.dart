@@ -873,7 +873,7 @@ class _PlanPickerState extends State<_PlanPicker> {
                       isDense: true,
                       filled: true,
                       fillColor: cs.onSurface.withValues(alpha: 0.06),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                     ),
                     onChanged: (_) => setState(() {}),
                   ),

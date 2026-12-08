@@ -285,7 +285,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                     prefixIcon: const Icon(Icons.search_rounded),
                     filled: true,
                     fillColor: Colors.grey.withValues(alpha: 0.16),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),

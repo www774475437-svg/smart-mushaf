@@ -132,7 +132,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                       filled: true,
                       fillColor: Theme.of(context).colorScheme.surface,
                       isDense: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                     ),
                   ),
                 ),

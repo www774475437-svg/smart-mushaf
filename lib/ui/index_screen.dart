@@ -69,7 +69,7 @@ class _IndexScreenState extends State<IndexScreen> {
                       hintText: tr('ابحث عن سورة…'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       filled: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                       contentPadding: EdgeInsets.zero,
                     ),
                     onChanged: (v) => setState(() => filter = v.trim()),

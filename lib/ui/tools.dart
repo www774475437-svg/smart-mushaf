@@ -515,7 +515,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
           hintText: hint,
           filled: true,
           fillColor: Theme.of(context).colorScheme.surface,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
         );
     return Scaffold(
       appBar: AppBar(title: Text(tr('حاسبة الزكاة'))),
