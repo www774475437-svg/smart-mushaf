@@ -161,16 +161,6 @@ jobs:
           kill $PID || true
           grep -E "SHOT|SAVED" shots/shots_run.log || true
           cp $D/shot_*.png shots/ || true
-          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
-          python3 tool/mac_shots.py
-          cp mac_store/*.png shots/
-
-      - name: Store page (texts, pictures, build, review contact)
-        if: ${{ inputs.page == 'prepare' || inputs.page == 'submit' }}
-        env:
-          DO: ${{ inputs.page }}
-          WAIT_MIN: '30'
-        run: python3 tool/mac_page.py
 
       - name: Keep the pictures on the mac-shots branch
         if: always()

@@ -1,0 +1,51 @@
+name: Mac store page
+
+# The Mac App Store pictures (from the app's own pictures on the mac-shots branch) and the macOS page; prepare or send for review.
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: 'prepare or submit'
+        type: string
+        default: 'prepare'
+      wait:
+        description: 'minutes to wait for the Mac build to be ready'
+        type: string
+        default: '30'
+
+permissions:
+  contents: write
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pictures
+        run: |
+          sudo apt-get install -y -q libraqm0 > /dev/null
+          python3 -m pip install pillow pyjwt cryptography -q --break-system-packages || python3 -m pip install pillow pyjwt cryptography -q
+          python3 -c "from PIL import features; print('raqm', features.check('raqm'))"
+          mkdir -p assets/fonts shots
+          for f in Tajawal-Bold Tajawal-Medium; do curl -fsSL -o assets/fonts/$f.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/$f.ttf; done
+          git fetch -q origin +refs/heads/mac-shots:refs/remotes/origin/mac-shots
+          for f in $(git ls-tree --name-only origin/mac-shots | grep '^shot_'); do git show origin/mac-shots:$f > shots/$f; done
+          ls shots
+          python3 tool/mac_shots.py
+      - name: Keep the store pictures on the mac-store-pics branch
+        run: |
+          cd mac_store
+          git init -q -b mac-store-pics
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "صور متجر الماك"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mac-store-pics
+      - name: Store page
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DO: ${{ inputs.do }}
+          WAIT_MIN: ${{ inputs.wait }}
+        run: python3 tool/mac_page.py
