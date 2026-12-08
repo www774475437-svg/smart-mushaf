@@ -67,13 +67,23 @@ jobs:
         env:
           BUILD_NAME: 1.0.${{ github.run_number }}
           BUILD_NUM: ${{ github.run_number }}
-          WITH_WATCH: '0'
+          WITH_WATCH: '1'
         run: |
           gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
           ruby tool/add_targets.rb
 
       - name: Build (unsigned archive)
-        run: flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
+        run: |
+          if [ -d ios/TibyanWatch ]; then
+            # with the watch inside, xcodebuild must build each target for its own platform
+            flutter build ios --release --no-codesign --config-only --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
+            xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath build/ios/archive/Runner.xcarchive \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive | tail -60
+            test -d build/ios/archive/Runner.xcarchive
+          else
+            flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
+          fi
 
       - name: Sign and upload to App Store Connect
         run: |
