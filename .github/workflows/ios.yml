@@ -80,7 +80,7 @@ jobs:
             xcodebuild -project ios/Runner.xcodeproj -target TibyanWatch -configuration Release -showBuildSettings | grep -E ' (SDKROOT|SUPPORTED_PLATFORMS|PLATFORM_NAME|EFFECTIVE_PLATFORM_NAME) =' || true
             xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
               -destination 'generic/platform=iOS' -archivePath build/ios/archive/Runner.xcarchive \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive | tail -60
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive | grep -E "error:|warning: .*Tibyan|ARCHIVE" | head -60
             test -d build/ios/archive/Runner.xcarchive
           else
             flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}

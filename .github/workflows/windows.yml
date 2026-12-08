@@ -56,6 +56,11 @@ jobs:
           s = re.sub(r'window\.Create\(L"[^"]*"', 'window.Create(L"Tibyan Al-Quran"', s)
           s = s.replace('Win32Window::Size size(1280, 720);', 'Win32Window::Size size(520, 900);')
           rc.write_text(s, encoding='utf-8')
+          # the plugins' warnings must not stop the build
+          cm = pathlib.Path('windows/CMakeLists.txt')
+          t = cm.read_text(encoding='utf-8')
+          t = t.replace('/W4 /WX', '/W4 /WX-')
+          cm.write_text(t, encoding='utf-8')
           PY
           python -m pip install pillow -q
           python -c "from PIL import Image; Image.open('assets/images/logo.png').convert('RGBA').save('windows/runner/resources/app_icon.ico', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"

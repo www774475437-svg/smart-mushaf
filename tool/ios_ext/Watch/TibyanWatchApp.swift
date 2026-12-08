@@ -7,8 +7,8 @@ let prayerNamesW = ["الفجر", "الشروق", "الظهر", "العصر", "�
 
 /// What the phone sends: the prayer times, the city, the reciter and whether he is playing.
 /// What the watch sends back: play, pause, next, previous.
-final class Link: NSObject, ObservableObject, WCSessionDelegate {
-  static let I = Link()
+final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
+  static let I = WatchLink()
   @Published var times: [Date] = []
   @Published var city = ""
   @Published var hijri = ""
@@ -66,7 +66,7 @@ func clockW(_ d: Date) -> String {
 }
 
 struct PrayerPage: View {
-  @ObservedObject var l = Link.I
+  @ObservedObject var l = WatchLink.I
   var body: some View {
     TimelineView(.periodic(from: .now, by: 30)) { ctx in
       if l.times.count < 7 {
@@ -164,7 +164,7 @@ struct AdhkarPage: View {
 }
 
 struct PlayerPage: View {
-  @ObservedObject var l = Link.I
+  @ObservedObject var l = WatchLink.I
   var body: some View {
     VStack(spacing: 8) {
       Text(l.title.isEmpty ? "التلاوة" : l.title).font(.footnote.bold()).lineLimit(2).multilineTextAlignment(.center)
@@ -193,7 +193,7 @@ struct TibyanWatchApp: App {
         }
         .tabViewStyle(.verticalPage)
       }
-      .onAppear { _ = Link.I }
+      .onAppear { _ = WatchLink.I }
     }
   }
 }
