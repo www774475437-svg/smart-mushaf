@@ -25,17 +25,24 @@ def ok(r, what):
 
 edit = ok(s.post(f'{B}/edits'), 'open edit')['id']
 print('tracks now:', [(t['track'], [(x.get('name'), x.get('versionCodes'), x.get('status')) for x in t.get('releases', [])]) for t in ok(s.get(f'{B}/edits/{edit}/tracks'), 'read tracks').get('tracks', [])])
-# resumable upload of the bundle
-size = os.path.getsize(AAB)
-start = s.post(f'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}/edits/{edit}/bundles?uploadType=resumable',
+# resumable upload of the bundle (skipped when VC names a bundle Google already has)
+vc = os.environ.get('VC')
+size = os.path.getsize(AAB) if not vc else 0
+start = None if vc else s.post(f'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}/edits/{edit}/bundles?uploadType=resumable',
                headers={'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': str(size)})
-if start.status_code >= 300:
+if start is not None and start.status_code >= 300:
     print('FAILED start upload', start.status_code, start.text[:2000])
     sys.exit(1)
-loc = start.headers['Location']
-with open(AAB, 'rb') as f:
-    r = s.put(loc, data=f, headers={'Content-Type': 'application/octet-stream', 'Content-Length': str(size)}, timeout=3600)
-vc = ok(r, 'upload bundle')['versionCode']
+if not vc:
+    loc = start.headers['Location']
+    with open(AAB, 'rb') as f:
+        r = s.put(loc, data=f, headers={'Content-Type': 'application/octet-stream', 'Content-Length': str(size)}, timeout=3600)
+    if r.status_code == 403 and 'already been used' in r.text:
+        import re
+        vc = re.search(r'Version code (\d+)', r.text).group(1)
+        print('Google already has this bundle; using version code', vc)
+    else:
+        vc = ok(r, 'upload bundle')['versionCode']
 print('versionCode', vc)
 name = os.environ.get('NAME', '')
 rel = {'versionCodes': [str(vc)], 'status': STATUS, 'releaseNotes': [{'language': 'ar', 'text': NOTES}]}

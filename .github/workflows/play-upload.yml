@@ -12,6 +12,10 @@ on:
         description: 'alpha (closed testing) or production'
         type: string
         default: 'alpha'
+      vc:
+        description: 'version code Google already has (skip uploading)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -34,6 +38,7 @@ jobs:
       - name: Send
         env:
           TRACK: ${{ inputs.track }}
+          VC: ${{ inputs.vc }}
         run: |
           python3 -m pip install google-auth requests -q
           python3 tool/play_upload.py "$RUNNER_TEMP/${{ inputs.file }}"
