@@ -58,18 +58,29 @@ builds = api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5').
 for b in builds:
     print('build', b['attributes']['version'], b['attributes']['processingState'])
 groups = api('GET', f'/v1/apps/{aid}/subscriptionGroups').get('data', [])
+for g in groups:
+    print('group', g['attributes'], [lo['attributes'] for lo in api('GET', f"/v1/subscriptionGroups/{g['id']}/subscriptionGroupLocalizations").get('data', [])])
 subs = []
 for g in groups:
     for s in api('GET', f"/v1/subscriptionGroups/{g['id']}/subscriptions").get('data', []):
         subs.append(s)
         av = api('GET', f"/v1/subscriptions/{s['id']}/subscriptionAvailability").get('data')
         sh = api('GET', f"/v1/subscriptions/{s['id']}/appStoreReviewScreenshot").get('data')
-        print('subscription', s['attributes']['productId'], s['attributes'].get('state'), '| availability', bool(av), '| review shot', bool(sh))
+        print('subscription', s['attributes']['productId'], s['attributes'].get('state'), '| availability', bool(av), '| review shot', bool(sh), sh and sh['attributes'].get('assetDeliveryState'))
+        print('   attrs', {k: v for k, v in s['attributes'].items() if k not in ('productId',)})
+        for lo in api('GET', f"/v1/subscriptions/{s['id']}/subscriptionLocalizations").get('data', []):
+            print('   loc', lo['attributes'])
+        pr = api('GET', f"/v1/subscriptions/{s['id']}/prices?limit=200")
+        print('   prices', len(pr.get('data', [])), pr.get('meta'))
 iaps = api('GET', f'/v1/apps/{aid}/inAppPurchasesV2?limit=50').get('data', [])
 for p in iaps:
     av = api('GET', f"/v2/inAppPurchases/{p['id']}/inAppPurchaseAvailability").get('data')
     sh = api('GET', f"/v2/inAppPurchases/{p['id']}/appStoreReviewScreenshot").get('data')
-    print('in-app', p['attributes']['productId'], p['attributes'].get('state'), '| availability', bool(av), '| review shot', bool(sh))
+    print('in-app', p['attributes']['productId'], p['attributes'].get('state'), '| availability', bool(av), '| review shot', bool(sh), sh and sh['attributes'].get('assetDeliveryState'))
+    print('   attrs', p['attributes'])
+    for lo in api('GET', f"/v2/inAppPurchases/{p['id']}/inAppPurchaseLocalizations").get('data', []):
+        print('   loc', lo['attributes'])
+    print('   price schedule', 'data' in api('GET', f"/v2/inAppPurchases/{p['id']}/iapPriceSchedule"))
 
 DO = e.get('DO', 'look')
 if DO not in ('prepare', 'submit'):
