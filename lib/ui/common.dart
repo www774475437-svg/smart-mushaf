@@ -12,8 +12,8 @@ import '../data/layout.dart';
 import '../services/majlis_store.dart' show majlisVisible;
 import '../services/settings.dart';
 
-const kEmerald = Color(0xFF0F5C4A);
-const kEmeraldDark = Color(0xFF0A3D31);
+const kEmerald = Color(0xFF8A5E24); // once a green; the app's brown now, so nothing is left green
+const kEmeraldDark = Color(0xFF5E3F18);
 const kGold = Color(0xFFC9A24A);
 const kGoldDeep = Color(0xFFA8832F);
 
@@ -68,13 +68,27 @@ Color accentOf(bool dark) {
 ThemeData buildTheme(bool dark) {
   final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7); // the grey of the phone's settings
   final scheme = ColorScheme.fromSeed(
-    seedColor: kEmerald,
+    seedColor: const Color(0xFF8A7A5E),
     brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
     // the app's accent is its warm brown; green is kept for what is right or done
     primary: accentOf(dark),
     secondary: kGold,
     surface: dark ? const Color(0xFF101012) : Colors.white,
+    // the seed leaves a breath of green in these; they are the plain greys of the page instead
+    surfaceContainerLowest: dark ? const Color(0xFF000000) : Colors.white,
+    surfaceContainerLow: dark ? const Color(0xFF0B0B0D) : const Color(0xFFF2F2F7),
+    surfaceContainer: dark ? const Color(0xFF111113) : const Color(0xFFEFEFF4),
+    surfaceContainerHigh: dark ? const Color(0xFF17171A) : const Color(0xFFEAEAEF),
+    surfaceContainerHighest: dark ? const Color(0xFF1E1E22) : const Color(0xFFE4E4EA),
+    secondaryContainer: accentOf(dark).withValues(alpha: dark ? 0.26 : 0.14),
+    onSecondaryContainer: dark ? Colors.white : const Color(0xFF2A2318),
+    primaryContainer: accentOf(dark).withValues(alpha: dark ? 0.30 : 0.16),
+    onPrimaryContainer: dark ? Colors.white : const Color(0xFF2A2318),
+    tertiary: kGoldDeep,
+    outline: dark ? const Color(0xFF6C6C70) : const Color(0xFF8E8E93),
+    outlineVariant: dark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6),
+    onSurfaceVariant: dark ? const Color(0xFFB9B9BE) : const Color(0xFF5C5C61),
   );
   return ThemeData(
     useMaterial3: true,
@@ -118,7 +132,7 @@ ThemeData buildTheme(bool dark) {
       // the phone's own switch: a full white knob on a green or a grey track
       thumbColor: const WidgetStatePropertyAll(Colors.white),
       thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
-      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? const Color(0xFF34C759) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
+      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? accentOf(dark) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       trackOutlineWidth: const WidgetStatePropertyAll(0),
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -144,9 +158,17 @@ ThemeData buildTheme(bool dark) {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26), side: BorderSide(color: dark ? Colors.white10 : Colors.transparent))),
-    dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)), surfaceTintColor: Colors.transparent),
-    bottomSheetTheme: const BottomSheetThemeData(
-        surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)))),
+    dialogTheme: DialogThemeData(
+        backgroundColor: dark ? const Color(0xFF161618) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        surfaceTintColor: Colors.transparent),
+    bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: bg,
+        modalBackgroundColor: dark ? const Color(0xFF0B0B0D) : bg,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)))),
+    timePickerTheme: TimePickerThemeData(backgroundColor: dark ? const Color(0xFF161618) : Colors.white),
+    datePickerTheme: DatePickerThemeData(backgroundColor: dark ? const Color(0xFF161618) : Colors.white, surfaceTintColor: Colors.transparent),
     segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))))),
     snackBarTheme: SnackBarThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
@@ -154,7 +176,7 @@ ThemeData buildTheme(bool dark) {
     // the way back: a round crystal button, the same on every page
     actionIconTheme: ActionIconThemeData(backButtonIconBuilder: (c) => const CrystalBack()),
     popupMenuTheme: PopupMenuThemeData(
-        color: dark ? const Color(0xF224302C) : const Color(0xF5FFFFFF),
+        color: dark ? const Color(0xF21C1C1F) : const Color(0xF5FFFFFF),
         surfaceTintColor: Colors.transparent,
         elevation: 14,
         shadowColor: Colors.black38,

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تبيان القرآن</title>
+<style>
+body{font-family:-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f2f2f7;color:#222;margin:0;text-align:center}
+main{max-width:520px;margin:0 auto;padding:60px 22px}
+h1{color:#8a5e24;font-size:28px;margin:0 0 8px}
+p{color:#6b6558;line-height:1.9}
+a.b{display:block;margin:14px 0;padding:16px;border-radius:30px;background:#2a2318;color:#fff;text-decoration:none;font-weight:700;font-size:17px}
+a.b.s{background:#fff;color:#2a2318;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+</style>
+</head>
+<body><main>
+<h1>تبيان القرآن</h1>
+<p>مصحف وتسميع وتفاسير وأذكار، بلا إعلانات.</p>
+<a class="b" id="ios" href="https://apps.apple.com/search?term=%D8%AA%D8%A8%D9%8A%D8%A7%D9%86%20%D8%A7%D9%84%D9%82%D8%B1%D8%A2%D9%86">التنزيل للآيفون من App Store</a>
+<a class="b s" id="and" href="https://play.google.com/store/apps/details?id=com.abualathari.smart_mushaf">التنزيل للأندرويد من Google Play</a>
+<p><a href="./" style="color:#8a5e24">أو افتح التطبيق في المتصفح</a></p>
+</main>
+<script>
+(function(){
+  var r=(new URLSearchParams(location.search).get('r')||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
+  var ua=navigator.userAgent||'';
+  var and=document.getElementById('and'), ios=document.getElementById('ios');
+  var play='https://play.google.com/store/apps/details?id=com.abualathari.smart_mushaf'+(r?'&referrer='+encodeURIComponent('r='+r):'');
+  and.href=play;
+  var isIos=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+  var isAnd=/Android/i.test(ua);
+  if(isAnd){location.replace(play);return;}
+  // the App Store address is asked from Apple by the app's own identifier
+  window.__app=function(d){
+    try{var u=d.results[0].trackViewUrl;if(u){ios.href=u;if(isIos)location.replace(u);}}catch(e){}
+  };
+  var s=document.createElement('script');
+  s.src='https://itunes.apple.com/lookup?bundleId=com.abualathari.smartMushaf&callback=__app';
+  document.head.appendChild(s);
+})();
+</script>
+</body></html>

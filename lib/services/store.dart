@@ -80,6 +80,15 @@ class UserStore extends ChangeNotifier {
   bool khatmaPaused = false, khatmaLoop = false;
   int khatmaPauseAt = 0, khatmaRem = -1;
   List<Map<String, dynamic>> khatmaHist = [];
+
+  /// The last page of each wird when the khatma is not cut evenly (whole surahs a day, the
+  /// khatma of the Companions); empty for the even cut. [khatmaOpen] has no days to be late by.
+  List<int> khatmaPlan = [];
+  int khatmaMade = 0;
+  bool khatmaOpen = false;
+
+  /// The other khatmas he keeps beside the active one, each packed as [_packKhatma] writes it.
+  List<Map<String, dynamic>> khatmaOthers = [];
   Map<int, String> notes = {};
 
   /// Four coloured place-markers (الفواصل): colour -> [ayah index, time].
@@ -100,6 +109,10 @@ class UserStore extends ChangeNotifier {
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
     lastPage = _p.getInt('lastPage') ?? 1;
+    try {
+      final dz = _p.getString('dayDhikr');
+      if (dz != null) dayDhikr = (jsonDecode(dz) as Map<String, dynamic>).map((k, v) => MapEntry(k, (v as num).toInt()));
+    } catch (_) {}
     try {
       final raw = _p.getString('userStore');
       if (raw != null) {
@@ -122,6 +135,10 @@ class UserStore extends ChangeNotifier {
         khatmaPauseAt = m['kpa'] as int? ?? 0;
         khatmaRem = m['kr'] as int? ?? -1;
         khatmaHist = [for (final e in (m['kh'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
+        khatmaPlan = List<int>.from(m['kpl'] as List? ?? const []);
+        khatmaMade = m['kmd'] as int? ?? khatmaStart;
+        khatmaOpen = m['ko'] as bool? ?? false;
+        khatmaOthers = [for (final e in (m['kot'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
         final fw = m['fw'] as Map<String, dynamic>? ?? {};
         fawasil = fw.map((k, v) => MapEntry(int.parse(k), List<int>.from(v as List)));
         final n = m['n'] as Map<String, dynamic>? ?? {};
@@ -164,6 +181,10 @@ class UserStore extends ChangeNotifier {
           'kpa': khatmaPauseAt,
           'kr': khatmaRem,
           'kh': khatmaHist,
+          'kpl': khatmaPlan,
+          'kmd': khatmaMade,
+          'ko': khatmaOpen,
+          'kot': khatmaOthers,
           'n': notes.map((k, v) => MapEntry(k.toString(), v)),
           'fw': fawasil.map((k, v) => MapEntry(k.toString(), v)),
           'dp': dayPages,
@@ -210,6 +231,47 @@ class UserStore extends ChangeNotifier {
   }
 
   List<int> statsOf(DateTime d) => dayStats[dayKey(d)] ?? const [0, 0, 0, 0];
+
+  /// The remembrances said on each day (every press of a counter), kept light in a key of its own.
+  Map<String, int> dayDhikr = {};
+  void addDhikr() {
+    final k = dayKey(DateTime.now());
+    dayDhikr[k] = (dayDhikr[k] ?? 0) + 1;
+    if (dayDhikr.length > 500) dayDhikr.remove(dayDhikr.keys.first);
+    _p.setString('dayDhikr', jsonEncode(dayDhikr));
+  }
+
+  /// The longest run of days in a row with something in [m].
+  static int longestRun(Map<String, int> m) {
+    final days = <int>{};
+    m.forEach((k, v) {
+      if (v <= 0) return;
+      final p = k.split('-');
+      if (p.length == 3) days.add(DateTime.utc(int.parse(p[0]), int.parse(p[1]), int.parse(p[2])).millisecondsSinceEpoch ~/ 86400000);
+    });
+    var best = 0;
+    for (final d in days) {
+      if (days.contains(d - 1)) continue;
+      var n = 1;
+      while (days.contains(d + n)) {
+        n++;
+      }
+      if (n > best) best = n;
+    }
+    return best;
+  }
+
+  /// Days in a row with something in [m], ending today or yesterday.
+  static int runNow(Map<String, int> m) {
+    var d = DateTime.now();
+    if ((m[dayKey(d)] ?? 0) == 0) d = DateTime(d.year, d.month, d.day - 1);
+    var n = 0;
+    while ((m[dayKey(d)] ?? 0) > 0) {
+      n++;
+      d = DateTime(d.year, d.month, d.day - 1);
+    }
+    return n;
+  }
 
   void _stat(int i, int add) {
     final k = dayKey(DateTime.now());
@@ -422,7 +484,7 @@ class UserStore extends ChangeNotifier {
   /// How many days he is behind the plan.
   int get khatmaLate {
     final n = khatmaNext;
-    if (n == 0 || khatmaPaused) return 0;
+    if (n == 0 || khatmaPaused || khatmaOpen) return 0;
     final l = khatmaToday - n;
     return l < 0 ? 0 : l;
   }
@@ -433,18 +495,100 @@ class UserStore extends ChangeNotifier {
   }
 
   int get pagesPerDay => hasKhatma ? (604 / khatmaDays).ceil() : 0;
-  int khatmaFrom(int day) => ((day - 1) * pagesPerDay + 1).clamp(1, 604);
-  int khatmaTo(int day) => (day * pagesPerDay).clamp(1, 604);
+  bool get _planned => khatmaPlan.length == khatmaDays && khatmaDays > 0;
+  int khatmaFrom(int day) {
+    if (_planned) return day <= 1 ? 1 : (khatmaPlan[(day - 2).clamp(0, khatmaDays - 1)] + 1).clamp(1, 604);
+    return ((day - 1) * pagesPerDay + 1).clamp(1, 604);
+  }
 
-  void startKhatma(int days, {String name = '', bool loop = false, int rem = -1}) {
-    khatmaDays = days;
-    khatmaStart = DateTime.now().millisecondsSinceEpoch;
-    khatmaDone = {};
-    khatmaName = name;
-    khatmaLoop = loop;
-    khatmaRem = rem;
-    khatmaPaused = false;
-    khatmaPauseAt = 0;
+  int khatmaTo(int day) {
+    if (_planned) return khatmaPlan[(day - 1).clamp(0, khatmaDays - 1)].clamp(1, 604);
+    return (day * pagesPerDay).clamp(1, 604);
+  }
+
+  Map<String, dynamic> _packKhatma() => {
+        'kd': khatmaDays,
+        'ks': khatmaStart,
+        'kdn': khatmaDone.toList(),
+        'kn': khatmaName,
+        'kp': khatmaPaused,
+        'kl': khatmaLoop,
+        'kpa': khatmaPauseAt,
+        'kr': khatmaRem,
+        'kpl': khatmaPlan,
+        'kmd': khatmaMade,
+        'ko': khatmaOpen,
+      };
+
+  void _unpackKhatma(Map<String, dynamic> m) {
+    khatmaDays = (m['kd'] as num?)?.toInt() ?? 0;
+    khatmaStart = (m['ks'] as num?)?.toInt() ?? 0;
+    khatmaDone = Set<int>.from((m['kdn'] as List? ?? []).map((e) => (e as num).toInt()));
+    khatmaName = m['kn'] as String? ?? '';
+    khatmaPaused = m['kp'] as bool? ?? false;
+    khatmaLoop = m['kl'] as bool? ?? false;
+    khatmaPauseAt = (m['kpa'] as num?)?.toInt() ?? 0;
+    khatmaRem = (m['kr'] as num?)?.toInt() ?? -1;
+    khatmaPlan = List<int>.from((m['kpl'] as List? ?? const []).map((e) => (e as num).toInt()));
+    khatmaMade = (m['kmd'] as num?)?.toInt() ?? khatmaStart;
+    khatmaOpen = m['ko'] as bool? ?? false;
+  }
+
+  /// Reads something of a khatma that is not the active one, as if it were, and puts all back.
+  T peekKhatma<T>(int i, T Function() f) {
+    final keep = _packKhatma();
+    _unpackKhatma(khatmaOthers[i]);
+    try {
+      return f();
+    } finally {
+      _unpackKhatma(keep);
+    }
+  }
+
+  /// A new khatma beside what he has. [activate] makes it the one the app follows; the one
+  /// in hand is then kept among the others, never lost.
+  void startKhatma(int days,
+      {String name = '', bool loop = false, int rem = -1, List<int> plan = const [], bool open = false, bool activate = true}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final fresh = <String, dynamic>{
+      'kd': days,
+      'ks': now,
+      'kdn': <int>[],
+      'kn': name,
+      'kp': false,
+      'kl': loop,
+      'kpa': 0,
+      'kr': rem,
+      'kpl': plan,
+      'kmd': now,
+      'ko': open,
+    };
+    final keepOld = hasKhatma && !khatmaFinished;
+    if (keepOld && !activate) {
+      khatmaOthers.add(fresh);
+    } else {
+      if (keepOld) khatmaOthers.insert(0, _packKhatma());
+      _unpackKhatma(fresh);
+    }
+    _save();
+  }
+
+  /// Makes one of the other khatmas the active one; the active one takes its place.
+  void activateKhatma(int i) {
+    if (i < 0 || i >= khatmaOthers.length) return;
+    final m = khatmaOthers[i];
+    if (hasKhatma) {
+      khatmaOthers[i] = _packKhatma();
+    } else {
+      khatmaOthers.removeAt(i);
+    }
+    _unpackKhatma(m);
+    _save();
+  }
+
+  void removeOtherKhatma(int i) {
+    if (i < 0 || i >= khatmaOthers.length) return;
+    khatmaOthers.removeAt(i);
     _save();
   }
 
@@ -490,6 +634,12 @@ class UserStore extends ChangeNotifier {
     _save();
   }
 
+  /// The minute of the day the khatma reminds at; -1 for none.
+  void setKhatmaRem(int v) {
+    khatmaRem = v;
+    _save();
+  }
+
   void restartKhatma() {
     khatmaStart = DateTime.now().millisecondsSinceEpoch;
     khatmaDone = {};
@@ -501,8 +651,12 @@ class UserStore extends ChangeNotifier {
   void stopKhatma() {
     khatmaDays = 0;
     khatmaDone = {};
+    khatmaPlan = [];
+    khatmaOpen = false;
     khatmaPaused = false;
     khatmaPauseAt = 0;
+    // the next one he keeps steps forward
+    if (khatmaOthers.isNotEmpty) _unpackKhatma(khatmaOthers.removeAt(0));
     _save();
   }
 }

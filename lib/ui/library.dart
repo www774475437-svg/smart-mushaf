@@ -235,21 +235,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 (Icons.search_rounded, 'البحث في القرآن', () => _go(const SearchScreen())),
                 (Icons.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
               ]),
+              search: HeadSearch(hint: 'ابحث عن كتاب أو مؤلف', onChanged: (v) => setState(() => _q = v)),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: TextField(
-                    onChanged: (v) => setState(() => _q = v),
-                    decoration: InputDecoration(
-                      hintText: tr('ابحث عن كتاب أو مؤلف'),
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      filled: true,
-                      fillColor: Theme.of(context).colorScheme.surface,
-                      isDense: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                    ),
-                  ),
-                ),
                 if (f.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   if (hits.isEmpty && audioHits.isEmpty)

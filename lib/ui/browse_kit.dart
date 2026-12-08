@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl, RefreshIndicatorMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -230,17 +231,216 @@ class BigHead extends StatelessWidget {
   }
 }
 
-/// A main page: its big title and buttons stay at the top while what is under them scrolls.
-class HeadedList extends StatelessWidget {
+/// A main page. Its big title rides up with what is under it; then a small title takes its place
+/// at the top with the same buttons and a way back to the mushaf, the search box stays floating
+/// under it as a pane of glass, and the page fades softly beneath. A pull from the top turns the
+/// ring round the app's mark and refreshes the page.
+class HeadedList extends StatefulWidget {
   final Widget head;
   final EdgeInsetsGeometry? padding;
   final List<Widget> children;
-  const HeadedList({super.key, required this.head, this.padding, required this.children});
+
+  /// The search field of the page: it scrolls up with the title, then stays floating.
+  final Widget? search;
+  final Future<void> Function()? onRefresh;
+  const HeadedList({super.key, required this.head, this.padding, required this.children, this.search, this.onRefresh});
   @override
-  Widget build(BuildContext context) => Column(children: [
-        head,
-        Expanded(child: ListView(padding: padding, children: children)),
-      ]);
+  State<HeadedList> createState() => _HeadedListState();
+}
+
+class _HeadedListState extends State<HeadedList> {
+  static const double _headH = 66, _barH = 54, _searchH = 58;
+  final _sc = ScrollController();
+  final _off = ValueNotifier<double>(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _sc.addListener(() => _off.value = _sc.hasClients ? _sc.offset : 0);
+  }
+
+  @override
+  void dispose() {
+    _sc.dispose();
+    _off.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final f = widget.onRefresh;
+    if (f != null) {
+      await f();
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+      AppSettings.I.poke();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final dark = isDark(context);
+    final head = widget.head;
+    final title = head is BigHead ? head.title : '';
+    final actions = head is BigHead ? head.actions : const <(IconData, String, VoidCallback)>[];
+    final search = widget.search;
+    return Stack(children: [
+      CustomScrollView(
+        controller: _sc,
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        slivers: [
+          CupertinoSliverRefreshControl(
+            refreshTriggerPullDistance: 96,
+            refreshIndicatorExtent: 64,
+            onRefresh: _refresh,
+            builder: (context, mode, pulled, trigger, extent) => _PullMark(mode: mode, t: (pulled / trigger).clamp(0.0, 1.0)),
+          ),
+          SliverToBoxAdapter(child: SizedBox(height: _headH, child: head)),
+          if (search != null) const SliverToBoxAdapter(child: SizedBox(height: _searchH)),
+          SliverPadding(padding: widget.padding ?? EdgeInsets.zero, sliver: SliverList(delegate: SliverChildListDelegate(widget.children))),
+        ],
+      ),
+      ValueListenableBuilder<double>(
+        valueListenable: _off,
+        builder: (context, off, _) {
+          // 0 while the big title shows, 1 when the small one has taken its place
+          final t = ((off - 22) / 30).clamp(0.0, 1.0);
+          final pinTop = search == null ? 0.0 : (_headH - off < _barH ? _barH : _headH - off);
+          final shade = _barH + (search == null ? 0 : _searchH) + 22;
+          return Stack(children: [
+            if (t > 0)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: shade,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: t,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0, 0.62, 1],
+                          colors: [bg, bg.withValues(alpha: 0.92), bg.withValues(alpha: 0)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (t > 0)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: _barH,
+                child: IgnorePointer(
+                  ignoring: t < 0.6,
+                  child: Opacity(
+                    opacity: t,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+                      child: Row(children: [
+                        GlassCircle(Icons.menu_book_rounded, size: 42, tip: tr('المصحف'), color: brownOf(context), onTap: () => navRequest.value = kTabMushaf),
+                        Expanded(
+                          child: Text(tr(title),
+                              textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        ),
+                        if (actions.isNotEmpty)
+                          Glass(
+                            radius: 21,
+                            child: SizedBox(
+                              height: 42,
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                for (final a in actions)
+                                  IconButton(
+                                      tooltip: a.$2,
+                                      onPressed: a.$3,
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(a.$1, size: 21, color: dark ? Colors.white : const Color(0xFF1F1B14))),
+                              ]),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 42),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            if (search != null)
+              Positioned(
+                top: pinTop,
+                left: 16,
+                right: 16,
+                height: _searchH - 8,
+                child: Glass(radius: 18, tint: t > 0 ? 0.92 : 1.25, lifted: t > 0, child: Center(child: search)),
+              ),
+          ]);
+        },
+      ),
+    ]);
+  }
+}
+
+/// The mark shown while the page is pulled from the top: the app's mushaf inside a ring that
+/// fills as the finger pulls, then turns while the page refreshes.
+class _PullMark extends StatelessWidget {
+  final RefreshIndicatorMode mode;
+  final double t;
+  const _PullMark({required this.mode, required this.t});
+  @override
+  Widget build(BuildContext context) {
+    final turning = mode == RefreshIndicatorMode.refresh || mode == RefreshIndicatorMode.armed;
+    final brown = brownOf(context);
+    return Center(
+      child: Opacity(
+        opacity: mode == RefreshIndicatorMode.done ? 0.4 : (0.25 + 0.75 * t),
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Stack(alignment: Alignment.center, children: [
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: CircularProgressIndicator(
+                value: turning ? null : t * 0.92,
+                strokeWidth: 2.6,
+                strokeCap: StrokeCap.round,
+                color: brown,
+                backgroundColor: brown.withValues(alpha: 0.14),
+              ),
+            ),
+            ClipOval(child: Image.asset('assets/images/book_s.png', width: 30, height: 30, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.menu_book_rounded, color: brown, size: 22))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The search field of a main page, plain so the glass under it shows.
+class HeadSearch extends StatelessWidget {
+  final String hint;
+  final ValueChanged<String> onChanged;
+  const HeadSearch({super.key, required this.hint, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => TextField(
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: tr(hint),
+          prefixIcon: const Icon(Icons.search_rounded),
+          isDense: true,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 13),
+        ),
+      );
 }
 
 /// A card of rows, each with a leading widget, a title, a line under it and something at its end.

@@ -6,6 +6,7 @@ import '../services/notify.dart';
 import '../services/prayer_ctl.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
+import 'books.dart' show HintCard;
 import 'browse_kit.dart';
 import 'common.dart';
 import 'reader.dart';
@@ -36,6 +37,180 @@ class KhatmaScreen extends StatelessWidget {
         IconButton(tooltip: tr('ختمة جديدة'), icon: const Icon(Icons.add_rounded), onPressed: () => showNewKhatma(context)),
         const SizedBox(width: 4),
       ]),
+      body: ListenableBuilder(
+        listenable: UserStore.I,
+        builder: (context, _) {
+          final st = UserStore.I;
+          final brown = brownOf(context);
+          final soft = softInk(context);
+          if (!st.hasKhatma) {
+            return ListView(padding: EdgeInsets.fromLTRB(18, 30, 18, barRoom(context) + 20), children: [
+              Center(child: ProgressRing(value: 0, size: 132, stroke: 11, child: Icon(Icons.menu_book_rounded, color: brown, size: 40))),
+              const SizedBox(height: 18),
+              Text(tr('لا ختمة الآن'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text(tr('اختر مدة، ويقسم التطبيق المصحف إلى ورد لكل يوم، ويذكّرك به.'),
+                  textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
+              const SizedBox(height: 22),
+              SoftButton(label: tr('أضف ختمة جديدة'), icon: Icons.add_rounded, onTap: () => showNewKhatma(context)),
+            ]);
+          }
+          final count = 1 + st.khatmaOthers.length;
+          return ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, barRoom(context) + 20), children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+              child: Row(children: [
+                Expanded(child: Text(tr('الحالية'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(20)),
+                  child: Text(ar(count), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: soft)),
+                ),
+              ]),
+            ),
+            _KhatmaTile(active: true, onTap: () => go(const KhatmaDetailScreen())),
+            for (var i = 0; i < st.khatmaOthers.length; i++)
+              st.peekKhatma(i, () => _KhatmaTile(active: false, onTap: () => _otherMenu(context, i))),
+            const SizedBox(height: 14),
+            SoftButton(label: tr('أضف ختمة جديدة'), icon: Icons.add_rounded, soft: true, onTap: () => showNewKhatma(context)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+              child: Text(tr('الختمة المفعّلة هي التي يتابعها التطبيق في المصحف وفي «تصفح» وفي التذكير. اضغط على أي ختمة أخرى لتفعيلها.'),
+                  style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+/// What may be done with a khatma that is not the active one.
+Future<void> _otherMenu(BuildContext context, int i) async {
+  final st = UserStore.I;
+  final name = st.peekKhatma(i, () => st.khatmaName.isEmpty ? tr('الختمة') : st.khatmaName);
+  final v = await showModalBottomSheet<int>(
+    context: context,
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    builder: (c) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 16),
+          SoftButton(label: tr('اجعلها الختمة المفعّلة'), icon: Icons.check_circle_outline_rounded, onTap: () => Navigator.pop(c, 1)),
+          const SizedBox(height: 10),
+          SoftButton(label: tr('حذف الختمة'), icon: Icons.delete_outline_rounded, soft: true, onTap: () => Navigator.pop(c, 2)),
+        ]),
+      ),
+    ),
+  );
+  if (v == 1) {
+    st.activateKhatma(i);
+    Notify.syncKhatma();
+  } else if (v == 2 && context.mounted) {
+    if (await _sure(context, tr('تُحذف هذه الختمة. هل تحذفها؟'))) st.removeOtherKhatma(i);
+  }
+}
+
+/// One khatma in the list: its name, whether it is the active one, how far it went, whether he is
+/// behind, when it was made, and the wird to read now from where to where. It reads the store as
+/// it stands, so for another khatma it is built inside [UserStore.peekKhatma].
+class _KhatmaTile extends StatelessWidget {
+  final bool active;
+  final VoidCallback onTap;
+  late final String name = UserStore.I.khatmaName;
+  late final int n = UserStore.I.khatmaDays, done = UserStore.I.khatmaDone.length, next = UserStore.I.khatmaNext, late_ = UserStore.I.khatmaLate;
+  late final int made = UserStore.I.khatmaMade, from = next == 0 ? 0 : UserStore.I.khatmaFrom(next), to = next == 0 ? 0 : UserStore.I.khatmaTo(next);
+  late final bool paused = UserStore.I.khatmaPaused, open = UserStore.I.khatmaOpen;
+  _KhatmaTile({required this.active, required this.onTap}) {
+    // read now, while the store holds this khatma
+    name; n; done; next; late_; made; from; to; paused; open;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = QuranData.I;
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    final cs = Theme.of(context).colorScheme;
+    final d = DateTime.fromMillisecondsSinceEpoch(made);
+    Widget side(int page, bool first) {
+      final ids = q.pageAyahs[page.clamp(1, 604)];
+      final a = q.ayahs[ids.isEmpty ? 0 : (first ? ids.first : ids.last)];
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(surahName(a.s), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.5)),
+        Text('الآية ${ar(a.a)}', style: TextStyle(fontSize: 12.5, color: soft)),
+      ]);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SoftCard(
+        radius: 26,
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
+                Text(name.isEmpty ? tr('الختمة') : name, style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, height: 1.5)),
+                if (active)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(color: brown.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(20)),
+                    child: Text(tr('مفعّلة'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brown)),
+                  ),
+                if (paused)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(20)),
+                    child: Text(tr('متوقفة'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
+                  ),
+              ]),
+            ),
+            FwdIcon(color: soft),
+          ]),
+          const SizedBox(height: 4),
+          Text(next == 0 ? tr('أتممت الختمة، تقبّل الله منك') : 'أتممت ${ar(done)} من ${ar(n)} وردًا  •  ${ar(n == 0 ? 0 : (done * 100 / n).round())}%',
+              style: TextStyle(fontSize: 13.5, color: soft, height: 1.6)),
+          if (late_ > 0) Text(_lateText(late_), style: const TextStyle(color: _red, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.6)),
+          Text('${open ? tr('بلا مدة محددة') : 'في ${ar(n)} يومًا'}  •  أُنشئت ${ar(d.day)} ${_months[d.month - 1]} ${ar(d.year)}',
+              style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(value: n == 0 ? 0 : done / n, minHeight: 6, backgroundColor: cs.onSurface.withValues(alpha: 0.08), color: brown),
+          ),
+          if (next > 0) ...[
+            const Divider(height: 26),
+            Text('الورد رقم ${ar(next)}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Row(children: [
+              side(from, true),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Icon(uiRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, color: soft, size: 20),
+              ),
+              side(to, false),
+              const Spacer(),
+              Text('ص ${ar(from)} - ${ar(to)}', style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
+            ]),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// The active khatma in full: its ring, the wird to read now, and every wird of its days.
+class KhatmaDetailScreen extends StatelessWidget {
+  const KhatmaDetailScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('الختمة'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -87,7 +262,7 @@ class KhatmaScreen extends StatelessWidget {
                 ]),
               );
 
-          return ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
+          return ListView(padding: EdgeInsets.fromLTRB(18, 8, 18, barRoom(context) + 20), children: [
             Container(
               padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
               decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
@@ -103,7 +278,7 @@ class KhatmaScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(st.khatmaName.isEmpty ? tr('الختمة') : st.khatmaName,
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.5)),
-                Text('أتممت ${ar(done)} من ${ar(n)} وردًا • ${ar(st.pagesPerDay)} صفحة في اليوم',
+                Text('أتممت ${ar(done)} من ${ar(n)} وردًا • ${ar(next == 0 ? st.pagesPerDay : st.khatmaTo(next) - st.khatmaFrom(next) + 1)} صفحة في هذا الورد',
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, height: 1.7)),
                 if (late > 0)
                   Padding(
@@ -164,7 +339,7 @@ class KhatmaScreen extends StatelessWidget {
                   if (d > 1) Divider(height: 1, indent: 58, color: cs.outlineVariant.withValues(alpha: 0.4)),
                   Builder(builder: (context) {
                     final isDone = st.khatmaDone.contains(d);
-                    final isLate = !isDone && !st.khatmaPaused && d < today;
+                    final isLate = !isDone && !st.khatmaPaused && !st.khatmaOpen && d < today;
                     final isNow = !isDone && d == next;
                     final date = st.khatmaDateOf(d);
                     final f = first(d), l = last(d);
@@ -203,7 +378,10 @@ class KhatmaScreen extends StatelessWidget {
                               Text(tr('متأخر'), style: const TextStyle(color: _red, fontWeight: FontWeight.w700, fontSize: 13))
                             else if (d == today)
                               Text(tr('اليوم'), style: TextStyle(color: brown, fontWeight: FontWeight.w700, fontSize: 13)),
-                            Text('${_weekdays[date.weekday - 1]}، ${ar(date.day)} ${_months[date.month - 1]}', style: TextStyle(fontSize: 12, color: soft)),
+                            if (!st.khatmaOpen)
+                              Text('${_weekdays[date.weekday - 1]}، ${ar(date.day)} ${_months[date.month - 1]}', style: TextStyle(fontSize: 12, color: soft))
+                            else
+                              Text('ص ${ar(st.khatmaFrom(d))} - ${ar(st.khatmaTo(d))}', style: TextStyle(fontSize: 12, color: soft)),
                           ]),
                         ]),
                       ),
@@ -237,6 +415,7 @@ class KhatmaScreen extends StatelessWidget {
                     if (await _sure(context, tr('تُحذف هذه الختمة. هل تحذفها؟'))) {
                       st.stopKhatma();
                       Notify.syncKhatma();
+                      if (context.mounted) Navigator.pop(context);
                     }
                   },
                   icon: const Icon(Icons.delete_outline_rounded),
@@ -289,11 +468,77 @@ Future<void> _readTo(BuildContext context) async {
   Notify.syncKhatma();
 }
 
-/// The sheet that starts a khatma: its name, its length, when to remind, and whether it goes round again.
+/// The last page of the surah before [s], so that a wird ending there ends with a whole surah.
+int _endBefore(int s) {
+  final q = QuranData.I;
+  final p = q.surahPage(s);
+  final ids = q.pageAyahs[p];
+  final top = ids.isNotEmpty && q.ayahs[ids.first].s == s && q.ayahs[ids.first].a == 1;
+  return (top ? p - 1 : p).clamp(1, 604);
+}
+
+/// The khatma of the Companions in seven days: «فمي بشوق».
+List<int> sahabaPlan() => [for (final s in const [5, 10, 17, 26, 37, 50]) _endBefore(s), 604];
+
+/// [days] wirds as even as may be, each ending with the end of a surah; a surah too long for
+/// one day (البقرة in a long khatma) is cut by pages.
+List<int> surahPlan(int days) {
+  final ends = <int>{for (var s = 2; s <= 114; s++) _endBefore(s)}.toList()..sort();
+  final out = <int>[];
+  var last = 0;
+  for (var k = 1; k < days; k++) {
+    final target = 604 * k / days;
+    final top = 604 - (days - k);
+    int? best;
+    for (final e in ends) {
+      if (e <= last || e > top) continue;
+      if (best == null || (e - target).abs() < (best - target).abs()) best = e;
+    }
+    final per = 604 / days;
+    var cut = best ?? target.round();
+    // the nearest end of a surah is too far: cut by pages instead
+    if ((cut - target).abs() > per * 0.75) cut = target.round();
+    cut = cut.clamp(last + 1, top);
+    out.add(cut);
+    last = cut;
+  }
+  out.add(604);
+  return out;
+}
+
+/// A juz a wird, for the khatma with no set days.
+List<int> juzPlan() {
+  final q = QuranData.I;
+  final out = <int>[];
+  for (var p = 2; p <= 604; p++) {
+    if (q.juzOfPage(p) != q.juzOfPage(p - 1)) out.add(p - 1);
+  }
+  out.add(604);
+  return out;
+}
+
+/// What he chose for the length of the khatma.
+class _Plan {
+  /// 0 even pages over [days], 1 whole surahs, 2 the Companions' seven, 3 no set days.
+  final int kind, days;
+  const _Plan(this.kind, this.days);
+  String get title => switch (kind) {
+        3 => 'بلا عدد محدد من الأيام',
+        2 => '7 أيام: ختمة الصحابة',
+        1 => '${ar(days)} ${days <= 10 ? 'أيام' : 'يومًا'}: بسور كاملة',
+        _ => '${ar(days)} ${days <= 10 && days >= 3 ? 'أيام' : 'يومًا'}: خطة مخصصة',
+      };
+  List<int> get plan => switch (kind) { 3 => juzPlan(), 2 => sahabaPlan(), 1 => surahPlan(days), _ => const [] };
+  int get count => kind == 3 ? 30 : days;
+}
+
+/// The sheet that starts a khatma: its name, its length, when to remind, whether it goes round
+/// again, and whether it becomes the active one.
 Future<void> showNewKhatma(BuildContext context) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       builder: (_) => const _NewKhatma(),
     );
 
@@ -306,12 +551,13 @@ class _NewKhatma extends StatefulWidget {
 class _NewKhatmaState extends State<_NewKhatma> {
   late final TextEditingController _name = TextEditingController(
       text: 'الختمة - ${hijriText(DateTime.now(), AppSettings.I.numOf('hijriShift', 0)).split(' ').skip(1).join(' ')}');
-  int days = 30;
+  _Plan? plan;
+  bool _miss = false;
 
   /// -1 no reminder, -2 a time he sets, 0 2 3 4 5 after that prayer.
   int remKind = -1;
   TimeOfDay time = const TimeOfDay(hour: 16, minute: 0);
-  bool loop = false;
+  bool loop = false, activate = true;
 
   @override
   void dispose() {
@@ -332,16 +578,29 @@ class _NewKhatmaState extends State<_NewKhatma> {
   Widget build(BuildContext context) {
     final soft = softInk(context);
     final cs = Theme.of(context).colorScheme;
+    final brown = brownOf(context);
+    final st = UserStore.I;
+    final hasOld = st.hasKhatma && !st.khatmaFinished;
     Widget head(String t) => Padding(
           padding: const EdgeInsets.fromLTRB(6, 18, 6, 8),
           child: Text(t, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: soft)),
         );
-    Widget box(Widget child) => Container(
+    Widget box(Widget child, {Color? color}) => Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22)),
+          decoration: BoxDecoration(color: color ?? cs.surface, borderRadius: BorderRadius.circular(22)),
           child: child,
         );
+    Widget toggle(String title, String note, bool v, ValueChanged<bool> f) => box(Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+              Text(note, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+            ]),
+          ),
+          Switch(value: v, onChanged: f),
+        ]));
     const prayers = {0: 'بعد الفجر', 2: 'بعد الظهر', 3: 'بعد العصر', 4: 'بعد المغرب', 5: 'بعد العشاء'};
+    final p = plan;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 14, 18, 24), children: [
@@ -349,19 +608,53 @@ class _NewKhatmaState extends State<_NewKhatma> {
           Expanded(child: Text(tr('أضف ختمة جديدة'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
           TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء'))),
         ]),
+        if (!AppSettings.I.hintSeen('khatma_name'))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: HintCard(
+                id: 'khatma_name',
+                icon: Icons.edit_rounded,
+                text: tr('يمكنك تغيير اسم الختمة: اضغط على الاسم واكتب ما تشاء، مثل «ختمة رمضان».'),
+                onClose: () => setState(() {})),
+          ),
         head(tr('اسم الختمة')),
         box(TextField(controller: _name, decoration: const InputDecoration(border: InputBorder.none, isDense: true))),
         head(tr('مدة الختمة')),
-        box(Pills<int>(
-          values: const [3, 7, 10, 15, 20, 30, 40, 60, 90],
-          selected: days,
-          label: (d) => '${ar(d)} يومًا',
-          onChanged: (d) => setState(() => days = d),
-        )),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          child: Text('الورد اليومي: ${ar((604 / days).ceil())} صفحة تقريبًا', style: TextStyle(fontSize: 12.5, color: soft)),
+        Pulse(
+          low: 0.98,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () async {
+              final v = await showModalBottomSheet<_Plan>(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                builder: (_) => _PlanPicker(now: plan),
+              );
+              if (v != null) setState(() => (plan = v, _miss = false));
+            },
+            child: box(
+              Row(children: [
+                Expanded(
+                  child: Text(p == null ? tr('اختر مدة الختمة') : p.title,
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: p == null ? (_miss ? _red : soft) : null)),
+                ),
+                Icon(Icons.expand_more_rounded, color: _miss && p == null ? _red : soft),
+              ]),
+              color: _miss && p == null ? Color.alphaBlend(_red.withValues(alpha: 0.10), cs.surface) : null,
+            ),
+          ),
         ),
+        if (p != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: Text(
+                p.kind == 3
+                    ? tr('ثلاثون وردًا، كل ورد جزء. تقرأ على مهلك، ولا يُحسب عليك تأخر.')
+                    : 'الورد اليومي: ${ar((604 / p.days).ceil())} صفحة تقريبًا${p.kind == 1 || p.kind == 2 ? ' • ينتهي كل ورد بنهاية سورة' : ''}',
+                style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+          ),
         head(tr('وقت التذكير')),
         box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Pills<int>(
@@ -393,33 +686,226 @@ class _NewKhatmaState extends State<_NewKhatma> {
               ),
             ),
           ],
+          if (remKind >= 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(tr('يذكّرك بعد أذان هذه الصلاة بنحو 20 دقيقة.'), style: TextStyle(fontSize: 12.5, color: soft)),
+            ),
         ])),
         const SizedBox(height: 14),
-        box(Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('ختمة مستمرة'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
-              Text(tr('عند إتمامها تبدأ من جديد بالخطة نفسها من اليوم الأول.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
-            ]),
-          ),
-          Switch(value: loop, onChanged: (v) => setState(() => loop = v)),
-        ])),
-        if (UserStore.I.hasKhatma && !UserStore.I.khatmaFinished)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
-            child: Text(tr('تحلّ هذه الختمة محلّ ختمتك الحالية.'), style: TextStyle(fontSize: 12.5, color: soft)),
-          ),
+        toggle(tr('ختمة مستمرة'), tr('عند إتمامها تبدأ من جديد بالخطة نفسها من اليوم الأول.'), loop, (v) => setState(() => loop = v)),
+        if (hasOld) ...[
+          const SizedBox(height: 12),
+          toggle(
+              tr('اجعلها الختمة المفعّلة'),
+              activate
+                  ? 'تبقى «${st.khatmaName.isEmpty ? tr('الختمة') : st.khatmaName}» محفوظة في قائمة ختماتك، وتعود إليها متى شئت.'
+                  : tr('تُضاف إلى قائمة ختماتك، وتبقى ختمتك الحالية هي المفعّلة.'),
+              activate,
+              (v) => setState(() => activate = v)),
+        ],
         const SizedBox(height: 20),
         SoftButton(
           label: tr('إنشاء'),
           icon: Icons.check_rounded,
           onTap: () async {
+            final pl = plan;
+            if (pl == null) {
+              setState(() => _miss = true);
+              return;
+            }
             final rem = _rem;
             if (rem >= 0) await Notify.ask();
-            UserStore.I.startKhatma(days, name: _name.text.trim(), loop: loop, rem: rem);
+            UserStore.I.startKhatma(pl.count,
+                name: _name.text.trim(), loop: loop, rem: rem, plan: pl.plan, open: pl.kind == 3, activate: activate || !hasOld);
             Notify.syncKhatma();
-            if (context.mounted) Navigator.pop(context);
+            if (context.mounted) {
+              Navigator.pop(context);
+              toast(context, tr('أُضيفت الختمة'));
+            }
           },
+        ),
+      ]),
+    );
+  }
+}
+
+/// «ختمات خاصة»: no set days, the khatma of the Companions, whole surahs a day, or a plan of his own
+/// by a number of days or by two dates.
+class _PlanPicker extends StatefulWidget {
+  final _Plan? now;
+  const _PlanPicker({this.now});
+  @override
+  State<_PlanPicker> createState() => _PlanPickerState();
+}
+
+class _PlanPickerState extends State<_PlanPicker> {
+  bool byDates = false;
+  late final TextEditingController _days = TextEditingController(text: '${widget.now?.kind == 0 ? widget.now!.days : 30}');
+  DateTime from = DateTime.now(), to = DateTime.now().add(const Duration(days: 29));
+
+  @override
+  void dispose() {
+    _days.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final cs = Theme.of(context).colorScheme;
+    final brown = brownOf(context);
+    final now = widget.now;
+    Widget row(IconData icon, String title, String note, _Plan v) {
+      final on = now != null && now.kind == v.kind && now.days == v.days;
+      return InkWell(
+        onTap: () => Navigator.pop(context, v),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: brown.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: brown, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.5)),
+                Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, height: 1.5)),
+              ]),
+            ),
+            Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded, color: on ? brown : soft.withValues(alpha: 0.7)),
+          ]),
+        ),
+      );
+    }
+
+    Widget card(List<Widget> rows) => Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(24)),
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, indent: 66, color: cs.outlineVariant.withValues(alpha: 0.4)),
+              rows[i],
+            ],
+          ]),
+        );
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(8, 20, 8, 10),
+          child: Text(t, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        );
+    String date(DateTime d) => '${ar(d.day)} ${_months[d.month - 1]} ${ar(d.year)}';
+    final span = DateTime(to.year, to.month, to.day).difference(DateTime(from.year, from.month, from.day)).inDays + 1;
+    Widget seg(String t, bool v) => Expanded(
+          child: GestureDetector(
+            onTap: () => setState(() => byDates = v),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                color: byDates == v ? cs.surface : Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: byDates == v ? const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))] : null,
+              ),
+              child: Text(t, textAlign: TextAlign.center, style: TextStyle(fontWeight: byDates == v ? FontWeight.w800 : FontWeight.w600)),
+            ),
+          ),
+        );
+    Widget pick(String label, DateTime d, ValueChanged<DateTime> f, {DateTime? first}) => InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            final v = await showDatePicker(
+                context: context, initialDate: d, firstDate: first ?? DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 730)));
+            if (v != null) f(v);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(children: [
+              Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(20)),
+                child: Text(date(d), style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 14, 18, 24), children: [
+        Row(children: [
+          Expanded(child: Text(tr('مدة الختمة'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء'))),
+        ]),
+        const SizedBox(height: 8),
+        card([row(Icons.all_inclusive_rounded, tr('بلا عدد محدد من الأيام'), tr('اقرأ على مهلك، وتابع الختمة من حيث توقفت.'), const _Plan(3, 30))]),
+        head(tr('ختمات خاصة')),
+        card([
+          row(Icons.auto_stories_rounded, tr('7 أيام: ختمة الصحابة'), tr('على عمل الصحابة رضي الله عنهم: «فمي بشوق».'), const _Plan(2, 7)),
+          for (final d in const [3, 5, 10, 14, 15, 21, 29])
+            row(Icons.menu_book_rounded, '${ar(d)} ${d <= 10 ? 'أيام' : 'يومًا'}: ختمة بسور كاملة', tr('ينتهي ورد كل يوم بنهاية سورة ما أمكن.'), _Plan(1, d)),
+        ]),
+        head(tr('خطة مخصصة')),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(24)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(22)),
+              child: Row(children: [seg(tr('عدد الأيام'), false), seg(tr('التواريخ'), true)]),
+            ),
+            const SizedBox(height: 12),
+            if (!byDates) ...[
+              Text(tr('اكتب عدد الأيام، ويحسب التطبيق مقدار القراءة كل يوم.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+              const SizedBox(height: 10),
+              Row(children: [
+                SizedBox(
+                  width: 110,
+                  child: TextField(
+                    controller: _days,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: true,
+                      fillColor: cs.onSurface.withValues(alpha: 0.06),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(tr('يومًا'), style: TextStyle(color: soft, fontWeight: FontWeight.w600)),
+              ]),
+            ] else ...[
+              pick(tr('من يوم'), from, (v) => setState(() {
+                    from = v;
+                    if (!to.isAfter(from)) to = from.add(const Duration(days: 29));
+                  })),
+              pick(tr('إلى يوم'), to, (v) => setState(() => to = v), first: from),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('المدة: ${ar(span)} يومًا', style: TextStyle(fontSize: 12.5, color: soft)),
+              ),
+            ],
+            const SizedBox(height: 14),
+            SoftButton(
+              label: tr('اختيار الخطة المخصصة'),
+              height: 50,
+              onTap: () {
+                final d = byDates ? span : (int.tryParse(_days.text.trim()) ?? 0);
+                if (d < 1 || d > 604) {
+                  toast(context, tr('اكتب عددًا من 1 إلى 604'));
+                  return;
+                }
+                Navigator.pop(context, _Plan(0, d));
+              },
+            ),
+          ]),
         ),
       ]),
     );

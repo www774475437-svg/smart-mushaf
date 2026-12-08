@@ -9,6 +9,7 @@ import '../services/store.dart';
 import '../services/wird_run.dart';
 import 'adhkar.dart';
 import 'asma.dart';
+import 'ayah_day.dart';
 import 'books.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -93,10 +94,17 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ]),
                 ),
-                // the prayer times, right under the adhkar
+                // under them, of the same build: the season that is coming, and the khatma
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: _SeasonDoor()),
+                    SizedBox(width: 12),
+                    Expanded(child: _KhatmaDoor()),
+                  ]),
+                ),
+                // the prayer times
                 const PrayerCard(),
-                const HijriCard(),
-                const _KhatmaCard(),
                 // what he set for himself today
                 const TodayCard(),
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
@@ -117,7 +125,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                const _WeekCard(),
+                const StatCards(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
                   child: Row(
@@ -152,16 +160,11 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(children: [
                     _pair(
-                      _Tool('الإحصائيات', Icons.bar_chart_rounded, const Color(0xFF8A5E24), 'القراءة والحفظ والتسميع', () => go(const StatsScreen())),
-                      _Tool('أعداد القرآن', Icons.pin_rounded, const Color(0xFF8A5E24), 'كم وردت كل كلمة ومواضعها', () => go(const QuranCountsScreen())),
+                      _Tool('أعداد القرآن', Icons.pin_rounded, const Color(0xFF2F6C8A), 'كم وردت كل كلمة ومواضعها', () => go(const QuranCountsScreen())),
+                      _Tool('التفسير الذكي', Icons.lightbulb_rounded, const Color(0xFFB07A2A), 'تفسير الصفحة والبحث فيه', () => go(const SmartTafsirScreen())),
                     ),
                     _pair(
-                      _Tool('التفسير الذكي', Icons.lightbulb_rounded, const Color(0xFF8A5E24), 'تفسير الصفحة والبحث فيه', () => go(const SmartTafsirScreen())),
-                      _Tool('التقرير الأسبوعي', Icons.insights_rounded, const Color(0xFF34466F), 'ما قرأته وسمّعته في سبعة أيام',
-                          () => go(const WeeklyReportScreen())),
-                    ),
-                    _pair(
-                      _Tool('أسماء الله الحسنى', Icons.menu_book_rounded, const Color(0xFF66508C), 'الأسماء وشرحها', () => go(const AsmaScreen())),
+                      _Tool('أسماء الله الحسنى', Icons.auto_stories_rounded, const Color(0xFF6B4FA0), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                       _Tool('الفهرس والعلامات', Icons.bookmarks_rounded, const Color(0xFF8A5E24), 'السور والأجزاء وعلاماتك',
                           () => showFihris(context, page: lp, onGo: (p, g) {
                                 mushafRequest.value = (p, g);
@@ -169,19 +172,14 @@ class HomeScreen extends StatelessWidget {
                               })),
                     ),
                     _pair(
-                      _Tool('الإنجازات', Icons.emoji_events_rounded, const Color(0xFF7A2F3E), 'الأهداف والأوسمة',
+                      _Tool('الإنجازات', Icons.emoji_events_rounded, const Color(0xFFA8433A), 'الأهداف والأوسمة',
                           () => go(const AchievementsScreen())),
-                      _Tool('خريطة الحفظ', Icons.grid_view_rounded, const Color(0xFF3E7C4A), 'صفحات المصحف بألوان حفظك',
-                          () => go(const HifzMapScreen())),
+                      _Tool('الزكاة', Icons.percent_rounded, const Color(0xFF4A5BB5), 'حاسبة الزكاة', () => go(const ZakatScreen())),
                     ),
                     _pair(
-                      _Tool('وضع السيارة', Icons.directions_car_rounded, const Color(0xFF455A64), 'أزرار كبيرة للاستماع وأنت تقود', () => openCarMode(context)),
-                      _Tool('الزكاة', Icons.percent_rounded, const Color(0xFF5B6878), 'حاسبة الزكاة', () => go(const ZakatScreen())),
-                    ),
-                    _pair(
-                      _Tool('قضاء رمضان', Icons.nights_stay_rounded, const Color(0xFF9A5633),
+                      _Tool('قضاء رمضان', Icons.nights_stay_rounded, const Color(0xFF8C3B6A),
                           left > 0 ? 'بقي ${ar(left)}' : 'سجّل أيامك', () => go(const QadaScreen())),
-                      _Tool('المزيد', Icons.apps_rounded, const Color(0xFF455A64), 'خطة الحفظ والتدبّر',
+                      _Tool('المزيد', Icons.apps_rounded, const Color(0xFF4F5B66), 'خريطة الحفظ ووضع السيارة وغيرها',
                           () => go(MoreScreen(onTab: onTab))),
                     ),
                   ]),
@@ -314,7 +312,20 @@ class _Door extends StatefulWidget {
   final int art;
   final Color tone;
   final VoidCallback onTap;
-  const _Door({required this.title, required this.line, required this.note, required this.art, required this.tone, required this.onTap});
+
+  /// In place of the painted picture, and in place of the quiet note at the foot.
+  final Widget? artChild, foot;
+  final Color? lineColor;
+  const _Door(
+      {required this.title,
+      required this.line,
+      required this.note,
+      required this.art,
+      required this.tone,
+      required this.onTap,
+      this.artChild,
+      this.foot,
+      this.lineColor});
 
   @override
   State<_Door> createState() => _DoorState();
@@ -376,23 +387,26 @@ class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
               child: Column(children: [
-                RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: _c,
-                    builder: (_, __) => CustomPaint(size: const Size(112, 72), painter: _DoorArt(widget.art, _c.value, dark)),
-                  ),
-                ),
+                widget.artChild ??
+                    RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _c,
+                        builder: (_, __) => CustomPaint(size: const Size(112, 72), painter: _DoorArt(widget.art, _c.value, dark)),
+                      ),
+                    ),
                 const SizedBox(height: 8),
-                Text(tr(widget.title), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.4)),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(tr(widget.title), maxLines: 1, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.4))),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(tr(widget.line),
-                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: dark ? Color.lerp(tone, Colors.white, 0.5) : tone, height: 1.6)),
+                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: widget.lineColor ?? (dark ? Color.lerp(tone, Colors.white, 0.5) : tone), height: 1.6)),
                 ),
                 const Spacer(),
                 SizedBox(
                   height: 36,
-                  child: Center(
+                  child: widget.foot ?? Center(
                     child: Text(tr(widget.note),
                         textAlign: TextAlign.center,
                         maxLines: 2,
@@ -542,91 +556,6 @@ class _DoorArt extends CustomPainter {
   bool shouldRepaint(_DoorArt o) => o.v != v || o.art != art || o.dark != dark;
 }
 
-/// The khatma on the browse page, in a card of the same build as the prayer times: its living ring,
-/// the wird to read now, and one press to go on reading.
-class _KhatmaCard extends StatelessWidget {
-  const _KhatmaCard();
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: UserStore.I, builder: (context, _) => _card(context));
-
-  Widget _card(BuildContext context) {
-    final st = UserStore.I;
-    final brown = brownOf(context);
-    final soft = softInk(context);
-    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen()));
-    final has = st.hasKhatma;
-    final n = st.khatmaDays;
-    final next = has ? st.khatmaNext : 0;
-    final late = has ? st.khatmaLate : 0;
-    String title, sub;
-    if (!has) {
-      title = tr('الختمة');
-      sub = tr('ابدأ ختمة، ويقسم التطبيق المصحف على أيامك');
-    } else if (next == 0) {
-      title = tr('أتممت الختمة');
-      sub = tr('تقبّل الله منك • ابدأ ختمة جديدة');
-    } else {
-      title = 'الورد ${ar(next)} من ${ar(n)}';
-      sub = late > 0
-          ? (late == 1 ? 'متأخر يومًا واحدًا' : (late == 2 ? 'متأخر يومين' : 'متأخر ${ar(late)} أيام'))
-          : 'من صفحة ${ar(st.khatmaFrom(next))} إلى صفحة ${ar(st.khatmaTo(next))}';
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      child: SoftCard(
-        onTap: open,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Row(children: [
-          ProgressRing(
-            value: has ? st.khatmaDone.length / n : 0,
-            size: 62,
-            stroke: 7,
-            child: has
-                ? Text('${ar((st.khatmaDone.length * 100 / n).round())}%', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brown))
-                : Icon(Icons.menu_book_rounded, color: brown, size: 24),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (has && next > 0) Text(st.khatmaName.isEmpty ? tr('الختمة') : st.khatmaName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
-              Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: late > 0 ? const Color(0xFFB3463F) : soft, height: 1.6)),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          if (has && next > 0)
-            Pulse(
-              low: 0.92,
-              child: Material(
-                color: brown.withValues(alpha: 0.12),
-                shape: const StadiumBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () {
-                    // the wird begins walking by itself as the mushaf opens on it
-                    WirdRun.I.start();
-                    MushafScreen.open(context, st.khatmaFrom(next));
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.play_arrow_rounded, size: 20, color: brown),
-                      const SizedBox(width: 3),
-                      Text(st.khatmaDone.isEmpty ? tr('ابدأ') : tr('استئناف'), style: TextStyle(fontWeight: FontWeight.w800, color: brown, fontSize: 13.5)),
-                    ]),
-                  ),
-                ),
-              ),
-            )
-          else
-            FwdIcon(color: soft),
-        ]),
-      ),
-    );
-  }
-}
-
 /// A card of «استكشف»: a coloured square, the name, and a quiet line under it.
 class _Tool extends StatelessWidget {
   final String title, note;
@@ -637,9 +566,8 @@ class _Tool extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // a small family of quiet colours, each tile taking one, so the grid is of one piece yet not flat
-    const family = [Color(0xFF8A5E24), Color(0xFF2E6B57), Color(0xFF9A6B3A), Color(0xFF4F6B7A)];
-    final t = family[title.codeUnits.fold<int>(0, (a, b) => a + b) % family.length];
+    // each tile in its own rich colour, so the eye finds it at once
+    final t = color;
     return SoftCard(
       radius: 24,
       tint: t,
@@ -652,64 +580,6 @@ class _Tool extends StatelessWidget {
         const SizedBox(height: 6),
         Text(tr(note), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
       ]),
-    );
-  }
-}
-
-/// «القراءة»: the pages read on each of the last seven days as bars, with the daily average.
-class _WeekCard extends StatelessWidget {
-  const _WeekCard();
-
-  static const _names = ['اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت', 'أحد'];
-
-  @override
-  Widget build(BuildContext context) {
-    final st = UserStore.I;
-    final brown = brownOf(context);
-    final now = DateTime.now();
-    final days = [for (var i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i)];
-    final pages = [for (final d in days) st.dayPages[UserStore.dayKey(d)] ?? 0];
-    final total = pages.fold<int>(0, (a, b) => a + b);
-    final top = pages.fold<int>(1, (a, b) => b > a ? b : a);
-    final avg = (total / 7).round();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: SoftCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            TintSquare(Icons.article_rounded, brown, size: 36),
-            const SizedBox(width: 10),
-            Expanded(child: Text(tr('القراءة'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-            Text(tr('آخر سبعة أيام'), style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
-          ]),
-          const SizedBox(height: 10),
-          Text('معدل الصفحات اليومي: ${ar(avg)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 118,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    if (pages[i] > 0) Text(ar(pages[i]), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 3),
-                    Container(
-                      width: 22,
-                      height: pages[i] == 0 ? 4.0 : 10.0 + 62.0 * pages[i] / top,
-                      decoration: BoxDecoration(
-                        color: pages[i] == 0 ? brown.withValues(alpha: 0.15) : (i == 6 ? brown : brown.withValues(alpha: 0.6)),
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(_names[days[i].weekday - 1], style: TextStyle(fontSize: 10.5, color: softInk(context), fontWeight: FontWeight.w600)),
-                  ]),
-                ),
-            ]),
-          ),
-        ]),
-      ),
     );
   }
 }
@@ -743,59 +613,224 @@ class _Stat extends StatelessWidget {
 class _AyahOfDay extends StatelessWidget {
   const _AyahOfDay();
 
-  static int pick() {
-    final q = QuranData.I;
-    final now = DateTime.now();
-    final days = DateTime(now.year, now.month, now.day).difference(DateTime(2024, 1, 1)).inDays;
-    var g = (days * 7919 + 13) % 6236;
-    var tries = 0;
-    while ((q.ayahs[g].text.length > 170 || q.ayahs[g].text.length < 40) && tries < 400) {
-      g = (g + 97) % 6236;
-      tries++;
-    }
-    return g;
-  }
-
   @override
   Widget build(BuildContext context) {
     final q = QuranData.I;
-    final g = pick();
+    final g = ayahOfDay();
     final ay = q.ayahs[g];
+    final soft = softInk(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => MushafScreen.open(context, ay.page, flashG: g),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.wb_sunny_outlined, color: kGoldDeep),
-                    const SizedBox(width: 8),
-                    Text(tr('آية اليوم'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                    const Spacer(),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.share_rounded, size: 20),
-                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShareImageScreen(g: g))),
+      child: SoftCard(
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AyahDayScreen())),
+        child: Column(children: [
+          Row(children: [
+            const Icon(Icons.wb_sunny_outlined, color: kGoldDeep),
+            const SizedBox(width: 8),
+            Expanded(child: Text(tr('آية اليوم'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+            Text(tr('التفسير والمشاركة'), style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
+            FwdIcon(color: soft),
+          ]),
+          const SizedBox(height: 6),
+          Text('${ay.text} ${ayahMark(ay.a)}', textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 21, height: 2)),
+          const SizedBox(height: 4),
+          Text('سورة ${surahName(ay.s)}', style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A round face of a large card: a colour, a bright rim and a soft shadow under it.
+class _Face extends StatelessWidget {
+  final double size;
+  final Color color;
+  final Widget child;
+  const _Face({required this.size, required this.color, required this.child});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? 0.35 : 0.9), width: 2),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.20), blurRadius: 9, offset: const Offset(0, 4))],
+        ),
+        child: child,
+      );
+}
+
+/// The season that is coming, in a large card of the same build as the adhkar: the days left in
+/// its round face with the crescent behind, today's Hijri date, and the occasion after it.
+class _SeasonDoor extends StatelessWidget {
+  const _SeasonDoor();
+  static const tone = Color(0xFF8C3B6A);
+
+  @override
+  Widget build(BuildContext context) {
+    final shift = AppSettings.I.numOf('hijriShift', 0);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final all = hijriOccasions(today, shift);
+    final first = all.isEmpty ? null : all.first;
+    final next = all.length > 1 ? all[1] : null;
+    final name = first == null ? tr('التقويم الهجري') : (first.$1 == 'أول رمضان' ? 'رمضان' : first.$1);
+    final n = first?.$2 ?? 0;
+    final unit = n == 1 ? 'يوم' : (n == 2 ? 'يومان' : (n <= 10 ? 'أيام' : 'يومًا'));
+    return _Door(
+      title: name,
+      line: first == null ? hijriText(today, shift) : (n == 0 ? tr('اليوم') : 'بقي ${ar(n)} $unit'),
+      note: '',
+      art: 0,
+      tone: tone,
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
+      artChild: SizedBox(
+        width: 112,
+        height: 72,
+        child: Stack(clipBehavior: Clip.none, children: [
+          const PositionedDirectional(
+            start: 58,
+            top: 0,
+            child: _Face(size: 44, color: Color(0xFFB8862F), child: Icon(Icons.nightlight_round, color: Colors.white, size: 22)),
+          ),
+          PositionedDirectional(
+            start: 18,
+            top: 12,
+            child: _Face(
+              size: 58,
+              color: tone,
+              child: n == 0
+                  ? const Icon(Icons.celebration_rounded, color: Colors.white, size: 26)
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(ar(n), style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800, height: 1.1)),
+                      ),
                     ),
-                  ],
-                ),
-                Text('${ay.text} ${ayahMark(ay.a)}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: quranFont(), fontSize: 21, height: 2)),
-                const SizedBox(height: 4),
-                Text('سورة ${surahName(ay.s)}', style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w600)),
-              ],
+            ),
+          ),
+        ]),
+      ),
+      foot: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text('${hijriText(today, shift)} هـ',
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: softInk(context), fontWeight: FontWeight.w700, height: 1.5)),
+        if (next != null)
+          Text('ثم ${next.$1} ${daysAway(next.$2)}',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: softInk(context), height: 1.5)),
+      ]),
+    );
+  }
+}
+
+/// The khatma in a large card of the same build: its living ring with the wirds done, the wird
+/// to read now, how much is left today, and one press that starts reading it.
+class _KhatmaDoor extends StatelessWidget {
+  const _KhatmaDoor();
+  static const tone = Color(0xFF2F6C8A);
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: UserStore.I, builder: (context, _) => _card(context));
+
+  Widget _card(BuildContext context) {
+    final st = UserStore.I;
+    final dark = isDark(context);
+    final ink = dark ? Color.lerp(tone, Colors.white, 0.5)! : tone;
+    final has = st.hasKhatma;
+    final n = st.khatmaDays;
+    final next = has ? st.khatmaNext : 0;
+    final late = has ? st.khatmaLate : 0;
+    final done = st.khatmaDone.length;
+    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen()));
+    String line;
+    if (!has) {
+      line = tr('ابدأ ختمة');
+    } else if (next == 0) {
+      line = tr('أتممت الختمة');
+    } else if (late > 0) {
+      line = late == 1 ? 'متأخر يومًا' : (late == 2 ? 'متأخر يومين' : 'متأخر ${ar(late)} أيام');
+    } else {
+      line = 'الورد ${ar(next)} من ${ar(n)}';
+    }
+    // what is left of today's wird, by the page he reached
+    var leftPages = 0;
+    if (has && next > 0) {
+      final a = st.khatmaFrom(next), b = st.khatmaTo(next);
+      final lp = st.lastPage;
+      leftPages = lp >= a && lp < b ? b - lp : b - a + 1;
+    }
+    final soft = softInk(context);
+    Widget foot;
+    if (has && next > 0) {
+      foot = Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Flexible(
+          child: Text('بقي ${ar(leftPages)} ص', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: soft, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: 8),
+        Pulse(
+          low: 0.92,
+          child: Material(
+            color: ink.withValues(alpha: 0.14),
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                // the wird begins walking by itself as the mushaf opens on it
+                WirdRun.I.start();
+                MushafScreen.open(context, st.khatmaFrom(next));
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.play_arrow_rounded, size: 18, color: ink),
+                  const SizedBox(width: 2),
+                  Text(done == 0 ? tr('ابدأ') : tr('استئناف'), style: TextStyle(fontWeight: FontWeight.w800, color: ink, fontSize: 12.5)),
+                ]),
+              ),
             ),
           ),
         ),
+      ]);
+    } else {
+      foot = Center(
+        child: Text(has ? tr('تقبّل الله منك • ابدأ ختمة جديدة') : tr('يقسم التطبيق المصحف على أيامك'),
+            textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: soft, height: 1.5)),
+      );
+    }
+    return _Door(
+      title: has && st.khatmaName.isNotEmpty && st.khatmaName.length <= 12 ? st.khatmaName : tr('الختمة'),
+      line: line,
+      lineColor: late > 0 ? const Color(0xFFB3463F) : null,
+      note: '',
+      art: 0,
+      tone: tone,
+      onTap: open,
+      artChild: SizedBox(
+        width: 112,
+        height: 72,
+        child: Center(
+          child: ProgressRing(
+            value: has && n > 0 ? done / n : 0,
+            size: 68,
+            stroke: 7,
+            color: ink,
+            child: has
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text('${ar(done)}/${ar(n)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
+                    ),
+                  )
+                : Icon(Icons.menu_book_rounded, color: ink, size: 26),
+          ),
+        ),
       ),
+      foot: foot,
     );
   }
 }

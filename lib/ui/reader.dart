@@ -177,6 +177,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   @override
   void dispose() {
+    _wirdFold?.cancel();
     if (widget.embedded) {
       mushafRequest.removeListener(_onRequest);
       rootTab.removeListener(_onTab);
@@ -536,7 +537,14 @@ class _MushafScreenState extends State<MushafScreen> {
                 right: 0,
                 child: _khatmaDone(),
               ),
-              Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom + 150, child: _wirdBar()),
+              // the wird's control keeps one tidy place: the corner above the bottom bar
+              AnimatedPositionedDirectional(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                start: 12,
+                bottom: MediaQuery.of(context).padding.bottom + (bars ? 150 : 12),
+                child: _wirdBar(),
+              ),
               Positioned(left: 0, right: 0, top: 120, bottom: 220, child: _backToReciter()),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
               // when the bars have left, the reciting button stays within reach; not over a tafsir
@@ -700,43 +708,91 @@ class _MushafScreenState extends State<MushafScreen> {
     );
   }
 
-  /// While the wird walks: pause, the time a page stays, and leaving it.
+  bool _wirdOpen = true;
+  Timer? _wirdFold;
+
+  /// Opens the wird's control, and folds it back to its small pill after a few quiet seconds.
+  void _wirdPoke() {
+    _wirdFold?.cancel();
+    if (!_wirdOpen && mounted) setState(() => _wirdOpen = true);
+    _wirdFold = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _wirdOpen = false);
+    });
+  }
+
+  /// One round button of the page's glass controls.
+  Widget _ctlBtn(IconData i, VoidCallback f, String tip, {Color? c}) {
+    final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
+    return Tooltip(
+      message: tip,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          f();
+        },
+        child: SizedBox(width: 40, height: 40, child: Icon(i, size: 22, color: c ?? ink)),
+      ),
+    );
+  }
+
+  /// The time a page stays, on two small lines between the minus and the plus.
+  Widget _ctlTime(String big, String small) {
+    final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(big, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink, height: 1.1)),
+      Text(small, style: TextStyle(fontSize: 10.5, color: ink.withValues(alpha: 0.6), height: 1.1)),
+    ]);
+  }
+
+  /// While the wird walks: pause, the time a page stays, and leaving it. It rests as a small
+  /// pill in its corner and opens at a touch.
   Widget _wirdBar() {
     return ListenableBuilder(
       listenable: WirdRun.I,
       builder: (context, _) {
         final w = WirdRun.I;
         if (!w.active) return const SizedBox.shrink();
-        final dark = isDark(context);
-        final ink = dark ? Colors.white : const Color(0xFF1F1B14);
-        Widget b(IconData i, VoidCallback f, String tip, {Color? c}) => Tooltip(
-              message: tip,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  f();
-                },
-                child: SizedBox(width: 42, height: 42, child: Icon(i, size: 23, color: c ?? ink)),
-              ),
-            );
-        return Center(
+        // it shows whole for a moment as the wird starts, then folds by itself
+        _wirdFold ??= Timer(const Duration(seconds: 5), () {
+          if (mounted) setState(() => _wirdOpen = false);
+        });
+        final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
+        void act(VoidCallback f) {
+          f();
+          _wirdPoke();
+        }
+
+        return AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: AlignmentDirectional.centerStart,
           child: Glass(
-            radius: 26,
+            radius: 24,
             tint: 0.9,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                b(Icons.close_rounded, w.stop, tr('إيقاف الورد')),
-                b(w.paused ? Icons.play_arrow_rounded : Icons.pause_rounded, w.toggle, w.paused ? tr('متابعة') : tr('توقف'), c: WirdRun.kGreen),
-                b(Icons.remove_rounded, () => w.faster(true), tr('أسرع')),
-                Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(w.secsLabel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink, height: 1.1)),
-                  Text(tr('للصفحة'), style: TextStyle(fontSize: 10.5, color: ink.withValues(alpha: 0.6), height: 1.1)),
-                ]),
-                b(Icons.add_rounded, () => w.faster(false), tr('أبطأ')),
-              ]),
-            ),
+            child: _wirdOpen
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      _ctlBtn(Icons.close_rounded, w.stop, tr('إيقاف الورد')),
+                      _ctlBtn(w.paused ? Icons.play_arrow_rounded : Icons.pause_rounded, () => act(w.toggle), w.paused ? tr('متابعة') : tr('توقف'), c: WirdRun.kGreen),
+                      _ctlBtn(Icons.remove_rounded, () => act(() => w.faster(true)), tr('أسرع')),
+                      _ctlTime(w.secsLabel, tr('للصفحة')),
+                      _ctlBtn(Icons.add_rounded, () => act(() => w.faster(false)), tr('أبطأ')),
+                    ]),
+                  )
+                : InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: _wirdPoke,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(w.paused ? Icons.pause_rounded : Icons.auto_stories_rounded, size: 18, color: WirdRun.kGreen),
+                        const SizedBox(width: 6),
+                        Text(w.secsLabel, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink)),
+                      ]),
+                    ),
+                  ),
           ),
         );
       },
@@ -1084,57 +1140,51 @@ class _MushafScreenState extends State<MushafScreen> {
   Color get _autoTone => st_night ? const Color(0xFFBFA878) : const Color(0xFF9A7B45);
   Color get _autoFace => st_night ? const Color(0xFF161618) : const Color(0xFFFFFBF2);
 
-  /// The little dial: nearly clear, its hand going round once for every page. A touch opens the control.
+  /// The little dial: a small round of glass, its hand going round once for every page. A touch opens the control.
   Widget _autoDial(PageColors col) {
-    return Material(
-      color: _autoFace.withValues(alpha: 0.40),
-      shape: CircleBorder(side: BorderSide(color: _autoTone.withValues(alpha: 0.35))),
-      clipBehavior: Clip.antiAlias,
+    return Glass(
+      radius: 22,
+      tint: 0.9,
       child: InkWell(
+        customBorder: const CircleBorder(),
         onTap: _openAuto,
         child: Padding(
-          padding: const EdgeInsets.all(3),
+          padding: const EdgeInsets.all(4),
           child: ValueListenableBuilder<double>(
             valueListenable: _autoProg,
-            builder: (c, v, _) => CustomPaint(size: const Size(42, 42), painter: _DialPainter(v, _autoTone, autoPaused)),
+            builder: (c, v, _) => CustomPaint(size: const Size(36, 36), painter: _DialPainter(v, _autoTone, autoPaused)),
           ),
         ),
       ),
     );
   }
 
-  /// The control of the automatic turning: see-through, and fainter after a moment.
+  /// The control of the automatic turning, of the same glass and order as the wird's: leave,
+  /// pause, slower, the time of a page, faster. Fainter after a moment.
   Widget _autoWideBar(PageColors col) {
     final secs = AppSettings.I.autoSeconds;
-    final ink = st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318);
-    final tone = _autoTone;
-    Widget btn(IconData i, String tip, VoidCallback f, {Color? color}) => IconButton(
-          tooltip: tip,
-          visualDensity: VisualDensity.compact,
-          icon: Icon(i, color: color ?? ink, size: 22),
-          onPressed: () {
-            f();
-            if (autoOn) _openAuto();
-          },
-        );
+    void act(VoidCallback f) {
+      f();
+      if (autoOn) _openAuto();
+    }
+
+    final label = secs >= 60 ? '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}' : '${ar(secs)} ث';
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 500),
-      opacity: autoFaint ? 0.55 : 1,
-      child: Material(
-        color: _autoFace.withValues(alpha: 0.78),
-        shape: StadiumBorder(side: BorderSide(color: tone.withValues(alpha: 0.45))),
-        clipBehavior: Clip.antiAlias,
+      opacity: autoFaint ? 0.6 : 1,
+      child: Glass(
+        radius: 24,
+        tint: 0.9,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            btn(Icons.close_rounded, 'إيقاف التمرير', _stopAuto, color: ink.withValues(alpha: 0.6)),
-            btn(autoPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, autoPaused ? 'متابعة' : 'توقف مؤقت',
-                () => setState(() => autoPaused = !autoPaused),
-                color: tone),
-            btn(Icons.remove_rounded, 'أبطأ', () => _changeAutoSpeed(false)),
-            Text(AppSettings.I.scrollMode && AppSettings.I.books.isEmpty ? 'الصفحة في ${ar(secs)} ث' : 'صفحة كل ${ar(secs)} ث',
-                style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 13.5)),
-            btn(Icons.add_rounded, 'أسرع', () => _changeAutoSpeed(true)),
+            _ctlBtn(Icons.close_rounded, () => act(_stopAuto), tr('إيقاف التمرير')),
+            _ctlBtn(autoPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, () => act(() => setState(() => autoPaused = !autoPaused)),
+                autoPaused ? tr('متابعة') : tr('توقف مؤقت'),
+                c: _autoTone),
+            _ctlBtn(Icons.remove_rounded, () => act(() => _changeAutoSpeed(false)), tr('أبطأ')),
+            _ctlTime(label, tr('للصفحة')),
+            _ctlBtn(Icons.add_rounded, () => act(() => _changeAutoSpeed(true)), tr('أسرع')),
           ]),
         ),
       ),

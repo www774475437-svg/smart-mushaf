@@ -7,6 +7,7 @@ import '../data/surah_names.dart';
 import '../services/store.dart';
 import 'extras.dart';
 import 'browse_kit.dart';
+import 'car_mode.dart';
 import 'common.dart';
 import 'hajuri.dart';
 import 'hifz_plan.dart';
@@ -28,6 +29,12 @@ class MoreScreen extends StatelessWidget {
         children: [
           GroupCard(title: tr('الحفظ'), children: [
             GroupTile(
+                icon: Icons.grid_view_rounded,
+                color: const Color(0xFF8A5E24),
+                title: tr('خريطة الحفظ'),
+                subtitle: tr('صفحات المصحف بألوان حفظك'),
+                onTap: () => go(const HifzMapScreen())),
+            GroupTile(
                 icon: Icons.flag_rounded,
                 color: const Color(0xFF1565C0),
                 title: tr('خطة الحفظ اليومية'),
@@ -40,10 +47,18 @@ class MoreScreen extends StatelessWidget {
                 subtitle: tr('اقرأ بصوتك والتظليل يتبعك ويقلّب الصفحة'),
                 onTap: () => go(TasmeeScreen(page: UserStore.I.lastPage, follow: true))),
           ]),
+          GroupCard(title: tr('الاستماع'), children: [
+            GroupTile(
+                icon: Icons.directions_car_rounded,
+                color: const Color(0xFF4F5B66),
+                title: tr('وضع السيارة'),
+                subtitle: tr('أزرار كبيرة للاستماع وأنت تقود'),
+                onTap: () => openCarMode(context)),
+          ]),
           GroupCard(title: tr('التدبّر'), children: [
             GroupTile(
                 icon: Icons.headphones_rounded,
-                color: const Color(0xFF2E7D32),
+                color: const Color(0xFF6B4FA0),
                 title: tr('تفسير ابن كثير بصوت الحجوري'),
                 subtitle: tr('دروس مسجَّلة مرتبة على السور'),
                 onTap: () => go(const HajuriTafsirScreen())),

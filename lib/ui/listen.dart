@@ -127,23 +127,8 @@ class _ListenScreenState extends State<ListenScreen> {
                   (Icons.search_rounded, 'البحث', () => _go(const SearchScreen())),
                   (Icons.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
                 ]),
+                search: HeadSearch(hint: 'ابحث عن قارئ', onChanged: (v) => setState(() => _rq = v)),
                 children: [
-                  // a reciter is found by his name, as a book is in the library
-                  Padding(
-                    key: const ValueKey('recSearch'),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: TextField(
-                      onChanged: (v) => setState(() => _rq = v),
-                      decoration: InputDecoration(
-                        hintText: tr('ابحث عن قارئ'),
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        filled: true,
-                        fillColor: Theme.of(context).colorScheme.surface,
-                        isDense: true,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                      ),
-                    ),
-                  ),
                   if (found != null) ...[
                     const SizedBox(height: 12),
                     if (found.isEmpty)
@@ -198,7 +183,7 @@ class _ListenScreenState extends State<ListenScreen> {
                             child: SoftButton(
                               height: 50,
                               soft: true,
-                              icon: Icons.queue_music_rounded,
+                              icon: Icons.headphones_rounded,
                               label: 'سورة ${surahName(ls)}',
                               onTap: () => AudioCtl.I.playSurah(ls),
                             ),

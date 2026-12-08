@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/browse_data.dart';
 import '../data/quran.dart';
 import '../services/settings.dart';
+import '../services/store.dart';
 import 'browse_kit.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
@@ -233,6 +234,7 @@ class _DhikrScreenState extends State<DhikrScreen> {
     if (now >= need) return;
     HapticFeedback.selectionClick();
     setState(() => _done[i] = now + 1);
+    UserStore.I.addDhikr();
     if (now + 1 >= need) HapticFeedback.mediumImpact();
   }
 

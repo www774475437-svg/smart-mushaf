@@ -5,6 +5,8 @@ import '../services/cloud.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'durar.dart' show pickFace;
+import 'hifz_extras.dart' show BackupScreen;
 
 /// «الحساب والنسخ الاحتياطي»: his records go with his account, so another phone finds them.
 class AccountScreen extends StatefulWidget {
@@ -74,7 +76,7 @@ class _AccountScreenState extends State<AccountScreen> {
         listenable: c,
         builder: (context, _) {
           final soft = softInk(context);
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 40), children: [
+          return ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, barRoom(context) + 20), children: [
             SoftCard(
               child: c.signedIn
                   ? Row(children: [
@@ -132,7 +134,40 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: Text(tr('تشمل النسخة: آخر صفحة، العلامات والفواصل والتظليل، الملاحظات، الختمة، خريطة الحفظ والأخطاء، إحصائيات القراءة والتسميع، وبنود «اليوم». لا يراها غيرك.'),
                     style: TextStyle(fontSize: 12.5, height: 1.8, color: soft)),
               ),
+              if (kDurarOn) ...[
+                const SizedBox(height: 14),
+                SoftCard(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                  onTap: () => pickFace(context),
+                  child: Row(children: [
+                    Icon(Icons.account_circle_rounded, color: brownOf(context)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('صورة الحساب'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                        Text(tr('تظهر على دررك بعد مراجعتها'), style: TextStyle(fontSize: 12.5, color: soft)),
+                      ]),
+                    ),
+                    FwdIcon(color: soft),
+                  ]),
+                ),
+              ],
             ],
+            const SizedBox(height: 26),
+            // the copy by hand: small, and plainly not the account's
+            Center(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16), textStyle: const TextStyle(fontFamily: 'Tajawal', fontSize: 13, fontWeight: FontWeight.w700)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
+                icon: const Icon(Icons.save_alt_rounded, size: 18),
+                label: Text(tr('النسخ اليدوي')),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Text(tr('تنبيه: النسخ اليدوي لا يحفظ في حسابك. يحفظ بياناتك في ملف أو رمز تحتفظ به أنت في ملفاتك أو ملاحظاتك، وتسترجعها منه.'),
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, height: 1.8, color: Color(0xFFB3463F), fontWeight: FontWeight.w600)),
+            ),
           ]);
         },
       ),

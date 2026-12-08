@@ -7,7 +7,10 @@ import '../data/reciters.dart';
 import '../data/riwaya.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
+import 'about_screen.dart';
 import 'account.dart';
+import 'browse_kit.dart' show barRoom;
+import 'notifications_screen.dart';
 import 'app_icon.dart';
 import 'books.dart';
 import '../services/cloud.dart';
@@ -26,33 +29,15 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = Theme.of(context);
     const brown = Color(0xFF8A5E24);
-    return Theme(
-      data: base.copyWith(
-        switchTheme: SwitchThemeData(
-          thumbColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.selected) ? Colors.white : const Color(0xFFFFFFFF)),
-          trackColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.selected) ? brown : const Color(0xFFD9D4C8)),
-          trackOutlineColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.selected) ? brown : const Color(0xFFCFC8B8)),
-        ),
-        sliderTheme: base.sliderTheme.copyWith(
-          activeTrackColor: brown,
-          inactiveTrackColor: const Color(0xFFE3DED2),
-          thumbColor: Colors.white,
-          overlayColor: brown.withValues(alpha: 0.12),
-        ),
-        listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 2)),
-      ),
-      child: Scaffold(
+    return settingsTheme(
+      context,
+      Scaffold(
       body: SafeArea(child: ListenableBuilder(
         listenable: Listenable.merge([AppSettings.I, Reciters.I, _setQ]),
         builder: (context, _) {
-          final st = AppSettings.I;
           return ListView(
-            padding: const EdgeInsets.only(bottom: 40),
+            padding: EdgeInsets.only(bottom: barRoom(context) + 20),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
@@ -92,23 +77,24 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ]),
               ),
-              _grp(tr('اللغة والمصحف الموضوعي'), [
-                ListTile(
-                  leading: const IconSquare(Icons.language_rounded, kEmerald),
-                  title: Text(tr('لغة المعاني والصوت'), style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(kLangNative[st.lang] ?? st.lang),
-                  trailing: const FwdIcon(),
-                  onTap: () => showLanguagePicker(context),
-                ),
-                ListTile(
-                  leading: const IconSquare(Icons.palette_outlined, kEmerald),
-                  title: Text(tr('المصحف الموضوعي'), style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(st.topicColors ? tr('تلوين الآيات بحسب الموضوع: مفعّل') : 'تلوين الآيات بحسب الموضوع'),
-                  trailing: const FwdIcon(),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
-                ),
-              ]),
-              _grp(tr('عام'), [
+              if (_setQ.value.isEmpty)
+                ..._main(context)
+              else
+                for (final k in partTitles.keys) _grp(tr(partTitles[k]!), part(context, k)),
+            ],
+          );
+        },
+      )),
+    ));
+  }
+
+  /// The rows of one part of the settings, by its key; the main page lists the parts, each
+  /// opening a page of its own, and the search lays them all out.
+  List<Widget> part(BuildContext context, String k) {
+    final st = AppSettings.I;
+    switch (k) {
+      case 'look':
+        return [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                   child: Column(
@@ -188,8 +174,10 @@ class SettingsScreen extends StatelessWidget {
                   value: st.showPageFrame,
                   onChanged: (v) => st.showPageFrame = v,
                 ),
-              ]),
-              _grp(tr('القراءة'), [
+              
+        ];
+      case 'read':
+        return [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                   child: Row(
@@ -238,8 +226,10 @@ class SettingsScreen extends StatelessWidget {
                   value: st.followAudio,
                   onChanged: (v) => st.followAudio = v,
                 ),
-              ]),
-              _grp(tr('الرواية'), [
+              
+        ];
+      case 'riwaya':
+        return [
                 GroupTile(
                   icon: Icons.auto_stories_rounded,
                   color: const Color(0xFF00838F),
@@ -247,8 +237,10 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: riwayaById(st.riwaya).name,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiwayatScreen())),
                 ),
-              ]),
-              _grp(tr('الصوت والتلاوة'), [
+              
+        ];
+      case 'audio':
+        return [
                 GroupTile(
                   icon: Icons.mic_rounded,
                   color: kEmerald,
@@ -311,17 +303,10 @@ class SettingsScreen extends StatelessWidget {
                   value: st.continueNext,
                   onChanged: (v) => st.continueNext = v,
                 ),
-              ]),
-              _grp(tr('الحفظ والمراجعة'), [
-                SwitchListTile(
-                  secondary: const IconSquare(Icons.event_repeat_rounded, Color(0xFF2E7D32)),
-                  title: Text(tr('المراجعة الذكية'), style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(tr('يذكّرك بمراجعة السور التي حفظتها: بعد 3 أيام، ثم أسبوع، ثم شهر')),
-                  value: st.smartReview,
-                  onChanged: (v) => st.smartReview = v,
-                ),
-              ]),
-              _grp(tr('التفسير والترجمة'), [
+              
+        ];
+      case 'tafsir':
+        return [
                 GroupTile(
                   icon: Icons.lightbulb_rounded,
                   color: kGoldDeep,
@@ -347,89 +332,131 @@ class SettingsScreen extends StatelessWidget {
                 }, () {
                   if (st.ttsRate < 0.8) st.ttsRate = ((st.ttsRate + 0.05) * 100).round() / 100;
                 }),
-              ]),
-              _grp(tr('الحساب والمشاركة'), [
-                if (!kStoreBuild)
-                  GroupTile(
-                    icon: Icons.cloud_done_rounded,
-                    color: const Color(0xFF8A5E24),
-                    title: tr('الحساب والنسخ'),
-                    subtitle: tr('تنتقل بياناتك إلى أي هاتف'),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
-                  ),
-                if (!kStoreBuild)
-                  GroupTile(
-                    icon: Icons.account_circle_rounded,
-                    color: const Color(0xFF8A5E24),
-                    title: tr('صورة الحساب'),
-                    subtitle: tr('تظهر على دررك بعد مراجعتها'),
-                    onTap: () => Cloud.I.init().then((_) {
-                      if (context.mounted) pickFace(context);
-                    }),
-                  ),
-                GroupTile(
-                  icon: Icons.backup_rounded,
-                  color: const Color(0xFF8A5E24),
-                  title: tr('النسخ الاحتياطي'),
-                  subtitle: tr('احفظ بياناتك واسترجعها'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
+              
+        ];
+      case 'lang':
+        return [
+                ListTile(
+                  leading: const IconSquare(Icons.language_rounded, kEmerald),
+                  title: Text(tr('لغة المعاني والصوت'), style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(kLangNative[st.lang] ?? st.lang),
+                  trailing: const FwdIcon(),
+                  onTap: () => showLanguagePicker(context),
                 ),
-                GroupTile(
-                  icon: Icons.ios_share_rounded,
-                  color: const Color(0xFF8A5E24),
-                  title: tr('الأجر بالنشر'),
-                  subtitle: tr('ادعُ غيرك إلى التطبيق'),
-                  onTap: () => Share.share('تطبيق «تبيان القرآن»: مصحف وتسميع وتفاسير وأذكار.\nhttps://github.com/www774475437-svg/smart-mushaf/releases/latest'),
+                ListTile(
+                  leading: const IconSquare(Icons.palette_outlined, kEmerald),
+                  title: Text(tr('المصحف الموضوعي'), style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(st.topicColors ? tr('تلوين الآيات بحسب الموضوع: مفعّل') : 'تلوين الآيات بحسب الموضوع'),
+                  trailing: const FwdIcon(),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TopicsScreen())),
                 ),
-              ]),
-              _grp(tr('عن التطبيق'), [
-                GroupTile(
-                  icon: Icons.person_rounded,
-                  color: kEmeraldDark,
-                  title: tr('المطوّر'),
-                  subtitle: tr('أبو عبد الرحمن الأثري'),
-                ),
-                GroupTile(
-                  icon: Icons.send_rounded,
-                  color: const Color(0xFF229ED9),
-                  title: tr('تواصل مع المطوّر'),
-                  subtitle: tr('تيليجرام'),
-                  onTap: () => launchUrl(Uri.parse('https://t.me/alhsaar4'), mode: LaunchMode.externalApplication),
-                ),
-                GroupTile(
-                  icon: Icons.new_releases_outlined,
-                  color: kGoldDeep,
-                  title: tr('ما الجديد'),
-                  subtitle: tr('ما أضيف في آخر تحديث'),
-                  onTap: () => showNews(context),
-                ),
-                GroupTile(
-                  icon: Icons.numbers_rounded,
-                  color: const Color(0xFF607D8B),
-                  title: tr('الإصدار'),
-                  subtitle: '1.0.${const String.fromEnvironment('BUILD', defaultValue: '0')}',
-                  trailing: const SizedBox.shrink(),
-                  onTap: () => versionTap(context),
-                ),
-                GroupTile(
-                  icon: Icons.info_outline_rounded,
-                  color: Color(0xFF607D8B),
-                  title: tr('المصادر'),
-                  subtitle: tr('نص المصحف والتفاسير من مصادر مفتوحة (Tanzil، مجمع الملك فهد، Quran.com)، والتلاوات من EveryAyah و MP3Quran'),
-                ),
-                GroupTile(
-                  icon: Icons.gavel_rounded,
-                  color: const Color(0xFF607D8B),
-                  title: tr('التراخيص'),
-                  subtitle: tr('أصحاب نماذج الصوت والمصادر المفتوحة ورخصهم'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LicensesScreen())),
-                ),
-              ]),
-            ],
-          );
-        },
-      )),
-    ));
+              
+        ];
+      case 'review':
+        return notifyRows(context);
+      case 'about':
+        return [
+          GroupTile(
+            icon: Icons.ios_share_rounded,
+            color: const Color(0xFF8A5E24),
+            title: tr('الأجر بالنشر'),
+            subtitle: tr('ادعُ غيرك إلى التطبيق'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareAppScreen())),
+          ),
+          GroupTile(
+            icon: Icons.info_outline_rounded,
+            color: const Color(0xFF607D8B),
+            title: tr('عن التطبيق'),
+            subtitle: tr('المطوّر، ما الجديد، المصادر والتراخيص'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
+          ),
+        ];
+    }
+    return const [];
+  }
+
+  static const partTitles = {
+    'look': 'المظهر',
+    'read': 'القراءة',
+    'riwaya': 'الرواية',
+    'audio': 'الصوت والتلاوة',
+    'tafsir': 'التفسير والترجمة',
+    'lang': 'اللغة والمصحف الموضوعي',
+    'review': 'الإشعارات',
+    'about': 'عام',
+  };
+
+  /// The short list of the main page: every row opens a page of its own.
+  List<Widget> _main(BuildContext context) {
+    final st = AppSettings.I;
+    void open(String title, List<String> keys) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPartScreen(title: title, keys: keys)));
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    final themeName = st.themeAuto ? tr('حسب الجهاز') : (st.theme == ReadTheme.night ? tr('ليلي') : tr('فاتح'));
+    return [
+      // the account first: everything he keeps goes with it
+      GroupCard(children: [
+        if (!kStoreBuild)
+          GroupTile(
+            icon: Icons.cloud_done_rounded,
+            color: const Color(0xFF8A5E24),
+            title: tr('الحساب والنسخ'),
+            subtitle: tr('تنتقل بياناتك إلى أي هاتف'),
+            onTap: () => go(const AccountScreen()),
+          )
+        else
+          GroupTile(
+            icon: Icons.backup_rounded,
+            color: const Color(0xFF8A5E24),
+            title: tr('النسخ اليدوي'),
+            subtitle: tr('احفظ بياناتك في ملف أو رمز واسترجعها'),
+            onTap: () => go(const BackupScreen()),
+          ),
+      ]),
+      GroupCard(title: tr('المصحف'), children: [
+        GroupTile(
+            icon: Icons.palette_rounded,
+            color: const Color(0xFF6B4FA0),
+            title: tr('المظهر'),
+            subtitle: '$themeName • ${tr(kAccents[st.accent].$1)}',
+            onTap: () => open('المظهر', const ['look'])),
+        GroupTile(
+            icon: Icons.menu_book_rounded,
+            color: const Color(0xFF8A5E24),
+            title: tr('القراءة'),
+            subtitle: '${st.scrollMode ? tr('تمرير عمودي') : tr('تقليب')} • ${riwayaById(st.riwaya).name}',
+            onTap: () => open('القراءة', const ['read', 'riwaya'])),
+        GroupTile(
+            icon: Icons.headphones_rounded,
+            color: const Color(0xFF2F6C8A),
+            title: tr('الصوت والتلاوة'),
+            subtitle: Reciters.I.current.name,
+            onTap: () => open('الصوت والتلاوة', const ['audio'])),
+        GroupTile(
+            icon: Icons.lightbulb_rounded,
+            color: const Color(0xFFB07A2A),
+            title: tr('التفسير والترجمة'),
+            subtitle: TafsirService.I.byId(st.tafsirId).name,
+            onTap: () => open('التفسير والترجمة', const ['tafsir'])),
+      ]),
+      GroupCard(title: tr('التذكيرات'), children: [
+        GroupTile(
+            icon: Icons.notifications_active_rounded,
+            color: const Color(0xFFA8433A),
+            title: tr('الإشعارات'),
+            subtitle: tr('الصلاة، والختمة، والحفظ والمراجعة'),
+            onTap: () => go(const NotificationsScreen())),
+      ]),
+      GroupCard(title: tr('عام'), children: [
+        GroupTile(
+            icon: Icons.language_rounded,
+            color: const Color(0xFF4A5BB5),
+            title: tr('اللغة والمصحف الموضوعي'),
+            subtitle: kLangNative[st.lang] ?? st.lang,
+            onTap: () => open('اللغة والمصحف الموضوعي', const ['lang'])),
+        ...part(context, 'about'),
+      ]),
+    ];
   }
 
   /// The colours of the app: a round face of each, its name under it, and a ring on the chosen one.
@@ -759,4 +786,48 @@ Widget _grp(String title, List<Widget> children) {
   final keep = [for (final c in children) if (normalizeAr(_rowText(c)).contains(q)) c];
   if (keep.isEmpty) return const SizedBox.shrink();
   return GroupCard(title: title, children: keep);
+}
+
+/// The look the settings pages share: the list rows a little wider.
+Widget settingsTheme(BuildContext context, Widget child) {
+  final base = Theme.of(context);
+  final brown = accentOf(isDark(context));
+  return Theme(
+    data: base.copyWith(
+      sliderTheme: base.sliderTheme.copyWith(
+        activeTrackColor: brown,
+        thumbColor: Colors.white,
+        overlayColor: brown.withValues(alpha: 0.12),
+      ),
+      listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 2)),
+    ),
+    child: child,
+  );
+}
+
+/// One part of the settings in a page of its own.
+class SettingsPartScreen extends StatelessWidget {
+  final String title;
+  final List<String> keys;
+  const SettingsPartScreen({super.key, required this.title, required this.keys});
+
+  @override
+  Widget build(BuildContext context) {
+    return settingsTheme(
+      context,
+      Scaffold(
+        appBar: AppBar(title: Text(tr(title))),
+        body: ListenableBuilder(
+          listenable: Listenable.merge([AppSettings.I, Reciters.I]),
+          builder: (context, _) => ListView(
+            padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20),
+            children: [
+              for (final k in keys)
+                GroupCard(title: keys.length > 1 ? SettingsScreen.partTitles[k] : null, children: const SettingsScreen().part(context, k)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

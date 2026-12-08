@@ -345,7 +345,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 const SizedBox(height: 12),
                 _group([
                   ListTile(
-                    leading: Icon(Icons.library_music_outlined, color: green),
+                    leading: Icon(Icons.record_voice_over_outlined, color: green),
                     title: Text(tr('جميع القرّاء (أكثر من مئتي تلاوة)'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
                     trailing: const FwdIcon(color: Colors.grey),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen(pick: true))),
