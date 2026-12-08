@@ -9,6 +9,9 @@ on:
       min_build:
         description: the first build number that may be attached
         required: false
+      new_version:
+        description: open this version when the app is already out (e.g. 1.0.1)
+        required: false
 
 jobs:
   page:
@@ -20,6 +23,7 @@ jobs:
       PHONE: ${{ secrets.REVIEW_PHONE }}
       DO: ${{ inputs.do }}
       MIN_BUILD: ${{ inputs.min_build }}
+      NEW_VERSION: ${{ inputs.new_version }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4

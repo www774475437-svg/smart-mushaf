@@ -160,8 +160,17 @@ if not mp.get('data'):
 else:
     print('price already set')
 
-ver = next(v for v in api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=5')['data']
-           if (v['attributes'].get('appStoreState') or '') in ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY'))
+vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=5')['data']
+ver = next((v for v in vs
+            if (v['attributes'].get('appStoreState') or '') in ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')), None)
+if ver is None and e.get('NEW_VERSION'):
+    # the app is out: an update opens a new version
+    ver = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': e['NEW_VERSION']},
+              'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}}).get('data')
+    print(('done: ' if ver else 'FAILED: ') + 'new version ' + e['NEW_VERSION'])
+if ver is None:
+    print('FAILED: no version open for changes')
+    sys.exit(0)
 vid = ver['id']
 ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid,
    'attributes': {'copyright': '2026 أبو عبد الرحمن الأثري', 'releaseType': 'AFTER_APPROVAL'}}}), 'copyright and release after approval')
@@ -181,6 +190,9 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
     ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': {
         'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
         'supportUrl': SITE + 'support.html', 'marketingUrl': SITE}}}), 'page texts ' + l['attributes']['locale'])
+    if os.path.exists('tool/store/whatsnew.txt') and any(x['attributes'].get('appStoreState') == 'READY_FOR_DISTRIBUTION' for x in vs):
+        ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid,
+           'attributes': {'whatsNew': rd('whatsnew.txt')}}}), 'what is new ' + l['attributes']['locale'])
     files = [ln.strip() for ln in open('tool/store/shots.txt') if ln.strip() and not ln.startswith('#')] if os.path.exists('tool/store/shots.txt') else []
     files = ['shots/' + f for f in files if os.path.exists('shots/' + f)]
     if not files:
