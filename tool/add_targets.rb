@@ -68,7 +68,7 @@ bf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 with_watch = ENV['WITH_WATCH'] == '1'
 if with_watch
 # ---------------- Apple Watch ----------------
-wa = proj.new_target(:application, 'TibyanWatch', :watchos, '9.0')
+wa = proj.new_target(:application, 'TibyanWatch', :watchos, '10.0')
 wag = proj.main_group.new_group('TibyanWatch', 'TibyanWatch')
 wa.add_file_references([wag.new_file('TibyanWatchApp.swift')])
 common(wa, team, build_name, build_num)
@@ -80,7 +80,7 @@ wa.build_configurations.each do |c|
   s['SUPPORTED_PLATFORMS'] = 'watchos watchsimulator'
   s['ALLOW_TARGET_PLATFORM_SPECIALIZATION'] = 'NO'
   s.delete('IPHONEOS_DEPLOYMENT_TARGET')
-  s['WATCHOS_DEPLOYMENT_TARGET'] = '9.0'
+  s['WATCHOS_DEPLOYMENT_TARGET'] = '10.0'
   s['TARGETED_DEVICE_FAMILY'] = '4'
   s['GENERATE_INFOPLIST_FILE'] = 'YES'
   s['INFOPLIST_KEY_CFBundleDisplayName'] = 'تبيان'
