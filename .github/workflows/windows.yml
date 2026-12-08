@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           flutter create --org com.abualathari --project-name smart_mushaf --platforms windows .
-          cp tool/windows/main_windows.dart lib/main_windows.dart
+          cp tool/win/main_windows.dart lib/main_windows.dart
           flutter pub add just_audio_media_kit:^2.1.0 media_kit_libs_windows_audio
           python - <<'PY'
           import re, pathlib
