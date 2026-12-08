@@ -29,7 +29,14 @@ a.b.s{background:#fff;color:#2a2318;box-shadow:0 2px 10px rgba(0,0,0,.08)}
   and.href=play;
   var isIos=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
   var isAnd=/Android/i.test(ua);
-  if(isAnd){location.replace(play);return;}
+  // one more who opened this reader's link
+  if(r){try{
+    fetch('https://firestore.googleapis.com/v1/projects/tibyan-quran/databases/(default)/documents:commit?key=AIzaSyAMdpM7sjVDEj9tjxpRjG3jANXYzbjkAsE',{
+      method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+      body:JSON.stringify({writes:[{transform:{document:'projects/tibyan-quran/databases/(default)/documents/refs/'+r,fieldTransforms:[{fieldPath:'o',increment:{integerValue:'1'}}]}}]})
+    }).catch(function(){});
+  }catch(e){}}
+  if(isAnd){setTimeout(function(){location.replace(play);},350);return;}
   // the App Store address is asked from Apple by the app's own identifier
   window.__app=function(d){
     try{var u=d.results[0].trackViewUrl;if(u){ios.href=u;if(isIos)location.replace(u);}}catch(e){}

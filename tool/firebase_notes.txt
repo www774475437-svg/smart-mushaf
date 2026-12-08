@@ -14,3 +14,4 @@ Firestore rules 2026-12-04: added private/{uid}/** (owner read+write only) for e
 Firestore rules 2026-12-04 (2): config, mods, bans, forum, reports, dm added; developer = www774475437@gmail.com verified; moderators = docs in mods/.
 TODO 2026-12-05: publish rules for durarPack/{id} and day/{id} (text in tool/firestore_rules_add.txt). Until then the arena board, packs and the daily count fail quietly.
 TODO 2026-12-05 (2): publish rules for inbox/{uid} too (text in tool/firestore_rules_add.txt): friend challenges need it.
+Firestore rules 2026-12-07 23:50: published durarPack, day, inbox, faceReq (from firestore_rules_add.txt) and refs/{code} (o = link opens, j = joined; each only +1).

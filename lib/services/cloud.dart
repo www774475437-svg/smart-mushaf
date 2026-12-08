@@ -230,9 +230,20 @@ class Cloud extends ChangeNotifier {
   /// Called the first time «درر» is opened; nothing of Firebase is touched before that.
   Future<void> init() => _starting ??= _init();
 
+  /// Firebase alone, without the accounts and the watching of «درر»: for the count of «الأجر بالنشر».
+  static Future<bool>? _core;
+  static Future<bool> core() => _core ??= () async {
+        try {
+          if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: kIsWeb ? _web : (onApple ? _ios : _android));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }();
+
   Future<void> _init() async {
     try {
-      await Firebase.initializeApp(options: kIsWeb ? _web : (onApple ? _ios : _android));
+      if (!await core()) throw Exception('firebase');
       ready = true;
       facesLocal();
       DurarStore.onAdd = publish;

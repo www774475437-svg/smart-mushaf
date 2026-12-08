@@ -23,6 +23,7 @@ import 'ui/library.dart';
 import 'ui/hifz_plan.dart';
 import 'ui/khatma.dart';
 import 'services/cloud.dart';
+import 'services/refs.dart';
 import 'services/use_time.dart';
 import 'services/notify.dart';
 import 'services/prayer_ctl.dart';
@@ -64,6 +65,8 @@ Future<void> main() async {
   runApp(const SmartMushafApp());
   // the books he reads are read into memory while the app is idle, so opening them never stutters
   Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));
+  // a reader who came through someone's link is counted for him, once
+  Future.delayed(const Duration(seconds: 6), Refs.countInstall);
 }
 
 /// The phone went light or dark: the app follows when the reader asked it to.

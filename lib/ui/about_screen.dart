@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../services/cloud.dart';
+import '../services/refs.dart';
 import '../services/majlis_store.dart' show kSite;
 import '../services/settings.dart';
 import 'browse_kit.dart';
@@ -91,21 +91,28 @@ class ShareAppScreen extends StatefulWidget {
 }
 
 class _ShareAppScreenState extends State<ShareAppScreen> {
+  String _code = '';
+  (int, int)? _count;
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
-    if (!kStoreBuild) {
-      Cloud.I.init().then((_) {
-        if (mounted) setState(() {});
-      });
-    }
+    _load();
   }
 
-  String get _link {
-    final c = Cloud.I;
-    final code = !kStoreBuild && c.signedIn && c.uid.length >= 8 ? c.uid.substring(0, 8) : '';
-    return '${kSite}go.html${code.isEmpty ? '' : '?r=$code'}';
+  Future<void> _load() async {
+    final c = await Refs.code();
+    final n = await Refs.mine();
+    if (!mounted) return;
+    setState(() {
+      _code = c;
+      _count = n;
+      _loading = false;
+    });
   }
+
+  String get _link => '${kSite}go.html${_code.isEmpty ? '' : '?r=$_code'}';
 
   @override
   Widget build(BuildContext context) {
@@ -144,6 +151,21 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
           ]),
         ),
         const SizedBox(height: 14),
+        // what came of his link
+        Row(children: [
+          Expanded(child: _num(context, Icons.touch_app_rounded, _count?.$1, tr('فتحوا رابطك'))),
+          const SizedBox(width: 12),
+          Expanded(child: _num(context, Icons.group_add_rounded, _count?.$2, tr('انضموا عن طريقك'))),
+        ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: Text(
+              _count == null && !_loading
+                  ? tr('تعذّر إحضار العدد. تأكد من اتصال الشبكة.')
+                  : tr('يُعدّ من فتح رابطك، ومن نزّل التطبيق عن طريقه من Google Play. أما الآيفون فلا تخبر أبل بمن جاء عن طريق رابط، فيُعدّ صاحبه فيمن فتحوه.'),
+              style: TextStyle(fontSize: 12, color: soft, height: 1.7)),
+        ),
+        const SizedBox(height: 14),
         SoftCard(
           radius: 24,
           padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
@@ -174,6 +196,23 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
         ),
         const SizedBox(height: 16),
         SoftButton(label: tr('شارك التطبيق'), icon: Icons.ios_share_rounded, onTap: () => Share.share(text)),
+      ]),
+    );
+  }
+
+  Widget _num(BuildContext context, IconData icon, int? n, String label) {
+    final brown = brownOf(context);
+    return SoftCard(
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+      child: Column(children: [
+        Icon(icon, color: brown, size: 24),
+        const SizedBox(height: 6),
+        _loading
+            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2))
+            : Text(n == null ? '-' : ar(n), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2)),
+        const SizedBox(height: 2),
+        Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
       ]),
     );
   }
