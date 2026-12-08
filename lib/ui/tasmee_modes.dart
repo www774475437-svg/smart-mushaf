@@ -9,6 +9,7 @@ import '../data/surah_names.dart';
 import '../services/day_store.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'hifz_method.dart';
 import 'tasmee.dart';
