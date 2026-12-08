@@ -83,6 +83,11 @@ for p in iaps:
     print('   price schedule', 'data' in api('GET', f"/v2/inAppPurchases/{p['id']}/iapPriceSchedule"))
 
 DO = e.get('DO', 'look')
+if DO == 'cancel':
+    for rs in api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[state]=WAITING_FOR_REVIEW,READY_FOR_REVIEW&limit=5').get('data', []):
+        r = api('PATCH', f"/v1/reviewSubmissions/{rs['id']}", {'data': {'type': 'reviewSubmissions', 'id': rs['id'], 'attributes': {'canceled': True}}})
+        print('CANCELED review submission:', r.get('data', {}).get('attributes', {}).get('state') if 'data' in r else 'FAILED')
+    sys.exit(0)
 if DO not in ('prepare', 'submit'):
     sys.exit(0)
 
