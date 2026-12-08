@@ -17,3 +17,4 @@ assets/data/
 assets/fonts/
 *.jks
 assets/qcf/
+__pycache__/
