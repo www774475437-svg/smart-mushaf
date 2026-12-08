@@ -77,6 +77,9 @@ wa.build_configurations.each do |c|
   s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.abualathari.smartMushaf.watchkitapp'
   s['PRODUCT_NAME'] = 'TibyanWatch'
   s['SDKROOT'] = 'watchos'
+  s['SUPPORTED_PLATFORMS'] = 'watchos watchsimulator'
+  s['ALLOW_TARGET_PLATFORM_SPECIALIZATION'] = 'NO'
+  s.delete('IPHONEOS_DEPLOYMENT_TARGET')
   s['WATCHOS_DEPLOYMENT_TARGET'] = '9.0'
   s['TARGETED_DEVICE_FAMILY'] = '4'
   s['GENERATE_INFOPLIST_FILE'] = 'YES'
