@@ -91,7 +91,12 @@ FileUtils.mkdir_p("#{assets}/AppIcon.appiconset")
 File.write("#{assets}/Contents.json", '{"info":{"author":"xcode","version":1}}')
 File.write("#{assets}/AppIcon.appiconset/Contents.json",
            '{"images":[{"filename":"icon.png","idiom":"universal","platform":"watchos","size":"1024x1024"}],"info":{"author":"xcode","version":1}}')
-FileUtils.cp('ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png', "#{assets}/AppIcon.appiconset/icon.png") rescue nil
+icon = "#{assets}/AppIcon.appiconset/icon.png"
+src = 'ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png'
+src = 'assets/images/logo.png' unless File.exist?(src)
+system('sips', '-s', 'format', 'png', '-z', '1024', '1024', src, '--out', icon) || raise('watch icon not made')
+raise 'watch icon missing' unless File.exist?(icon)
+puts "watch icon: #{File.size(icon)} bytes"
 wa.add_resources([wag.new_file('Assets.xcassets')])
 app.add_dependency(wa)
 wembed = app.new_copy_files_build_phase('Embed Watch Content')
