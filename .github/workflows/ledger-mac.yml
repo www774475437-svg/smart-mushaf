@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       page:
-        description: 'Store page: none, prepare, submit'
+        description: 'Store page: none, prepare, submit, submit-only (no new build)'
         type: string
         default: 'prepare'
 
@@ -33,6 +33,7 @@ jobs:
           repository: www774475437-svg/smart-ledger
           path: app
       - uses: subosito/flutter-action@v2
+        if: ${{ inputs.page != 'submit-only' }}
         with:
           channel: stable
           cache: true
@@ -43,6 +44,7 @@ jobs:
           python3 tool/mac_asc.py probe
 
       - name: Create the Mac project
+        if: ${{ inputs.page != 'submit-only' }}
         working-directory: app
         run: |
           bash tool/get_fonts.sh
@@ -56,6 +58,7 @@ jobs:
           grep -o 'PRODUCT_BUNDLE_IDENTIFIER = [^;]*' macos/Runner.xcodeproj/project.pbxproj | sort -u
 
       - name: Build (Intel and Apple chips together)
+        if: ${{ inputs.page != 'submit-only' }}
         working-directory: app
         run: |
           N=$((200 + ${{ github.run_number }}))
@@ -69,6 +72,7 @@ jobs:
           sleep 25; kill -0 $PID && echo "still running after 25s" || echo "APP EXITED"; kill $PID || true; tail -30 run.log
 
       - name: Sign and send to the Mac App Store
+        if: ${{ inputs.page != 'submit-only' }}
         run: |
           K="$RUNNER_TEMP/ci.keychain-db"
           security create-keychain -p ci "$K"; security set-keychain-settings -lut 21600 "$K"; security unlock-keychain -p ci "$K"
@@ -115,7 +119,7 @@ jobs:
       - name: Store page
         if: ${{ inputs.page != 'none' }}
         env:
-          DO: ${{ inputs.page }}
+          DO: ${{ inputs.page == 'submit-only' && 'submit' || inputs.page }}
           SITE: https://www774475437-svg.github.io/smart-ledger/
           STORE_DIR: tool/store/ledger/
           PICS: tool/store/ledger/mac/*.png
