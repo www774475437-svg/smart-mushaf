@@ -67,7 +67,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('مشاركة كصورة'))),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: barPad(context, const EdgeInsets.all(16)),
         children: [
           RepaintBoundary(
             key: _key,

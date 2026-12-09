@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/browse_data.dart';
 import '../services/settings.dart';
+import 'book_pager.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 
@@ -64,7 +65,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('فقه الأدعية والأذكار'))),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 40),
+        padding: barPad(context, const EdgeInsets.only(bottom: 40)),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -195,6 +196,8 @@ class _FiqhPageScreenState extends State<FiqhPageScreen> {
   @override
   void initState() {
     super.initState();
+    BookSize.reset();
+    keepBarSmall(context);
     WidgetsBinding.instance.addPostFrameCallback((_) => AppSettings.I.setNum('fiqhPage', widget.start));
   }
 
@@ -204,88 +207,37 @@ class _FiqhPageScreenState extends State<FiqhPageScreen> {
     super.dispose();
   }
 
+  BookLeaf _leaf(int i) {
+    final pg = FiqhBook.I.pages[i];
+    return BookLeaf(
+      [for (final p in pg.paras) p.startsWith('\u0001') ? (p.substring(1), true) : (p, false)],
+      pg.notes,
+      'الجزء ${ar(pg.vol)} • صفحة ${ar(pg.no)}',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = FiqhBook.I;
-    return ListenableBuilder(
-      listenable: AppSettings.I,
-      builder: (context, _) {
-        final size = readSize();
-        final pg = b.pages[_i.clamp(0, b.pages.length - 1)];
-        final text = pg.paras.map((p) => p.startsWith('\u0001') ? p.substring(1) : p).join('\n\n');
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(b.chapterOf(_i), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-            actions: [
-              CopyShare('$text\n\n[فقه الأدعية والأذكار، عبد الرزاق البدر (${pg.vol}/${pg.no})]'),
-              const TextSizeButton(),
-            ],
-          ),
-          body: PageView.builder(
-            controller: _pc,
-            itemCount: b.pages.length,
-            onPageChanged: (i) {
-              setState(() => _i = i);
-              AppSettings.I.setNum('fiqhPage', i);
-            },
-            itemBuilder: (context, i) => _PageBody(page: b.pages[i], size: size),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PageBody extends StatelessWidget {
-  final FiqhPage page;
-  final double size;
-  const _PageBody({required this.page, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    final brown = brownOf(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
-      children: [
-        for (final p in page.paras)
-          if (p.startsWith('\u0001'))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 6, 0, 14),
-              child: Text(p.substring(1),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: size + 1, fontWeight: FontWeight.w800, color: brown, height: 1.7)),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(p,
-                  textAlign: TextAlign.justify,
-                  style: TextStyle(fontFamily: 'Scheherazade', fontSize: size, height: 1.95)),
-            ),
-        if (page.notes.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 6, 0, 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Container(width: 90, height: 1, color: softInk(context).withValues(alpha: 0.5)),
-            ),
-          ),
-          for (final n in page.notes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(n, style: TextStyle(fontFamily: 'Scheherazade', fontSize: size - 5, height: 1.8, color: softInk(context))),
-            ),
+    final pg = b.pages[_i.clamp(0, b.pages.length - 1)];
+    final text = pg.paras.map((p) => p.startsWith('\u0001') ? p.substring(1) : p).join('\n\n');
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(b.chapterOf(_i), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+        actions: [
+          CopyShare('$text\n\n[فقه الأدعية والأذكار، عبد الرزاق البدر (${pg.vol}/${pg.no})]'),
+          const BookSizeButton(),
         ],
-        const SizedBox(height: 16),
-        Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-            decoration: BoxDecoration(color: brown.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-            child: Text('الجزء ${ar(page.vol)} • صفحة ${ar(page.no)}',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brown)),
-          ),
-        ),
-      ],
+      ),
+      body: BookPager(
+        count: b.pages.length,
+        leafAt: _leaf,
+        controller: _pc,
+        onPage: (i) {
+          setState(() => _i = i);
+          AppSettings.I.setNum('fiqhPage', i);
+        },
+      ),
     );
   }
 }

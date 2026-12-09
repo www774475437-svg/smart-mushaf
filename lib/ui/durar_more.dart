@@ -457,7 +457,7 @@ class QowScreen extends StatelessWidget {
         final ans = DurarStore.I.all.where((d) => d.qw == qid && !Cloud.I.isHidden(d)).toList()..sort((a, b) => b.likes != a.likes ? b.likes.compareTo(a.likes) : b.at.compareTo(a.at));
         return Scaffold(
           appBar: AppBar(title: Text(tr('سؤال الأسبوع'))),
-          body: ListView(padding: const EdgeInsets.only(bottom: 120), children: [
+          body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 120)), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 6, 18, 4),
               child: Text('${q['q']}', textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 30, height: 1.6, color: brown)),
@@ -867,7 +867,7 @@ class _ChallengeNewScreenState extends State<ChallengeNewScreen> {
         );
     return Scaffold(
       appBar: AppBar(title: Text(tr('تحدٍّ جديد'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 120)), children: [
         LensTabs(items: const [(null, 'صفحات'), (null, 'سورة'), (null, 'جزء'), (null, 'آيات')], selected: kind, onChanged: (i) => setState(() => kind = i)),
         const SizedBox(height: 12),
         SoftCard(
@@ -992,7 +992,7 @@ class MedalsScreen extends StatelessWidget {
     final got = l.where((m) => m.got).length;
     return Scaffold(
       appBar: AppBar(title: Text(tr('الأوسمة'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 120)), children: [
         Text('نلت ${ar(got)} من ${ar(l.length)}', textAlign: TextAlign.center, style: TextStyle(color: softInk(context), fontWeight: FontWeight.w600)),
         const SizedBox(height: 12),
         GridView.count(
@@ -1321,7 +1321,7 @@ class _GrantFindState extends State<_GrantFind> {
     final per = c.config['chPer'] as Map? ?? const {};
     return Scaffold(
       appBar: AppBar(title: Text(tr('حدّ شخص بعينه'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 120), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 120)), children: [
         Row(children: [
           Expanded(child: TextField(controller: _t, decoration: InputDecoration(hintText: tr('رقمه (7 أرقام) أو أول اسمه'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))))),
           const SizedBox(width: 8),
@@ -1425,7 +1425,7 @@ class _DurarStats extends StatelessWidget {
         );
     return Scaffold(
       appBar: AppBar(title: Text(tr('إحصائيات درر'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 120)), children: [
         Text('من ${ar(all.length)} درّة على هذا الجوال، بلا قراءة جديدة من الخادم.', style: TextStyle(fontSize: 12.5, color: softInk(context))),
         _title(context, 'أكثر الدرر إعجابًا'),
         for (final d in liked.take(6)) row('${d.by}: ${d.text}', ar(d.likes)),

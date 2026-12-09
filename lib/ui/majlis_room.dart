@@ -956,7 +956,7 @@ class _StudentScreenState extends State<StudentScreen> {
       appBar: AppBar(title: Text(m.name), actions: [
         IconButton(tooltip: tr('تشجيع ورسالة خاصة'), icon: const Icon(Icons.emoji_events_outlined), onPressed: _cheer),
       ]),
-      body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
           child: Container(

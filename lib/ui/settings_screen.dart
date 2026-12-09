@@ -702,7 +702,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('المكتبة والتفاسير'))),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 30),
+        padding: barPad(context, const EdgeInsets.only(bottom: 30)),
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(22, 14, 22, 4),

@@ -406,7 +406,7 @@ class _WithBar extends StatelessWidget {
     if (!b.show.value || n.metrics.axis != Axis.vertical || !AppSettings.I.navShrink) return false;
     if (n.direction == ScrollDirection.reverse && !b.small.value && n.metrics.pixels > 30) {
       b.small.value = true;
-    } else if (n.direction == ScrollDirection.forward && b.small.value) {
+    } else if (n.direction == ScrollDirection.forward && b.small.value && !b.pinnedSmall) {
       b.small.value = false;
     }
     return false;

@@ -851,7 +851,7 @@ class DurarSheikhScreen extends StatelessWidget {
         return Scaffold(
           backgroundColor: _bg(context),
           appBar: AppBar(backgroundColor: _bg(context), surfaceTintColor: Colors.transparent, title: Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
-          body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+          body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
               child: Row(children: [

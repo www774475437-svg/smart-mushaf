@@ -1,0 +1,22 @@
+name: Code check
+
+# A quick check that the app's code compiles, before the long builds.
+on:
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version && flutter pub get
+      - name: Analyze (errors only)
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib 2>&1 | tee an.txt | grep -E "error •|error -" | head -60 || true
+          grep -cE "^\s*error" an.txt || true
+          ! grep -qE "^\s*error" an.txt

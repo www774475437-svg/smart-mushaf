@@ -470,7 +470,7 @@ class _ShelfScreenState extends State<ShelfScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 40),
+        padding: barPad(context, const EdgeInsets.only(bottom: 40)),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -515,7 +515,7 @@ class _DhikrShelf extends StatelessWidget {
     const ok = SizedBox(width: 48, height: 48, child: Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D5B), size: 24));
     return Scaffold(
       appBar: AppBar(title: Text(tr('الأذكار والدعاء'))),
-      body: ListView(padding: const EdgeInsets.only(top: 12, bottom: 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.only(top: 12, bottom: 40)), children: [
         ListCard([
           RowTile(
             leading: const BookCover(_cDhikr, icon: Icons.auto_stories_rounded),

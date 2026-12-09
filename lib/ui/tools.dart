@@ -520,7 +520,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('حاسبة الزكاة'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        padding: barPad(context, const EdgeInsets.fromLTRB(16, 12, 16, 40)),
         children: [
           TextField(
             controller: _money,
@@ -604,7 +604,7 @@ class _QadaScreenState extends State<QadaScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('قضاء رمضان'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        padding: barPad(context, const EdgeInsets.fromLTRB(16, 12, 16, 40)),
         children: [
           SoftCard(
             padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),

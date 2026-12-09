@@ -22,8 +22,12 @@ const kKutubSections = <String, String>{
 class KitabInfo {
   final String id, sec, title, author;
   final int pages, kb;
-  const KitabInfo(this.id, this.sec, this.title, this.author, this.pages, this.kb);
-  factory KitabInfo.of(Map m) => KitabInfo('${m['id']}', '${m['sec']}', '${m['t']}', '${m['a']}', (m['pages'] as num).toInt(), (m['kb'] as num).toInt());
+
+  /// The book's printed copy, one file a volume, on the publisher's own server (may be empty).
+  final List<String> pdf;
+  const KitabInfo(this.id, this.sec, this.title, this.author, this.pages, this.kb, [this.pdf = const []]);
+  factory KitabInfo.of(Map m) => KitabInfo('${m['id']}', '${m['sec']}', '${m['t']}', '${m['a']}', (m['pages'] as num).toInt(), (m['kb'] as num).toInt(),
+      [for (final u in (m['pdf'] as List?) ?? const []) '$u']);
 }
 
 class Kitab {

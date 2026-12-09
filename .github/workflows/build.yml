@@ -75,7 +75,9 @@ jobs:
           python3 tool/patch_android.py | grep "proguard wired"
           echo "patched"
 
-      - run: flutter pub get
+      - run: |
+          flutter pub get
+          dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
 
       - name: Build APK
         run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}

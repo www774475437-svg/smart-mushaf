@@ -161,7 +161,7 @@ class HonourScreen extends StatelessWidget {
     final list = [...h.members]..sort((a, b) => b.week != a.week ? b.week - a.week : (b.streak != a.streak ? b.streak - a.streak : b.minutes - a.minutes));
     return Scaffold(
       appBar: AppBar(title: Text(tr('لوحة الشرف'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 40)), children: [
         Text(tr('أكثر الطلاب التزامًا هذا الأسبوع'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 10),
         if (list.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا أعضاء بعد.'), textAlign: TextAlign.center)),
@@ -403,7 +403,7 @@ class CardsScreen extends StatelessWidget {
     final list = h.reports.where((r) => r['to'] == number).toList();
     return Scaffold(
       appBar: AppBar(title: Text('${tr('بطاقات')} $name')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 40)), children: [
         if (list.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا بطاقات بعد. تُكتب البطاقة بعد كل تسميع على الشيخ.'), textAlign: TextAlign.center)),
         for (final r in list.reversed)
           Card(
@@ -518,7 +518,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
           ? FloatingActionButton.extended(
               backgroundColor: kEmerald, foregroundColor: Colors.white, onPressed: () => _add(h!), icon: const Icon(Icons.add_rounded), label: Text(tr('درس جديد')))
           : null,
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 100)), children: [
         Padding(
             padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
             child: Text(tr('تسجيل الدرس يبقى شهرًا ثم يُحذف، ومن حمّله بقي في جواله.'), style: const TextStyle(fontSize: 12.5))),

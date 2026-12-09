@@ -60,7 +60,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('التفسير الذكي'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+        padding: barPad(context, const EdgeInsets.fromLTRB(16, 4, 16, 30)),
         children: [
           Container(
             padding: const EdgeInsets.all(16),

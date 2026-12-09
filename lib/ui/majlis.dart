@@ -174,7 +174,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
                   label: Text(tr('إنشاء محفظة')))
               : null,
           body: ListView(
-            padding: const EdgeInsets.only(bottom: 110),
+            padding: barPad(context, const EdgeInsets.only(bottom: 110)),
             children: [
               Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: _head()),
               if (st.dev) _devBox(),
@@ -486,7 +486,7 @@ class _DevDashboardState extends State<DevDashboard> {
           appBar: AppBar(title: Text(tr('لوحة المطوّر')), actions: [
             IconButton(tooltip: tr('إدخال عضو مجانًا'), icon: const Icon(Icons.person_add_alt_1_rounded), onPressed: _addFree),
           ]),
-          body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+          body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Column(children: [

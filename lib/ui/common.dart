@@ -1469,13 +1469,31 @@ class BarRoutes extends NavigatorObserver {
 
   void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _update());
 
+  /// Pages read from top to bottom with no buttons of their own at the bottom (a book): the bar
+  /// keeps to its small buttons at the sides there, so the whole page shows.
+  final Set<Route<dynamic>> _smallFor = {};
+  Route<dynamic>? _lastTop;
+
+  bool get pinnedSmall => _stack.isNotEmpty && _smallFor.contains(_stack.last);
+
   void _update() {
     final top = _stack.isEmpty ? null : _stack.last;
     final v = _stack.length > 1 && top is PageRoute && !_away.contains(top);
+    final moved = top != _lastTop;
+    _lastTop = top;
     if (v != show.value) {
       show.value = v;
-      if (v) small.value = false;
+      if (v) small.value = _smallFor.contains(top);
+    } else if (v && moved) {
+      small.value = _smallFor.contains(top);
     }
+  }
+
+  void _smallOn(BuildContext c) {
+    final r = ModalRoute.of(c);
+    if (r == null) return;
+    _smallFor.add(r);
+    if (_stack.isNotEmpty && _stack.last == r) small.value = true;
   }
 
   void _awayFor(BuildContext c) {
@@ -1503,6 +1521,7 @@ class BarRoutes extends NavigatorObserver {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _stack.remove(route);
     _away.remove(route);
+    _smallFor.remove(route);
     _later();
   }
 
@@ -1510,6 +1529,7 @@ class BarRoutes extends NavigatorObserver {
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _stack.remove(route);
     _away.remove(route);
+    _smallFor.remove(route);
     _later();
   }
 
@@ -1528,7 +1548,15 @@ class BarRoutes extends NavigatorObserver {
   }
 }
 
+/// A book's page asks the bar to keep to its small buttons at the sides while it is open.
+void keepBarSmall(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (c.mounted) BarRoutes.I._smallOn(c);
+    });
+
 /// A page with its own controls at the bottom asks the bar to stand aside while it is open.
 void keepBarAway(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback((_) {
       if (c.mounted) BarRoutes.I._awayFor(c);
     });
+
+/// [e] with the room of the bar added under it, so the last thing on a page is never hidden by the bar.
+EdgeInsets barPad(BuildContext c, EdgeInsets e) => e.copyWith(bottom: e.bottom + MediaQuery.paddingOf(c).bottom);

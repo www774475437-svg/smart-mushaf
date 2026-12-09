@@ -76,7 +76,9 @@ jobs:
           D=macos/Runner/Assets.xcassets/AppIcon.appiconset
           for n in 16 32 64 128 256 512 1024; do sips -z $n $n assets/images/logo.png --out $D/app_icon_$n.png >/dev/null; done
 
-      - run: flutter pub get
+      - run: |
+          flutter pub get
+          dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
 
       - name: Build (Intel and Apple chips together)
         run: flutter build macos --release --build-name=$MAC_VER --build-number=$MAC_BUILD --dart-define=BUILD=$MAC_BUILD ${{ inputs.store && '--dart-define=STORE=1' || '' }}

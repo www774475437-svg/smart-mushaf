@@ -239,7 +239,7 @@ class _BackupScreenState extends State<BackupScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('النسخ الاحتياطي'))),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 30),
+        padding: barPad(context, const EdgeInsets.only(bottom: 30)),
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(24, 16, 24, 4),

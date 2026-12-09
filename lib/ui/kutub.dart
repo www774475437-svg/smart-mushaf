@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/kutub.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
+import 'book_pager.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar.dart' show publishDurra;
@@ -143,7 +144,7 @@ class _KitabScreenState extends State<KitabScreen> {
     final heads = q.isEmpty ? k.heads : k.heads.where((h) => h.$1.contains(q)).toList();
     return Scaffold(
       appBar: AppBar(title: Text(k.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Container(
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           padding: const EdgeInsets.all(18),
@@ -209,11 +210,35 @@ class KitabPageScreen extends StatefulWidget {
 }
 
 class _KitabPageScreenState extends State<KitabPageScreen> {
-  late final PageController _pc = PageController(initialPage: widget.start.clamp(0, widget.book.pages.length - 1));
+  late PageController _pc = PageController(initialPage: widget.start.clamp(0, widget.book.pages.length - 1));
   late int _i = widget.start.clamp(0, widget.book.pages.length - 1);
+  bool _pdf = false;
+
+  void _flip() => setState(() {
+        if (_pdf) {
+          // back to the text at the page he was on
+          _pc.dispose();
+          _pc = PageController(initialPage: _i);
+        }
+        _pdf = !_pdf;
+      });
 
   /// The words he marked on the page, kept for «درر».
   String _picked = '';
+
+  List<String> get _pdfs {
+    for (final x in Kutub.I.list) {
+      if (x.id == widget.id) return x.pdf;
+    }
+    return const [];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    BookSize.reset();
+    keepBarSmall(context);
+  }
 
   @override
   void dispose() {
@@ -224,6 +249,14 @@ class _KitabPageScreenState extends State<KitabPageScreen> {
   String _cite(int i) {
     final v = i < widget.book.vols.length ? widget.book.vols[i] : '';
     return '[${widget.book.title}${v.isEmpty ? '' : ' (${v.startsWith('/') ? v.substring(1) : v})'}]';
+  }
+
+  /// The volume and the printed page number of page [i] («2/159»), as numbers.
+  (int, int) _volPage(int i) {
+    final v = (i < widget.book.vols.length ? widget.book.vols[i] : '').split('/');
+    final vol = v.length == 2 ? (int.tryParse(v[0]) ?? 1) : 1;
+    final pg = int.tryParse(v.length == 2 ? v[1] : '') ?? (i + 1);
+    return (vol, pg);
   }
 
   Future<void> _note() async {
@@ -262,115 +295,71 @@ class _KitabPageScreenState extends State<KitabPageScreen> {
     if (n != null && n >= 1 && n <= widget.book.pages.length) _pc.jumpToPage(n - 1);
   }
 
+  BookLeaf _leaf(int i) {
+    final paras = [
+      for (final p in widget.book.pages[i].split(RegExp(r'\n+')))
+        if (p.trim().isNotEmpty) (p.trim(), false),
+    ];
+    final pv = (i < widget.book.vols.length ? widget.book.vols[i] : '').split('/');
+    final badge = pv.length == 2 && pv[1].isNotEmpty ? 'الجزء ${ar(int.tryParse(pv[0]) ?? 1)} • صفحة ${pv[1]}' : 'صفحة ${ar(i + 1)}';
+    return BookLeaf(paras, const [], badge, myNote: Kutub.I.noteOf(widget.id, i));
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = widget.book;
+    final pdfs = _pdfs;
     return ListenableBuilder(
-      listenable: Listenable.merge([AppSettings.I, Kutub.I]),
+      listenable: Kutub.I,
       builder: (context, _) {
-        final size = readSize();
         final hasNote = Kutub.I.noteOf(widget.id, _i) != null;
+        final vp = _volPage(_i);
         return Scaffold(
           appBar: AppBar(
             title: Text(b.chapterOf(_i), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
             actions: [
-              IconButton(
-                  tooltip: tr('ملاحظة على الصفحة'),
-                  onPressed: _note,
-                  icon: Icon(hasNote ? Icons.sticky_note_2_rounded : Icons.sticky_note_2_outlined, color: hasNote ? kGoldDeep : null)),
-              if (kDurarOn)
+              if (pdfs.isNotEmpty) PdfSwitch(onPdf: _pdf, onTap: _flip),
+              if (!_pdf) ...[
                 IconButton(
-                  tooltip: tr('انشر ما ظلّلته في «درر»'),
-                  onPressed: () {
-                    final v = _i < b.vols.length ? b.vols[_i] : '';
-                    publishDurra(context,
-                        text: _picked,
-                        book: widget.id,
-                        title: b.title,
-                        author: b.author,
-                        cite: v.isEmpty ? 'صـ ${_i + 1}' : (v.startsWith('/') ? v.substring(1) : v),
-                        page: _i);
-                  },
-                  icon: DurarIcon(size: 23, color: IconTheme.of(context).color ?? brownOf(context)),
-                ),
-              CopyShare('${b.pages[_i]}\n\n${_cite(_i)}'),
-              const TextSizeButton(),
+                    tooltip: tr('ملاحظة على الصفحة'),
+                    onPressed: _note,
+                    icon: Icon(hasNote ? Icons.sticky_note_2_rounded : Icons.sticky_note_2_outlined, color: hasNote ? kGoldDeep : null)),
+                if (kDurarOn)
+                  IconButton(
+                    tooltip: tr('انشر ما ظلّلته في «درر»'),
+                    onPressed: () {
+                      final v = _i < b.vols.length ? b.vols[_i] : '';
+                      publishDurra(context,
+                          text: _picked,
+                          book: widget.id,
+                          title: b.title,
+                          author: b.author,
+                          cite: v.isEmpty ? 'صـ ${_i + 1}' : (v.startsWith('/') ? v.substring(1) : v),
+                          page: _i);
+                    },
+                    icon: DurarIcon(size: 23, color: IconTheme.of(context).color ?? brownOf(context)),
+                  ),
+                CopyShare('${b.pages[_i]}\n\n${_cite(_i)}'),
+                const BookSizeButton(),
+              ],
             ],
           ),
-          body: PageView.builder(
-            controller: _pc,
-            itemCount: b.pages.length,
-            onPageChanged: (i) {
-              setState(() => _i = i);
-              _picked = '';
-              Kutub.I.setLast(widget.id, i);
-            },
-            itemBuilder: (context, i) => _Page(id: widget.id, text: b.pages[i], no: i, vol: i < b.vols.length ? b.vols[i] : '', size: size, onNumber: _goTo, onPick: (t) => _picked = t),
-          ),
+          body: _pdf
+              ? BookPdf(id: widget.id, urls: pdfs, volume: (vp.$1 - 1).clamp(0, pdfs.length - 1), page: vp.$2)
+              : BookPager(
+                  count: b.pages.length,
+                  leafAt: _leaf,
+                  controller: _pc,
+                  onPage: (i) {
+                    setState(() => _i = i);
+                    _picked = '';
+                    Kutub.I.setLast(widget.id, i);
+                  },
+                  onPick: (t) => _picked = t,
+                  onBadge: _goTo,
+                ),
         );
       },
-    );
-  }
-}
-
-class _Page extends StatelessWidget {
-  final String id, text, vol;
-  final int no;
-  final double size;
-  final VoidCallback onNumber;
-  final ValueChanged<String> onPick;
-  const _Page({required this.id, required this.text, required this.no, required this.vol, required this.size, required this.onNumber, required this.onPick});
-
-  @override
-  Widget build(BuildContext context) {
-    final brown = brownOf(context);
-    // the footnotes come after a line of underscores
-    final cut = text.indexOf(RegExp(r'\n_{5,}'));
-    final body = cut < 0 ? text : text.substring(0, cut).trim();
-    final foot = cut < 0 ? '' : text.substring(cut).replaceFirst(RegExp(r'^\s*_+\s*'), '').trim();
-    final note = Kutub.I.noteOf(id, no);
-    final pv = vol.split('/');
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
-      children: [
-        // selectable: a long press picks the words, then copy
-        SelectableText(body,
-            onSelectionChanged: (sel, _) {
-              if (sel.isValid && !sel.isCollapsed && sel.end <= body.length) onPick(body.substring(sel.start, sel.end));
-            },
-            textAlign: TextAlign.justify, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: size, height: 1.95)),
-        if (foot.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
-            child: Align(alignment: AlignmentDirectional.centerStart, child: Container(width: 90, height: 1, color: softInk(context).withValues(alpha: 0.5))),
-          ),
-          SelectableText(foot, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Scheherazade', fontSize: size - 5, height: 1.8, color: softInk(context))),
-        ],
-        if (note != null)
-          Container(
-            margin: const EdgeInsets.only(top: 16),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: kGold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(Icons.sticky_note_2_rounded, size: 18, color: kGoldDeep),
-              const SizedBox(width: 8),
-              Expanded(child: Text(note, style: const TextStyle(height: 1.7))),
-            ]),
-          ),
-        const SizedBox(height: 16),
-        Center(
-          child: InkWell(
-            onTap: onNumber,
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-              decoration: BoxDecoration(color: brown.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-              child: Text(pv.length == 2 && pv[1].isNotEmpty ? 'الجزء ${ar(int.tryParse(pv[0]) ?? 1)} • صفحة ${pv[1]}' : 'صفحة ${ar(no + 1)}',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brown)),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

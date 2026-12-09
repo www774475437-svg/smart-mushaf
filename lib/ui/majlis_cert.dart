@@ -259,7 +259,7 @@ class _IssueCertScreenState extends State<IssueCertScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('${tr('شهادة لـ')} ${m.name}')),
-      body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
           child: ClipRRect(borderRadius: BorderRadius.circular(10), child: CertificateView(_draft)),
@@ -372,7 +372,7 @@ class _CertScreenState extends State<CertScreen> {
             onPressed: busy ? null : _share,
             icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.ios_share_rounded)),
       ]),
-      body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
           child: InteractiveViewer(maxScale: 5, child: RepaintBoundary(key: _key, child: CertificateView(c))),
@@ -494,7 +494,7 @@ class StudentProfileScreen extends StatelessWidget {
     final done = m.plan.where((p) => p['done'] == true).length;
     return Scaffold(
       appBar: AppBar(title: Text(m.name)),
-      body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
           child: Container(

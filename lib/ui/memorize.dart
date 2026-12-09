@@ -617,7 +617,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('التسميع • ${surahName(ay.s)}')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: barPad(context, const EdgeInsets.all(16)),
         children: [
           Row(
             children: [

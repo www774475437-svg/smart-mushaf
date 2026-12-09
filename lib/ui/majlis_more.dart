@@ -200,7 +200,7 @@ class CertsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(tr('الشهادات')), actions: [
         IconButton(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
       ]),
-      body: ListView(padding: const EdgeInsets.only(top: 8, bottom: 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.only(top: 8, bottom: 40)), children: [
         if (teacher)
           Padding(
               padding: const EdgeInsets.fromLTRB(22, 6, 22, 6),
@@ -242,7 +242,7 @@ class _SanadScreenState extends State<SanadScreen> {
     final teacher = MajlisStore.I.isTeacher(h);
     return Scaffold(
       appBar: AppBar(title: Text(h.women ? tr('سند المعلّمة وإجازتها') : tr('سند الشيخ وإجازته'))),
-      body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         GroupCard(children: [
           GroupTile(icon: Icons.person_rounded, color: kEmeraldDark, title: h.sheikh, subtitle: h.name, trailing: const SizedBox.shrink()),
           Padding(
@@ -363,7 +363,7 @@ class _CompsScreenState extends State<CompsScreen> {
               icon: const Icon(Icons.add_rounded),
               label: Text(tr('مسابقة جديدة')))
           : null,
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 100), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 100)), children: [
         if (h.comps.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا مسابقة الآن.'), textAlign: TextAlign.center)),
         for (final c in h.comps.reversed)
           Card(
@@ -429,7 +429,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               },
               icon: const Icon(Icons.add_rounded),
               label: Text(tr('اطلب موعدًا'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 100), children: [
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 100)), children: [
         Padding(
             padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
             child: Text(tr('ربع ساعة للتسميع على الشيخ وحدك، في وقت يوافق عليه.'), style: const TextStyle(fontSize: 12.5))),

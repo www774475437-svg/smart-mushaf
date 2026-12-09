@@ -26,7 +26,7 @@ class MukhtasarAudioScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text(kMukhtasarAudioName)),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 30),
+        padding: barPad(context, const EdgeInsets.only(bottom: 30)),
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(24, 14, 24, 8),

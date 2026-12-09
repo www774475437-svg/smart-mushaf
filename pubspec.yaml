@@ -40,6 +40,7 @@ dependencies:
   flutter_compass: ^0.8.1
   apple_maps_flutter: ^1.4.0
   pdf: ^3.11.1
+  pdfrx: 2.13.1
   image_picker: ^1.1.2
 
 flutter:

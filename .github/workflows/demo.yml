@@ -45,7 +45,9 @@ jobs:
           flutter create --org com.abualathari --project-name smart_mushaf --platforms ios .
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
           python3 tool/patch_ios.py
-      - run: flutter pub get
+      - run: |
+          flutter pub get
+          dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
       - name: Build for the simulator (store look, tour on)
         run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=BUILD=${{ github.run_number }}
       - name: Play the tour on an iPhone and an iPad

@@ -253,7 +253,7 @@ class _DhikrScreenState extends State<DhikrScreen> {
             actions: const [TextSizeButton()],
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 40)),
             children: [
               if (items.length > 1)
                 Padding(
@@ -497,7 +497,7 @@ class _DuaScreenState extends State<DuaScreen> {
       backgroundColor: pageTint(context, duaTone),
       appBar: AppBar(title: Text(tr('الأدعية من القرآن والسنة')), backgroundColor: pageTint(context, duaTone)),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 40),
+        padding: barPad(context, const EdgeInsets.only(bottom: 40)),
         children: [
           const SectionTitle('الدعاء من القرآن والسنة'),
           RowsCard(tone: duaTone, [

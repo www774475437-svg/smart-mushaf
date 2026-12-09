@@ -474,7 +474,7 @@ class ForumAdminScreen extends StatelessWidget {
       listenable: c,
       builder: (context, _) => Scaffold(
         appBar: AppBar(title: Text(tr('إشراف المنتدى'))),
-        body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
+        body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 0, 16, 40)), children: [
           _head(context, 'المراجعة'),
           if (c.can('rep')) _row(context, Icons.flag_outlined, 'البلاغات', 'رسائل بلّغ عنها الأعضاء', () => go(const ReportsScreen())),
           if (c.can('ban')) _row(context, Icons.gpp_bad_outlined, 'الموقوفون', '${c.bans.length}', () => go(const BansScreen())),

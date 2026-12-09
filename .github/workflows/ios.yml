@@ -61,7 +61,9 @@ jobs:
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
           python3 tool/patch_ios.py
 
-      - run: flutter pub get
+      - run: |
+          flutter pub get
+          dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
 
       - name: Add the widgets and the Apple Watch app
         env:
