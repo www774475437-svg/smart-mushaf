@@ -134,6 +134,12 @@ struct Home: View {
       .background(LinearGradient(colors: [Color(red: 0.12, green: 0.09, blue: 0.06), .ink], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
       .navigationDestination(for: Reciter.self) { SurahList(r: $0) }
     }
+    .onAppear {
+      // store pictures only: the simulator starts it with DEMO=1 to open a reciter's surahs
+      if ProcessInfo.processInfo.environment["DEMO"] == "1" || UserDefaults.standard.integer(forKey: "demo") == 1 {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { path = [kReciters[0]] }
+      }
+    }
   }
 }
 
