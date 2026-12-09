@@ -212,14 +212,15 @@ struct SurahList: View {
           }.padding(.top, 20)
         }
         Spacer()
-      }.frame(width: 520)
+      }.frame(width: 440)
       ScrollView {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 26), count: 3), spacing: 26) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 26), count: 2), spacing: 26) {
           ForEach(1...114, id: \.self) { s in
             Button { pl.play(r, s) } label: {
               HStack(spacing: 18) {
-                Text("\(s)").font(.system(size: 26, weight: .semibold)).foregroundColor(.ink).frame(width: 64, height: 64).background(Circle().fill(Color.gold))
+                Text("\(s)").font(.system(size: 26, weight: .semibold)).foregroundColor(.ink).frame(width: 60, height: 60).background(Circle().fill(Color.gold))
                 Text(kSurahs[s - 1]).font(.system(size: 32, weight: .semibold)).foregroundColor(.cream)
+                  .lineLimit(1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if pl.reciter == r && pl.surah == s { Image(systemName: "waveform").foregroundColor(.gold) }
               }.padding(.horizontal, 26).padding(.vertical, 18).background(Color.card)
@@ -228,7 +229,8 @@ struct SurahList: View {
         }.padding(.vertical, 30)
       }
     }
-    .padding(.horizontal, 90).padding(.top, 50)
+    .padding(.horizontal, 80).padding(.top, 50)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(LinearGradient(colors: [Color(red: 0.12, green: 0.09, blue: 0.06), .ink], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
   }
 }
