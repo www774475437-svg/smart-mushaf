@@ -54,6 +54,10 @@ for v in vs:
         print('  page', la['locale'], {k: len(la.get(k) or '') for k in ('description', 'keywords', 'promotionalText')}, la.get('supportUrl'))
         for s in api('GET', f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets?include=appScreenshots").get('data', []):
             print('    screenshots', s['attributes']['screenshotDisplayType'], len((s.get('relationships', {}).get('appScreenshots', {}).get('data')) or []))
+        for ps in api('GET', f"/v1/appStoreVersionLocalizations/{l['id']}/appPreviewSets").get('data', []):
+            for pv in api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data', []):
+                pa = pv['attributes']
+                print('    film', ps['attributes']['previewType'], pa.get('fileName'), (pa.get('assetDeliveryState') or {}).get('state'), (pa.get('assetDeliveryState') or {}).get('errors'), bool(pa.get('videoUrl')))
 builds = api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5').get('data', [])
 for b in builds:
     print('build', b['attributes']['version'], b['attributes']['processingState'])
