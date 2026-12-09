@@ -1,0 +1,31 @@
+part 1 ended at: end
+part 2 ended at: end
+part 3 ended at: end
+DEMO tap "تشغيل" at 346,379
+DEMO tap "تصفح" NOT FOUND
+DEMO tap "الأذكار" at 325,248
+DEMO tap "أذكار الصباح" at 337,582
+DEMO tap "استمع" at 169,894
+DEMO tap "المكتبة" at 67,894
+DEMO tap "المصحف" at 373,895
+DEMO tap "تصفح" at 295,894
+DEMO end
+DEMO tap "تشغيل" at 346,379
+DEMO tap "تصفح" NOT FOUND
+DEMO tap "الأذكار" at 325,248
+DEMO tap "أذكار الصباح" at 337,582
+DEMO tap "استمع" at 169,894
+DEMO tap "المكتبة" at 67,894
+DEMO tap "المصحف" at 373,895
+DEMO tap "تصفح" at 295,894
+DEMO end
+DEMO tap "تشغيل" at 346,379
+DEMO tap "تصفح" NOT FOUND
+DEMO tap "الأذكار" at 325,248
+DEMO tap "أذكار الصباح" at 337,582
+DEMO tap "استمع" at 169,894
+DEMO tap "المكتبة" at 67,894
+DEMO tap "المصحف" at 373,895
+DEMO tap "تصفح" at 295,894
+DEMO end
+DEMO"' '--style' 'compact'
