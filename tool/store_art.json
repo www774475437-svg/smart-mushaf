@@ -1,11 +1,48 @@
 [
-  {"shot": "02_mushaf_page", "title": "مصحف المدينة النبوية بخط واضح", "back": "01_mushaf_first"},
-  {"shot": "17_night", "title": "تصميم ليلي مريح للعين", "back": "19_night_browse", "dark": true},
-  {"shot": "12_tasmee", "title": "سمّع حفظك بصوتك والتطبيق يتابعك", "back": "06_browse"},
-  {"shot": "03_ayah", "title": "اضغط على الآية: تفسير وتلاوة وفواصل", "back": "02_mushaf_page"},
-  {"shot": "06_browse", "title": "أذكارك وختمتك وأوقات صلاتك في صفحة واحدة", "back": "08_browse_3"},
-  {"shot": "10_adhkar_page", "title": "أذكار الصباح والمساء من القرآن والسنة", "back": "09_adhkar"},
-  {"shot": "13_listen", "title": "استمع إلى كبار القرّاء بتلاوة متصلة", "back": "14_listen_2"},
-  {"shot": "15_library", "title": "مكتبة التفاسير وكتب أهل العلم", "back": "16_library_2"},
-  {"shot": "11_prayer", "title": "أوقات الصلاة وأصوات أذان مختارة", "back": "07_browse_2"}
+ {
+  "shot": "02_mushaf_page",
+  "title": "مصحف المدينة النبوية بخط واضح",
+  "back": "01_mushaf_first"
+ },
+ {
+  "shot": "17_night",
+  "title": "تصميم ليلي مريح للعين",
+  "back": "19_night_browse",
+  "dark": true
+ },
+ {
+  "shot": "12_tasmee",
+  "title": "سمّع حفظك بصوتك والتطبيق يتابعك",
+  "back": "06_browse"
+ },
+ {
+  "shot": "03_ayah",
+  "title": "اضغط على الآية: تفسير وتلاوة وفواصل",
+  "back": "02_mushaf_page"
+ },
+ {
+  "shot": "06_browse",
+  "title": "أذكارك وختمتك وأوقات صلاتك في صفحة واحدة",
+  "back": "08_browse_3"
+ },
+ {
+  "shot": "10_adhkar_page",
+  "title": "أذكار الصباح والمساء من القرآن والسنة",
+  "back": "09_adhkar"
+ },
+ {
+  "shot": "13_listen",
+  "title": "استمع إلى كبار القرّاء بتلاوة متصلة",
+  "back": "14_listen_2"
+ },
+ {
+  "shot": "15_library",
+  "title": "مكتبة التفاسير وكتب أهل العلم",
+  "back": "16_library_2"
+ },
+ {
+  "shot": "07_browse_2",
+  "title": "أوقات الصلاة بأصوات أذان مختارة",
+  "back": "06_browse"
+ }
 ]
