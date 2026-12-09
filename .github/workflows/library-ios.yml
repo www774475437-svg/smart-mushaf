@@ -18,6 +18,7 @@ env:
   BUNDLE_ID: com.abualathari.salafiLibrary
   BUNDLE_NAME: Salafi Library
   PROFILE_NAME: Salafi Library App Store
+  APPLE_SIGNIN: '1'
 
 jobs:
   ios:
@@ -104,6 +105,8 @@ jobs:
         env:
           SIGN: ${{ steps.asc.outputs.ready }}
         run: |
+          # CocoaPods, not Swift packages: Firebase and Google sign-in agree there
+          flutter config --no-enable-swift-package-manager
           flutter create --org com.abualathari --project-name salafi_library --platforms ios .
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
           python3 tool/patch_ios.py
