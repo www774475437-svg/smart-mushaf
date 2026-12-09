@@ -1,0 +1,34 @@
+name: Store art
+
+# The store pictures (phone 1290x2796, iPad 2048x2732) from the tour's pictures on the demo-shots branch; kept on the store-art branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the pictures
+        run: |
+          sudo apt-get install -y -q libraqm0 > /dev/null
+          python3 -m pip install pillow -q --break-system-packages || python3 -m pip install pillow -q
+          mkdir -p assets/fonts src out
+          curl -fsSL -o assets/fonts/Tajawal-Bold.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Bold.ttf
+          git fetch -q origin +refs/heads/demo-shots:refs/remotes/origin/demo-shots
+          for f in $(git ls-tree --name-only origin/demo-shots | grep -E '^(phone|ipad)_.*\.(jpg|png)$'); do git show origin/demo-shots:$f > src/$f; done
+          cd src && for f in *.png; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[1][:-4]+'.jpg',quality=95)" "$f"; done; cd ..
+          ls src | head -50
+          python3 tool/store_art.py src out phone_ 1290 2796
+          python3 tool/store_art.py src out ipad_ 2048 2732
+      - name: Keep them
+        run: |
+          cd out
+          git init -q -b store-art
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "صور المتجر"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-art

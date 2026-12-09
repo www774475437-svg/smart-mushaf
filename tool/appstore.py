@@ -193,41 +193,45 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
     if os.path.exists('tool/store/whatsnew.txt') and any(x['attributes'].get('appStoreState') in ('READY_FOR_SALE', 'READY_FOR_DISTRIBUTION') for x in vs):
         ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid,
            'attributes': {'whatsNew': rd('whatsnew.txt')}}}), 'what is new ' + l['attributes']['locale'])
-    files = [ln.strip() for ln in open('tool/store/shots.txt') if ln.strip() and not ln.startswith('#')] if os.path.exists('tool/store/shots.txt') else []
-    files = ['shots/' + f for f in files if os.path.exists('shots/' + f)]
-    if not files:
-        print('FAILED: no pictures to upload')
-        continue
-    sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets').get('data', [])
-    st = next((s for s in sets if s['attributes']['screenshotDisplayType'] == 'APP_IPHONE_67'), None)
-    if st:  # start clean so that the order is ours
-        for sh in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
-            api('DELETE', f"/v1/appScreenshots/{sh['id']}")
-    else:
-        st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'},
-                 'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}}).get('data')
-    if not st:
-        print('FAILED: the pictures set')
-        continue
-    up = 0
-    for f in files:
-        from PIL import Image
-        import io
-        buf = io.BytesIO()
-        Image.open(f).convert('RGB').save(buf, 'PNG')  # no transparency in store pictures
-        blob = buf.getvalue()
-        r = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(blob)},
-                'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}}).get('data')
-        if not r:
+    import glob
+    groups = [('APP_IPHONE_67', sorted(glob.glob('art/phone_*.png'))), ('APP_IPAD_PRO_3GEN_129', sorted(glob.glob('art/ipad_*.png')))]
+    if not groups[0][1]:  # the older pictures, when the new ones are not made
+        files = [ln.strip() for ln in open('tool/store/shots.txt') if ln.strip() and not ln.startswith('#')] if os.path.exists('tool/store/shots.txt') else []
+        groups[0] = ('APP_IPHONE_67', ['shots/' + f for f in files if os.path.exists('shots/' + f)])
+    for kind, files in groups:
+        if not files:
+            print('no pictures for', kind)
             continue
-        for op in r['attributes']['uploadOperations']:
-            q = urllib.request.Request(op['url'], method=op['method'], data=blob[op['offset']:op['offset'] + op['length']],
-                                       headers={h['name']: h['value'] for h in op['requestHeaders']})
-            urllib.request.urlopen(q, timeout=180).read()
-        c = api('PATCH', f"/v1/appScreenshots/{r['id']}", {'data': {'type': 'appScreenshots', 'id': r['id'],
-                'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
-        up += 'error' not in c
-    print('done: pictures uploaded %d of %d' % (up, len(files)))
+        sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets').get('data', [])
+        st = next((s for s in sets if s['attributes']['screenshotDisplayType'] == kind), None)
+        if st:  # start clean so that the order is ours
+            for sh in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
+                api('DELETE', f"/v1/appScreenshots/{sh['id']}")
+        else:
+            st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': kind},
+                     'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}}).get('data')
+        if not st:
+            print('FAILED: the pictures set', kind)
+            continue
+        up = 0
+        for f in files:
+            from PIL import Image
+            import io
+            buf = io.BytesIO()
+            Image.open(f).convert('RGB').save(buf, 'PNG')  # no transparency in store pictures
+            blob = buf.getvalue()
+            r = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(blob)},
+                    'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}}).get('data')
+            if not r:
+                continue
+            for op in r['attributes']['uploadOperations']:
+                q = urllib.request.Request(op['url'], method=op['method'], data=blob[op['offset']:op['offset'] + op['length']],
+                                           headers={h['name']: h['value'] for h in op['requestHeaders']})
+                urllib.request.urlopen(q, timeout=180).read()
+            c = api('PATCH', f"/v1/appScreenshots/{r['id']}", {'data': {'type': 'appScreenshots', 'id': r['id'],
+                    'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
+            up += 'error' not in c
+        print('done: pictures uploaded %d of %d (%s)' % (up, len(files), kind))
 
 # who Apple's reviewer can reach: the same contact already given for TestFlight
 bd = (api('GET', f'/v1/apps/{aid}/betaAppReviewDetail').get('data') or {}).get('attributes', {})
