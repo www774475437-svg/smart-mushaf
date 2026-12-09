@@ -206,129 +206,129 @@ class Demo {
     show(kTabMushaf);
     await wait(9000);
 
-    // ---------- part 1: the mushaf
-    await _step('مصحف المدينة بخط واضح', () async {
-      await wait(1500);
-      await nextPage();
-      await wait(1300);
-      await nextPage();
-      await wait(1500);
-    });
-    await _step('تقليب عمودي سلس', () async {
-      AppSettings.I.scrollMode = true;
-      await wait(1000);
-      await scrollDown(ms: 1000, from: 0.75, to: 0.35);
-      await wait(500);
-      await scrollDown(ms: 1000, from: 0.75, to: 0.35);
-      await wait(900);
-      AppSettings.I.scrollMode = false;
-      await wait(900);
-    });
-    await _step('اضغط على الآية: التفسير والتلاوة', () async {
-      await longPress(at(0.5, 0.33));
-      await wait(1600);
-      await scrollDown(ms: 700, from: 0.80, to: 0.50);
-      await wait(1300);
-    });
-    await _step('تلاوة تتابعها الآيات', () async {
-      if (!await tapText('تشغيل')) await back();
-      await wait(1200);
-      if (findText('التلاوة') != null) await back();
-      await wait(6500);
-    });
-    await _step('البحث في القرآن', () async {
-      try {
-        await AudioCtl.I.stop();
-      } catch (_) {}
-      await open(const SearchScreen());
-      FocusManager.instance.primaryFocus?.unfocus();
-      await wait(300);
-      await type('الصابرين');
-      FocusManager.instance.primaryFocus?.unfocus();
-      await wait(2200);
-      await tapAt(at(0.5, 0.30));
-      await wait(2200);
-    }, clean: true);
-    await _step(null, () async {
-      await wait(400);
-
-      // ---------- part 2: the day, remembrance, prayer and memorizing
-    });
-    await _step('تصفّح: يومك في صفحة واحدة', () async {
-      await tab('تصفح', kTabBrowse);
-      await scrollDown(ms: 900);
-      await wait(900);
-      await scrollUp(ms: 800);
-      await wait(500);
-    }, clean: true);
-    await _step('أذكار الصباح والمساء بعدّاد', () async {
-      if (!await tapText('الأذكار')) await open(const AdhkarScreen());
-      await wait(1500);
-      if (await tapText('أذكار الصباح', contains: true)) {
+    // which part to play (the simulator gives PART=1/2/3 for one short film each; none: all)
+    final part = Platform.environment['PART'] ?? '';
+    if (part.isEmpty || part == '1') {
+      // ---------- part 1: the mushaf
+      await _step('مصحف المدينة بخط واضح', () async {
         await wait(1500);
-        for (var i = 0; i < 3; i++) {
-          await tapAt(at(0.5, 0.36));
-          await wait(350);
-        }
+        await nextPage();
+        await wait(1300);
+        await nextPage();
+        await wait(1500);
+      });
+      await _step('تقليب عمودي سلس', () async {
+        AppSettings.I.scrollMode = true;
+        await wait(1000);
+        await scrollDown(ms: 1000, from: 0.75, to: 0.35);
+        await wait(500);
+        await scrollDown(ms: 1000, from: 0.75, to: 0.35);
         await wait(900);
+        AppSettings.I.scrollMode = false;
+        await wait(900);
+      });
+      await _step('اضغط على الآية: التفسير والتلاوة', () async {
+        await longPress(at(0.5, 0.33));
+        await wait(1600);
+        await scrollDown(ms: 700, from: 0.80, to: 0.50);
+        await wait(1300);
+      });
+      await _step('تلاوة تتابعها الآيات', () async {
+        if (!await tapText('تشغيل')) await back();
+        await wait(1200);
+        if (findText('التلاوة') != null) await back();
+        await wait(6500);
+      });
+      await _step('البحث في القرآن', () async {
+        try {
+          await AudioCtl.I.stop();
+        } catch (_) {}
+        await open(const SearchScreen());
+        FocusManager.instance.primaryFocus?.unfocus();
+        await wait(300);
+        await type('الصابرين');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await wait(2200);
+        await tapAt(at(0.5, 0.30));
+        await wait(2200);
+      }, clean: true);
+    }
+    if (part.isEmpty || part == '2') {
+      // ---------- part 2: the day, remembrance, prayer and memorizing
+      await _step('تصفّح: يومك في صفحة واحدة', () async {
+        await tab('تصفح', kTabBrowse);
+        await scrollDown(ms: 900);
+        await wait(900);
+        await scrollUp(ms: 800);
+        await wait(500);
+      }, clean: true);
+      await _step('أذكار الصباح والمساء بعدّاد', () async {
+        if (!await tapText('الأذكار')) await open(const AdhkarScreen());
+        await wait(1500);
+        if (await tapText('أذكار الصباح', contains: true)) {
+          await wait(1500);
+          for (var i = 0; i < 3; i++) {
+            await tapAt(at(0.5, 0.36));
+            await wait(350);
+          }
+          await wait(900);
+          await back();
+        }
         await back();
-      }
-      await back();
-    }, clean: true);
-    await _step('أوقات الصلاة والأذان', () async {
-      await open(const PrayerScreen());
-      await wait(2200);
-      await scrollDown(ms: 800);
-      await wait(1300);
-      await back();
-    }, clean: true);
-    await _step('سمّع حفظك بصوتك', () async {
-      await open(const TasmeeScreen(page: 3));
-      await wait(3300);
-      await back();
-    }, clean: true);
-    await _step('طريقة الحفظ خطوة بخطوة', () async {
-      await open(const HifzMethodScreen());
-      await wait(3300);
-      await back();
-    }, clean: true);
-    await _step(null, () async {
-      await wait(400);
-
+      }, clean: true);
+      await _step('أوقات الصلاة والأذان', () async {
+        await open(const PrayerScreen());
+        await wait(2200);
+        await scrollDown(ms: 800);
+        await wait(1300);
+        await back();
+      }, clean: true);
+      await _step('سمّع حفظك بصوتك', () async {
+        await open(const TasmeeScreen(page: 3));
+        await wait(3300);
+        await back();
+      }, clean: true);
+      await _step('طريقة الحفظ خطوة بخطوة', () async {
+        await open(const HifzMethodScreen());
+        await wait(3300);
+        await back();
+      }, clean: true);
+    }
+    if (part.isEmpty || part == '3') {
       // ---------- part 3: listening, the library, the night look
-    });
-    await _step('استمع إلى كبار القرّاء', () async {
-      await tab('استمع', kTabListen);
-      await scrollDown(ms: 900);
-      await wait(1000);
-      await scrollUp(ms: 800);
-      await wait(500);
-    }, clean: true);
-    await _step('مكتبة التفاسير وكتب أهل العلم', () async {
-      await tab('المكتبة', kTabLibrary);
-      await wait(600);
-      await scrollDown(ms: 900);
-      await wait(1000);
-      await scrollUp(ms: 800);
-      await wait(600);
-    }, clean: true);
-    await _step('تصميم ليلي مريح للعين', () async {
-      AppSettings.I.theme = ReadTheme.night;
-      await wait(500);
-      await tab('المصحف', kTabMushaf);
-      await wait(800);
-      await nextPage();
-      await wait(1500);
-      await tab('تصفح', kTabBrowse);
-      await wait(1200);
-    }, clean: true);
-    await _step('تبيان القرآن', () async {
-      await wait(2200);
-      AppSettings.I.theme = ReadTheme.day;
-    });
-    await _step(null, () async {
-      await wait(600);
-    });
+      await _step('استمع إلى كبار القرّاء', () async {
+        await tab('استمع', kTabListen);
+        await scrollDown(ms: 900);
+        await wait(1000);
+        await scrollUp(ms: 800);
+        await wait(500);
+      }, clean: true);
+      await _step('مكتبة التفاسير وكتب أهل العلم', () async {
+        await tab('المكتبة', kTabLibrary);
+        await wait(600);
+        await scrollDown(ms: 900);
+        await wait(1000);
+        await scrollUp(ms: 800);
+        await wait(600);
+      }, clean: true);
+      await _step('تصميم ليلي مريح للعين', () async {
+        AppSettings.I.theme = ReadTheme.night;
+        await wait(500);
+        await tab('المصحف', kTabMushaf);
+        await wait(800);
+        await nextPage();
+        await wait(1500);
+        await tab('تصفح', kTabBrowse);
+        await wait(1200);
+      }, clean: true);
+      await _step('تبيان القرآن', () async {
+        await wait(2200);
+        AppSettings.I.theme = ReadTheme.day;
+      });
+      await _step(null, () async {
+        await wait(600);
+      });
+    }
     await mark('end');
   }
 }
