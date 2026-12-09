@@ -6,9 +6,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
+import 'services/audio.dart';
 import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
+import 'ui/adhkar.dart';
 import 'ui/common.dart';
+import 'ui/hifz_method.dart';
+import 'ui/prayer_screen.dart';
+import 'ui/search.dart';
+import 'ui/tasmee.dart';
 
 class Demo {
   static const bool on = String.fromEnvironment('DEMO') == '1';
@@ -131,98 +137,160 @@ class Demo {
   /// The next page of the mushaf: the page is pulled from left to right, as an Arabic book turns.
   static Future<void> nextPage() => swipe(at(0.18, 0.52), at(0.86, 0.50), ms: 420);
 
-  /// The whole tour. [show] moves between the bottom sections when a touch on their names does not find them.
+  /// The words shown over the app for the part of the tour now playing (null: none).
+  static final caption = ValueNotifier<String?>(null);
+
+  /// Shows [text] over the app and notes the moment, so the film can be cut at each part.
+  static Future<void> cap(String? text) async {
+    caption.value = text;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      File('${dir.path}/demo_caps.txt')
+          .writeAsStringSync('${DateTime.now().millisecondsSinceEpoch}|${text ?? '-'}\n', mode: FileMode.append);
+    } catch (_) {}
+  }
+
+  static Future<void> open(Widget w) async {
+    BarRoutes.navKey.currentState?.push(MaterialPageRoute(builder: (_) => w));
+    await wait(900);
+  }
+
+  /// Types [s] letter by letter into the text box now on the screen, as a keyboard would.
+  static Future<void> type(String s) async {
+    EditableTextState? box;
+    void visit(Element e) {
+      if (e is StatefulElement && e.state is EditableTextState) box ??= e.state as EditableTextState;
+      e.visitChildren(visit);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildren(visit);
+    if (box == null) return;
+    for (var i = 1; i <= s.length; i++) {
+      final t = s.substring(0, i);
+      box!.userUpdateTextEditingValue(
+          TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length)), SelectionChangedCause.keyboard);
+      await wait(170);
+    }
+  }
+
+  /// The whole tour, in three parts of about half a minute each (one store film per part).
+  /// [show] moves between the bottom sections when a touch on their names does not find them.
   static Future<void> run(void Function(int tab) show) async {
     Future<void> tab(String name, int i) async {
       if (!await tapText(name)) show(i);
-      await wait(2600);
+      await wait(1400);
     }
 
     // a place for the prayer times (Makkah), as a user who allowed his location
     try {
       PrayerCtl.I.setPlace(21.4225, 39.8262, 'مكة المكرمة');
     } catch (_) {}
+    show(kTabMushaf);
     await wait(9000);
-    await mark('01_mushaf_first');
+
+    // ---------- part 1: the mushaf
+    await cap('مصحف المدينة بخط واضح');
+    await wait(1500);
     await nextPage();
     await wait(1300);
     await nextPage();
-    await wait(1700);
-    await mark('02_mushaf_page');
+    await wait(1500);
+    await cap('تقليب عمودي سلس');
+    AppSettings.I.scrollMode = true;
+    await wait(1000);
+    await scrollDown(ms: 1000, from: 0.75, to: 0.35);
+    await wait(500);
+    await scrollDown(ms: 1000, from: 0.75, to: 0.35);
+    await wait(900);
+    AppSettings.I.scrollMode = false;
+    await wait(900);
+    await cap('اضغط على الآية: التفسير والتلاوة');
+    await longPress(at(0.5, 0.33));
+    await wait(1600);
+    await scrollDown(ms: 700, from: 0.80, to: 0.50);
+    await wait(1300);
+    await cap('تلاوة تتابعها الآيات');
+    if (!await tapText('تشغيل')) await back();
+    await wait(1200);
+    if (findText('التلاوة') != null) await back();
+    await wait(6500);
+    await cap('البحث في القرآن');
+    try {
+      await AudioCtl.I.stop();
+    } catch (_) {}
+    await open(const SearchScreen());
+    await type('الصابرين');
+    await wait(2200);
+    await tapAt(at(0.5, 0.30));
+    await wait(2200);
+    await cap(null);
+    await wait(400);
+
+    // ---------- part 2: the day, remembrance, prayer and memorizing
+    await cap('تصفّح: يومك في صفحة واحدة');
+    await tab('تصفح', kTabBrowse);
+    await scrollDown(ms: 900);
+    await wait(900);
+    await scrollUp(ms: 800);
+    await wait(500);
+    await cap('أذكار الصباح والمساء بعدّاد');
+    if (!await tapText('الأذكار')) await open(const AdhkarScreen());
+    await wait(1500);
+    if (await tapText('أذكار الصباح', contains: true)) {
+      await wait(1500);
+      for (var i = 0; i < 3; i++) {
+        await tapAt(at(0.5, 0.36));
+        await wait(350);
+      }
+      await wait(900);
+      await back();
+    }
+    await back();
+    await cap('أوقات الصلاة والأذان');
+    await open(const PrayerScreen());
+    await wait(2200);
+    await scrollDown(ms: 800);
+    await wait(1300);
+    await back();
+    await cap('سمّع حفظك بصوتك');
+    await open(const TasmeeScreen(page: 3));
+    await wait(3300);
+    await back();
+    await cap('طريقة الحفظ خطوة بخطوة');
+    await open(const HifzMethodScreen());
+    await wait(3300);
+    await back();
+    await cap(null);
+    await wait(400);
+
+    // ---------- part 3: listening, the library, the night look
+    await cap('استمع إلى كبار القرّاء');
+    await tab('استمع', kTabListen);
+    await scrollDown(ms: 900);
+    await wait(1000);
+    await scrollUp(ms: 800);
+    await wait(500);
+    await cap('مكتبة التفاسير وكتب أهل العلم');
+    await tab('المكتبة', kTabLibrary);
+    await wait(600);
+    await scrollDown(ms: 900);
+    await wait(1000);
+    await scrollUp(ms: 800);
+    await wait(600);
+    await cap('تصميم ليلي مريح للعين');
+    AppSettings.I.theme = ReadTheme.night;
+    await wait(500);
+    await tab('المصحف', kTabMushaf);
+    await wait(800);
     await nextPage();
     await wait(1500);
-    await longPress(at(0.5, 0.33));
-    await wait(1800);
-    await mark('03_ayah');
-    await scrollDown(ms: 600, from: 0.80, to: 0.45);
-    await wait(900);
-    await mark('04_ayah_more');
-    await back();
-    await tapAt(at(0.5, 0.55));
-    await wait(900);
-    await mark('05_mushaf_bars');
-
     await tab('تصفح', kTabBrowse);
-    await mark('06_browse');
-    await scrollDown();
-    await wait(900);
-    await mark('07_browse_2');
-    await scrollDown();
-    await wait(900);
-    await mark('08_browse_3');
-    await scrollUp();
-    await scrollUp();
-    await wait(700);
-    if (await tapText('الأذكار')) {
-      await wait(2400);
-      await mark('09_adhkar');
-      if (await tapText('أذكار الصباح', contains: true)) {
-        await wait(2200);
-        await mark('10_adhkar_page');
-        await back();
-      }
-      await back();
-    }
-    if (await tapText('أوقات الصلاة', contains: true)) {
-      await wait(3000);
-      await mark('11_prayer');
-      await back();
-    }
-    await scrollDown();
-    await wait(600);
-    if (await tapText('التسميع')) {
-      await wait(2600);
-      await mark('12_tasmee');
-      await back();
-    }
-    await scrollUp();
-
-    await tab('استمع', kTabListen);
-    await mark('13_listen');
-    await scrollDown();
-    await wait(900);
-    await mark('14_listen_2');
-    await scrollUp();
-
-    await tab('المكتبة', kTabLibrary);
-    await mark('15_library');
-    await scrollDown();
-    await wait(900);
-    await mark('16_library_2');
-    await scrollUp();
-
-    AppSettings.I.theme = ReadTheme.night;
-    await wait(600);
-    await tab('المصحف', kTabMushaf);
     await wait(1200);
-    await mark('17_night');
-    await nextPage();
-    await wait(1600);
-    await mark('18_night_2');
-    await tab('تصفح', kTabBrowse);
-    await mark('19_night_browse');
+    await cap('تبيان القرآن');
+    await wait(2200);
     AppSettings.I.theme = ReadTheme.day;
-    await wait(800);
+    await cap(null);
+    await wait(600);
     await mark('end');
   }
 }
@@ -236,6 +304,40 @@ class DemoFinger extends StatelessWidget {
         textDirection: TextDirection.ltr,
         children: [
           child,
+          Positioned(
+            left: 0,
+            right: 0,
+            top: MediaQuery.of(context).padding.top + 58,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<String?>(
+                valueListenable: Demo.caption,
+                builder: (ctx, t, __) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 350),
+                  transitionBuilder: (c, a) => FadeTransition(
+                      opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, -0.25), end: Offset.zero).animate(a), child: c)),
+                  child: t == null
+                      ? const SizedBox.shrink(key: ValueKey('none'))
+                      : Center(
+                          key: ValueKey(t),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: const Color(0xEE2B2117),
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(color: const Color(0xFFD1B37A), width: 1.2),
+                              boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 14, offset: Offset(0, 4))],
+                            ),
+                            child: Text(t,
+                                textDirection: TextDirection.rtl,
+                                style: TextStyle(
+                                    color: const Color(0xFFF3E3C0), fontSize: 19, fontWeight: FontWeight.w800, decoration: TextDecoration.none,
+                                    fontFamily: Theme.of(ctx).textTheme.titleMedium?.fontFamily)),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
           ValueListenableBuilder<Offset?>(
             valueListenable: Demo.finger,
             builder: (_, p, __) => p == null
