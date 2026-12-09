@@ -48,19 +48,6 @@ jobs:
       - name: Books list (the one the website was built with)
         run: curl -fsSL -o app/assets/data/catalog.json https://www774475437-svg.github.io/salafi-library/assets/assets/data/catalog.json
 
-      - name: Create iOS project
-        working-directory: app
-        run: |
-          flutter create --org com.abualathari --project-name salafi_library --platforms ios .
-          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
-          python3 tool/patch_ios.py
-
-      - name: Build (unsigned archive)
-        working-directory: app
-        run: |
-          flutter pub get
-          flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
-
       - name: Register the app identifier and check the app record
         id: asc
         run: |
@@ -68,7 +55,9 @@ jobs:
           python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
           python3 tool/library_asc.py
 
-      - name: Sign and upload to App Store Connect
+      # The certificate and a fresh profile (it carries «الدخول بحساب Apple») come before the build,
+      # so the app is signed while it is built and its rights are written into it.
+      - name: Signing certificate and profile
         if: steps.asc.outputs.ready == '1'
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
@@ -96,7 +85,8 @@ jobs:
           UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/appstore.mobileprovision")")
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           cp "$RUNNER_TEMP/pp/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
-          cat > eo.plist <<EOF2
+          security cms -D -i "$RUNNER_TEMP/pp/appstore.mobileprovision" | grep -A2 applesignin || echo "warning: the profile has no Apple sign-in right"
+          cat > "$RUNNER_TEMP/eo.plist" <<EOF2
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
@@ -108,9 +98,31 @@ jobs:
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
-          xcodebuild -exportArchive -archivePath app/build/ios/archive/Runner.xcarchive -exportOptionsPlist eo.plist -exportPath "$RUNNER_TEMP/ipa"
-          ls -la "$RUNNER_TEMP/ipa"
-          xcrun altool --upload-app -f "$RUNNER_TEMP"/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Create iOS project
+        working-directory: app
+        env:
+          SIGN: ${{ steps.asc.outputs.ready }}
+        run: |
+          flutter create --org com.abualathari --project-name salafi_library --platforms ios .
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          python3 tool/patch_ios.py
+
+      - name: Build
+        working-directory: app
+        run: |
+          flutter pub get
+          if [ "${{ steps.asc.outputs.ready }}" = "1" ]; then
+            flutter build ipa --release --export-options-plist="$RUNNER_TEMP/eo.plist" --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+            ls -la build/ios/ipa
+            codesign -d --entitlements :- build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app | grep -A2 applesignin || echo "warning: no Apple sign-in right in the app"
+          else
+            flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+          fi
+
+      - name: Upload to App Store Connect
+        if: steps.asc.outputs.ready == '1'
+        run: xcrun altool --upload-app -f app/build/ios/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
       - name: TestFlight testers
         if: steps.asc.outputs.ready == '1'
