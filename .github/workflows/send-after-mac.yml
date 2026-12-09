@@ -1,0 +1,47 @@
+name: Send iPhone and Apple TV after the Mac review
+
+# Apple locks the shared app info while the Mac version is in review; this waits, then sends iPhone 1.0.2 and Apple TV.
+on:
+  workflow_dispatch:
+    inputs:
+      wait:
+        description: 'minutes to wait at most'
+        type: string
+        default: '340'
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      PHONE: ${{ secrets.REVIEW_PHONE }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pyjwt cryptography pillow
+      - name: Wait for the Mac review to end
+        env:
+          WAIT_MIN: ${{ inputs.wait }}
+        run: python3 tool/wait_info.py
+      - name: iPhone 1.0.2
+        env:
+          DO: submit
+          MIN_BUILD: '100'
+          NEW_VERSION: '1.0.2'
+        run: |
+          git clone -q --depth 1 -b storeshots https://github.com/${{ github.repository }} shots || mkdir shots
+          git clone -q --depth 1 -b store-art https://github.com/${{ github.repository }} art || mkdir art
+          git clone -q --depth 1 -b watch-shots https://github.com/${{ github.repository }} wart && cp wart/watch_*.png art/ || true
+          python3 tool/appstore.py
+      - name: Apple TV
+        env:
+          DO: submit
+          PLAT: TV_OS
+          WAIT_MIN: '20'
+        run: |
+          mkdir -p tv_store
+          git fetch -q origin +refs/heads/tv-shots:refs/remotes/origin/tv-shots
+          for f in $(git ls-tree --name-only origin/tv-shots | grep '^tv_.*\.png$'); do git show origin/tv-shots:$f > tv_store/$f; done
+          python3 tool/mac_page.py
