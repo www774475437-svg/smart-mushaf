@@ -232,6 +232,36 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
                     'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
             up += 'error' not in c
         print('done: pictures uploaded %d of %d (%s)' % (up, len(files), kind))
+    # the short film of the app (app preview) for the phone page
+    if os.path.exists('art/preview.mp4'):
+        blob = open('art/preview.mp4', 'rb').read()
+        sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appPreviewSets').get('data', [])
+        ps = next((s for s in sets if s['attributes']['previewType'] == 'IPHONE_67'), None)
+        if ps:
+            for pv in api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data', []):
+                api('DELETE', f"/v1/appPreviews/{pv['id']}")
+        else:
+            ps = api('POST', '/v1/appPreviewSets', {'data': {'type': 'appPreviewSets', 'attributes': {'previewType': 'IPHONE_67'},
+                     'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}}).get('data')
+        r = api('POST', '/v1/appPreviews', {'data': {'type': 'appPreviews', 'attributes': {'fileName': 'preview.mp4', 'fileSize': len(blob),
+                'mimeType': 'video/mp4', 'previewFrameTimeCode': '00:00:03:00'},
+                'relationships': {'appPreviewSet': {'data': {'type': 'appPreviewSets', 'id': ps['id']}}}}}).get('data') if ps else None
+        if r:
+            for op in r['attributes']['uploadOperations']:
+                q = urllib.request.Request(op['url'], method=op['method'], data=blob[op['offset']:op['offset'] + op['length']],
+                                           headers={h['name']: h['value'] for h in op['requestHeaders']})
+                urllib.request.urlopen(q, timeout=300).read()
+            api('PATCH', f"/v1/appPreviews/{r['id']}", {'data': {'type': 'appPreviews', 'id': r['id'],
+                'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
+            import time
+            for _ in range(40):  # Apple prepares the film before the version can be sent
+                st = ((api('GET', f"/v1/appPreviews/{r['id']}").get('data') or {}).get('attributes', {}).get('assetDeliveryState') or {})
+                print('film:', st.get('state'), st.get('errors') or '')
+                if st.get('state') in ('COMPLETE', 'FAILED'):
+                    break
+                time.sleep(30)
+        else:
+            print('FAILED: the film could not be added')
 
 # who Apple's reviewer can reach: the same contact already given for TestFlight
 bd = (api('GET', f'/v1/apps/{aid}/betaAppReviewDetail').get('data') or {}).get('attributes', {})
