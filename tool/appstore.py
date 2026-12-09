@@ -160,7 +160,7 @@ if not mp.get('data'):
 else:
     print('price already set')
 
-vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=5')['data']
+vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS&limit=5')['data']
 ver = next((v for v in vs
             if (v['attributes'].get('appStoreState') or '') in ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')), None)
 if ver is None and e.get('NEW_VERSION'):
@@ -293,7 +293,7 @@ if DO == 'submit':
     if not build_ok:
         print('FAILED: not sent, the build is not attached')
         sys.exit(0)
-    subs = api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&limit=5').get('data', [])
+    subs = api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&filter[platform]=IOS&limit=5').get('data', [])
     sub = subs[0] if subs else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
                                    'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}}).get('data')
     if not sub:
