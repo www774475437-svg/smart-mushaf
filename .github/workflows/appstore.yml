@@ -12,6 +12,9 @@ on:
       new_version:
         description: open this version when the app is already out (e.g. 1.0.1)
         required: false
+      drop_tv:
+        description: set aside the unsent Apple TV page before sending (1)
+        required: false
 
 jobs:
   page:
@@ -24,6 +27,7 @@ jobs:
       DO: ${{ inputs.do }}
       MIN_BUILD: ${{ inputs.min_build }}
       NEW_VERSION: ${{ inputs.new_version }}
+      DROP_TV: ${{ inputs.drop_tv }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4

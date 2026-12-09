@@ -299,6 +299,13 @@ else:
     ok(api('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': attrs,
        'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}}), 'review contact and notes')
 
+if DO == 'submit' and e.get('DROP_TV') == '1':
+    # Apple asks for the tvOS privacy text, and the shared app info is locked while the Mac version is in review:
+    # the unsent Apple TV page is taken away for now (its build stays) so the iPhone version can go; it is opened again later.
+    for v in api('GET', f'/v1/apps/{aid}/appStoreVersions?filter[platform]=TV_OS&limit=3').get('data', []):
+        if v['attributes'].get('appStoreState') == 'PREPARE_FOR_SUBMISSION':
+            ok(api('DELETE', f"/v1/appStoreVersions/{v['id']}"), 'unsent Apple TV page set aside ' + v['attributes']['versionString'])
+
 if DO == 'submit':
     print('================ submit')
     if not build_ok:
