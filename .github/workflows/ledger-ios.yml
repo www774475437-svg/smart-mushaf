@@ -130,6 +130,7 @@ jobs:
             | grep -E "error:|ARCHIVE|BUILD" | head -80
           test -d build/ios/archive/Runner.xcarchive
           ls build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Watch || echo "::warning::no watch app inside"
+          ls build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Metadata.appintents && echo "APPINTENTS OK" || echo "::warning::no app intents metadata"
           if [ "$SIGN_IN_BUILD" = "1" ]; then
             codesign -d --entitlements - build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
             cat > "$RUNNER_TEMP/eo.plist" <<EOF2
