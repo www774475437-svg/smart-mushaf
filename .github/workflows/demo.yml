@@ -77,7 +77,7 @@ jobs:
             cp "$DIR/demo_caps.txt" "out/caps_$2.txt" 2>/dev/null || true
             if [ "$3" = film ]; then
               kill -INT $REC 2>/dev/null || true
-              for k in $(seq 1 40); do kill -0 $REC 2>/dev/null || break; sleep 1; done
+              for k in $(seq 1 150); do kill -0 $REC 2>/dev/null || break; sleep 1; done
               kill -9 $REC 2>/dev/null || true
             fi
             echo "tour $2 ended at step: $(cat "$DIR/demo_step.txt" 2>/dev/null)" | tee -a out/demo_log.txt
@@ -92,6 +92,8 @@ jobs:
           set +e
           cd out
           (gh release view demo >/dev/null 2>&1 || gh release create demo --title "جولة المتجر" --notes "فيلم جولة التطبيق") || true
+          rm -f *.sb-* 2>/dev/null
+          ls -la
           for m in tour_*.mov; do
             [ -f "$m" ] || continue
             gh release upload demo "$m" --clobber || true
@@ -101,5 +103,6 @@ jobs:
           git init -q -b demo-shots
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          find . -size +90M -delete
           git add -A && git commit -q -m "صور جولة التطبيق"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" demo-shots
