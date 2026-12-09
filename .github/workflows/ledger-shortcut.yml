@@ -1,0 +1,25 @@
+name: Smart Ledger shortcut
+
+# Signs the «دفتر الحسابات» shortcut on a Mac, so the app can offer it ready to add.
+on:
+  workflow_dispatch:
+
+jobs:
+  sign:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: www774475437-svg/smart-ledger
+      - name: Make and sign
+        run: |
+          sw_vers
+          python3 tool/shortcut/make_shortcut.py unsigned.shortcut
+          for m in anyone people-who-know-me; do
+            if shortcuts sign --mode $m --input unsigned.shortcut --output signed.shortcut; then echo "SIGNED with $m"; break; else echo "sign $m failed"; fi
+          done
+          ls -la *.shortcut
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shortcut
+          path: '*.shortcut'
