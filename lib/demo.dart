@@ -175,7 +175,13 @@ class Demo {
 
   /// One part of the tour: its words over the app, then its touches. A part that goes wrong or
   /// takes too long is left, and the tour goes on with the next one.
-  static Future<void> _step(String? title, Future<void> Function() body) async {
+  static Future<void> _step(String? title, Future<void> Function() body, {bool clean = false}) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (clean) {
+      // a new part starts from the main sections, with nothing left open over them
+      BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
+      await wait(500);
+    }
     await cap(title);
     try {
       await body().timeout(const Duration(seconds: 25));
@@ -235,11 +241,14 @@ class Demo {
         await AudioCtl.I.stop();
       } catch (_) {}
       await open(const SearchScreen());
+      FocusManager.instance.primaryFocus?.unfocus();
+      await wait(300);
       await type('الصابرين');
+      FocusManager.instance.primaryFocus?.unfocus();
       await wait(2200);
       await tapAt(at(0.5, 0.30));
       await wait(2200);
-    });
+    }, clean: true);
     await _step(null, () async {
       await wait(400);
 
@@ -251,7 +260,7 @@ class Demo {
       await wait(900);
       await scrollUp(ms: 800);
       await wait(500);
-    });
+    }, clean: true);
     await _step('أذكار الصباح والمساء بعدّاد', () async {
       if (!await tapText('الأذكار')) await open(const AdhkarScreen());
       await wait(1500);
@@ -265,24 +274,24 @@ class Demo {
         await back();
       }
       await back();
-    });
+    }, clean: true);
     await _step('أوقات الصلاة والأذان', () async {
       await open(const PrayerScreen());
       await wait(2200);
       await scrollDown(ms: 800);
       await wait(1300);
       await back();
-    });
+    }, clean: true);
     await _step('سمّع حفظك بصوتك', () async {
       await open(const TasmeeScreen(page: 3));
       await wait(3300);
       await back();
-    });
+    }, clean: true);
     await _step('طريقة الحفظ خطوة بخطوة', () async {
       await open(const HifzMethodScreen());
       await wait(3300);
       await back();
-    });
+    }, clean: true);
     await _step(null, () async {
       await wait(400);
 
@@ -294,7 +303,7 @@ class Demo {
       await wait(1000);
       await scrollUp(ms: 800);
       await wait(500);
-    });
+    }, clean: true);
     await _step('مكتبة التفاسير وكتب أهل العلم', () async {
       await tab('المكتبة', kTabLibrary);
       await wait(600);
@@ -302,7 +311,7 @@ class Demo {
       await wait(1000);
       await scrollUp(ms: 800);
       await wait(600);
-    });
+    }, clean: true);
     await _step('تصميم ليلي مريح للعين', () async {
       AppSettings.I.theme = ReadTheme.night;
       await wait(500);
@@ -312,7 +321,7 @@ class Demo {
       await wait(1500);
       await tab('تصفح', kTabBrowse);
       await wait(1200);
-    });
+    }, clean: true);
     await _step('تبيان القرآن', () async {
       await wait(2200);
       AppSettings.I.theme = ReadTheme.day;

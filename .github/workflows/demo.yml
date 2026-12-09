@@ -89,16 +89,15 @@ jobs:
       - name: Keep the film and the pictures
         if: always()
         run: |
-
+          set +e
           cd out
           (gh release view demo >/dev/null 2>&1 || gh release create demo --title "جولة المتجر" --notes "فيلم جولة التطبيق") || true
           for m in tour_*.mov; do
             [ -f "$m" ] || continue
-            ffprobe -v error -show_entries format=duration:stream=width,height -of default=nw=1 "$m" || true
             gh release upload demo "$m" --clobber || true
             rm -f "$m"
           done
-          for f in *.png; do sips -s format jpeg -s formatOptions 93 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"; done
+          for f in *.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 93 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"; done
           git init -q -b demo-shots
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"

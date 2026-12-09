@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../demo.dart';
 import '../services/settings.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -121,7 +122,7 @@ class _SearchScreenState extends State<SearchScreen> {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: TextField(
               controller: _c,
-              autofocus: true,
+              autofocus: !Demo.on,
               onChanged: _onChanged,
               decoration: InputDecoration(
                 hintText: mode == 0 ? 'اكتب كلمة أو جزءًا من آية…' : 'ابحث في التفسير الميسر…',
