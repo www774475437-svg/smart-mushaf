@@ -1,0 +1,107 @@
+name: Apple TV
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Sign and send to App Store Connect'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tv:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      TV_VER: '1.0.2'
+      TV_BUILD: ${{ github.run_number }}
+      BID: com.abualathari.smartMushaf
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the reciters' recordings answer
+        run: |
+          grep -oE 'base: "[^"]+"' tool/tv/TibyanTV.swift | cut -d'"' -f2 | while read b; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -I "${b}001.mp3"); echo "$c $b"
+          done
+      - name: Make the project
+        run: |
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          brew list libraqm >/dev/null 2>&1 || brew install libraqm >/dev/null 2>&1 || true
+          mkdir -p tv/TibyanTV
+          cp tool/tv/TibyanTV.swift tool/tv/Info.plist tv/TibyanTV/
+          curl -fsSL -o "$RUNNER_TEMP/font.ttf" https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Bold.ttf
+          DYLD_LIBRARY_PATH=/opt/homebrew/lib python3 tool/tv/make_assets.py assets/images/logo.png tv/TibyanTV/Assets.xcassets "$RUNNER_TEMP/font.ttf" || python3 tool/tv/make_assets.py assets/images/logo.png tv/TibyanTV/Assets.xcassets
+          gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
+          ruby tool/tv/make_project.rb
+      - name: Pictures on the TV simulator
+        run: |
+          mkdir -p tvshots
+          xcodebuild -project tv/TibyanTV.xcodeproj -scheme TibyanTV -sdk appletvsimulator -configuration Release -derivedDataPath build/tvsim CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | head -30
+          APP=$(ls -d build/tvsim/Build/Products/Release-appletvsimulator/*.app | head -1)
+          ID=$(xcrun simctl list devices available | grep -E "Apple TV 4K" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$APP"
+          xcrun simctl launch "$ID" $BID; sleep 8
+          xcrun simctl io "$ID" screenshot tvshots/tv_1_home.png
+          xcrun simctl terminate "$ID" $BID; sleep 2
+          xcrun simctl launch "$ID" $BID -demo 1; sleep 14
+          xcrun simctl io "$ID" screenshot tvshots/tv_2_surahs.png
+          ls -la tvshots
+      - name: Keep the pictures
+        if: always()
+        run: |
+          cd tvshots
+          git init -q -b tv-shots
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "صور Apple TV" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tv-shots || true
+      - name: Sign and send
+        if: ${{ inputs.upload }}
+        run: |
+          K="$RUNNER_TEMP/ci.keychain-db"
+          security create-keychain -p ci "$K"; security set-keychain-settings -lut 21600 "$K"; security unlock-keychain -p ci "$K"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/ios_dist.key.enc -out "$RUNNER_TEMP/k.key" -pass env:KEY_PASSWORD
+          openssl x509 -inform DER -in signing/ios_dist.cer -out "$RUNNER_TEMP/c.pem"
+          openssl pkcs12 -export -legacy -inkey "$RUNNER_TEMP/k.key" -in "$RUNNER_TEMP/c.pem" -out "$RUNNER_TEMP/c.p12" -passout pass:ci || \
+            openssl pkcs12 -export -inkey "$RUNNER_TEMP/k.key" -in "$RUNNER_TEMP/c.pem" -out "$RUNNER_TEMP/c.p12" -passout pass:ci
+          security import "$RUNNER_TEMP/c.p12" -P ci -A -k "$K"; rm -f "$RUNNER_TEMP/k.key"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$K" > /dev/null
+          security list-keychains -d user -s "$K" login.keychain-db
+          python3 -c "import json,os;e=os.environ;json.dump({'key_id':e['ASC_KEY_ID'],'issuer_id':e['ASC_ISSUER_ID'],'key':e['ASC_KEY_P8'],'in_house':False},open(os.path.join(e['RUNNER_TEMP'],'asc.json'),'w'))"
+          fastlane sigh --platform tvos --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier $BID \
+            --provisioning_name "Tibyan TV Store" --force --output_path "$RUNNER_TEMP/pp"
+          rm -f "$RUNNER_TEMP/asc.json"
+          PF=$(ls "$RUNNER_TEMP"/pp/*.mobileprovision | head -1)
+          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$PF")")
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles; cp "$PF" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          xcodebuild -project tv/TibyanTV.xcodeproj -scheme TibyanTV -sdk appletvos -configuration Release \
+            -archivePath build/TibyanTV.xcarchive CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="Tibyan TV Store" \
+            DEVELOPMENT_TEAM=$APPLE_TEAM_ID OTHER_CODE_SIGN_FLAGS="--keychain $K" archive | grep -E "error:|ARCHIVE" | head -30
+          cat > eo.plist <<EOP
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>signingCertificate</key><string>Apple Distribution</string>
+          <key>provisioningProfiles</key><dict><key>${BID}</key><string>Tibyan TV Store</string></dict>
+          </dict></plist>
+          EOP
+          xcodebuild -exportArchive -archivePath build/TibyanTV.xcarchive -exportOptionsPlist eo.plist -exportPath build/tvipa
+          ls -la build/tvipa
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          xcrun altool --upload-app -f build/tvipa/*.ipa -t appletvos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
