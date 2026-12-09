@@ -63,7 +63,7 @@ jobs:
           xcrun simctl launch "$ID" $BID; sleep 8
           xcrun simctl io "$ID" screenshot tvshots/tv_1_home.png
           xcrun simctl terminate "$ID" $BID; sleep 2
-          xcrun simctl launch "$ID" $BID -demo 1; sleep 14
+          SIMCTL_CHILD_DEMO=1 xcrun simctl launch "$ID" $BID -demo 1; sleep 16
           xcrun simctl io "$ID" screenshot tvshots/tv_2_surahs.png
           ls -la tvshots
       - name: Keep the pictures
