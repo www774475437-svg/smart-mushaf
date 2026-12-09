@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
+import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
 import 'ui/common.dart';
 
@@ -28,11 +29,15 @@ class Demo {
   static void _send(PointerEvent e) => GestureBinding.instance.handlePointerEvent(e);
 
   /// Tells the outside which picture to take now, and holds still while it is taken.
+  /// Set by the app: takes the picture of the whole app as it is now.
+  static Future<void> Function(String name)? shoot;
+
   static Future<void> mark(String name) async {
     try {
       final dir = await getApplicationDocumentsDirectory();
       File('${dir.path}/demo_step.txt').writeAsStringSync(name);
     } catch (_) {}
+    if (shoot != null && name != 'end') await shoot!(name);
     // ignore: avoid_print
     print('DEMO $name');
     await wait(1900);
@@ -133,6 +138,10 @@ class Demo {
       await wait(2600);
     }
 
+    // a place for the prayer times (Makkah), as a user who allowed his location
+    try {
+      PrayerCtl.I.setPlace(21.4225, 39.8262, 'مكة المكرمة');
+    } catch (_) {}
     await wait(9000);
     await mark('01_mushaf_first');
     await nextPage();

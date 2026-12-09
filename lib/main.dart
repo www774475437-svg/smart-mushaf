@@ -106,7 +106,7 @@ class SmartMushafApp extends StatelessWidget {
           navigatorKey: BarRoutes.navKey,
           navigatorObservers: [BarRoutes.I],
           builder: (context, nav) => Demo.on
-              ? DemoFinger(child: _frame(context, nav))
+              ? DemoFinger(child: RepaintBoundary(key: shotKey, child: _frame(context, nav)))
               : AppSettings.shots
                   ? RepaintBoundary(key: shotKey, child: _frame(context, nav))
                   : _frame(context, nav),
@@ -221,6 +221,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (Demo.on) {
+        Demo.shoot = (n) => _saveShot(n, ratio: MediaQuery.of(context).devicePixelRatio);
         Demo.run(_show);
       } else if (AppSettings.shots) {
         _shots();
@@ -515,11 +516,11 @@ Widget _frame(BuildContext context, Widget? nav) {
 /// The whole app as one picture, for the store pictures (SHOTS=1 only).
 final shotKey = GlobalKey();
 
-Future<void> _saveShot(String name) async {
+Future<void> _saveShot(String name, {double ratio = 3.0}) async {
   try {
     final b = shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (b == null) return;
-    final img = await b.toImage(pixelRatio: 3.0);
+    final img = await b.toImage(pixelRatio: ratio);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     final dir = await getApplicationDocumentsDirectory();
     File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
