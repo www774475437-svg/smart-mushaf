@@ -243,36 +243,46 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
                     'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
             up += 'error' not in c
         print('done: pictures uploaded %d of %d (%s)' % (up, len(files), kind))
-    # the short film of the app (app preview) for the phone page
-    if os.path.exists('art/preview.mp4'):
-        blob = open('art/preview.mp4', 'rb').read()
+    # the short films of the app (app previews): up to three for the phone, three for the iPad
+    import time
+    for ptype, films in (('IPHONE_67', sorted(glob.glob('art/preview*.mp4'))), ('IPAD_PRO_3GEN_129', sorted(glob.glob('art/ipad_preview*.mp4')))):
+        films = films[:3]
+        if not films:
+            continue
         sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appPreviewSets').get('data', [])
-        ps = next((s for s in sets if s['attributes']['previewType'] == 'IPHONE_67'), None)
+        ps = next((s for s in sets if s['attributes']['previewType'] == ptype), None)
         if ps:
             for pv in api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data', []):
                 api('DELETE', f"/v1/appPreviews/{pv['id']}")
         else:
-            ps = api('POST', '/v1/appPreviewSets', {'data': {'type': 'appPreviewSets', 'attributes': {'previewType': 'IPHONE_67'},
+            ps = api('POST', '/v1/appPreviewSets', {'data': {'type': 'appPreviewSets', 'attributes': {'previewType': ptype},
                      'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}}).get('data')
-        r = api('POST', '/v1/appPreviews', {'data': {'type': 'appPreviews', 'attributes': {'fileName': 'preview.mp4', 'fileSize': len(blob),
-                'mimeType': 'video/mp4', 'previewFrameTimeCode': '00:00:03:00'},
-                'relationships': {'appPreviewSet': {'data': {'type': 'appPreviewSets', 'id': ps['id']}}}}}).get('data') if ps else None
-        if r:
+        if not ps:
+            print('FAILED: the films set', ptype)
+            continue
+        made = []
+        for f in films:
+            blob = open(f, 'rb').read()
+            r = api('POST', '/v1/appPreviews', {'data': {'type': 'appPreviews', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(blob),
+                    'mimeType': 'video/mp4', 'previewFrameTimeCode': '00:00:03:00'},
+                    'relationships': {'appPreviewSet': {'data': {'type': 'appPreviewSets', 'id': ps['id']}}}}}).get('data')
+            if not r:
+                print('FAILED: the film', f)
+                continue
             for op in r['attributes']['uploadOperations']:
                 q = urllib.request.Request(op['url'], method=op['method'], data=blob[op['offset']:op['offset'] + op['length']],
                                            headers={h['name']: h['value'] for h in op['requestHeaders']})
                 urllib.request.urlopen(q, timeout=300).read()
             api('PATCH', f"/v1/appPreviews/{r['id']}", {'data': {'type': 'appPreviews', 'id': r['id'],
                 'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
-            import time
-            for _ in range(40):  # Apple prepares the film before the version can be sent
-                st = ((api('GET', f"/v1/appPreviews/{r['id']}").get('data') or {}).get('attributes', {}).get('assetDeliveryState') or {})
-                print('film:', st.get('state'), st.get('errors') or '')
+            made.append((f, r['id']))
+        for f, rid in made:  # Apple prepares each film before the version can be sent
+            for _ in range(40):
+                st = ((api('GET', f"/v1/appPreviews/{rid}").get('data') or {}).get('attributes', {}).get('assetDeliveryState') or {})
                 if st.get('state') in ('COMPLETE', 'FAILED'):
                     break
-                time.sleep(30)
-        else:
-            print('FAILED: the film could not be added')
+                time.sleep(20)
+            print('film:', ptype, os.path.basename(f), st.get('state'), st.get('errors') or '')
 
 # who Apple's reviewer can reach: the same contact already given for TestFlight
 bd = (api('GET', f'/v1/apps/{aid}/betaAppReviewDetail').get('data') or {}).get('attributes', {})
