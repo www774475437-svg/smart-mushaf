@@ -1,0 +1,22 @@
+name: Take a platform out of review
+
+on:
+  workflow_dispatch:
+    inputs:
+      plat:
+        description: 'MAC_OS, IOS or TV_OS'
+        type: string
+        default: 'MAC_OS'
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pyjwt cryptography
+      - env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAT: ${{ inputs.plat }}
+        run: python3 tool/cancel_review.py
