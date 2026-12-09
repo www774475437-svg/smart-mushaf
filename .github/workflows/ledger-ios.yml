@@ -6,6 +6,7 @@ name: Smart Ledger iOS
 # 2026-12-08: books mark, moving bar marks, location string; then the account (Google / Apple sign-in)
 # The app is signed while it is built, so the Sign in with Apple right is inside it.
 # 2026-12-08: membership (subscriptions, support), developer panel, account deletion; plans and support at the bottom
+# 2026-12-09: the Apple Watch app (lines said or written on the wrist) and the iPad
 on:
   workflow_dispatch:
   push:
@@ -21,6 +22,7 @@ env:
   BUNDLE_ID: com.abualathari.smartLedger
   BUNDLE_NAME: Smart Ledger
   PROFILE_NAME: Smart Ledger App Store
+  WATCH_PROFILE: Smart Ledger Watch Store
 
 jobs:
   ios:
@@ -66,6 +68,8 @@ jobs:
           if [ -z "$ASC_KEY_P8" ]; then echo "ready=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
           python3 tool/library_asc.py
+          # the watch app's own identifier
+          BUNDLE_ID=$BUNDLE_ID.watchkitapp BUNDLE_NAME="Smart Ledger Watch" APPLE_SIGNIN=0 GITHUB_OUTPUT=/dev/null python3 tool/library_asc.py || true
 
       - name: Signing certificate and profile
         if: steps.asc.outputs.ready == '1'
@@ -92,10 +96,14 @@ jobs:
           # --force makes a fresh profile, so it carries the Sign in with Apple right of the identifier
           fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID" \
             --provisioning_name "$PROFILE_NAME" --force --output_path "$RUNNER_TEMP/pp" --filename appstore.mobileprovision
+          fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID.watchkitapp" \
+            --provisioning_name "$WATCH_PROFILE" --force --output_path "$RUNNER_TEMP/pp" --filename watch.mobileprovision
           rm -f "$RUNNER_TEMP/asc.json"
-          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/appstore.mobileprovision")")
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$RUNNER_TEMP/pp/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          for F in appstore watch; do
+            UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/$F.mobileprovision")")
+            cp "$RUNNER_TEMP/pp/$F.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          done
           echo "SIGN_IN_BUILD=1" >> "$GITHUB_ENV"
 
       - name: Create iOS project
@@ -111,7 +119,19 @@ jobs:
         run: |
           flutter pub get
           N=$((100 + ${{ github.run_number }}))
+          echo "N=$N" >> "$GITHUB_ENV"
+          flutter build ios --release --config-only --build-name=1.0.$N --build-number=$N --dart-define=BUILD=$N
+          gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
+          if [ "$SIGN_IN_BUILD" = "1" ]; then W="$WATCH_PROFILE"; else W=""; fi
+          BUILD_NAME=1.0.$N BUILD_NUM=$N WATCH_PROFILE="$W" ruby tool/add_watch.rb
+          if [ "$SIGN_IN_BUILD" = "1" ]; then SIGN=""; else SIGN="CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO"; fi
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/ios/archive/Runner.xcarchive $SIGN archive 2>&1 \
+            | grep -E "error:|ARCHIVE|BUILD" | head -80
+          test -d build/ios/archive/Runner.xcarchive
+          ls build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Watch || echo "::warning::no watch app inside"
           if [ "$SIGN_IN_BUILD" = "1" ]; then
+            codesign -d --entitlements - build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
             cat > "$RUNNER_TEMP/eo.plist" <<EOF2
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -120,14 +140,11 @@ jobs:
           <key>teamID</key><string>${APPLE_TEAM_ID}</string>
           <key>signingStyle</key><string>manual</string>
           <key>signingCertificate</key><string>Apple Distribution</string>
-          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string></dict>
+          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string><key>${BUNDLE_ID}.watchkitapp</key><string>${WATCH_PROFILE}</string></dict>
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
-            flutter build ipa --release --build-name=1.0.$N --build-number=$N --dart-define=BUILD=$N --export-options-plist="$RUNNER_TEMP/eo.plist"
-            codesign -d --entitlements - build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
-          else
-            flutter build ipa --release --no-codesign --build-name=1.0.$N --build-number=$N --dart-define=BUILD=$N
+            xcodebuild -exportArchive -archivePath build/ios/archive/Runner.xcarchive -exportOptionsPlist "$RUNNER_TEMP/eo.plist" -exportPath build/ios/ipa
           fi
 
       - name: Upload to App Store Connect
