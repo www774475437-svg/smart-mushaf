@@ -1,0 +1,123 @@
+name: Smart Ledger Mac
+
+# The Mac version of «دفتر الحسابات الذكي» (Intel and Apple chips together), sent to the Mac App Store
+# under the same app record as the iPhone (one purchase for both). Its code lives in the smart-ledger repository.
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        description: 'Store page: none, prepare, submit'
+        type: string
+        default: 'prepare'
+
+concurrency:
+  group: ledger-mac
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      BID: com.abualathari.smartLedger
+      MAC_VER: '1.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: www774475437-svg/smart-ledger
+          path: app
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: The Mac version in App Store Connect
+        run: |
+          python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
+          python3 tool/mac_asc.py probe
+
+      - name: Create the Mac project
+        working-directory: app
+        run: |
+          bash tool/get_fonts.sh
+          flutter create --org com.abualathari --project-name smart_ledger --platforms macos .
+          rm -rf test
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          python3 tool/patch_desktop.py macos
+          sed -i '' "s/platform :osx, '[0-9.]*'/platform :osx, '11.0'/" macos/Podfile || true
+          sed -i '' 's/MACOSX_DEPLOYMENT_TARGET = [0-9.]*;/MACOSX_DEPLOYMENT_TARGET = 11.0;/g' macos/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" macos/Runner/Info.plist || true
+          grep -o 'PRODUCT_BUNDLE_IDENTIFIER = [^;]*' macos/Runner.xcodeproj/project.pbxproj | sort -u
+
+      - name: Build (Intel and Apple chips together)
+        working-directory: app
+        run: |
+          N=$((200 + ${{ github.run_number }}))
+          flutter pub get
+          flutter build macos --release --build-name=$MAC_VER --build-number=$N --dart-define=BUILD=$N
+          APP="$PWD/$(ls -d build/macos/Build/Products/Release/*.app | head -1)"
+          echo "APP=$APP" >> $GITHUB_ENV
+          lipo -info "$APP/Contents/MacOS/"*
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist"
+          "$APP/Contents/MacOS/Smart Ledger" > run.log 2>&1 & PID=$!
+          sleep 25; kill -0 $PID && echo "still running after 25s" || echo "APP EXITED"; kill $PID || true; tail -30 run.log
+
+      - name: Sign and send to the Mac App Store
+        run: |
+          K="$RUNNER_TEMP/ci.keychain-db"
+          security create-keychain -p ci "$K"; security set-keychain-settings -lut 21600 "$K"; security unlock-keychain -p ci "$K"
+          add() {
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$1" -out "$RUNNER_TEMP/k.key" -pass env:KEY_PASSWORD
+            openssl x509 -inform DER -in "$2" -out "$RUNNER_TEMP/c.pem"
+            openssl pkcs12 -export -legacy -inkey "$RUNNER_TEMP/k.key" -in "$RUNNER_TEMP/c.pem" -out "$RUNNER_TEMP/c.p12" -passout pass:ci || \
+              openssl pkcs12 -export -inkey "$RUNNER_TEMP/k.key" -in "$RUNNER_TEMP/c.pem" -out "$RUNNER_TEMP/c.p12" -passout pass:ci
+            security import "$RUNNER_TEMP/c.p12" -P ci -A -k "$K"
+            rm -f "$RUNNER_TEMP/k.key"
+          }
+          add signing/ios_dist.key.enc signing/ios_dist.cer
+          add signing/mac_installer.key.enc signing/mac_installer.cer
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$K" > /dev/null
+          security list-keychains -d user -s "$K" login.keychain-db
+          SIGN=$(security find-identity -v -p codesigning "$K" | grep "Apple Distribution" | head -1 | awk '{print $2}')
+          INST=$(security find-identity -v "$K" | grep -E "Installer" | head -1 | sed -E 's/.*"(.*)".*/\1/')
+          echo "sign=$SIGN inst=$INST"
+          python3 -c "import json,os;e=os.environ;json.dump({'key_id':e['ASC_KEY_ID'],'issuer_id':e['ASC_ISSUER_ID'],'key':e['ASC_KEY_P8'],'in_house':False},open(os.path.join(e['RUNNER_TEMP'],'asc.json'),'w'))"
+          fastlane sigh --platform macos --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier $BID \
+            --provisioning_name "Smart Ledger Mac Store" --force --output_path "$RUNNER_TEMP/pp"
+          rm -f "$RUNNER_TEMP/asc.json"
+          cp "$(ls "$RUNNER_TEMP"/pp/*.provisionprofile | head -1)" "$APP/Contents/embedded.provisionprofile"
+          python3 - <<'PY'
+          import plistlib, os
+          e = plistlib.load(open('app/macos/Runner/Release.entitlements', 'rb'))
+          t = os.environ['APPLE_TEAM_ID']
+          e['com.apple.application-identifier'] = t + '.' + os.environ['BID']
+          e['com.apple.developer.team-identifier'] = t
+          plistlib.dump(e, open(os.environ['RUNNER_TEMP'] + '/app.entitlements', 'wb'))
+          print(sorted(e))
+          PY
+          find "$APP/Contents/Frameworks" -depth \( -name "*.framework" -o -name "*.dylib" \) | while read f; do
+            codesign -f -s "$SIGN" --keychain "$K" "$f"
+          done
+          codesign -f -s "$SIGN" --keychain "$K" --entitlements "$RUNNER_TEMP/app.entitlements" "$APP"
+          codesign --verify --deep --strict "$APP" && echo "signature ok"
+          productbuild --component "$APP" /Applications --sign "$INST" --keychain "$K" "$RUNNER_TEMP/SmartLedger.pkg"
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          xcrun altool --validate-app -f "$RUNNER_TEMP/SmartLedger.pkg" -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" || true
+          xcrun altool --upload-app -f "$RUNNER_TEMP/SmartLedger.pkg" -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Store page
+        if: ${{ inputs.page != 'none' }}
+        env:
+          DO: ${{ inputs.page }}
+          SITE: https://www774475437-svg.github.io/smart-ledger/
+          STORE_DIR: tool/store/ledger/
+          PICS: tool/store/ledger/mac/*.png
+          WAIT_MIN: '40'
+        run: python3 tool/mac_page.py

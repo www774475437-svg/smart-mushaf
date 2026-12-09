@@ -6,11 +6,13 @@ import jwt
 e = os.environ
 tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
                  e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID'], 'typ': 'JWT'})
-SITE = 'https://www774475437-svg.github.io/smart-mushaf/'
+SITE = e.get('SITE', 'https://www774475437-svg.github.io/smart-mushaf/')
+BID = e.get('BID', 'com.abualathari.smartMushaf')
+STORE = e.get('STORE_DIR', 'tool/store/')
 DO = e.get('DO', 'prepare')
 PLAT = e.get('PLAT', 'MAC_OS')            # MAC_OS or TV_OS
 TV = PLAT == 'TV_OS'
-PICS = 'tv_store/*.png' if TV else 'mac_store/*.png'
+PICS = 'tv_store/*.png' if TV else e.get('PICS', 'mac_store/*.png')
 KIND = 'APP_APPLE_TV' if TV else 'APP_DESKTOP'
 
 
@@ -34,10 +36,10 @@ def ok(r, what):
 
 
 def rd(name):
-    return open('tool/store/' + name, encoding='utf-8').read().strip()
+    return open(STORE + name, encoding='utf-8').read().strip()
 
 
-app = api('GET', '/v1/apps?filter[bundleId]=com.abualathari.smartMushaf')['data'][0]
+app = api('GET', f'/v1/apps?filter[bundleId]={BID}')['data'][0]
 aid = app['id']
 vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=20')['data']
 for v in vs:

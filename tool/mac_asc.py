@@ -5,7 +5,7 @@ import jwt
 e = os.environ
 tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
                  e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID'], 'typ': 'JWT'})
-BID = 'com.abualathari.smartMushaf'
+BID = e.get('BID', 'com.abualathari.smartMushaf')
 
 
 def api(method, path, body=None):
