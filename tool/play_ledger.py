@@ -14,7 +14,7 @@ U = f'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applica
 
 def ok(r, what, fatal=True):
     if r.status_code >= 300:
-        print('FAILED', what, r.status_code, r.text[:1500])
+        print('FAILED', what, r.status_code, r.url.split('?')[0][-90:], r.text[:1500] if 'html' not in r.text[:30].lower() else '')
         if fatal:
             sys.exit(1)
         return None
@@ -89,7 +89,7 @@ for pid, period, usd, title in (('ledger.plus.monthly', 'P1M', 1.99, 'الاشت
         ok(s.post(f'{A}/subscriptions/{pid}/basePlans/{bp}:activate', json={}), 'base plan active ' + pid, False)
 
 for pid, usd in (('ledger.tip.1', 0.99), ('ledger.tip.3', 2.99), ('ledger.tip.5', 4.99), ('ledger.tip.10', 9.99)):
-    if s.get(f'{A}/oneTimeProducts/{pid}').status_code == 200:
+    if s.get(f'{A}/onetimeproducts/{pid}').status_code == 200:
         print('one-time product already there:', pid)
         continue
     conv, ver = regional(usd)
@@ -99,8 +99,12 @@ for pid, usd in (('ledger.tip.1', 0.99), ('ledger.tip.3', 2.99), ('ledger.tip.5'
             'purchaseOptions': [{'purchaseOptionId': 'buy', 'buyOption': {'legacyCompatible': True, 'multiQuantityEnabled': False},
                                  'regionalPricingAndAvailabilityConfigs': cfgs,
                                  'newRegionsConfig': {'usdPrice': money(usd), 'eurPrice': money(usd, 'EUR'), 'availability': 'AVAILABLE'}}]}
-    r = ok(s.patch(f'{A}/oneTimeProducts/{pid}?allowMissing=true&regionsVersion.version={ver}&updateMask=listings,purchaseOptions', json=body), 'support ' + pid, False)
+    r = ok(s.patch(f'{A}/onetimeproducts/{pid}?allowMissing=true&regionsVersion.version={ver}&updateMask=listings,purchaseOptions', json=body), 'support ' + pid, False)
     if r is not None:
-        ok(s.post(f'{A}/oneTimeProducts/{pid}/purchaseOptions:batchUpdateStates', json={'requests': [{'activatePurchaseOptionRequest':
-           {'packageName': PKG, 'productId': pid, 'purchaseOptionId': 'buy'}}]}), 'support active ' + pid, False)
+        act = lambda base: s.post(f'{A}/{base}/{pid}/purchaseOptions:batchUpdateStates', json={'requests': [{'activatePurchaseOptionRequest':
+           {'packageName': PKG, 'productId': pid, 'purchaseOptionId': 'buy'}}]})
+        r2 = act('oneTimeProducts')
+        if r2.status_code == 404:
+            r2 = act('onetimeproducts')
+        ok(r2, 'support active ' + pid, False)
 print('ALL DONE')
