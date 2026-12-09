@@ -1,0 +1,51 @@
+name: Watch pictures
+
+# The Apple Watch store pictures, taken on the watch simulator; kept on the watch-shots branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      BID: com.abualathari.smartMushaf.watchkitapp
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for the watch simulator
+        run: |
+          mkdir -p watchshots/TibyanWatch
+          cp tool/ios_ext/Watch/TibyanWatchApp.swift watchshots/TibyanWatch/
+          gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
+          ruby tool/watch/make_project.rb
+          xcodebuild -project watchshots/TibyanWatchShots.xcodeproj -scheme TibyanWatch -sdk watchsimulator -configuration Release \
+            -derivedDataPath build/w CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | head -30
+      - name: Pictures
+        run: |
+          mkdir -p out
+          APP=$(ls -d build/w/Build/Products/Release-watchsimulator/*.app | head -1)
+          xcrun simctl list devices available | grep -i "watch" || true
+          ID=$(xcrun simctl list devices available | grep -E "Apple Watch (Series 1[01]|Series 10) \(46mm\)" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          [ -z "$ID" ] && ID=$(xcrun simctl list devices available | grep -E "Apple Watch" | grep -v -i "SE\|Ultra" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          echo "device $ID"
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time "9:41" || true
+          xcrun simctl install "$ID" "$APP"
+          for p in 0 1 2 3; do
+            SIMCTL_CHILD_DEMO=1 SIMCTL_CHILD_PAGE=$p xcrun simctl launch "$ID" $BID; sleep 7
+            xcrun simctl io "$ID" screenshot out/watch_$p.png
+            xcrun simctl terminate "$ID" $BID; sleep 2
+          done
+          sips -g pixelWidth -g pixelHeight out/watch_0.png
+          ls -la out
+      - name: Keep the pictures
+        if: always()
+        run: |
+          cd out
+          git init -q -b watch-shots
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "صور الساعة" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" watch-shots || true

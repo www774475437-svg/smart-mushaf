@@ -31,4 +31,5 @@ jobs:
         run: |
           git clone -q --depth 1 -b storeshots https://github.com/${{ github.repository }} shots || mkdir shots
           git clone -q --depth 1 -b store-art https://github.com/${{ github.repository }} art || mkdir art
+          git clone -q --depth 1 -b watch-shots https://github.com/${{ github.repository }} wart && cp wart/watch_*.png art/ || true
       - run: pip install -q pyjwt cryptography pillow && python3 tool/appstore.py

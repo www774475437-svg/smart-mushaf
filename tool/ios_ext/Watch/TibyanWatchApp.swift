@@ -2,6 +2,8 @@ import SwiftUI
 import WatchConnectivity
 import WatchKit
 
+let demoW = ProcessInfo.processInfo.environment["DEMO"] == "1"
+let demoPage = Int(ProcessInfo.processInfo.environment["PAGE"] ?? "") ?? 0
 let wGold = Color(red: 0.82, green: 0.70, blue: 0.48)
 let prayerNamesW = ["الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء", "الفجر"]
 
@@ -19,10 +21,21 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
   override init() {
     super.init()
     load(UserDefaults.standard.dictionary(forKey: "ctx") ?? [:])
+    if demoW { fillDemo() }
     if WCSession.isSupported() {
       WCSession.default.delegate = self
       WCSession.default.activate()
     }
+  }
+
+  /// Store pictures only (started by the simulator with DEMO=1): sample times and a playing recitation.
+  func fillDemo() {
+    let day = Calendar.current.startOfDay(for: Date())
+    let m = [312, 393, 738, 938, 1078, 1168, 312 + 1440]
+    times = m.map { day.addingTimeInterval(Double($0) * 60) }
+    reciter = "ماهر المعيقلي"
+    title = "سورة الكهف"
+    playing = true
   }
 
   func load(_ c: [String: Any]) {
@@ -120,7 +133,8 @@ let adhkar: [Dhikr] = [
 
 struct Counter: View {
   let d: Dhikr
-  @State private var n = 0
+  @State private var n: Int
+  init(d: Dhikr, start: Int = 0) { self.d = d; _n = State(initialValue: start) }
   var body: some View {
     VStack(spacing: 6) {
       Text(d.text).font(.footnote).multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.7)
@@ -183,15 +197,20 @@ struct PlayerPage: View {
 
 @main
 struct TibyanWatchApp: App {
+  @State private var page = demoW ? min(demoPage, 2) : 0
   var body: some Scene {
     WindowGroup {
       NavigationStack {
-        TabView {
-          PrayerPage()
-          AdhkarPage()
-          PlayerPage()
+        if demoW && demoPage == 3 {
+          Counter(d: adhkar[0], start: 21)
+        } else {
+          TabView(selection: $page) {
+            PrayerPage().tag(0)
+            AdhkarPage().tag(1)
+            PlayerPage().tag(2)
+          }
+          .tabViewStyle(.verticalPage)
         }
-        .tabViewStyle(.verticalPage)
       }
       .onAppear { _ = WatchLink.I }
     }

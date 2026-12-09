@@ -95,13 +95,16 @@ def ok(r, what):
 print('================ prepare')
 ok(api('PATCH', f'/v1/apps/{aid}', {'data': {'type': 'apps', 'id': aid, 'attributes': {'contentRightsDeclaration': 'USES_THIRD_PARTY_CONTENT'}}}), 'content rights')
 
-inf = api('GET', f'/v1/apps/{aid}/appInfos')['data'][0]
+infs = api('GET', f'/v1/apps/{aid}/appInfos')['data']
+# the app info that can still change (the one of the version being prepared), not the one already on sale
+inf = next((i for i in infs if (i['attributes'].get('state') or i['attributes'].get('appStoreState') or '') not in
+            ('READY_FOR_DISTRIBUTION', 'READY_FOR_SALE')), infs[0])
 ok(api('PATCH', f"/v1/appInfos/{inf['id']}", {'data': {'type': 'appInfos', 'id': inf['id'], 'relationships': {
     'primaryCategory': {'data': {'type': 'appCategories', 'id': 'REFERENCE'}},
     'secondaryCategory': {'data': {'type': 'appCategories', 'id': 'EDUCATION'}}}}}), 'categories')
 for l in api('GET', f"/v1/appInfos/{inf['id']}/appInfoLocalizations").get('data', []):
     ok(api('PATCH', f"/v1/appInfoLocalizations/{l['id']}", {'data': {'type': 'appInfoLocalizations', 'id': l['id'],
-       'attributes': {'privacyPolicyUrl': SITE + 'privacy.html'}}}), 'privacy policy link ' + l['attributes']['locale'])
+       'attributes': {'privacyPolicyUrl': SITE + 'privacy.html', 'privacyPolicyText': rd('privacy_text.txt')}}}), 'privacy policy ' + l['attributes']['locale'])
 
 # age rating: nothing of any of it is in the app
 ar = api('GET', f"/v1/appInfos/{inf['id']}/ageRatingDeclaration").get('data')
@@ -195,6 +198,14 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
            'attributes': {'whatsNew': rd('whatsnew.txt')}}}), 'what is new ' + l['attributes']['locale'])
     import glob
     groups = [('APP_IPHONE_67', sorted(glob.glob('art/phone_*.png'))), ('APP_IPAD_PRO_3GEN_129', sorted(glob.glob('art/ipad_*.png')))]
+    wf = sorted(glob.glob('art/watch_*.png'))
+    if wf:  # the watch pictures: the kind follows the simulator's screen size
+        from PIL import Image
+        wk = {(416, 496): 'APP_WATCH_SERIES_10', (410, 502): 'APP_WATCH_ULTRA', (422, 514): 'APP_WATCH_ULTRA',
+              (396, 484): 'APP_WATCH_SERIES_7', (368, 448): 'APP_WATCH_SERIES_4'}.get(Image.open(wf[0]).size)
+        print('watch pictures', Image.open(wf[0]).size, wk)
+        if wk:
+            groups.append((wk, wf))
     if not groups[0][1]:  # the older pictures, when the new ones are not made
         files = [ln.strip() for ln in open('tool/store/shots.txt') if ln.strip() and not ln.startswith('#')] if os.path.exists('tool/store/shots.txt') else []
         groups[0] = ('APP_IPHONE_67', ['shots/' + f for f in files if os.path.exists('shots/' + f)])
