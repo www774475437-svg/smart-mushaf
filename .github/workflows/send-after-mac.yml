@@ -28,7 +28,7 @@ jobs:
       - name: iPhone 1.0.2
         env:
           DO: submit
-          MIN_BUILD: '100'
+          MIN_BUILD: '102'
           NEW_VERSION: '1.0.2'
         run: |
           git clone -q --depth 1 -b storeshots https://github.com/${{ github.repository }} shots || mkdir shots
