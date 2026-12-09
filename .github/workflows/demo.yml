@@ -14,7 +14,7 @@ concurrency:
 jobs:
   tour:
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       GH_TOKEN: ${{ github.token }}
       BID: com.abualathari.smartMushaf
@@ -67,7 +67,7 @@ jobs:
             sleep 6
             if [ "$3" = film ]; then xcrun simctl io "$ID" recordVideo --codec=h264 --force out/tour_$2.mov & REC=$!; python3 -c 'import time;print(int(time.time()*1000))' > out/rec_$2.txt; fi
             DIR=$(xcrun simctl get_app_container "$ID" $BID data)/Documents
-            for i in $(seq 1 900); do
+            for i in $(seq 1 420); do
               s=$(cat "$DIR/demo_step.txt" 2>/dev/null || true)
               [ "$s" = end ] && break
               sleep 1
@@ -75,17 +75,21 @@ jobs:
             sleep 2
             for f in "$DIR"/[0-9][0-9]_*.png; do [ -f "$f" ] && cp "$f" "out/$2$(basename "$f")"; done
             cp "$DIR/demo_caps.txt" "out/caps_$2.txt" 2>/dev/null || true
-            if [ "$3" = film ]; then kill -INT $REC; wait $REC || true; fi
-            xcrun simctl spawn "$ID" log show --last 6m --predicate 'eventMessage CONTAINS "DEMO"' --style compact 2>/dev/null | grep -o 'DEMO.*' | head -80 || true
+            if [ "$3" = film ]; then
+              kill -INT $REC 2>/dev/null || true
+              for k in $(seq 1 40); do kill -0 $REC 2>/dev/null || break; sleep 1; done
+              kill -9 $REC 2>/dev/null || true
+            fi
+            echo "tour $2 ended at step: $(cat "$DIR/demo_step.txt" 2>/dev/null)" | tee -a out/demo_log.txt
+            xcrun simctl spawn "$ID" log show --last 12m --predicate 'eventMessage CONTAINS "DEMO"' --style compact 2>/dev/null | grep -o 'DEMO.*' | head -120 | tee -a out/demo_log.txt || true
             xcrun simctl shutdown "$ID" || true
           }
           tour "iPhone .*Pro Max" phone_ film
-          tour "iPad Pro 13" ipad_ film
           ls -la out
       - name: Keep the film and the pictures
         if: always()
         run: |
-          brew install ffmpeg >/dev/null 2>&1 || true
+
           cd out
           (gh release view demo >/dev/null 2>&1 || gh release create demo --title "جولة المتجر" --notes "فيلم جولة التطبيق") || true
           for m in tour_*.mov; do
