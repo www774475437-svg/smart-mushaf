@@ -30,35 +30,37 @@ def money(usd, cur='USD'):
     return {'currencyCode': cur, 'units': str(int(usd)), 'nanos': int(round((usd % 1) * 1e9))}
 
 
-edit = ok(s.post(f'{A}/edits'), 'open edit')['id']
-E = f'{A}/edits/{edit}'
-for lang in ('ar',):
-    ok(s.put(f'{E}/listings/{lang}', json={'language': lang, 'title': 'دفتر الحسابات الذكي', 'shortDescription': rd('short.txt'), 'fullDescription': rd('full.txt')}), 'listing ' + lang)
-    for kind, files in (('icon', [D + 'icon512.png']), ('featureGraphic', [D + 'feature.png']), ('phoneScreenshots', sorted(glob.glob(D + '[0-9]-*.png')))):
-        s.delete(f'{E}/listings/{lang}/{kind}')
-        for f in files:
-            ok(s.post(f'{U}/edits/{edit}/listings/{lang}/{kind}?uploadType=media', data=open(f, 'rb').read(), headers={'Content-Type': 'image/png'}), f'{kind} {os.path.basename(f)}', False)
+ONLY = os.environ.get('ONLY', '')
+if ONLY != 'products':
+  edit = ok(s.post(f'{A}/edits'), 'open edit')['id']
+  E = f'{A}/edits/{edit}'
+  for lang in ('ar',):
+      ok(s.put(f'{E}/listings/{lang}', json={'language': lang, 'title': 'دفتر الحسابات الذكي', 'shortDescription': rd('short.txt'), 'fullDescription': rd('full.txt')}), 'listing ' + lang)
+      for kind, files in (('icon', [D + 'icon512.png']), ('featureGraphic', [D + 'feature.png']), ('phoneScreenshots', sorted(glob.glob(D + '[0-9]-*.png')))):
+          s.delete(f'{E}/listings/{lang}/{kind}')
+          for f in files:
+              ok(s.post(f'{U}/edits/{edit}/listings/{lang}/{kind}?uploadType=media', data=open(f, 'rb').read(), headers={'Content-Type': 'image/png'}), f'{kind} {os.path.basename(f)}', False)
 
-aab = os.environ.get('AAB')
-if aab and os.path.exists(aab):
-    size = os.path.getsize(aab)
-    st = s.post(f'{U}/edits/{edit}/bundles?uploadType=resumable', headers={'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': str(size)})
-    if st.status_code >= 300:
-        print('FAILED start upload', st.status_code, st.text[:1500])
-        sys.exit(1)
-    with open(aab, 'rb') as f:
-        r = s.put(st.headers['Location'], data=f, headers={'Content-Type': 'application/octet-stream', 'Content-Length': str(size)}, timeout=3600)
-    vc = ok(r, 'upload bundle')['versionCode']
-    track = os.environ.get('TRACK', 'internal')
-    for status in (os.environ.get('STATUS', 'completed'), 'draft'):
-        r = s.put(f'{E}/tracks/{track}', json={'track': track, 'releases': [{'versionCodes': [str(vc)], 'status': status,
-                  'releaseNotes': [{'language': 'ar', 'text': 'الإصدار الأول من دفتر الحسابات الذكي.'}]}]})
-        if ok(r, f'release {vc} on {track} as {status}', False) is not None:
-            break
-r = s.post(f'{E}:commit')
-if r.status_code >= 300 and 'changesNotSentForReview' in r.text:
-    r = s.post(f'{E}:commit?changesNotSentForReview=true')
-ok(r, 'commit', False)
+  aab = os.environ.get('AAB')
+  if aab and os.path.exists(aab):
+      size = os.path.getsize(aab)
+      st = s.post(f'{U}/edits/{edit}/bundles?uploadType=resumable', headers={'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': str(size)})
+      if st.status_code >= 300:
+          print('FAILED start upload', st.status_code, st.text[:1500])
+          sys.exit(1)
+      with open(aab, 'rb') as f:
+          r = s.put(st.headers['Location'], data=f, headers={'Content-Type': 'application/octet-stream', 'Content-Length': str(size)}, timeout=3600)
+      vc = ok(r, 'upload bundle')['versionCode']
+      track = os.environ.get('TRACK', 'internal')
+      for status in (os.environ.get('STATUS', 'completed'), 'draft'):
+          r = s.put(f'{E}/tracks/{track}', json={'track': track, 'releases': [{'versionCodes': [str(vc)], 'status': status,
+                    'releaseNotes': [{'language': 'ar', 'text': 'الإصدار الأول من دفتر الحسابات الذكي.'}]}]})
+          if ok(r, f'release {vc} on {track} as {status}', False) is not None:
+              break
+  r = s.post(f'{E}:commit')
+  if r.status_code >= 300 and 'changesNotSentForReview' in r.text:
+      r = s.post(f'{E}:commit?changesNotSentForReview=true')
+  ok(r, 'commit', False)
 
 # ---------- products (Google lets these exist only after a bundle with the billing permission is uploaded)
 
@@ -87,10 +89,18 @@ for pid, period, usd, title in (('ledger.plus.monthly', 'P1M', 1.99, 'الاشت
         ok(s.post(f'{A}/subscriptions/{pid}/basePlans/{bp}:activate', json={}), 'base plan active ' + pid, False)
 
 for pid, usd in (('ledger.tip.1', 0.99), ('ledger.tip.3', 2.99), ('ledger.tip.5', 4.99), ('ledger.tip.10', 9.99)):
-    if s.get(f'{A}/inappproducts/{pid}').status_code == 200:
-        print('in-app already there:', pid)
+    if s.get(f'{A}/oneTimeProducts/{pid}').status_code == 200:
+        print('one-time product already there:', pid)
         continue
-    ok(s.post(f'{A}/inappproducts?autoConvertMissingPrices=true', json={'packageName': PKG, 'sku': pid, 'status': 'active', 'purchaseType': 'managedUser',
-       'defaultPrice': {'priceMicros': str(int(round(usd * 1e6))), 'currency': 'USD'}, 'defaultLanguage': 'ar',
-       'listings': {'ar': {'title': 'دعم الدفتر', 'description': 'دعم مرة واحدة لتطوير دفتر الحسابات'}}}), 'support ' + pid, False)
+    conv, ver = regional(usd)
+    cfgs = [{'regionCode': k, 'availability': 'AVAILABLE', 'price': v['price']} for k, v in conv.items()]
+    body = {'packageName': PKG, 'productId': pid,
+            'listings': [{'languageCode': 'ar', 'title': 'دعم الدفتر', 'description': 'دعم مرة واحدة لتطوير دفتر الحسابات'}],
+            'purchaseOptions': [{'purchaseOptionId': 'buy', 'buyOption': {'legacyCompatible': True, 'multiQuantityEnabled': False},
+                                 'regionalPricingAndAvailabilityConfigs': cfgs,
+                                 'newRegionsConfig': {'usdPrice': money(usd), 'eurPrice': money(usd, 'EUR'), 'availability': 'AVAILABLE'}}]}
+    r = ok(s.patch(f'{A}/oneTimeProducts/{pid}?allowMissing=true&regionsVersion.version={ver}&updateMask=listings,purchaseOptions', json=body), 'support ' + pid, False)
+    if r is not None:
+        ok(s.post(f'{A}/oneTimeProducts/{pid}/purchaseOptions:batchUpdateStates', json={'requests': [{'activatePurchaseOptionRequest':
+           {'packageName': PKG, 'productId': pid, 'purchaseOptionId': 'buy'}}]}), 'support active ' + pid, False)
 print('ALL DONE')

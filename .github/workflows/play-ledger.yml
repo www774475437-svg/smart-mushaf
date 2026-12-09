@@ -10,6 +10,9 @@ on:
         default: 'internal'
       status:
         default: 'completed'
+      only:
+        description: 'products: only create subscriptions and support products'
+        default: ''
 
 permissions:
   contents: read
@@ -36,6 +39,7 @@ jobs:
           AAB: ${{ runner.temp }}/app.aab
           TRACK: ${{ inputs.track }}
           STATUS: ${{ inputs.status }}
+          ONLY: ${{ inputs.only }}
         run: |
           python3 -m pip install google-auth requests -q
           python3 tool/play_ledger.py
