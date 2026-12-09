@@ -33,8 +33,15 @@ jobs:
       - name: Check the reciters' recordings answer
         run: |
           grep -oE 'base: "[^"]+"' tool/tv/TibyanTV.swift | cut -d'"' -f2 | while read b; do
-            c=$(curl -s -o /dev/null -w '%{http_code}' -I "${b}001.mp3"); echo "$c $b"
+            c=$(curl -sL -o /dev/null -w '%{http_code} %{url_effective}' -I "${b}001.mp3"); echo "$c <- $b"
           done
+      - name: The Apple TV version in App Store Connect
+        env:
+          PLAT: TV_OS
+          MAC_VER: ${{ env.TV_VER }}
+        run: |
+          python3 -m pip install pyjwt cryptography -q --break-system-packages || python3 -m pip install pyjwt cryptography -q
+          python3 tool/mac_asc.py probe
       - name: Make the project
         run: |
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q

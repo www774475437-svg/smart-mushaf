@@ -40,8 +40,9 @@ elif cmd == 'probe':
     for v in vs:
         a = v['attributes']
         print('version', a['platform'], a['versionString'], a.get('appStoreState'))
-    if not any(v['attributes']['platform'] == 'MAC_OS' for v in vs):
+    plat = e.get('PLAT', 'MAC_OS')
+    if not any(v['attributes']['platform'] == plat for v in vs):
         r = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions',
-              'attributes': {'platform': 'MAC_OS', 'versionString': e.get('MAC_VER', '1.0.1')},
+              'attributes': {'platform': plat, 'versionString': e.get('MAC_VER', '1.0.1')},
               'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
-        print('macOS version made:', r.get('data', {}).get('id'))
+        print(plat + ' version made:', r.get('data', {}).get('id'))
