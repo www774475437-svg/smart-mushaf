@@ -1,0 +1,99 @@
+name: Store tour
+
+# Plays the app's own tour (lib/demo.dart) on an iPhone and an iPad simulator; keeps a picture of each step and a film of the whole tour.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BID: com.abualathari.smartMushaf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Cache Quran data and fonts
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
+      - name: Download Quran data and fonts
+        run: python3 tool/build_data.py && bash tool/get_adhan.sh
+      - name: Put the fast recitation model inside the app
+        run: |
+          B=https://github.com/www774475437-svg/smart-mushaf-store/releases/download
+          curl -fsSL -o assets/asr/model.int8.onnx $B/asr-quran-ctc2-a75/model.int8.onnx
+          curl -fsSL -o assets/asr/tokens.txt $B/asr-quran-ctc2-a75/tokens.txt
+          curl -fsSL -o assets/asr/silero_vad.onnx $B/asr-quran-base/silero_vad.onnx
+      - name: Create iOS project
+        run: |
+          flutter create --org com.abualathari --project-name smart_mushaf --platforms ios .
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          python3 tool/patch_ios.py
+      - run: flutter pub get
+      - name: Build for the simulator (store look, tour on)
+        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=BUILD=${{ github.run_number }}
+      - name: Play the tour on an iPhone and an iPad
+        run: |
+          mkdir -p out
+          xcrun simctl list devices available | grep -E "iPhone .*Pro Max|iPad Pro 13" | tail -8
+          tour() {  # device-name-pattern  prefix  film?
+            ID=$(xcrun simctl list devices available | grep -E "$1" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+            echo "device $1 -> $ID"
+            xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+            xcrun simctl status_bar "$ID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+            xcrun simctl install "$ID" build/ios/iphonesimulator/Runner.app
+            xcrun simctl privacy "$ID" grant location $BID || true
+            xcrun simctl privacy "$ID" grant microphone $BID || true
+            xcrun simctl location "$ID" set 21.4225,39.8262 || true
+            if [ "$3" = film ]; then xcrun simctl io "$ID" recordVideo --codec=h264 --force out/tour.mov & REC=$!; sleep 2; fi
+            xcrun simctl launch "$ID" $BID
+            DIR=$(xcrun simctl get_app_container "$ID" $BID data)/Documents
+            last=""
+            for i in $(seq 1 1500); do
+              s=$(cat "$DIR/demo_step.txt" 2>/dev/null || true)
+              if [ -n "$s" ] && [ "$s" != "$last" ]; then
+                last="$s"; echo "step $s at $i"
+                [ "$s" = end ] && break
+                sleep 0.5; xcrun simctl io "$ID" screenshot "out/$2$s.png" >/dev/null 2>&1 || true
+              fi
+              sleep 0.2
+            done
+            if [ "$3" = film ]; then kill -INT $REC; wait $REC || true; fi
+            xcrun simctl spawn "$ID" log show --last 6m --predicate 'eventMessage CONTAINS "DEMO"' --style compact 2>/dev/null | grep -o 'DEMO.*' | head -80 || true
+            xcrun simctl shutdown "$ID" || true
+          }
+          tour "iPhone .*Pro Max" phone_ film
+          tour "iPad Pro 13" ipad_
+          ls -la out
+      - name: Keep the film and the pictures
+        if: always()
+        run: |
+          brew install ffmpeg >/dev/null 2>&1 || true
+          cd out
+          [ -f tour.mov ] && ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of default=nw=1 tour.mov || true
+          # small looks at the film, one every two seconds, for checking
+          mkdir -p look && [ -f tour.mov ] && ffmpeg -v error -i tour.mov -vf "fps=1/2,scale=330:-2" -q:v 5 look/f_%03d.jpg || true
+          [ -f tour.mov ] && (gh release view demo >/dev/null 2>&1 || gh release create demo --title "جولة المتجر" --notes "فيلم جولة التطبيق" ) && gh release upload demo tour.mov --clobber || true
+          rm -f tour.mov
+          for f in *.png; do sips -s format jpeg -s formatOptions 93 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"; done
+          git init -q -b demo-shots
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "صور جولة التطبيق"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" demo-shots

@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
+import 'demo.dart';
 import 'data/layout.dart';
 import 'data/quran.dart';
 import 'data/reciters.dart';
@@ -104,9 +105,11 @@ class SmartMushafApp extends StatelessWidget {
           // a wide screen (iPad, an unfolded phone): the app keeps a phone's comfortable width in the middle
           navigatorKey: BarRoutes.navKey,
           navigatorObservers: [BarRoutes.I],
-          builder: (context, nav) => AppSettings.shots
-              ? RepaintBoundary(key: shotKey, child: _frame(context, nav))
-              : _frame(context, nav),
+          builder: (context, nav) => Demo.on
+              ? DemoFinger(child: _frame(context, nav))
+              : AppSettings.shots
+                  ? RepaintBoundary(key: shotKey, child: _frame(context, nav))
+                  : _frame(context, nav),
           home: const Boot(),
         );
       },
@@ -217,7 +220,9 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     MajlisStore.I.load();
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (AppSettings.shots) {
+      if (Demo.on) {
+        Demo.run(_show);
+      } else if (AppSettings.shots) {
         _shots();
       } else if (mounted) {
         maybeShowNews(context);
