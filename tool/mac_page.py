@@ -8,6 +8,10 @@ tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int
                  e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID'], 'typ': 'JWT'})
 SITE = 'https://www774475437-svg.github.io/smart-mushaf/'
 DO = e.get('DO', 'prepare')
+PLAT = e.get('PLAT', 'MAC_OS')            # MAC_OS or TV_OS
+TV = PLAT == 'TV_OS'
+PICS = 'tv_store/*.png' if TV else 'mac_store/*.png'
+KIND = 'APP_APPLE_TV' if TV else 'APP_DESKTOP'
 
 
 def api(method, path, body=None):
@@ -38,10 +42,10 @@ aid = app['id']
 vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=20')['data']
 for v in vs:
     print('version', v['attributes']['platform'], v['attributes']['versionString'], v['attributes'].get('appStoreState'))
-mac = next((v for v in vs if v['attributes']['platform'] == 'MAC_OS'), None)
+mac = next((v for v in vs if v['attributes']['platform'] == PLAT), None)
 ios = next((v for v in vs if v['attributes']['platform'] == 'IOS'), None)
 if not mac:
-    print('FAILED: no macOS version')
+    print('FAILED: no version for', PLAT)
     sys.exit(1)
 vid = mac['id']
 ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid,
@@ -50,9 +54,9 @@ ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersio
 # the newest Mac build that Apple has finished checking
 build_ok = False
 for _ in range(int(e.get('WAIT_MIN', '0')) * 2 + 1):
-    bs = [b for b in api('GET', f'/v1/builds?filter[app]={aid}&filter[preReleaseVersion.platform]=MAC_OS&sort=-uploadedDate&limit=5').get('data', [])]
+    bs = [b for b in api('GET', f'/v1/builds?filter[app]={aid}&filter[preReleaseVersion.platform]={PLAT}&sort=-uploadedDate&limit=5').get('data', [])]
     for b in bs:
-        print('mac build', b['attributes']['version'], b['attributes']['processingState'])
+        print('build', b['attributes']['version'], b['attributes']['processingState'])
     good = [b for b in bs if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired')]
     if good:
         b = good[0]
@@ -79,24 +83,25 @@ if not locs:
                 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
         if 'data' in r:
             locs.append(r['data'])
-files = sorted(glob.glob('mac_store/*.png'))
+files = sorted(glob.glob(PICS))
 for l in locs:
     lid, loc = l['id'], l['attributes']['locale']
     s = src.get(loc) or next(iter(src.values()), {})
     ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': {
-        'description': s.get('description') or rd('description.txt'), 'keywords': s.get('keywords') or rd('keywords.txt'),
-        'promotionalText': s.get('promotionalText') or rd('promo.txt'),
+        'description': rd('tv_description.txt') if TV else (s.get('description') or rd('description.txt')),
+        'keywords': s.get('keywords') or rd('keywords.txt'),
+        'promotionalText': rd('tv_promo.txt') if TV else (s.get('promotionalText') or rd('promo.txt')),
         'supportUrl': s.get('supportUrl') or SITE + 'support.html', 'marketingUrl': s.get('marketingUrl') or SITE}}}), 'page texts ' + loc)
     if not files:
         print('FAILED: no Mac pictures')
         continue
     sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets').get('data', [])
-    st = next((x for x in sets if x['attributes']['screenshotDisplayType'] == 'APP_DESKTOP'), None)
+    st = next((x for x in sets if x['attributes']['screenshotDisplayType'] == KIND), None)
     if st:
         for sh in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
             api('DELETE', f"/v1/appScreenshots/{sh['id']}")
     else:
-        st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_DESKTOP'},
+        st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': KIND},
                  'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}}).get('data')
     if not st:
         print('FAILED: the pictures set')
@@ -122,7 +127,9 @@ attrs = {'demoAccountRequired': False}
 if ios:
     od = (api('GET', f"/v1/appStoreVersions/{ios['id']}/appStoreReviewDetail").get('data') or {}).get('attributes', {})
     attrs.update({k: od.get(k) for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail') if od.get(k)})
-attrs['notes'] = rd('review_notes.txt') + '\n\nThis is the macOS version of the same app (universal purchase). It runs on Intel and Apple silicon Macs.'
+attrs['notes'] = ('This is the Apple TV version of the same app (universal purchase). It plays complete Quran recitations by well-known reciters '
+                  '(public audio from mp3quran.net). Pick a reciter, then a surah. No account, no purchases.') if TV else (
+    rd('review_notes.txt') + '\n\nThis is the macOS version of the same app (universal purchase). It runs on Intel and Apple silicon Macs.')
 rdv = api('GET', f'/v1/appStoreVersions/{vid}/appStoreReviewDetail').get('data')
 if rdv:
     ok(api('PATCH', f"/v1/appStoreReviewDetails/{rdv['id']}", {'data': {'type': 'appStoreReviewDetails', 'id': rdv['id'], 'attributes': attrs}}), 'review contact and notes')
@@ -135,8 +142,8 @@ if DO == 'submit':
     if not build_ok:
         print('FAILED: not sent, the build is not attached')
         sys.exit(1)
-    subs = api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&filter[platform]=MAC_OS&limit=5').get('data', [])
-    sub = subs[0] if subs else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'MAC_OS'},
+    subs = api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&filter[platform]={PLAT}&limit=5').get('data', [])
+    sub = subs[0] if subs else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': PLAT},
                                    'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}}).get('data')
     if not sub:
         print('FAILED: the review request could not be opened')
@@ -149,4 +156,4 @@ if DO == 'submit':
             print('FAILED: the version could not be added to the review request')
             sys.exit(1)
     r = api('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}})
-    ok(r, 'SENT FOR REVIEW (macOS)')
+    ok(r, 'SENT FOR REVIEW (' + PLAT + ')')

@@ -1,0 +1,37 @@
+name: Apple TV store page
+
+# The Apple TV pictures (from the tv-shots branch) and the tvOS page; prepare or send for review.
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: 'prepare or submit'
+        type: string
+        default: 'prepare'
+      wait:
+        description: 'minutes to wait for the TV build to be ready'
+        type: string
+        default: '30'
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pictures
+        run: |
+          python3 -m pip install pyjwt cryptography -q --break-system-packages || python3 -m pip install pyjwt cryptography -q
+          mkdir -p tv_store
+          git fetch -q origin +refs/heads/tv-shots:refs/remotes/origin/tv-shots
+          for f in $(git ls-tree --name-only origin/tv-shots | grep '^tv_.*\.png$'); do git show origin/tv-shots:$f > tv_store/$f; done
+          ls -la tv_store
+      - name: Store page
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DO: ${{ inputs.do }}
+          WAIT_MIN: ${{ inputs.wait }}
+          PLAT: TV_OS
+        run: python3 tool/mac_page.py
