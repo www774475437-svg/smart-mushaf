@@ -23,6 +23,9 @@ IOS_CLIENT = '1081919849981-bgjho9b8jor9eqdvbsiv6ii0pc7uttjj'
 d['GIDClientID'] = IOS_CLIENT + '.apps.googleusercontent.com'
 d['CFBundleURLTypes'] = [{'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['com.googleusercontent.apps.' + IOS_CLIENT]},
                        {'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['smartmushaf']}]
+# on the iPad the app fills the screen and stays upright, like on the phone
+d['UIRequiresFullScreen'] = True
+d['UISupportedInterfaceOrientations~ipad'] = ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown']
 p.write_bytes(plistlib.dumps(d))
 
 # deployment target (the speech and recognition plugins need a recent iOS)
@@ -38,8 +41,8 @@ team = os.environ.get('APPLE_TEAM_ID', '')
 if team:
     s = s.replace('PRODUCT_BUNDLE_IDENTIFIER = com.abualathari.smartMushaf;',
                   'PRODUCT_BUNDLE_IDENTIFIER = com.abualathari.smartMushaf;\n\t\t\t\tDEVELOPMENT_TEAM = %s;' % team)
-# the first App Store version is for the iPhone; the iPad layout comes in a later version
-s = re.sub(r'TARGETED_DEVICE_FAMILY = "[\d,]+";', 'TARGETED_DEVICE_FAMILY = "1";', s)
+# iPhone and iPad
+s = re.sub(r'TARGETED_DEVICE_FAMILY = "[\d,]+";', 'TARGETED_DEVICE_FAMILY = "1,2";', s)
 pbx.write_text(s)
 fw = ios / 'Flutter/AppFrameworkInfo.plist'
 if fw.exists():

@@ -43,6 +43,15 @@ class Notify {
     } catch (_) {}
   }
 
+  /// A verse about the prayer, shown in the alert of each prayer (0 الفجر, 2 الظهر, 3 العصر, 4 المغرب, 5 العشاء).
+  static const Map<int, String> _adhanAyah = {
+    0: '﴿أَقِمِ الصَّلَاةَ لِدُلُوكِ الشَّمْسِ إِلَىٰ غَسَقِ اللَّيْلِ وَقُرْآنَ الْفَجْرِ ۖ إِنَّ قُرْآنَ الْفَجْرِ كَانَ مَشْهُودًا﴾',
+    2: '﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾',
+    3: '﴿حَافِظُوا عَلَى الصَّلَوَاتِ وَالصَّلَاةِ الْوُسْطَىٰ وَقُومُوا لِلَّهِ قَانِتِينَ﴾',
+    4: '﴿وَأَقِمِ الصَّلَاةَ طَرَفَيِ النَّهَارِ وَزُلَفًا مِّنَ اللَّيْلِ ۚ إِنَّ الْحَسَنَاتِ يُذْهِبْنَ السَّيِّئَاتِ﴾',
+    5: '﴿وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ وَإِنَّهَا لَكَبِيرَةٌ إِلَّا عَلَى الْخَاشِعِينَ﴾',
+  };
+
   /// The alert carries only the first half minute of the adhan; a touch on it plays it whole.
   static void _tapped(String? payload) {
     if (payload == null || !payload.startsWith('adhan:')) return;
@@ -133,8 +142,8 @@ class Notify {
           if (!c.alert[i] || !t.times[i].isAfter(now)) continue;
           await _plugin.zonedSchedule(
             _prayerBase + d * 6 + i,
-            'حان وقت صلاة ${PrayerTimes.names[i]}',
-            c.city.isEmpty ? prayerHm(t.times[i]) : '${prayerHm(t.times[i])} • ${c.city.split('،').first}',
+            '${PrayerTimes.names[i]} · ${prayerHm(t.times[i])}',
+            '${_adhanAyah[i] ?? ''} حيَّ على الصلاة، حيَّ على الفلاح.'.trim(),
             tz.TZDateTime.from(t.times[i].toUtc(), tz.UTC),
             details,
             androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,

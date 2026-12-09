@@ -54,7 +54,7 @@ w.build_configurations.each do |c|
   s['INFOPLIST_FILE'] = 'TibyanWidgets/Info.plist'
   s['CODE_SIGN_ENTITLEMENTS'] = 'TibyanWidgets/Widgets.entitlements'
   s['PRODUCT_NAME'] = 'TibyanWidgets'
-  s['TARGETED_DEVICE_FAMILY'] = '1'
+  s['TARGETED_DEVICE_FAMILY'] = '1,2'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
   s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']
   s['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
