@@ -168,6 +168,31 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
                                  'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
     print('done: 6.9-inch pictures %d of %d' % (up, len(files)))
 
+# the short film of the app (15–30 seconds) for the 6.9-inch display
+if os.path.exists(D + 'preview.mp4'):
+    film = open(D + 'preview.mp4', 'rb').read()
+    for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
+        sets = api('GET', f"/v1/appStoreVersionLocalizations/{l['id']}/appPreviewSets").get('data', [])
+        ps = next((x for x in sets if x['attributes']['previewType'] == 'IPHONE_67'), None)
+        if ps and api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data'):
+            print('film already there')
+            continue
+        if ps is None:
+            ps = api('POST', '/v1/appPreviewSets', {'data': {'type': 'appPreviewSets', 'attributes': {'previewType': 'IPHONE_67'},
+                     'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id']}}}}}).get('data')
+        if not ps:
+            continue
+        r = api('POST', '/v1/appPreviews', {'data': {'type': 'appPreviews', 'attributes': {'fileName': 'preview.mp4', 'fileSize': len(film), 'mimeType': 'video/mp4'},
+                'relationships': {'appPreviewSet': {'data': {'type': 'appPreviewSets', 'id': ps['id']}}}}}).get('data')
+        if not r:
+            continue
+        for op in r['attributes']['uploadOperations']:
+            q = urllib.request.Request(op['url'], method=op['method'], data=film[op['offset']:op['offset'] + op['length']],
+                                       headers={h['name']: h['value'] for h in op['requestHeaders']})
+            urllib.request.urlopen(q, timeout=300).read()
+        ok(api('PATCH', f"/v1/appPreviews/{r['id']}", {'data': {'type': 'appPreviews', 'id': r['id'],
+           'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(film).hexdigest(), 'previewFrameTimeCode': '00:00:09:00'}}}), 'film uploaded')
+
 # Apple's reviewer: the developer's contact as given for his other apps on this account
 contact = {k: None for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')}
 for other in api('GET', '/v1/apps?limit=50').get('data', []):
