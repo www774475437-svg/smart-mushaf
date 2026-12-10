@@ -54,7 +54,7 @@ if ONLY != 'products':
       track = os.environ.get('TRACK', 'internal')
       for status in (os.environ.get('STATUS', 'completed'), 'draft'):
           r = s.put(f'{E}/tracks/{track}', json={'track': track, 'releases': [{'versionCodes': [str(vc)], 'status': status,
-                    'releaseNotes': [{'language': 'ar', 'text': 'الإصدار الأول من دفتر الحسابات الذكي.'}]}]})
+                    'releaseNotes': [{'language': 'ar', 'text': 'رابط الإقرار: زبونك يوافق أو يعترض على كل قيد من صفحة بلا تطبيق، وتردّ عليه. المطالبة بالسداد مع صورة الحوالة. عرض الإطلاق: كل الميزات مجانًا شهرًا، و1000 قيد مجانًا دائمًا. ملخّص أسبوعك، وإعدادات أرتب.'}]}]})
           if ok(r, f'release {vc} on {track} as {status}', False) is not None:
               break
   r = s.post(f'{E}:commit')
