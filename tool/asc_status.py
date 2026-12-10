@@ -12,3 +12,14 @@ for plat in ('IOS', 'TV_OS', 'MAC_OS'):
     for v in get(f'/v1/apps/{aid}/appStoreVersions?filter[platform]={plat}&limit=2')['data']:
         a = v['attributes']
         print('STATUS', plat, a['versionString'], a.get('appStoreState'), a.get('appVersionState'))
+for b in get(f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=6')['data']:
+    a = b['attributes']
+    print('BUILD', a['version'], a.get('processingState'), a.get('expired'), a.get('uploadedDate'))
+subs = get(f'/v1/reviewSubmissions?filter[app]={aid}&limit=10')['data']
+for s in subs:
+    print('SUB', s['id'], s['attributes'].get('platform'), s['attributes'].get('state'), s['attributes'].get('submittedDate'))
+    try:
+        for it in get(f"/v1/reviewSubmissions/{s['id']}/items")['data']:
+            print('   ITEM', it['attributes'])
+    except Exception as x:
+        print('   items err', x)
