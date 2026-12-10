@@ -23,3 +23,12 @@ for s in subs:
             print('   ITEM', it['attributes'])
     except Exception as x:
         print('   items err', x)
+try:
+    for c in get('/v1/certificates?limit=50')['data']:
+        a = c['attributes']
+        print('CERT', c['id'], a.get('certificateType'), a.get('serialNumber'), a.get('expirationDate'), a.get('displayName'))
+    for p in get('/v1/profiles?limit=50')['data']:
+        a = p['attributes']
+        print('PROFILE', a.get('name'), a.get('profileType'), a.get('profileState'))
+except Exception as x:
+    print('cert err', x)
