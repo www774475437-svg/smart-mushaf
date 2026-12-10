@@ -62,6 +62,11 @@ jobs:
       - name: Download Quran data and fonts
         run: python3 tool/build_data.py && bash tool/get_adhan.sh
 
+      - name: Clean the page fonts for Apple's font check
+        run: |
+          python3 -m pip install -q --user --break-system-packages fonttools || python3 -m pip install -q fonttools
+          python3 tool/fix_fonts.py assets/qcf
+
       - name: Put the fast recitation model inside the app
         run: |
           B=https://github.com/www774475437-svg/smart-mushaf-store/releases/download

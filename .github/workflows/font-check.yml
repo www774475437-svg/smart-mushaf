@@ -1,0 +1,18 @@
+name: Check the mushaf fonts
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q fonttools
+      - name: Fetch the 604 page fonts
+        run: |
+          mkdir -p assets/qcf
+          seq 1 604 | xargs -P 16 -I{} curl -sSfL --retry 3 -o assets/qcf/p{}.ttf "https://raw.githubusercontent.com/quran/quran.com-frontend-next/production/public/fonts/quran/hafs/v2/ttf/p{}.ttf"
+          ls assets/qcf | wc -l
+      - name: Rebuild and report
+        run: |
+          python3 tool/fix_fonts.py assets/qcf
+          python3 tool/fix_fonts.py assets/qcf | tail -5
