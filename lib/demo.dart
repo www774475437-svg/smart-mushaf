@@ -306,7 +306,7 @@ class Demo {
 
     // which part to play (the simulator gives PART=1/2/3 for one short film each; none: all)
     final part = Platform.environment['PART'] ?? '';
-    if (part == 'look') {
+    if (const String.fromEnvironment('LOOK') == '1') {
       await _look();
       await mark('end');
       return;

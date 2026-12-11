@@ -45,7 +45,7 @@ jobs:
           flutter pub get
           dart run pdfrx:remove_wasm_modules || true
       - name: Build for the simulator
-        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=DEMO=1 --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=DEMO=1 --dart-define=LOOK=1 --dart-define=BUILD=${{ github.run_number }}
       - name: Open the reader and take the pictures
         run: |
           mkdir -p out
@@ -54,7 +54,7 @@ jobs:
           xcrun simctl install "$ID" build/ios/iphonesimulator/Runner.app
           DIR=$(xcrun simctl get_app_container "$ID" $BID data)/Documents
           rm -f "$DIR/demo_step.txt"
-          SIMCTL_CHILD_PART=look xcrun simctl launch "$ID" $BID
+          xcrun simctl launch "$ID" $BID
           last=""
           for i in $(seq 1 900); do
             s=$(cat "$DIR/demo_step.txt" 2>/dev/null || true)
