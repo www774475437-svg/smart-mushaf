@@ -48,6 +48,15 @@ if e.get('TESTERS') != '1':
             r = api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH', 'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]},
                     'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid_res}}}}})
             print('Sign in with Apple enabled' if 'data' in r else 'Sign in with Apple NOT enabled')
+    # notices (push) on the identifier, for the apps that ask for it
+    if bid_res and e.get('APPLE_PUSH') == '1':
+        caps = api('GET', f'/v1/bundleIds/{bid_res}/bundleIdCapabilities').get('data', [])
+        if any(c['attributes'].get('capabilityType') == 'PUSH_NOTIFICATIONS' for c in caps):
+            print('Push already enabled')
+        else:
+            r = api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'PUSH_NOTIFICATIONS'},
+                    'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid_res}}}}})
+            print('Push enabled' if 'data' in r else 'Push NOT enabled')
     if apps:
         print('app record:', apps[0]['attributes']['name'])
         out('ready', 1)
