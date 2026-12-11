@@ -105,6 +105,16 @@ class Kutub extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Opens the phone's store of notes without fetching the list of books.
+  Future<void> ensure() async {
+    if (_p != null) return;
+    final p = _p = await SharedPreferences.getInstance();
+    try {
+      notes = Map<String, String>.from(jsonDecode(p.getString('kutubNotes') ?? '{}') as Map);
+    } catch (_) {}
+    notifyListeners();
+  }
+
   void _saveHave() => _p?.setStringList('kutubHave', have.toList());
 
   Future<bool> download(KitabInfo b) async {

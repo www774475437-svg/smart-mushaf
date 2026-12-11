@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
+import '../data/book_marks.dart';
 import '../services/tr.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -83,58 +85,238 @@ class PdfSwitch extends StatelessWidget {
   }
 }
 
+/// What the reader chose to do with the words he selected on a page.
+/// [act] is 'copy', 'cite', 'c0'/'c1'/'c2' (a marker colour), 'clear' or 'quote'.
+typedef LeafAct = void Function(int page, int para, int start, int end, String text, String act);
+
 /// The pages of a book turned right and left like a paper book, one printed page at a time.
 /// At the small size a page never scrolls: its letters are set just small enough for the whole
 /// page to show. Made larger, the page can be read up and down. After the last page the book ends.
-class BookPager extends StatefulWidget {
+class BookPager extends StatelessWidget {
+  final String bookId;
   final int count;
   final BookLeaf Function(int i) leafAt;
   final PageController controller;
   final ValueChanged<int> onPage;
   final ValueChanged<String>? onPick;
-  final VoidCallback? onBadge;
-  const BookPager({super.key, required this.count, required this.leafAt, required this.controller, required this.onPage, this.onPick, this.onBadge});
+  final LeafAct? onAct;
+  const BookPager(
+      {super.key, this.bookId = '', required this.count, required this.leafAt, required this.controller, required this.onPage, this.onPick, this.onAct});
 
-  @override
-  State<BookPager> createState() => _BookPagerState();
-}
-
-class _BookPagerState extends State<BookPager> {
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<double>(
-      valueListenable: BookSize.size,
-      builder: (context, size, _) => PageView.builder(
-        controller: widget.controller,
-        itemCount: widget.count,
-        onPageChanged: widget.onPage,
+    return ListenableBuilder(
+      listenable: Listenable.merge([BookSize.size, BookMarks.I]),
+      builder: (context, _) => PageView.builder(
+        controller: controller,
+        itemCount: count,
+        onPageChanged: onPage,
         itemBuilder: (context, i) => _LeafView(
-          leaf: widget.leafAt(i),
-          size: size,
+          bookId: bookId,
+          page: i,
+          leaf: leafAt(i),
+          size: BookSize.size.value,
           fit: BookSize.small,
-          last: i == widget.count - 1,
-          onPick: widget.onPick,
-          onBadge: widget.onBadge,
+          last: i == count - 1,
+          onPick: onPick,
+          onAct: onAct,
         ),
       ),
     );
   }
 }
 
+/// The same pages one under another, read by moving down, each closed by its number.
+class BookScroll extends StatelessWidget {
+  final String bookId;
+  final int count, start;
+  final BookLeaf Function(int i) leafAt;
+  final ItemScrollController controller;
+  final ItemPositionsListener positions;
+  final ValueChanged<String>? onPick;
+  final LeafAct? onAct;
+  const BookScroll(
+      {super.key,
+      this.bookId = '',
+      required this.count,
+      required this.start,
+      required this.leafAt,
+      required this.controller,
+      required this.positions,
+      this.onPick,
+      this.onAct});
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return ListenableBuilder(
+      listenable: Listenable.merge([BookSize.size, BookMarks.I]),
+      builder: (context, _) => ScrollablePositionedList.builder(
+        itemCount: count,
+        initialScrollIndex: start.clamp(0, math.max(0, count - 1)),
+        itemScrollController: controller,
+        itemPositionsListener: positions,
+        padding: EdgeInsets.only(bottom: bottom + 60),
+        itemBuilder: (context, i) {
+          final leaf = leafAt(i);
+          final brown = brownOf(context);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _leafKids(context, bookId: bookId, page: i, leaf: leaf, f: BookSize.size.value, last: i == count - 1, onPick: onPick, onAct: onAct),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
+              child: Row(children: [
+                Expanded(child: Divider(color: brown.withValues(alpha: 0.22), height: 1)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(leaf.badge, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brown.withValues(alpha: 0.8))),
+                ),
+                Expanded(child: Divider(color: brown.withValues(alpha: 0.22), height: 1)),
+              ]),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+const double _gap = 12, _headGap = 20, _noteGap = 4, _rule = 22, _endH = 46;
+
+TextStyle _body(double f) => TextStyle(fontFamily: 'Scheherazade', fontSize: f, height: 1.95);
+TextStyle _head(double f, Color c) => TextStyle(fontSize: f + 1, fontWeight: FontWeight.w800, color: c, height: 1.7);
+TextStyle _note(double f, Color c) => TextStyle(fontFamily: 'Scheherazade', fontSize: f - 5, height: 1.8, color: c);
+
+/// A paragraph cut into plain and coloured stretches.
+List<TextSpan> _spans(BuildContext context, String t, List<BookMark> marks) {
+  if (marks.isEmpty) return [TextSpan(text: t)];
+  final ms = [...marks]..sort((a, b) => a.start.compareTo(b.start));
+  final out = <TextSpan>[];
+  var at = 0;
+  final dark = isDark(context);
+  for (final m in ms) {
+    final s = m.start.clamp(at, t.length), e = m.end.clamp(s, t.length);
+    if (e <= s) continue;
+    if (s > at) out.add(TextSpan(text: t.substring(at, s)));
+    final c = Color(kMarkColors[m.color.clamp(0, kMarkColors.length - 1)]);
+    out.add(TextSpan(
+        text: t.substring(s, e),
+        style: TextStyle(backgroundColor: c.withValues(alpha: dark ? 0.42 : 0.62), color: dark ? Colors.white : const Color(0xFF1B1408))));
+    at = e;
+  }
+  if (at < t.length) out.add(TextSpan(text: t.substring(at)));
+  return out;
+}
+
+/// The choices shown over the words he selected.
+Widget _toolbar(BuildContext context, EditableTextState state, String bookId, int page, int para, LeafAct onAct) {
+  final v = state.textEditingValue;
+  final sel = v.selection;
+  if (!sel.isValid || sel.isCollapsed) return AdaptiveTextSelectionToolbar.editableText(editableTextState: state);
+  final s = sel.start.clamp(0, v.text.length), e = sel.end.clamp(0, v.text.length);
+  final t = v.text.substring(s, e);
+  void go(String act) {
+    onAct(page, para, s, e, t, act);
+    state.userUpdateTextEditingValue(v.copyWith(selection: TextSelection.collapsed(offset: e)), SelectionChangedCause.toolbar);
+    state.hideToolbar();
+  }
+
+  final has = BookMarks.I.coloured(bookId, page).any((m) => m.para == para && m.start < e && m.end > s);
+  return AdaptiveTextSelectionToolbar.buttonItems(
+    anchors: state.contextMenuAnchors,
+    buttonItems: [
+      ContextMenuButtonItem(label: tr('نسخ'), onPressed: () => go('copy')),
+      ContextMenuButtonItem(label: tr('نسخ مع العزو'), onPressed: () => go('cite')),
+      for (var c = 0; c < kMarkNames.length; c++) ContextMenuButtonItem(label: '${tr('تظليل')} ${tr(kMarkNames[c])}', onPressed: () => go('c$c')),
+      if (has) ContextMenuButtonItem(label: tr('إزالة التظليل'), onPressed: () => go('clear')),
+      ContextMenuButtonItem(label: tr('اقتباس'), onPressed: () => go('quote')),
+      ContextMenuButtonItem(label: tr('تحديد الكل'), onPressed: () => state.selectAll(SelectionChangedCause.toolbar)),
+    ],
+  );
+}
+
+/// What a page holds, top to bottom: its paragraphs and headings, its footnotes, the reader's own note.
+List<Widget> _leafKids(BuildContext context,
+    {required String bookId, required int page, required BookLeaf leaf, required double f, required bool last, ValueChanged<String>? onPick, LeafAct? onAct}) {
+  final brown = brownOf(context);
+  final soft = softInk(context);
+  final marks = bookId.isEmpty ? const <BookMark>[] : BookMarks.I.coloured(bookId, page);
+  return [
+    for (var k = 0; k < leaf.paras.length; k++)
+      if (leaf.paras[k].$2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: _headGap),
+          child: Text(leaf.paras[k].$1, textAlign: TextAlign.center, style: _head(f, brown)),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.only(bottom: _gap),
+          child: SelectableText.rich(
+            TextSpan(children: _spans(context, leaf.paras[k].$1, [for (final m in marks) if (m.para == k) m])),
+            textAlign: TextAlign.justify,
+            textDirection: TextDirection.rtl,
+            style: _body(f),
+            contextMenuBuilder: onAct == null || bookId.isEmpty ? null : (ctx, st) => _toolbar(ctx, st, bookId, page, k, onAct),
+            onSelectionChanged: onPick == null
+                ? null
+                : (sel, _) {
+                    final t = leaf.paras[k].$1;
+                    if (sel.isValid && !sel.isCollapsed && sel.end <= t.length) onPick(t.substring(sel.start, sel.end));
+                  },
+          ),
+        ),
+    if (leaf.notes.isNotEmpty) ...[
+      SizedBox(
+        height: _rule,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(width: 90, height: 1, color: soft.withValues(alpha: 0.5)),
+        ),
+      ),
+      for (final n in leaf.notes)
+        Padding(
+          padding: const EdgeInsets.only(bottom: _noteGap),
+          child: SelectableText(n, textDirection: TextDirection.rtl, style: _note(f, soft)),
+        ),
+    ],
+    if (leaf.myNote != null)
+      Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: kGold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.sticky_note_2_rounded, size: 18, color: kGoldDeep),
+          const SizedBox(width: 8),
+          Expanded(child: Text(leaf.myNote!, style: TextStyle(fontSize: math.max(13, f - 4), height: 1.7))),
+        ]),
+      ),
+    if (last)
+      SizedBox(
+        height: _endH,
+        child: Center(
+          child: Text('— ${tr('تمّ الكتاب')} —', style: TextStyle(color: brown, fontWeight: FontWeight.w800, fontSize: 15)),
+        ),
+      ),
+  ];
+}
+
 class _LeafView extends StatelessWidget {
+  final String bookId;
+  final int page;
   final BookLeaf leaf;
   final double size;
   final bool fit, last;
   final ValueChanged<String>? onPick;
-  final VoidCallback? onBadge;
-  const _LeafView({required this.leaf, required this.size, required this.fit, required this.last, this.onPick, this.onBadge});
+  final LeafAct? onAct;
+  const _LeafView(
+      {required this.bookId, required this.page, required this.leaf, required this.size, required this.fit, required this.last, this.onPick, this.onAct});
 
   static const _pad = EdgeInsets.fromLTRB(20, 12, 20, 8);
-  static const double _gap = 12, _headGap = 20, _noteGap = 4, _rule = 22, _endH = 46;
-
-  TextStyle _body(double f) => TextStyle(fontFamily: 'Scheherazade', fontSize: f, height: 1.95);
-  TextStyle _head(double f, Color c) => TextStyle(fontSize: f + 1, fontWeight: FontWeight.w800, color: c, height: 1.7);
-  TextStyle _note(double f, Color c) => TextStyle(fontFamily: 'Scheherazade', fontSize: f - 5, height: 1.8, color: c);
 
   double _measure(double f, double w, TextScaler sc) {
     double h(String t, TextStyle s, TextAlign a) {
@@ -161,118 +343,44 @@ class _LeafView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brown = brownOf(context);
-    final soft = softInk(context);
-    final mq = MediaQuery.of(context);
-    final bottom = mq.padding.bottom;
-    return Stack(children: [
-      Positioned.fill(
-        bottom: bottom + 8,
-        child: LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth - _pad.horizontal;
-          final room = box.maxHeight - _pad.vertical - 2;
-          var f = size;
-          var scroll = !fit;
-          if (fit) {
-            // the largest letters, up to the small size, with which the whole page shows
-            final sc = MediaQuery.textScalerOf(context);
-            if (_measure(f, w, sc) > room) {
-              var lo = 13.0, hi = f;
-              if (_measure(lo, w, sc) > room) {
-                f = lo;
-                scroll = true; // a very full page: read it up and down rather than lose a line
-              } else {
-                for (var k = 0; k < 7; k++) {
-                  final mid = (lo + hi) / 2;
-                  if (_measure(mid, w, sc) <= room) {
-                    lo = mid;
-                  } else {
-                    hi = mid;
-                  }
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom + 8),
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth - _pad.horizontal;
+        final room = box.maxHeight - _pad.vertical - 2;
+        var f = size;
+        var scroll = !fit;
+        if (fit) {
+          // the largest letters, up to the small size, with which the whole page shows
+          final sc = MediaQuery.textScalerOf(context);
+          if (_measure(f, w, sc) > room) {
+            var lo = 13.0, hi = f;
+            if (_measure(lo, w, sc) > room) {
+              f = lo;
+              scroll = true; // a very full page: read it up and down rather than lose a line
+            } else {
+              for (var k = 0; k < 7; k++) {
+                final mid = (lo + hi) / 2;
+                if (_measure(mid, w, sc) <= room) {
+                  lo = mid;
+                } else {
+                  hi = mid;
                 }
-                f = lo;
               }
+              f = lo;
             }
           }
-          final kids = <Widget>[
-            for (final p in leaf.paras)
-              if (p.$2)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: _headGap, top: 0),
-                  child: Text(p.$1, textAlign: TextAlign.center, style: _head(f, brown)),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.only(bottom: _gap),
-                  child: SelectableText(p.$1,
-                      textAlign: TextAlign.justify,
-                      textDirection: TextDirection.rtl,
-                      style: _body(f),
-                      onSelectionChanged: onPick == null
-                          ? null
-                          : (sel, _) {
-                              if (sel.isValid && !sel.isCollapsed && sel.end <= p.$1.length) onPick!(p.$1.substring(sel.start, sel.end));
-                            }),
-                ),
-            if (leaf.notes.isNotEmpty) ...[
-              SizedBox(
-                height: _rule,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Container(width: 90, height: 1, color: soft.withValues(alpha: 0.5)),
-                ),
-              ),
-              for (final n in leaf.notes)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: _noteGap),
-                  child: SelectableText(n, textDirection: TextDirection.rtl, style: _note(f, soft)),
-                ),
-            ],
-            if (leaf.myNote != null)
-              Container(
-                margin: const EdgeInsets.only(top: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: kGold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Icon(Icons.sticky_note_2_rounded, size: 18, color: kGoldDeep),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(leaf.myNote!, style: TextStyle(fontSize: math.max(13, f - 4), height: 1.7))),
-                ]),
-              ),
-            if (last)
-              SizedBox(
-                height: _endH,
-                child: Center(
-                  child: Text('— ${tr('تمّ الكتاب')} —', style: TextStyle(color: brown, fontWeight: FontWeight.w800, fontSize: 15)),
-                ),
-              ),
-          ];
-          return scroll
-              ? ListView(padding: _pad.copyWith(bottom: _pad.bottom + 40), children: kids)
-              : Padding(
-                  padding: _pad,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: kids),
-                );
-        }),
-      ),
-      // the page's number, between the bar's small buttons
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: math.max(10, bottom - 58),
-        child: Center(
-          child: InkWell(
-            onTap: onBadge,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-              decoration: BoxDecoration(color: brown.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(16)),
-              child: Text(leaf.badge, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
-            ),
-          ),
-        ),
-      ),
-    ]);
+        }
+        final kids = _leafKids(context, bookId: bookId, page: page, leaf: leaf, f: f, last: last, onPick: onPick, onAct: onAct);
+        return scroll
+            ? ListView(padding: _pad.copyWith(bottom: _pad.bottom + 40), children: kids)
+            : Padding(
+                padding: _pad,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: kids),
+              );
+      }),
+    );
   }
 }
 
@@ -399,10 +507,11 @@ class _BookPdfState extends State<BookPdf> {
               ),
             ),
           ),
+          // the volume and the page number, at the top: the foot of the page holds the reader's switch
           Positioned(
             left: 0,
             right: 0,
-            bottom: math.max(10, bottom - 58),
+            top: 8,
             child: Center(
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (widget.urls.length > 1)
@@ -425,7 +534,7 @@ class _BookPdfState extends State<BookPdf> {
                   ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                  decoration: BoxDecoration(color: brown.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(16)),
                   child: Text('${_at + 1} / $n', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
                 ),
               ]),

@@ -4,9 +4,9 @@ import '../data/kutub.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
 import 'book_pager.dart';
+import 'book_reader.dart';
 import 'browse_kit.dart';
 import 'common.dart';
-import 'durar.dart' show publishDurra;
 import 'library.dart' show BookCover, BookTile;
 
 /// The library's books, by section, each with its download cloud.
@@ -198,168 +198,56 @@ class _KitabScreenState extends State<KitabScreen> {
   }
 }
 
-/// The pages of a book, turned like a printed book. The text can be selected and copied, made
-/// larger or smaller, and a note can be written on any page.
-class KitabPageScreen extends StatefulWidget {
+/// The pages of a downloaded book, shown by the library's reader.
+class KitabPageScreen extends StatelessWidget {
   final String id;
   final Kitab book;
   final int start;
   const KitabPageScreen({super.key, required this.id, required this.book, required this.start});
-  @override
-  State<KitabPageScreen> createState() => _KitabPageScreenState();
-}
 
-class _KitabPageScreenState extends State<KitabPageScreen> {
-  late PageController _pc = PageController(initialPage: widget.start.clamp(0, widget.book.pages.length - 1));
-  late int _i = widget.start.clamp(0, widget.book.pages.length - 1);
-  bool _pdf = false;
-
-  void _flip() => setState(() {
-        if (_pdf) {
-          // back to the text at the page he was on
-          _pc.dispose();
-          _pc = PageController(initialPage: _i);
-        }
-        _pdf = !_pdf;
-      });
-
-  /// The words he marked on the page, kept for «درر».
-  String _picked = '';
-
-  List<String> get _pdfs {
-    for (final x in Kutub.I.list) {
-      if (x.id == widget.id) return x.pdf;
-    }
-    return const [];
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    BookSize.reset();
-    keepBarSmall(context);
-  }
-
-  @override
-  void dispose() {
-    _pc.dispose();
-    super.dispose();
-  }
-
-  String _cite(int i) {
-    final v = i < widget.book.vols.length ? widget.book.vols[i] : '';
-    return '[${widget.book.title}${v.isEmpty ? '' : ' (${v.startsWith('/') ? v.substring(1) : v})'}]';
+  String _v(int i) {
+    final v = i < book.vols.length ? book.vols[i] : '';
+    return v.startsWith('/') ? v.substring(1) : v;
   }
 
   /// The volume and the printed page number of page [i] («2/159»), as numbers.
   (int, int) _volPage(int i) {
-    final v = (i < widget.book.vols.length ? widget.book.vols[i] : '').split('/');
+    final v = (i < book.vols.length ? book.vols[i] : '').split('/');
     final vol = v.length == 2 ? (int.tryParse(v[0]) ?? 1) : 1;
     final pg = int.tryParse(v.length == 2 ? v[1] : '') ?? (i + 1);
     return (vol, pg);
   }
 
-  Future<void> _note() async {
-    final c = TextEditingController(text: Kutub.I.noteOf(widget.id, _i) ?? '');
-    final v = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${tr('ملاحظة على صفحة')} ${ar(_i + 1)}'),
-        content: TextField(controller: c, autofocus: true, maxLines: 6, minLines: 3, decoration: InputDecoration(hintText: tr('فائدة أو تعليق'))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('حفظ'))),
-        ],
-      ),
-    );
-    if (v != null) {
-      Kutub.I.setNote(widget.id, _i, v);
-      if (mounted) setState(() {});
-    }
-  }
-
-  Future<void> _goTo() async {
-    final c = TextEditingController();
-    final v = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('اذهب إلى صفحة')),
-        content: TextField(controller: c, autofocus: true, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: '1 – ${widget.book.pages.length}')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('اذهب'))),
-        ],
-      ),
-    );
-    final n = int.tryParse(v ?? '');
-    if (n != null && n >= 1 && n <= widget.book.pages.length) _pc.jumpToPage(n - 1);
-  }
-
-  BookLeaf _leaf(int i) {
-    final paras = [
-      for (final p in widget.book.pages[i].split(RegExp(r'\n+')))
-        if (p.trim().isNotEmpty) (p.trim(), false),
-    ];
-    final pv = (i < widget.book.vols.length ? widget.book.vols[i] : '').split('/');
-    final badge = pv.length == 2 && pv[1].isNotEmpty ? 'الجزء ${ar(int.tryParse(pv[0]) ?? 1)} • صفحة ${pv[1]}' : 'صفحة ${ar(i + 1)}';
-    return BookLeaf(paras, const [], badge, myNote: Kutub.I.noteOf(widget.id, i));
+  String _badge(int i) {
+    final pv = (i < book.vols.length ? book.vols[i] : '').split('/');
+    return pv.length == 2 && pv[1].isNotEmpty ? 'الجزء ${ar(int.tryParse(pv[0]) ?? 1)} • صفحة ${pv[1]}' : 'صفحة ${ar(i + 1)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final b = widget.book;
-    final pdfs = _pdfs;
-    return ListenableBuilder(
-      listenable: Kutub.I,
-      builder: (context, _) {
-        final hasNote = Kutub.I.noteOf(widget.id, _i) != null;
-        final vp = _volPage(_i);
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(b.chapterOf(_i), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-            actions: [
-              if (pdfs.isNotEmpty) PdfSwitch(onPdf: _pdf, onTap: _flip),
-              if (!_pdf) ...[
-                IconButton(
-                    tooltip: tr('ملاحظة على الصفحة'),
-                    onPressed: _note,
-                    icon: Icon(hasNote ? Icons.sticky_note_2_rounded : Icons.sticky_note_2_outlined, color: hasNote ? kGoldDeep : null)),
-                if (kDurarOn)
-                  IconButton(
-                    tooltip: tr('انشر ما ظلّلته في «درر»'),
-                    onPressed: () {
-                      final v = _i < b.vols.length ? b.vols[_i] : '';
-                      publishDurra(context,
-                          text: _picked,
-                          book: widget.id,
-                          title: b.title,
-                          author: b.author,
-                          cite: v.isEmpty ? 'صـ ${_i + 1}' : (v.startsWith('/') ? v.substring(1) : v),
-                          page: _i);
-                    },
-                    icon: DurarIcon(size: 23, color: IconTheme.of(context).color ?? brownOf(context)),
-                  ),
-                CopyShare('${b.pages[_i]}\n\n${_cite(_i)}'),
-                const BookSizeButton(),
-              ],
-            ],
-          ),
-          body: _pdf
-              ? BookPdf(id: widget.id, urls: pdfs, volume: (vp.$1 - 1).clamp(0, pdfs.length - 1), page: vp.$2)
-              : BookPager(
-                  count: b.pages.length,
-                  leafAt: _leaf,
-                  controller: _pc,
-                  onPage: (i) {
-                    setState(() => _i = i);
-                    _picked = '';
-                    Kutub.I.setLast(widget.id, i);
-                  },
-                  onPick: (t) => _picked = t,
-                  onBadge: _goTo,
-                ),
-        );
-      },
+    return BookReaderScreen(
+      start: start,
+      book: BookSource(
+        id: id,
+        title: book.title,
+        author: book.author,
+        count: book.pages.length,
+        leafAt: (i) => BookLeaf([
+          for (final p in book.pages[i].split(RegExp(r'\n+')))
+            if (p.trim().isNotEmpty) (p.trim(), false),
+        ], const [], _badge(i), myNote: Kutub.I.noteOf(id, i)),
+        chapterOf: book.chapterOf,
+        textOf: (i) => book.pages[i],
+        refOf: (i) {
+          final pv = (i < book.vols.length ? book.vols[i] : '').split('/');
+          return pv.length == 2 && pv[1].isNotEmpty ? 'ج${ar(int.tryParse(pv[0]) ?? 1)} ص${pv[1]}' : 'ص${ar(i + 1)}';
+        },
+        citeOf: (i) => '[${book.title}${_v(i).isEmpty ? '' : ' (${_v(i)})'}]',
+        heads: book.heads,
+        pdfs: Kutub.I.info(id)?.pdf ?? const [],
+        volPage: _volPage,
+        onAt: (i) => Kutub.I.setLast(id, i),
+      ),
     );
   }
 }

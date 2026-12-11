@@ -8,6 +8,9 @@ import '../services/settings.dart';
 import '../services/store.dart';
 import 'adhkar.dart';
 import 'asma.dart';
+import '../data/book_marks.dart';
+import '../data/kutub.dart';
+import 'book_saved.dart';
 import 'books.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -418,6 +421,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       onTap: () => _go(const IndexScreen()),
                     ),
                     RowTile(
+                      leading: TintSquare(Icons.collections_bookmark_rounded, brown),
+                      title: tr('محفوظات الكتب'),
+                      sub: tr('تظليلاتك واقتباساتك وعلاماتك في كتب المكتبة'),
+                      onTap: () => _go(BookSavedScreen(onOpen: (m) => openSavedMark(context, m))),
+                    ),
+                    RowTile(
                       leading: TintSquare(Icons.sticky_note_2_rounded, brown),
                       title: tr('ملاحظاتي'),
                       sub: st.notes.isEmpty ? 'ما تكتبه على الآيات' : '${ar(st.notes.length)} ملاحظة',
@@ -549,4 +558,23 @@ class _DhikrShelf extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Opens the book of something he kept, at its page.
+Future<void> openSavedMark(BuildContext context, BookMark m) async {
+  final nav = Navigator.of(context);
+  if (m.book == 'fiqh') {
+    await FiqhBook.I.load();
+    if (!context.mounted) return;
+    nav.push(MaterialPageRoute(builder: (_) => FiqhPageScreen(start: m.page.clamp(0, FiqhBook.I.pages.length - 1))));
+    return;
+  }
+  final k = await Kutub.I.open(m.book);
+  if (!context.mounted) return;
+  if (k == null) {
+    toast(context, tr('الكتاب غير محمَّل. حمّله من «كتب أهل العلم» أولًا.'));
+    return;
+  }
+  nav.push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: m.book, book: k, start: m.page.clamp(0, k.pages.length - 1))));
 }

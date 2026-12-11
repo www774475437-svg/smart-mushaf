@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../data/browse_data.dart';
 import '../services/settings.dart';
+import '../data/kutub.dart';
 import 'book_pager.dart';
+import 'book_reader.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 
@@ -181,62 +183,38 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
   }
 }
 
-/// The pages of the book one after another, as printed: the text, then the footnotes, then the page number.
-class FiqhPageScreen extends StatefulWidget {
+/// The pages of the book as printed (text, footnotes, page number), shown by the library's reader.
+class FiqhPageScreen extends StatelessWidget {
   final int start;
   const FiqhPageScreen({super.key, required this.start});
-  @override
-  State<FiqhPageScreen> createState() => _FiqhPageScreenState();
-}
-
-class _FiqhPageScreenState extends State<FiqhPageScreen> {
-  late final PageController _pc = PageController(initialPage: widget.start);
-  late int _i = widget.start;
-
-  @override
-  void initState() {
-    super.initState();
-    BookSize.reset();
-    keepBarSmall(context);
-    WidgetsBinding.instance.addPostFrameCallback((_) => AppSettings.I.setNum('fiqhPage', widget.start));
-  }
-
-  @override
-  void dispose() {
-    _pc.dispose();
-    super.dispose();
-  }
-
-  BookLeaf _leaf(int i) {
-    final pg = FiqhBook.I.pages[i];
-    return BookLeaf(
-      [for (final p in pg.paras) p.startsWith('\u0001') ? (p.substring(1), true) : (p, false)],
-      pg.notes,
-      'الجزء ${ar(pg.vol)} • صفحة ${ar(pg.no)}',
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final b = FiqhBook.I;
-    final pg = b.pages[_i.clamp(0, b.pages.length - 1)];
-    final text = pg.paras.map((p) => p.startsWith('\u0001') ? p.substring(1) : p).join('\n\n');
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(b.chapterOf(_i), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-        actions: [
-          CopyShare('$text\n\n[فقه الأدعية والأذكار، عبد الرزاق البدر (${pg.vol}/${pg.no})]'),
-          const BookSizeButton(),
-        ],
-      ),
-      body: BookPager(
+    String plain(int i) => b.pages[i].paras.map((p) => p.startsWith('\u0001') ? p.substring(1) : p).join('\n\n');
+    return BookReaderScreen(
+      start: start,
+      book: BookSource(
+        id: 'fiqh',
+        title: 'فقه الأدعية والأذكار',
+        author: 'عبد الرزاق البدر',
         count: b.pages.length,
-        leafAt: _leaf,
-        controller: _pc,
-        onPage: (i) {
-          setState(() => _i = i);
-          AppSettings.I.setNum('fiqhPage', i);
+        leafAt: (i) {
+          final pg = b.pages[i];
+          return BookLeaf(
+            [for (final p in pg.paras) p.startsWith('\u0001') ? (p.substring(1), true) : (p, false)],
+            pg.notes,
+            'الجزء ${ar(pg.vol)} • صفحة ${ar(pg.no)}',
+            myNote: Kutub.I.noteOf('fiqh', i),
+          );
         },
+        chapterOf: b.chapterOf,
+        textOf: plain,
+        refOf: (i) => 'ج${ar(b.pages[i].vol)} ص${ar(b.pages[i].no)}',
+        citeOf: (i) => '[فقه الأدعية والأذكار، عبد الرزاق البدر (${b.pages[i].vol}/${b.pages[i].no})]',
+        heads: [for (final c in b.toc) (c.title, c.volume ? 1 : 2, c.page)],
+        volPage: (i) => (b.pages[i].vol, b.pages[i].no),
+        onAt: (i) => AppSettings.I.setNum('fiqhPage', i),
       ),
     );
   }
