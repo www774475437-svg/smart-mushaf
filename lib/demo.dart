@@ -6,10 +6,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
+import 'data/book_marks.dart';
+import 'data/browse_data.dart';
+import 'data/kutub.dart';
 import 'services/audio.dart';
 import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
 import 'ui/adhkar.dart';
+import 'ui/book_saved.dart';
+import 'ui/fiqh_book.dart';
+import 'ui/kutub.dart';
 import 'ui/common.dart';
 import 'ui/hifz_method.dart';
 import 'ui/prayer_screen.dart';
@@ -191,6 +197,98 @@ class Demo {
     }
   }
 
+  /// A look at the library's reader, for checking it by eye (PART=look): each `mark` is a picture.
+  static Future<void> _look() async {
+    Future<void> go(String name, Future<void> Function() f) async {
+      try {
+        await f().timeout(const Duration(seconds: 60));
+      } catch (e) {
+        // ignore: avoid_print
+        print('DEMO look "$name" failed: $e');
+      }
+      await mark(name);
+    }
+
+    await BookMarks.I.load();
+    await FiqhBook.I.load();
+    const pg = 120;
+    final leaf = FiqhBook.I.pages[pg];
+    final para = leaf.paras.indexWhere((p) => !p.startsWith('\u0001') && p.length > 120);
+    if (para >= 0) {
+      final t = leaf.paras[para];
+      BookMarks.I.colour('fiqh', 'فقه الأدعية والأذكار', pg, 'ج${leaf.vol} ص${leaf.no}', para, 12, 70, t.substring(12, 70), 0);
+      BookMarks.I.colour('fiqh', 'فقه الأدعية والأذكار', pg, 'ج${leaf.vol} ص${leaf.no}', para, 90, 118, t.substring(90, 118), 2);
+      BookMarks.I.quote('fiqh', 'فقه الأدعية والأذكار', pg, 'ج${leaf.vol} ص${leaf.no}', t.substring(0, math.min(160, t.length)));
+    }
+    await go('r1_book', () async {
+      await open(const FiqhPageScreen(start: pg));
+      await wait(1500);
+    });
+    await go('r2_selected', () async {
+      await longPress(at(0.5, 0.42));
+      await wait(900);
+    });
+    await go('r3_scroll', () async {
+      await tapAt(at(0.5, 0.2));
+      await wait(400);
+      await tapText('نص متصل');
+      await wait(1200);
+      await scrollDown(ms: 700);
+      await wait(900);
+    });
+    await go('r4_menu', () async {
+      await tapText('كالكتاب');
+      await wait(900);
+      // the three lines: the last button of the top bar (at the left in an Arabic page)
+      await tapAt(Offset(26, MediaQueryData.fromView(WidgetsBinding.instance.platformDispatcher.views.first).padding.top + 28));
+      await wait(1100);
+    });
+    await go('r5_index', () async {
+      await tapText('الفهرس');
+      await wait(1200);
+    });
+    await go('r6_search', () async {
+      await back();
+      await tapAt(Offset(26, MediaQueryData.fromView(WidgetsBinding.instance.platformDispatcher.views.first).padding.top + 28));
+      await wait(900);
+      await tapText('بحث في الكتاب');
+      await wait(900);
+      await type('الدعاء');
+      await wait(2500);
+    });
+    await go('r7_saved', () async {
+      FocusManager.instance.primaryFocus?.unfocus();
+      BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
+      await wait(600);
+      await open(BookSavedScreen(onOpen: (_) {}));
+      await wait(1200);
+    });
+    await go('r8_quotes', () async {
+      await tapText('الاقتباسات', contains: true);
+      await wait(900);
+    });
+    // a downloaded book that has a printed copy: the switch with its three ways
+    await go('r9_kitab', () async {
+      BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
+      await Kutub.I.load();
+      final b = Kutub.I.list.firstWhere((x) => x.pdf.isNotEmpty, orElse: () => Kutub.I.list.first);
+      if (!Kutub.I.have.contains(b.id)) await Kutub.I.download(b);
+      final k = await Kutub.I.open(b.id);
+      await open(KitabPageScreen(id: b.id, book: k!, start: math.min(30, k.pages.length - 1)));
+      await wait(1500);
+    });
+    await go('r10_pdf', () async {
+      await tapText('مصوّر PDF');
+      await wait(18000);
+    });
+    await go('r11_night', () async {
+      await tapText('كالكتاب');
+      AppSettings.I.theme = ReadTheme.night;
+      await wait(1500);
+    });
+    AppSettings.I.theme = ReadTheme.day;
+  }
+
   /// The whole tour, in three parts of about half a minute each (one store film per part).
   /// [show] moves between the bottom sections when a touch on their names does not find them.
   static Future<void> run(void Function(int tab) show) async {
@@ -208,6 +306,11 @@ class Demo {
 
     // which part to play (the simulator gives PART=1/2/3 for one short film each; none: all)
     final part = Platform.environment['PART'] ?? '';
+    if (part == 'look') {
+      await _look();
+      await mark('end');
+      return;
+    }
     if (part.isEmpty || part == '1') {
       // ---------- part 1: the mushaf
       await _step('مصحف المدينة بخط واضح', () async {
