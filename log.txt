@@ -1,0 +1,20 @@
+DEMO r1_book
+DEMO r2_selected
+DEMO tap "نص متصل" at 188,884
+DEMO r3_scroll
+DEMO tap "كالكتاب" at 261,884
+DEMO r4_menu
+DEMO tap "الفهرس" at 326,466
+DEMO r5_index
+DEMO tap "بحث في الكتاب" at 304,541
+DEMO r6_search
+DEMO r7_saved
+DEMO tap "الاقتباسات" at 220,142
+DEMO r8_quotes
+DEMO r9_kitab
+DEMO tap "مصوّر PDF" at 147,884
+DEMO r10_pdf
+DEMO tap "كالكتاب" at 300,884
+DEMO r11_night
+DEMO end
+DEMO"' '--style' 'compact'
