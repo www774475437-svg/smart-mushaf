@@ -254,3 +254,32 @@ if __name__ == '__main__':
         assert len(short) <= 80, (code, len(short))
         assert len(full) <= 4000, (code, len(full))
         print(code, len(title), len(short), len(full))
+
+# the App Store's own words: (subtitle ≤30, keywords ≤100, promotional text ≤170), and Apple's language code
+APPLE = {
+    'ar': ('ar-SA', 'ديونك ومحلّك في دفتر واحد', 'دفتر,ديون,حسابات,محل,تاجر,زبائن,كشف حساب,صندوق,مصروف,دين,سلف,أقساط,عملات',
+           'عرض الإطلاق: كل تاجر جديد يستعمل كل الميزات شهرًا كاملًا مجانًا. شغّل وضع التاجر، وزبونك يُقرّ برصيده من رابط.'),
+    'en': ('en-US', 'Debts and your shop, one book', 'ledger,debt,credit,shop,merchant,customers,statement,cashbox,expenses,khata,loan,IOU',
+           'Launch offer: every new merchant gets every feature free for a month. Turn on merchant mode, and customers confirm their balance by link.'),
+    'ur': ('ur', 'ادھار اور دکان ایک کھاتے میں', 'کھاتہ,ادھار,حساب,دکان,تاجر,گاہک,بقایا,خرچ,گلہ,قرض,قسط',
+           'لانچ آفر: ہر نئے تاجر کے لیے پورا ایک مہینہ ساری خصوصیات مفت۔ تاجر موڈ چالو کریں، گاہک لنک سے بقایا کی تصدیق کرے۔'),
+    'hi': ('hi', 'उधार और दुकान एक खाते में', 'खाता,उधार,हिसाब,दुकान,व्यापारी,ग्राहक,बही,खर्च,गल्ला,कर्ज़,किस्त,khata',
+           'लॉन्च ऑफ़र: हर नए व्यापारी को पूरा एक महीना सभी सुविधाएँ मुफ़्त। व्यापारी मोड चालू करें, ग्राहक लिंक से बाकी की पुष्टि करे।'),
+    'bn': ('bn-BD', 'বাকি আর দোকান এক খাতায়', 'খাতা,বাকি,হিসাব,দোকান,ব্যবসায়ী,ক্রেতা,খরচ,ক্যাশ,ঋণ,কিস্তি',
+           'লঞ্চ অফার: প্রতিটি নতুন ব্যবসায়ী পুরো এক মাস সব সুবিধা বিনামূল্যে পান। ব্যবসায়ী মোড চালু করুন, ক্রেতা লিংকে বাকি নিশ্চিত করেন।'),
+    'zh': ('zh-Hans', '借贷和店铺，一本账', '记账,账本,借贷,欠款,店铺,商家,顾客,对账单,钱箱,支出,分期,汇率',
+           '上线优惠：每位新商家可免费使用全部功能一个月。开启商家模式，顾客点链接即可确认余额。'),
+    'tr': ('tr', 'Veresiye ve dükkân, bir defter', 'veresiye,defter,borç,alacak,dükkân,esnaf,müşteri,kasa,gider,taksit,döviz',
+           'Açılış teklifi: her yeni esnaf tüm özellikleri bir ay ücretsiz kullanır. Esnaf modunu açın, müşteri bakiyesini bağlantıyla onaylasın.'),
+    'fr': ('fr-FR', 'Dettes et boutique, un carnet', 'carnet,dettes,crédit,comptes,boutique,commerçant,clients,relevé,caisse,dépenses',
+           'Offre de lancement : chaque nouveau commerçant profite de tout gratuitement pendant un mois. Activez le mode commerçant ; le client confirme par lien.'),
+    'id': ('id', 'Utang dan toko di satu buku', 'buku kas,utang,piutang,catatan,toko,pedagang,pelanggan,kas,pengeluaran,cicilan',
+           'Penawaran peluncuran: setiap pedagang baru memakai semua fitur gratis selama sebulan. Aktifkan mode pedagang; pelanggan konfirmasi via tautan.'),
+}
+NAMES = {'ar': 'دفتر الحسابات الذكي', 'en': 'Smart Ledger', 'ur': 'سمارٹ کھاتہ بک', 'hi': 'स्मार्ट खाता', 'bn': 'স্মার্ট খাতা',
+         'zh': '智能账本', 'tr': 'Akıllı Defter', 'fr': 'Registre intelligent', 'id': 'Buku Kas Pintar'}
+
+if __name__ == '__main__':
+    for k, (loc, sub, kw, promo) in APPLE.items():
+        assert len(sub) <= 30 and len(kw) <= 100 and len(promo) <= 170, (k, len(sub), len(kw), len(promo))
+    print('apple ok')

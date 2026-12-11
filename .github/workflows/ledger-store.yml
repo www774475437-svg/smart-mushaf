@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       do:
-        description: look / prepare / submit
+        description: look / prepare / submit / langs-look / langs-send
         default: look
       min_build:
         description: the first build number that may be attached
@@ -22,5 +22,13 @@ jobs:
       MIN_BUILD: ${{ inputs.min_build }}
     steps:
       - uses: actions/checkout@v4
-      - run: git clone -q --depth 1 -b store-shots https://github.com/www774475437-svg/smart-ledger shots || mkdir shots
-      - run: pip install -q pyjwt cryptography && python3 tool/ledger_store.py
+      - if: ${{ !startsWith(inputs.do, 'langs') }}
+        run: git clone -q --depth 1 -b store-shots https://github.com/www774475437-svg/smart-ledger shots || mkdir shots
+      - if: ${{ !startsWith(inputs.do, 'langs') }}
+        run: pip install -q pyjwt cryptography && python3 tool/ledger_store.py
+      # every language: «ارفع على أبل» (langs-send); langs-look only shows what is ready
+      - if: ${{ startsWith(inputs.do, 'langs') }}
+        run: |
+          git clone -q --depth 1 -b store-media https://github.com/www774475437-svg/smart-ledger media || mkdir media
+          pip install -q pyjwt cryptography
+          DO=$([ "${{ inputs.do }}" = "langs-send" ] && echo send || echo look) python3 tool/ledger_store_langs.py
