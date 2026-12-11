@@ -34,12 +34,21 @@ ONLY = os.environ.get('ONLY', '')
 if ONLY != 'products':
   edit = ok(s.post(f'{A}/edits'), 'open edit')['id']
   E = f'{A}/edits/{edit}'
-  for lang in ('ar',):
-      ok(s.put(f'{E}/listings/{lang}', json={'language': lang, 'title': 'دفتر الحسابات الذكي', 'shortDescription': rd('short.txt'), 'fullDescription': rd('full.txt')}), 'listing ' + lang)
-      for kind, files in (('icon', [D + 'icon512.png']), ('featureGraphic', [D + 'feature.png']), ('phoneScreenshots', sorted(glob.glob(D + '[0-9]-*.png')))):
-          s.delete(f'{E}/listings/{lang}/{kind}')
-          for f in files:
-              ok(s.post(f'{U}/edits/{edit}/listings/{lang}/{kind}?uploadType=media', data=open(f, 'rb').read(), headers={'Content-Type': 'image/png'}), f'{kind} {os.path.basename(f)}', False)
+  # the store page in every language: texts, and the pictures made in smart-ledger (store-media branch)
+  if os.environ.get('LISTING', 'yes') != 'no':
+      sys.path.insert(0, 'tool/store/ledger')
+      from listing import L
+      SM = os.environ.get('STORE_MEDIA', '/tmp/sm')
+      for code, lang, title, short, full in L:
+          ok(s.put(f'{E}/listings/{code}', json={'language': code, 'title': title, 'shortDescription': short, 'fullDescription': full}), 'listing ' + code)
+          shots = sorted(glob.glob(f'{SM}/{lang}/play/*.png'))[:8] or (sorted(glob.glob(D + '[0-9]-*.png')) if lang == 'ar' else [])
+          feat = f'{SM}/{lang}/feature.png' if os.path.exists(f'{SM}/{lang}/feature.png') else D + 'feature.png'
+          for kind, files in (('icon', [D + 'icon512.png']), ('featureGraphic', [feat]), ('phoneScreenshots', shots)):
+              if not files:
+                  continue
+              s.delete(f'{E}/listings/{code}/{kind}')
+              for f in files:
+                  ok(s.post(f'{U}/edits/{edit}/listings/{code}/{kind}?uploadType=media', data=open(f, 'rb').read(), headers={'Content-Type': 'image/png'}), f'{code} {kind} {os.path.basename(f)}', False)
 
   aab = os.environ.get('AAB')
   if aab and os.path.exists(aab):

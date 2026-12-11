@@ -13,6 +13,9 @@ on:
       only:
         description: 'products: only create subscriptions and support products'
         default: ''
+      listing:
+        description: 'send the store page in every language (yes/no)'
+        default: 'yes'
 
 permissions:
   contents: read
@@ -34,8 +37,12 @@ jobs:
           echo "tag $T"
           U=$(curl -s https://api.github.com/repos/www774475437-svg/smart-ledger/releases/tags/$T | python3 -c "import sys,json;print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.aab')][0])")
           curl -sL "$U" -o "$RUNNER_TEMP/app.aab" && ls -la "$RUNNER_TEMP/app.aab"
+      - name: The store pictures of every language
+        if: inputs.listing != 'no'
+        run: git clone -q --depth 1 -b store-media https://github.com/www774475437-svg/smart-ledger /tmp/sm && ls /tmp/sm
       - name: Send
         env:
+          LISTING: ${{ inputs.listing }}
           AAB: ${{ runner.temp }}/app.aab
           TRACK: ${{ inputs.track }}
           STATUS: ${{ inputs.status }}
