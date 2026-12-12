@@ -29,8 +29,8 @@ def api(method, path, body=None):
         r = urllib.request.urlopen(req, timeout=90).read()
         return json.loads(r) if r else {}
     except urllib.error.HTTPError as x:
-        msg = x.read().decode()[:2000]
-        print('HTTP', x.code, method, path.split('?')[0], msg)
+        msg = x.read().decode()[:12000]
+        print('HTTP', x.code, method, path.split('?')[0], msg[:600])
         return {'error': x.code, 'msg': msg}
 
 
@@ -117,23 +117,20 @@ if info:
         'secondaryCategory': {'data': {'type': 'appCategories', 'id': 'EDUCATION'}}}}}), 'category: Reference / Education')
     ard = api('GET', f"/v1/appInfos/{info['id']}/ageRatingDeclaration").get('data')
     if ard:
-        BOOL = {'gambling', 'unrestrictedWebAccess', 'lootBox', 'messagingAndChat', 'userGeneratedContent', 'advertising',
-                'ageAssurance', 'parentalControls', 'healthOrWellnessTopics', 'seventeenPlus', 'isAdvertising'}
-        SKIP = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl'}
+        # كل سؤال إمّا نعم/لا وإمّا درجة؛ نجرّب «NONE» لكل سؤال لنعرف نوعه، ثم نرسل الأجوبة كلها معًا
+        SKIP = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride',
+                'developerAgeRatingInfoUrl', 'gracRatingClassificationNumber'}
         want = {}
         for k, v in ard['attributes'].items():
             if k in SKIP:
                 continue
-            want[k] = False if (k in BOOL or isinstance(v, bool)) else 'NONE'
-        r = api('PATCH', f"/v1/ageRatingDeclarations/{ard['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': ard['id'], 'attributes': want}})
-        if 'error' in r:  # جرّب كل سؤال وحده
-            for k, v in want.items():
-                rr = api('PATCH', f"/v1/ageRatingDeclarations/{ard['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': ard['id'], 'attributes': {k: v}}})
-                if 'error' in rr:
-                    alt = 'NONE' if isinstance(v, bool) else False
-                    api('PATCH', f"/v1/ageRatingDeclarations/{ard['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': ard['id'],
-                        'attributes': {k: alt}}})
-        print('age rating: all answers «none» (4+)')
+            if isinstance(v, bool):
+                want[k] = False
+                continue
+            rr = api('PATCH', f"/v1/ageRatingDeclarations/{ard['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': ard['id'], 'attributes': {k: 'NONE'}}})
+            want[k] = False if 'ATTRIBUTE.TYPE' in rr.get('msg', '') else 'NONE'
+        print('age rating answers:', want)
+        ok(api('PATCH', f"/v1/ageRatingDeclarations/{ard['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': ard['id'], 'attributes': want}}), 'age rating 4+')
     ilocs = {l['attributes']['locale']: l for l in api('GET', f"/v1/appInfos/{info['id']}/appInfoLocalizations").get('data', [])}
     for lang, loc in LOC.items():
         v = L[lang]
