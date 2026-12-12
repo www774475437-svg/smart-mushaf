@@ -1,0 +1,116 @@
+name: Quran Chroma Mac
+
+# The Mac version of «القرآن كروما» (Intel and Apple chips together), sent to App Store Connect under the same
+# app record as the iPhone (one purchase for both), so it shows in TestFlight on the Mac. Its code lives in the
+# quran-chroma repository (folder mac); the signing is kept here. Nothing is sent for App Review from here.
+on:
+  workflow_dispatch:
+    inputs:
+      ver:
+        description: 'Mac version number'
+        type: string
+        default: '1.0'
+
+concurrency:
+  group: chroma-mac
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      BID: com.abualathari.quranChroma
+      MAC_VER: ${{ inputs.ver || '1.0' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            signing
+            tool/mac_asc.py
+            tool/chroma_asc.py
+      - uses: actions/checkout@v4
+        with:
+          repository: www774475437-svg/quran-chroma
+          path: chroma
+
+      - name: The Mac version in App Store Connect
+        run: |
+          python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
+          python3 tool/mac_asc.py probe
+
+      - name: Build (Intel and Apple chips together)
+        run: |
+          brew install xcodegen
+          cd chroma/mac && xcodegen generate
+          N=$((500 + ${{ github.run_number }}))
+          ( set -o pipefail; xcodebuild -project QuranChromaMac.xcodeproj -scheme QuranChroma -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" build \
+            CODE_SIGNING_ALLOWED=NO ARCHS="x86_64 arm64" ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION=$MAC_VER CURRENT_PROJECT_VERSION=$N | tail -30 )
+          APP="$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release/*.app | head -1)"
+          echo "APP=$APP" >> $GITHUB_ENV
+          lipo -info "$APP/Contents/MacOS/"*
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Contents/Info.plist"
+          ls "$APP/Contents/Resources"; ls "$APP/Contents/Resources/web" | wc -l
+          "$APP/Contents/MacOS/"* > run.log 2>&1 & PID=$!
+          sleep 20; kill -0 $PID && echo "still running after 20s" || echo "APP EXITED"; kill $PID || true; tail -20 run.log
+          screencapture -x "$RUNNER_TEMP/shot.png" || true
+
+      - name: Sign and send to App Store Connect (TestFlight on the Mac)
+        run: |
+          K="$RUNNER_TEMP/ci.keychain-db"
+          security create-keychain -p ci "$K"; security set-keychain-settings -lut 21600 "$K"; security unlock-keychain -p ci "$K"
+          add() {
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$1" -out "$RUNNER_TEMP/k.key" -pass env:KEY_PASSWORD
+            openssl x509 -inform DER -in "$2" -out "$RUNNER_TEMP/c.pem"
+            openssl pkcs12 -export -legacy -inkey "$RUNNER_TEMP/k.key" -in "$RUNNER_TEMP/c.pem" -out "$RUNNER_TEMP/c.p12" -passout pass:ci || \
+              openssl pkcs12 -export -inkey "$RUNNER_TEMP/k.key" -in "$RUNNER_TEMP/c.pem" -out "$RUNNER_TEMP/c.p12" -passout pass:ci
+            security import "$RUNNER_TEMP/c.p12" -P ci -A -k "$K"
+            rm -f "$RUNNER_TEMP/k.key"
+          }
+          add signing/ios_dist.key.enc signing/ios_dist.cer
+          add signing/mac_installer.key.enc signing/mac_installer.cer
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$K" > /dev/null
+          security list-keychains -d user -s "$K" login.keychain-db
+          SIGN=$(security find-identity -v -p codesigning "$K" | grep "Apple Distribution" | head -1 | awk '{print $2}')
+          INST=$(security find-identity -v "$K" | grep -E "Installer" | head -1 | sed -E 's/.*"(.*)".*/\1/')
+          echo "sign=$SIGN inst=$INST"
+          python3 -c "import json,os;e=os.environ;json.dump({'key_id':e['ASC_KEY_ID'],'issuer_id':e['ASC_ISSUER_ID'],'key':e['ASC_KEY_P8'],'in_house':False},open(os.path.join(e['RUNNER_TEMP'],'asc.json'),'w'))"
+          fastlane sigh --platform macos --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier $BID \
+            --provisioning_name "Chroma Mac Store" --force --output_path "$RUNNER_TEMP/pp"
+          rm -f "$RUNNER_TEMP/asc.json"
+          cp "$(ls "$RUNNER_TEMP"/pp/*.provisionprofile | head -1)" "$APP/Contents/embedded.provisionprofile"
+          security cms -D -i "$APP/Contents/embedded.provisionprofile" | plutil -extract Entitlements xml1 -o - - | head -40
+          python3 - <<'PY'
+          import plistlib, os
+          e = plistlib.load(open('chroma/mac/QuranChroma/QuranChroma.entitlements', 'rb'))
+          t = os.environ['APPLE_TEAM_ID']
+          e['com.apple.application-identifier'] = t + '.' + os.environ['BID']
+          e['com.apple.developer.team-identifier'] = t
+          plistlib.dump(e, open(os.environ['RUNNER_TEMP'] + '/app.entitlements', 'wb'))
+          print(sorted(e))
+          PY
+          codesign -f -s "$SIGN" --keychain "$K" --entitlements "$RUNNER_TEMP/app.entitlements" "$APP"
+          codesign --verify --deep --strict "$APP" && echo "signature ok"
+          codesign -d --entitlements - "$APP" 2>/dev/null | head -30
+          productbuild --component "$APP" /Applications --sign "$INST" --keychain "$K" "$RUNNER_TEMP/QuranChroma.pkg"
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          xcrun altool --validate-app -f "$RUNNER_TEMP/QuranChroma.pkg" -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" || true
+          xcrun altool --upload-app -f "$RUNNER_TEMP/QuranChroma.pkg" -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: TestFlight testers
+        run: TESTERS=1 python3 tool/chroma_asc.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-shot
+          path: ${{ runner.temp }}/shot.png
+          if-no-files-found: ignore
