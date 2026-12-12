@@ -196,7 +196,7 @@ if info:
                                    'matureOrSuggestiveThemes', 'violenceCartoonOrFantasy', 'violenceRealistic', 'violenceRealisticProlongedGraphicOrSadistic',
                                    'gunsOrOtherWeapons')}
         attrs.update({'gambling': False, 'unrestrictedWebAccess': False, 'messagingAndChat': False, 'userGeneratedContent': True,
-                      'advertising': False, 'lootBox': False, 'healthOrWellnessTopics': False, 'parentalControls': False, 'ageAssurance': False})
+                      'advertising': False, 'lootBox': False, 'socialMedia': True, 'healthOrWellnessTopics': False, 'parentalControls': False, 'ageAssurance': False})
         r = api('PATCH', f"/v1/ageRatingDeclarations/{ar['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': attrs}})
         if 'error' in r:
             # an older set of questions: send only those the server knows
