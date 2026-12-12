@@ -91,6 +91,7 @@ jobs:
           rm -rf test
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
           APPLE_TEAM_ID=$APPLE_TEAM_ID PROFILE_NAME="$PROFILE_NAME" BUNDLE_ID="$BUNDLE_ID" python3 tool/patch_ios.py
+          ruby tool/ios_lproj.rb || (sudo gem install xcodeproj && ruby tool/ios_lproj.rb)
 
       - name: Build
         if: steps.asc.outputs.ready == '1'
@@ -110,7 +111,7 @@ jobs:
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
-          flutter build ipa --release --build-name=1.2.0 --build-number=$N --export-options-plist="$RUNNER_TEMP/eo.plist"
+          flutter build ipa --release --build-name=1.3.0 --build-number=$N --export-options-plist="$RUNNER_TEMP/eo.plist"
 
       - name: Upload to App Store Connect
         if: steps.asc.outputs.ready == '1'
