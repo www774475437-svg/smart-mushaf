@@ -110,7 +110,7 @@ jobs:
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
-          flutter build ipa --release --build-name=1.1.0 --build-number=$N --export-options-plist="$RUNNER_TEMP/eo.plist"
+          flutter build ipa --release --build-name=1.2.0 --build-number=$N --export-options-plist="$RUNNER_TEMP/eo.plist"
 
       - name: Upload to App Store Connect
         if: steps.asc.outputs.ready == '1'
