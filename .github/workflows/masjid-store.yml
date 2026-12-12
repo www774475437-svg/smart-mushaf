@@ -1,0 +1,31 @@
+name: Masjid Translate App Store page
+
+# The App Store page of «ترجمة المسجد» in every language, and sending it to Apple's review.
+# Runs when tool/masjid_store_do.txt changes (its first line: look / prepare / submit).
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: look / prepare / submit
+        default: look
+  push:
+    branches: [main]
+    paths: ['tool/masjid_store_do.txt']
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      PHONE: ${{ secrets.REVIEW_PHONE }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone -q --depth 1 https://github.com/www774475437-svg/masjid-translate masjid
+          git clone -q --depth 1 -b store-media https://github.com/www774475437-svg/masjid-translate media || mkdir media
+          pip install -q pyjwt cryptography
+          DO="${{ inputs.do }}"; [ -z "$DO" ] && DO=$(head -1 tool/masjid_store_do.txt)
+          DO=$DO python3 tool/masjid_store.py
