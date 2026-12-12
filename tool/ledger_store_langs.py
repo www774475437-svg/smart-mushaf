@@ -58,6 +58,8 @@ aid = app['id']
 vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=5')['data']
 for v in vs:
     print('version', v['attributes']['versionString'], v['attributes'].get('appStoreState'))
+for rs in api('GET', f'/v1/apps/{aid}/reviewSubmissions?limit=5').get('data', []):
+    print('submission', rs['attributes'].get('state'), 'sent', rs['attributes'].get('submittedDate'))
 ver = next((v for v in vs if (v['attributes'].get('appStoreState') or '') in OPEN), None)
 locs = {l['attributes']['locale']: l for l in (api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations").get('data', []) if ver else [])}
 print('languages on the open version:', sorted(locs) if ver else 'no version open for changes')
