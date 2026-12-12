@@ -1,0 +1,9 @@
+The app is a reading library of classical Islamic books (Arabic). Everything works without an account: open any book from the home page or the library tab, read it in three modes (book pages, continuous text, scanned PDF), search, highlight and quote.
+
+Sign in is optional and only for the community section «فوائد القرّاء» (readers' quotes): the raised middle button of the bottom bar, then the «صفحتي» tab. It uses Sign in with Apple or Google; any Apple ID works, so no demo account is needed. Signed-in readers can publish quotes from the books, like quotes and follow other readers.
+
+User-generated content: readers publish only quotes taken from the books, with their source. The developer can delete any post and stop a user from posting (moderation tools appear only on the developer's account), and readers can message the developer from «صفحتي» to report a problem.
+
+Account deletion: «صفحتي» > «احذف حسابي» deletes the account, its page, its number and everything it published.
+
+The book texts come from the turath.io library of classical works.
