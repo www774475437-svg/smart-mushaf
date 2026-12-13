@@ -142,7 +142,17 @@ jobs:
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF
+          # the archive was built unsigned, so it carries no entitlements and the export would drop the
+          # shared app group (the widgets then read nothing). Mark each part with its entitlements first.
+          A=build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app
+          for X in "$A"/PlugIns/*.appex; do [ -d "$X" ] && codesign -f -s - --entitlements ios/TibyanWidgets/Widgets.entitlements "$X"; done
+          codesign -f -s - --entitlements ios/Runner/Runner.entitlements "$A"
           xcodebuild -exportArchive -archivePath build/ios/archive/Runner.xcarchive \
             -exportOptionsPlist eo.plist -exportPath build/ipa
+          # check: the app and its widgets must both carry the group
+          rm -rf "$RUNNER_TEMP/chk" && mkdir -p "$RUNNER_TEMP/chk" && unzip -q build/ipa/*.ipa -d "$RUNNER_TEMP/chk"
+          for B in "$RUNNER_TEMP"/chk/Payload/*.app "$RUNNER_TEMP"/chk/Payload/*.app/PlugIns/*.appex; do
+            if codesign -d --entitlements - "$B" 2>/dev/null | grep -q group.com.abualathari.smartMushaf; then echo "GROUP OK $(basename "$B")"; else echo "GROUP MISSING $(basename "$B")"; exit 1; fi
+          done
           ls -la build/ipa
           xcrun altool --upload-app -f build/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
