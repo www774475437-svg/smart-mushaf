@@ -5,7 +5,7 @@ name: Masjid Translate iOS
 # First run: registers the app identifier, then asks for the app record to be created on the site
 # (My Apps > + > New App, bundle ID com.abualathari.masjidTranslate). Run it again after that.
 # The app record «ترجمة المسجد» was created in App Store Connect on 2026-12-08 (app id 6844425251).
-# Build: version read from the app's pubspec. 1.4.0 (Dec 13): Pro engine subscription, voice orb, edge glow, blue look.
+# Build: version read from the app's pubspec. 1.4.1 (Dec 13): calm voice orb, smaller pinch-zoom text, glass side menu, free hour first, Nova-3 Arabic.
 on:
   workflow_dispatch:
   push:
