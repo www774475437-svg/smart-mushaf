@@ -14,7 +14,12 @@ e = os.environ
 tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
                  e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
 DO = e.get('DO', 'look')
-VERSION = e.get('VERSION', '1.3.0')
+# رقم النسخة من ملف التطبيق نفسه، فلا يُنسى تحديثه هنا
+try:
+    VERSION = e.get('VERSION') or next(l.split(':', 1)[1].strip().split('+')[0]
+                                       for l in open('masjid/pubspec.yaml') if l.startswith('version:'))
+except Exception:
+    VERSION = '1.4.1'
 BUNDLE = 'com.abualathari.masjidTranslate'
 SITE = 'https://www774475437-svg.github.io/masjid-translate/'
 OPEN = ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')
@@ -216,8 +221,11 @@ notes = ('Masjid Translate shows a live translation of a lecture or Friday sermo
          'To test: open the app, keep English → Arabic (or tap the languages to change them), press «Start translating» '
          'and play any English talk near the phone (e.g. a YouTube lecture). Sentences appear translated one by one; '
          'press «Finish & save» to see the lecture in History with the translation, the original and the recording. '
-         'No account or login is needed. Speech recognition uses the iOS Speech framework; translation runs on the device '
-         '(Google ML Kit). Deepgram and Gemini are optional and only used with the user\'s own key.')
+         'No account or login is needed. Two engines: «Standard» is free forever (iOS Speech framework + on-device '
+         'translation by Google ML Kit). «Pro» (Deepgram speech recognition + Gemini translation through our server) '
+         'gives every user 60 free minutes with no sign-up; after that it needs the auto-renewable monthly subscription '
+         '«masjid_pro_monthly» (with a 7-day free trial for new subscribers). The subscription page shows the price, '
+         'terms of use and privacy policy links, and a Restore Purchases button. Audio is processed in real time and not stored.')
 attrs = dict({k: v for k, v in contact.items() if v}, demoAccountRequired=False, notes=notes)
 rdv = api('GET', f'/v1/appStoreVersions/{vid}/appStoreReviewDetail').get('data')
 if rdv:
@@ -238,6 +246,14 @@ sub = rs[0] if rs else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'r
 if not sub:
     print('FAILED: the review request could not be opened')
     sys.exit(1)
+# أول اشتراك يُرسل مع النسخة نفسها
+for g in api('GET', f'/v1/apps/{aid}/subscriptionGroups?limit=10').get('data', []):
+    for sb in api('GET', f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=20").get('data', []):
+        st = sb['attributes'].get('state')
+        print('subscription', sb['attributes'].get('productId'), st)
+        if st in ('READY_TO_SUBMIT', 'DEVELOPER_ACTION_NEEDED', 'REJECTED'):
+            ok(api('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions', 'relationships': {
+                'subscription': {'data': {'type': 'subscriptions', 'id': sb['id']}}}}}), 'subscription sent with the version')
 if not api('GET', f"/v1/reviewSubmissions/{sub['id']}/items").get('data'):
     if not ok(api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
             'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
