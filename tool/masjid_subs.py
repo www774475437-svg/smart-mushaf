@@ -74,6 +74,13 @@ for loc, name, desc in (('ar-SA', 'المحرّك الأقوى', 'ترجمة أ�
            'attributes': {'locale': loc, 'name': name, 'description': desc},
            'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': sid}}}}}), 'name and description ' + loc)
 
+# التوفر في كل الدول
+if not api('GET', f'/v1/subscriptions/{sid}/subscriptionAvailability').get('data'):
+    ts = [t['id'] for t in pages('/v1/territories?limit=200') if t['id'] != 'CHN']
+    ok(api('POST', '/v1/subscriptionAvailabilities', {'data': {'type': 'subscriptionAvailabilities', 'attributes': {'availableInNewTerritories': True},
+       'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': sid}},
+                         'availableTerritories': {'data': [{'type': 'territories', 'id': t} for t in ts]}}}}), 'availability')
+
 # السعر: 3.99 دولار، ومقابله في كل الدول
 if not api('GET', f'/v1/subscriptions/{sid}/prices?limit=5').get('data'):
     pts = pages(f'/v1/subscriptions/{sid}/pricePoints?filter[territory]=USA&limit=200')
@@ -93,13 +100,6 @@ if not api('GET', f'/v1/subscriptions/{sid}/prices?limit=5').get('data'):
             if terr and terr != 'USA':
                 n += int(price(q['id'], terr))
         print(f'done: price set in {n} territories')
-
-# التوفر في كل الدول
-if not api('GET', f'/v1/subscriptions/{sid}/subscriptionAvailability').get('data'):
-    ts = [t['id'] for t in pages('/v1/territories?limit=200') if t['id'] != 'CHN']
-    ok(api('POST', '/v1/subscriptionAvailabilities', {'data': {'type': 'subscriptionAvailabilities', 'attributes': {'availableInNewTerritories': True},
-       'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': sid}},
-                         'availableTerritories': {'data': [{'type': 'territories', 'id': t} for t in ts]}}}}), 'availability')
 
 # صورة المراجعة
 shot_path = e.get('REVIEW_SHOT', '')

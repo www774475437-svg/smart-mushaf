@@ -1,0 +1,25 @@
+name: Masjid Translate subscription
+
+# Creates or completes the «المحرّك الأقوى» monthly subscription of «ترجمة المسجد» in App Store Connect
+# (names, price in every country, availability, review picture, 7-day free trial). Safe to run again.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/masjid-subs.yml
+      - tool/masjid_subs.py
+
+jobs:
+  subs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tool/masjid_subs.py
+      - run: python3 -m pip install pyjwt cryptography -q && python3 tool/masjid_subs.py
