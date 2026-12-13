@@ -5,7 +5,7 @@ name: Masjid Translate iOS
 # First run: registers the app identifier, then asks for the app record to be created on the site
 # (My Apps > + > New App, bundle ID com.abualathari.masjidTranslate). Run it again after that.
 # The app record «ترجمة المسجد» was created in App Store Connect on 2026-12-08 (app id 6844425251).
-# Build: 1.3.0 with every language, smooth live text and proper Urdu letters, short tabs (Dec 12).
+# Build: version read from the app's pubspec. 1.4.0 (Dec 13): Pro engine subscription, voice orb, edge glow, blue look.
 on:
   workflow_dispatch:
   push:
@@ -38,6 +38,7 @@ jobs:
           sparse-checkout: |
             signing
             tool/library_asc.py
+            tool/masjid_subs.py
       - uses: actions/checkout@v4
         with:
           repository: www774475437-svg/masjid-translate
@@ -112,13 +113,29 @@ jobs:
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
-          flutter build ipa --release --build-name=1.3.0 --build-number=$N --export-options-plist="$RUNNER_TEMP/eo.plist"
+          V=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
+          flutter build ipa --release --build-name=$V --build-number=$N --export-options-plist="$RUNNER_TEMP/eo.plist"
 
       - name: Upload to App Store Connect
         if: steps.asc.outputs.ready == '1'
         run: |
           ls -la app/build/ios/ipa
           xcrun altool --upload-app -f app/build/ios/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Subscription «المحرّك الأقوى» ($3.99 monthly)
+        if: steps.asc.outputs.ready == '1'
+        continue-on-error: true
+        run: |
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          python3 - <<'PY'
+          from PIL import Image
+          W, H = 1290, 2796
+          c = Image.new('RGB', (W, H), (241, 245, 252))
+          ic = Image.open('app/assets/icon.png').convert('RGB').resize((900, 900))
+          c.paste(ic, ((W - 900) // 2, 700))
+          c.save('/tmp/review.png')
+          PY
+          REVIEW_SHOT=/tmp/review.png python3 tool/masjid_subs.py
 
       - name: TestFlight testers
         if: steps.asc.outputs.ready == '1'
