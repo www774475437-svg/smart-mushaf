@@ -63,7 +63,7 @@ if ONLY != 'products':
       track = os.environ.get('TRACK', 'internal')
       for status in (os.environ.get('STATUS', 'completed'), 'draft'):
           r = s.put(f'{E}/tracks/{track}', json={'track': track, 'releases': [{'versionCodes': [str(vc)], 'status': status,
-                    'releaseNotes': [{'language': 'ar', 'text': 'إعداد الإرسال التلقائي بخطوات واضحة، و«عباراتي» الجاهزة للتفاصيل، واختيار أي شهر في الصندوق، وصور البنوك والمحافظ، وألوان أوضح للأيقونات، والصندوق ووضع التاجر وطرق الدفع.'}]}]})
+                    'releaseNotes': [{'language': 'ar', 'text': 'صندوق جديد: خزائنك (نقد وبنوك ومحافظ) والتحويل بينها، ودائرة «على ماذا صرفت»، و«لمن دفعت أكثر»، والمستحقات القادمة، و«حسبة» لتقسيم الفاتورة مع أصحابك. وصفحات ترحيب جديدة متحركة.'}]}]})
           if ok(r, f'release {vc} on {track} as {status}', False) is not None:
               break
   r = s.post(f'{E}:commit')
