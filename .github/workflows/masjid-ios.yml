@@ -5,7 +5,7 @@ name: Masjid Translate iOS
 # First run: registers the app identifier, then asks for the app record to be created on the site
 # (My Apps > + > New App, bundle ID com.abualathari.masjidTranslate). Run it again after that.
 # The app record «ترجمة المسجد» was created in App Store Connect on 2026-12-08 (app id 6844425251).
-# Build: version read from the app's pubspec. 1.4.1 (Dec 13): calm voice orb, smaller pinch-zoom text, glass side menu, free hour first, Nova-3 Arabic.
+# Build: version read from the app's pubspec. 1.5.0 (Dec 13): iPhone-style look, live sharing, big screen, summary, PDF, lecture info, lock-screen Live Activity.
 on:
   workflow_dispatch:
   push:
@@ -55,6 +55,28 @@ jobs:
           if [ -z "$ASC_KEY_P8" ]; then echo "ready=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
           python3 tool/library_asc.py
+          # the lock-screen (Live Activity) extension has its own identifier
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          e = os.environ
+          BID = e['BUNDLE_ID'] + '.Live'
+          tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 600, 'aud': 'appstoreconnect-v1'},
+                           e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
+          def api(method, path, body=None):
+              req = urllib.request.Request('https://api.appstoreconnect.apple.com' + path, method=method,
+                                           data=json.dumps(body).encode() if body else None,
+                                           headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+              try:
+                  return json.loads(urllib.request.urlopen(req, timeout=60).read() or b'{}')
+              except urllib.error.HTTPError as x:
+                  print('HTTP', x.code, x.read().decode()[:400]); return {}
+          have = [b for b in api('GET', f'/v1/bundleIds?filter[identifier]={BID}').get('data', []) if b['attributes']['identifier'] == BID]
+          if have:
+              print('live identifier already registered')
+          else:
+              r = api('POST', '/v1/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {'identifier': BID, 'name': 'Masjid Translate Live', 'platform': 'IOS'}}})
+              print('live identifier registered' if 'data' in r else 'live identifier NOT registered')
+          PY
 
       - name: Signing certificate and profile
         if: steps.asc.outputs.ready == '1'
@@ -80,10 +102,14 @@ jobs:
           PY
           fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID" \
             --provisioning_name "$PROFILE_NAME" --force --output_path "$RUNNER_TEMP/pp" --filename appstore.mobileprovision
+          fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID.Live" \
+            --provisioning_name "$PROFILE_NAME Live" --force --output_path "$RUNNER_TEMP/pp" --filename live.mobileprovision
           rm -f "$RUNNER_TEMP/asc.json"
-          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/appstore.mobileprovision")")
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$RUNNER_TEMP/pp/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          for F in appstore live; do
+            UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/$F.mobileprovision")")
+            cp "$RUNNER_TEMP/pp/$F.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          done
 
       - name: Create iOS project
         if: steps.asc.outputs.ready == '1'
@@ -94,6 +120,7 @@ jobs:
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
           APPLE_TEAM_ID=$APPLE_TEAM_ID PROFILE_NAME="$PROFILE_NAME" BUNDLE_ID="$BUNDLE_ID" python3 tool/patch_ios.py
           ruby tool/ios_lproj.rb || (sudo gem install xcodeproj && ruby tool/ios_lproj.rb)
+          LIVE_PROFILE="$PROFILE_NAME Live" LIVE_BUNDLE_ID="$BUNDLE_ID.Live" ruby tool/ios_live.rb
 
       - name: Build
         if: steps.asc.outputs.ready == '1'
@@ -109,7 +136,7 @@ jobs:
           <key>teamID</key><string>${APPLE_TEAM_ID}</string>
           <key>signingStyle</key><string>manual</string>
           <key>signingCertificate</key><string>Apple Distribution</string>
-          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string></dict>
+          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string><key>${BUNDLE_ID}.Live</key><string>${PROFILE_NAME} Live</string></dict>
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
