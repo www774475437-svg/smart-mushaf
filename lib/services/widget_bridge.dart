@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:home_widget/home_widget.dart';
 
 import 'audio.dart';
@@ -53,6 +54,8 @@ class WidgetBridge {
     }
     UserStore.I.addListener(schedule);
     Reciters.I.addListener(schedule);
+    // each time the app comes back to the front, the widgets get fresh data
+    AppLifecycleListener(onResume: schedule);
     schedule();
   }
 
@@ -100,9 +103,56 @@ class WidgetBridge {
     } catch (_) {}
   }
 
-  static Future<void> update() async {
-    if (!supported || !QuranData.I.loaded) return;
+  static int _waits = 0;
+
+  /// One part of the widgets' data; a failure in one part never stops the others.
+  static Future<void> _part(String name, Future<void> Function() f) async {
     try {
+      await f();
+    } catch (e) {
+      debugPrint('widgets $name: $e');
+    }
+  }
+
+  static Future<void> update() async {
+    if (!supported) return;
+    if (_ios) await HomeWidget.setAppGroupId('group.com.abualathari.smartMushaf');
+    // the prayer times need no Quran data: they go first
+    await _part('prayer', _prayer);
+    if (!QuranData.I.loaded) {
+      // the Quran data is still loading: come back for the rest instead of giving up
+      if (_waits++ < 30) Timer(const Duration(seconds: 2), update);
+      await _reload();
+      return;
+    }
+    _waits = 0;
+    await _part('cards', _cards);
+    await _reload();
+  }
+
+  static Future<void> _reload() async {
+    for (final n in _names) {
+      try {
+        await HomeWidget.updateWidget(name: n, androidName: n, iOSName: n);
+      } catch (_) {}
+    }
+  }
+
+  static Future<void> _prayer() async {
+    await PrayerCtl.I.init();
+    final now = DateTime.now();
+    final t = PrayerCtl.I.timesFor(now);
+    final t2 = PrayerCtl.I.timesFor(now.add(const Duration(days: 1)));
+    if (t != null && t2 != null) {
+      await _set('pr_times', [...t.times, t2.times[0]].map((e) => e.millisecondsSinceEpoch).join(','));
+    }
+    await _set('pr_city', PrayerCtl.I.city);
+    await _set('pr_hijri', '${hijriText(now, AppSettings.I.numOf('hijriShift', 0))} هـ');
+    if (_ios) await _toWatch(t == null || t2 == null ? null : [...t.times, t2.times[0]]);
+  }
+
+  static Future<void> _cards() async {
+    {
       final q = QuranData.I;
       final st = UserStore.I;
       final lp = st.lastPage;
@@ -167,20 +217,6 @@ class WidgetBridge {
         }
       }
 
-      await PrayerCtl.I.init();
-      final now = DateTime.now();
-      final t = PrayerCtl.I.timesFor(now);
-      final t2 = PrayerCtl.I.timesFor(now.add(const Duration(days: 1)));
-      if (t != null && t2 != null) {
-        await _set('pr_times', [...t.times, t2.times[0]].map((e) => e.millisecondsSinceEpoch).join(','));
-      }
-      await _set('pr_city', PrayerCtl.I.city);
-      await _set('pr_hijri', '${hijriText(now, AppSettings.I.numOf('hijriShift', 0))} هـ');
-
-      for (final n in _names) {
-        await HomeWidget.updateWidget(name: n, androidName: n, iOSName: n);
-      }
-      if (_ios) await _toWatch(t == null || t2 == null ? null : [...t.times, t2.times[0]]);
-    } catch (_) {}
+    }
   }
 }
