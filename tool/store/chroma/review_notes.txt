@@ -1,0 +1,6 @@
+Quran Chroma lets users make Quran recitation videos: pick a surah, the verses and a reciter; the app writes the verses in Uthmani script in sync with the recitation, with the tafsir (Al-Muyassar) and a translation if wanted, and exports a video in any size (reels, YouTube, square).
+
+No account is needed to use the editor and make or save videos.
+An optional account (email, Sign in with Apple or Google) is used only to publish a clip to the in-app community page «المقاطع». Every published clip has a report (flag) button; reports reach the developer, who hides any clip that breaks the rules. Each user can publish at most 2 clips a day. Users can delete their posts and their whole account from Settings.
+
+All recitations are public audio from everyayah.com / mp3quran.net; the Quran text, tafsir and translations come from public sources (alquran.cloud).

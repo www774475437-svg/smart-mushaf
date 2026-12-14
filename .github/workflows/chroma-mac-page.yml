@@ -1,0 +1,45 @@
+name: Quran Chroma Mac store page
+
+# The macOS page of «القرآن كروما» in App Store Connect: texts (copied from the iPhone page), the Mac pictures
+# (quran-chroma repo, docs/store/mac), the newest ready Mac build and the review notes; prepare, or submit for review.
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: 'prepare or submit'
+        type: string
+        default: 'prepare'
+      wait:
+        description: 'minutes to wait for the Mac build to be ready'
+        type: string
+        default: '20'
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tool/mac_page.py
+            tool/store/chroma
+      - uses: actions/checkout@v4
+        with:
+          repository: www774475437-svg/quran-chroma
+          path: chroma
+          sparse-checkout: docs/store/mac
+      - name: Store page
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BID: com.abualathari.quranChroma
+          SITE: https://chromaquran.com/
+          STORE_DIR: tool/store/chroma/
+          PICS: chroma/docs/store/mac/*.png
+          DO: ${{ inputs.do }}
+          WAIT_MIN: ${{ inputs.wait }}
+        run: |
+          python3 -m pip install pyjwt cryptography -q --break-system-packages || python3 -m pip install pyjwt cryptography -q
+          python3 tool/mac_page.py
