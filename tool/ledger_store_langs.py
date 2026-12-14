@@ -14,6 +14,7 @@ e = os.environ
 tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
                  e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
 M = 'media'
+TAKEN = {'en': ['Smart Ledger: Debts & Shop', 'Smart Ledger – Debt Book', 'Smart Debt Ledger Book'], 'zh': ['智能账本：欠款与店铺', '智能账本·借贷记账', '智能欠款账本']}
 DO = e.get('DO', 'look')
 OPEN = ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')
 
@@ -103,7 +104,11 @@ for lang, (loc, sub, kw, promo) in APPLE.items():
         il = ilocs.get(loc)
         ia = {'name': NAMES[lang], 'subtitle': sub, 'privacyPolicyUrl': 'https://www774475437-svg.github.io/smart-ledger/privacy.html'}
         if il:
-            ok(api('PATCH', f"/v1/appInfoLocalizations/{il['id']}", {'data': {'type': 'appInfoLocalizations', 'id': il['id'], 'attributes': ia}}), 'name and subtitle ' + loc)
+            # a name another app holds in that store is refused: the next of ours is tried
+            for nm in [NAMES[lang]] + TAKEN.get(lang, []):
+                ia['name'] = nm
+                if ok(api('PATCH', f"/v1/appInfoLocalizations/{il['id']}", {'data': {'type': 'appInfoLocalizations', 'id': il['id'], 'attributes': ia}}), 'name «%s» and subtitle %s' % (nm, loc)):
+                    break
         else:
             ok(api('POST', '/v1/appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(ia, locale=loc),
                'relationships': {'appInfo': {'data': {'type': 'appInfos', 'id': info['id']}}}}}), 'name and subtitle ' + loc)
