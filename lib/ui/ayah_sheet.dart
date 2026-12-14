@@ -560,7 +560,7 @@ class _AyahSheetState extends State<AyahSheet> {
                 ),
                 const _Title('المشاركة'),
                 _Tile(
-                  onTap: () => openChroma(surah: ay.s, ayah: ay.a),
+                  onTap: () => openChroma(context, surah: ay.s, ayah: ay.a),
                   child: Row(children: [
                     Icon(Icons.movie_creation_rounded, color: green),
                     const SizedBox(width: 10),
