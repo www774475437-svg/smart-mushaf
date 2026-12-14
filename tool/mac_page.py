@@ -44,8 +44,9 @@ aid = app['id']
 vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=20')['data']
 for v in vs:
     print('version', v['attributes']['platform'], v['attributes']['versionString'], v['attributes'].get('appStoreState'))
-mac = next((v for v in vs if v['attributes']['platform'] == PLAT), None)
-ios = next((v for v in vs if v['attributes']['platform'] == 'IOS'), None)
+_open = ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')
+mac = next((v for v in vs if v['attributes']['platform'] == PLAT and (v['attributes'].get('appStoreState') or '') in _open), None) or next((v for v in vs if v['attributes']['platform'] == PLAT), None)
+ios = next((v for v in vs if v['attributes']['platform'] == 'IOS'), None)  # the newest iPhone version: its texts are copied
 if not mac:
     print('FAILED: no version for', PLAT)
     sys.exit(1)
@@ -59,14 +60,14 @@ for _ in range(int(e.get('WAIT_MIN', '0')) * 2 + 1):
     bs = [b for b in api('GET', f'/v1/builds?filter[app]={aid}&filter[preReleaseVersion.platform]={PLAT}&sort=-uploadedDate&limit=5').get('data', [])]
     for b in bs:
         print('build', b['attributes']['version'], b['attributes']['processingState'])
-    good = [b for b in bs if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired')]
+    good = [b for b in bs if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired') and int(b['attributes']['version']) >= int(e.get('MIN_BUILD') or 0)]
     if good:
         b = good[0]
         api('PATCH', f"/v1/builds/{b['id']}", {'data': {'type': 'builds', 'id': b['id'], 'attributes': {'usesNonExemptEncryption': False}}})
         build_ok = ok(api('PATCH', f'/v1/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': b['id']}}),
                       'build ' + b['attributes']['version'] + ' attached')
         break
-    if bs and any(b['attributes']['processingState'] == 'INVALID' for b in bs[:1]):
+    if bs and any(b['attributes']['processingState'] == 'INVALID' and int(b['attributes']['version']) >= int(e.get('MIN_BUILD') or 0) for b in bs[:1]):
         print('FAILED: the newest Mac build was refused by Apple')
         break
     time.sleep(30)
@@ -93,7 +94,8 @@ for l in locs:
         'description': rd('tv_description.txt') if TV else (s.get('description') or rd('description.txt')),
         'keywords': s.get('keywords') or rd('keywords.txt'),
         'promotionalText': rd('tv_promo.txt') if TV else (s.get('promotionalText') or rd('promo.txt')),
-        'supportUrl': s.get('supportUrl') or SITE + 'support.html', 'marketingUrl': s.get('marketingUrl') or SITE}}}), 'page texts ' + loc)
+        'supportUrl': s.get('supportUrl') or SITE + 'support.html', 'marketingUrl': s.get('marketingUrl') or SITE,
+        **({'whatsNew': s.get('whatsNew')} if s.get('whatsNew') and mac['attributes'].get('versionString') != '1.0' else {})}}}), 'page texts ' + loc)
     if not files:
         print('FAILED: no Mac pictures')
         continue

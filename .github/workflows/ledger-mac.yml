@@ -25,7 +25,7 @@ jobs:
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       BID: com.abualathari.smartLedger
-      MAC_VER: '1.0'
+      MAC_VER: '1.1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -62,6 +62,7 @@ jobs:
         working-directory: app
         run: |
           N=$((200 + ${{ github.run_number }}))
+          echo "N=$N" >> $GITHUB_ENV
           flutter pub get
           flutter build macos --release --build-name=$MAC_VER --build-number=$N --dart-define=BUILD=$N
           APP="$PWD/$(ls -d build/macos/Build/Products/Release/*.app | head -1)"
@@ -124,4 +125,5 @@ jobs:
           STORE_DIR: tool/store/ledger/
           PICS: tool/store/ledger/mac/*.png
           WAIT_MIN: '40'
+          MIN_BUILD: ${{ env.N }}
         run: python3 tool/mac_page.py

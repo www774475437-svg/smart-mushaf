@@ -8,6 +8,7 @@ import jwt
 
 sys.path.insert(0, 'tool/store/ledger')
 from listing import L, APPLE, NAMES  # noqa: E402
+from whats_new import wn  # noqa: E402
 
 e = os.environ
 tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
@@ -55,7 +56,7 @@ def put_file(kind, rel, rel_type, rid, path, extra=None):
 
 app = api('GET', '/v1/apps?filter[bundleId]=com.abualathari.smartLedger')['data'][0]
 aid = app['id']
-vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=5')['data']
+vs = [v for v in api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=20')['data'] if v['attributes'].get('platform') == 'IOS'][:4]
 for v in vs:
     print('version', v['attributes']['versionString'], v['attributes'].get('appStoreState'))
 for rs in api('GET', f'/v1/apps/{aid}/reviewSubmissions?limit=5').get('data', []):
@@ -85,6 +86,8 @@ for lang, (loc, sub, kw, promo) in APPLE.items():
     _, full = texts[lang]
     attrs = {'description': full, 'keywords': kw, 'promotionalText': promo,
              'supportUrl': 'https://t.me/alhsaar4', 'marketingUrl': 'https://www774475437-svg.github.io/smart-ledger/'}
+    if ver['attributes'].get('versionString') != '1.0':
+        attrs['whatsNew'] = wn(loc)
     l = locs.get(loc)
     if l is None:
         r = api('POST', '/v1/appStoreVersionLocalizations', {'data': {'type': 'appStoreVersionLocalizations', 'attributes': dict(attrs, locale=loc),

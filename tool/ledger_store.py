@@ -7,6 +7,9 @@ e = os.environ
 tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
                  e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
 D = 'tool/store/ledger/'
+sys.path.insert(0, D)
+from whats_new import wn  # noqa: E402
+VER = e.get('VER') or '1.1'
 
 
 def api(method, path, body=None):
@@ -44,7 +47,7 @@ def pages(path):
 app = api('GET', '/v1/apps?filter[bundleId]=com.abualathari.smartLedger')['data'][0]
 aid = app['id']
 print('app:', app['attributes']['name'], aid, app['attributes'].get('primaryLocale'))
-vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=5')['data']
+vs = [v for v in api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=20')['data'] if v['attributes'].get('platform') == 'IOS'][:4]
 for v in vs:
     a = v['attributes']
     b = api('GET', f"/v1/appStoreVersions/{v['id']}/build").get('data')
@@ -58,7 +61,7 @@ for v in vs:
             for pv in api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data', []):
                 pa = pv['attributes']
                 print('    film', ps['attributes']['previewType'], pa.get('fileName'), (pa.get('assetDeliveryState') or {}).get('state'), (pa.get('assetDeliveryState') or {}).get('errors'), bool(pa.get('videoUrl')))
-builds = api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5').get('data', [])
+builds = api('GET', f'/v1/builds?filter[app]={aid}&filter[preReleaseVersion.platform]=IOS&sort=-uploadedDate&limit=5').get('data', [])
 for b in builds:
     print('build', b['attributes']['version'], b['attributes']['processingState'])
 groups = api('GET', f'/v1/apps/{aid}/subscriptionGroups').get('data', [])
@@ -123,8 +126,15 @@ else:
 ver = next((v for v in vs if (v['attributes'].get('appStoreState') or '') in
             ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')), None)
 if ver is None:
+    # the version before this one is in the store: the next one is opened
+    r = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': VER},
+            'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
+    ver = r.get('data')
+    print('new version opened:', VER, bool(ver))
+if ver is None:
     print('FAILED: no version open for changes')
     sys.exit(0)
+first = ver['attributes'].get('versionString') == '1.0'
 vid = ver['id']
 ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid,
    'attributes': {'copyright': '2026 أبو عبد الرحمن الأثري', 'releaseType': 'AFTER_APPROVAL'}}}), 'copyright, release after approval')
@@ -137,14 +147,21 @@ if not bs:
     print('FAILED: no ready build numbered %d or later yet' % want)
 
 for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
-    ok(api('PATCH', f"/v1/appStoreVersionLocalizations/{l['id']}", {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': {
-        'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
-        'supportUrl': 'https://t.me/alhsaar4', 'marketingUrl': 'https://www774475437-svg.github.io/smart-ledger/'}}}), 'page texts ' + l['attributes']['locale'])
+    loc = l['attributes']['locale']
+    # the Arabic page's texts are kept here; the other languages have their own (ledger_store_langs.py)
+    at = {'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
+          'supportUrl': 'https://t.me/alhsaar4', 'marketingUrl': 'https://www774475437-svg.github.io/smart-ledger/'} if loc.startswith('ar') else {}
+    if not first:
+        at['whatsNew'] = wn(loc)
+    if at:
+        ok(api('PATCH', f"/v1/appStoreVersionLocalizations/{l['id']}", {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': at}}), 'page texts ' + loc)
 
 # the 6.9-inch pictures (the size Apple asks for), from the store-shots branch of smart-ledger
 import glob
 files = sorted(glob.glob('shots/*.png'))
 for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
+    if not l['attributes']['locale'].startswith('ar'):
+        continue
     sets = api('GET', f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets").get('data', [])
     st = next((x for x in sets if x['attributes']['screenshotDisplayType'] == 'APP_IPHONE_67'), None)
     have = len(api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', [])) if st else 0
@@ -176,6 +193,8 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
 if os.path.exists(D + 'preview.mp4'):
     film = open(D + 'preview.mp4', 'rb').read()
     for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
+        if not l['attributes']['locale'].startswith('ar'):
+            continue
         sets = api('GET', f"/v1/appStoreVersionLocalizations/{l['id']}/appPreviewSets").get('data', [])
         ps = next((x for x in sets if x['attributes']['previewType'] == 'IPHONE_67'), None)
         if ps and api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data'):

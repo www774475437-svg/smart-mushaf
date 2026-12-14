@@ -8,3 +8,6 @@ Subscriptions (Smart Ledger Plus, monthly / yearly): the app is free up to 100 p
 Tips (ledger.tip.*) are optional one-time consumable support on the same page, they unlock nothing.
 
 Voice: the microphone is used only to write entries by voice; speech recognition runs on the device (a model downloaded once on request).
+
+New in 1.1: home-screen and lock-screen widgets (balances, cashbox, coming dues); a richer cashbox (boxes, transfers, budgets, repeating entries); «سامح في الباقي» (forgive the remainder of a debt); receipt images; a dues calendar; and «عمال المحل» (Shop workers) under Settings > محلّي, where a shop owner gives a worker a code so the worker can record entries from his own phone (optional; needs a second account, not required to use the app).
+The ledger is saved in the user's own account so it returns on a new phone; only the user can read it.

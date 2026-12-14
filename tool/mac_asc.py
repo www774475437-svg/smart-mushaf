@@ -41,7 +41,8 @@ elif cmd == 'probe':
         a = v['attributes']
         print('version', a['platform'], a['versionString'], a.get('appStoreState'))
     plat = e.get('PLAT', 'MAC_OS')
-    if not any(v['attributes']['platform'] == plat for v in vs):
+    OPEN = ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY', 'WAITING_FOR_REVIEW', 'IN_REVIEW')
+    if not any(v['attributes']['platform'] == plat and (v['attributes'].get('appStoreState') or '') in OPEN for v in vs):
         r = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions',
               'attributes': {'platform': plat, 'versionString': e.get('MAC_VER', '1.0.1')},
               'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
