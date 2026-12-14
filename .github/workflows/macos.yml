@@ -139,6 +139,7 @@ jobs:
           t = os.environ['APPLE_TEAM_ID']
           e['com.apple.application-identifier'] = t + '.com.abualathari.smartMushaf'
           e['com.apple.developer.team-identifier'] = t
+          e['com.apple.developer.applesignin'] = ['Default']
           plistlib.dump(e, open(os.environ['RUNNER_TEMP'] + '/app.entitlements', 'wb'))
           print(sorted(e))
           PY

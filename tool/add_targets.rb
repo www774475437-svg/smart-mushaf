@@ -19,7 +19,8 @@ copy_dir('tool/ios_ext/Widgets', 'ios/TibyanWidgets')
 copy_dir('tool/ios_ext/Watch', 'ios/TibyanWatch') if ENV['WITH_WATCH'] == '1'
 
 # the app itself shares the group with the widgets
-File.write('ios/Runner/Runner.entitlements', File.read('tool/ios_ext/Widgets/Widgets.entitlements'))
+# the app itself: the shared group, and entry with the Apple account
+File.write('ios/Runner/Runner.entitlements', File.read('tool/ios_ext/Widgets/Widgets.entitlements').sub('</dict>', "\t<key>com.apple.developer.applesignin</key>\n\t<array><string>Default</string></array>\n</dict>"))
 app.build_configurations.each do |c|
   c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'Runner/Runner.entitlements'
 end

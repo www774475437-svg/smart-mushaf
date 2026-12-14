@@ -154,5 +154,6 @@ jobs:
           for B in "$RUNNER_TEMP"/chk/Payload/*.app "$RUNNER_TEMP"/chk/Payload/*.app/PlugIns/*.appex; do
             if codesign -d --entitlements - "$B" 2>/dev/null | grep -q group.com.abualathari.smartMushaf; then echo "GROUP OK $(basename "$B")"; else echo "GROUP MISSING $(basename "$B")"; exit 1; fi
           done
+          if codesign -d --entitlements - "$RUNNER_TEMP"/chk/Payload/*.app 2>/dev/null | grep -q applesignin; then echo "SIWA OK"; else echo "SIWA MISSING"; exit 1; fi
           ls -la build/ipa
           xcrun altool --upload-app -f build/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"

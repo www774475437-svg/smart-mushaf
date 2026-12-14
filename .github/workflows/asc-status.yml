@@ -1,6 +1,10 @@
 name: Store status
 on:
   workflow_dispatch:
+    inputs:
+      siwa:
+        description: 'true = enable Sign in with Apple on the app identifier'
+        default: 'false'
 jobs:
   status:
     runs-on: ubuntu-latest
@@ -11,4 +15,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: python3 tool/asc_status.py && python3 tool/check_groups.py
+          SIWA: ${{ inputs.siwa }}
+        run: |
+          if [ "$SIWA" = "true" ]; then python3 tool/enable_siwa.py; fi
+          python3 tool/asc_status.py && python3 tool/check_groups.py
