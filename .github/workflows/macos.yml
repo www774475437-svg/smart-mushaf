@@ -33,7 +33,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-      MAC_VER: '1.0.1'
+      MAC_VER: '1.0.2'
       MAC_BUILD: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
