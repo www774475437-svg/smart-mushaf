@@ -1,36 +1,29 @@
-Tibyan Al-Quran (تبيان القرآن) is a Quran reader and memorization aid for Arabic-speaking Muslims and learners of the Quran, of all ages. It solves one problem: keeping the Quran, its tafsir (explanation), recitations, a recitation-checking tool and daily practice such as adhkar and prayer times in one organized app.
+Tibyan Al-Quran (تبيان القرآن) is a Quran reader and memorization aid for Arabic-speaking Muslims: the Quran, tafsir, recitations, a recitation-checking tool, adhkar and prayer times in one app.
 
 HOW TO USE (the Quran, tafsir, audio, adhkar and prayer times need no account and open directly; an account is optional and only used for the community quotes page "درر" and for cloud backup)
-1. The app opens on the Quran page (Madinah mushaf layout). Swipe to turn pages. Tap the screen once to show or hide the bars.
-2. Long-press a verse: tafsir, play the recitation, copy/share, bookmark, highlight, add a personal note.
-3. Long-press the surah-name frame: a card with the surah's place of revelation, verse and word counts, order, page and juz.
-4. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: prayer times, adhkar and supplications, tools such as tasbih and Hijri calendar, and the recitation check), "استمع" (Listen: reciters and audio), "المكتبة" (Library: tafsir and translation books).
-5. Recitation check (تسميع), found inside "تصفح": the user taps the microphone, recites from memory, and the app follows the words and marks errors. It runs on the device with a bundled speech model. Allow the microphone when asked. Please test it by reciting, for example, Surat Al-Fatiha.
-
-EXTERNAL SERVICES USED
-- Recitation audio: everyayah.com and mp3quran.net (streamed when the user plays a reciter).
-- Tafsir audio: islamhouse.com.
-- Translations and some tafsir texts: api.alquran.cloud and the open Quran API on jsDelivr/GitHub (downloaded when the user opens a book).
-- Offline speech model and some audio lessons: files hosted on GitHub (our own repositories).
-- Prayer times are calculated on the device; the device location is used only for that and for the qibla direction, and is only used on the device. The city name is looked up through OpenStreetMap Nominatim.
-- No analytics, no advertising, no tracking, no payment processor, no AI service.
-
-REGIONAL DIFFERENCES: the app functions the same in all regions where it is available. It is not offered in mainland China.
-
-REGULATED CONTENT / THIRD-PARTY MATERIAL: the Quran text is the King Fahd Complex (Madinah) text. Recitations and tafsir audio are streamed from their public providers listed above; the app does not host or sell them. The app is free, with no in-app purchases or subscriptions.
-
-PERMISSIONS: Microphone (recitation check, only after the user taps the microphone). Location (optional, prayer times and qibla). Background audio (recitation continues with the screen locked).
-
-SCREEN RECORDING: a recording captured on a physical iPhone, starting from app launch and showing the flow above, is attached in this App Review Information section.
+1. The app opens on the Quran page. Swipe to turn pages. Tap once to show or hide the bars.
+2. Long-press a verse: tafsir, play the recitation, copy/share, bookmark, highlight, note.
+3. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: prayer times, adhkar, tools, the recitation check, and "درر"), "استمع" (Listen), "المكتبة" (Library).
+4. Recitation check (تسميع), inside "تصفح": tap the microphone and recite from memory (e.g. Surat Al-Fatiha); the app follows the words and marks errors, on the device.
 
 ACCOUNT AND USER-GENERATED CONTENT (new in this version)
-- "درر" (Durar), opened from "تصفح": readers publish short quotes taken from the Quran and from the scholars' books inside the app, each with its source, and may write in one forum page.
-- Sign-in is optional: "Sign in with Apple" and Google are both offered (Settings > "الحساب والنسخ", or the sign-in button inside Durar). You can review by signing in with any Apple ID; no demo account is needed.
+- "درر" (Durar), opened from "تصفح": readers publish short quotes taken from the Quran and the scholars' books inside the app, each with its source, and may write in one forum page.
+- Sign-in is optional. "Sign in with Apple" and Google are both offered (Settings > "الحساب والنسخ", or the sign-in button inside Durar). Please review by signing in with any Apple ID; no demo account is needed.
 - Terms of use (EULA) are shown and must be accepted before the first sign-in; they state there is no tolerance for objectionable content or abusive users. They stay readable at Settings > "الحساب والنسخ" > "شروط الاستخدام".
 - Report: the "..." menu on every quote has "بلّغ عن الدرّة" (report); forum messages have "بلاغ". A reported quote disappears from the reporter's feed at once.
-- Block: the same menu has "احجب" (block this user); nothing from that user is shown again. The blocked list is at Settings > "الحساب والنسخ" > "المحجوبون".
+- Block: the same menus have "احجب" (block this user); nothing from that user is shown again. Blocked list: Settings > "الحساب والنسخ" > "المحجوبون".
 - Moderation: reports reach the developer and moderators inside the app; we remove offending content and ban the user from posting within 24 hours. Profile pictures are reviewed before they become visible.
 - Account deletion inside the app: Settings > "الحساب والنسخ" > "حذف الحساب". It deletes the account, the user's published quotes, name, picture and backup, and revokes the Sign in with Apple token.
 - Contact: https://t.me/alhsaar4
 
-CHANGES: The study-circles tab remains removed from the store version, so every visible button works.
+EXTERNAL SERVICES
+- Recitation audio: everyayah.com and mp3quran.net. Tafsir audio: islamhouse.com. Translations and some tafsir texts: api.alquran.cloud and files on jsDelivr/GitHub.
+- Accounts, quotes and backup: Google Firebase (Authentication and Firestore).
+- Prayer times are calculated on the device; location is used only for that and the qibla. The city name is looked up through OpenStreetMap Nominatim.
+- No analytics, no advertising, no tracking, no payments, no AI service.
+
+The app is free, with no in-app purchases. The Quran text is the King Fahd Complex (Madinah) text. Not offered in mainland China.
+
+PERMISSIONS: Microphone (recitation check only). Location (optional: prayer times, qibla). Photos (optional: choosing a profile picture). Background audio.
+
+The study-circles tab remains removed from the store version, so every visible button works.
