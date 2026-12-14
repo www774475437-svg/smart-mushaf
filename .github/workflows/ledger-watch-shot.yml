@@ -1,0 +1,58 @@
+name: Smart Ledger watch picture
+
+# Runs the Apple Watch app of «دفتر الحسابات الذكي» in the watch simulator with sample accounts and takes
+# its picture: the store asks for one once the build carries a watch app.
+on:
+  workflow_dispatch:
+
+jobs:
+  shot:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: www774475437-svg/smart-ledger
+          path: app
+      - name: Build for the watch simulator
+        run: |
+          ruby tool/ledger_watch_shot/mkproj.rb
+          xcodebuild -project W/LedgerWatch.xcodeproj -target LedgerWatch -sdk watchsimulator -configuration Debug CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/out" build | tail -5
+          ls out/Debug-watchsimulator
+      - name: Run it and take the picture
+        run: |
+          xcrun simctl list devices available | grep -i watch || true
+          DEV=$(xcrun simctl list devices available | grep -E "Apple Watch Ultra" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          KIND=APP_WATCH_ULTRA
+          if [ -z "$DEV" ]; then
+            DEV=$(xcrun simctl list devices available | grep -E "Apple Watch Series (7|8|9).*45mm" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'); KIND=APP_WATCH_SERIES_7
+          fi
+          if [ -z "$DEV" ]; then
+            DEV=$(xcrun simctl list devices available | grep -E "Apple Watch Series 1[01].*46mm" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'); KIND=APP_WATCH_SERIES_10
+          fi
+          echo "device $DEV kind $KIND"
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          B=com.abualathari.smartLedger.watchkitapp
+          xcrun simctl install "$DEV" out/Debug-watchsimulator/LedgerWatch.app
+          C=$(xcrun simctl get_app_container "$DEV" $B data)
+          mkdir -p "$C/Library/Preferences"
+          python3 - "$C/Library/Preferences/$B.plist" <<'PY'
+          import plistlib, json, sys
+          accs = [{'n': 'محمد أخي', 'b': 'عنده لي 1,200 دولار', 's': 1}, {'n': 'ناصر', 'b': 'عنده لي 550 دولار', 's': 1},
+                  {'n': 'صالح', 'b': 'عندي له 200 ريال سعودي', 's': -1}, {'n': 'أبو جمعة', 'b': 'عنده لي 10 ريال سعودي', 's': 1},
+                  {'n': 'خالد', 'b': 'خالص', 's': 0}]
+          plistlib.dump({'ctx': {'accs': json.dumps(accs, ensure_ascii=False), 'curs': json.dumps(['دولار', 'ريال سعودي'], ensure_ascii=False), 'cur': 'دولار'}}, open(sys.argv[1], 'wb'))
+          PY
+          mkdir -p shots
+          xcrun simctl launch "$DEV" $B
+          sleep 12
+          xcrun simctl io "$DEV" screenshot shots/watch-1.png
+          sleep 2
+          xcrun simctl io "$DEV" screenshot shots/watch-2.png
+          echo "$KIND" > shots/kind.txt
+          sips -g pixelWidth -g pixelHeight shots/watch-1.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watch-shots
+          path: shots
