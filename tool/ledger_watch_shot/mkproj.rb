@@ -21,6 +21,7 @@ wa.build_configurations.each do |c|
   s['CURRENT_PROJECT_VERSION'] = '1'
   s['INFOPLIST_KEY_CFBundleDisplayName'] = 'دفتر الحسابات'
   s['INFOPLIST_KEY_WKApplication'] = 'YES'
+  s['INFOPLIST_KEY_WKCompanionAppBundleIdentifier'] = 'com.abualathari.smartLedger'
   s['INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp'] = 'YES'
   s['INFOPLIST_KEY_CFBundleDevelopmentRegion'] = 'ar'
   s['CODE_SIGNING_ALLOWED'] = 'NO'
