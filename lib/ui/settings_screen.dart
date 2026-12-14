@@ -396,7 +396,7 @@ class SettingsScreen extends StatelessWidget {
     return [
       // the account first: everything he keeps goes with it
       GroupCard(children: [
-        if (!kStoreBuild)
+        if (kDurarOn)
           GroupTile(
             icon: Icons.cloud_done_rounded,
             color: const Color(0xFF8A5E24),

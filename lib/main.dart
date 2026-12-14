@@ -64,7 +64,7 @@ Future<void> main() async {
   CarWatch.start();
   WirdRun.I.load();
   UseTime.I.start().then((_) {
-    if (!kStoreBuild) Cloud.I.init().then((_) => Cloud.I.flushActivity());
+    if (kDurarOn) Cloud.I.init().then((_) => Cloud.I.flushActivity());
   });
   runApp(const SmartMushafApp());
   // the books he reads are read into memory while the app is idle, so opening them never stutters

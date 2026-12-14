@@ -12,6 +12,8 @@ import 'browse_kit.dart';
 import 'common.dart';
 import '../services/use_time.dart';
 import 'arena.dart';
+import 'account.dart' show AccountScreen;
+import 'durar_account.dart';
 import 'durar_forum.dart';
 import 'durar_more.dart';
 import 'kutub.dart';
@@ -253,6 +255,8 @@ class DurraRow extends StatelessWidget {
           ListTile(leading: const Icon(Icons.create_new_folder_outlined), title: Text(tr('أضفها إلى مجموعة')), onTap: () => Navigator.pop(ctx, 'col')),
           if (Cloud.I.isDev && !d.sample) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: Text(tr('إجراءات المطوّر')), onTap: () => Navigator.pop(ctx, 'dev')),
           if (d.mine || d.sample) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('احذف الدرّة')), onTap: () => Navigator.pop(ctx, 'del')),
+          if (!d.mine && !d.sample) ListTile(leading: const Icon(Icons.flag_outlined), title: Text(tr('بلّغ عن الدرّة')), onTap: () => Navigator.pop(ctx, 'rep')),
+          if (!d.mine && !d.sample) ListTile(leading: const Icon(Icons.block_rounded), title: Text('${tr('احجب')} ${d.by}'), onTap: () => Navigator.pop(ctx, 'blk')),
         ]),
       ),
     );
@@ -261,6 +265,8 @@ class DurraRow extends StatelessWidget {
     if (v == 'del') DurarStore.I.remove(d);
     if (v == 'col') addToCollection(c, d);
     if (v == 'dev') devDurraMenu(c, d);
+    if (v == 'rep') reportDurraSheet(c, d);
+    if (v == 'blk') blockReader(c, d.uid, d.by);
   }
 
   @override
@@ -1195,6 +1201,9 @@ class _AccountLine extends StatelessWidget {
               Icon(Icons.cloud_done_outlined, size: 18, color: soft),
               const SizedBox(width: 8),
               Expanded(child: Text(c.email.isEmpty ? tr('حسابك مربوط') : c.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft))),
+              TextButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+                  child: Text(tr('الحساب'), style: TextStyle(color: soft))),
               TextButton(onPressed: c.signOut, child: Text(tr('خروج'), style: TextStyle(color: soft))),
             ]),
           );
@@ -1211,13 +1220,8 @@ class _AccountLine extends StatelessWidget {
               const SizedBox(width: 10),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: ink, foregroundColor: _bg(context), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-                onPressed: c.busy
-                    ? null
-                    : () async {
-                        final err = await c.signIn();
-                        if (err != null && context.mounted) toast(context, err);
-                      },
-                child: Text(tr(c.busy ? 'لحظة…' : 'ادخل بحساب جوجل')),
+                onPressed: c.busy ? null : () => durarSignIn(context),
+                child: Text(tr(c.busy ? 'لحظة…' : 'ادخل بحسابك')),
               ),
             ]),
           ),

@@ -6,6 +6,7 @@ import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar.dart' show pickFace;
+import 'durar_account.dart';
 import 'hifz_extras.dart' show BackupScreen;
 
 /// «الحساب والنسخ الاحتياطي»: his records go with his account, so another phone finds them.
@@ -94,14 +95,9 @@ class _AccountScreenState extends State<AccountScreen> {
                       Text(tr('ادخل بحسابك لتُحفظ علاماتك وإحصائياتك وحفظك، فتجدها إن غيّرت الهاتف.'), style: const TextStyle(height: 1.8)),
                       const SizedBox(height: 12),
                       SoftButton(
-                          label: tr(c.busy ? 'لحظة…' : 'ادخل بحساب جوجل'),
+                          label: tr(c.busy ? 'لحظة…' : 'ادخل بحسابك'),
                           icon: Icons.login_rounded,
-                          onTap: c.busy
-                              ? null
-                              : () async {
-                                  final err = await c.signIn();
-                                  if (err != null && context.mounted) toast(context, err);
-                                }),
+                          onTap: c.busy ? null : () => durarSignIn(context)),
                     ]),
             ),
             if (c.signedIn) ...[
@@ -153,6 +149,27 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               ],
             ],
+            const SizedBox(height: 14),
+            ListCard([
+              RowTile(
+                leading: TintSquare(Icons.gavel_rounded, brownOf(context), size: 38),
+                title: tr('شروط الاستخدام'),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DurarTermsScreen())),
+              ),
+              RowTile(
+                leading: TintSquare(Icons.block_rounded, brownOf(context), size: 38),
+                title: tr('المحجوبون'),
+                sub: tr('من حجبتَهم في «درر»'),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlockedScreen())),
+              ),
+              if (c.signedIn)
+                RowTile(
+                  leading: const TintSquare(Icons.person_remove_outlined, Color(0xFFB3261E), size: 38),
+                  title: tr('حذف الحساب'),
+                  sub: tr('يُحذف حسابك وكل ما فيه نهائيًّا'),
+                  onTap: c.busy ? null : () => deleteAccountFlow(context),
+                ),
+            ]),
             const SizedBox(height: 26),
             // the copy by hand: small, and plainly not the account's
             Center(

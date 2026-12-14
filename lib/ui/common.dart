@@ -892,7 +892,7 @@ bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;
 const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5, kTabDurar = 6;
 
 /// «درر» sits beside «المجلس» and, like it, is only in the builds he tries himself.
-bool get kDurarOn => !kStoreBuild;
+bool get kDurarOn => true;
 
 /// The mark of «درر»: a paper plane, a word sent on to others; full like the other marks of the bar.
 class DurarIcon extends StatelessWidget {

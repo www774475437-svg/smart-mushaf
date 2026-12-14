@@ -299,6 +299,108 @@ class Cloud extends ChangeNotifier {
     }
   }
 
+  /// Entry with the Apple account (iPhone, iPad, Mac). Returns an Arabic error text, or null when signed in.
+  Future<String?> signInApple() async {
+    await init();
+    if (!ready) return 'تعذّر الاتصال بالخادم. تحقّق من الإنترنت ثم أعد المحاولة.';
+    busy = true;
+    notifyListeners();
+    try {
+      await FirebaseAuth.instance.signInWithProvider(AppleAuthProvider()
+        ..addScope('email')
+        ..addScope('name'));
+      user = FirebaseAuth.instance.currentUser;
+      return user == null ? 'لم يكتمل الدخول.' : null;
+    } catch (e) {
+      final t = '$e'.toLowerCase();
+      if (t.contains('cancel') || t.contains('1001')) return 'أُلغي الدخول.';
+      return 'تعذّر الدخول بحساب أبل.\n$e';
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  bool get _viaApple => user?.providerData.any((x) => x.providerId == 'apple.com') ?? false;
+
+  /// Tells the moderators about a quote that should not be in «درر».
+  Future<void> reportDurra(Durra d, String why) async {
+    if (!signedIn) return;
+    try {
+      await _db.collection('reports').add({
+        'msg': 'durra:${d.cid.isNotEmpty ? d.cid : d.id}',
+        'text': '${why.isEmpty ? '' : '[$why] '}${d.text}',
+        'by': d.by,
+        'of': d.uid,
+        'from': uid,
+        'fromName': DurarStore.I.shownName,
+        'at': DateTime.now().millisecondsSinceEpoch
+      });
+    } catch (_) {}
+  }
+
+  /// Deletes his account and what it holds: his quotes, his name and picture, his backup.
+  /// Returns an Arabic error text, or null when the account is gone.
+  Future<String?> deleteAccount() async {
+    final u = user;
+    if (u == null) return 'لست داخلًا بحساب.';
+    busy = true;
+    notifyListeners();
+    try {
+      // Apple and Google both ask that he proves it is him just before the account goes
+      String? code;
+      try {
+        if (_viaApple) {
+          final c = await u.reauthenticateWithProvider(AppleAuthProvider());
+          code = c.additionalUserInfo?.authorizationCode;
+        } else if (kIsWeb) {
+          await u.reauthenticateWithPopup(GoogleAuthProvider());
+        } else {
+          final g = GoogleSignIn(clientId: onApple ? _iosClient : null, serverClientId: _webClient, scopes: const ['email']);
+          final acc = await g.signIn();
+          if (acc == null) return 'أُلغي الحذف.';
+          final a = await acc.authentication;
+          await u.reauthenticateWithCredential(GoogleAuthProvider.credential(idToken: a.idToken, accessToken: a.accessToken));
+        }
+      } catch (e) {
+        final t = '$e'.toLowerCase();
+        if (t.contains('cancel') || t.contains('1001')) return 'أُلغي الحذف.';
+        return 'تعذّر التحقق من حسابك، فلم يُحذف شيء.\n$e';
+      }
+      final id = u.uid;
+      for (final d in [...DurarStore.I.all.where((d) => d.mine && d.cid.isNotEmpty)]) {
+        await remove(d);
+      }
+      for (final ref in [
+        _db.collection('faceReq').doc(id),
+        _db.collection('private').doc(id).collection('data').doc('main'),
+        _db.collection('inbox').doc(id),
+        _db.collection('users').doc(id),
+      ]) {
+        try {
+          await ref.delete();
+        } catch (_) {}
+      }
+      if (code != null) {
+        try {
+          await FirebaseAuth.instance.revokeTokenWithAuthorizationCode(code);
+        } catch (_) {}
+      }
+      await u.delete();
+      try {
+        if (!kIsWeb) await GoogleSignIn().signOut();
+      } catch (_) {}
+      user = null;
+      DurarStore.I.forgetAccount();
+      return null;
+    } catch (e) {
+      return 'تعذّر حذف الحساب. تحقّق من الإنترنت ثم أعد المحاولة.\n$e';
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> signOut() async {
     try {
       await FirebaseAuth.instance.signOut();

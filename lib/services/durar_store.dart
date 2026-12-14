@@ -153,6 +153,50 @@ class DurarStore extends ChangeNotifier {
     return [for (final i in ids) if (by[i] != null) by[i]!];
   }
 
+  /// Readers he blocked (by account id, or by name when the id is unknown) and quotes he hid
+  /// after reporting them: none of these is shown to him again.
+  Map<String, String> blocked = {};
+  Set<String> hidden = {};
+
+  bool isBlocked(String uid, String by) => (uid.isNotEmpty && blocked.containsKey(uid)) || blocked.containsKey('n:$by');
+
+  void _saveBlocks() {
+    _p?.setString('durarBlocked', jsonEncode(blocked));
+    _p?.setStringList('durarHidden', hidden.toList());
+  }
+
+  void block(String uid, String by) {
+    blocked[uid.isNotEmpty ? uid : 'n:$by'] = by;
+    follows.remove(by);
+    _p?.setStringList('durarFollows', follows);
+    all.removeWhere((d) => !d.mine && isBlocked(d.uid, d.by));
+    _saveBlocks();
+    _save();
+  }
+
+  void unblock(String key) {
+    blocked.remove(key);
+    _saveBlocks();
+    notifyListeners();
+  }
+
+  /// Takes one quote off his pages for good (after he reported it).
+  void hide(Durra d) {
+    hidden.add(d.cid.isNotEmpty ? d.cid : d.id);
+    if (hidden.length > 600) hidden = hidden.skip(hidden.length - 600).toSet();
+    all.remove(d);
+    _saveBlocks();
+    _save();
+  }
+
+  /// After his account is deleted: nothing of his stays marked as published.
+  void forgetAccount() {
+    all.removeWhere((d) => d.mine);
+    name = '';
+    _p?.remove('durarName');
+    _save();
+  }
+
   /// The readers he follows, by name, until the accounts are linked.
   List<String> follows = [];
   String name = '';
@@ -168,6 +212,10 @@ class DurarStore extends ChangeNotifier {
     } catch (_) {}
     fav = p.getStringList('durarFav') ?? [];
     follows = p.getStringList('durarFollows') ?? [];
+    try {
+      blocked = {for (final e in (jsonDecode(p.getString('durarBlocked') ?? '{}') as Map).entries) '${e.key}': '${e.value}'};
+    } catch (_) {}
+    hidden = (p.getStringList('durarHidden') ?? []).toSet();
     try {
       final m = jsonDecode(p.getString('durarCols') ?? '{}') as Map;
       cols = {for (final e in m.entries) '${e.key}': [for (final x in (e.value as List)) '$x']};
@@ -259,6 +307,7 @@ class DurarStore extends ChangeNotifier {
       }
       final text = '${m['text'] ?? ''}';
       if (text.length < minLen) continue;
+      if (hidden.contains(id) || (m['uid'] != me && isBlocked('${m['uid'] ?? ''}', '${m['by'] ?? ''}'))) continue;
       all.add(Durra(
           id: id,
           cid: id,

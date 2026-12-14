@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/settings.dart';
 import '../services/use_time.dart';
+import 'durar_account.dart';
 import 'durar_more.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -214,6 +215,7 @@ class _ForumScreenState extends State<ForumScreen> {
           ListTile(leading: const Icon(Icons.reply_rounded), title: Text(tr('ردّ')), onTap: () => Navigator.pop(x, 're')),
           ListTile(leading: const Icon(Icons.copy_rounded), title: Text(tr('نسخ')), onTap: () => Navigator.pop(x, 'copy')),
           if (!mine) ListTile(leading: const Icon(Icons.flag_outlined), title: Text(tr('بلاغ')), onTap: () => Navigator.pop(x, 'rep')),
+          if (!mine) ListTile(leading: const Icon(Icons.visibility_off_outlined), title: Text('${tr('احجب')} ${m['by'] ?? ''}'), onTap: () => Navigator.pop(x, 'blk')),
           if (!mine && c.isDev) ListTile(leading: const Icon(Icons.mail_outline_rounded), title: Text(tr('راسله')), onTap: () => Navigator.pop(x, 'dm')),
           if (mine || c.can('del')) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('حذف الرسالة')), onTap: () => Navigator.pop(x, 'del')),
           if (!mine && c.can('ban'))
@@ -242,7 +244,10 @@ class _ForumScreenState extends State<ForumScreen> {
         toast(context, 'نُسخت');
       case 'rep':
         await c.report(id, text, name, who);
-        if (mounted) toast(context, 'وصل بلاغك إلى المشرفين');
+        if (mounted) toast(context, c.signedIn ? 'وصل بلاغك إلى المشرفين' : 'ادخل بحسابك ليصل بلاغك إلى المشرفين');
+      case 'blk':
+        await blockReader(context, who, name);
+        if (mounted) setState(() {});
       case 'dm':
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => DmScreen(who: who, name: name)));
       case 'del':
@@ -308,7 +313,10 @@ class _ForumScreenState extends State<ForumScreen> {
                     child: StreamBuilder(
                       stream: c.ready ? c.forumStream() : null,
                       builder: (context, sn) {
-                        final docs = sn.data?.docs ?? const [];
+                        final docs = [
+                          for (final x in sn.data?.docs ?? const [])
+                            if (x.data()['uid'] == c.uid || !DurarStore.I.isBlocked('${x.data()['uid'] ?? ''}', '${x.data()['by'] ?? ''}')) x,
+                        ];
                         if (docs.isEmpty) {
                           return Center(
                               child: Padding(
@@ -373,14 +381,9 @@ class _ForumScreenState extends State<ForumScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
                       child: SoftButton(
-                          label: tr(c.busy ? 'لحظة…' : 'ادخل بحساب جوجل لتكتب'),
+                          label: tr(c.busy ? 'لحظة…' : 'ادخل بحسابك لتكتب'),
                           icon: Icons.login_rounded,
-                          onTap: c.busy
-                              ? null
-                              : () async {
-                                  final err = await c.signIn();
-                                  if (err != null && context.mounted) toast(context, err);
-                                }),
+                          onTap: c.busy ? null : () => durarSignIn(context)),
                     )
                   else if (!c.canWriteForum)
                     Padding(
