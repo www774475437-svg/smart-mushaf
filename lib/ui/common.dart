@@ -5,6 +5,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -1560,3 +1561,14 @@ void keepBarAway(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback
 
 /// [e] with the room of the bar added under it, so the last thing on a page is never hidden by the bar.
 EdgeInsets barPad(BuildContext c, EdgeInsets e) => e.copyWith(bottom: e.bottom + MediaQuery.paddingOf(c).bottom);
+
+
+/// Opens «القرآن كروما» (the verse-video maker) inside the app, in the system's in-app browser page, so it adds
+/// nothing to the app's size. With a surah and an ayah it starts from that ayah; the user then picks where to stop.
+Future<void> openChroma({int? surah, int? ayah}) async {
+  final q = surah == null ? '' : '?s=$surah&from=${ayah ?? 1}&to=${ayah ?? 1}';
+  final u = Uri.parse('https://chromaquran.com/$q');
+  if (!await launchUrl(u, mode: LaunchMode.inAppBrowserView)) {
+    await launchUrl(u, mode: LaunchMode.externalApplication);
+  }
+}

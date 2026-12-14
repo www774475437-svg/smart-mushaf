@@ -55,6 +55,14 @@ class MoreScreen extends StatelessWidget {
                 subtitle: tr('أزرار كبيرة للاستماع وأنت تقود'),
                 onTap: () => openCarMode(context)),
           ]),
+          GroupCard(title: tr('التصميم'), children: [
+            GroupTile(
+                icon: Icons.movie_creation_rounded,
+                color: const Color(0xFFB08D3C),
+                title: tr('صناعة مقطع قرآني'),
+                subtitle: tr('فيديو بالآيات وصوت القارئ والتفسير، جاهز للنشر'),
+                onTap: () => openChroma()),
+          ]),
           GroupCard(title: tr('التدبّر'), children: [
             GroupTile(
                 icon: Icons.headphones_rounded,
