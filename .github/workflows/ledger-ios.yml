@@ -7,6 +7,7 @@ name: Smart Ledger iOS
 # The app is signed while it is built, so the Sign in with Apple right is inside it.
 # 2026-12-08: membership (subscriptions, support), developer panel, account deletion; plans and support at the bottom
 # 2026-12-09: the Apple Watch app (lines said or written on the wrist) and the iPad
+# 2026-12-13: home-screen and lock-screen widgets (figures shared through a keychain group)
 on:
   workflow_dispatch:
   push:
@@ -23,6 +24,7 @@ env:
   BUNDLE_NAME: Smart Ledger
   PROFILE_NAME: Smart Ledger App Store
   WATCH_PROFILE: Smart Ledger Watch Store
+  WIDGET_PROFILE: Smart Ledger Widgets Store
 
 jobs:
   ios:
@@ -71,6 +73,8 @@ jobs:
           python3 tool/library_asc.py
           # the watch app's own identifier
           BUNDLE_ID=$BUNDLE_ID.watchkitapp BUNDLE_NAME="Smart Ledger Watch" APPLE_SIGNIN=0 GITHUB_OUTPUT=/dev/null APPLE_PUSH=0 python3 tool/library_asc.py || true
+          # the home-screen widgets' own identifier
+          BUNDLE_ID=$BUNDLE_ID.Widgets BUNDLE_NAME="Smart Ledger Widgets" APPLE_SIGNIN=0 GITHUB_OUTPUT=/dev/null APPLE_PUSH=0 python3 tool/library_asc.py || true
 
       - name: Signing certificate and profile
         if: steps.asc.outputs.ready == '1'
@@ -99,9 +103,11 @@ jobs:
             --provisioning_name "$PROFILE_NAME" --force --output_path "$RUNNER_TEMP/pp" --filename appstore.mobileprovision
           fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID.watchkitapp" \
             --provisioning_name "$WATCH_PROFILE" --force --output_path "$RUNNER_TEMP/pp" --filename watch.mobileprovision
+          fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID.Widgets" \
+            --provisioning_name "$WIDGET_PROFILE" --force --output_path "$RUNNER_TEMP/pp" --filename widgets.mobileprovision
           rm -f "$RUNNER_TEMP/asc.json"
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          for F in appstore watch; do
+          for F in appstore watch widgets; do
             UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/$F.mobileprovision")")
             cp "$RUNNER_TEMP/pp/$F.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
           done
@@ -123,14 +129,15 @@ jobs:
           echo "N=$N" >> "$GITHUB_ENV"
           flutter build ios --release --config-only --build-name=1.0.$N --build-number=$N --dart-define=BUILD=$N
           gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
-          if [ "$SIGN_IN_BUILD" = "1" ]; then W="$WATCH_PROFILE"; else W=""; fi
-          BUILD_NAME=1.0.$N BUILD_NUM=$N WATCH_PROFILE="$W" ruby tool/add_watch.rb
+          if [ "$SIGN_IN_BUILD" = "1" ]; then W="$WATCH_PROFILE"; WG="$WIDGET_PROFILE"; else W=""; WG=""; fi
+          BUILD_NAME=1.0.$N BUILD_NUM=$N WATCH_PROFILE="$W" WIDGET_PROFILE="$WG" ruby tool/add_watch.rb
           if [ "$SIGN_IN_BUILD" = "1" ]; then SIGN=""; else SIGN="CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO"; fi
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/ios/archive/Runner.xcarchive $SIGN archive 2>&1 \
             | grep -E "error:|ARCHIVE|BUILD" | head -80
           test -d build/ios/archive/Runner.xcarchive
           ls build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Watch || echo "::warning::no watch app inside"
+          ls build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/PlugIns || echo "::warning::no widgets inside"
           ls build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Metadata.appintents && echo "APPINTENTS OK" || echo "::warning::no app intents metadata"
           if [ "$SIGN_IN_BUILD" = "1" ]; then
             codesign -d --entitlements - build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
@@ -142,7 +149,7 @@ jobs:
           <key>teamID</key><string>${APPLE_TEAM_ID}</string>
           <key>signingStyle</key><string>manual</string>
           <key>signingCertificate</key><string>Apple Distribution</string>
-          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string><key>${BUNDLE_ID}.watchkitapp</key><string>${WATCH_PROFILE}</string></dict>
+          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string><key>${BUNDLE_ID}.watchkitapp</key><string>${WATCH_PROFILE}</string><key>${BUNDLE_ID}.Widgets</key><string>${WIDGET_PROFILE}</string></dict>
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
