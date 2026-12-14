@@ -98,6 +98,8 @@ for lang, (loc, sub, kw, promo) in APPLE.items():
     else:
         ok(api('PATCH', f"/v1/appStoreVersionLocalizations/{l['id']}", {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': attrs}}), 'texts ' + loc)
     if info:
+        # a new language of the version brings its own name line with it: read again before writing
+        ilocs = {x['attributes']['locale']: x for x in api('GET', f"/v1/appInfos/{info['id']}/appInfoLocalizations?limit=50").get('data', [])}
         il = ilocs.get(loc)
         ia = {'name': NAMES[lang], 'subtitle': sub, 'privacyPolicyUrl': 'https://www774475437-svg.github.io/smart-ledger/privacy.html'}
         if il:
@@ -115,8 +117,13 @@ for lang, (loc, sub, kw, promo) in APPLE.items():
             st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'},
                      'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id']}}}}}).get('data')
         else:
-            for sh in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
-                api('DELETE', f"/v1/appScreenshots/{sh['id']}")
+            old = api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', [])
+            if len(old) == len(files) and all((x['attributes'].get('assetDeliveryState') or {}).get('state') in ('COMPLETE', 'UPLOAD_COMPLETE') for x in old) and e.get('AGAIN') != '1':
+                print('pictures already there', loc)
+                st = None
+            else:
+                for sh in old:
+                    api('DELETE', f"/v1/appScreenshots/{sh['id']}")
         if st:
             n = sum(put_file('appScreenshots', 'appScreenshotSet', 'appScreenshotSets', st['id'], f) for f in files)
             print(f'done: {n} of {len(files)} pictures {loc}')
@@ -130,7 +137,12 @@ for lang, (loc, sub, kw, promo) in APPLE.items():
             ps = api('POST', '/v1/appPreviewSets', {'data': {'type': 'appPreviewSets', 'attributes': {'previewType': 'IPHONE_67'},
                      'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id']}}}}}).get('data')
         else:
-            for pv in api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data', []):
-                api('DELETE', f"/v1/appPreviews/{pv['id']}")
+            oldp = api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data', [])
+            if oldp and e.get('AGAIN') != '1':
+                print('film already there', loc)
+                ps = None
+            else:
+                for pv in oldp:
+                    api('DELETE', f"/v1/appPreviews/{pv['id']}")
         if ps:
             print(('done: ' if put_file('appPreviews', 'appPreviewSet', 'appPreviewSets', ps['id'], film, {'previewFrameTimeCode': '00:00:07:00'}) else 'FAILED: ') + 'film ' + loc)
