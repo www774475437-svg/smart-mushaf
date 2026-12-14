@@ -12,6 +12,14 @@ on:
         description: 'minutes to wait for the Mac build to be ready'
         type: string
         default: '30'
+      new_version:
+        description: 'open this version when the app is already out (e.g. 1.0.2)'
+        type: string
+        default: ''
+      min_build:
+        description: 'the first build number that may be attached'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -48,4 +56,6 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           DO: ${{ inputs.do }}
           WAIT_MIN: ${{ inputs.wait }}
+          NEW_VERSION: ${{ inputs.new_version }}
+          MIN_BUILD: ${{ inputs.min_build }}
         run: python3 tool/mac_page.py

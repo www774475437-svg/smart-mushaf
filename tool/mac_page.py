@@ -45,7 +45,13 @@ vs = api('GET', f'/v1/apps/{aid}/appStoreVersions?limit=20')['data']
 for v in vs:
     print('version', v['attributes']['platform'], v['attributes']['versionString'], v['attributes'].get('appStoreState'))
 _open = ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')
-mac = next((v for v in vs if v['attributes']['platform'] == PLAT and (v['attributes'].get('appStoreState') or '') in _open), None) or next((v for v in vs if v['attributes']['platform'] == PLAT), None)
+mac = next((v for v in vs if v['attributes']['platform'] == PLAT and (v['attributes'].get('appStoreState') or '') in _open), None)
+if mac is None and e.get('NEW_VERSION'):
+    # the app is out: an update opens a new version
+    mac = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': PLAT, 'versionString': e['NEW_VERSION']},
+              'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}}).get('data')
+    print(('done: ' if mac else 'FAILED: ') + 'new version ' + e['NEW_VERSION'])
+mac = mac or next((v for v in vs if v['attributes']['platform'] == PLAT), None)
 ios = next((v for v in vs if v['attributes']['platform'] == 'IOS'), None)  # the newest iPhone version: its texts are copied
 if not mac:
     print('FAILED: no version for', PLAT)
