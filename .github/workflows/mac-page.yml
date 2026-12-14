@@ -40,8 +40,14 @@ jobs:
           git fetch -q origin +refs/heads/mac-shots:refs/remotes/origin/mac-shots
           for f in $(git ls-tree --name-only origin/mac-shots | grep '^shot_'); do git show origin/mac-shots:$f > shots/$f; done
           ls shots
-          python3 tool/mac_shots.py
+          if ls shots/shot_*.png > /dev/null 2>&1; then python3 tool/mac_shots.py; else
+            # no fresh app pictures: the store pictures made last time
+            git fetch -q origin +refs/heads/mac-store-pics:refs/remotes/origin/mac-store-pics
+            mkdir -p mac_store && for f in $(git ls-tree --name-only origin/mac-store-pics | grep '\.png$'); do git show origin/mac-store-pics:$f > mac_store/$f; done
+            ls -la mac_store && echo "KEPT=1" >> $GITHUB_ENV
+          fi
       - name: Keep the store pictures on the mac-store-pics branch
+        if: ${{ env.KEPT != '1' }}
         run: |
           cd mac_store
           git init -q -b mac-store-pics
