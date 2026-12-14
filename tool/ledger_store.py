@@ -189,6 +189,48 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
                                  'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
     print('done: 6.9-inch pictures %d of %d' % (up, len(files)))
 
+# the iPad and Apple Watch pictures: asked for once the build runs on them. On the Arabic page (the first language);
+# the other languages show the same ones.
+def put_set(lid, kind, paths):
+    if not paths:
+        print('FAILED: no pictures for', kind)
+        return
+    sets = api('GET', f"/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets").get('data', [])
+    st = next((x for x in sets if x['attributes']['screenshotDisplayType'] == kind), None)
+    if st and len(api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', [])) >= len(paths):
+        print(kind, 'pictures already there')
+        return
+    if st is None:
+        st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': kind},
+                 'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}}).get('data')
+    else:
+        for sh in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
+            api('DELETE', f"/v1/appScreenshots/{sh['id']}")
+    if not st:
+        print('FAILED: the set', kind)
+        return
+    up = 0
+    for f in paths:
+        blob = open(f, 'rb').read()
+        r = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(blob)},
+                'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}}).get('data')
+        if not r:
+            continue
+        for op in r['attributes']['uploadOperations']:
+            q = urllib.request.Request(op['url'], method=op['method'], data=blob[op['offset']:op['offset'] + op['length']],
+                                       headers={h['name']: h['value'] for h in op['requestHeaders']})
+            urllib.request.urlopen(q, timeout=180).read()
+        up += 'error' not in api('PATCH', f"/v1/appScreenshots/{r['id']}", {'data': {'type': 'appScreenshots', 'id': r['id'],
+                                 'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}})
+    print('done: %s pictures %d of %d' % (kind, up, len(paths)))
+
+
+for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
+    if l['attributes']['locale'].startswith('ar'):
+        put_set(l['id'], 'APP_IPAD_PRO_3GEN_129', sorted(glob.glob(D + 'ipad/*.png')))
+        wk = open(D + 'watch/kind.txt').read().strip() if os.path.exists(D + 'watch/kind.txt') else 'APP_WATCH_ULTRA'
+        put_set(l['id'], wk, sorted(glob.glob(D + 'watch/*.png')))
+
 # the short film of the app (15–30 seconds) for the 6.9-inch display
 if os.path.exists(D + 'preview.mp4'):
     film = open(D + 'preview.mp4', 'rb').read()

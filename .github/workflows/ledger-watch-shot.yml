@@ -5,6 +5,9 @@ name: Smart Ledger watch picture
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   shot:
     runs-on: macos-15
@@ -52,7 +55,12 @@ jobs:
           xcrun simctl io "$DEV" screenshot shots/watch-2.png
           echo "$KIND" > shots/kind.txt
           sips -g pixelWidth -g pixelHeight shots/watch-1.png
-      - uses: actions/upload-artifact@v4
-        with:
-          name: watch-shots
-          path: shots
+      - name: Keep the picture with the store files
+        run: |
+          mkdir -p tool/store/ledger/watch
+          cp shots/watch-1.png shots/kind.txt tool/store/ledger/watch/
+          git config user.name www774475437-svg
+          git config user.email www774475437-svg@users.noreply.github.com
+          git add tool/store/ledger/watch
+          git commit -m "Ledger: the watch app's store picture" || true
+          git pull --rebase -q && git push -q
