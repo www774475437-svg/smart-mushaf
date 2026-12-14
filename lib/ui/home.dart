@@ -156,6 +156,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 const SectionTitle('استكشف'),
+                const ChromaBanner(),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(children: [
