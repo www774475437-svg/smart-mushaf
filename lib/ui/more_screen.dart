@@ -61,7 +61,7 @@ class MoreScreen extends StatelessWidget {
                 color: const Color(0xFFB08D3C),
                 title: tr('صناعة مقطع قرآني'),
                 subtitle: tr('فيديو بالآيات وصوت القارئ والتفسير، جاهز للنشر'),
-                onTap: () => openChroma(context)),
+                onTap: () => openChroma()),
           ]),
           GroupCard(title: tr('التدبّر'), children: [
             GroupTile(
@@ -179,7 +179,7 @@ class ChromaBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => openChroma(context),
+          onTap: () => openChroma(),
           child: Stack(children: [
             PositionedDirectional(
               end: -18,
