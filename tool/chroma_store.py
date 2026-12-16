@@ -97,3 +97,27 @@ for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocaliza
     time.sleep(20)
     for sc in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
         print(' state', sc['attributes']['fileName'], (sc['attributes'].get('assetDeliveryState') or {}).get('state'))
+
+# ---- الإرسال إلى مراجعة أبل للنشر للجميع (فقط حين SUBMIT=1) ----
+if e.get('SUBMIT') == '1':
+    builds = api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5').get('data', [])
+    ok = [b for b in builds if b['attributes'].get('processingState') == 'VALID']
+    print('latest builds', [(b['attributes']['version'], b['attributes'].get('processingState')) for b in builds])
+    if not ok:
+        print('NO VALID BUILD — not submitted')
+    else:
+        b = ok[0]
+        r = api('PATCH', f"/v1/appStoreVersions/{ver['id']}/relationships/build", {'data': {'type': 'builds', 'id': b['id']}})
+        print('build attached', b['attributes']['version'], 'ok' if 'error' not in r else 'FAILED')
+        # الإعلان عن التشفير (لا يستخدم تشفيراً خاصاً)
+        api('PATCH', f"/v1/builds/{b['id']}", {'data': {'type': 'builds', 'id': b['id'], 'attributes': {'usesNonExemptEncryption': False}}})
+        sub = api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+                  'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
+        if 'data' in sub:
+            sid = sub['data']['id']
+            it = api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems',
+                     'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}},
+                                       'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': ver['id']}}}}})
+            print('item', 'ok' if 'data' in it else 'FAILED')
+            done = api('PATCH', f'/v1/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}})
+            print('SUBMITTED FOR REVIEW' if 'data' in done else 'submit FAILED')
