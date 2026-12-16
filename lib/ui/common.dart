@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kIsWeb;
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
+import 'chroma_page.dart';
 import '../services/majlis_store.dart' show majlisVisible;
 import '../services/settings.dart';
 
@@ -1573,6 +1574,12 @@ Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
   final ac = '${h(c.r)}${h(c.g)}${h(c.b)}';
   final q = 'app=tibyan&dark=${dark ? 1 : 0}&ac=$ac${surah == null ? '' : '&s=$surah&from=${ayah ?? 1}&to=${ayah ?? 1}'}';
   final u = Uri.parse('https://chromaquran.com/?$q');
+  // on phones and tablets the editor is a page of this app, sharing its downloaded recitations; elsewhere it
+  // opens in the system's browser page
+  if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)) {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChromaPage(url: u)));
+    return;
+  }
   if (!await launchUrl(u, mode: LaunchMode.inAppBrowserView)) {
     await launchUrl(u, mode: LaunchMode.externalApplication);
   }
