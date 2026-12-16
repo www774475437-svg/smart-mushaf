@@ -308,7 +308,6 @@ const Map<String, String> kEnMore = {
   'المشاركة': 'Share',
   'التصميم': 'Design',
   'صناعة مقطع قرآني': 'Make a Quran video',
-  'اصنع مقطعاً قرآنياً بصوت القارئ والتفسير': 'Make a Quran video with the reciter and the tafsir',
   'فيديو بالآيات وصوت القارئ والتفسير، جاهز للنشر': 'A video with the verses, the reciter and the tafsir, ready to share',
   'اصنع مقطع فيديو من هذه الآية': 'Make a video from this ayah',
   'نُسخت الآية': 'Ayah copied',
