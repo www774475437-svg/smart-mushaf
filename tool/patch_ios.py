@@ -17,7 +17,6 @@ d['NSLocationWhenInUseUsageDescription'] = 'يُستخدم موقعك لحساب
 d['NSLocationAlwaysAndWhenInUseUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSLocationAlwaysUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSPhotoLibraryUsageDescription'] = 'تُستخدم صورك حين تختار صورة لحسابك في «درر».'
-d['NSPhotoLibraryAddUsageDescription'] = 'يُحفظ في صورك المقطع القرآني الذي تصنعه في «القرآن كروما».'
 d['io.flutter.embedded_views_preview'] = True
 # Google sign-in: the app's own client, and the address Google returns to
 IOS_CLIENT = '1081919849981-bgjho9b8jor9eqdvbsiv6ii0pc7uttjj'
