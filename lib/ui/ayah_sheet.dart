@@ -559,16 +559,6 @@ class _AyahSheetState extends State<AyahSheet> {
                   ]),
                 ),
                 const _Title('المشاركة'),
-                _Tile(
-                  onTap: () => openChroma(surah: ay.s, ayah: ay.a),
-                  child: Row(children: [
-                    Icon(Icons.movie_creation_rounded, color: green),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(tr('اصنع مقطع فيديو من هذه الآية'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16))),
-                    const FwdIcon(color: Colors.grey),
-                  ]),
-                ),
-                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
