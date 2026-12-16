@@ -27,7 +27,6 @@ class MoreScreen extends StatelessWidget {
       body: ListView(
         padding: EdgeInsets.only(bottom: barRoom(context)),
         children: [
-          const _ChromaBanner(),
           GroupCard(title: tr('الحفظ'), children: [
             GroupTile(
                 icon: Icons.grid_view_rounded,
@@ -55,6 +54,14 @@ class MoreScreen extends StatelessWidget {
                 title: tr('وضع السيارة'),
                 subtitle: tr('أزرار كبيرة للاستماع وأنت تقود'),
                 onTap: () => openCarMode(context)),
+          ]),
+          GroupCard(title: tr('التصميم'), children: [
+            GroupTile(
+                icon: Icons.movie_creation_rounded,
+                color: const Color(0xFFB08D3C),
+                title: tr('صناعة مقطع قرآني'),
+                subtitle: tr('فيديو بالآيات وصوت القارئ والتفسير، جاهز للنشر'),
+                onTap: () => openChroma()),
           ]),
           GroupCard(title: tr('التدبّر'), children: [
             GroupTile(
@@ -150,56 +157,6 @@ class HifzMapScreen extends StatelessWidget {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-
-/// The door to «القرآن كروما» (the verse-video maker): its own name in its own colours, on a dark card.
-class _ChromaBanner extends StatelessWidget {
-  const _ChromaBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Material(
-        color: const Color(0xFF14110D),
-        borderRadius: BorderRadius.circular(26),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => openChroma(),
-          child: Container(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(center: Alignment(-0.9, -1.2), radius: 1.6, colors: [Color(0xFF4A3A1C), Color(0xFF14110D)]),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: 'القرآن ', style: TextStyle(color: Color(0xFFF3EEE4))),
-                      TextSpan(text: 'كروما', style: TextStyle(color: Color(0xFFD9955F))),
-                    ]),
-                    style: TextStyle(fontFamily: 'Tajawal', fontSize: 30, fontWeight: FontWeight.w800, height: 1.2),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(tr('فيديو بالآيات وصوت القارئ والتفسير، جاهز للنشر'),
-                      style: const TextStyle(color: Color(0xFFBFB6A4), fontSize: 13.5, height: 1.4)),
-                ]),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                width: 46,
-                height: 46,
-                decoration: const BoxDecoration(color: Color(0xFFB38B3F), shape: BoxShape.circle),
-                child: const Icon(Icons.play_arrow_rounded, color: Color(0xFFFFFAF0), size: 30),
-              ),
-            ]),
-          ),
-        ),
       ),
     );
   }
