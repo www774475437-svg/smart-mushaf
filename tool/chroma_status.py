@@ -1,0 +1,54 @@
+"""Read-only: prints where the uploaded builds of «القرآن كروما» stand at Apple (processing, valid, or refused and why).
+Changes nothing."""
+import json, os, time, urllib.request, urllib.error
+import jwt
+
+e = os.environ
+BID = 'com.abualathari.quranChroma'
+tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 900, 'aud': 'appstoreconnect-v1'},
+                 e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID'], 'typ': 'JWT'})
+
+
+def get(p):
+    r = urllib.request.Request('https://api.appstoreconnect.apple.com' + p, headers={'Authorization': 'Bearer ' + tok})
+    try:
+        return json.loads(urllib.request.urlopen(r, timeout=60).read())
+    except urllib.error.HTTPError as x:
+        print('HTTP', x.code, p.split('?')[0], x.read().decode()[:400])
+        return {}
+
+
+aid = [a for a in get(f'/v1/apps?filter[bundleId]={BID}')['data'] if a['attributes']['bundleId'] == BID][0]['id']
+
+print('== builds')
+bs = get(f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=10&include=buildBetaDetail,preReleaseVersion')
+inc = {(i['type'], i['id']): i['attributes'] for i in bs.get('included', [])}
+for b in bs.get('data', []):
+    a = b['attributes']
+    rel = b.get('relationships', {})
+    bd = inc.get(('buildBetaDetails', ((rel.get('buildBetaDetail') or {}).get('data') or {}).get('id')), {})
+    pv = inc.get(('preReleaseVersions', ((rel.get('preReleaseVersion') or {}).get('data') or {}).get('id')), {})
+    print('BUILD', pv.get('version'), a.get('version'), a.get('processingState'), 'expired=', a.get('expired'),
+          'uploaded=', a.get('uploadedDate'), 'internal=', bd.get('internalBuildState'), 'external=', bd.get('externalBuildState'),
+          'encryption=', a.get('usesNonExemptEncryption'))
+
+print('== uploads')
+ups = get(f'/v1/apps/{aid}/buildUploads?limit=10&sort=-uploadedDate')
+if not ups.get('data'):
+    ups = get(f'/v1/apps/{aid}/buildUploads?limit=10')
+for u in ups.get('data', []):
+    a = u['attributes']
+    st = a.get('state') or {}
+    print('UPLOAD', a.get('cfBundleShortVersionString'), a.get('cfBundleVersion'), a.get('uploadedDate') or a.get('createdDate'),
+          st.get('state') if isinstance(st, dict) else st)
+    if isinstance(st, dict):
+        for k in ('errors', 'warnings', 'infos'):
+            for m in st.get(k) or []:
+                print('   ', k.upper(), m.get('code'), m.get('description') or m.get('message') or m)
+
+print('== groups')
+for g in get(f'/v1/apps/{aid}/betaGroups').get('data', []):
+    a = g['attributes']
+    n = get(f"/v1/betaGroups/{g['id']}/builds?limit=5&sort=-version").get('data', [])
+    print('GROUP', a.get('name'), 'internal=', a.get('isInternalGroup'), 'allBuilds=', a.get('hasAccessToAllBuilds'),
+          'builds=', [x['attributes'].get('version') for x in n])

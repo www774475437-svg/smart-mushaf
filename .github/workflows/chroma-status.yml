@@ -1,0 +1,21 @@
+name: Quran Chroma build status
+
+# للقراءة فقط: يسأل Apple عن حالة نسخ «القرآن كروما» المرفوعة (تُعالَج، مقبولة، أو مرفوضة مع السبب). لا يغيّر شيئاً.
+on:
+  workflow_dispatch:
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tool/chroma_status.py
+      - env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          pip install -q pyjwt cryptography
+          python3 tool/chroma_status.py
