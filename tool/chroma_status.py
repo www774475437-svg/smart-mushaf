@@ -49,6 +49,15 @@ for u in ups.get('data', []):
 print('== groups')
 for g in get(f'/v1/apps/{aid}/betaGroups').get('data', []):
     a = g['attributes']
-    n = get(f"/v1/betaGroups/{g['id']}/builds?limit=5&sort=-version").get('data', [])
+    n = get(f"/v1/betaGroups/{g['id']}/builds?limit=200").get('data', [])
     print('GROUP', a.get('name'), 'internal=', a.get('isInternalGroup'), 'allBuilds=', a.get('hasAccessToAllBuilds'),
-          'builds=', [x['attributes'].get('version') for x in n])
+          'builds=', sorted(int(x['attributes'].get('version') or 0) for x in n)[-8:],
+          'testers=', len(get(f"/v1/betaGroups/{g['id']}/betaTesters?limit=50").get('data', [])))
+
+print('== newest in detail')
+for b in bs.get('data', [])[:4]:
+    d = get(f"/v1/builds/{b['id']}/buildBetaDetail").get('data') or {}
+    print('DETAIL', b['attributes'].get('version'), json.dumps(d.get('attributes'), ensure_ascii=False))
+    print('   ATTR', json.dumps({k: v for k, v in b['attributes'].items() if k not in ('iconAssetToken',)}, ensure_ascii=False))
+    loc = get(f"/v1/builds/{b['id']}/betaBuildLocalizations").get('data', [])
+    print('   NOTES', [(x['attributes'].get('locale'), bool(x['attributes'].get('whatsNew'))) for x in loc])
