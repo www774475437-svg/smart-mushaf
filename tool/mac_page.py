@@ -51,10 +51,11 @@ if mac is None and e.get('NEW_VERSION'):
     mac = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': PLAT, 'versionString': e['NEW_VERSION']},
               'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}}).get('data')
     print(('done: ' if mac else 'FAILED: ') + 'new version ' + e['NEW_VERSION'])
-if mac and e.get('NEW_VERSION') and mac['attributes'].get('versionString') != e['NEW_VERSION']:
+NV = e.get('NEW_VERSION') or e.get('MAC_VER')
+if mac and NV and mac['attributes'].get('versionString') != NV:
     # a version taken back from review keeps its old number: it takes the number of the build now sent
-    r = api('PATCH', f"/v1/appStoreVersions/{mac['id']}", {'data': {'type': 'appStoreVersions', 'id': mac['id'], 'attributes': {'versionString': e['NEW_VERSION']}}})
-    print(('done: ' if 'data' in r else 'FAILED: ') + 'version number ' + e['NEW_VERSION'])
+    r = api('PATCH', f"/v1/appStoreVersions/{mac['id']}", {'data': {'type': 'appStoreVersions', 'id': mac['id'], 'attributes': {'versionString': NV}}})
+    print(('done: ' if 'data' in r else 'FAILED: ') + 'version number ' + NV)
     if 'data' in r:
         mac = r['data']
 mac = mac or next((v for v in vs if v['attributes']['platform'] == PLAT), None)
