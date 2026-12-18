@@ -12,6 +12,27 @@ import 'data/kutub.dart';
 import 'services/audio.dart';
 import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
+import 'ui/about_screen.dart';
+import 'ui/account.dart';
+import 'ui/asma.dart';
+import 'ui/ayah_day.dart';
+import 'ui/ayah_sheet.dart';
+import 'ui/durar.dart';
+import 'ui/hifz_extras.dart';
+import 'ui/hifz_plan.dart';
+import 'ui/index_screen.dart';
+import 'ui/khatma.dart';
+import 'ui/memorize.dart';
+import 'ui/notifications_screen.dart';
+import 'ui/quran_counts.dart';
+import 'ui/reciters_screen.dart';
+import 'ui/report.dart';
+import 'ui/settings_screen.dart';
+import 'ui/smart_tafsir.dart';
+import 'ui/stats.dart';
+import 'ui/tasmee_modes.dart';
+import 'ui/tests_hub.dart';
+import 'ui/tools.dart';
 import 'ui/adhkar.dart';
 import 'ui/book_saved.dart';
 import 'ui/fiqh_book.dart';
@@ -289,6 +310,91 @@ class Demo {
     AppSettings.I.theme = ReadTheme.day;
   }
 
+
+  /// Every page of the app, one picture each, to judge its colours and shapes by eye (LOOK=2).
+  static Future<void> _style(void Function(int tab) show) async {
+    Future<void> pic(String name, Widget Function() w, {bool down = false}) async {
+      try {
+        BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
+        await wait(400);
+        await open(w());
+        await wait(1600);
+      } catch (e) {
+        // ignore: avoid_print
+        print('DEMO style "$name" failed: $e');
+      }
+      await mark(name);
+      if (down) {
+        try {
+          await scrollDown(ms: 700);
+          await wait(900);
+        } catch (_) {}
+        await mark('${name}_b');
+      }
+    }
+
+    for (final (n, t) in [('a1_browse', kTabBrowse), ('a2_listen', kTabListen), ('a3_library', kTabLibrary), ('a4_more', kTabSettings), ('a5_mushaf', kTabMushaf)]) {
+      show(t);
+      await wait(1800);
+      await mark(n);
+      if (t != kTabMushaf) {
+        try {
+          await scrollDown(ms: 700);
+          await wait(900);
+        } catch (_) {}
+        await mark('${n}_b');
+      }
+    }
+    try {
+      final c = BarRoutes.navKey.currentContext;
+      if (c != null) {
+        // ignore: use_build_context_synchronously
+        showAyahSheet(c, 9);
+        await wait(1800);
+      }
+    } catch (_) {}
+    await mark('a6_ayah_sheet');
+    await back();
+    show(kTabBrowse);
+    await pic('b1_settings', () => const SettingsScreen(), down: true);
+    await pic('b2_account', () => const AccountScreen());
+    await pic('b3_notifications', () => const NotificationsScreen());
+    await pic('b4_about', () => const AboutScreen());
+    await pic('c1_khatma', () => const KhatmaScreen());
+    await pic('c2_stats', () => const StatsScreen(), down: true);
+    await pic('c3_report', () => const WeeklyReportScreen());
+    await pic('c4_ayah_day', () => const AyahDayScreen());
+    await pic('c5_asma', () => const AsmaScreen());
+    await pic('c6_hijri', () => const HijriScreen());
+    await pic('c7_prayer', () => const PrayerScreen(), down: true);
+    await pic('c8_adhkar', () => const AdhkarScreen());
+    await pic('c9_counts', () => const QuranCountsScreen());
+    await pic('d1_tasmee', () => const TasmeeScreen(page: 3));
+    await pic('d2_tasmee_modes', () => const TasmeeModesScreen());
+    await pic('d3_tests', () => const TestsScreen());
+    await pic('d4_memorize', () => const MemorizeScreen());
+    await pic('d5_hifz_plan', () => const HifzPlanScreen());
+    await pic('d6_hifz_method', () => const HifzMethodScreen());
+    await pic('d7_achievements', () => const AchievementsScreen());
+    await pic('e1_index', () => const IndexScreen());
+    await pic('e2_search', () => const SearchScreen());
+    await pic('e3_reciters', () => const RecitersScreen());
+    await pic('e4_smart_tafsir', () => const SmartTafsirScreen());
+    await pic('e5_durar', () => const DurarScreen());
+    await pic('e6_zakat', () => const ZakatScreen());
+    // the same main pages at night
+    AppSettings.I.theme = ReadTheme.night;
+    await wait(800);
+    BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
+    show(kTabBrowse);
+    await wait(1500);
+    await mark('n1_browse');
+    await pic('n2_settings', () => const SettingsScreen());
+    await pic('n3_khatma', () => const KhatmaScreen());
+    await pic('n4_tasmee', () => const TasmeeScreen(page: 3));
+    AppSettings.I.theme = ReadTheme.day;
+  }
+
   /// The whole tour, in three parts of about half a minute each (one store film per part).
   /// [show] moves between the bottom sections when a touch on their names does not find them.
   static Future<void> run(void Function(int tab) show) async {
@@ -306,6 +412,11 @@ class Demo {
 
     // which part to play (the simulator gives PART=1/2/3 for one short film each; none: all)
     final part = Platform.environment['PART'] ?? '';
+    if (const String.fromEnvironment('LOOK') == '2') {
+      await _style(show);
+      await mark('end');
+      return;
+    }
     if (const String.fromEnvironment('LOOK') == '1') {
       await _look();
       await mark('end');

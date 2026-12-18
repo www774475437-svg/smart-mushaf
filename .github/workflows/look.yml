@@ -45,7 +45,7 @@ jobs:
           flutter pub get
           dart run pdfrx:remove_wasm_modules || true
       - name: Build for the simulator
-        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=DEMO=1 --dart-define=LOOK=1 --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=DEMO=1 --dart-define=LOOK=2 --dart-define=BUILD=${{ github.run_number }}
       - name: Open the reader and take the pictures
         run: |
           mkdir -p out
@@ -56,7 +56,7 @@ jobs:
           rm -f "$DIR/demo_step.txt"
           xcrun simctl launch "$ID" $BID
           last=""
-          for i in $(seq 1 900); do
+          for i in $(seq 1 1500); do
             s=$(cat "$DIR/demo_step.txt" 2>/dev/null || true)
             if [ -n "$s" ] && [ "$s" != "$last" ]; then
               last="$s"
@@ -76,8 +76,8 @@ jobs:
           set +e
           cd out
           for f in *.png; do [ -f "$f" ] || continue; sips -Z 1400 -s format jpeg -s formatOptions 85 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"; done
-          git init -q -b look-shots
+          git init -q -b style-shots
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
           git add -A && git commit -q -m "صور قارئ الكتب"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" look-shots
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" style-shots
