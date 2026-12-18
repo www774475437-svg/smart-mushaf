@@ -14,7 +14,7 @@ e = os.environ
 tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
                  e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
 M = 'media'
-TAKEN = {'en': ['Smart Ledger: Debts & Shop', 'Smart Ledger – Debt Book', 'Smart Debt Ledger Book'], 'zh': ['智能账本：欠款与店铺', '智能账本·借贷记账', '智能欠款账本']}
+TAKEN = {'ar': ['دفتر الحسابات بلس', 'دفتر الحسابات برو: ديون ومحل', 'دفتر الحسابات، برو'], 'en': ['Smart Ledger: Debts & Shop', 'Smart Ledger – Debt Book', 'Smart Debt Ledger Book'], 'zh': ['智能账本：欠款与店铺', '智能账本·借贷记账', '智能欠款账本']}
 DO = e.get('DO', 'look')
 OPEN = ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')
 

@@ -257,7 +257,7 @@ if __name__ == '__main__':
 
 # the App Store's own words: (subtitle ≤30, keywords ≤100, promotional text ≤170), and Apple's language code
 APPLE = {
-    'ar': ('ar-SA', 'ديونك ومحلّك في دفتر واحد', 'دفتر,ديون,حسابات,محل,تاجر,زبائن,كشف حساب,صندوق,مصروف,دين,سلف,أقساط,عملات',
+    'ar': ('ar-SA', 'الذكي: ديونك ومحلّك وصندوقك', 'دفتر,ديون,حسابات,محل,تاجر,زبائن,كشف حساب,صندوق,مصروف,دين,سلف,أقساط,عملات',
            'عرض الإطلاق: كل تاجر جديد يستعمل كل الميزات شهرًا كاملًا مجانًا. شغّل وضع التاجر، وزبونك يُقرّ برصيده من رابط.'),
     'en': ('en-US', 'Debts and your shop, one book', 'ledger,debt,credit,shop,merchant,customers,statement,cashbox,expenses,khata,loan,IOU',
            'Launch offer: every new merchant gets every feature free for a month. Turn on merchant mode, and customers confirm their balance by link.'),
@@ -276,7 +276,7 @@ APPLE = {
     'id': ('id', 'Utang dan toko di satu buku', 'buku kas,utang,piutang,catatan,toko,pedagang,pelanggan,kas,pengeluaran,cicilan',
            'Penawaran peluncuran: setiap pedagang baru memakai semua fitur gratis selama sebulan. Aktifkan mode pedagang; pelanggan konfirmasi via tautan.'),
 }
-NAMES = {'ar': 'دفتر الحسابات الذكي', 'en': 'Smart Ledger', 'ur': 'سمارٹ کھاتہ بک', 'hi': 'स्मार्ट खाता', 'bn': 'স্মার্ট খাতা',
+NAMES = {'ar': 'دفتر الحسابات برو', 'en': 'Smart Ledger', 'ur': 'سمارٹ کھاتہ بک', 'hi': 'स्मार्ट खाता', 'bn': 'স্মার্ট খাতা',
          'zh': '智能账本', 'tr': 'Akıllı Defter', 'fr': 'Registre intelligent', 'id': 'Buku Kas Pintar'}
 
 if __name__ == '__main__':
