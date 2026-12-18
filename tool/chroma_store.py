@@ -16,7 +16,7 @@ def api(method, path, body=None):
         r = urllib.request.urlopen(req, timeout=90).read()
         return json.loads(r) if r else {}
     except urllib.error.HTTPError as x:
-        print('HTTP', x.code, method, path.split('?')[0], x.read().decode()[:500])
+        print('HTTP', x.code, method, path.split('?')[0], ' '.join(x.read().decode().split())[:3000])
         return {'error': x.code}
 
 
