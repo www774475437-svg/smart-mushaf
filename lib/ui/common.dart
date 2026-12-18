@@ -101,6 +101,22 @@ ThemeData buildTheme(bool dark) {
       TargetPlatform.android: CupertinoPageTransitionsBuilder(),
       TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
     }),
+    // every box the reader writes in: the same soft white pill, on every page
+    textSelectionTheme: TextSelectionThemeData(cursorColor: accentOf(dark), selectionHandleColor: accentOf(dark)),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: dark ? Colors.white.withValues(alpha: 0.07) : Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: dark ? Colors.white10 : const Color(0x12000000))),
+      focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: dark ? Colors.white38 : const Color(0x551F1B14), width: 1.3)),
+      hintStyle: TextStyle(color: dark ? Colors.white38 : const Color(0xFFA49E92), fontWeight: FontWeight.w500),
+      labelStyle: TextStyle(color: dark ? Colors.white60 : const Color(0xFF8C8577)),
+      prefixIconColor: dark ? Colors.white54 : const Color(0xFF8C8577),
+      suffixIconColor: dark ? Colors.white54 : const Color(0xFF8C8577),
+    ),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
             backgroundColor: dark ? const Color(0xFFF2F2F2).withValues(alpha: 0.92) : const Color(0xFF1F1B14).withValues(alpha: 0.90),
@@ -132,7 +148,7 @@ ThemeData buildTheme(bool dark) {
       // the phone's own switch: a full white knob on a green or a grey track
       thumbColor: const WidgetStatePropertyAll(Colors.white),
       thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
-      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? accentOf(dark) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
+      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? const Color(0xFF34C759) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       trackOutlineWidth: const WidgetStatePropertyAll(0),
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -346,6 +362,46 @@ class GlassCircle extends StatelessWidget {
     );
     final b = Pulse(low: 0.9, child: w);
     return tip == null ? b : Tooltip(message: tip!, child: b);
+  }
+}
+
+/// A mark at the top of a page (search, settings…): the same floating glass circle as the way back.
+class BarIcon extends StatelessWidget {
+  final Widget icon;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+  final Color? color;
+  final double? iconSize;
+  final EdgeInsetsGeometry? padding;
+  final VisualDensity? visualDensity;
+  final BoxConstraints? constraints;
+  final double? splashRadius;
+  const BarIcon(
+      {super.key, required this.icon, this.onPressed, this.tooltip, this.color, this.iconSize, this.padding, this.visualDensity, this.constraints, this.splashRadius});
+  @override
+  Widget build(BuildContext context) {
+    final ink = color ?? (isDark(context) ? Colors.white : const Color(0xFF1F1B14));
+    final w = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Center(
+        widthFactor: 1,
+        child: Pulse(
+          low: 0.9,
+          child: Opacity(
+            opacity: onPressed == null ? 0.45 : 1,
+            child: Glass(
+              radius: 20,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onPressed,
+                child: SizedBox(width: 40, height: 40, child: IconTheme.merge(data: IconThemeData(size: 20, color: ink), child: Center(child: icon))),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return tooltip == null ? w : Tooltip(message: tooltip!, child: w);
   }
 }
 

@@ -89,12 +89,12 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
             ]),
             actions: [
               if (staff)
-                IconButton(
+                BarIcon(
                   tooltip: tr('البلاغات'),
                   onPressed: _flags,
                   icon: Badge(isLabelVisible: h.openFlags > 0, label: Text(ar(h.openFlags)), child: const Icon(Icons.flag_outlined)),
                 ),
-              if (teacher) IconButton(tooltip: tr('إعدادات المحفظة'), icon: const Icon(Icons.tune_rounded), onPressed: _settings),
+              if (teacher) BarIcon(tooltip: tr('إعدادات المحفظة'), icon: const Icon(Icons.tune_rounded), onPressed: _settings),
             ],
             bottom: TabBar(tabs: [Tab(text: tr('الحلقة')), Tab(text: tr('المنتدى')), Tab(text: tr('الأعضاء')), Tab(text: tr('المواعيد'))]),
           ),
@@ -954,7 +954,7 @@ class _StudentScreenState extends State<StudentScreen> {
     final mine = h.reports.where((r) => r['to'] == m.number).toList();
     return Scaffold(
       appBar: AppBar(title: Text(m.name), actions: [
-        IconButton(tooltip: tr('تشجيع ورسالة خاصة'), icon: const Icon(Icons.emoji_events_outlined), onPressed: _cheer),
+        BarIcon(tooltip: tr('تشجيع ورسالة خاصة'), icon: const Icon(Icons.emoji_events_outlined), onPressed: _cheer),
       ]),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
@@ -1350,7 +1350,7 @@ class _LiveScreenState extends State<LiveScreen> {
         appBar: AppBar(
           title: Text('${tr('حلقة')} ${h.name}'),
           actions: [
-            IconButton(tooltip: tr('البث الصوتي'), icon: const Icon(Icons.graphic_eq_rounded), onPressed: () => showSoon(context, title: tr('البث الصوتي المباشر'))),
+            BarIcon(tooltip: tr('البث الصوتي'), icon: const Icon(Icons.graphic_eq_rounded), onPressed: () => showSoon(context, title: tr('البث الصوتي المباشر'))),
             if (teacher) TextButton(onPressed: _toggleLive, child: Text(h.live ? tr('إنهاء') : tr('ابدأ البث'), style: TextStyle(color: h.live ? _red : kEmerald, fontWeight: FontWeight.w700))),
           ],
         ),

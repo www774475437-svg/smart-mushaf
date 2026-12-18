@@ -327,14 +327,14 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
               ),
             ),
             actions: [
-              IconButton(
+              BarIcon(
                 visualDensity: VisualDensity.compact,
                 tooltip: tr(marked ? 'ارفع العلامة' : 'ضع علامة على الصفحة'),
                 onPressed: _toggleMark,
                 icon: Icon(marked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: marked ? kGoldDeep : null),
               ),
               if (_mode != 2) const BookSizeButton(),
-              IconButton(tooltip: tr('خيارات الكتاب'), onPressed: _menu, icon: const Icon(Icons.menu_rounded)),
+              BarIcon(tooltip: tr('خيارات الكتاب'), onPressed: _menu, icon: const Icon(Icons.menu_rounded)),
             ],
           ),
           body: Stack(children: [

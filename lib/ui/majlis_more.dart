@@ -198,7 +198,7 @@ class CertsScreen extends StatelessWidget {
     final list = teacher ? h.certs : h.certs.where((c) => c['n'] == st.myNumber).toList();
     return Scaffold(
       appBar: AppBar(title: Text(tr('الشهادات')), actions: [
-        IconButton(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
+        BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
       ]),
       body: ListView(padding: barPad(context, const EdgeInsets.only(top: 8, bottom: 40)), children: [
         if (teacher)

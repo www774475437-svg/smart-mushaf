@@ -240,12 +240,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: Text(tr('أوقات الصلاة')),
         actions: [
-          IconButton(
+          BarIcon(
             tooltip: tr('التقويم الهجري'),
             icon: const Icon(Icons.calendar_month_rounded),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
           ),
-          IconButton(
+          BarIcon(
             tooltip: tr('إعدادات أوقات الصلاة'),
             icon: const Icon(Icons.settings_rounded),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerSettingsScreen())),

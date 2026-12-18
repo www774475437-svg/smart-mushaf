@@ -1,0 +1,52 @@
+name: Sada Google Play
+
+# «صدى السلفية» on Google Play (its bundle, texts, pictures and script live in the sada-app repository),
+# sent keyless through the play-upload service account that this repository is trusted for.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'sada-app release tag whose .aab is sent (empty: the latest; none: no bundle)'
+        default: ''
+      track:
+        default: 'alpha'
+      status:
+        default: 'completed'
+      listing:
+        description: 'send the store page (yes/no)'
+        default: 'yes'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Get the app's files and bundle
+        run: |
+          git clone -q --depth 1 https://github.com/www774475437-svg/sada-app app
+          git clone -q --depth 1 -b store-art https://github.com/www774475437-svg/sada-app app/shots || mkdir app/shots
+          T="${{ inputs.tag }}"
+          if [ "$T" != "none" ]; then
+            [ -z "$T" ] && T=$(curl -s https://api.github.com/repos/www774475437-svg/sada-app/releases/latest | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])")
+            echo "tag $T"
+            U=$(curl -s https://api.github.com/repos/www774475437-svg/sada-app/releases/tags/$T | python3 -c "import sys,json;print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.aab')][0])")
+            curl -sL "$U" -o "$RUNNER_TEMP/app.aab" && ls -la "$RUNNER_TEMP/app.aab"
+          fi
+      - name: Send
+        env:
+          LISTING: ${{ inputs.listing }}
+          AAB: ${{ runner.temp }}/app.aab
+          TRACK: ${{ inputs.track }}
+          STATUS: ${{ inputs.status }}
+          TESTERS_FROM: com.abualathari.smart_mushaf
+        run: |
+          python3 -m pip install google-auth requests -q
+          cd app && python3 tool/play.py

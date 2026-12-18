@@ -667,7 +667,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
         title: Text(active ? _name() : tr('طريقة الحفظ'), style: const TextStyle(fontSize: 17)),
         actions: [
           if (active)
-            IconButton(
+            BarIcon(
                 tooltip: tr('اترك هذا المقطع'),
                 icon: const Icon(Icons.close_rounded),
                 onPressed: () async {

@@ -285,9 +285,9 @@ class _ForumScreenState extends State<ForumScreen> {
               ),
             ]),
             actions: [
-              IconButton(tooltip: tr('قواعد المنتدى'), icon: const Icon(Icons.gavel_rounded), onPressed: () => showForumRules(context)),
+              BarIcon(tooltip: tr('قواعد المنتدى'), icon: const Icon(Icons.gavel_rounded), onPressed: () => showForumRules(context)),
               if (c.isMod)
-                IconButton(
+                BarIcon(
                     tooltip: tr('إشراف المنتدى'),
                     icon: const Icon(Icons.admin_panel_settings_outlined),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumAdminScreen()))),

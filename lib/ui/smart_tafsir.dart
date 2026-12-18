@@ -65,7 +65,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF3B2A12), kGoldDeep]),
+              gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF1C1914)]),
               borderRadius: BorderRadius.circular(22),
             ),
             child: Column(
