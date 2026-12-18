@@ -49,6 +49,12 @@ if e.get('TESTERS') != '1':
                     'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid_res}}}}})
             print('Sign in with Apple enabled' if 'data' in r else 'Sign in with Apple NOT enabled')
     # notices (push) on the identifier, for the apps that ask for it
+    if bid_res and e.get('APPLE_ATTEST') == '1':
+        caps = api('GET', f'/v1/bundleIds/{bid_res}/bundleIdCapabilities').get('data', [])
+        if not any(c['attributes'].get('capabilityType') == 'APP_ATTEST' for c in caps):
+            r = api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APP_ATTEST'},
+                    'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid_res}}}}})
+            print('App Attest capability:', 'on' if 'data' in r else r)
     if bid_res and e.get('APPLE_PUSH') == '1':
         caps = api('GET', f'/v1/bundleIds/{bid_res}/bundleIdCapabilities').get('data', [])
         if any(c['attributes'].get('capabilityType') == 'PUSH_NOTIFICATIONS' for c in caps):
