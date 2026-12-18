@@ -78,7 +78,10 @@ vid = ver['id']
 
 # the name and subtitle live on the app's info that is open for changes
 infos = api('GET', f'/v1/apps/{aid}/appInfos').get('data', [])
-info = next((i for i in infos if (i['attributes'].get('appStoreState') or i['attributes'].get('state') or '') in OPEN + ('PREPARE_FOR_SUBMISSION',)), infos[0] if infos else None)
+LIVE = ('READY_FOR_SALE', 'READY_FOR_DISTRIBUTION', 'ACCEPTED')
+print('infos:', [(i['id'][:8], i['attributes'].get('appStoreState'), i['attributes'].get('state')) for i in infos])
+# the name lines that can be changed are those of the version being prepared, never the ones in the store
+info = next((i for i in infos if i['attributes'].get('appStoreState') not in LIVE and i['attributes'].get('state') not in LIVE), infos[0] if infos else None)
 ilocs = {l['attributes']['locale']: l for l in (api('GET', f"/v1/appInfos/{info['id']}/appInfoLocalizations").get('data', []) if info else [])}
 
 texts = {lang: (title, full) for code, lang, title, short, full in L}
