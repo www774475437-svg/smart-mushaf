@@ -32,10 +32,19 @@ DESC = """«القرآن كروما» يصنع لك مقاطع فيديو قرآ
 • جودة 720p أو 1080p، وصناعة سريعة.
 • حفظ المقطع في الصور ومشاركته مباشرة.
 • يعمل بلا إنترنت بعد تنزيل النص والتلاوة.
-• حساب اختياري بالبريد أو بحساب Apple، وصفحة شخصية لمقاطعك ومنشوراتك.
+• حساب اختياري بحساب Apple أو Google، وصفحة شخصية لمقاطعك ومنشوراتك.
+• صفحة «المقاطع»: تصفّح ما ينشره الناس، واستعمل قالب أي مقطع يعجبك.
 
 لا إعلانات ولا تتبّع. التطبيق مجاني."""
 KEYS = 'قرآن,فيديو,ريلز,كروما,تلاوة,آيات,تصميم,مقاطع,قرآنية,مصحف,حالات,quran,video,reels'
+NEWS = """• التطبيق كله صار داخل جهازك: يفتح أسرع ويعمل بلا إنترنت.
+• صفحة «المقاطع» أسرع، وخط المقطع يُسحب إلى أي موضع.
+• الدخول بضغطة واحدة بحساب Apple أو Google.
+• معاينة بملء الشاشة، ومقبض لتكبير المعاينة أثناء التصميم.
+• أدوات القصّ في زر واحد، وأزرار التقديم والرجوع بمدة تختارها.
+• بداية السورة لا تُقطع عند أي قارئ.
+• تنبيه واضح عند انقطاع الإنترنت.
+• إصلاحات وتحسينات كثيرة."""
 PROMO = 'اصنع مقطعاً قرآنياً للنشر في دقيقة: اختر الآيات والقارئ والمقاس.'
 SITE = 'https://chromaquran.com'
 PRIV = SITE + '/privacy.html'
@@ -60,18 +69,41 @@ vers = api('GET', f'/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS').get('
 for v in vers:
     print('version', v['attributes']['versionString'], v['attributes'].get('appStoreState'))
 edit = [v for v in vers if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')]
+busy = [v for v in vers if v['attributes'].get('appStoreState') in ('WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_APP_STORE')]
+live = any(v['attributes'].get('appStoreState') == 'READY_FOR_SALE' for v in vers)
+if busy:
+    print('A version is already with Apple:', [(v['attributes']['versionString'], v['attributes'].get('appStoreState')) for v in busy], '— nothing changed')
+    raise SystemExit(0)
+# أحدث نسخة مقبولة: رقم الإصدار في المتجر يجب أن يطابق رقمها (1.0.N)
+bl = api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=8&include=preReleaseVersion')
+trains = {i['id']: i['attributes'].get('version') for i in bl.get('included', []) if i['type'] == 'preReleaseVersions'}
+valid = [b for b in bl.get('data', []) if b['attributes'].get('processingState') == 'VALID' and not b['attributes'].get('expired')]
+print('builds', [(trains.get(((b.get('relationships', {}).get('preReleaseVersion') or {}).get('data') or {}).get('id')), b['attributes']['version'], b['attributes'].get('processingState')) for b in bl.get('data', [])])
+best = valid[0] if valid else None
+want = trains.get((((best or {}).get('relationships', {}).get('preReleaseVersion') or {}).get('data') or {}).get('id')) if best else None
+if e.get('MIN_BUILD') and best and int(best['attributes']['version']) < int(e['MIN_BUILD']):
+    print('newest valid build', best['attributes']['version'], 'is older than', e['MIN_BUILD'], '— stopping'); raise SystemExit(1)
+target = want if live and want else '1.0'
 if not edit:
-    r = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': '1.0'},
+    r = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': target},
             'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
+    if 'data' not in r:
+        print('new version NOT opened'); raise SystemExit(1)
+    print('new version opened', target)
     edit = [r['data']]
 ver = edit[0]
-api('PATCH', f"/v1/appStoreVersions/{ver['id']}", {'data': {'type': 'appStoreVersions', 'id': ver['id'],
-    'attributes': {'copyright': '2026 Quran Chroma'}}})
+attrs = {'copyright': '2026 Quran Chroma', 'releaseType': 'AFTER_APPROVAL'}
+if live and ver['attributes']['versionString'] != target:
+    attrs['versionString'] = target
+r = api('PATCH', f"/v1/appStoreVersions/{ver['id']}", {'data': {'type': 'appStoreVersions', 'id': ver['id'], 'attributes': attrs}})
+print('version', target, 'ok' if 'data' in r else 'NOT set')
 
 shots = sorted(glob.glob('chroma/docs/store/shot*.jpg'))
 for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations").get('data', []):
     lid = loc['id']
     attrs = {'description': DESC, 'keywords': KEYS, 'supportUrl': SITE, 'marketingUrl': SITE, 'promotionalText': PROMO}
+    if live:
+        attrs['whatsNew'] = NEWS
     r = api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': attrs}})
     print('texts', loc['attributes']['locale'], 'ok' if 'data' in r else 'NOT set')
     sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets').get('data', [])
@@ -79,7 +111,10 @@ for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocaliza
     if not st:
         st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'},
                  'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}})['data']
-    for old in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
+    have = api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', [])
+    if have and e.get('SHOTS') != '1':
+        print('screenshots kept as they are:', len(have)); continue   # صور الإصدار السابق تبقى؛ لا تُرفع من جديد إلا بطلب
+    for old in have:
         api('DELETE', f"/v1/appScreenshots/{old['id']}")
     for f in shots:
         b = open(f, 'rb').read()
@@ -99,25 +134,36 @@ for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocaliza
         print(' state', sc['attributes']['fileName'], (sc['attributes'].get('assetDeliveryState') or {}).get('state'))
 
 # ---- الإرسال إلى مراجعة أبل للنشر للجميع (فقط حين SUBMIT=1) ----
+rd = api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreReviewDetail").get('data')
+print('review contact', 'present' if rd and rd['attributes'].get('contactPhone') else 'MISSING')
 if e.get('SUBMIT') == '1':
-    builds = api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5').get('data', [])
-    ok = [b for b in builds if b['attributes'].get('processingState') == 'VALID']
-    print('latest builds', [(b['attributes']['version'], b['attributes'].get('processingState')) for b in builds])
-    if not ok:
-        print('NO VALID BUILD — not submitted')
+    if not best:
+        print('NO VALID BUILD — not submitted'); raise SystemExit(1)
+    b = best
+    r = api('PATCH', f"/v1/appStoreVersions/{ver['id']}/relationships/build", {'data': {'type': 'builds', 'id': b['id']}})
+    print('build attached', want, b['attributes']['version'], 'ok' if 'error' not in r else 'FAILED')
+    if 'error' in r:
+        raise SystemExit(1)
+    api('PATCH', f"/v1/builds/{b['id']}", {'data': {'type': 'builds', 'id': b['id'], 'attributes': {'usesNonExemptEncryption': False}}})
+    # طلب مراجعة مفتوح لم يُرسل يُستعمل كما هو، وإلا يُفتح واحد
+    opened = [x for x in api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[platform]=IOS&filter[state]=READY_FOR_REVIEW').get('data', [])]
+    if opened:
+        sid = opened[0]['id']; print('open submission reused')
     else:
-        b = ok[0]
-        r = api('PATCH', f"/v1/appStoreVersions/{ver['id']}/relationships/build", {'data': {'type': 'builds', 'id': b['id']}})
-        print('build attached', b['attributes']['version'], 'ok' if 'error' not in r else 'FAILED')
-        # الإعلان عن التشفير (لا يستخدم تشفيراً خاصاً)
-        api('PATCH', f"/v1/builds/{b['id']}", {'data': {'type': 'builds', 'id': b['id'], 'attributes': {'usesNonExemptEncryption': False}}})
         sub = api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
                   'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
-        if 'data' in sub:
-            sid = sub['data']['id']
-            it = api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems',
-                     'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}},
-                                       'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': ver['id']}}}}})
-            print('item', 'ok' if 'data' in it else 'FAILED')
-            done = api('PATCH', f'/v1/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}})
-            print('SUBMITTED FOR REVIEW' if 'data' in done else 'submit FAILED')
+        sid = sub.get('data', {}).get('id')
+    if not sid:
+        print('submission NOT opened'); raise SystemExit(1)
+    items = api('GET', f'/v1/reviewSubmissions/{sid}/items').get('data', [])
+    if not items:
+        it = api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems',
+                 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}},
+                                   'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': ver['id']}}}}})
+        print('item', 'ok' if 'data' in it else 'FAILED')
+        if 'data' not in it:
+            raise SystemExit(1)
+    done = api('PATCH', f'/v1/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}})
+    print('SUBMITTED FOR REVIEW' if 'data' in done else 'submit FAILED')
+    if 'data' not in done:
+        raise SystemExit(1)

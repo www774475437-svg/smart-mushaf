@@ -5,6 +5,12 @@ on:
       submit:
         description: 'إرسال للمراجعة (1)'
         default: '0'
+      min_build:
+        description: 'أقل رقم بناء يُرسل (اختياري)'
+        required: false
+      shots:
+        description: 'إعادة رفع صور المتجر (1)'
+        default: '0'
 jobs:
   store:
     runs-on: ubuntu-latest
@@ -13,6 +19,8 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       SUBMIT: ${{ github.event.inputs.submit }}
+      MIN_BUILD: ${{ github.event.inputs.min_build }}
+      SHOTS: ${{ github.event.inputs.shots }}
     steps:
       - uses: actions/checkout@v4
         with:
