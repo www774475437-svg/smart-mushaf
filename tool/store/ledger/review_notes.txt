@@ -11,3 +11,5 @@ Voice: the microphone is used only to write entries by voice; speech recognition
 
 New in 1.1: home-screen and lock-screen widgets (balances, cashbox, coming dues); a richer cashbox (boxes, transfers, budgets, repeating entries); «سامح في الباقي» (forgive the remainder of a debt); receipt images; a dues calendar; and «عمال المحل» (Shop workers) under Settings > محلّي, where a shop owner gives a worker a code so the worker can record entries from his own phone (optional; needs a second account, not required to use the app).
 The ledger is saved in the user's own account so it returns on a new phone; only the user can read it.
+
+New in 1.2: the Settings page is regrouped into fewer rows; the account page is reorganised, with «تسجيل الخروج» (sign out), «مسح كل البيانات» (erase data on this device) and «احذف حسابي» (delete my account) together at its end; and «اكتب كما تتكلم» matches account names better, on the device. No new permissions and no new data collection.

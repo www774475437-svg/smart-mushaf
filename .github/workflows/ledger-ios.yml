@@ -127,10 +127,10 @@ jobs:
           flutter pub get
           N=$((100 + ${{ github.run_number }}))
           echo "N=$N" >> "$GITHUB_ENV"
-          flutter build ios --release --config-only --build-name=1.1.$N --build-number=$N --dart-define=BUILD=$N
+          flutter build ios --release --config-only --build-name=1.2.$N --build-number=$N --dart-define=BUILD=$N
           gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
           if [ "$SIGN_IN_BUILD" = "1" ]; then W="$WATCH_PROFILE"; WG="$WIDGET_PROFILE"; else W=""; WG=""; fi
-          BUILD_NAME=1.1.$N BUILD_NUM=$N WATCH_PROFILE="$W" WIDGET_PROFILE="$WG" ruby tool/add_watch.rb
+          BUILD_NAME=1.2.$N BUILD_NUM=$N WATCH_PROFILE="$W" WIDGET_PROFILE="$WG" ruby tool/add_watch.rb
           if [ "$SIGN_IN_BUILD" = "1" ]; then SIGN=""; else SIGN="CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO"; fi
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/ios/archive/Runner.xcarchive $SIGN archive 2>&1 \

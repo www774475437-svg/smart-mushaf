@@ -9,7 +9,7 @@ tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int
 D = 'tool/store/ledger/'
 sys.path.insert(0, D)
 from whats_new import wn  # noqa: E402
-VER = e.get('VER') or '1.1'
+VER = e.get('VER') or '1.2'
 
 
 def api(method, path, body=None):

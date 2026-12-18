@@ -63,7 +63,7 @@ if ONLY != 'products':
       track = os.environ.get('TRACK', 'internal')
       for status in (os.environ.get('STATUS', 'completed'), 'draft'):
           r = s.put(f'{E}/tracks/{track}', json={'track': track, 'releases': [{'versionCodes': [str(vc)], 'status': status,
-                    'releaseNotes': [{'language': 'ar', 'text': 'عمال المحل: يكتبون في دفتر المحل من جوالاتهم وأنت تحدد ما يستطيعه كل واحد. وويدجت للشاشة الرئيسية، و«سامح في الباقي» مع سجل المسامحات، وشريط السداد، وإيصال صورة، وتقويم المواعيد، والميزانية الشهرية، والصرف المتكرر، وجداول إكسل، وشكل جديد أرتب.'}]}]})
+                    'releaseNotes': [{'language': 'ar', 'text': 'الإعدادات أرتب وأقل أزرارًا، وصفحة الحساب مرتبة من جديد وفي آخرها الخروج والحذف، و«اكتب كما تتكلم» يفهم الأسماء أحسن ويسألك «هل تقصد؟» إن اشتبه، وإصلاح توقف التطبيق عند الفتح على بعض الجوالات.'}]}]})
           if ok(r, f'release {vc} on {track} as {status}', False) is not None:
               break
   r = s.post(f'{E}:commit')

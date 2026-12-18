@@ -25,7 +25,7 @@ jobs:
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       BID: com.abualathari.smartLedger
-      MAC_VER: '1.1'
+      MAC_VER: '1.2'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
