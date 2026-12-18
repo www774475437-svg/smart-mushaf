@@ -98,7 +98,8 @@ if live and ver['attributes']['versionString'] != target:
 r = api('PATCH', f"/v1/appStoreVersions/{ver['id']}", {'data': {'type': 'appStoreVersions', 'id': ver['id'], 'attributes': attrs}})
 print('version', target, 'ok' if 'data' in r else 'NOT set')
 
-shots = sorted(glob.glob('chroma/docs/store/shot*.jpg'))
+SETS = [('APP_IPHONE_67', sorted(glob.glob('chroma/docs/store/shot*.jpg'))),
+        ('APP_IPAD_PRO_3GEN_129', sorted(glob.glob('chroma/docs/store/ipad*.jpg')))]   # أبل تطلب صور الآيباد 13 بوصة لأن التطبيق يعمل عليه
 for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations").get('data', []):
     lid = loc['id']
     attrs = {'description': DESC, 'keywords': KEYS, 'supportUrl': SITE, 'marketingUrl': SITE, 'promotionalText': PROMO}
@@ -107,33 +108,37 @@ for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocaliza
     r = api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': attrs}})
     print('texts', loc['attributes']['locale'], 'ok' if 'data' in r else 'NOT set')
     sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets').get('data', [])
-    st = next((s for s in sets if s['attributes']['screenshotDisplayType'] == 'APP_IPHONE_67'), None)
-    if not st:
-        st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'},
-                 'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}})['data']
-    have = api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', [])
-    if have and e.get('SHOTS') != '1':
-        print('screenshots kept as they are:', len(have)); continue   # صور الإصدار السابق تبقى؛ لا تُرفع من جديد إلا بطلب
-    for old in have:
-        api('DELETE', f"/v1/appScreenshots/{old['id']}")
-    for f in shots:
-        b = open(f, 'rb').read()
-        s = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(b)},
-                'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}})
-        if 'data' not in s:
-            print('screenshot NOT created', f); continue
-        for op in s['data']['attributes']['uploadOperations']:
-            rq = urllib.request.Request(op['url'], method=op['method'], data=b[op['offset']:op['offset'] + op['length']],
-                                        headers={h['name']: h['value'] for h in op['requestHeaders']})
-            urllib.request.urlopen(rq, timeout=120).read()
-        r = api('PATCH', f"/v1/appScreenshots/{s['data']['id']}", {'data': {'type': 'appScreenshots', 'id': s['data']['id'],
-                'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(b).hexdigest()}}})
-        print('screenshot', os.path.basename(f), 'ok' if 'data' in r else 'NOT committed')
-    time.sleep(20)
-    for sc in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
-        print(' state', sc['attributes']['fileName'], (sc['attributes'].get('assetDeliveryState') or {}).get('state'))
+    for kind, shots in SETS:
+        if not shots:
+            continue
+        st = next((s for s in sets if s['attributes']['screenshotDisplayType'] == kind), None)
+        if not st:
+            st = api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': kind},
+                     'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}}).get('data')
+        if not st:
+            print('screenshot set NOT made', kind); continue
+        have = api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', [])
+        if have and e.get('SHOTS') != '1':
+            print('screenshots kept as they are:', kind, len(have)); continue   # صور الإصدار السابق تبقى؛ لا تُرفع من جديد إلا بطلب
+        for old in have:
+            api('DELETE', f"/v1/appScreenshots/{old['id']}")
+        for f in shots:
+            b = open(f, 'rb').read()
+            s = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(b)},
+                    'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}})
+            if 'data' not in s:
+                print('screenshot NOT created', f); continue
+            for op in s['data']['attributes']['uploadOperations']:
+                rq = urllib.request.Request(op['url'], method=op['method'], data=b[op['offset']:op['offset'] + op['length']],
+                                            headers={h['name']: h['value'] for h in op['requestHeaders']})
+                urllib.request.urlopen(rq, timeout=120).read()
+            r = api('PATCH', f"/v1/appScreenshots/{s['data']['id']}", {'data': {'type': 'appScreenshots', 'id': s['data']['id'],
+                    'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(b).hexdigest()}}})
+            print('screenshot', kind, os.path.basename(f), 'ok' if 'data' in r else 'NOT committed')
+        time.sleep(25)
+        for sc in api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', []):
+            print(' state', sc['attributes']['fileName'], (sc['attributes'].get('assetDeliveryState') or {}).get('state'))
 
-# ---- الإرسال إلى مراجعة أبل للنشر للجميع (فقط حين SUBMIT=1) ----
 rd = api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreReviewDetail").get('data')
 print('review contact', 'present' if rd and rd['attributes'].get('contactPhone') else 'MISSING')
 if e.get('SUBMIT') == '1':
