@@ -33,8 +33,8 @@ class KhatmaScreen extends StatelessWidget {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       appBar: AppBar(title: Text(tr('الختمة')), actions: [
-        IconButton(tooltip: tr('الختمات المكتملة'), icon: const Icon(Icons.history_rounded), onPressed: () => go(const _KhatmaHistory())),
-        IconButton(tooltip: tr('ختمة جديدة'), icon: const Icon(Icons.add_rounded), onPressed: () => showNewKhatma(context)),
+        BarIcon(tooltip: tr('الختمات المكتملة'), icon: const Icon(Icons.history_rounded), onPressed: () => go(const _KhatmaHistory())),
+        BarIcon(tooltip: tr('ختمة جديدة'), icon: const Icon(Icons.add_rounded), onPressed: () => showNewKhatma(context)),
         const SizedBox(width: 4),
       ]),
       body: ListenableBuilder(

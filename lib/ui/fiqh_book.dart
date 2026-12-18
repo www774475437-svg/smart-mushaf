@@ -78,7 +78,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
                 gradient: const LinearGradient(
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
-                  colors: [Color(0xFF9A6A2C), Color(0xFF6E4A1E), Color(0xFF3F3220)],
+                  colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF1C1914)],
                 ),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -367,7 +367,7 @@ class _CertScreenState extends State<CertScreen> {
     final m = widget.h.member('${c['n']}');
     return Scaffold(
       appBar: AppBar(title: Text(tr('الشهادة')), actions: [
-        IconButton(
+        BarIcon(
             tooltip: tr('مشاركة'),
             onPressed: busy ? null : _share,
             icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.ios_share_rounded)),

@@ -161,9 +161,9 @@ class _MajlisScreenState extends State<MajlisScreen> {
         final items = st.list.where((m) => m.branch == branch).toList();
         return Scaffold(
           appBar: AppBar(title: Text(tr('مجلس الحفاظ')), actions: [
-            IconButton(tooltip: tr('الدروس العامة'), icon: const Icon(Icons.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
-            IconButton(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
-            IconButton(tooltip: tr('حسابي'), icon: const Icon(Icons.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
+            BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Icons.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
+            BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
+            BarIcon(tooltip: tr('حسابي'), icon: const Icon(Icons.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
           ]),
           floatingActionButton: st.dev && st.viewAs == Role.dev
               ? FloatingActionButton.extended(
@@ -484,7 +484,7 @@ class _DevDashboardState extends State<DevDashboard> {
         final shown = q.isEmpty ? all : all.where((e) => e.$2.name.contains(q) || e.$2.number.contains(q)).toList();
         return Scaffold(
           appBar: AppBar(title: Text(tr('لوحة المطوّر')), actions: [
-            IconButton(tooltip: tr('إدخال عضو مجانًا'), icon: const Icon(Icons.person_add_alt_1_rounded), onPressed: _addFree),
+            BarIcon(tooltip: tr('إدخال عضو مجانًا'), icon: const Icon(Icons.person_add_alt_1_rounded), onPressed: _addFree),
           ]),
           body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
             Padding(

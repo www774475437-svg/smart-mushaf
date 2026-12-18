@@ -264,7 +264,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(tr('ميدان الحفظ')), actions: [
-        IconButton(tooltip: tr('تحديث'), icon: const Icon(Icons.refresh_rounded), onPressed: () => Cloud.I.arenaLoad(force: true)),
+        BarIcon(tooltip: tr('تحديث'), icon: const Icon(Icons.refresh_rounded), onPressed: () => Cloud.I.arenaLoad(force: true)),
         const SizedBox(width: 4),
       ]),
       body: ListenableBuilder(

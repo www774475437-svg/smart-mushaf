@@ -313,7 +313,7 @@ class CollectionScreen extends StatelessWidget {
         final l = s.colOf(name);
         return Scaffold(
           appBar: AppBar(title: Text(name), actions: [
-            IconButton(tooltip: tr('احذف المجموعة'), icon: const Icon(Icons.delete_outline_rounded), onPressed: () {
+            BarIcon(tooltip: tr('احذف المجموعة'), icon: const Icon(Icons.delete_outline_rounded), onPressed: () {
               s.colDelete(name);
               Navigator.pop(context);
             }),
@@ -625,7 +625,7 @@ class _NotifScreenState extends State<NotifScreen> {
     final brown = brownOf(context);
     return Scaffold(
       appBar: AppBar(title: Text(tr('الإشعارات والتحديات')), actions: [
-        IconButton(tooltip: tr('تحديث'), icon: const Icon(Icons.refresh_rounded), onPressed: () => c.inboxLoad(force: true)),
+        BarIcon(tooltip: tr('تحديث'), icon: const Icon(Icons.refresh_rounded), onPressed: () => c.inboxLoad(force: true)),
         const SizedBox(width: 4),
       ]),
       body: ListenableBuilder(

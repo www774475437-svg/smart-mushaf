@@ -1349,12 +1349,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         actions: [
           // the other ways of reciting, when he did not come from one of them
           if (widget.rangeName == null && !widget.follow)
-            IconButton(
+            BarIcon(
                 tooltip: tr('أوضاع الحفظ والتسميع'),
                 icon: const Icon(Icons.dashboard_customize_outlined),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasmeeModesScreen()))),
-          IconButton(tooltip: tr('خيارات التسميع'), icon: const Icon(Icons.tune_rounded), onPressed: _options),
-          IconButton(
+          BarIcon(tooltip: tr('خيارات التسميع'), icon: const Icon(Icons.tune_rounded), onPressed: _options),
+          BarIcon(
             tooltip: tr('إظهار الصفحة'),
             icon: Icon(peekAll ? Icons.visibility_off_outlined : Icons.visibility_outlined),
             onPressed: () => setState(() => peekAll = !peekAll),
@@ -1622,21 +1622,21 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     // the one main action: a wide bar, not one more circle
                     Expanded(
                       child: Material(
-                        color: on ? Colors.red.shade600 : green,
-                        borderRadius: BorderRadius.circular(12),
+                        color: on ? Colors.red.shade600 : (isDark(context) ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14)),
+                        borderRadius: BorderRadius.circular(26),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(26),
                           onTap: _toggle,
                           child: SizedBox(
                             height: 52,
                             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Icon(on ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 24),
+                              Icon(on ? Icons.stop_rounded : Icons.mic_rounded, color: on || !isDark(context) ? Colors.white : Colors.black, size: 24),
                               const SizedBox(width: 8),
                               Flexible(
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(on ? (listening ? 'أسمعك… إيقاف' : 'إيقاف') : 'ابدأ التسميع',
-                                      maxLines: 1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                                      maxLines: 1, style: TextStyle(color: on || !isDark(context) ? Colors.white : Colors.black, fontWeight: FontWeight.w800, fontSize: 15)),
                                 ),
                               ),
                             ]),
