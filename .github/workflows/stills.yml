@@ -82,7 +82,9 @@ jobs:
       - name: Make the store art
         if: always()
         run: |
+          brew install fribidi harfbuzz libraqm >/dev/null 2>&1 || true
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          python3 -c "from PIL import features;print('raqm', features.check('raqm'))"
           mkdir -p src art
           for f in out/*.png; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2],quality=95)" "$f" "src/$(basename "${f%.png}").jpg"; done
           curl -fsSL -o /tmp/Tajawal-Bold.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Bold.ttf
