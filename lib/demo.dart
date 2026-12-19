@@ -311,6 +311,81 @@ class Demo {
       await mark('end');
       return;
     }
+    if (part == 'shots') {
+      // ---------- the still pictures of the store page, each page as a person leaves it
+      Future<void> still(String name, Future<void> Function() f) async {
+        try {
+          await f().timeout(const Duration(seconds: 40));
+        } catch (e) {
+          // ignore: avoid_print
+          print('DEMO still "$name" failed: $e');
+        }
+        finger.value = null;
+        caption.value = null;
+        FocusManager.instance.primaryFocus?.unfocus();
+        await wait(1600);
+        await mark(name);
+      }
+
+      void home() => BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
+      await still('01_mushaf', () async {
+        await tab('المصحف', kTabMushaf);
+        await wait(2500);
+      });
+      await still('02_tasmee', () async {
+        await open(const TasmeeScreen(page: 3));
+        await wait(3800);
+      });
+      home();
+      await still('03_browse', () async {
+        await tab('تصفح', kTabBrowse);
+        await wait(2500);
+      });
+      await still('04_ayah', () async {
+        await tab('المصحف', kTabMushaf);
+        await wait(1500);
+        await longPress(at(0.5, 0.36));
+        await wait(2800);
+      });
+      home();
+      await back();
+      await still('05_listen', () async {
+        home();
+        await tab('استمع', kTabListen);
+        await wait(2500);
+      });
+      await still('06_library', () async {
+        await tab('المكتبة', kTabLibrary);
+        await wait(2500);
+      });
+      await still('07_prayer', () async {
+        await open(const PrayerScreen());
+        await wait(3000);
+      });
+      home();
+      await still('08_adhkar', () async {
+        await open(const AdhkarScreen());
+        await wait(2500);
+      });
+      home();
+      await still('09_durar', () async {
+        await tab('درر', kTabDurar);
+        await wait(4500);
+      });
+      await still('10_night', () async {
+        AppSettings.I.theme = ReadTheme.night;
+        await wait(600);
+        await tab('المصحف', kTabMushaf);
+        await wait(2500);
+      });
+      await still('11_night_browse', () async {
+        await tab('تصفح', kTabBrowse);
+        await wait(2500);
+      });
+      AppSettings.I.theme = ReadTheme.day;
+      await mark('end');
+      return;
+    }
     if (part.isEmpty || part == '1') {
       // ---------- part 1: the mushaf
       await _step('مصحف المدينة بخط واضح', () async {

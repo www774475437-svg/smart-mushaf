@@ -188,6 +188,15 @@ if bs:
 else:
     print('FAILED: no ready build numbered %d or later yet' % want)
 
+# the name and the line under it, so whoever searches «القرآن الكريم» or «Quran» finds the app
+if os.path.exists('tool/store/name.txt'):
+    for i2 in api('GET', f'/v1/apps/{aid}/appInfos')['data']:
+        if (i2['attributes'].get('state') or i2['attributes'].get('appStoreState') or '') in ('READY_FOR_DISTRIBUTION', 'READY_FOR_SALE'):
+            continue
+        for l in api('GET', f"/v1/appInfos/{i2['id']}/appInfoLocalizations").get('data', []):
+            ok(api('PATCH', f"/v1/appInfoLocalizations/{l['id']}", {'data': {'type': 'appInfoLocalizations', 'id': l['id'],
+               'attributes': {'name': rd('name.txt'), 'subtitle': rd('subtitle.txt')}}}), 'name and subtitle ' + l['attributes']['locale'])
+
 for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
     lid = l['id']
     ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': {

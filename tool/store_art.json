@@ -1,48 +1,53 @@
 [
  {
-  "shot": "02_mushaf_page",
-  "title": "مصحف المدينة النبوية بخط واضح",
-  "back": "01_mushaf_first"
+  "shot": "01_mushaf",
+  "title": "القرآن الكريم بمصحف المدينة النبوية",
+  "back": "03_browse"
  },
  {
-  "shot": "17_night",
-  "title": "تصميم ليلي مريح للعين",
-  "back": "19_night_browse",
-  "dark": true
- },
- {
-  "shot": "12_tasmee",
+  "shot": "02_tasmee",
   "title": "سمّع حفظك بصوتك والتطبيق يتابعك",
-  "back": "06_browse"
+  "back": "01_mushaf"
  },
  {
-  "shot": "03_ayah",
-  "title": "اضغط على الآية: تفسير وتلاوة وفواصل",
-  "back": "02_mushaf_page"
+  "shot": "03_browse",
+  "title": "أذكارك وختمتك وصلاتك في صفحة واحدة",
+  "back": "05_listen"
  },
  {
-  "shot": "06_browse",
-  "title": "أذكارك وختمتك وأوقات صلاتك في صفحة واحدة",
-  "back": "08_browse_3"
+  "shot": "04_ayah",
+  "title": "اضغط على الآية: تفسير وتلاوة",
+  "back": "01_mushaf"
  },
  {
-  "shot": "10_adhkar_page",
-  "title": "أذكار الصباح والمساء من القرآن والسنة",
-  "back": "09_adhkar"
- },
- {
-  "shot": "13_listen",
+  "shot": "05_listen",
   "title": "استمع إلى كبار القرّاء بتلاوة متصلة",
-  "back": "14_listen_2"
+  "back": "06_library"
  },
  {
-  "shot": "15_library",
+  "shot": "06_library",
   "title": "مكتبة التفاسير وكتب أهل العلم",
-  "back": "16_library_2"
+  "back": "05_listen"
  },
  {
-  "shot": "07_browse_2",
+  "shot": "07_prayer",
   "title": "أوقات الصلاة بأصوات أذان مختارة",
-  "back": "06_browse"
+  "back": "03_browse"
+ },
+ {
+  "shot": "08_adhkar",
+  "title": "أذكار الصباح والمساء من القرآن والسنة",
+  "back": "03_browse"
+ },
+ {
+  "shot": "09_durar",
+  "title": "«درر»: فوائد القرّاء من القرآن وكتب العلم",
+  "back": "03_browse"
+ },
+ {
+  "shot": "10_night",
+  "title": "تصميم ليلي مريح للعين",
+  "back": "11_night_browse",
+  "dark": true
  }
 ]
