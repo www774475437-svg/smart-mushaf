@@ -54,7 +54,7 @@ if os.environ.get('LISTING') == '1':
     title = open('tool/store/name.txt', encoding='utf-8').read().strip()
     short = open('tool/store/play_short.txt', encoding='utf-8').read().strip()
     langs = [l['language'] for l in ok(s.get(f'{B}/edits/{edit}/listings'), 'read listings').get('listings', [])] or ['ar']
-    shots = sorted(glob.glob('art/play_[0-9]*.png'))
+    shots = sorted(glob.glob('art/play_[0-9]*.png'))[:8]  # Google keeps 8 at most
     for lang in langs:
         ok(s.patch(f'{B}/edits/{edit}/listings/{lang}', json={'title': title, 'shortDescription': short}), f'title and short line {lang}')
         up = f'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}/edits/{edit}/listings/{lang}'
