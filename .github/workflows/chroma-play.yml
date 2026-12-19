@@ -2,6 +2,7 @@ name: Chroma Google Play
 
 # «القرآن كروما» على Google Play عبر حساب الخدمة play-upload (بلا مفاتيح).
 # mode=probe: يفحص هل التطبيق موجود في Play Console فقط.
+# mode=upload: صفحة المتجر بكل اللغات (النصوص والأيقونة والصور) وملف AAB من آخر إصدار في quran-chroma على المسار المختار، مع مختبري «تبيان القرآن».
 on:
   workflow_dispatch:
     inputs:
@@ -9,6 +10,8 @@ on:
         default: 'probe'
       track:
         default: 'alpha'
+      listing:
+        default: 'yes'
 
 permissions:
   contents: read
@@ -23,20 +26,83 @@ jobs:
         with:
           workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
           service_account: play-upload@muntaqayat.iam.gserviceaccount.com
-      - name: Probe
+      - uses: actions/checkout@v5
+        if: ${{ inputs.mode == 'upload' }}
+        with:
+          repository: www774475437-svg/quran-chroma
+          path: qc
+          sparse-checkout: |
+            docs/store
+            web/icon-512.png
+      - name: آخر ملف AAB
+        if: ${{ inputs.mode == 'upload' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo www774475437-svg/quran-chroma --pattern quran-chroma.aab --dir . || true
+          ls -la quran-chroma.aab || echo "no aab yet"
+      - name: Play
+        env:
+          MODE: ${{ inputs.mode }}
+          TRACK: ${{ inputs.track }}
+          LISTING: ${{ inputs.listing }}
         run: |
           python3 -m pip install google-auth requests -q
           python3 - <<'PY'
+          import os, sys, json, glob
           import google.auth
           from google.auth.transport.requests import AuthorizedSession
           cred,_=google.auth.default(scopes=['https://www.googleapis.com/auth/androidpublisher'])
           s=AuthorizedSession(cred)
-          for pkg in ['com.fawaid.quranchroma','com.abualathari.quranchroma','com.abualathari.chroma']:
-              r=s.post(f'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{pkg}/edits')
-              print('PKG',pkg,r.status_code,r.text[:300].replace('\n',' '))
-              if r.status_code<300:
-                  e=r.json()['id']
-                  t=s.get(f'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{pkg}/edits/{e}/tracks')
-                  print('TRACKS',t.text[:800].replace('\n',' '))
-                  s.delete(f'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{pkg}/edits/{e}')
+          PKG='com.fawaid.quranchroma'
+          A=f'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PKG}'
+          U=f'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}'
+          def ok(r, what, fatal=True):
+              if r.status_code>=300:
+                  print('FAILED', what, r.status_code, r.text[:1200]); 
+                  if fatal: sys.exit(1)
+                  return None
+              print('done:', what); return r.json() if r.text else {}
+          if os.environ['MODE']=='probe':
+              r=s.post(f'{A}/edits'); print('PKG',PKG,r.status_code,r.text[:300]); sys.exit(0)
+          edit=ok(s.post(f'{A}/edits'),'open edit')['id']; E=f'{A}/edits/{edit}'
+          print('details:', ok(s.get(f'{E}/details'),'details',False))
+          T='qc/docs/store/texts/'
+          # لغات Play: رمز اللغة في المتجر لكل ملف نصوص
+          LANG={'ar':'ar','en':'en-US','fr':'fr-FR','ur':'ur','id':'id','tr':'tr-TR','ms':'ms','bn':'bn-BD','fa':'fa','sw':'sw','ha':'ha','ps':'ps','so':'so','ckb':'ckb'}
+          if os.environ.get('LISTING','yes')!='no':
+              for k,code in LANG.items():
+                  d=json.load(open(T+k+'.json',encoding='utf-8'))
+                  ok(s.put(f'{E}/listings/{code}',json={'language':code,'title':d['title'],'shortDescription':d['short'],'fullDescription':d['full']}),f'listing {code}',False)
+              SH='qc/docs/store/v2/'
+              for code in ('ar','en-US'):
+                  for kind,files,ct in (('icon',['qc/web/icon-512.png'],'image/png'),('featureGraphic',[SH+'fg1.jpg'],'image/jpeg'),('phoneScreenshots',sorted(glob.glob(SH+'play*.jpg')),'image/jpeg'),('sevenInchScreenshots',sorted(glob.glob(SH+'ipad*.jpg')),'image/jpeg'),('tenInchScreenshots',sorted(glob.glob(SH+'ipad*.jpg')),'image/jpeg')):
+                      s.delete(f'{E}/listings/{code}/{kind}')
+                      for f in files:
+                          ok(s.post(f'{U}/edits/{edit}/listings/{code}/{kind}?uploadType=media',data=open(f,'rb').read(),headers={'Content-Type':ct}),f'{code} {kind} {os.path.basename(f)}',False)
+          track=os.environ.get('TRACK','alpha')
+          o='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.abualathari.smart_mushaf'
+          oe=(ok(s.post(f'{o}/edits'),'open Tibyan',False) or {}).get('id')
+          if oe:
+              t=ok(s.get(f'{o}/edits/{oe}/testers/{track}'),'read Tibyan testers',False) or {}
+              s.delete(f'{o}/edits/{oe}')
+              if t.get('googleGroups'):
+                  print('testers groups:',t['googleGroups'])
+                  ok(s.put(f'{E}/testers/{track}',json={'googleGroups':t['googleGroups']}),'testers set',False)
+          aab='quran-chroma.aab'
+          if os.path.exists(aab):
+              size=os.path.getsize(aab)
+              st=s.post(f'{U}/edits/{edit}/bundles?uploadType=resumable',headers={'X-Upload-Content-Type':'application/octet-stream','X-Upload-Content-Length':str(size)})
+              if st.status_code>=300: print('FAILED start upload',st.status_code,st.text[:1500]); sys.exit(1)
+              r=s.put(st.headers['Location'],data=open(aab,'rb'),headers={'Content-Type':'application/octet-stream','Content-Length':str(size)},timeout=3600)
+              vc=ok(r,'upload bundle')['versionCode']
+              notes=[{'language':'ar','text':'أول نسخة للاختبار: صناعة مقاطع قرآنية بصوت القارئ أو بصوتك، بأربع عشرة لغة.'},{'language':'en-US','text':'First test version: make Quran clips in a reciter\'s voice or your own, in fourteen languages.'}]
+              for status in ('completed','draft'):
+                  r=s.put(f'{E}/tracks/{track}',json={'track':track,'releases':[{'versionCodes':[str(vc)],'status':status,'releaseNotes':notes}]})
+                  if ok(r,f'release {vc} on {track} as {status}',False) is not None: break
+          r=s.post(f'{E}:commit')
+          if r.status_code>=300 and 'changesNotSentForReview' in r.text:
+              r=s.post(f'{E}:commit?changesNotSentForReview=true')
+          ok(r,'commit',False)
+          print('ALL DONE')
           PY
