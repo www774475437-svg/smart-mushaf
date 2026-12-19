@@ -99,12 +99,13 @@ jobs:
         if: always()
         run: |
           set +e
-          git fetch -q origin store-art && git checkout origin/store-art -- '*.mp4' 2>/dev/null; mv *.mp4 art/ 2>/dev/null
+          git fetch -q origin +refs/heads/store-art:refs/remotes/origin/store-art && for m in $(git ls-tree --name-only origin/store-art | grep '\.mp4$'); do git show origin/store-art:$m > art/$m; done
           cp src/*.jpg art/ 2>/dev/null
           cp out/log.txt art/ 2>/dev/null
           cd art
           git init -q -b store-art
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          ls -la
           git add -A && git commit -q -m "صور المتجر الجديدة"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-art
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-art
