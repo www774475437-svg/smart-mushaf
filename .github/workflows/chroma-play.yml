@@ -1,0 +1,42 @@
+name: Chroma Google Play
+
+# «القرآن كروما» على Google Play عبر حساب الخدمة play-upload (بلا مفاتيح).
+# mode=probe: يفحص هل التطبيق موجود في Play Console فقط.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        default: 'probe'
+      track:
+        default: 'alpha'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Probe
+        run: |
+          python3 -m pip install google-auth requests -q
+          python3 - <<'PY'
+          import google.auth
+          from google.auth.transport.requests import AuthorizedSession
+          cred,_=google.auth.default(scopes=['https://www.googleapis.com/auth/androidpublisher'])
+          s=AuthorizedSession(cred)
+          for pkg in ['com.fawaid.quranchroma','com.abualathari.quranchroma','com.abualathari.chroma']:
+              r=s.post(f'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{pkg}/edits')
+              print('PKG',pkg,r.status_code,r.text[:300].replace('\n',' '))
+              if r.status_code<300:
+                  e=r.json()['id']
+                  t=s.get(f'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{pkg}/edits/{e}/tracks')
+                  print('TRACKS',t.text[:800].replace('\n',' '))
+                  s.delete(f'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{pkg}/edits/{e}')
+          PY
