@@ -45,7 +45,9 @@ class Notify {
       // default (the prayers, the review, the evening word) reach him while the app is closed
       try {
         final p = await SharedPreferences.getInstance();
-        if (p.getBool('notifyAsked') != true) {
+        // the filmed tour and the store pictures never show the phone's question over the app
+        const filming = String.fromEnvironment('DEMO') != '' || String.fromEnvironment('SHOTS') != '';
+        if (!filming && p.getBool('notifyAsked') != true) {
           await Future.delayed(const Duration(seconds: 4));
           await ask();
           await p.setBool('notifyAsked', true);
