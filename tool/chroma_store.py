@@ -71,6 +71,22 @@ for v in vers:
 edit = [v for v in vers if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')]
 busy = [v for v in vers if v['attributes'].get('appStoreState') in ('WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_APP_STORE')]
 live = any(v['attributes'].get('appStoreState') == 'READY_FOR_SALE' for v in vers)
+# SUBMIT=2: سحب الإرسال الذي ينتظر المراجعة (لم تبدأ مراجعته) ثم تعديل النصوص وإعادة الإرسال
+# SUBMIT=3: سحبه وتعديل النصوص فقط، بلا إعادة إرسال
+if busy and e.get('SUBMIT') in ('2', '3') and all(v['attributes'].get('appStoreState') == 'WAITING_FOR_REVIEW' for v in busy):
+    for st in ('WAITING_FOR_REVIEW', 'READY_FOR_REVIEW'):
+        for x in api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[platform]=IOS&filter[state]={st}').get('data', []):
+            r = api('PATCH', f"/v1/reviewSubmissions/{x['id']}", {'data': {'type': 'reviewSubmissions', 'id': x['id'], 'attributes': {'canceled': True}}})
+            print('submission canceled', st, 'ok' if 'data' in r else 'FAILED')
+    for _ in range(24):
+        time.sleep(10)
+        vers = api('GET', f'/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS').get('data', [])
+        states = [(v['attributes']['versionString'], v['attributes'].get('appStoreState')) for v in vers]
+        if not any(s_ in ('WAITING_FOR_REVIEW', 'IN_REVIEW') for _v, s_ in states): break
+    print('after cancel', states)
+    edit = [v for v in vers if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')]
+    busy = [v for v in vers if v['attributes'].get('appStoreState') in ('WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_APP_STORE')]
+    e['SUBMIT'] = '1' if e.get('SUBMIT') == '2' else '0'
 if busy:
     print('A version is already with Apple:', [(v['attributes']['versionString'], v['attributes'].get('appStoreState')) for v in busy], '— nothing changed')
     raise SystemExit(0)
