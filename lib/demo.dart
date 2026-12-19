@@ -305,7 +305,8 @@ class Demo {
     await wait(9000);
 
     // which part to play (the simulator gives PART=1/2/3 for one short film each; none: all)
-    final part = Platform.environment['PART'] ?? '';
+    // the build can carry the part too (--dart-define=PART=shots), when the simulator does not pass it on
+    final part = Platform.environment['PART'] ?? const String.fromEnvironment('PART');
     if (const String.fromEnvironment('LOOK') == '1') {
       await _look();
       await mark('end');

@@ -49,7 +49,7 @@ jobs:
           flutter pub get
           dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
       - name: Build for the simulator (store look, tour on)
-        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=PART=shots --dart-define=BUILD=${{ github.run_number }}
       - name: Take the pictures on an iPhone and an iPad
         run: |
           mkdir -p out
@@ -61,7 +61,6 @@ jobs:
             xcrun simctl install "$ID" build/ios/iphonesimulator/Runner.app
             xcrun simctl privacy "$ID" grant location $BID || true
             xcrun simctl privacy "$ID" grant microphone $BID || true
-            xcrun simctl privacy "$ID" grant notifications $BID || true
             xcrun simctl location "$ID" set 21.4225,39.8262 || true
             DIR=$(xcrun simctl get_app_container "$ID" $BID data)/Documents
             rm -f "$DIR/demo_step.txt" "$DIR"/[0-9][0-9]_*.png
