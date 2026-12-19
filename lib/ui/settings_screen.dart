@@ -46,8 +46,6 @@ class SettingsScreen extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: GlassCircle(Icons.close_rounded, onTap: () => Navigator.of(context).maybePop()),
                   ),
-                    ),
-                  ),
                   const SizedBox(height: 10),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8),
