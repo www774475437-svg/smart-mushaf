@@ -12,6 +12,8 @@ on:
         default: 'alpha'
       listing:
         default: 'yes'
+      status:
+        default: 'draft'
 
 permissions:
   contents: read
@@ -46,6 +48,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           TRACK: ${{ inputs.track }}
           LISTING: ${{ inputs.listing }}
+          STATUS: ${{ inputs.status }}
         run: |
           python3 -m pip install google-auth requests -q
           python3 - <<'PY'
@@ -69,7 +72,7 @@ jobs:
           print('details:', ok(s.get(f'{E}/details'),'details',False))
           T='qc/docs/store/texts/'
           # لغات Play: رمز اللغة في المتجر لكل ملف نصوص
-          LANG={'ar':'ar','en':'en-US','fr':'fr-FR','ur':'ur','id':'id','tr':'tr-TR','ms':'ms','bn':'bn-BD','fa':'fa','sw':'sw','ha':'ha','ps':'ps','so':'so','ckb':'ckb'}
+          LANG={'ar':'ar','en':'en-US','fr':'fr-FR','ur':'ur','id':'id','tr':'tr-TR','ms':'ms','bn':'bn-BD','fa':'fa','sw':'sw'}  # الهوسا والبشتو والصومالية والكردية لا يقبلها Play بعد
           if os.environ.get('LISTING','yes')!='no':
               for k,code in LANG.items():
                   d=json.load(open(T+k+'.json',encoding='utf-8'))
@@ -97,7 +100,7 @@ jobs:
               r=s.put(st.headers['Location'],data=open(aab,'rb'),headers={'Content-Type':'application/octet-stream','Content-Length':str(size)},timeout=3600)
               vc=ok(r,'upload bundle')['versionCode']
               notes=[{'language':'ar','text':'أول نسخة للاختبار: صناعة مقاطع قرآنية بصوت القارئ أو بصوتك، بأربع عشرة لغة.'},{'language':'en-US','text':'First test version: make Quran clips in a reciter\'s voice or your own, in fourteen languages.'}]
-              for status in ('completed','draft'):
+              for status in (os.environ.get('STATUS') or 'draft',):  # التطبيق الجديد في Play «مسودة» حتى تكتمل نماذج المتجر، فلا يقبل إلا إصداراً مسودة
                   r=s.put(f'{E}/tracks/{track}',json={'track':track,'releases':[{'versionCodes':[str(vc)],'status':status,'releaseNotes':notes}]})
                   if ok(r,f'release {vc} on {track} as {status}',False) is not None: break
           r=s.post(f'{E}:commit')
