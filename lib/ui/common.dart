@@ -277,23 +277,32 @@ void toast(BuildContext c, String m) {
   });
 }
 
-/// Rounded square with an icon, like grouped iOS settings.
+/// Rounded square with an icon, like grouped iOS settings: a filled tile with a white sign.
+/// Each sign takes its own colour from one family, the same wherever it shows.
 class IconSquare extends StatelessWidget {
   final IconData icon;
   final Color color;
   final double size;
-  const IconSquare(this.icon, this.color, {super.key, this.size = 34});
+  const IconSquare(this.icon, this.color, {super.key, this.size = 32});
   @override
   Widget build(BuildContext context) {
-    // one family for every row: a soft tinted square, the mark in the app's brown
-    final c = isDark(context) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
+    final c = color == Colors.red ? const Color(0xFFFF3B30) : rowTint(icon);
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: c.withValues(alpha: isDark(context) ? 0.16 : 0.11), borderRadius: BorderRadius.circular(size * 0.28)),
-      child: Icon(icon, color: c, size: size * 0.6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(c, Colors.white, 0.14)!, c]),
+        borderRadius: BorderRadius.circular(size * 0.27),
+      ),
+      child: Icon(icon, color: Colors.white, size: size * 0.58),
     );
   }
+}
+
+Color rowTint(IconData icon) {
+  const tones = [0xFFFF9500, 0xFF34C759, 0xFF00C7BE, 0xFF30B0C7, 0xFF32ADE6, 0xFF007AFF, 0xFF5856D6, 0xFFAF52DE, 0xFFFF2D55, 0xFF8E8E93, 0xFFA2845E];
+  final h = ((icon.codePoint * 2654435761) & 0x7fffffff) >> 7;
+  return Color(tones[h % tones.length]);
 }
 
 /// Crystal: what is behind shows through, blurred, under a bright edge and a soft light from above.
@@ -760,24 +769,23 @@ class GroupCard extends StatelessWidget {
     final dark = isDark(context);
     final items = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      items.add(children[i]);
-      if (i < children.length - 1) {
-        items.add(Divider(height: 1, thickness: 0.6, indent: 16, endIndent: 62, color: dark ? Colors.white10 : const Color(0x1A000000)));
+      if (i > 0) {
+        items.add(Padding(
+          padding: EdgeInsetsDirectional.only(start: children[i] is GroupTile ? 62 : 16, end: 16),
+          child: Container(height: 0.6, color: dark ? Colors.white12 : const Color(0x1F3C3C43)),
+        ));
       }
+      items.add(children[i]);
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (title != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-              child: Text(tr(title!),
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: dark ? const Color(0xFFB9AE96) : const Color(0xFF8C8577))),
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+              child: Text(tr(title!), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: accentOf(dark))),
             ),
           Container(
             decoration: BoxDecoration(
@@ -785,7 +793,7 @@ class GroupCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(26),
             ),
             clipBehavior: Clip.antiAlias,
-            child: Column(children: items),
+            child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: items)),
           ),
         ],
       ),
@@ -812,13 +820,47 @@ class GroupTile extends StatelessWidget {
       this.onLongPress});
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    final muted = isDark(context) ? const Color(0xFFB9AE96) : const Color(0xFF8C8577);
+    return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
-      leading: IconSquare(icon, color),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
-      subtitle: subtitle == null ? null : Text(subtitle!, style: const TextStyle(fontSize: 12.5)),
-      trailing: trailing ?? (onTap != null ? const FwdIcon() : null),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        child: Row(children: [
+          IconSquare(icon, color),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16.5)),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(subtitle!, style: TextStyle(fontSize: 13, height: 1.4, color: muted)),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 8),
+          trailing ?? (onTap != null ? FwdIcon(color: muted.withValues(alpha: 0.8), size: 22) : const SizedBox.shrink()),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A choice among a few, in one crystal strip with a lens that slides to the chosen one,
+/// the same as the bar at the bottom.
+class Seg<T> extends StatelessWidget {
+  final List<T> values;
+  final T selected;
+  final String Function(T) label;
+  final ValueChanged<T> onChanged;
+  const Seg({super.key, required this.values, required this.selected, required this.label, required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    final i = values.indexOf(selected);
+    return LensTabs(
+      items: [for (final v in values) (null, tr(label(v)))],
+      selected: i < 0 ? 0 : i,
+      onChanged: (n) => onChanged(values[n]),
     );
   }
 }
@@ -838,22 +880,33 @@ class Pills<T> extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final v in values)
-          GestureDetector(
-            onTap: () => onChanged(v),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
-              decoration: BoxDecoration(
-                color: v == selected
-                    ? (isDark(context) ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.92))
-                    : (isDark(context) ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.42)),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(
-                    color: v == selected ? cs.primary : (isDark(context) ? Colors.white12 : Colors.white.withValues(alpha: 0.9)), width: v == selected ? 1.5 : 1.2),
-                boxShadow: v == selected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))] : null,
+          Pulse(
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onChanged(v);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: isDark(context)
+                        ? (v == selected
+                            ? [Colors.white.withValues(alpha: 0.24), Colors.white.withValues(alpha: 0.15)]
+                            : [Colors.white.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.04)])
+                        : (v == selected ? const [Colors.white, Colors.white] : [Colors.white.withValues(alpha: 0.62), Colors.white.withValues(alpha: 0.42)]),
+                  ),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? (v == selected ? 0.22 : 0.1) : 0.95), width: 1.2),
+                  boxShadow: v == selected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 12, offset: const Offset(0, 4))] : null,
+                ),
+                child: Text(label(v),
+                    style: TextStyle(
+                        fontSize: 14, color: v == selected ? cs.primary : cs.onSurface, fontWeight: v == selected ? FontWeight.w700 : FontWeight.w500)),
               ),
-              child: Text(label(v),
-                  style: TextStyle(color: v == selected ? cs.primary : cs.onSurface, fontWeight: v == selected ? FontWeight.w800 : FontWeight.w600)),
             ),
           ),
       ],

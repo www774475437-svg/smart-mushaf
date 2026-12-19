@@ -37,13 +37,15 @@ DESC = """«القرآن كروما» يصنع لك مقاطع فيديو قرآ
 
 لا إعلانات ولا تتبّع. التطبيق مجاني."""
 KEYS = 'قرآن,فيديو,ريلز,كروما,تلاوة,آيات,تصميم,مقاطع,قرآنية,مصحف,حالات,quran,video,reels'
-NEWS = """• التطبيق كله صار داخل جهازك: يفتح أسرع ويعمل بلا إنترنت.
-• صفحة «المقاطع» أسرع، وخط المقطع يُسحب إلى أي موضع.
-• الدخول بضغطة واحدة بحساب Apple أو Google.
-• معاينة بملء الشاشة، ومقبض لتكبير المعاينة أثناء التصميم.
-• أدوات القصّ في زر واحد، وأزرار التقديم والرجوع بمدة تختارها.
-• بداية السورة لا تُقطع عند أي قارئ.
-• تنبيه واضح عند انقطاع الإنترنت.
+NEWS = """• زر بثلاثة خطوط في صفحة المقاطع، فيه: وضع الاستماع (المقاطع بالصوت ولو أطفأت الشاشة)، والتقليب التلقائي، ومؤقت النوم.
+• تفسير آيات المقطع وأنت تشاهده، من الميسّر أو السعدي أو ابن كثير أو غيرها.
+• البحث في المقاطع بالسورة أو الآية، من كل القرّاء.
+• ما لم تره من المقاطع يظهر لك أولاً، و«مقطع اليوم» في أول الصفحة.
+• عدد المشاهدات بجانب المقطع، وتثبيت ثلاثة من مقاطعك في أعلى صفحتك.
+• مجلدات للمقاطع المحفوظة بأسماء تختارها.
+• رابط المقطع يظهر في واتساب بصورة منه واسم السورة.
+• صنع المقطع بالمقاسات الثلاثة دفعة واحدة، وزر البسملة، وقصّ أول الفيديو أو آخره.
+• أزرار المقاطع الجانبية بشكل جديد واضح، والتنقل بين الصفحات بالسحب، والدخول بجوجل بضغطة واحدة.
 • إصلاحات وتحسينات كثيرة."""
 PROMO = 'اصنع مقطعاً قرآنياً للنشر في دقيقة: اختر الآيات والقارئ والمقاس.'
 SITE = 'https://chromaquran.com'
@@ -71,6 +73,22 @@ for v in vers:
 edit = [v for v in vers if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')]
 busy = [v for v in vers if v['attributes'].get('appStoreState') in ('WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_APP_STORE')]
 live = any(v['attributes'].get('appStoreState') == 'READY_FOR_SALE' for v in vers)
+# SUBMIT=2: سحب الإرسال الذي ينتظر المراجعة (لم تبدأ مراجعته) ثم تعديل النصوص وإعادة الإرسال
+# SUBMIT=3: سحبه وتعديل النصوص فقط، بلا إعادة إرسال
+if busy and e.get('SUBMIT') in ('2', '3') and all(v['attributes'].get('appStoreState') == 'WAITING_FOR_REVIEW' for v in busy):
+    for st in ('WAITING_FOR_REVIEW', 'READY_FOR_REVIEW'):
+        for x in api('GET', f'/v1/apps/{aid}/reviewSubmissions?filter[platform]=IOS&filter[state]={st}').get('data', []):
+            r = api('PATCH', f"/v1/reviewSubmissions/{x['id']}", {'data': {'type': 'reviewSubmissions', 'id': x['id'], 'attributes': {'canceled': True}}})
+            print('submission canceled', st, 'ok' if 'data' in r else 'FAILED')
+    for _ in range(24):
+        time.sleep(10)
+        vers = api('GET', f'/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS').get('data', [])
+        states = [(v['attributes']['versionString'], v['attributes'].get('appStoreState')) for v in vers]
+        if not any(s_ in ('WAITING_FOR_REVIEW', 'IN_REVIEW') for _v, s_ in states): break
+    print('after cancel', states)
+    edit = [v for v in vers if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')]
+    busy = [v for v in vers if v['attributes'].get('appStoreState') in ('WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_APP_STORE')]
+    e['SUBMIT'] = '1' if e.get('SUBMIT') == '2' else '0'
 if busy:
     print('A version is already with Apple:', [(v['attributes']['versionString'], v['attributes'].get('appStoreState')) for v in busy], '— nothing changed')
     raise SystemExit(0)
