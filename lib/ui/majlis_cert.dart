@@ -500,7 +500,7 @@ class StudentProfileScreen extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-                gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [kEmeraldDark, kEmerald]), borderRadius: BorderRadius.circular(22)),
+                gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3C362D), Color(0xFF1C1914)]), borderRadius: BorderRadius.circular(22)),
             child: Row(children: [
               const CircleAvatar(radius: 26, backgroundColor: Colors.white12, child: Icon(Icons.person_rounded, color: kGold, size: 30)),
               const SizedBox(width: 12),

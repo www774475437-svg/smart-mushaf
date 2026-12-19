@@ -119,7 +119,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
             gradient: LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
-                colors: h.live ? const [Color(0xFF7B1F1F), Color(0xFFB23A2E)] : const [kEmeraldDark, kEmerald]),
+                colors: h.live ? const [Color(0xFF7B1F1F), Color(0xFFB23A2E)] : const [Color(0xFF3C362D), Color(0xFF1C1914)]),
             borderRadius: BorderRadius.circular(22),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

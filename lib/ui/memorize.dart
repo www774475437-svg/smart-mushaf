@@ -697,7 +697,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
                 height: listening ? 96 : 84,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: listening ? [Colors.red.shade700, Colors.red.shade400] : [kEmeraldDark, kEmerald]),
+                  gradient: LinearGradient(colors: listening ? [Colors.red.shade700, Colors.red.shade400] : const [Color(0xFF3C362D), Color(0xFF1C1914)]),
                   boxShadow: [BoxShadow(color: (listening ? Colors.red : kEmerald).withValues(alpha: 0.4), blurRadius: 20)],
                 ),
                 child: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 40),

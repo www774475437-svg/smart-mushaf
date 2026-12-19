@@ -13,6 +13,7 @@ import 'hajuri.dart';
 import 'hifz_plan.dart';
 import 'smart_tafsir.dart';
 import 'tasmee.dart';
+import 'tools.dart';
 
 /// Everything that is not on the home page, in tidy groups.
 class MoreScreen extends StatelessWidget {
@@ -55,7 +56,21 @@ class MoreScreen extends StatelessWidget {
                 subtitle: tr('أزرار كبيرة للاستماع وأنت تقود'),
                 onTap: () => openCarMode(context)),
           ]),
+          GroupCard(title: tr('التصميم'), children: [
+            GroupTile(
+                icon: Icons.movie_creation_rounded,
+                color: const Color(0xFFB08D3C),
+                title: tr('صناعة مقطع قرآني'),
+                subtitle: tr('فيديو بالآيات وصوت القارئ والتفسير، جاهز للنشر'),
+                onTap: () => openChroma(context)),
+          ]),
           GroupCard(title: tr('التدبّر'), children: [
+            GroupTile(
+                icon: Icons.lightbulb_rounded,
+                color: const Color(0xFFB07A2A),
+                title: tr('التفسير الذكي'),
+                subtitle: tr('تفسير الصفحة والبحث فيه'),
+                onTap: () => go(const SmartTafsirScreen())),
             GroupTile(
                 icon: Icons.headphones_rounded,
                 color: const Color(0xFF6B4FA0),
@@ -64,6 +79,14 @@ class MoreScreen extends StatelessWidget {
                 onTap: () => go(const HajuriTafsirScreen())),
             if (kUnfinishedOn || QuranData.I.asbab.isNotEmpty)
               GroupTile(icon: Icons.history_edu_rounded, color: const Color(0xFF6D4C41), title: tr('أسباب النزول'), onTap: () => go(const AsbabScreen())),
+          ]),
+          GroupCard(title: tr('أدوات'), children: [
+            GroupTile(
+                icon: Icons.percent_rounded,
+                color: const Color(0xFF4A5BB5),
+                title: tr('الزكاة'),
+                subtitle: tr('حاسبة الزكاة'),
+                onTap: () => go(const ZakatScreen())),
           ]),
         ],
       ),
@@ -149,6 +172,63 @@ class HifzMapScreen extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+
+/// The door to «القرآن كروما» (the verse-video maker), from edge to edge above the home page's tiles:
+/// the app's own card colour, with the name written large in a slightly different shade, like a drawing.
+class ChromaBanner extends StatelessWidget {
+  const ChromaBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final brown = brownOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Material(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openChroma(context),
+          child: Stack(children: [
+            PositionedDirectional(
+              end: -18,
+              top: -22,
+              child: Icon(Icons.movie_creation_rounded, size: 130, color: brown.withValues(alpha: 0.07)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: 'القرآن ', style: TextStyle(color: cs.onSurface)),
+                        TextSpan(text: 'كروما', style: TextStyle(color: brown)),
+                      ]),
+                      style: const TextStyle(fontFamily: 'Tajawal', fontSize: 28, fontWeight: FontWeight.w800, height: 1.2),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(tr('اصنع مقطعاً قرآنياً بصوت القارئ والتفسير'),
+                        style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6), fontSize: 13.5, height: 1.4)),
+                  ]),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: brown.withValues(alpha: 0.14), shape: BoxShape.circle),
+                  child: Icon(Icons.play_arrow_rounded, color: brown, size: 28),
+                ),
+              ]),
+            ),
+          ]),
+        ),
       ),
     );
   }
