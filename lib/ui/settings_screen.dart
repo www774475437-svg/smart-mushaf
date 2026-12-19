@@ -145,7 +145,7 @@ class SettingsScreen extends StatelessWidget {
                       const IconSquare(Icons.format_size_rounded, kGoldDeep),
                       const SizedBox(width: 14),
                       Text('حجم خط المصحف: ${ar(st.fontSize.round())}',
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+                          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16.5)),
                     ],
                   ),
                 ),
@@ -184,7 +184,7 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       const IconSquare(Icons.swipe_rounded, kEmerald),
                       const SizedBox(width: 14),
-                      Expanded(child: Text(tr('طريقة القراءة'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5))),
+                      Expanded(child: Text(tr('طريقة القراءة'), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 16.5))),
                       Pills<bool>(
                         values: const [false, true],
                         selected: st.scrollMode,

@@ -1676,7 +1676,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
               children: [
                 Text(tr('الوضع'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Pills<ReadTheme>(
+                Seg<ReadTheme>(
                   values: ReadTheme.values,
                   selected: st.theme,
                   label: (t) => const {ReadTheme.day: 'نهاري', ReadTheme.paper: 'ورقي', ReadTheme.night: 'ليلي'}[t]!,
@@ -1693,7 +1693,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                 ),
                 Text(tr('طريقة القراءة'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Pills<bool>(
+                Seg<bool>(
                   values: const [false, true],
                   selected: st.scrollMode,
                   label: (v) => v ? 'تمرير عمودي' : 'تقليب الصفحات',
