@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kIsWeb;
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
+import 'chroma_page.dart';
 import '../services/majlis_store.dart' show majlisVisible;
 import '../services/settings.dart';
 
@@ -156,14 +158,19 @@ ThemeData buildTheme(bool dark) {
     sliderTheme: SliderThemeData(
       activeTrackColor: scheme.primary,
       inactiveTrackColor: dark ? Colors.white12 : const Color(0xFFE6E1D6),
-      thumbColor: scheme.primary,
-      trackHeight: 5,
+      thumbColor: Colors.white,
+      overlayColor: scheme.primary.withValues(alpha: 0.10),
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 3, pressedElevation: 6),
+      trackHeight: 6,
       activeTickMarkColor: Colors.transparent,
       inactiveTickMarkColor: Colors.transparent,
     ),
     chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
+        shape: const StadiumBorder(),
+        backgroundColor: dark ? const Color(0xFF2C2C2E) : const Color(0xFFE9E9EE),
+        surfaceTintColor: Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        side: BorderSide.none,
         labelStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 13, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF1C1810))),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
         elevation: 0, highlightElevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
@@ -186,7 +193,7 @@ ThemeData buildTheme(bool dark) {
     timePickerTheme: TimePickerThemeData(backgroundColor: dark ? const Color(0xFF161618) : Colors.white),
     datePickerTheme: DatePickerThemeData(backgroundColor: dark ? const Color(0xFF161618) : Colors.white, surfaceTintColor: Colors.transparent),
     segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))))),
+        style: ButtonStyle(shape: WidgetStatePropertyAll(const StadiumBorder()))),
     snackBarTheme: SnackBarThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
     dividerTheme: DividerThemeData(color: dark ? Colors.white10 : const Color(0x14000000), thickness: 1),
     // the way back: a round crystal button, the same on every page
@@ -343,7 +350,22 @@ class Glass extends StatelessWidget {
               ),
               border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.9), width: 1.2),
             ),
-            child: Material(type: MaterialType.transparency, child: child),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: r,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0, 0.42, 1],
+                  colors: [
+                    Colors.white.withValues(alpha: dark ? 0.07 : 0.22),
+                    Colors.white.withValues(alpha: 0),
+                    Colors.black.withValues(alpha: dark ? 0.06 : 0.015),
+                  ],
+                ),
+              ),
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
           ),
         ),
       ),
@@ -890,22 +912,16 @@ class Pills<T> extends StatelessWidget {
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: isDark(context)
-                        ? (v == selected
-                            ? [Colors.white.withValues(alpha: 0.24), Colors.white.withValues(alpha: 0.15)]
-                            : [Colors.white.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.04)])
-                        : (v == selected ? const [Colors.white, Colors.white] : [Colors.white.withValues(alpha: 0.62), Colors.white.withValues(alpha: 0.42)]),
-                  ),
+                  color: v == selected
+                      ? (isDark(context) ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14))
+                      : (isDark(context) ? Colors.white.withValues(alpha: 0.10) : const Color(0x14787880)),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? (v == selected ? 0.22 : 0.1) : 0.95), width: 1.2),
-                  boxShadow: v == selected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 12, offset: const Offset(0, 4))] : null,
                 ),
                 child: Text(label(v),
                     style: TextStyle(
-                        fontSize: 14, color: v == selected ? cs.primary : cs.onSurface, fontWeight: v == selected ? FontWeight.w700 : FontWeight.w500)),
+                        fontSize: 14,
+                        color: v == selected ? (isDark(context) ? Colors.black : Colors.white) : cs.onSurface,
+                        fontWeight: v == selected ? FontWeight.w700 : FontWeight.w500)),
               ),
             ),
           ),
@@ -1669,3 +1685,25 @@ void keepBarAway(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback
 
 /// [e] with the room of the bar added under it, so the last thing on a page is never hidden by the bar.
 EdgeInsets barPad(BuildContext c, EdgeInsets e) => e.copyWith(bottom: e.bottom + MediaQuery.paddingOf(c).bottom);
+
+
+/// Opens «القرآن كروما» (the verse-video maker) inside the app, in the system's in-app browser page, so it adds
+/// nothing to the app's size. With a surah and an ayah it starts from that ayah; the user then picks where to stop.
+Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
+  // the editor takes this app's look: light or dark, and the accent colour the user chose
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final c = accentOf(dark);
+  String h(double v) => (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
+  final ac = '${h(c.r)}${h(c.g)}${h(c.b)}';
+  final q = 'app=tibyan&dark=${dark ? 1 : 0}&ac=$ac${surah == null ? '' : '&s=$surah&from=${ayah ?? 1}&to=${ayah ?? 1}'}';
+  final u = Uri.parse('https://chromaquran.com/?$q');
+  // on phones and tablets the editor is a page of this app, sharing its downloaded recitations; elsewhere it
+  // opens in the system's browser page
+  if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)) {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChromaPage(url: u)));
+    return;
+  }
+  if (!await launchUrl(u, mode: LaunchMode.inAppBrowserView)) {
+    await launchUrl(u, mode: LaunchMode.externalApplication);
+  }
+}

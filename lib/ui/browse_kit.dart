@@ -183,8 +183,36 @@ class TintSquare extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * 0.28)),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.16)!, color]),
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
       child: Icon(icon, color: Colors.white, size: size * 0.55),
+    );
+  }
+}
+
+/// A round face in its own colour with a bright rim and a light from above, the same build as the
+/// faces of the adhkar and dua cards. The cards of «استكشف» carry it.
+class Orb extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double size;
+  const Orb(this.icon, this.color, {super.key, this.size = 50});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.16)!, color]),
+        border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? 0.35 : 0.92), width: 2),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 8, offset: const Offset(0, 3))],
+      ),
+      child: Icon(icon, color: Colors.white, size: size * 0.5),
     );
   }
 }
@@ -215,16 +243,20 @@ class BigHead extends StatelessWidget {
       child: Row(children: [
         Expanded(child: Text(tr(title), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.3))),
         if (actions.isNotEmpty)
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: isDark(context) ? null : const [BoxShadow(color: Color(0x145A4020), blurRadius: 12, offset: Offset(0, 3))],
+          Glass(
+            radius: 24,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final a in actions)
+                  IconButton(
+                      tooltip: a.$2,
+                      onPressed: a.$3,
+                      iconSize: 22,
+                      color: isDark(context) ? Colors.white : const Color(0xFF1F1B14),
+                      icon: Icon(a.$1)),
+              ]),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final a in actions) IconButton(tooltip: a.$2, onPressed: a.$3, icon: Icon(a.$1)),
-            ]),
           ),
       ]),
     );

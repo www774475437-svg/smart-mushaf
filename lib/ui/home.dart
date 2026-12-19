@@ -156,30 +156,27 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 const SectionTitle('استكشف'),
+                const ChromaBanner(),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(children: [
                     _pair(
                       _Tool('أعداد القرآن', Icons.pin_rounded, const Color(0xFF2F6C8A), 'كم وردت كل كلمة ومواضعها', () => go(const QuranCountsScreen())),
-                      _Tool('التفسير الذكي', Icons.lightbulb_rounded, const Color(0xFFB07A2A), 'تفسير الصفحة والبحث فيه', () => go(const SmartTafsirScreen())),
+                      _Tool('أسماء الله الحسنى', Icons.auto_stories_rounded, const Color(0xFF6B4FA0), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                     ),
                     _pair(
-                      _Tool('أسماء الله الحسنى', Icons.auto_stories_rounded, const Color(0xFF6B4FA0), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                       _Tool('الفهرس والعلامات', Icons.bookmarks_rounded, const Color(0xFF8A5E24), 'السور والأجزاء وعلاماتك',
                           () => showFihris(context, page: lp, onGo: (p, g) {
                                 mushafRequest.value = (p, g);
                                 navRequest.value = kTabMushaf;
                               })),
-                    ),
-                    _pair(
                       _Tool('الإنجازات', Icons.emoji_events_rounded, const Color(0xFFA8433A), 'الأهداف والأوسمة',
                           () => go(const AchievementsScreen())),
-                      _Tool('الزكاة', Icons.percent_rounded, const Color(0xFF4A5BB5), 'حاسبة الزكاة', () => go(const ZakatScreen())),
                     ),
                     _pair(
                       _Tool('قضاء رمضان', Icons.nights_stay_rounded, const Color(0xFF8C3B6A),
                           left > 0 ? 'بقي ${ar(left)}' : 'سجّل أيامك', () => go(const QadaScreen())),
-                      _Tool('المزيد', Icons.apps_rounded, const Color(0xFF4F5B66), 'خريطة الحفظ ووضع السيارة وغيرها',
+                      _Tool('المزيد', Icons.apps_rounded, const Color(0xFF4F5B66), 'التفسير الذكي والزكاة وخريطة الحفظ',
                           () => go(MoreScreen(onTab: onTab))),
                     ),
                   ]),
@@ -569,13 +566,13 @@ class _Tool extends StatelessWidget {
     // each tile in its own rich colour, so the eye finds it at once
     final t = color;
     return SoftCard(
-      radius: 24,
+      radius: 26,
       tint: t,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        TintSquare(icon, t),
-        const SizedBox(height: 10),
+        Orb(icon, t),
+        const SizedBox(height: 12),
         Text(tr(title), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
         const SizedBox(height: 6),
         Text(tr(note), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
@@ -655,10 +652,11 @@ class _Face extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: color,
+          gradient: LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.16)!, color]),
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? 0.35 : 0.9), width: 2),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.20), blurRadius: 9, offset: const Offset(0, 4))],
+          border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? 0.35 : 0.92), width: 2),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 9, offset: const Offset(0, 4))],
         ),
         child: child,
       );

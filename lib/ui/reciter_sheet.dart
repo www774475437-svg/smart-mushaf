@@ -269,10 +269,12 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                     ),
                     GestureDetector(
                       onTap: () => Navigator.pop(context),
-                      child: CircleAvatar(
-                        radius: 15,
-                        backgroundColor: Colors.grey.withValues(alpha: 0.22),
-                        child: const Icon(Icons.close_rounded, size: 18, color: kGoldDeep),
+                      child: Glass(
+                        radius: 18,
+                        child: SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Icon(Icons.close_rounded, size: 19, color: isDark(context) ? Colors.white : const Color(0xFF1F1B14))),
                       ),
                     ),
                   ],
@@ -283,9 +285,6 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                   decoration: InputDecoration(
                     hintText: tr('بحث'),
                     prefixIcon: const Icon(Icons.search_rounded),
-                    filled: true,
-                    fillColor: Colors.grey.withValues(alpha: 0.16),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
