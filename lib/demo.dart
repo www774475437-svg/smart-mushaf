@@ -164,13 +164,18 @@ class Demo {
 
   /// Types [s] letter by letter into the text box now on the screen, as a keyboard would.
   static Future<void> type(String s) async {
-    EditableTextState? box;
+    // the box of the page on top: the tabs underneath keep their own boxes alive
+    EditableTextState? box, any;
     void visit(Element e) {
-      if (e is StatefulElement && e.state is EditableTextState) box ??= e.state as EditableTextState;
+      if (e is StatefulElement && e.state is EditableTextState) {
+        any ??= e.state as EditableTextState;
+        if (box == null && (ModalRoute.of(e)?.isCurrent ?? false) && TickerMode.of(e)) box = e.state as EditableTextState;
+      }
       e.visitChildren(visit);
     }
 
     WidgetsBinding.instance.rootElement?.visitChildren(visit);
+    box ??= any;
     if (box == null) return;
     for (var i = 1; i <= s.length; i++) {
       final t = s.substring(0, i);
