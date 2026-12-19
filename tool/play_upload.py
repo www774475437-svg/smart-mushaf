@@ -48,5 +48,22 @@ name = os.environ.get('NAME', '')
 rel = {'versionCodes': [str(vc)], 'status': STATUS, 'releaseNotes': [{'language': 'ar', 'text': NOTES}]}
 if name:
     rel['name'] = name
+# the page itself: name, short line, the store pictures and the wide picture at the head
+if os.environ.get('LISTING') == '1':
+    import glob
+    title = open('tool/store/name.txt', encoding='utf-8').read().strip()
+    short = open('tool/store/play_short.txt', encoding='utf-8').read().strip()
+    langs = [l['language'] for l in ok(s.get(f'{B}/edits/{edit}/listings'), 'read listings').get('listings', [])] or ['ar']
+    shots = sorted(glob.glob('art/play_[0-9]*.png'))
+    for lang in langs:
+        ok(s.patch(f'{B}/edits/{edit}/listings/{lang}', json={'title': title, 'shortDescription': short}), f'title and short line {lang}')
+        up = f'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}/edits/{edit}/listings/{lang}'
+        if shots:
+            ok(s.delete(f'{B}/edits/{edit}/listings/{lang}/phoneScreenshots'), f'old pictures removed {lang}')
+            for f in shots:
+                ok(s.post(f'{up}/phoneScreenshots?uploadType=media', data=open(f, 'rb').read(), headers={'Content-Type': 'image/png'}), f'picture {os.path.basename(f)} {lang}')
+        if os.path.exists('art/play_banner.png'):
+            s.delete(f'{B}/edits/{edit}/listings/{lang}/featureGraphic')
+            ok(s.post(f'{up}/featureGraphic?uploadType=media', data=open('art/play_banner.png', 'rb').read(), headers={'Content-Type': 'image/png'}), f'wide picture {lang}')
 ok(s.put(f'{B}/edits/{edit}/tracks/{TRACK}', json={'track': TRACK, 'releases': [rel]}), f'put on {TRACK} as {STATUS}')
 ok(s.post(f'{B}/edits/{edit}:commit'), 'commit (sent to Google)')

@@ -16,6 +16,10 @@ on:
         description: 'version code Google already has (skip uploading)'
         type: string
         default: ''
+      listing:
+        description: '1: also the store page (name, short line, pictures from store-art)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -35,10 +39,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download play-aab -p "${{ inputs.file }}" -D "$RUNNER_TEMP" && ls -la "$RUNNER_TEMP"
+      - name: The store pictures
+        if: inputs.listing == '1'
+        run: git clone -q --depth 1 -b store-art https://github.com/${{ github.repository }} art
       - name: Send
         env:
           TRACK: ${{ inputs.track }}
           VC: ${{ inputs.vc }}
+          LISTING: ${{ inputs.listing }}
         run: |
           python3 -m pip install google-auth requests -q
           python3 tool/play_upload.py "$RUNNER_TEMP/${{ inputs.file }}"
