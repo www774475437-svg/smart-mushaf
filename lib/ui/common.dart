@@ -319,10 +319,13 @@ class Glass extends StatelessWidget {
   final double radius;
   final double tint;
   final bool lifted;
-  const Glass({super.key, required this.child, this.radius = 28, this.tint = 1, this.lifted = true});
+
+  /// Over the mushaf page the glass follows the page's own day or night, not the app's.
+  final bool? dark;
+  const Glass({super.key, required this.child, this.radius = 28, this.tint = 1, this.lifted = true, this.dark});
   @override
   Widget build(BuildContext context) {
-    final dark = isDark(context);
+    final dark = this.dark ?? isDark(context);
     final r = BorderRadius.circular(radius);
     return DecoratedBox(
       decoration: BoxDecoration(

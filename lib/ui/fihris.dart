@@ -109,17 +109,7 @@ class _FihrisState extends State<_Fihris> {
           Text(tr('الفهرس'), style: TextStyle(color: brown, fontSize: 19, fontWeight: FontWeight.w800)),
           Align(
             alignment: Alignment.centerLeft,
-            child: Material(
-              color: card,
-              elevation: 2,
-              shadowColor: const Color(0x335A4020),
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => Navigator.of(context).pop(),
-                child: SizedBox(width: 46, height: 46, child: Icon(Icons.close_rounded, color: brown, size: 26)),
-              ),
-            ),
+            child: GlassCircle(Icons.close_rounded, size: 44, onTap: () => Navigator.of(context).pop()),
           ),
         ]),
       );

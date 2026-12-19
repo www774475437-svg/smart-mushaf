@@ -750,11 +750,12 @@ class _BookPickerState extends State<_BookPicker> {
 
     Widget circle(IconData i, VoidCallback f, String tip) => Tooltip(
           message: tip,
-          child: Material(
-            color: card,
-            shape: const CircleBorder(),
-            elevation: 1.5,
-            child: InkWell(customBorder: const CircleBorder(), onTap: f, child: SizedBox(width: 44, height: 44, child: Icon(i, color: text, size: 24))),
+          child: Pulse(
+            low: 0.9,
+            child: Glass(
+              radius: 22,
+              child: InkWell(customBorder: const CircleBorder(), onTap: f, child: SizedBox(width: 44, height: 44, child: Icon(i, color: text, size: 22))),
+            ),
           ),
         );
 
@@ -862,10 +863,8 @@ class _BookPickerState extends State<_BookPicker> {
             child: Row(children: [
               edit
                   ? circle(Icons.check_rounded, () => setState(() => edit = false), 'تم')
-                  : Material(
-                      color: card,
-                      elevation: 1.5,
-                      shape: const StadiumBorder(),
+                  : Glass(
+                      radius: 22,
                       child: InkWell(
                         customBorder: const StadiumBorder(),
                         onTap: () => setState(() => edit = true),
