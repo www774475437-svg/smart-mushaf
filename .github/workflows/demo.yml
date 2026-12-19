@@ -3,6 +3,11 @@ name: Store tour
 # Plays the app's own tour (lib/demo.dart) on an iPhone and an iPad simulator; keeps a picture of each step and a film of the whole tour.
 on:
   workflow_dispatch:
+    inputs:
+      caps:
+        description: 'false: no words on the screen (the film is edited with its words outside the phone)'
+        type: string
+        default: 'true'
 
 permissions:
   contents: write
@@ -49,7 +54,7 @@ jobs:
           flutter pub get
           dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
       - name: Build for the simulator (store look, tour on)
-        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=DEMO_CAPS=${{ inputs.caps || 'true' }} --dart-define=BUILD=${{ github.run_number }}
       - name: Play the tour on an iPhone and an iPad
         run: |
           mkdir -p out

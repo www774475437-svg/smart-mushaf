@@ -489,6 +489,14 @@ class Demo {
         await scrollUp(ms: 800);
         await wait(600);
       }, clean: true);
+      await _step('«درر»: فوائد القرّاء من القرآن وكتب العلم', () async {
+        await tab('درر', kTabDurar);
+        await wait(2600);
+        await scrollDown(ms: 900);
+        await wait(1200);
+        await scrollUp(ms: 700);
+        await wait(500);
+      }, clean: true);
       await _step('تصميم ليلي مريح للعين', () async {
         AppSettings.I.theme = ReadTheme.night;
         await wait(500);
@@ -527,7 +535,10 @@ class DemoFinger extends StatelessWidget {
             child: IgnorePointer(
               child: ValueListenableBuilder<String?>(
                 valueListenable: Demo.caption,
-                builder: (ctx, t, __) => AnimatedSwitcher(
+                // a film made for editing carries its words outside the phone, not on the screen
+                builder: (ctx, t, __) => const bool.fromEnvironment('DEMO_CAPS', defaultValue: true) == false
+                    ? const SizedBox.shrink()
+                    : AnimatedSwitcher(
                   duration: const Duration(milliseconds: 350),
                   transitionBuilder: (c, a) => FadeTransition(
                       opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, -0.25), end: Offset.zero).animate(a), child: c)),
