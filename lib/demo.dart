@@ -13,6 +13,7 @@ import 'services/audio.dart';
 import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
 import 'ui/adhkar.dart';
+import 'ui/ayah_sheet.dart';
 import 'ui/book_saved.dart';
 import 'ui/fiqh_book.dart';
 import 'ui/kutub.dart';
@@ -330,33 +331,37 @@ class Demo {
 
       void home() => BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
       await still('01_mushaf', () async {
-        await tab('المصحف', kTabMushaf);
+        show(kTabMushaf);
         await wait(2500);
+        // the floating glass buttons over the page are part of the picture
+        await tapAt(at(0.5, 0.62));
+        await wait(1200);
       });
       await still('02_tasmee', () async {
         await open(const TasmeeScreen(page: 3));
-        await wait(3800);
+        await wait(3000);
+        await tapText('تخط', contains: true);
+        await wait(1500);
       });
       home();
       await still('03_browse', () async {
-        await tab('تصفح', kTabBrowse);
+        show(kTabBrowse);
         await wait(2500);
       });
       await still('04_ayah', () async {
-        await tab('المصحف', kTabMushaf);
+        show(kTabMushaf);
         await wait(1500);
-        await longPress(at(0.5, 0.36));
-        await wait(2800);
+        final ctx = BarRoutes.navKey.currentContext;
+        if (ctx != null) showAyahSheet(ctx, 5);
+        await wait(3000);
       });
       home();
-      await back();
       await still('05_listen', () async {
-        home();
-        await tab('استمع', kTabListen);
+        show(kTabListen);
         await wait(2500);
       });
       await still('06_library', () async {
-        await tab('المكتبة', kTabLibrary);
+        show(kTabLibrary);
         await wait(2500);
       });
       await still('07_prayer', () async {
@@ -370,17 +375,17 @@ class Demo {
       });
       home();
       await still('09_durar', () async {
-        await tab('درر', kTabDurar);
-        await wait(4500);
+        show(kTabDurar);
+        await wait(5000);
       });
       await still('10_night', () async {
         AppSettings.I.theme = ReadTheme.night;
         await wait(600);
-        await tab('المصحف', kTabMushaf);
+        show(kTabMushaf);
         await wait(2500);
       });
       await still('11_night_browse', () async {
-        await tab('تصفح', kTabBrowse);
+        show(kTabBrowse);
         await wait(2500);
       });
       AppSettings.I.theme = ReadTheme.day;
