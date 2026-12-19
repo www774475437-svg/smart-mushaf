@@ -167,10 +167,10 @@ ThemeData buildTheme(bool dark) {
     ),
     chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
-        backgroundColor: dark ? const Color(0xFF1C1C1E) : Colors.white,
+        backgroundColor: dark ? const Color(0xFF2C2C2E) : const Color(0xFFE9E9EE),
         surfaceTintColor: Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        side: BorderSide(color: dark ? Colors.white12 : Colors.white),
+        side: BorderSide.none,
         labelStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 13, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF1C1810))),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
         elevation: 0, highlightElevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
@@ -912,22 +912,16 @@ class Pills<T> extends StatelessWidget {
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: isDark(context)
-                        ? (v == selected
-                            ? [Colors.white.withValues(alpha: 0.24), Colors.white.withValues(alpha: 0.15)]
-                            : [Colors.white.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.04)])
-                        : (v == selected ? const [Colors.white, Colors.white] : [Colors.white.withValues(alpha: 0.62), Colors.white.withValues(alpha: 0.42)]),
-                  ),
+                  color: v == selected
+                      ? (isDark(context) ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14))
+                      : (isDark(context) ? Colors.white.withValues(alpha: 0.10) : const Color(0x14787880)),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? (v == selected ? 0.22 : 0.1) : 0.95), width: 1.2),
-                  boxShadow: v == selected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 12, offset: const Offset(0, 4))] : null,
                 ),
                 child: Text(label(v),
                     style: TextStyle(
-                        fontSize: 14, color: v == selected ? cs.primary : cs.onSurface, fontWeight: v == selected ? FontWeight.w700 : FontWeight.w500)),
+                        fontSize: 14,
+                        color: v == selected ? (isDark(context) ? Colors.black : Colors.white) : cs.onSurface,
+                        fontWeight: v == selected ? FontWeight.w700 : FontWeight.w500)),
               ),
             ),
           ),
@@ -1307,29 +1301,7 @@ class _DropPainter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final rr = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2));
     if (rest && t < 1) {
-      final k = 1 - t;
-      // at rest: a small pane of glass set into the bar, lit from above, with a bright rim
-      canvas.drawRRect(
-          rr.shift(const Offset(0, 2)),
-          Paint()
-            ..color = Colors.black.withValues(alpha: (dark ? 0.30 : 0.08) * k)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-      canvas.drawRRect(
-          rr,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: dark
-                  ? [Colors.white.withValues(alpha: 0.20 * k), Colors.white.withValues(alpha: 0.09 * k)]
-                  : [Colors.white.withValues(alpha: 0.95 * k), Colors.white.withValues(alpha: 0.62 * k)],
-            ).createShader(Offset.zero & s));
-      canvas.drawRRect(
-          rr.deflate(0.6),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2
-            ..color = Colors.white.withValues(alpha: (dark ? 0.22 : 0.95) * k));
+      canvas.drawRRect(rr, Paint()..color = (dark ? Colors.white : Colors.black).withValues(alpha: (dark ? 0.12 : 0.065) * (1 - t)));
     }
     if (t <= 0) return;
     // the shadow it throws on the bar

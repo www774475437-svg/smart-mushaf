@@ -653,10 +653,10 @@ class _Face extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           gradient: LinearGradient(
-              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.20)!, color, Color.lerp(color, Colors.black, 0.08)!]),
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.16)!, color]),
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? 0.35 : 0.92), width: 2),
-          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 5))],
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 9, offset: const Offset(0, 4))],
         ),
         child: child,
       );

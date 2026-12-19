@@ -44,16 +44,8 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Material(
-                      color: Theme.of(context).colorScheme.surface,
-                      elevation: 3,
-                      shadowColor: const Color(0x335A4020),
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => Navigator.of(context).maybePop(),
-                        child: const SizedBox(width: 50, height: 50, child: Icon(Icons.close_rounded, color: brown, size: 28)),
-                      ),
+                    child: GlassCircle(Icons.close_rounded, onTap: () => Navigator.of(context).maybePop()),
+                  ),
                     ),
                   ),
                   const SizedBox(height: 10),
