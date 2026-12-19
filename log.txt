@@ -1,0 +1,30 @@
+phone_ ended at: end
+DEMO 01_mushaf
+DEMO tap "تخط" at 145,742
+DEMO 02_tasmee
+DEMO 03_browse
+DEMO 04_ayah
+DEMO 05_listen
+DEMO 06_library
+DEMO 07_prayer
+DEMO 08_adhkar
+DEMO 09_durar
+DEMO 10_night
+DEMO 11_night_browse
+DEMO end
+DEMO"' '--style' 'compact'
+ipad_ ended at: end
+DEMO 01_mushaf
+DEMO tap "تخط" at 301,1171
+DEMO 02_tasmee
+DEMO 03_browse
+DEMO 04_ayah
+DEMO 05_listen
+DEMO 06_library
+DEMO 07_prayer
+DEMO 08_adhkar
+DEMO 09_durar
+DEMO 10_night
+DEMO 11_night_browse
+DEMO end
+DEMO"' '--style' 'compact'
