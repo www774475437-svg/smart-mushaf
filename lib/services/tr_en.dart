@@ -192,6 +192,7 @@ const Map<String, String> kEnMore = {
   'أستمع إليك… اقرأ جزءًا من الآية': 'Listening… recite part of the ayah',
   'تلوين الآيات بحسب الموضوع: مفعّل': 'Colouring ayahs by topic: on',
   'يذكّرك بمراجعة السور التي حفظتها: بعد 3 أيام، ثم أسبوع، ثم شهر': 'Reminds you to review the surahs you memorized: after 3 days, then a week, then a month',
+  'يصلك إشعار في الخامسة مساءً بالسور التي حان وقت مراجعتها: بعد 3 أيام، ثم أسبوع، ثم شهر': 'A notification at 5 pm names the surahs due for review: after 3 days, then a week, then a month',
   'المطوّر': 'Developer',
   'أبو عبد الرحمن الأثري': 'Abu Abdur-Rahman al-Athari',
   'تواصل مع المطوّر': 'Contact the developer',

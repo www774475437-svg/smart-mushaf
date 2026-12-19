@@ -26,11 +26,12 @@ List<Widget> notifyRows(BuildContext context) {
     SwitchListTile(
       secondary: const IconSquare(Icons.event_repeat_rounded, Color(0xFF6B4FA0)),
       title: Text(tr('المراجعة الذكية'), style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(tr('يذكّرك بمراجعة السور التي حفظتها: بعد 3 أيام، ثم أسبوع، ثم شهر')),
+      subtitle: Text(tr('يصلك إشعار في الخامسة مساءً بالسور التي حان وقت مراجعتها: بعد 3 أيام، ثم أسبوع، ثم شهر')),
       value: st.smartReview,
       onChanged: (v) async {
         if (v) await Notify.ask();
         st.smartReview = v;
+        Notify.syncReview();
       },
     ),
     if (us.hasPlan)
@@ -154,6 +155,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   soft: true,
                   onTap: () async {
                     final ok = await Notify.ask();
+                    if (ok) {
+                      await Notify.syncPrayers();
+                      await Notify.syncReview();
+                    }
                     if (context.mounted) toast(context, ok ? tr('الإشعارات مسموحة') : tr('لم يُسمح بالإشعارات. افتح إعدادات الهاتف.'));
                   }),
             ),

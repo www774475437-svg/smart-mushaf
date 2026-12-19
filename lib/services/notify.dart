@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../data/prayer.dart';
+import '../data/surah_names.dart';
+import 'settings.dart';
 import 'audio.dart';
 import 'prayer_ctl.dart';
 import 'store.dart';
@@ -37,9 +41,67 @@ class Notify {
         if (l?.didNotificationLaunchApp == true) _tapped(l?.notificationResponse?.payload);
       } catch (_) {}
       _ready = true;
+      // the permission is asked once, a little after the first opening, so the alerts that are on by
+      // default (the prayers, the review, the evening word) reach him while the app is closed
+      try {
+        final p = await SharedPreferences.getInstance();
+        if (p.getBool('notifyAsked') != true) {
+          await Future.delayed(const Duration(seconds: 4));
+          await ask();
+          await p.setBool('notifyAsked', true);
+        }
+      } catch (_) {}
       await syncPlan();
+      await syncKhatma();
       await PrayerCtl.I.init();
       await syncPrayers();
+      await syncReview();
+      // what he memorizes or reviews moves the coming reminders; set them again a moment after
+      UserStore.I.addListener(() {
+        _again?.cancel();
+        _again = Timer(const Duration(seconds: 3), syncReview);
+      });
+    } catch (_) {}
+  }
+
+  static Timer? _again;
+  static const _reviewBase = 400;
+
+  /// «المراجعة الذكية» outside the app: one word in the late afternoon on each of the coming days that
+  /// has surahs due, naming them. Set again whenever the reviews change and whenever the app opens.
+  static Future<void> syncReview() async {
+    if (!supported || !_ready) return;
+    try {
+      for (var d = 0; d < 7; d++) {
+        await _plugin.cancel(_reviewBase + d);
+      }
+      if (!AppSettings.I.smartReview) return;
+      final st = UserStore.I;
+      final now = DateTime.now();
+      final today = UserStore.dayNumber();
+      for (var d = 0; d < 7; d++) {
+        final dn = today + d;
+        final due = st.review.entries.where((e) => st.memorized.contains(e.key) && e.value[1] <= dn).map((e) => e.key).toList()
+          ..sort((a, b) => st.review[a]![1].compareTo(st.review[b]![1]));
+        if (due.isEmpty) continue;
+        final day = DateTime(now.year, now.month, now.day).add(Duration(days: d));
+        final at = DateTime(day.year, day.month, day.day, 17);
+        if (!at.isAfter(now)) continue;
+        final names = due.take(3).map((x) => 'سورة ${surahName(x)}').join('، ');
+        final more = due.length > 3 ? ' وغيرها' : '';
+        await _plugin.zonedSchedule(
+          _reviewBase + d,
+          'حان وقت المراجعة',
+          'راجع اليوم من حفظك: $names$more',
+          tz.TZDateTime.from(at.toUtc(), tz.UTC),
+          const NotificationDetails(
+            android: AndroidNotificationDetails('review', 'المراجعة الذكية',
+                channelDescription: 'تذكير بمراجعة السور المحفوظة في وقتها', importance: Importance.high, priority: Priority.high),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      }
     } catch (_) {}
   }
 
