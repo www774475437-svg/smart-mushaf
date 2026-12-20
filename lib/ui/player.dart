@@ -756,52 +756,70 @@ class _Watch extends StatelessWidget {
         IconButton(tooltip: tr('السورة التالية'), onPressed: () => _stepSurah(1), icon: Icon(CupertinoIcons.backward_end_fill, color: ink, size: 21)),
       ]),
       const SizedBox(height: 16),
-      // the ready looks, in the manner of the ready designs of «القرآن كروما»: one touch changes it all
+      // the backgrounds in one row that slides sideways: the next one shows half at the edge, so it is
+      // plain there are more; the three lines open all of them
       Padding(
         padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
-        child: Text(tr('النماذج'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
+        child: Row(children: [
+          Expanded(child: Text(tr('النماذج'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
+          Pulse(
+            low: 0.9,
+            child: GlassCircle(CupertinoIcons.line_horizontal_3, size: 38, tip: 'كل الخلفيات', onTap: () => showWatchSetup(context, only: 2)),
+          ),
+        ]),
       ),
-      SizedBox(
-        height: 104,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: kLooks.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
-          itemBuilder: (_, i) {
-            final l = kLooks[i];
-            final on = l.on;
-            return Pulse(
-              low: 0.95,
-              child: GestureDetector(
-                onTap: l.apply,
-                child: SizedBox(
-                  width: 132,
-                  child: Column(children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.all(2.5),
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: on ? acc : Colors.transparent, width: 2.5)),
-                      child: screen(
-                          bgOf(l.bg),
-                          Center(
-                            child: l.mode == 1
-                                ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    for (var k = 0; k < 4; k++)
-                                      Container(width: k == 1 ? 78 : 64, height: 3, margin: const EdgeInsets.symmetric(vertical: 3), color: Colors.white.withValues(alpha: k == 1 ? 0.9 : 0.35)),
-                                  ])
-                                : Text('بِسۡمِ ٱللَّهِ',
-                                    style: TextStyle(fontFamily: quranFont(), fontSize: 17, color: l.font == 0 ? const Color(0xFFFFE3A0) : Colors.white, height: 1.6)),
-                          ),
-                          radius: 11),
+      ListenableBuilder(
+        listenable: WatchBgs.I,
+        builder: (context, _) {
+          final bgs = WatchBgs.I.all;
+          final chosen = WatchBgs.I.current.id;
+          return SizedBox(
+            height: 112,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              itemCount: bgs.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) {
+                final b = bgs[i];
+                final on = b.id == chosen;
+                return Pulse(
+                  low: 0.95,
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      WatchBgs.I.choose(b);
+                    },
+                    child: SizedBox(
+                      width: 150,
+                      child: Column(children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: on ? acc : Colors.transparent, width: 2.5)),
+                          child: screen(
+                              b,
+                              // a soft dark veil, so every picture sits quietly behind the writing
+                              DecoratedBox(
+                                decoration: BoxDecoration(color: Colors.black.withValues(alpha: b.light ? 0.10 : 0.28)),
+                                child: Center(
+                                  child: Text('بِسۡمِ ٱللَّهِ',
+                                      style: TextStyle(fontFamily: quranFont(), fontSize: 17, color: b.light ? const Color(0xFF1C1810) : Colors.white, height: 1.6)),
+                                ),
+                              ),
+                              radius: 11),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(tr(b.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? acc : soft)),
+                      ]),
                     ),
-                    const SizedBox(height: 4),
-                    Text(tr(l.name), maxLines: 1, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? acc : soft)),
-                  ]),
-                ),
-              ),
-            );
-          },
-        ),
+                  ),
+                );
+              },
+            ),
+          );
+        },
       ),
       const SizedBox(height: 14),
       GroupCard(title: tr('شكل العرض'), children: [

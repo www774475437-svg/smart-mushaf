@@ -46,7 +46,7 @@ class WatchLook {
   final int font, mode;
   const WatchLook(this.id, this.name, this.bg, this.font, this.mode);
 
-  bool get on => AppSettings.I.textOf('wbg', 's0') == bg && AppSettings.I.numOf('wFont') == font && AppSettings.I.numOf('wMode') == mode;
+  bool get on => AppSettings.I.textOf('wbg', kDefaultBg) == bg && AppSettings.I.numOf('wFont') == font && AppSettings.I.numOf('wMode') == mode;
 
   void apply() {
     AppSettings.I.setText('wbg', bg);
@@ -58,9 +58,6 @@ class WatchLook {
 }
 
 const List<WatchLook> kLooks = [
-  WatchLook('night', 'الليل', 's0', 0, 0),
-  WatchLook('gold', 'الذهبي', 's1', 1, 0),
-  WatchLook('arches', 'الأقواس', 's8', 0, 0),
   WatchLook('page', 'صفحة المصحف', 's5', 0, 1),
   WatchLook('dusk', 'الغروب', 's6', 1, 0),
   WatchLook('emerald', 'الزمرّد', 's3', 0, 0),
@@ -69,16 +66,16 @@ const List<WatchLook> kLooks = [
   WatchLook('sand', 'الرمال', 's4', 1, 1),
 ];
 
+/// The background a reader starts with (and falls back to when his own is gone).
+const String kDefaultBg = 's2';
+
 const List<WatchBg> kScenes = [
-  WatchBg('s0', 'scene', 'ليل هادئ', scene: 0),
-  WatchBg('s1', 'scene', 'كثبان ذهبية', scene: 1),
   WatchBg('s2', 'scene', 'قبيل الفجر', scene: 2),
   WatchBg('s3', 'scene', 'زمرّد', scene: 3),
   WatchBg('s4', 'scene', 'رمال', scene: 4),
   WatchBg('s5', 'scene', 'سواد خالص', scene: 5),
   WatchBg('s6', 'scene', 'غروب', scene: 6),
   WatchBg('s7', 'scene', 'سماء', scene: 7),
-  WatchBg('s8', 'scene', 'أقواس', scene: 8),
   WatchBg('s9', 'scene', 'بنفسجي', scene: 9),
 ];
 
@@ -219,7 +216,7 @@ class WatchBgs extends ChangeNotifier {
   List<WatchBg> get all => [...kScenes, ...library, ...shared, ...mine];
 
   WatchBg get current {
-    final id = AppSettings.I.textOf('wbg', 's0');
+    final id = AppSettings.I.textOf('wbg', kDefaultBg);
     for (final b in all) {
       if (b.id == id) return b;
     }
@@ -260,7 +257,7 @@ class WatchBgs extends ChangeNotifier {
     } catch (_) {}
     mine = [for (final m in mine) if (m.id != b.id) m];
     _saveMine();
-    if (AppSettings.I.textOf('wbg', 's0') == b.id) AppSettings.I.setText('wbg', 's0');
+    if (AppSettings.I.textOf('wbg', kDefaultBg) == b.id) AppSettings.I.setText('wbg', kDefaultBg);
     notifyListeners();
   }
 }
