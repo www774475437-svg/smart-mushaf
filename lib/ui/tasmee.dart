@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
+import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -15,6 +16,7 @@ import '../services/offline_asr.dart';
 import '../services/mutashabih.dart';
 import '../services/recite_matcher.dart';
 import '../services/store.dart';
+import 'browse_kit.dart' show brownOf;
 import 'common.dart';
 import 'hifz_extras.dart';
 import 'memorize.dart';
@@ -701,10 +703,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(9),
           onTap: onTap,
-          child: Container(
-            width: 30,
+          child: SizedBox(
+            width: 34,
             height: 52,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: c.withValues(alpha: 0.28))),
             child: Icon(icon, color: c, size: 22),
           ),
         ),
@@ -712,16 +713,16 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   /// A side action: icon above its name, in a soft tile.
   Widget _tile(IconData icon, String label, Color c, VoidCallback onTap) => InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          width: 50,
+          width: 54,
           height: 52,
-          decoration: BoxDecoration(color: c.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(18)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icon, color: c, size: 20),
             const SizedBox(height: 2),
-            Text(label, style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w700)),
+            Text(label, style: TextStyle(color: isDark(context) ? Colors.white : const Color(0xFF1C1810), fontSize: 11.5, fontWeight: FontWeight.w700)),
           ]),
         ),
       );
@@ -1333,17 +1334,55 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     if (!MushafLayout.I.ready) {
       return Scaffold(appBar: GlassAppBar(title: Text(tr('التسميع'))), body: Center(child: Text(tr('صفحات المصحف غير متوفرة'))));
     }
+    // the app's own grey under everything, the page as a white card on it, and every control of glass
+    final dark = isDark(context);
+    final ground = Theme.of(context).scaffoldBackgroundColor;
+    final card = dark ? const Color(0xFF1C1C1E) : Colors.white;
+    final ink = dark ? Colors.white : const Color(0xFF1C1810);
+    final soft = softInk(context);
     return Scaffold(
-      backgroundColor: col.bg,
+      backgroundColor: ground,
       appBar: GlassAppBar(
-        backgroundColor: col.soft,
+        backgroundColor: ground,
+        surfaceTintColor: Colors.transparent,
         automaticallyImplyLeading: false,
-        leading: IconButton(tooltip: tr('خروج'), icon: const Icon(Sf.close_rounded, size: 28), onPressed: () => Navigator.maybePop(context)),
+        leading: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14),
+            child: Tooltip(
+              message: tr('خروج'),
+              child: Pulse(
+                low: 0.9,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    Navigator.maybePop(context);
+                  },
+                  child: const CrystalBack(icon: Sf.close_rounded),
+                ),
+              ),
+            ),
+          ),
+        ),
         title: Column(
           children: [
             Text(widget.follow ? 'القراءة بالمتابعة • صفحة ${ar(page)}' : widget.rangeName != null ? 'تسميع ${widget.rangeName} • صفحة ${ar(page)}' : 'تسميع صفحة ${ar(page)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            Text(widget.follow ? 'سورة ${surahName(q.surahOfPage(page))} • قرأت ${ar(okN + badN)} كلمة' : 'سورة ${surahName(q.surahOfPage(page))} • صحيح ${ar(okN)} • خطأ ${ar(badN)}${tkN > 0 ? ' • تشكيل ${ar(tkN)}' : ''}',
-                style: const TextStyle(fontSize: 11.5, color: kGoldDeep)),
+            Text.rich(
+              TextSpan(style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600), children: [
+                TextSpan(text: 'سورة ${surahName(q.surahOfPage(page))}'),
+                if (widget.follow)
+                  TextSpan(text: ' • قرأت ${ar(okN + badN)} كلمة')
+                else ...[
+                  const TextSpan(text: ' • '),
+                  TextSpan(text: 'صحيح ${ar(okN)}', style: const TextStyle(color: Color(0xFF34C759))),
+                  const TextSpan(text: ' • '),
+                  TextSpan(text: 'خطأ ${ar(badN)}', style: const TextStyle(color: Color(0xFFFF3B30))),
+                  if (tkN > 0) TextSpan(text: ' • تشكيل ${ar(tkN)}', style: const TextStyle(color: Color(0xFFFF9500))),
+                ],
+              ]),
+            ),
           ],
         ),
         actions: [
@@ -1364,19 +1403,33 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       body: Column(
         children: [
           Expanded(
-            // a tap on the page leaves while nobody is reciting
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: (!on && !widget.follow) ? () => Navigator.maybePop(context) : null,
-              child: MushafLinesPage(
-              key: ValueKey('t$page'),
-              page: page,
-              showInfo: false,
-              recite: peekAll ? null : state,
-              reciteOpen: widget.follow,
-              reciteStart: _startKey,
-              onLongPress: (_) {},
-            ),
+            // the page as a card, like every card of the app
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: card,
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.3 : 0.05), blurRadius: 14, offset: const Offset(0, 4))],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  // a tap on the page leaves while nobody is reciting
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: (!on && !widget.follow) ? () => Navigator.maybePop(context) : null,
+                    child: MushafLinesPage(
+                      key: ValueKey('t$page'),
+                      page: page,
+                      showInfo: false,
+                      recite: peekAll ? null : state,
+                      reciteOpen: widget.follow,
+                      reciteStart: _startKey,
+                      onLongPress: (_) {},
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           if (err != null)
@@ -1552,11 +1605,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
             }),
           if (!widget.follow)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-              child: Row(children: [
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+              child: Glass(
+                radius: 22,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+                  child: Row(children: [
                 Material(
-                  color: AppSettings.I.tasPrompter ? kGold : Colors.transparent,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: kGold, width: 1.4)),
+                  color: AppSettings.I.tasPrompter ? brownOf(context) : Colors.transparent,
+                  shape: StadiumBorder(side: BorderSide(color: brownOf(context), width: 1.4)),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: () => setState(() {
@@ -1566,9 +1623,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Sf.record_voice_over_rounded, size: 18, color: AppSettings.I.tasPrompter ? Colors.white : kGoldDeep),
+                        Icon(Sf.record_voice_over_rounded, size: 18, color: AppSettings.I.tasPrompter ? (dark ? Colors.black : Colors.white) : brownOf(context)),
                         const SizedBox(width: 6),
-                        Text(tr('الملقّن'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppSettings.I.tasPrompter ? Colors.white : kGoldDeep)),
+                        Text(tr('الملقّن'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppSettings.I.tasPrompter ? (dark ? Colors.black : Colors.white) : brownOf(context))),
                       ]),
                     ),
                   ),
@@ -1585,32 +1642,31 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           : 'يقرأ لك القارئ الآية إذا توقفت',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: col.text.withValues(alpha: 0.7)),
+                      style: TextStyle(fontSize: 12, color: soft),
                     ),
                   ),
                 ),
                 if (AppSettings.I.tasPrompter)
                   TextButton(
                     onPressed: _prompting ? null : _prompt,
-                    style: TextButton.styleFrom(foregroundColor: kGoldDeep, padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 34)),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFF007AFF), padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 34)),
                     child: Text(tr('لقّنّي الآن'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
               ]),
+                ),
+              ),
             ),
-          Container(
-            decoration: BoxDecoration(
-              color: col.soft,
-              border: Border(top: BorderSide(color: Colors.black.withValues(alpha: 0.08))),
-            ),
-            child: SafeArea(
-              top: false,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+            child: Glass(
+              radius: 32,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
                 child: Row(
                   children: [
-                    _sq(Sf.chevron_right_rounded, 'الصفحة السابقة', green, () => _go(-1)),
+                    _sq(Sf.chevron_right_rounded, 'الصفحة السابقة', ink, () => _go(-1)),
                     const SizedBox(width: 4),
-                    _tile(Sf.restart_alt_rounded, 'إعادة', green, () => setState(() {
+                    _tile(Sf.restart_alt_rounded, 'إعادة', const Color(0xFF007AFF), () => setState(() {
                           _stt.cancel();
                           if (_offline) OfflineAsr.I.pause();
                           on = false;
@@ -1645,9 +1701,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    _tile(Sf.lightbulb_outline_rounded, 'ذكّرني', green, _hint),
+                    _tile(Sf.lightbulb_outline_rounded, 'ذكّرني', const Color(0xFFFF9500), _hint),
                     const SizedBox(width: 4),
-                    _sq(Sf.chevron_left_rounded, 'الصفحة التالية', green, () => _go(1)),
+                    _sq(Sf.chevron_left_rounded, 'الصفحة التالية', ink, () => _go(1)),
                   ],
                 ),
               ),
@@ -1655,27 +1711,26 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           ),
           if (OfflineAsr.supported)
             Container(
-              color: col.soft,
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
               child: !_model
                   ? _dlRow(green)
                   : !_offline
-                  ? Text(tr('التسميع بالإنترنت'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.w600))
+                  ? Text(tr('التسميع بالإنترنت'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600))
                   : ValueListenableBuilder<bool>(
                       valueListenable: OfflineAsr.I.busy,
                       builder: (_, b, __) => Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Sf.offline_bolt_rounded, size: 16, color: green),
+                          const Icon(Sf.offline_bolt_rounded, size: 16, color: Color(0xFF34C759)),
                           const SizedBox(width: 6),
                           Text('بلا إنترنت • النموذج ${_mName(_kind)} • تظهر الكلمات وأنت تقرأ',
-                              style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.w600)),
+                              style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
             ),
-          Container(color: col.soft, width: double.infinity, height: 6),
+          SizedBox(height: MediaQuery.paddingOf(context).bottom + 6),
         ],
       ),
     );

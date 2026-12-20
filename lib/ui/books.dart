@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
+import 'glass_sheet.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../data/layout.dart';

@@ -4,7 +4,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
+import 'glass_sheet.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -366,7 +367,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                 child: Row(children: [
-                  GlassCircle(CupertinoIcons.chevron_down, size: 42, tip: tr('إغلاق'), onTap: () => Navigator.of(context).maybePop()),
+                  GlassCircle(CupertinoIcons.chevron_down, size: kTopH, tip: tr('إغلاق'), onTap: () => Navigator.of(context).maybePop()),
                   Expanded(
                     child: Center(
                       child: SizedBox(
@@ -383,7 +384,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                       ),
                     ),
                   ),
-                  GlassCircle(CupertinoIcons.stop_fill, size: 42, color: const Color(0xFFFF3B30), tip: tr('إيقاف'), onTap: () {
+                  GlassCircle(CupertinoIcons.stop_fill, size: kTopH, color: const Color(0xFFFF3B30), tip: tr('إيقاف'), onTap: () {
                     a.stop();
                     Navigator.of(context).maybePop();
                   }),

@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
+import 'glass_sheet.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';

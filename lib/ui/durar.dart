@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
+import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -689,7 +690,7 @@ class _DurarScreenState extends State<DurarScreen> {
                             borderRadius: BorderRadius.circular(30),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: s.shownName))),
                             child: Container(
-                              height: 42,
+                              height: kTopH,
                               padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 12, 6),
                               decoration: BoxDecoration(color: _line(context), borderRadius: BorderRadius.circular(30)),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [

@@ -930,8 +930,8 @@ class _MushafScreenState extends State<MushafScreen> {
   Widget _topBar(PageColors col) {
     final night = st_night;
     final ic = night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810);
-    // the same size as the top buttons of every other page: 42 high, each mark 40 wide
-    final cs = MediaQuery.of(context).size.width < 380 ? 38.0 : 42.0;
+    // the same size as the top buttons of every other page: 44 high, each mark 42 wide
+    final cs = MediaQuery.of(context).size.width < 380 ? 40.0 : kTopH;
     // one mark inside a group of glass: no face of its own, the group is the glass
     Widget mark(IconData icon, String tip, VoidCallback onTap, {Color? color, Widget? child}) => Tooltip(
           message: tip,

@@ -438,11 +438,11 @@ class BarIcon extends StatelessWidget {
           child: Opacity(
             opacity: onPressed == null ? 0.45 : 1,
             child: Glass(
-              radius: 20,
+              radius: kTopH / 2,
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: onPressed,
-                child: SizedBox(width: 40, height: 40, child: IconTheme.merge(data: IconThemeData(size: 20, color: ink), child: Center(child: icon))),
+                child: SizedBox(width: kTopH, height: kTopH, child: IconTheme.merge(data: IconThemeData(size: 20, color: ink), child: Center(child: icon))),
               ),
             ),
           ),
@@ -493,8 +493,13 @@ class _PulseState extends State<Pulse> {
 }
 
 /// The round way-back button: white and a little see-through, like the phone's.
+/// The height of every button at the top of every page, as on the iPhone: 44.
+const double kTopH = 44;
+
 class CrystalBack extends StatelessWidget {
-  const CrystalBack({super.key});
+  /// In place of the arrow back (a cross for a page that closes).
+  final IconData? icon;
+  const CrystalBack({super.key, this.icon});
   @override
   Widget build(BuildContext context) => TopMorph(side: 'lead', child: _crystal(context));
 
@@ -513,8 +518,8 @@ class CrystalBack extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
-            width: 42,
-            height: 42,
+            width: kTopH,
+            height: kTopH,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
@@ -526,7 +531,7 @@ class CrystalBack extends StatelessWidget {
               ),
               border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.95), width: 1),
             ),
-            child: Icon(rtl ? Sf.chevron_right_rounded : Sf.chevron_left_rounded, size: 27, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+            child: Icon(icon ?? (rtl ? Sf.chevron_right_rounded : Sf.chevron_left_rounded), size: icon == null ? 25 : 21, color: dark ? Colors.white : const Color(0xFF1F1B14)),
           ),
         ),
       ),
@@ -1841,8 +1846,8 @@ Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
 class GlassAppBar extends AppBar {
   GlassAppBar({
     super.key,
-    super.leading,
-    super.automaticallyImplyLeading,
+    Widget? leading,
+    bool automaticallyImplyLeading = true,
     super.title,
     List<Widget>? actions,
     super.bottom,
@@ -1853,7 +1858,12 @@ class GlassAppBar extends AppBar {
     super.centerTitle,
     super.titleSpacing,
     super.toolbarHeight,
-  }) : super(actions: _paneOf(actions));
+  }) : super(
+          actions: _paneOf(actions),
+          automaticallyImplyLeading: automaticallyImplyLeading,
+          // the way back: one glass circle of the same size as every top button, at the page's edge
+          leading: leading ?? (automaticallyImplyLeading ? const _AutoBack() : null),
+        );
 
   static List<Widget>? _paneOf(List<Widget>? list) {
     if (list == null || list.isEmpty) return list;
@@ -1873,6 +1883,36 @@ class GlassAppBar extends AppBar {
   }
 }
 
+class _AutoBack extends StatelessWidget {
+  const _AutoBack();
+  @override
+  Widget build(BuildContext context) {
+    final r = ModalRoute.of(context);
+    if (r == null || !r.impliesAppBarDismissal) return const SizedBox.shrink();
+    final close = r is PageRoute && r.fullscreenDialog;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 14),
+        child: Tooltip(
+          message: MaterialLocalizations.of(context).backButtonTooltip,
+          child: Pulse(
+            low: 0.9,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).maybePop();
+              },
+              child: CrystalBack(icon: close ? Sf.close_rounded : null),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Widget _tipped(String? tip, Widget w) => (tip == null || tip.isEmpty) ? w : Tooltip(message: tip, child: w);
 
 class _ActionPane extends StatelessWidget {
@@ -1888,10 +1928,10 @@ class _ActionPane extends StatelessWidget {
         low: 0.94,
         child: _BarShade(
           child: Glass(
-          radius: 21,
+          radius: kTopH / 2,
           lifted: false,
           child: SizedBox(
-            height: 42,
+            height: kTopH,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (marks.length > 1) const SizedBox(width: 4),
               for (final m in marks)
@@ -1903,8 +1943,8 @@ class _ActionPane extends StatelessWidget {
                     child: _tipped(
                       m.$3,
                       SizedBox(
-                        width: marks.length > 1 ? 40 : 42,
-                        height: 42,
+                        width: marks.length > 1 ? 42 : kTopH,
+                        height: kTopH,
                         child: IconTheme.merge(data: IconThemeData(size: 21, color: m.$4 ?? ink), child: Center(child: m.$1)),
                       ),
                     ),
@@ -1933,7 +1973,7 @@ class _BarShade extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: round ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: round ? null : BorderRadius.circular(21),
+        borderRadius: round ? null : BorderRadius.circular(kTopH / 2),
         boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.07), blurRadius: 6, offset: const Offset(0, 1.5)),
           BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.18 : 0.04), blurRadius: 1.5, offset: const Offset(0, 0.5)),
@@ -1954,15 +1994,15 @@ class TopPane extends StatelessWidget {
     final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
     return TopMorph(side: 'trail', child: _BarShade(
       child: Glass(
-        radius: 21,
+        radius: kTopH / 2,
         lifted: false,
         child: SizedBox(
-          height: 42,
+          height: kTopH,
           child: IconTheme.merge(
             data: IconThemeData(size: 21, color: ink),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const SizedBox(width: 4),
-              for (final c in children) SizedBox(width: 40, height: 42, child: Center(child: c)),
+              for (final c in children) SizedBox(width: 42, height: kTopH, child: Center(child: c)),
               const SizedBox(width: 4),
             ]),
           ),
@@ -1986,7 +2026,7 @@ class TopMorph extends StatelessWidget {
   Widget build(BuildContext context) => Hero(
         tag: 'tb-$side',
         transitionOnUserGestures: true,
-        createRectTween: (a, b) => MaterialRectCenterArcTween(begin: a, end: b),
+        createRectTween: (a, b) => RectTween(begin: a, end: b),
         flightShuttleBuilder: _flight,
         child: child,
       );
@@ -1999,26 +2039,38 @@ class TopMorph extends StatelessWidget {
       builder: (context, _) {
         // how far from the old marks to the new, whichever way the page goes
         final p = (dir == HeroFlightDirection.push ? animation.value : 1 - animation.value).clamp(0.0, 1.0);
-        final out = Curves.easeIn.transform((1 - p / 0.55).clamp(0.0, 1.0));
-        final inn = Curves.easeOut.transform(((p - 0.4) / 0.6).clamp(0.0, 1.0));
+        // the old marks shrink, soften and fade; the new ones grow out of the glass sharp and whole
+        final out = (1 - p / 0.5).clamp(0.0, 1.0);
+        final inn = ((p - 0.35) / 0.65).clamp(0.0, 1.0);
+        // the glass swells a little in the middle of the way, like a drop of liquid
+        final swell = 1 + 0.07 * math.sin(math.pi * p);
         return LayoutBuilder(builder: (context, box) {
           final r = math.min(box.maxWidth, box.maxHeight) / 2;
-          Widget face(Widget w, double o) => o <= 0.01
+          Widget face(Widget w, double o, double sc, double blur) => o <= 0.01
               ? const SizedBox.shrink()
               : Opacity(
-                  opacity: o,
-                  child: OverflowBox(minWidth: 0, minHeight: 0, maxWidth: double.infinity, maxHeight: double.infinity, child: IgnorePointer(child: w)),
+                  opacity: Curves.easeOut.transform(o),
+                  child: Transform.scale(
+                    scale: sc,
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                      child: OverflowBox(minWidth: 0, minHeight: 0, maxWidth: double.infinity, maxHeight: double.infinity, child: IgnorePointer(child: w)),
+                    ),
+                  ),
                 );
-          return Material(
-            type: MaterialType.transparency,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(r),
-              child: Stack(fit: StackFit.expand, children: [
-                // one glass that stretches and narrows on the way
-                Glass(radius: r, lifted: false, child: const SizedBox.expand()),
-                face(from, out),
-                face(to, inn),
-              ]),
+          return Transform.scale(
+            scale: swell,
+            child: Material(
+              type: MaterialType.transparency,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(r),
+                child: Stack(fit: StackFit.expand, children: [
+                  // one glass that stretches and narrows on the way
+                  Glass(radius: r, lifted: false, child: const SizedBox.expand()),
+                  face(from, out, 0.75 + 0.25 * out, 5 * (1 - out)),
+                  face(to, inn, 0.75 + 0.25 * Curves.easeOutBack.transform(inn), 5 * (1 - inn)),
+                ]),
+              ),
             ),
           );
         });

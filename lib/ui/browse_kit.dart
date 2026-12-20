@@ -266,9 +266,9 @@ class HeadPane extends StatelessWidget {
     return Pulse(
       low: 0.94,
       child: Glass(
-        radius: 21,
+        radius: kTopH / 2,
         child: SizedBox(
-          height: 42,
+          height: kTopH,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             const SizedBox(width: 4),
             for (final a in actions)
@@ -280,7 +280,7 @@ class HeadPane extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     a.$3();
                   },
-                  child: SizedBox(width: 40, height: 42, child: Icon(a.$1, size: 21, color: ink)),
+                  child: SizedBox(width: 42, height: kTopH, child: Icon(a.$1, size: 21, color: ink)),
                 ),
               ),
             const SizedBox(width: 4),
@@ -422,7 +422,7 @@ class _HeadedListState extends State<HeadedList> {
                         if (actions.isNotEmpty)
                           HeroMode(enabled: t >= 0.5, child: TopMorph(side: 'trail', child: HeadPane(actions)))
                         else
-                          const SizedBox(width: 42),
+                          const SizedBox(width: kTopH),
                       ]),
                     ),
                   ),
@@ -577,11 +577,11 @@ class ToMushafButton extends StatelessWidget {
       child: Pulse(
         low: 0.9,
         child: Glass(
-          radius: 21,
+          radius: kTopH / 2,
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => navRequest.value = kTabMushaf,
-            child: SizedBox(width: 42, height: 42, child: CustomPaint(painter: _ToMushafPainter(rtl))),
+            child: SizedBox(width: kTopH, height: kTopH, child: CustomPaint(painter: _ToMushafPainter(rtl))),
           ),
         ),
       ),
