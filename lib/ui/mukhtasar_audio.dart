@@ -39,7 +39,7 @@ class MukhtasarAudioScreen extends StatelessWidget {
           GroupCard(children: [
             for (var s = 1; s <= 114; s++)
               ListTile(
-                leading: const Icon(Icons.play_circle_outline_rounded, color: kEmerald),
+                leading: const Icon(Sf.play_circle_outline_rounded, color: kEmerald),
                 title: Text('${ar(s)}. ${surahName(s)}', style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('الجزء ${ar(q.ayahs[q.surahStart[s]].juz)}', style: const TextStyle(fontSize: 12)),
                 onTap: () {

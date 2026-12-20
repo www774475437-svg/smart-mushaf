@@ -166,7 +166,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
               onChanged: (v) => setState(() => withTafsir = v),
             ),
           const SizedBox(height: 12),
-          SoftButton(label: tr('مشاركة الصورة'), icon: Icons.share_rounded, onTap: busy ? null : _share),
+          SoftButton(label: tr('مشاركة الصورة'), icon: Sf.share_rounded, onTap: busy ? null : _share),
         ],
       ),
     );

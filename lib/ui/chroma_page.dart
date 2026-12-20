@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import 'sf.dart';
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -180,7 +182,7 @@ class _ChromaPageState extends State<ChromaPage> {
               child: Padding(
                 padding: const EdgeInsets.all(28),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.wifi_off_rounded, size: 44, color: cs.onSurfaceVariant),
+                  Icon(Sf.wifi_off_rounded, size: 44, color: cs.onSurfaceVariant),
                   const SizedBox(height: 12),
                   Text(tr('تعذّر فتح المحرر. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.'),
                       textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.6)),

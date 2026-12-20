@@ -156,7 +156,7 @@ class CopyShare extends StatelessWidget {
       IconButton(
         visualDensity: VisualDensity.compact,
         tooltip: tr('نسخ'),
-        icon: Icon(Icons.copy_rounded, size: 19, color: c),
+        icon: Icon(Sf.copy_rounded, size: 19, color: c),
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: text));
           if (context.mounted) toast(context, tr('تم النسخ'));
@@ -165,7 +165,7 @@ class CopyShare extends StatelessWidget {
       IconButton(
         visualDensity: VisualDensity.compact,
         tooltip: tr('مشاركة'),
-        icon: Icon(Icons.ios_share_rounded, size: 19, color: c),
+        icon: Icon(Sf.ios_share_rounded, size: 19, color: c),
         onPressed: () => Share.share(text),
       ),
     ]);
@@ -190,6 +190,13 @@ class TintSquare extends StatelessWidget {
       child: Icon(icon, color: Colors.white, size: size * 0.55),
     );
   }
+}
+
+/// The colours of a list's marks, one after another, so no two neighbours share a colour
+/// (the phone's own settings colours).
+Color listTone(int i) {
+  const tones = [0xFF007AFF, 0xFFFF9500, 0xFF34C759, 0xFFAF52DE, 0xFFFF2D55, 0xFF30B0C7, 0xFF5856D6, 0xFFA2845E, 0xFF00C7BE, 0xFFFF3B30, 0xFF32ADE6];
+  return Color(tones[i % tones.length]);
 }
 
 /// A round face in its own colour with a bright rim and a light from above, the same build as the
@@ -375,7 +382,7 @@ class _HeadedListState extends State<HeadedList> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
                       child: Row(children: [
-                        GlassCircle(Icons.menu_book_rounded, size: 42, tip: tr('المصحف'), color: brownOf(context), onTap: () => navRequest.value = kTabMushaf),
+                        GlassCircle(Sf.menu_book_rounded, size: 42, tip: tr('المصحف'), color: brownOf(context), onTap: () => navRequest.value = kTabMushaf),
                         Expanded(
                           child: Text(tr(title),
                               textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -445,7 +452,7 @@ class _PullMark extends StatelessWidget {
                 backgroundColor: brown.withValues(alpha: 0.14),
               ),
             ),
-            ClipOval(child: Image.asset('assets/images/book_s.png', width: 30, height: 30, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.menu_book_rounded, color: brown, size: 22))),
+            ClipOval(child: Image.asset('assets/images/book_s.png', width: 30, height: 30, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Sf.menu_book_rounded, color: brown, size: 22))),
           ]),
         ),
       ),
@@ -464,7 +471,7 @@ class HeadSearch extends StatelessWidget {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: tr(hint),
-          prefixIcon: const Icon(Icons.search_rounded),
+          prefixIcon: const Icon(Sf.search_rounded),
           isDense: true,
           filled: false,
           border: InputBorder.none,

@@ -15,10 +15,10 @@ class RoleBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (String t, Color c, IconData i) = switch (role) {
-      'dev' => ('المطوّر', kEmerald, Icons.verified_rounded),
-      'sheikh' => (women ? 'المعلّمة' : 'الشيخ', kGoldDeep, Icons.workspace_premium_rounded),
-      'mod' => (women ? 'المشرفة' : 'المشرف', const Color(0xFF1565C0), Icons.shield_rounded),
-      _ => ('', Colors.transparent, Icons.circle),
+      'dev' => ('المطوّر', kEmerald, Sf.verified_rounded),
+      'sheikh' => (women ? 'المعلّمة' : 'الشيخ', kGoldDeep, Sf.workspace_premium_rounded),
+      'mod' => (women ? 'المشرفة' : 'المشرف', const Color(0xFF1565C0), Sf.shield_rounded),
+      _ => ('', Colors.transparent, Sf.circle),
     };
     if (t.isEmpty) return const SizedBox.shrink();
     return Container(
@@ -161,16 +161,16 @@ class _MajlisScreenState extends State<MajlisScreen> {
         final items = st.list.where((m) => m.branch == branch).toList();
         return Scaffold(
           appBar: AppBar(title: Text(tr('مجلس الحفاظ')), actions: [
-            BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Icons.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
-            BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
-            BarIcon(tooltip: tr('حسابي'), icon: const Icon(Icons.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
+            BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Sf.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
+            BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Sf.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
+            BarIcon(tooltip: tr('حسابي'), icon: const Icon(Sf.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
           ]),
           floatingActionButton: st.dev && st.viewAs == Role.dev
               ? FloatingActionButton.extended(
                   onPressed: _create,
                   backgroundColor: kEmerald,
                   foregroundColor: Colors.white,
-                  icon: const Icon(Icons.add_rounded),
+                  icon: const Icon(Sf.add_rounded),
                   label: Text(tr('إنشاء محفظة')))
               : null,
           body: ListView(
@@ -206,7 +206,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.groups_rounded, color: kGold, size: 30),
+          const Icon(Sf.groups_rounded, color: kGold, size: 30),
           const SizedBox(width: 10),
           Expanded(
               child: Text(tr('سمِّع على شيخ متقن'), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700))),
@@ -221,7 +221,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(20)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (st.dev) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Icons.verified_rounded, color: kGold, size: 16)),
+              if (st.dev) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Sf.verified_rounded, color: kGold, size: 16)),
               Text('${tr('رقمك')}: ${st.myNumber}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700)),
             ]),
         ),
@@ -233,7 +233,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
   Widget _devBox() {
     return GroupCard(title: 'خانة المطوّر', children: [
       GroupTile(
-          icon: Icons.query_stats_rounded,
+          icon: Sf.query_stats_rounded,
           color: kEmerald,
           title: tr('لوحة المطوّر'),
           subtitle: tr('المشتركون والقنوات والدخل والإحصاءات'),
@@ -249,7 +249,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
           subtitle: Text(tr('لا يراسل شيخٌ طلابه إلا في المنتدى • ولكل شيخ مفتاحه في إعدادات محفظته'), style: const TextStyle(fontSize: 12.5)),
           onChanged: st.setPmLocked),
       GroupTile(
-          icon: Icons.lock_outline_rounded,
+          icon: Sf.lock_outline_rounded,
           color: kGoldDeep,
           title: tr('إغلاق خانة المطوّر'),
           subtitle: tr('تُفتح من جديد بالضغط على رقم الإصدار 15 مرة ثم المفتاح'),
@@ -287,7 +287,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
               width: 52,
               height: 52,
               decoration: BoxDecoration(color: kEmerald.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
-              child: Icon(m.branch == 0 ? Icons.mosque_rounded : Icons.local_library_rounded, color: kEmerald, size: 28),
+              child: Icon(m.branch == 0 ? Sf.mosque_rounded : Sf.local_library_rounded, color: kEmerald, size: 28),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -342,13 +342,13 @@ void showJoin(BuildContext context, Halaqa h) {
         Text('${ar(h.members.length)} ${tr('من')} ${ar(h.capacity)} • ${h.times.isEmpty ? tr('لم يُحدَّد موعد') : h.times.first}',
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: kGoldDeep)),
         const SizedBox(height: 8),
-        step(1, Icons.login_rounded, 'سجّل الدخول', 'بحسابك في أبل أو جوجل، ويصير لك رقم خاص بك.'),
-        step(2, Icons.workspace_premium_rounded, 'اشترك 6 دولارات شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت.'),
-        if (h.women) step(3, Icons.verified_user_rounded, 'التحقق', 'تتواصل معك المشرفة ثم تقبل دخولك إلى المحفظة.'),
+        step(1, Sf.login_rounded, 'سجّل الدخول', 'بحسابك في أبل أو جوجل، ويصير لك رقم خاص بك.'),
+        step(2, Sf.workspace_premium_rounded, 'اشترك 6 دولارات شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت.'),
+        if (h.women) step(3, Sf.verified_user_rounded, 'التحقق', 'تتواصل معك المشرفة ثم تقبل دخولك إلى المحفظة.'),
         const SizedBox(height: 8),
-        sign(Icons.apple, 'المتابعة بحساب أبل'),
+        sign(Sf.apple, 'المتابعة بحساب أبل'),
         const SizedBox(height: 8),
-        sign(Icons.g_mobiledata_rounded, 'المتابعة بحساب جوجل'),
+        sign(Sf.g_mobiledata_rounded, 'المتابعة بحساب جوجل'),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(10),
@@ -373,7 +373,7 @@ class MyMajlisScreen extends StatelessWidget {
         builder: (context, _) => ListView(children: [
           GroupCard(children: [
             GroupTile(
-                icon: Icons.badge_outlined,
+                icon: Sf.badge_outlined,
                 color: kEmerald,
                 title: tr('الاسم الظاهر'),
                 subtitle: st.myName.isEmpty ? tr('لم يُكتب') : st.myName,
@@ -381,14 +381,14 @@ class MyMajlisScreen extends StatelessWidget {
                   final v = await askText(context, 'الاسم الظاهر', initial: st.myName);
                   if (v != null) st.setName(v);
                 }),
-            GroupTile(icon: Icons.tag_rounded, color: kGoldDeep, title: tr('رقمي'), subtitle: st.myNumber),
+            GroupTile(icon: Sf.tag_rounded, color: kGoldDeep, title: tr('رقمي'), subtitle: st.myNumber),
           ]),
           GroupCard(title: 'قائمة الحظر', children: [
             if (st.blocks.isEmpty)
               Padding(padding: const EdgeInsets.all(18), child: Text(tr('لم تحظر أحدًا.'), textAlign: TextAlign.center)),
             for (final b in st.blocks)
               ListTile(
-                leading: const Icon(Icons.block_rounded, color: Color(0xFFC62828)),
+                leading: const Icon(Sf.block_rounded, color: Color(0xFFC62828)),
                 title: Text('${b['m']}'),
                 subtitle: Text(dateText((b['t'] as num).toInt())),
                 trailing: TextButton(onPressed: () => st.unblock('${b['n']}'), child: Text(tr('رفع الحظر'))),
@@ -484,33 +484,33 @@ class _DevDashboardState extends State<DevDashboard> {
         final shown = q.isEmpty ? all : all.where((e) => e.$2.name.contains(q) || e.$2.number.contains(q)).toList();
         return Scaffold(
           appBar: AppBar(title: Text(tr('لوحة المطوّر')), actions: [
-            BarIcon(tooltip: tr('إدخال عضو مجانًا'), icon: const Icon(Icons.person_add_alt_1_rounded), onPressed: _addFree),
+            BarIcon(tooltip: tr('إدخال عضو مجانًا'), icon: const Icon(Sf.person_add_alt_1_rounded), onPressed: _addFree),
           ]),
           body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Column(children: [
                 Row(children: [
-                  _stat('المشتركون', ar(all.length), Icons.groups_rounded),
-                  _stat('اشتراك مفعَّل', ar(paid), Icons.verified_rounded),
-                  _stat('مجانًا', ar(free), Icons.card_giftcard_rounded),
+                  _stat('المشتركون', ar(all.length), Sf.groups_rounded),
+                  _stat('اشتراك مفعَّل', ar(paid), Sf.verified_rounded),
+                  _stat('مجانًا', ar(free), Sf.card_giftcard_rounded),
                 ]),
                 Row(children: [
-                  _stat('الدخل الشهري', '\$${money.toStringAsFixed(0)}', Icons.payments_rounded),
-                  _stat('مداومون', ar(regular), Icons.local_fire_department_rounded),
-                  _stat('جدد', ar(fresh), Icons.fiber_new_rounded),
+                  _stat('الدخل الشهري', '\$${money.toStringAsFixed(0)}', Sf.payments_rounded),
+                  _stat('مداومون', ar(regular), Sf.local_fire_department_rounded),
+                  _stat('جدد', ar(fresh), Sf.fiber_new_rounded),
                 ]),
                 Row(children: [
-                  _stat('المحافظ', ar(st.list.length), Icons.mosque_rounded),
-                  _stat('بثّ الآن', ar(live), Icons.podcasts_rounded),
-                  _stat('بلاغات مفتوحة', ar(flags), Icons.flag_rounded),
+                  _stat('المحافظ', ar(st.list.length), Sf.mosque_rounded),
+                  _stat('بثّ الآن', ar(live), Sf.podcasts_rounded),
+                  _stat('بلاغات مفتوحة', ar(flags), Sf.flag_rounded),
                 ]),
               ]),
             ),
             GroupCard(title: 'القنوات', children: [
               for (final h in st.list)
                 ListTile(
-                  leading: IconSquare(h.women ? Icons.local_library_rounded : Icons.mosque_rounded, kEmerald),
+                  leading: IconSquare(h.women ? Sf.local_library_rounded : Sf.mosque_rounded, kEmerald),
                   title: Text(h.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(
                       '${h.sheikh} • ${ar(h.members.length)} ${tr('مشترك')} • ${ar(h.paidCount)} ${tr('مدفوع')} • \$${(h.paidCount * h.price).toStringAsFixed(0)}',
@@ -525,7 +525,7 @@ class _DevDashboardState extends State<DevDashboard> {
                 onChanged: (v) => setState(() => q = v.trim()),
                 decoration: InputDecoration(
                   hintText: tr('ابحث باسم المشترك أو رقمه'),
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const Icon(Sf.search_rounded),
                   filled: true,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                 ),

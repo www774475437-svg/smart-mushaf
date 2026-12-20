@@ -65,7 +65,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                 ),
                 GroupCard(title: tr('بداية الحفظ'), children: [
                   ListTile(
-                    leading: const IconSquare(Icons.menu_book_rounded, kEmerald),
+                    leading: const IconSquare(Sf.menu_book_rounded, kEmerald),
                     title: Text(tr('من سورة')),
                     subtitle: Text('صفحة ${ar(q.surahPage(surah))}'),
                     trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
@@ -105,7 +105,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                       await Notify.ask();
                       await Notify.syncPlan();
                     },
-                    icon: const Icon(Icons.flag_rounded),
+                    icon: const Icon(Sf.flag_rounded),
                     label: Text(tr('ابدأ الخطة')),
                   ),
                 ),
@@ -148,18 +148,18 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
               if (!st.planFinished)
                 GroupCard(children: [
                   GroupTile(
-                      icon: Icons.auto_stories_rounded,
+                      icon: Sf.auto_stories_rounded,
                       color: kEmerald,
                       title: tr('افتح الورد في المصحف'),
                       onTap: () => MushafScreen.open(context, page)),
                   GroupTile(
-                      icon: Icons.mic_rounded,
+                      icon: Sf.mic_rounded,
                       color: const Color(0xFFC62828),
                       title: tr('سمِّع الورد'),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page)))),
                   if (!done)
                     GroupTile(
-                        icon: Icons.check_circle_rounded,
+                        icon: Sf.check_circle_rounded,
                         color: const Color(0xFF2E7D32),
                         title: tr('أتممت ورد اليوم'),
                         subtitle: tr('ينتقل الورد إلى ما بعده'),
@@ -171,7 +171,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                 ]),
               GroupCard(title: tr('التذكير'), children: [
                 SwitchListTile(
-                  secondary: const IconSquare(Icons.notifications_active_rounded, kGoldDeep),
+                  secondary: const IconSquare(Sf.notifications_active_rounded, kGoldDeep),
                   title: Text(tr('إشعار يومي بالورد')),
                   subtitle: Text(tr('يعمل في تطبيق الأندرويد')),
                   value: st.planNotify,
@@ -182,7 +182,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
                   },
                 ),
                 GroupTile(
-                    icon: Icons.schedule_rounded,
+                    icon: Sf.schedule_rounded,
                     color: const Color(0xFF1565C0),
                     title: tr('وقت التذكير'),
                     subtitle: _time(st.planHour, st.planMin),
@@ -190,12 +190,12 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
               ]),
               GroupCard(title: tr('الخطة'), children: [
                 GroupTile(
-                    icon: Icons.speed_rounded,
+                    icon: Sf.speed_rounded,
                     color: const Color(0xFF6A4C93),
                     title: tr('المقدار اليومي'),
                     subtitle: kPlanAmounts[st.planPer] ?? ''),
                 GroupTile(
-                    icon: Icons.restart_alt_rounded,
+                    icon: Sf.restart_alt_rounded,
                     color: Colors.red,
                     title: tr('إلغاء الخطة وبدء خطة جديدة'),
                     onTap: () async {

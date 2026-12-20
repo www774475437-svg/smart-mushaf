@@ -33,8 +33,8 @@ class KhatmaScreen extends StatelessWidget {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       appBar: AppBar(title: Text(tr('الختمة')), actions: [
-        BarIcon(tooltip: tr('الختمات المكتملة'), icon: const Icon(Icons.history_rounded), onPressed: () => go(const _KhatmaHistory())),
-        BarIcon(tooltip: tr('ختمة جديدة'), icon: const Icon(Icons.add_rounded), onPressed: () => showNewKhatma(context)),
+        BarIcon(tooltip: tr('الختمات المكتملة'), icon: const Icon(Sf.history_rounded), onPressed: () => go(const _KhatmaHistory())),
+        BarIcon(tooltip: tr('ختمة جديدة'), icon: const Icon(Sf.add_rounded), onPressed: () => showNewKhatma(context)),
         const SizedBox(width: 4),
       ]),
       body: ListenableBuilder(
@@ -45,14 +45,14 @@ class KhatmaScreen extends StatelessWidget {
           final soft = softInk(context);
           if (!st.hasKhatma) {
             return ListView(padding: EdgeInsets.fromLTRB(18, 30, 18, barRoom(context) + 20), children: [
-              Center(child: ProgressRing(value: 0, size: 132, stroke: 11, child: Icon(Icons.menu_book_rounded, color: brown, size: 40))),
+              Center(child: ProgressRing(value: 0, size: 132, stroke: 11, child: Icon(Sf.menu_book_rounded, color: brown, size: 40))),
               const SizedBox(height: 18),
               Text(tr('لا ختمة الآن'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(tr('اختر مدة، ويقسم التطبيق المصحف إلى ورد لكل يوم، ويذكّرك به.'),
                   textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
               const SizedBox(height: 22),
-              SoftButton(label: tr('أضف ختمة جديدة'), icon: Icons.add_rounded, onTap: () => showNewKhatma(context)),
+              SoftButton(label: tr('أضف ختمة جديدة'), icon: Sf.add_rounded, onTap: () => showNewKhatma(context)),
             ]);
           }
           final count = 1 + st.khatmaOthers.length;
@@ -72,7 +72,7 @@ class KhatmaScreen extends StatelessWidget {
             for (var i = 0; i < st.khatmaOthers.length; i++)
               st.peekKhatma(i, () => _KhatmaTile(active: false, onTap: () => _otherMenu(context, i))),
             const SizedBox(height: 14),
-            SoftButton(label: tr('أضف ختمة جديدة'), icon: Icons.add_rounded, soft: true, onTap: () => showNewKhatma(context)),
+            SoftButton(label: tr('أضف ختمة جديدة'), icon: Sf.add_rounded, soft: true, onTap: () => showNewKhatma(context)),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
               child: Text(tr('الختمة المفعّلة هي التي يتابعها التطبيق في المصحف وفي «تصفح» وفي التذكير. اضغط على أي ختمة أخرى لتفعيلها.'),
@@ -98,9 +98,9 @@ Future<void> _otherMenu(BuildContext context, int i) async {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 16),
-          SoftButton(label: tr('اجعلها الختمة المفعّلة'), icon: Icons.check_circle_outline_rounded, onTap: () => Navigator.pop(c, 1)),
+          SoftButton(label: tr('اجعلها الختمة المفعّلة'), icon: Sf.check_circle_outline_rounded, onTap: () => Navigator.pop(c, 1)),
           const SizedBox(height: 10),
-          SoftButton(label: tr('حذف الختمة'), icon: Icons.delete_outline_rounded, soft: true, onTap: () => Navigator.pop(c, 2)),
+          SoftButton(label: tr('حذف الختمة'), icon: Sf.delete_outline_rounded, soft: true, onTap: () => Navigator.pop(c, 2)),
         ]),
       ),
     ),
@@ -190,7 +190,7 @@ class _KhatmaTile extends StatelessWidget {
               side(from, true),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Icon(uiRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, color: soft, size: 20),
+                child: Icon(uiRtl ? Sf.arrow_back_rounded : Sf.arrow_forward_rounded, color: soft, size: 20),
               ),
               side(to, false),
               const Spacer(),
@@ -220,14 +220,14 @@ class KhatmaDetailScreen extends StatelessWidget {
           final cs = Theme.of(context).colorScheme;
           if (!st.hasKhatma) {
             return ListView(padding: const EdgeInsets.fromLTRB(18, 30, 18, 40), children: [
-              Center(child: ProgressRing(value: 0, size: 132, stroke: 11, child: Icon(Icons.menu_book_rounded, color: brown, size: 40))),
+              Center(child: ProgressRing(value: 0, size: 132, stroke: 11, child: Icon(Sf.menu_book_rounded, color: brown, size: 40))),
               const SizedBox(height: 18),
               Text(tr('لا ختمة الآن'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(tr('اختر مدة، ويقسم التطبيق المصحف إلى ورد لكل يوم، ويذكّرك به.'),
                   textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
               const SizedBox(height: 22),
-              SoftButton(label: tr('أضف ختمة جديدة'), icon: Icons.add_rounded, onTap: () => showNewKhatma(context)),
+              SoftButton(label: tr('أضف ختمة جديدة'), icon: Sf.add_rounded, onTap: () => showNewKhatma(context)),
             ]);
           }
           final q = QuranData.I;
@@ -292,38 +292,38 @@ class KhatmaDetailScreen extends StatelessWidget {
                         st.setKhatmaPaused(!st.khatmaPaused);
                         Notify.syncKhatma();
                       },
-                      icon: Icon(st.khatmaPaused ? Icons.play_circle_outline_rounded : Icons.pause_circle_outline_rounded, size: 20),
+                      icon: Icon(st.khatmaPaused ? Sf.play_circle_outline_rounded : Sf.pause_circle_outline_rounded, size: 20),
                       label: Text(st.khatmaPaused ? tr('الختمة متوقفة • أكملها') : tr('إيقاف مؤقت')),
                     ),
                   ),
                 const Divider(height: 22),
                 if (st.khatmaFinished) ...[
-                  const Icon(Icons.verified_rounded, color: _green, size: 40),
+                  const Icon(Sf.verified_rounded, color: _green, size: 40),
                   const SizedBox(height: 8),
                   Text(tr('أتممت الختمة، تقبّل الله منك'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.6)),
                   const SizedBox(height: 14),
-                  SoftButton(label: tr('ختمة جديدة'), icon: Icons.add_rounded, onTap: () => showNewKhatma(context)),
+                  SoftButton(label: tr('ختمة جديدة'), icon: Sf.add_rounded, onTap: () => showNewKhatma(context)),
                 ] else ...[
                   Text('الورد رقم ${ar(next)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
                   Row(children: [
                     end(tr('من'), first(next)),
-                    Icon(Icons.arrow_back_rounded, color: soft, size: 20),
+                    Icon(Sf.arrow_back_rounded, color: soft, size: 20),
                     end(tr('إلى'), last(next)),
                   ]),
                   const SizedBox(height: 16),
-                  SoftButton(label: done == 0 ? tr('ابدأ القراءة') : tr('استئناف'), icon: Icons.play_arrow_rounded, onTap: () => open(next)),
+                  SoftButton(label: done == 0 ? tr('ابدأ القراءة') : tr('استئناف'), icon: Sf.play_arrow_rounded, onTap: () => open(next)),
                   const SizedBox(height: 10),
                   SoftButton(
                       label: tr('أتممتُ هذا الوِرد'),
-                      icon: Icons.check_rounded,
+                      icon: Sf.check_rounded,
                       soft: true,
                       onTap: () {
                         st.toggleKhatmaDay(next);
                         Notify.syncKhatma();
                       }),
                   const SizedBox(height: 10),
-                  SoftButton(label: tr('أضف الصفحات التي قرأتها'), icon: Icons.playlist_add_check_rounded, soft: true, onTap: () => _readTo(context)),
+                  SoftButton(label: tr('أضف الصفحات التي قرأتها'), icon: Sf.playlist_add_check_rounded, soft: true, onTap: () => _readTo(context)),
                 ],
               ]),
             ),
@@ -355,12 +355,12 @@ class KhatmaDetailScreen extends StatelessWidget {
                         child: Row(children: [
                           Icon(
                               isDone
-                                  ? Icons.check_circle_rounded
+                                  ? Sf.check_circle_rounded
                                   : isLate
-                                      ? Icons.error_rounded
+                                      ? Sf.error_rounded
                                       : isNow
-                                          ? Icons.menu_book_rounded
-                                          : Icons.radio_button_unchecked_rounded,
+                                          ? Sf.menu_book_rounded
+                                          : Sf.radio_button_unchecked_rounded,
                               size: 26,
                               color: isDone ? _green : (isLate ? _red : (isNow ? brown : soft.withValues(alpha: 0.6)))),
                           const SizedBox(width: 14),
@@ -404,7 +404,7 @@ class KhatmaDetailScreen extends StatelessWidget {
                       Notify.syncKhatma();
                     }
                   },
-                  icon: const Icon(Icons.restart_alt_rounded),
+                  icon: const Icon(Sf.restart_alt_rounded),
                   label: Text(tr('إعادة الختمة')),
                 ),
               ),
@@ -418,7 +418,7 @@ class KhatmaDetailScreen extends StatelessWidget {
                       if (context.mounted) Navigator.pop(context);
                     }
                   },
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const Icon(Sf.delete_outline_rounded),
                   label: Text(tr('حذف الختمة')),
                 ),
               ),
@@ -613,7 +613,7 @@ class _NewKhatmaState extends State<_NewKhatma> {
             padding: const EdgeInsets.only(top: 8),
             child: HintCard(
                 id: 'khatma_name',
-                icon: Icons.edit_rounded,
+                icon: Sf.edit_rounded,
                 text: tr('يمكنك تغيير اسم الختمة: اضغط على الاسم واكتب ما تشاء، مثل «ختمة رمضان».'),
                 onClose: () => setState(() {})),
           ),
@@ -640,7 +640,7 @@ class _NewKhatmaState extends State<_NewKhatma> {
                   child: Text(p == null ? tr('اختر مدة الختمة') : p.title,
                       style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: p == null ? (_miss ? _red : soft) : null)),
                 ),
-                Icon(Icons.expand_more_rounded, color: _miss && p == null ? _red : soft),
+                Icon(Sf.expand_more_rounded, color: _miss && p == null ? _red : soft),
               ]),
               color: _miss && p == null ? Color.alphaBlend(_red.withValues(alpha: 0.10), cs.surface) : null,
             ),
@@ -707,7 +707,7 @@ class _NewKhatmaState extends State<_NewKhatma> {
         const SizedBox(height: 20),
         SoftButton(
           label: tr('إنشاء'),
-          icon: Icons.check_rounded,
+          icon: Sf.check_rounded,
           onTap: () async {
             final pl = plan;
             if (pl == null) {
@@ -776,7 +776,7 @@ class _PlanPickerState extends State<_PlanPicker> {
                 Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, height: 1.5)),
               ]),
             ),
-            Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded, color: on ? brown : soft.withValues(alpha: 0.7)),
+            Icon(on ? Sf.radio_button_checked_rounded : Sf.radio_button_unchecked_rounded, color: on ? brown : soft.withValues(alpha: 0.7)),
           ]),
         ),
       );
@@ -840,12 +840,12 @@ class _PlanPickerState extends State<_PlanPicker> {
           TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء'))),
         ]),
         const SizedBox(height: 8),
-        card([row(Icons.all_inclusive_rounded, tr('بلا عدد محدد من الأيام'), tr('اقرأ على مهلك، وتابع الختمة من حيث توقفت.'), const _Plan(3, 30))]),
+        card([row(Sf.all_inclusive_rounded, tr('بلا عدد محدد من الأيام'), tr('اقرأ على مهلك، وتابع الختمة من حيث توقفت.'), const _Plan(3, 30))]),
         head(tr('ختمات خاصة')),
         card([
-          row(Icons.auto_stories_rounded, tr('7 أيام: ختمة الصحابة'), tr('على عمل الصحابة رضي الله عنهم: «فمي بشوق».'), const _Plan(2, 7)),
+          row(Sf.auto_stories_rounded, tr('7 أيام: ختمة الصحابة'), tr('على عمل الصحابة رضي الله عنهم: «فمي بشوق».'), const _Plan(2, 7)),
           for (final d in const [3, 5, 10, 14, 15, 21, 29])
-            row(Icons.menu_book_rounded, '${ar(d)} ${d <= 10 ? 'أيام' : 'يومًا'}: ختمة بسور كاملة', tr('ينتهي ورد كل يوم بنهاية سورة ما أمكن.'), _Plan(1, d)),
+            row(Sf.menu_book_rounded, '${ar(d)} ${d <= 10 ? 'أيام' : 'يومًا'}: ختمة بسور كاملة', tr('ينتهي ورد كل يوم بنهاية سورة ما أمكن.'), _Plan(1, d)),
         ]),
         head(tr('خطة مخصصة')),
         Container(
@@ -923,7 +923,7 @@ class _KhatmaHistory extends StatelessWidget {
       body: h.isEmpty
           ? Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.check_circle_outline_rounded, size: 60, color: soft.withValues(alpha: 0.6)),
+                Icon(Sf.check_circle_outline_rounded, size: 60, color: soft.withValues(alpha: 0.6)),
                 const SizedBox(height: 12),
                 Text(tr('لا توجد ختمات مكتملة'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               ]),
@@ -935,7 +935,7 @@ class _KhatmaHistory extends StatelessWidget {
                 child: Column(children: [
                   for (final e in h)
                     ListTile(
-                      leading: const Icon(Icons.verified_rounded, color: _green),
+                      leading: const Icon(Sf.verified_rounded, color: _green),
                       title: Text('${e['n'] ?? ''}'.isEmpty ? tr('الختمة') : '${e['n']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Builder(builder: (_) {
                         final d = DateTime.fromMillisecondsSinceEpoch((e['e'] as num?)?.toInt() ?? 0);
@@ -1000,12 +1000,12 @@ Future<void> showKhatmaSheet(BuildContext context, {required void Function(int p
 
           final body = <Widget>[
             Row(children: [
-              round(Icons.format_list_bulleted_rounded, tr('كل الختمات والأوراد'), () {
+              round(Sf.format_list_bulleted_rounded, tr('كل الختمات والأوراد'), () {
                 Navigator.pop(ctx);
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen()));
               }),
               const Spacer(),
-              round(Icons.close_rounded, tr('إغلاق'), () => Navigator.pop(ctx)),
+              round(Sf.close_rounded, tr('إغلاق'), () => Navigator.pop(ctx)),
             ]),
             const SizedBox(height: 6),
             Center(
@@ -1028,7 +1028,7 @@ Future<void> showKhatmaSheet(BuildContext context, {required void Function(int p
               const SizedBox(height: 16),
               SoftButton(
                   label: tr('ختمة جديدة'),
-                  icon: Icons.add_rounded,
+                  icon: Sf.add_rounded,
                   onTap: () {
                     Navigator.pop(ctx);
                     showNewKhatma(context);
@@ -1045,14 +1045,14 @@ Future<void> showKhatmaSheet(BuildContext context, {required void Function(int p
                 decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(24)),
                 child: Row(children: [
                   side(tr('من'), from, true),
-                  Icon(uiRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, color: soft, size: 22),
+                  Icon(uiRtl ? Sf.arrow_back_rounded : Sf.arrow_forward_rounded, color: soft, size: 22),
                   side(tr('إلى'), to, false),
                 ]),
               ),
               const SizedBox(height: 14),
               SoftButton(
                   label: at == from ? 'ابدأ من ص ${ar(from)}' : 'استئناف من ص ${ar(at)}',
-                  icon: Icons.play_arrow_rounded,
+                  icon: Sf.play_arrow_rounded,
                   onTap: () {
                     Navigator.pop(ctx);
                     final ids = q.pageAyahs[at];
@@ -1061,7 +1061,7 @@ Future<void> showKhatmaSheet(BuildContext context, {required void Function(int p
               const SizedBox(height: 10),
               SoftButton(
                   label: tr('أتممتُ هذا الوِرد'),
-                  icon: Icons.check_rounded,
+                  icon: Sf.check_rounded,
                   soft: true,
                   onTap: () {
                     st.toggleKhatmaDay(next);

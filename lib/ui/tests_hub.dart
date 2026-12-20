@@ -44,7 +44,7 @@ class TestsCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Row(children: [
-              TintSquare(Icons.school_rounded, brown, size: 46),
+              TintSquare(Sf.school_rounded, brown, size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -58,9 +58,9 @@ class TestsCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(children: [
-            act(Icons.school_rounded, 'اختبار الحفظ', () => go(const QuizScreen(kind: 2))),
-            act(Icons.difference_rounded, 'المتشابهات', () => go(const QuizScreen(kind: 1))),
-            act(Icons.format_quote_rounded, 'أول الآية', () => go(const FirstWordsScreen())),
+            act(Sf.school_rounded, 'اختبار الحفظ', () => go(const QuizScreen(kind: 2))),
+            act(Sf.difference_rounded, 'المتشابهات', () => go(const QuizScreen(kind: 1))),
+            act(Sf.format_quote_rounded, 'أول الآية', () => go(const FirstWordsScreen())),
           ]),
         ]),
       ),
@@ -93,7 +93,7 @@ class TestsScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                   onTap: () => go(const QuizScreen(kind: 2)),
                   child: Row(children: [
-                    TintSquare(Icons.school_rounded, brown, size: 54),
+                    TintSquare(Sf.school_rounded, brown, size: 54),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -108,19 +108,19 @@ class TestsScreen extends StatelessWidget {
               ),
               GroupCard(title: 'اختبارات أخرى', children: [
                 GroupTile(
-                    icon: Icons.difference_rounded,
+                    icon: Sf.difference_rounded,
                     color: brown,
                     title: tr('اختبار المتشابهات'),
                     subtitle: tr('الآيات التي يشتبه بعضها ببعض'),
                     onTap: () => go(const QuizScreen(kind: 1))),
                 GroupTile(
-                    icon: Icons.format_quote_rounded,
+                    icon: Sf.format_quote_rounded,
                     color: brown,
                     title: tr('اختبار أول الآية'),
                     subtitle: tr('يظهر أول الآية وتكملها من حفظك'),
                     onTap: () => go(const FirstWordsScreen())),
                 GroupTile(
-                    icon: Icons.quiz_rounded,
+                    icon: Sf.quiz_rounded,
                     color: brown,
                     title: tr('اختبار أكمل الآية'),
                     subtitle: tr('اختر تكملة الآية أو الآية التي بعدها'),
@@ -128,7 +128,7 @@ class TestsScreen extends StatelessWidget {
               ]),
               GroupCard(title: 'المراجعة', children: [
                 GroupTile(
-                    icon: Icons.fact_check_rounded,
+                    icon: Sf.fact_check_rounded,
                     color: brown,
                     title: tr('أسئلة أخطائي'),
                     subtitle: wrong > 0 ? 'بقي ${ar(wrong)} موضعًا أخطأت فيه' : tr('ما أخطأت فيه يعود أسئلةً حتى تتقنه'),

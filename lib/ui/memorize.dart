@@ -77,7 +77,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           index: _tab,
           children: [
             _withPicker(n, (fromG, toG) => _StartCard(
-                  icon: Icons.mic_rounded,
+                  icon: Sf.mic_rounded,
                   title: tr('سمّع حفظك بصوتك'),
                   text: tr('اقرأ الآيات من حفظك، والتطبيق يُظهر الكلمات الصحيحة بالأخضر، وينبّهك على الكلمات التي أخطأت فيها أو نسيتها، ويحفظها في «أخطائي» لتراجعها.'),
                   button: 'ابدأ التسميع',
@@ -85,7 +85,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
                       .push(MaterialPageRoute(builder: (_) => VoiceTestScreen(fromG: fromG, toG: toG))),
                 )),
             _withPicker(n, (fromG, toG) => _StartCard(
-                  icon: Icons.visibility_off_rounded,
+                  icon: Sf.visibility_off_rounded,
                   title: tr('اختبار الإخفاء'),
                   text: tr('تُخفى كلمات الآيات، فتقرأها من حفظك ثم تضغط على الكلمة لتتأكد. ويمكنك تسجيل الآية التي أخطأت فيها.'),
                   button: 'ابدأ الاختبار',
@@ -112,7 +112,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
             return GroupCard(title: tr('مراجعة اليوم'), children: [
               for (final d in due.take(6))
                 ListTile(
-                  leading: const IconSquare(Icons.event_repeat_rounded, Color(0xFF2E7D32)),
+                  leading: const IconSquare(Sf.event_repeat_rounded, Color(0xFF2E7D32)),
                   title: Text('راجع سورة ${surahName(d)}', style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(tr('سمّعها ثم اختر النتيجة')),
                   onTap: () => Navigator.of(context)
@@ -122,12 +122,12 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
                     children: [
                       IconButton(
                         tooltip: tr('بلا أخطاء'),
-                        icon: const Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32)),
+                        icon: const Icon(Sf.check_circle_rounded, color: Color(0xFF2E7D32)),
                         onPressed: () => UserStore.I.reviewed(d, true),
                       ),
                       IconButton(
                         tooltip: tr('أخطأت'),
-                        icon: const Icon(Icons.cancel_rounded, color: Colors.red),
+                        icon: const Icon(Sf.cancel_rounded, color: Colors.red),
                         onPressed: () => UserStore.I.reviewed(d, false),
                       ),
                     ],
@@ -138,7 +138,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
         ),
         GroupCard(title: 'المقطع', children: [
           ListTile(
-            leading: const IconSquare(Icons.menu_book_rounded, kEmerald),
+            leading: const IconSquare(Sf.menu_book_rounded, kEmerald),
             title: Text(tr('السورة')),
             trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
               value: s,
@@ -148,7 +148,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
             ),
           ),
           ListTile(
-            leading: const IconSquare(Icons.first_page_rounded, kGoldDeep),
+            leading: const IconSquare(Sf.first_page_rounded, kGoldDeep),
             title: Text(tr('من الآية')),
             trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
               value: from,
@@ -161,7 +161,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
             ),
           ),
           ListTile(
-            leading: const IconSquare(Icons.last_page_rounded, kGoldDeep),
+            leading: const IconSquare(Sf.last_page_rounded, kGoldDeep),
             title: Text(tr('إلى الآية')),
             trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
               value: to,
@@ -176,7 +176,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
           child: SoftButton(
             soft: true,
-            icon: Icons.menu_book_rounded,
+            icon: Sf.menu_book_rounded,
             label: tr('سمِّع داخل صفحة المصحف'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: QuranData.I.at(s, from).page))),
           ),
@@ -187,7 +187,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
             final mem = UserStore.I.memorized.contains(s);
             return GroupCard(children: [
               SwitchListTile(
-                secondary: const IconSquare(Icons.verified_rounded, Color(0xFF2E7D32)),
+                secondary: const IconSquare(Sf.verified_rounded, Color(0xFF2E7D32)),
                 title: Text('أتممت حفظ سورة ${surahName(s)}'),
                 subtitle: Text('السور المحفوظة: ${ar(UserStore.I.memorized.length)} من ${ar(114)}'),
                 value: mem,
@@ -262,7 +262,7 @@ class _MistakesTabState extends State<_MistakesTab> {
             child: Padding(
               padding: const EdgeInsets.all(30),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.verified_rounded, size: 54, color: brown.withValues(alpha: 0.7)),
+                Icon(Sf.verified_rounded, size: 54, color: brown.withValues(alpha: 0.7)),
                 const SizedBox(height: 12),
                 Text(tr('لا توجد أخطاء محفوظة'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
@@ -362,7 +362,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                         ),
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                             builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: sorted.map((m) => m.g).toList()))),
-                        icon: const Icon(Icons.mic_rounded, size: 20),
+                        icon: const Icon(Sf.mic_rounded, size: 20),
                         label: FittedBox(
                             fit: BoxFit.scaleDown, child: Text(tr('راجعها بالتسميع'), style: TextStyle(fontWeight: FontWeight.w800))),
                       ),
@@ -378,7 +378,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                         ),
                         onPressed: () =>
                             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuizScreen(kind: 3))),
-                        icon: const Icon(Icons.fact_check_rounded, size: 20),
+                        icon: const Icon(Sf.fact_check_rounded, size: 20),
                         label: FittedBox(
                             fit: BoxFit.scaleDown, child: Text(tr('أسئلة أخطائي'), style: TextStyle(fontWeight: FontWeight.w800))),
                       ),
@@ -454,7 +454,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                             style: TextButton.styleFrom(foregroundColor: brown, padding: EdgeInsets.zero),
                             onPressed: () => Navigator.of(context).push(
                                 MaterialPageRoute(builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: [m.g]))),
-                            icon: const Icon(Icons.mic_rounded, size: 18),
+                            icon: const Icon(Sf.mic_rounded, size: 18),
                             label: Text(tr('سمّعها'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
@@ -462,7 +462,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                           child: TextButton.icon(
                             style: TextButton.styleFrom(foregroundColor: brown, padding: EdgeInsets.zero),
                             onPressed: () => MushafScreen.open(context, q.ayahs[m.g].page, flashG: m.g),
-                            icon: const Icon(Icons.menu_book_rounded, size: 18),
+                            icon: const Icon(Sf.menu_book_rounded, size: 18),
                             label: Text(tr('المصحف'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
@@ -470,7 +470,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                           child: TextButton.icon(
                             style: TextButton.styleFrom(foregroundColor: const Color(0xFF2E7D5B), padding: EdgeInsets.zero),
                             onPressed: () => UserStore.I.removeMistake(m.g),
-                            icon: const Icon(Icons.check_rounded, size: 18),
+                            icon: const Icon(Sf.check_rounded, size: 18),
                             label: Text(tr('أتقنتها'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
@@ -656,12 +656,12 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
             children: [
               TextButton.icon(
                 onPressed: () => setState(() => show = !show),
-                icon: Icon(show ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                icon: Icon(show ? Sf.visibility_off_rounded : Sf.visibility_rounded),
                 label: Text(show ? tr('إخفاء الآية') : 'إظهار الآية'),
               ),
               TextButton.icon(
                 onPressed: () => AudioCtl.I.playRange(g, g),
-                icon: const Icon(Icons.volume_up_rounded),
+                icon: const Icon(Sf.volume_up_rounded),
                 label: Text(tr('استمع للآية')),
               ),
             ],
@@ -700,7 +700,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
                   gradient: LinearGradient(colors: listening ? [Colors.red.shade700, Colors.red.shade400] : const [Color(0xFF3C362D), Color(0xFF1C1914)]),
                   boxShadow: [BoxShadow(color: (listening ? Colors.red : kEmerald).withValues(alpha: 0.4), blurRadius: 20)],
                 ),
-                child: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 40),
+                child: Icon(listening ? Sf.stop_rounded : Sf.mic_rounded, color: Colors.white, size: 40),
               ),
             ),
           ),
@@ -718,7 +718,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: idx > 0 ? () => _go(-1) : null,
-                  icon: const Icon(Icons.chevron_right_rounded),
+                  icon: const Icon(Sf.chevron_right_rounded),
                   label: Text(tr('السابقة')),
                 ),
               ),

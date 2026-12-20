@@ -192,7 +192,7 @@ class _RepeatSheetState extends State<_RepeatSheet> {
             Material(
               color: Theme.of(context).colorScheme.surface,
               shape: const CircleBorder(),
-              child: InkWell(customBorder: const CircleBorder(), onTap: () => Navigator.pop(context), child: const SizedBox(width: 44, height: 44, child: Icon(Icons.close_rounded))),
+              child: InkWell(customBorder: const CircleBorder(), onTap: () => Navigator.pop(context), child: const SizedBox(width: 44, height: 44, child: Icon(Sf.close_rounded))),
             ),
           ]),
           Padding(
@@ -216,7 +216,7 @@ class _RepeatSheetState extends State<_RepeatSheet> {
             _switch('تكرار الآية', ayahOn, (v) => setState(() => ayahOn = v)),
             if (ayahOn) _wheel(ayahN, (n) => ayahN = n),
           ]),
-          SoftButton(label: tr('شغِّل'), icon: Icons.play_arrow_rounded, onTap: _apply),
+          SoftButton(label: tr('شغِّل'), icon: Sf.play_arrow_rounded, onTap: _apply),
         ]),
       ),
     );

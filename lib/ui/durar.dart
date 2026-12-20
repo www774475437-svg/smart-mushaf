@@ -107,8 +107,8 @@ Future<void> pickFace(BuildContext context) async {
           child: Text(tr('تُراجَع الصورة قبل أن يراها الناس. اختر صورة لائقة بلا وجوه نساء ولا ما يخالف.'),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.7, color: softInk(ctx))),
         ),
-        ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(tr('اختر صورة من الهاتف')), onTap: () => Navigator.pop(ctx, 'pick')),
-        if (c.myFace != null) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('أزل صورتي')), onTap: () => Navigator.pop(ctx, 'drop')),
+        ListTile(leading: const Icon(Sf.photo_library_outlined), title: Text(tr('اختر صورة من الهاتف')), onTap: () => Navigator.pop(ctx, 'pick')),
+        if (c.myFace != null) ListTile(leading: const Icon(Sf.delete_outline_rounded), title: Text(tr('أزل صورتي')), onTap: () => Navigator.pop(ctx, 'drop')),
       ]),
     ),
   );
@@ -251,12 +251,12 @@ class DurraRow extends StatelessWidget {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: const Icon(Icons.chrome_reader_mode_outlined), title: Text(tr(d.g >= 0 ? 'افتح الآية في المصحف' : 'افتح الصفحة في الكتاب')), onTap: () => Navigator.pop(ctx, 'src')),
-          ListTile(leading: const Icon(Icons.create_new_folder_outlined), title: Text(tr('أضفها إلى مجموعة')), onTap: () => Navigator.pop(ctx, 'col')),
-          if (Cloud.I.isDev && !d.sample) ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: Text(tr('إجراءات المطوّر')), onTap: () => Navigator.pop(ctx, 'dev')),
-          if (d.mine || d.sample) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('احذف الدرّة')), onTap: () => Navigator.pop(ctx, 'del')),
-          if (!d.mine && !d.sample) ListTile(leading: const Icon(Icons.flag_outlined), title: Text(tr('بلّغ عن الدرّة')), onTap: () => Navigator.pop(ctx, 'rep')),
-          if (!d.mine && !d.sample) ListTile(leading: const Icon(Icons.block_rounded), title: Text('${tr('احجب')} ${d.by}'), onTap: () => Navigator.pop(ctx, 'blk')),
+          ListTile(leading: const Icon(Sf.chrome_reader_mode_outlined), title: Text(tr(d.g >= 0 ? 'افتح الآية في المصحف' : 'افتح الصفحة في الكتاب')), onTap: () => Navigator.pop(ctx, 'src')),
+          ListTile(leading: const Icon(Sf.create_new_folder_outlined), title: Text(tr('أضفها إلى مجموعة')), onTap: () => Navigator.pop(ctx, 'col')),
+          if (Cloud.I.isDev && !d.sample) ListTile(leading: const Icon(Sf.admin_panel_settings_outlined), title: Text(tr('إجراءات المطوّر')), onTap: () => Navigator.pop(ctx, 'dev')),
+          if (d.mine || d.sample) ListTile(leading: const Icon(Sf.delete_outline_rounded), title: Text(tr('احذف الدرّة')), onTap: () => Navigator.pop(ctx, 'del')),
+          if (!d.mine && !d.sample) ListTile(leading: const Icon(Sf.flag_outlined), title: Text(tr('بلّغ عن الدرّة')), onTap: () => Navigator.pop(ctx, 'rep')),
+          if (!d.mine && !d.sample) ListTile(leading: const Icon(Sf.block_rounded), title: Text('${tr('احجب')} ${d.by}'), onTap: () => Navigator.pop(ctx, 'blk')),
         ]),
       ),
     );
@@ -339,14 +339,14 @@ class DurraRow extends StatelessWidget {
               InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => _more(context),
-                child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.more_horiz_rounded, size: 19, color: soft)),
+                child: Padding(padding: const EdgeInsets.all(4), child: Icon(Sf.more_horiz_rounded, size: 19, color: soft)),
               ),
             ]),
             if (d.reposted)
               Padding(
                 padding: const EdgeInsets.only(top: 1),
                 child: Row(children: [
-                  Icon(Icons.repeat_rounded, size: 13, color: soft),
+                  Icon(Sf.repeat_rounded, size: 13, color: soft),
                   const SizedBox(width: 4),
                   Text(tr('أعدتَ نشرها'), style: TextStyle(fontSize: 11.5, color: soft)),
                 ]),
@@ -381,7 +381,7 @@ class DurraRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(border: Border.all(color: _line(context)), borderRadius: BorderRadius.circular(8)),
                 child: Row(children: [
-                  Icon(d.g >= 0 ? Icons.auto_stories_outlined : Icons.menu_book_outlined, size: 17, color: brownOf(context)),
+                  Icon(d.g >= 0 ? Sf.auto_stories_outlined : Sf.menu_book_outlined, size: 17, color: brownOf(context)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -396,15 +396,15 @@ class DurraRow extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Row(children: [
-              act(Icons.copy_rounded, 'نسخ', () {
+              act(Sf.copy_rounded, 'نسخ', () {
                 Clipboard.setData(ClipboardData(text: d.copyText));
                 toast(context, 'نُسخت الدرّة مع مصدرها');
               }),
-              act(Icons.repeat_rounded, 'إعادة نشر', () => s.repost(d), on: d.reposted ? const Color(0xFF1E8A5A) : null, n: d.reposts > 0 ? ar(d.reposts) : null),
-              act(d.liked ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined, 'إعجاب', () => s.like(d),
+              act(Sf.repeat_rounded, 'إعادة نشر', () => s.repost(d), on: d.reposted ? const Color(0xFF1E8A5A) : null, n: d.reposts > 0 ? ar(d.reposts) : null),
+              act(d.liked ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, 'إعجاب', () => s.like(d),
                   on: d.liked ? const Color(0xFF1565C0) : null, n: d.likes > 0 ? ar(d.likes) : (d.liked ? ar(1) : null)),
-              act(Icons.bar_chart_rounded, 'المشاهدات', () {}, n: ar(d.views)),
-              act(d.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'حفظ', () => s.save(d), on: d.saved ? kGoldDeep : null),
+              act(Sf.bar_chart_rounded, 'المشاهدات', () {}, n: ar(d.views)),
+              act(d.saved ? Sf.bookmark_rounded : Sf.bookmark_border_rounded, 'حفظ', () => s.save(d), on: d.saved ? kGoldDeep : null),
             ]),
           ]),
         ),
@@ -445,7 +445,7 @@ class _Empty extends StatelessWidget {
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KutubScreen())),
-                icon: const Icon(Icons.menu_book_outlined, size: 19),
+                icon: const Icon(Sf.menu_book_outlined, size: 19),
                 label: Text(tr('افتح كتب أهل العلم')),
               ),
             ],
@@ -601,7 +601,7 @@ class _DurarScreenState extends State<DurarScreen> {
                 onPressed: () {
                   if (!s.toggleFav(a)) toast(context, 'المفضّلون أربعة. أزل واحدًا أولًا.');
                 },
-                icon: Icon(s.isFav(a) ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 20, color: s.isFav(a) ? brown : softInk(context)),
+                icon: Icon(s.isFav(a) ? Sf.push_pin_rounded : Sf.push_pin_outlined, size: 20, color: s.isFav(a) ? brown : softInk(context)),
               ),
             ]),
           ),
@@ -666,7 +666,7 @@ class _DurarScreenState extends State<DurarScreen> {
                               isDense: true,
                               filled: true,
                               fillColor: _line(context),
-                              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                              prefixIcon: const Icon(Sf.search_rounded, size: 20),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),
                             ),
                           ),
@@ -708,7 +708,7 @@ class _DurarScreenState extends State<DurarScreen> {
                         IconButton(
                             tooltip: tr('المنتدى'),
                             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
-                            icon: Icon(Icons.forum_outlined, color: ink)),
+                            icon: Icon(Sf.forum_outlined, color: ink)),
                         ListenableBuilder(
                           listenable: Cloud.I,
                           builder: (context, _) => IconButton(
@@ -718,12 +718,12 @@ class _DurarScreenState extends State<DurarScreen> {
                                   isLabelVisible: Cloud.I.inbox.any((e) => e['k'] == 'ch'),
                                   backgroundColor: const Color(0xFFB3352E),
                                   smallSize: 9,
-                                  child: Icon(Icons.notifications_none_rounded, color: ink))),
+                                  child: Icon(Sf.notifications_none_rounded, color: ink))),
                         ),
-                        IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Icons.search_rounded, color: ink)),
+                        IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Sf.search_rounded, color: ink)),
                         GlassMenuButton<int>(
-                          icon: Icon(Icons.tune_rounded, color: ink),
-                          items: const [(0, 'كل الدرر', Icons.auto_stories_outlined), (1, 'من تتابعهم', Icons.people_outline_rounded), (2, 'الشيوخ', Icons.school_outlined)],
+                          icon: Icon(Sf.tune_rounded, color: ink),
+                          items: const [(0, 'كل الدرر', Sf.auto_stories_outlined), (1, 'من تتابعهم', Sf.people_outline_rounded), (2, 'الشيوخ', Sf.school_outlined)],
                           onSelected: (v) => setState(() => tab = v),
                         ),
                         const SizedBox(width: 4),
@@ -793,7 +793,7 @@ class _DurarScreenState extends State<DurarScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      Icon(Icons.arrow_upward_rounded, size: 17, color: isDark(context) ? Colors.black : Colors.white),
+                                      Icon(Sf.arrow_upward_rounded, size: 17, color: isDark(context) ? Colors.black : Colors.white),
                                       const SizedBox(width: 6),
                                       Text('${tr('منشورات جديدة')} ${ar(fresh)}',
                                           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: isDark(context) ? Colors.black : Colors.white)),
@@ -876,7 +876,7 @@ class DurarSheikhScreen extends StatelessWidget {
                   onPressed: () {
                     if (!s.toggleFav(name)) toast(context, 'المفضّلون أربعة. أزل واحدًا أولًا.');
                   },
-                  icon: Icon(fav ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 17),
+                  icon: Icon(fav ? Sf.push_pin_rounded : Sf.push_pin_outlined, size: 17),
                   label: Text(tr(fav ? 'مثبَّت' : 'تثبيت')),
                 ),
               ]),
@@ -890,7 +890,7 @@ class DurarSheikhScreen extends StatelessWidget {
                     decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line(context)))),
                     padding: const EdgeInsetsDirectional.fromSTEB(16, 11, 10, 11),
                     child: Row(children: [
-                      Icon(Icons.menu_book_outlined, size: 19, color: brown),
+                      Icon(Sf.menu_book_outlined, size: 19, color: brown),
                       const SizedBox(width: 10),
                       Expanded(child: Text(b.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: ink))),
                       Text('${ar(b.pages)} ${tr('صفحة')}', style: TextStyle(fontSize: 12, color: softInk(context))),
@@ -1019,7 +1019,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                                 width: 32,
                                 height: 32,
                                 decoration: BoxDecoration(color: brownOf(context), shape: BoxShape.circle, border: Border.all(color: _bg(context), width: 2.5)),
-                                child: Icon(Icons.photo_camera_rounded, size: 16, color: isDark(context) ? Colors.black : Colors.white),
+                                child: Icon(Sf.photo_camera_rounded, size: 16, color: isDark(context) ? Colors.black : Colors.white),
                               ),
                             ),
                         ]),
@@ -1032,7 +1032,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                   Flexible(child: Text(name, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 27, fontWeight: FontWeight.w700, height: 1.4, color: ink))),
                   if (name == Cloud.ownerName || Cloud.I.mods.values.any((m) => m['name'] == name)) ...[
                     const SizedBox(width: 6),
-                    Icon(Icons.verified_rounded, size: 20, color: brownOf(context)),
+                    Icon(Sf.verified_rounded, size: 20, color: brownOf(context)),
                   ],
                 ]),
                 if (me)
@@ -1050,13 +1050,13 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                 const SizedBox(height: 10),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   if (me) ...[
-                    SizedBox(width: 170, child: SoftButton(label: tr('حرّر اسمك'), icon: Icons.edit_outlined, height: 46, onTap: _rename)),
+                    SizedBox(width: 170, child: SoftButton(label: tr('حرّر اسمك'), icon: Sf.edit_outlined, height: 46, onTap: _rename)),
                     const SizedBox(width: 10),
                     SizedBox(
                         width: 150,
                         child: SoftButton(
                             label: tr('راسل المطوّر'),
-                            icon: Icons.mail_outline_rounded,
+                            icon: Sf.mail_outline_rounded,
                             height: 46,
                             soft: true,
                             onTap: () {
@@ -1067,7 +1067,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                               Navigator.of(context).push(MaterialPageRoute(builder: (_) => Cloud.I.isDev ? const InboxScreen() : DmScreen(who: Cloud.I.uid, name: name)));
                             })),
                   ] else
-                    SizedBox(width: 180, child: SoftButton(label: tr(following ? 'تتابعه' : 'متابعة'), icon: following ? Icons.check_rounded : Icons.person_add_alt_rounded, height: 46, soft: following, onTap: () => s.toggleFollow(name))),
+                    SizedBox(width: 180, child: SoftButton(label: tr(following ? 'تتابعه' : 'متابعة'), icon: following ? Sf.check_rounded : Sf.person_add_alt_rounded, height: 46, soft: following, onTap: () => s.toggleFollow(name))),
                 ]),
                 const SizedBox(height: 12),
                 Container(
@@ -1198,7 +1198,7 @@ class _AccountLine extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
             child: Row(children: [
-              Icon(Icons.cloud_done_outlined, size: 18, color: soft),
+              Icon(Sf.cloud_done_outlined, size: 18, color: soft),
               const SizedBox(width: 8),
               Expanded(child: Text(c.email.isEmpty ? tr('حسابك مربوط') : c.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft))),
               TextButton(

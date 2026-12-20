@@ -290,7 +290,7 @@ List<Widget> _leafKids(BuildContext context,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: kGold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.sticky_note_2_rounded, size: 18, color: kGoldDeep),
+          const Icon(Sf.sticky_note_2_rounded, size: 18, color: kGoldDeep),
           const SizedBox(width: 8),
           Expanded(child: Text(leaf.myNote!, style: TextStyle(fontSize: math.max(13, f - 4), height: 1.7))),
         ]),

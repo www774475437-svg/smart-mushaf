@@ -62,12 +62,12 @@ class _RecitersScreenState extends State<RecitersScreen> {
             Text(r.sub.isEmpty ? (r.perAyah ? 'آية بآية' : 'سورة كاملة') : r.sub, style: TextStyle(fontSize: 12.5, color: Theme.of(ctx).hintColor)),
             const SizedBox(height: 14),
             Row(children: [
-              way(Icons.wifi_rounded, 'استماع بالإنترنت', 'الاستماع عند توفر الإنترنت فقط', () {
+              way(Sf.wifi_rounded, 'استماع بالإنترنت', 'الاستماع عند توفر الإنترنت فقط', () {
                 Navigator.pop(ctx);
                 _choose(r);
               }),
               const SizedBox(width: 10),
-              way(Icons.download_for_offline_outlined, 'تنزيل واستماع بدون إنترنت', 'المصحف كاملًا أو سورًا تختارها', () {
+              way(Sf.download_for_offline_outlined, 'تنزيل واستماع بدون إنترنت', 'المصحف كاملًا أو سورًا تختارها', () {
                 Navigator.pop(ctx);
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r)));
               }),
@@ -79,7 +79,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
                   Navigator.pop(ctx);
                   _sample(r);
                 },
-                icon: const Icon(Icons.play_circle_outline_rounded),
+                icon: const Icon(Sf.play_circle_outline_rounded),
                 label: Text(tr('استمع إلى عيّنة قبل أن تختار')),
               ),
             ),
@@ -100,7 +100,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
         onTap: () => _sample(r),
         child: CircleAvatar(
           backgroundColor: sel ? kEmerald : kEmerald.withValues(alpha: 0.1),
-          child: Icon(Icons.mic_rounded, color: sel ? Colors.white : kEmerald),
+          child: Icon(Sf.mic_rounded, color: sel ? Colors.white : kEmerald),
         ),
       ),
       title: Text(Reciters.I.label(r), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -108,15 +108,15 @@ class _RecitersScreenState extends State<RecitersScreen> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (sel) const Icon(Icons.check_circle_rounded, color: kEmerald),
+          if (sel) const Icon(Sf.check_circle_rounded, color: kEmerald),
           IconButton(
             tooltip: tr('الاستماع والتنزيل'),
-            icon: const Icon(Icons.download_for_offline_outlined),
+            icon: const Icon(Sf.download_for_offline_outlined),
             onPressed: () => _open(r),
           ),
           if (r.custom)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded),
+              icon: const Icon(Sf.delete_outline_rounded),
               onPressed: () => Reciters.I.removeCustom(r.id),
             ),
         ],
@@ -166,7 +166,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: tr('ابحث في جميع القرّاء…'),
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const Icon(Sf.search_rounded),
                       filled: true,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                       contentPadding: const EdgeInsets.symmetric(vertical: 0),
@@ -304,7 +304,7 @@ class FavReciterButton extends StatelessWidget {
         final on = favReciterIds().contains(id);
         return IconButton(
           tooltip: on ? 'إزالة من المفضّلين' : 'إضافة إلى المفضّلين',
-          icon: Icon(on ? Icons.star_rounded : Icons.star_border_rounded, color: on ? const Color(0xFFC9A24A) : null),
+          icon: Icon(on ? Sf.star_rounded : Sf.star_border_rounded, color: on ? const Color(0xFFC9A24A) : null),
           onPressed: () {
             toggleFavReciter(id);
             toast(context, on ? 'أُزيل من المفضّلين' : 'أُضيف إلى المفضّلين');
@@ -379,7 +379,7 @@ class ReciterSurahsScreen extends StatelessWidget {
                           border: Border.all(color: brown.withValues(alpha: 0.25), width: 2),
                           boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 5))],
                         ),
-                        child: Icon(Icons.mic_rounded, color: brown, size: 46),
+                        child: Icon(Sf.mic_rounded, color: brown, size: 46),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -389,7 +389,7 @@ class ReciterSurahsScreen extends StatelessWidget {
                       Expanded(
                         child: SoftButton(
                           height: 52,
-                          icon: Icons.play_arrow_rounded,
+                          icon: Sf.play_arrow_rounded,
                           label: tr('تشغيل'),
                           onTap: have.isEmpty ? null : () => play(have.first),
                         ),
@@ -399,7 +399,7 @@ class ReciterSurahsScreen extends StatelessWidget {
                         child: SoftButton(
                           height: 52,
                           soft: true,
-                          icon: Icons.shuffle_rounded,
+                          icon: Sf.shuffle_rounded,
                           label: tr('عشوائي'),
                           onTap: have.isEmpty ? null : () => play(have[DateTime.now().microsecondsSinceEpoch % have.length]),
                         ),
@@ -410,7 +410,7 @@ class ReciterSurahsScreen extends StatelessWidget {
                       Expanded(child: Text(tr('قائمة السور'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
                       TextButton.icon(
                         onPressed: () => _all(context),
-                        icon: const Icon(Icons.download_for_offline_rounded, size: 20),
+                        icon: const Icon(Sf.download_for_offline_rounded, size: 20),
                         label: Text(tr('تحميل الكل')),
                       ),
                     ]),
@@ -455,7 +455,7 @@ class ReciterSurahsScreen extends StatelessWidget {
                                 child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(value: prog, strokeWidth: 3)),
                               )
                             else if (done)
-                              IconButton(tooltip: tr('احذفها من الجوال'), icon: Icon(Icons.check_circle_rounded, color: brown), onPressed: () => a.deleteSurah(r, s))
+                              IconButton(tooltip: tr('احذفها من الجوال'), icon: Icon(Sf.check_circle_rounded, color: brown), onPressed: () => a.deleteSurah(r, s))
                             else
                               IconButton(
                                 tooltip: tr('تنزيل'),
@@ -463,14 +463,14 @@ class ReciterSurahsScreen extends StatelessWidget {
                                   width: 30,
                                   height: 30,
                                   decoration: BoxDecoration(color: brown, shape: BoxShape.circle),
-                                  child: const Icon(Icons.arrow_downward_rounded, color: Colors.white, size: 19),
+                                  child: const Icon(Sf.arrow_downward_rounded, color: Colors.white, size: 19),
                                 ),
                                 onPressed: () => a.downloadSurah(r, s),
                               ),
                             // listening over the network, with no download
                             IconButton(
                               tooltip: tr('استماع'),
-                              icon: Icon(now && a.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: now ? brown : soft, size: 30),
+                              icon: Icon(now && a.playing ? Sf.pause_rounded : Sf.play_arrow_rounded, color: now ? brown : soft, size: 30),
                               onPressed: () {
                                 if (now) {
                                   a.toggle();

@@ -124,7 +124,7 @@ Future<void> startArena(BuildContext context) async {
           if (!pass || pct < 100)
             SoftButton(
                 label: tr('أعد المحاولة'),
-                icon: Icons.refresh_rounded,
+                icon: Sf.refresh_rounded,
                 soft: pass,
                 onTap: () {
                   Navigator.pop(ctx);
@@ -180,7 +180,7 @@ class _ArenaStripState extends State<ArenaStrip> {
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ArenaScreen())),
             child: Row(children: [
-              TintSquare(Icons.emoji_events_rounded, brown, size: 44),
+              TintSquare(Sf.emoji_events_rounded, brown, size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -264,7 +264,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(tr('ميدان الحفظ')), actions: [
-        BarIcon(tooltip: tr('تحديث'), icon: const Icon(Icons.refresh_rounded), onPressed: () => Cloud.I.arenaLoad(force: true)),
+        BarIcon(tooltip: tr('تحديث'), icon: const Icon(Sf.refresh_rounded), onPressed: () => Cloud.I.arenaLoad(force: true)),
         const SizedBox(width: 4),
       ]),
       body: ListenableBuilder(
@@ -306,14 +306,14 @@ class _ArenaScreenState extends State<ArenaScreen> {
                   ),
                 SoftButton(
                     label: best == 0 ? tr('ابدأ التحدي') : tr('أعد المحاولة'),
-                    icon: Icons.mic_rounded,
+                    icon: Sf.mic_rounded,
                     soft: pass,
                     onTap: () => startArena(context)),
                 if (!c.signedIn) ...[
                   const SizedBox(height: 10),
                   SoftButton(
                       label: tr('ادخل بحسابك ليُكتب اسمك'),
-                      icon: Icons.person_outline_rounded,
+                      icon: Sf.person_outline_rounded,
                       soft: true,
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()))),
                 ],
@@ -331,7 +331,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
               padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotifScreen())),
               child: Row(children: [
-                TintSquare(Icons.sports_score_rounded, brown, size: 44),
+                TintSquare(Sf.sports_score_rounded, brown, size: 44),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

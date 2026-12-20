@@ -329,7 +329,7 @@ class _QiblaMapState extends State<_QiblaMap> {
                               width: 32,
                               height: 32,
                               decoration: BoxDecoration(color: brown, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                              child: const Icon(Icons.mosque_rounded, color: Colors.white, size: 17),
+                              child: const Icon(Sf.mosque_rounded, color: Colors.white, size: 17),
                             ),
                             if (widget.names) ...[
                               const SizedBox(width: 4),
@@ -417,7 +417,7 @@ class _TurnLine extends StatelessWidget {
         final fs = big ? 19.0 : 13.5;
         if (h == null) {
           return Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.screen_rotation_alt_rounded, size: fs + 2, color: softInk(context)),
+            Icon(Sf.screen_rotation_alt_rounded, size: fs + 2, color: softInk(context)),
             const SizedBox(width: 6),
             Flexible(child: Text(tr('حرّك الجوال لتعمل البوصلة'), style: TextStyle(fontSize: fs - 3, fontWeight: FontWeight.w700, color: softInk(context)))),
           ]);
@@ -426,7 +426,7 @@ class _TurnLine extends StatelessWidget {
         final ok = t.abs() < _okDeg;
         final col = ok ? const Color(0xFFB98A2E) : brown;
         return Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(ok ? Icons.check_circle_rounded : (t > 0 ? Icons.rotate_right_rounded : Icons.rotate_left_rounded), size: fs + 4, color: col),
+          Icon(ok ? Sf.check_circle_rounded : (t > 0 ? Sf.rotate_right_rounded : Sf.rotate_left_rounded), size: fs + 4, color: col),
           const SizedBox(width: 7),
           Flexible(
             child: Text(
@@ -582,10 +582,10 @@ class _QiblaScreenState extends State<QiblaScreen> {
         ),
         for (final m in _m)
           ListTile(
-            leading: IconSquare(Icons.mosque_rounded, brownOf(ctx)),
+            leading: IconSquare(Sf.mosque_rounded, brownOf(ctx)),
             title: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text(_dist(m.km)),
-            trailing: Icon(Icons.directions_rounded, color: brownOf(ctx)),
+            trailing: Icon(Sf.directions_rounded, color: brownOf(ctx)),
             onTap: () {
               Navigator.pop(ctx);
               _goTo(m);
@@ -644,9 +644,9 @@ class _QiblaScreenState extends State<QiblaScreen> {
           bottom: bottom + 14,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              _round(Icons.remove_rounded, () => setState(() => _zoom = math.max(12, _zoom - 1)), tip: tr('تصغير')),
+              _round(Sf.remove_rounded, () => setState(() => _zoom = math.max(12, _zoom - 1)), tip: tr('تصغير')),
               const SizedBox(width: 10),
-              _round(Icons.add_rounded, () => setState(() => _zoom = math.min(18.5, _zoom + 1)), tip: tr('تكبير')),
+              _round(Sf.add_rounded, () => setState(() => _zoom = math.min(18.5, _zoom + 1)), tip: tr('تكبير')),
               const Spacer(),
               Pulse(
                 low: 0.94,
@@ -657,7 +657,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.mosque_rounded, color: brown, size: 19),
+                        Icon(Sf.mosque_rounded, color: brown, size: 19),
                         const SizedBox(width: 7),
                         Text(_loading ? tr('جارٍ البحث عن المساجد…') : (_m.isEmpty ? tr('لم تُعرف مساجد قريبة') : '${ar(_m.length)} مساجد قريبة'),
                             style: TextStyle(fontWeight: FontWeight.w800, color: brown, fontSize: 13.5)),

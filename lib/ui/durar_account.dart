@@ -51,7 +51,7 @@ class DurarTermsScreen extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(18, 6, 18, barRoom(context) > 60 ? barRoom(context) - 40 : 14),
               child: Row(children: [
-                Expanded(child: SoftButton(label: tr('أوافق على الشروط'), icon: Icons.check_rounded, onTap: () => Navigator.pop(context, true))),
+                Expanded(child: SoftButton(label: tr('أوافق على الشروط'), icon: Sf.check_rounded, onTap: () => Navigator.pop(context, true))),
                 const SizedBox(width: 8),
                 TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('إلغاء'))),
               ]),
@@ -90,14 +90,14 @@ Future<void> durarSignIn(BuildContext context) async {
                   minimumSize: const Size.fromHeight(52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               onPressed: () => Navigator.pop(x, 'apple'),
-              icon: const Icon(Icons.apple, size: 24),
+              icon: const Icon(Sf.apple, size: 24),
               label: Text(tr('المتابعة بحساب أبل'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               onPressed: () => Navigator.pop(x, 'google'),
-              icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+              icon: const Icon(Sf.g_mobiledata_rounded, size: 28),
               label: Text(tr('المتابعة بحساب جوجل'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
           ]),
@@ -123,7 +123,7 @@ Future<void> reportDurraSheet(BuildContext context, Durra d) async {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: Text(tr('لماذا تبلّغ عن هذه الدرّة؟'), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
         ),
-        for (final w in whys) ListTile(leading: const Icon(Icons.flag_outlined), title: Text(tr(w)), onTap: () => Navigator.pop(x, w)),
+        for (final w in whys) ListTile(leading: const Icon(Sf.flag_outlined), title: Text(tr(w)), onTap: () => Navigator.pop(x, w)),
       ]),
     ),
   );
@@ -166,7 +166,7 @@ class BlockedScreen extends StatelessWidget {
                 ListCard([
                   for (final e in s.blocked.entries)
                     RowTile(
-                      leading: TintSquare(Icons.block_rounded, brownOf(context), size: 38),
+                      leading: TintSquare(Sf.block_rounded, brownOf(context), size: 38),
                       title: e.value,
                       trailing: TextButton(onPressed: () => s.unblock(e.key), child: Text(tr('ارفع الحجب'))),
                     ),

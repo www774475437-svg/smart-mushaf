@@ -27,14 +27,14 @@ class AboutScreen extends StatelessWidget {
         child: ListView(padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20), children: [
           GroupCard(title: tr('المطوّر'), children: [
             GroupTile(
-              icon: Icons.person_rounded,
+              icon: Sf.person_rounded,
               color: const Color(0xFF8A5E24),
               title: tr('أبو عبد الرحمن الأثري'),
               subtitle: tr('المطوّر'),
               trailing: const SizedBox.shrink(),
             ),
             GroupTile(
-              icon: Icons.send_rounded,
+              icon: Sf.send_rounded,
               color: const Color(0xFF229ED9),
               title: tr('تواصل مع المطوّر'),
               subtitle: tr('تيليجرام'),
@@ -43,7 +43,7 @@ class AboutScreen extends StatelessWidget {
           ]),
           GroupCard(title: tr('التحديثات'), children: [
             GroupTile(
-              icon: Icons.new_releases_outlined,
+              icon: Sf.new_releases_outlined,
               color: kGoldDeep,
               title: tr('ما الجديد'),
               subtitle: tr('ما أضيف في آخر تحديث'),
@@ -52,14 +52,14 @@ class AboutScreen extends StatelessWidget {
           ]),
           GroupCard(title: tr('المصادر والتراخيص'), children: [
             GroupTile(
-              icon: Icons.info_outline_rounded,
+              icon: Sf.info_outline_rounded,
               color: const Color(0xFF607D8B),
               title: tr('المصادر'),
               subtitle: tr('نص المصحف والتفاسير من مصادر مفتوحة (Tanzil، مجمع الملك فهد، Quran.com)، والتلاوات من EveryAyah و MP3Quran'),
               trailing: const SizedBox.shrink(),
             ),
             GroupTile(
-              icon: Icons.gavel_rounded,
+              icon: Sf.gavel_rounded,
               color: const Color(0xFF607D8B),
               title: tr('التراخيص'),
               subtitle: tr('أصحاب نماذج الصوت والمصادر المفتوحة ورخصهم'),
@@ -140,7 +140,7 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
               width: 74,
               height: 74,
               decoration: BoxDecoration(color: brown.withValues(alpha: 0.13), shape: BoxShape.circle),
-              child: Icon(Icons.volunteer_activism_rounded, color: brown, size: 36),
+              child: Icon(Sf.volunteer_activism_rounded, color: brown, size: 36),
             ),
             const SizedBox(height: 14),
             Text(tr('«مَن دَلَّ على خيرٍ فله مثلُ أجرِ فاعلِه»'),
@@ -153,9 +153,9 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
         const SizedBox(height: 14),
         // what came of his link
         Row(children: [
-          Expanded(child: _num(context, Icons.touch_app_rounded, _count?.$1, tr('فتحوا رابطك'))),
+          Expanded(child: _num(context, Sf.touch_app_rounded, _count?.$1, tr('فتحوا رابطك'))),
           const SizedBox(width: 12),
-          Expanded(child: _num(context, Icons.group_add_rounded, _count?.$2, tr('انضموا عن طريقك'))),
+          Expanded(child: _num(context, Sf.group_add_rounded, _count?.$2, tr('انضموا عن طريقك'))),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
@@ -182,7 +182,7 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
               ),
               IconButton(
                 tooltip: tr('نسخ'),
-                icon: const Icon(Icons.copy_rounded),
+                icon: const Icon(Sf.copy_rounded),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: _link));
                   if (context.mounted) toast(context, tr('تم النسخ'));
@@ -190,12 +190,12 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
               ),
             ]),
             const SizedBox(height: 8),
-            point(Icons.phone_iphone_rounded, tr('من يفتحه على الآيفون يذهب إلى صفحة التطبيق في App Store.')),
-            point(Icons.android_rounded, tr('ومن يفتحه على سامسونج أو أي أندرويد يذهب إلى Google Play.')),
+            point(Sf.phone_iphone_rounded, tr('من يفتحه على الآيفون يذهب إلى صفحة التطبيق في App Store.')),
+            point(Sf.android_rounded, tr('ومن يفتحه على سامسونج أو أي أندرويد يذهب إلى Google Play.')),
           ]),
         ),
         const SizedBox(height: 16),
-        SoftButton(label: tr('شارك التطبيق'), icon: Icons.ios_share_rounded, onTap: () => Share.share(text)),
+        SoftButton(label: tr('شارك التطبيق'), icon: Sf.ios_share_rounded, onTap: () => Share.share(text)),
       ]),
     );
   }

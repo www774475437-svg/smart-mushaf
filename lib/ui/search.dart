@@ -126,11 +126,11 @@ class _SearchScreenState extends State<SearchScreen> {
               onChanged: _onChanged,
               decoration: InputDecoration(
                 hintText: mode == 0 ? 'اكتب كلمة أو جزءًا من آية…' : 'ابحث في التفسير الميسر…',
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const Icon(Sf.search_rounded),
                 suffixIcon: IconButton(
                   tooltip: tr('البحث بالصوت'),
                   onPressed: _voice,
-                  icon: Icon(listening ? Icons.stop_circle_rounded : Icons.mic_rounded,
+                  icon: Icon(listening ? Sf.stop_circle_rounded : Sf.mic_rounded,
                       color: listening ? Colors.red : kEmerald),
                 ),
                 filled: true,

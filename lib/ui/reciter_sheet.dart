@@ -190,7 +190,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       width: 36,
       height: 36,
       decoration: BoxDecoration(shape: BoxShape.circle, color: on ? tone : tone.withValues(alpha: 0.11)),
-      child: Icon(Icons.play_arrow_rounded, size: 22, color: on ? Colors.white : tone),
+      child: Icon(Sf.play_arrow_rounded, size: 22, color: on ? Colors.white : tone),
     );
   }
 
@@ -223,7 +223,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
           : null,
       trailing: IconButton(
         tooltip: tr('السور والتحميل'),
-        icon: Icon(Icons.info_outline_rounded, color: green),
+        icon: Icon(Sf.info_outline_rounded, color: green),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
       ),
       onTap: () {
@@ -274,7 +274,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                         child: SizedBox(
                             width: 36,
                             height: 36,
-                            child: Icon(Icons.close_rounded, size: 19, color: isDark(context) ? Colors.white : const Color(0xFF1F1B14))),
+                            child: Icon(Sf.close_rounded, size: 19, color: isDark(context) ? Colors.white : const Color(0xFF1F1B14))),
                       ),
                     ),
                   ],
@@ -284,7 +284,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                   onChanged: (v) => setState(() => q = v.trim()),
                   decoration: InputDecoration(
                     hintText: tr('بحث'),
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    prefixIcon: const Icon(Sf.search_rounded),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -331,7 +331,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                         },
                       ),
                     ListTile(
-                      leading: Icon(Icons.translate_rounded, color: green),
+                      leading: Icon(Sf.translate_rounded, color: green),
                       title: Text(tr('تفاسير مكتوبة بثلاثين لغة'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
                       trailing: const FwdIcon(color: Colors.grey),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
@@ -344,7 +344,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 const SizedBox(height: 12),
                 _group([
                   ListTile(
-                    leading: Icon(Icons.record_voice_over_outlined, color: green),
+                    leading: Icon(Sf.record_voice_over_outlined, color: green),
                     title: Text(tr('جميع القرّاء (أكثر من مئتي تلاوة)'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
                     trailing: const FwdIcon(color: Colors.grey),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen(pick: true))),

@@ -8,13 +8,13 @@ import 'common.dart';
 const int kNewsId = 1;
 
 List<(IconData, Color, String, String)> newsItems() => [
-      (Icons.menu_book_rounded, const Color(0xFF8A5E24), 'كتب أهل العلم', 'كتب الحديث وفضائل القرآن والتجويد في المكتبة: تُحمَّل عند الحاجة، وتُقرأ بلا إنترنت، مع النسخ والملاحظات.'),
-      (Icons.swipe_vertical_rounded, const Color(0xFF1565C0), 'المتابعة التلقائية', 'في الوضع العمودي تمشي الصفحة مع القارئ آية آية بسلاسة.'),
-      (Icons.today_rounded, kEmerald, 'اليوم', 'وردك وما أنجزته اليوم في بطاقة واحدة أعلى «تصفح».'),
-      (Icons.school_rounded, const Color(0xFF00796B), 'طريقة الحفظ', 'حفظ الصفحة خطوة بخطوة: تكرار وربط وتسميع.'),
-      (Icons.mic_rounded, kGoldDeep, 'أوضاع التسميع', 'المراجعة الذكية، وربط الصفحات، والمتشابهات، واختبار الجزء.'),
-      if (kDurarOn) (Icons.auto_stories_outlined, const Color(0xFF8A5E24), 'درر', 'اقتبس من الكتب ما أعجبك واحفظه في صفحتك.'),
-      (Icons.playlist_play_rounded, const Color(0xFF607D8B), 'ترتيب السور عند الاستماع', 'بعد كل سورة تأتي التي تليها بلا تخطٍّ.'),
+      (Sf.menu_book_rounded, const Color(0xFF8A5E24), 'كتب أهل العلم', 'كتب الحديث وفضائل القرآن والتجويد في المكتبة: تُحمَّل عند الحاجة، وتُقرأ بلا إنترنت، مع النسخ والملاحظات.'),
+      (Sf.swipe_vertical_rounded, const Color(0xFF1565C0), 'المتابعة التلقائية', 'في الوضع العمودي تمشي الصفحة مع القارئ آية آية بسلاسة.'),
+      (Sf.today_rounded, kEmerald, 'اليوم', 'وردك وما أنجزته اليوم في بطاقة واحدة أعلى «تصفح».'),
+      (Sf.school_rounded, const Color(0xFF00796B), 'طريقة الحفظ', 'حفظ الصفحة خطوة بخطوة: تكرار وربط وتسميع.'),
+      (Sf.mic_rounded, kGoldDeep, 'أوضاع التسميع', 'المراجعة الذكية، وربط الصفحات، والمتشابهات، واختبار الجزء.'),
+      if (kDurarOn) (Sf.auto_stories_outlined, const Color(0xFF8A5E24), 'درر', 'اقتبس من الكتب ما أعجبك واحفظه في صفحتك.'),
+      (Sf.playlist_play_rounded, const Color(0xFF607D8B), 'ترتيب السور عند الاستماع', 'بعد كل سورة تأتي التي تليها بلا تخطٍّ.'),
     ];
 
 Future<void> showNews(BuildContext context) => showModalBottomSheet<void>(
@@ -179,7 +179,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               Expanded(child: Text(tr('تبيان القرآن'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kEmeraldDark))),
               OutlinedButton.icon(
                 onPressed: _language,
-                icon: const Icon(Icons.language_rounded, size: 18),
+                icon: const Icon(Sf.language_rounded, size: 18),
                 label: Text(tr('العربية')),
                 style: OutlinedButton.styleFrom(foregroundColor: kEmeraldDark, padding: const EdgeInsets.symmetric(horizontal: 12)),
               ),
@@ -208,7 +208,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       borderRadius: BorderRadius.circular(12),
                       onTap: _language,
                       child: _panel(Row(children: [
-                        IconSquare(Icons.language_rounded, kEmeraldDark, size: 40),
+                        IconSquare(Sf.language_rounded, kEmeraldDark, size: 40),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -225,27 +225,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   tr('المصحف والتفسير'),
                   tr('اقرأ كما تحب، وافهم الآية من مكانها.'),
                   feats([
-                    (Icons.menu_book_rounded, kEmerald, 'القراءة', 'بصفحات المصحف أو بالتمرير العمودي، مع الوضع الليلي وتكبير الخط.'),
-                    (Icons.chrome_reader_mode_outlined, const Color(0xFF8A5E24), 'التفاسير', 'اضغط على الآية فيظهر تفسيرها، وغريب ألفاظها، وسبب نزولها.'),
-                    (Icons.search_rounded, const Color(0xFF1565C0), 'البحث والفهرس', 'ابحث في القرآن، وانتقل بالسور والأجزاء والعلامات.'),
+                    (Sf.menu_book_rounded, kEmerald, 'القراءة', 'بصفحات المصحف أو بالتمرير العمودي، مع الوضع الليلي وتكبير الخط.'),
+                    (Sf.chrome_reader_mode_outlined, const Color(0xFF8A5E24), 'التفاسير', 'اضغط على الآية فيظهر تفسيرها، وغريب ألفاظها، وسبب نزولها.'),
+                    (Sf.search_rounded, const Color(0xFF1565C0), 'البحث والفهرس', 'ابحث في القرآن، وانتقل بالسور والأجزاء والعلامات.'),
                   ]),
                 ),
                 _page(
                   tr('الاستماع'),
                   tr('اختر قارئك، والصفحة تمشي معه.'),
                   feats([
-                    (Icons.headphones_rounded, const Color(0xFF1565C0), 'القرّاء', 'قرّاء كثيرون، وتغيير القارئ من اسمه فوق الشريط.'),
-                    (Icons.swipe_vertical_rounded, kEmerald, 'التقليب التلقائي', 'الصفحة تتابع التلاوة آية آية، والسور تتوالى بترتيبها.'),
-                    (Icons.download_rounded, const Color(0xFF607D8B), 'بلا إنترنت', 'حمّل السور واستمع إليها في أي مكان.'),
+                    (Sf.headphones_rounded, const Color(0xFF1565C0), 'القرّاء', 'قرّاء كثيرون، وتغيير القارئ من اسمه فوق الشريط.'),
+                    (Sf.swipe_vertical_rounded, kEmerald, 'التقليب التلقائي', 'الصفحة تتابع التلاوة آية آية، والسور تتوالى بترتيبها.'),
+                    (Sf.download_rounded, const Color(0xFF607D8B), 'بلا إنترنت', 'حمّل السور واستمع إليها في أي مكان.'),
                   ]),
                 ),
                 _page(
                   tr('حفظ القرآن'),
                   tr('طريقة واضحة للحفظ، ومراجعة لا تُنسيك ما حفظت.'),
                   feats([
-                    (Icons.school_rounded, const Color(0xFF00796B), 'طريقة الحفظ', 'حفظ الصفحة خطوة بخطوة: تكرار وربط واستماع ثم تسميع.'),
-                    (Icons.event_repeat_rounded, kGoldDeep, 'خطة الحفظ والمراجعة', 'ورد يومي، ومراجعة ذكية لما ضعف من حفظك.'),
-                    (Icons.compare_arrows_rounded, const Color(0xFF6A4BC4), 'المتشابهات واختبار الجزء', 'تدرّب على الآيات المتشابهة، واختبر نفسك في الجزء.'),
+                    (Sf.school_rounded, const Color(0xFF00796B), 'طريقة الحفظ', 'حفظ الصفحة خطوة بخطوة: تكرار وربط واستماع ثم تسميع.'),
+                    (Sf.event_repeat_rounded, kGoldDeep, 'خطة الحفظ والمراجعة', 'ورد يومي، ومراجعة ذكية لما ضعف من حفظك.'),
+                    (Sf.compare_arrows_rounded, const Color(0xFF6A4BC4), 'المتشابهات واختبار الجزء', 'تدرّب على الآيات المتشابهة، واختبر نفسك في الجزء.'),
                   ]),
                 ),
                 _page(
@@ -267,9 +267,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   tr('يومك مع القرآن والذكر'),
                   tr('وردك وأذكارك وصلاتك في مكان واحد.'),
                   feats([
-                    (Icons.today_rounded, kEmerald, 'اليوم والختمة', 'وردك اليومي، وختمتك، وما أنجزته.'),
-                    (Icons.spa_outlined, const Color(0xFF00796B), 'الأذكار', 'أذكار من القرآن والسنة: الصباح والمساء وغيرها.'),
-                    (Icons.access_time_rounded, const Color(0xFF1565C0), 'أوقات الصلاة', 'المواقيت حسب مكانك، مع التنبيه.'),
+                    (Sf.today_rounded, kEmerald, 'اليوم والختمة', 'وردك اليومي، وختمتك، وما أنجزته.'),
+                    (Sf.spa_outlined, const Color(0xFF00796B), 'الأذكار', 'أذكار من القرآن والسنة: الصباح والمساء وغيرها.'),
+                    (Sf.access_time_rounded, const Color(0xFF1565C0), 'أوقات الصلاة', 'المواقيت حسب مكانك، مع التنبيه.'),
                   ]),
                 ),
                 if (kDurarOn)
@@ -277,9 +277,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     tr('درر'),
                     tr('ما أعجبك من كلام أهل العلم، محفوظ بمصدره.'),
                     feats([
-                      (Icons.format_quote_rounded, const Color(0xFF8A5E24), 'اقتبس من الكتاب', 'ظلّل النص في صفحة الكتاب، ثم اضغط علامة «درر».'),
-                      (Icons.bookmark_border_rounded, kGoldDeep, 'صفحتك', 'دررك ومحفوظاتك وما أعجبك، مرتبة في صفحتك.'),
-                      (Icons.chrome_reader_mode_outlined, kEmerald, 'المصدر', 'اضغط على اسم الكتاب فتُفتح الصفحة نفسها.'),
+                      (Sf.format_quote_rounded, const Color(0xFF8A5E24), 'اقتبس من الكتاب', 'ظلّل النص في صفحة الكتاب، ثم اضغط علامة «درر».'),
+                      (Sf.bookmark_border_rounded, kGoldDeep, 'صفحتك', 'دررك ومحفوظاتك وما أعجبك، مرتبة في صفحتك.'),
+                      (Sf.chrome_reader_mode_outlined, kEmerald, 'المصدر', 'اضغط على اسم الكتاب فتُفتح الصفحة نفسها.'),
                     ]),
                   ),
                 _page(
@@ -287,8 +287,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   tr('كتب أهل العلم بين يديك، تقرؤها وتكتب فوائدك عليها.'),
                   Column(children: [
                     feats([
-                      (Icons.library_books_rounded, const Color(0xFF8A5E24), 'كتب أهل العلم', 'كتب الحديث وفضائل القرآن والتجويد، تُحمَّل عند الحاجة وتُقرأ بلا إنترنت.'),
-                      (Icons.sticky_note_2_outlined, kGoldDeep, 'الملاحظات', 'اكتب فوائدك على الآيات وعلى صفحات الكتب، وتجدها في صفحة واحدة.'),
+                      (Sf.library_books_rounded, const Color(0xFF8A5E24), 'كتب أهل العلم', 'كتب الحديث وفضائل القرآن والتجويد، تُحمَّل عند الحاجة وتُقرأ بلا إنترنت.'),
+                      (Sf.sticky_note_2_outlined, kGoldDeep, 'الملاحظات', 'اكتب فوائدك على الآيات وعلى صفحات الكتب، وتجدها في صفحة واحدة.'),
                     ]),
                   ]),
                 ),

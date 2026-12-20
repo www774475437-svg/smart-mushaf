@@ -25,6 +25,7 @@ import 'common.dart';
 import 'durar.dart';
 import 'durar_forum.dart' show DmScreen;
 import 'kutub.dart';
+import 'player.dart' show WatchBgDevScreen;
 import 'tasmee.dart';
 
 const _green = Color(0xFF2E8B63), _red = Color(0xFFB3463F);
@@ -125,7 +126,7 @@ class PinnedCard extends StatelessWidget {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Icon(pin != null ? Icons.push_pin_rounded : Icons.workspace_premium_rounded, size: 16, color: brown),
+                Icon(pin != null ? Sf.push_pin_rounded : Sf.workspace_premium_rounded, size: 16, color: brown),
                 const SizedBox(width: 6),
                 Text(tr(label), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
                 const Spacer(),
@@ -165,10 +166,10 @@ Future<void> devDurraMenu(BuildContext context, Durra d) async {
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(leading: const Icon(Icons.edit_outlined), title: Text(tr('صحّح نص الدرّة')), onTap: () => Navigator.pop(ctx, 'edit')),
-        ListTile(leading: const Icon(Icons.push_pin_outlined), title: Text(tr('ثبّتها في أعلى «درر»')), onTap: () => Navigator.pop(ctx, 'pin')),
+        ListTile(leading: const Icon(Sf.edit_outlined), title: Text(tr('صحّح نص الدرّة')), onTap: () => Navigator.pop(ctx, 'edit')),
+        ListTile(leading: const Icon(Sf.push_pin_outlined), title: Text(tr('ثبّتها في أعلى «درر»')), onTap: () => Navigator.pop(ctx, 'pin')),
         ListTile(
-            leading: Icon(c.isHidden(d) ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+            leading: Icon(c.isHidden(d) ? Sf.visibility_outlined : Sf.visibility_off_outlined),
             title: Text(tr(c.isHidden(d) ? 'أظهرها للناس' : 'أخفها عن الناس')),
             onTap: () => Navigator.pop(ctx, 'hide')),
       ]),
@@ -208,12 +209,12 @@ Future<void> addToCollection(BuildContext context, Durra d) async {
         Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 6), child: Text(tr('أضفها إلى مجموعة'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
         for (final n in s.cols.keys)
           ListTile(
-              leading: const Icon(Icons.folder_outlined),
+              leading: const Icon(Sf.folder_outlined),
               title: Text(n),
               subtitle: Text('${ar(s.cols[n]!.length)} ${tr('درّة')}'),
-              trailing: s.cols[n]!.contains(d.id) ? const Icon(Icons.check_rounded, color: _green) : null,
+              trailing: s.cols[n]!.contains(d.id) ? const Icon(Sf.check_rounded, color: _green) : null,
               onTap: () => Navigator.pop(ctx, n)),
-        ListTile(leading: const Icon(Icons.create_new_folder_outlined), title: Text(tr('مجموعة جديدة')), onTap: () => Navigator.pop(ctx, '+')),
+        ListTile(leading: const Icon(Sf.create_new_folder_outlined), title: Text(tr('مجموعة جديدة')), onTap: () => Navigator.pop(ctx, '+')),
       ]),
     ),
   );
@@ -293,7 +294,7 @@ class CollectionsScreen extends StatelessWidget {
                   textAlign: TextAlign.center, style: TextStyle(color: softInk(context), height: 1.9)),
             ),
           for (final n in s.cols.keys)
-            _tile(context, Icons.folder_outlined, n, '${ar(s.colOf(n).length)} ${tr('درّة')}',
+            _tile(context, Sf.folder_outlined, n, '${ar(s.colOf(n).length)} ${tr('درّة')}',
                 () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectionScreen(name: n)))),
         ]),
       ),
@@ -313,7 +314,7 @@ class CollectionScreen extends StatelessWidget {
         final l = s.colOf(name);
         return Scaffold(
           appBar: AppBar(title: Text(name), actions: [
-            BarIcon(tooltip: tr('احذف المجموعة'), icon: const Icon(Icons.delete_outline_rounded), onPressed: () {
+            BarIcon(tooltip: tr('احذف المجموعة'), icon: const Icon(Sf.delete_outline_rounded), onPressed: () {
               s.colDelete(name);
               Navigator.pop(context);
             }),
@@ -324,9 +325,9 @@ class CollectionScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Row(children: [
-                  Expanded(child: SoftButton(label: tr('ملف PDF'), icon: Icons.picture_as_pdf_outlined, height: 46, onTap: () => _colPdf(context, name, l))),
+                  Expanded(child: SoftButton(label: tr('ملف PDF'), icon: Sf.picture_as_pdf_outlined, height: 46, onTap: () => _colPdf(context, name, l))),
                   const SizedBox(width: 10),
-                  Expanded(child: SoftButton(label: tr('شاركها نصًّا'), icon: Icons.ios_share_rounded, soft: true, height: 46, onTap: () => Share.share(_colText(name, l), subject: name))),
+                  Expanded(child: SoftButton(label: tr('شاركها نصًّا'), icon: Sf.ios_share_rounded, soft: true, height: 46, onTap: () => Share.share(_colText(name, l), subject: name))),
                 ]),
               ),
             Expanded(
@@ -338,7 +339,7 @@ class CollectionScreen extends StatelessWidget {
                       itemBuilder: (c, i) => Dismissible(
                         key: ValueKey('$name${l[i].id}'),
                         direction: DismissDirection.endToStart,
-                        background: Container(color: _red.withValues(alpha: 0.12), alignment: AlignmentDirectional.centerEnd, padding: const EdgeInsets.symmetric(horizontal: 20), child: const Icon(Icons.remove_circle_outline, color: _red)),
+                        background: Container(color: _red.withValues(alpha: 0.12), alignment: AlignmentDirectional.centerEnd, padding: const EdgeInsets.symmetric(horizontal: 20), child: const Icon(Sf.remove_circle_outline, color: _red)),
                         onDismissed: (_) => s.colRemove(name, l[i]),
                         child: DurraRow(l[i]),
                       ),
@@ -470,7 +471,7 @@ class QowScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: SoftButton(
                   label: tr('اقتبس جوابًا من الكتب'),
-                  icon: Icons.menu_book_outlined,
+                  icon: Sf.menu_book_outlined,
                   onTap: () {
                     DurarStore.I.answering = qid;
                     toast(context, 'افتح كتابًا وظلّل النص ثم اضغط علامة «درر»، فيُنشر جوابًا لهذا السؤال.');
@@ -480,9 +481,9 @@ class QowScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
               child: Row(children: [
-                Expanded(child: SoftButton(label: tr('من محفوظاتي'), icon: Icons.bookmark_border_rounded, soft: true, height: 46, onTap: () => _fromMine(context, qid, true))),
+                Expanded(child: SoftButton(label: tr('من محفوظاتي'), icon: Sf.bookmark_border_rounded, soft: true, height: 46, onTap: () => _fromMine(context, qid, true))),
                 const SizedBox(width: 10),
-                Expanded(child: SoftButton(label: tr('من درر غيري'), icon: Icons.repeat_rounded, soft: true, height: 46, onTap: () => _fromMine(context, qid, false))),
+                Expanded(child: SoftButton(label: tr('من درر غيري'), icon: Sf.repeat_rounded, soft: true, height: 46, onTap: () => _fromMine(context, qid, false))),
               ]),
             ),
             _title(context, ans.isEmpty ? 'لا أجوبة بعد. كن أول من يجيب.' : 'الأجوبة'),
@@ -543,7 +544,7 @@ Future<(int, int)?> reciteChallenge(BuildContext context, int a, int b, String n
             Text('نتيجتك الآن ${ar(last!.$1)}%. بقي لك ${ar(3 - tries)} من المحاولات، وتبدأ من أول المقطع.',
                 textAlign: TextAlign.center, style: TextStyle(color: softInk(ctx), height: 1.7)),
             const SizedBox(height: 16),
-            SoftButton(label: tr('أعد من البداية'), icon: Icons.refresh_rounded, onTap: () => Navigator.pop(ctx, true)),
+            SoftButton(label: tr('أعد من البداية'), icon: Sf.refresh_rounded, onTap: () => Navigator.pop(ctx, true)),
             const SizedBox(height: 8),
             SoftButton(label: tr('أرسل هذه النتيجة'), soft: true, onTap: () => Navigator.pop(ctx, false)),
           ]),
@@ -625,7 +626,7 @@ class _NotifScreenState extends State<NotifScreen> {
     final brown = brownOf(context);
     return Scaffold(
       appBar: AppBar(title: Text(tr('الإشعارات والتحديات')), actions: [
-        BarIcon(tooltip: tr('تحديث'), icon: const Icon(Icons.refresh_rounded), onPressed: () => c.inboxLoad(force: true)),
+        BarIcon(tooltip: tr('تحديث'), icon: const Icon(Sf.refresh_rounded), onPressed: () => c.inboxLoad(force: true)),
         const SizedBox(width: 4),
       ]),
       body: ListenableBuilder(
@@ -638,7 +639,7 @@ class _NotifScreenState extends State<NotifScreen> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(tr('ادخل بحسابك لتتحدى أصدقاءك وتصلك تحدياتهم.'), textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.8)),
                   const SizedBox(height: 14),
-                  SoftButton(label: tr('الدخول'), icon: Icons.person_outline_rounded, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()))),
+                  SoftButton(label: tr('الدخول'), icon: Sf.person_outline_rounded, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()))),
                 ]),
               ),
             );
@@ -647,7 +648,7 @@ class _NotifScreenState extends State<NotifScreen> {
           final wait = c.chHist.where((e) => e['out'] == true && e['op'] == null).toList();
           final done = c.chHist.where((e) => e['op'] != null).toList();
           return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-            SoftButton(label: tr('تحدَّ صديقًا'), icon: Icons.sports_score_rounded, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChallengeNewScreen()))),
+            SoftButton(label: tr('تحدَّ صديقًا'), icon: Sf.sports_score_rounded, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChallengeNewScreen()))),
             const SizedBox(height: 10),
             Row(children: [
               _num(context, ar(c.chWon), 'فزت'),
@@ -676,7 +677,7 @@ class _NotifScreenState extends State<NotifScreen> {
                     Text(tr('تسمّعه بصوتك، ولك ثلاث محاولات. تظهر نتيجته بعد أن تسمّع أنت.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
                     const SizedBox(height: 10),
                     Row(children: [
-                      Expanded(flex: 3, child: SoftButton(label: tr('اقبل التحدي'), icon: Icons.mic_rounded, height: 46, onTap: () => _accept(ch))),
+                      Expanded(flex: 3, child: SoftButton(label: tr('اقبل التحدي'), icon: Sf.mic_rounded, height: 46, onTap: () => _accept(ch))),
                       const SizedBox(width: 8),
                       Expanded(flex: 2, child: SoftButton(label: tr('اعتذر'), soft: true, height: 46, onTap: () => c.inboxDrop(ch))),
                     ]),
@@ -928,7 +929,7 @@ class _ChallengeNewScreenState extends State<ChallengeNewScreen> {
                 Expanded(child: Text('${f['n']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                 if ((f['no'] as int) > 0) Text('${f['no']}', style: TextStyle(color: soft, fontSize: 12.5)),
                 const SizedBox(width: 8),
-                Icon(friend?['u'] == f['u'] ? Icons.check_circle_rounded : Icons.circle_outlined, color: friend?['u'] == f['u'] ? _green : soft),
+                Icon(friend?['u'] == f['u'] ? Sf.check_circle_rounded : Sf.circle_outlined, color: friend?['u'] == f['u'] ? _green : soft),
               ]),
             ),
           ),
@@ -938,14 +939,14 @@ class _ChallengeNewScreenState extends State<ChallengeNewScreen> {
           const SizedBox(height: 10),
           SoftButton(
               label: tr('اطلب تحديات أكثر'),
-              icon: Icons.add_circle_outline_rounded,
+              icon: Sf.add_circle_outline_rounded,
               soft: true,
               onTap: () async {
                 final e = await c.chAskMore();
                 if (context.mounted) toast(context, e ?? 'وصل طلبك إلى المطوّر.');
               }),
         ] else ...[
-          SoftButton(label: busy ? tr('جارٍ…') : tr('سمِّع ثم أرسل التحدي'), icon: Icons.mic_rounded, onTap: busy ? null : _go),
+          SoftButton(label: busy ? tr('جارٍ…') : tr('سمِّع ثم أرسل التحدي'), icon: Sf.mic_rounded, onTap: busy ? null : _go),
           const SizedBox(height: 8),
           Text('تسمّع أنت أولًا، ثم يصل التحدي إلى صاحبك. بقي لك اليوم ${ar(left)} من ${ar(limit)}.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
         ],
@@ -969,18 +970,18 @@ List<Medal> medals() {
   final wins = ArenaMine.wins, streak = ArenaMine.streak;
   final kh = st.khatmaHist.length;
   return [
-    Medal('أول الطريق', 'أتقن صفحة واحدة في ميدان الحفظ', Icons.flag_rounded, wins >= 1),
-    Medal('سبعة أيام', 'أتقن صفحات الميدان 7 أيام متتالية', Icons.local_fire_department_rounded, streak >= 7),
-    Medal('ثلاثون صفحة', 'أتقن 30 صفحة في الميدان', Icons.military_tech_rounded, wins >= 30),
-    Medal('مئة صفحة', 'أتقن 100 صفحة في الميدان', Icons.workspace_premium_rounded, wins >= 100),
-    Medal('فارس التحدي', 'افز في 10 تحديات مع أصدقائك', Icons.sports_score_rounded, c.chWon >= 10),
-    Medal('لا يُغلب', 'افز في 50 تحديًا', Icons.emoji_events_rounded, c.chWon >= 50),
-    Medal('المسمِّع', 'سمِّع 50 مرة', Icons.mic_rounded, u.ts >= 50),
-    Medal('القارئ', 'اقرأ في المصحف 10 ساعات', Icons.menu_book_rounded, u.rd >= 36000),
-    Medal('المستمع', 'استمع إلى التلاوة 10 ساعات', Icons.headphones_rounded, u.ls >= 36000),
-    Medal('المواظب', 'افتح التطبيق 30 يومًا', Icons.calendar_month_rounded, u.days >= 30),
-    Medal('جامع الدرر', 'انشر 20 درّة', Icons.auto_stories_rounded, mine >= 20),
-    Medal('الخاتم', 'أتمّ ختمة كاملة', Icons.verified_rounded, kh >= 1),
+    Medal('أول الطريق', 'أتقن صفحة واحدة في ميدان الحفظ', Sf.flag_rounded, wins >= 1),
+    Medal('سبعة أيام', 'أتقن صفحات الميدان 7 أيام متتالية', Sf.local_fire_department_rounded, streak >= 7),
+    Medal('ثلاثون صفحة', 'أتقن 30 صفحة في الميدان', Sf.military_tech_rounded, wins >= 30),
+    Medal('مئة صفحة', 'أتقن 100 صفحة في الميدان', Sf.workspace_premium_rounded, wins >= 100),
+    Medal('فارس التحدي', 'افز في 10 تحديات مع أصدقائك', Sf.sports_score_rounded, c.chWon >= 10),
+    Medal('لا يُغلب', 'افز في 50 تحديًا', Sf.emoji_events_rounded, c.chWon >= 50),
+    Medal('المسمِّع', 'سمِّع 50 مرة', Sf.mic_rounded, u.ts >= 50),
+    Medal('القارئ', 'اقرأ في المصحف 10 ساعات', Sf.menu_book_rounded, u.rd >= 36000),
+    Medal('المستمع', 'استمع إلى التلاوة 10 ساعات', Sf.headphones_rounded, u.ls >= 36000),
+    Medal('المواظب', 'افتح التطبيق 30 يومًا', Sf.calendar_month_rounded, u.days >= 30),
+    Medal('جامع الدرر', 'انشر 20 درّة', Sf.auto_stories_rounded, mine >= 20),
+    Medal('الخاتم', 'أتمّ ختمة كاملة', Sf.verified_rounded, kh >= 1),
   ];
 }
 
@@ -1066,13 +1067,13 @@ class MyStrip extends StatelessWidget {
           height: 44,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 0, 8, 8), children: [
             if (no > 0)
-              chip(Icons.copy_rounded, 'رقمي $no', () {
+              chip(Sf.copy_rounded, 'رقمي $no', () {
                 Clipboard.setData(ClipboardData(text: '$no'));
                 toast(context, 'نُسخ رقمك. أرسله لصديقك ليتحداك به.');
               }),
-            chip(Icons.sports_score_rounded, tr('تحدياتي'), () => go(const NotifScreen())),
-            chip(Icons.military_tech_rounded, '${tr('الأوسمة')} ${ar(medals().where((m) => m.got).length)}', () => go(const MedalsScreen())),
-            chip(Icons.folder_outlined, tr('مجموعاتي'), () => go(const CollectionsScreen())),
+            chip(Sf.sports_score_rounded, tr('تحدياتي'), () => go(const NotifScreen())),
+            chip(Sf.military_tech_rounded, '${tr('الأوسمة')} ${ar(medals().where((m) => m.got).length)}', () => go(const MedalsScreen())),
+            chip(Sf.folder_outlined, tr('مجموعاتي'), () => go(const CollectionsScreen())),
           ]),
         );
       },
@@ -1147,9 +1148,9 @@ class _FaceReviewScreenState extends State<FaceReviewScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   Row(children: [
-                                    Expanded(child: SoftButton(label: tr('قبول'), icon: Icons.check_rounded, height: 42, onTap: () => _judge(r, true))),
+                                    Expanded(child: SoftButton(label: tr('قبول'), icon: Sf.check_rounded, height: 42, onTap: () => _judge(r, true))),
                                     const SizedBox(width: 8),
-                                    Expanded(child: SoftButton(label: tr('رفض'), icon: Icons.close_rounded, height: 42, soft: true, onTap: () => _judge(r, false))),
+                                    Expanded(child: SoftButton(label: tr('رفض'), icon: Sf.close_rounded, height: 42, soft: true, onTap: () => _judge(r, false))),
                                   ]),
                                 ]),
                               ),
@@ -1174,7 +1175,7 @@ class DevToolsScreen extends StatelessWidget {
         body: !c.isDev
             ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
             : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-                _tile(context, Icons.push_pin_outlined, 'ثبّت كلمة منك في أعلى «درر»', c.pin == null ? 'لا شيء مثبّت الآن (تظهر درّة اليوم)' : 'مثبّت الآن • اضغط لتغييره أو إزالته', () async {
+                _tile(context, Sf.push_pin_outlined, 'ثبّت كلمة منك في أعلى «درر»', c.pin == null ? 'لا شيء مثبّت الآن (تظهر درّة اليوم)' : 'مثبّت الآن • اضغط لتغييره أو إزالته', () async {
                   final t = await _askText(context, 'كلمتك المثبّتة', initial: '${c.pin?['text'] ?? ''}', hint: 'اتركها فارغة لإزالة المثبّت', lines: 4);
                   if (t == null) return;
                   if (t.trim().isEmpty) {
@@ -1185,21 +1186,22 @@ class DevToolsScreen extends StatelessWidget {
                   final n = await _askText(context, 'سطر فوقها (اختياري)', lines: 2);
                   await c.devPin(text: t, note: n ?? '');
                 }),
-                _tile(context, Icons.help_outline_rounded, 'سؤال الأسبوع', c.qow == null ? 'لا سؤال الآن' : '${c.qow!['q']}', () async {
+                _tile(context, Sf.help_outline_rounded, 'سؤال الأسبوع', c.qow == null ? 'لا سؤال الآن' : '${c.qow!['q']}', () async {
                   final t = await _askText(context, 'سؤال الأسبوع', initial: '${c.qow?['q'] ?? ''}', hint: 'اتركه فارغًا لإغلاقه', lines: 3);
                   if (t != null) await c.devQow(t);
                 }),
-                _tile(context, Icons.account_circle_outlined, 'مراجعة الصور', 'صور الحسابات التي تنتظر القبول', () => go(const FaceReviewScreen())),
-                _tile(context, Icons.sports_score_rounded, 'طلبات التحديات', 'من طلب تحديات أكثر', () => go(const ChRequestsScreen())),
-                _tile(context, Icons.speed_rounded, 'حدّ التحديات اليومي للجميع', '${ar(c.chMax)} في اليوم', () async {
+                _tile(context, Sf.image_outlined, 'خلفيات المشاهدة للجميع', '${ar(c.wbg.length)} خلفية • أضف صورة أو فيديو يراه كل من يفتح «المشاهدة»', () => go(const WatchBgDevScreen())),
+                _tile(context, Sf.account_circle_outlined, 'مراجعة الصور', 'صور الحسابات التي تنتظر القبول', () => go(const FaceReviewScreen())),
+                _tile(context, Sf.sports_score_rounded, 'طلبات التحديات', 'من طلب تحديات أكثر', () => go(const ChRequestsScreen())),
+                _tile(context, Sf.speed_rounded, 'حدّ التحديات اليومي للجميع', '${ar(c.chMax)} في اليوم', () async {
                   final t = await _askText(context, 'حدّ التحديات اليومي للجميع', initial: '${c.chMax}');
                   final n = int.tryParse((t ?? '').trim());
                   if (n != null && n >= 0 && n <= 500) await c.chSetMax(n);
                 }),
-                _tile(context, Icons.person_search_outlined, 'حدّ شخص بعينه', 'ابحث برقمه أو اسمه ثم أعطه', () => go(const _GrantFind())),
-                _tile(context, Icons.campaign_outlined, 'سجل الإعلانات', '${ar(c.annLog.length)} إعلان', () => go(const _AnnLog())),
-                _tile(context, Icons.history_rounded, 'سجل الإجراءات', 'ما عدّلته وثبّتّه وأعطيته', () => go(const _ActLog())),
-                _tile(context, Icons.query_stats_rounded, 'إحصائيات درر', 'الأكثر إعجابًا، والكتب، والأنشط', () => go(const _DurarStats())),
+                _tile(context, Sf.person_search_outlined, 'حدّ شخص بعينه', 'ابحث برقمه أو اسمه ثم أعطه', () => go(const _GrantFind())),
+                _tile(context, Sf.campaign_outlined, 'سجل الإعلانات', '${ar(c.annLog.length)} إعلان', () => go(const _AnnLog())),
+                _tile(context, Sf.history_rounded, 'سجل الإجراءات', 'ما عدّلته وثبّتّه وأعطيته', () => go(const _ActLog())),
+                _tile(context, Sf.query_stats_rounded, 'إحصائيات درر', 'الأكثر إعجابًا، والكتب، والأنشط', () => go(const _DurarStats())),
               ]),
       ),
     );
@@ -1337,10 +1339,10 @@ class _GrantFindState extends State<_GrantFind> {
                   })),
         ]),
         const SizedBox(height: 10),
-        for (final f in found) _tile(context, Icons.person_outline_rounded, '${f['n']}', 'حدّه الآن ${ar(c.chLimitOf('${f['u']}'))}', () => _grantSheet(context, '${f['u']}', '${f['n']}').then((_) => mounted ? setState(() {}) : null)),
+        for (final f in found) _tile(context, Sf.person_outline_rounded, '${f['n']}', 'حدّه الآن ${ar(c.chLimitOf('${f['u']}'))}', () => _grantSheet(context, '${f['u']}', '${f['n']}').then((_) => mounted ? setState(() {}) : null)),
         if (per.isNotEmpty) _title(context, 'من لهم حدّ خاص'),
         for (final e in per.entries)
-          _tile(context, Icons.verified_user_outlined, '${(e.value as Map)['name'] ?? e.key}', '${ar(((e.value as Map)['n'] as num?)?.toInt() ?? 0)} في اليوم',
+          _tile(context, Sf.verified_user_outlined, '${(e.value as Map)['name'] ?? e.key}', '${ar(((e.value as Map)['n'] as num?)?.toInt() ?? 0)} في اليوم',
               () => _grantSheet(context, '${e.key}', '${(e.value as Map)['name'] ?? ''}').then((_) => mounted ? setState(() {}) : null)),
       ]),
     );
@@ -1363,7 +1365,7 @@ class _ActLog extends StatelessWidget {
       body: l.isEmpty
           ? Center(child: Text(tr('لا شيء بعد.'), style: TextStyle(color: softInk(context))))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-              for (final e in l) ListTile(dense: true, leading: const Icon(Icons.chevron_left_rounded), title: Text('${e['t']}'), subtitle: Text(_when((e['at'] as num?)?.toInt() ?? 0))),
+              for (final e in l) ListTile(dense: true, leading: const Icon(Sf.chevron_left_rounded), title: Text('${e['t']}'), subtitle: Text(_when((e['at'] as num?)?.toInt() ?? 0))),
             ]),
     );
   }
@@ -1397,10 +1399,10 @@ class _AnnLogState extends State<_AnnLog> {
                 child: Text(tr('عدد من رآه يُحسب من آخر ثلاثة أيام، ويصل مع كتابة كل قارئ اليومية.'), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
               ),
               for (final e in l)
-                _tile(context, Icons.campaign_outlined, '${e['t']}', '${_when((e['at'] as num?)?.toInt() ?? 0)}  •  رآه ${ar(opens['${e['id']}'] ?? 0)}', () async {
+                _tile(context, Sf.campaign_outlined, '${e['t']}', '${_when((e['at'] as num?)?.toInt() ?? 0)}  •  رآه ${ar(opens['${e['id']}'] ?? 0)}', () async {
                   await c.announce('${e['t']}');
                   if (context.mounted) toast(context, 'أُعيد إرساله إعلانًا للجميع.');
-                }, trailing: Icon(Icons.replay_rounded, color: softInk(context))),
+                }, trailing: Icon(Sf.replay_rounded, color: softInk(context))),
             ]),
     );
   }

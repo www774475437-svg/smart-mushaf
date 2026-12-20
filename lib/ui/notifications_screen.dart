@@ -24,7 +24,7 @@ List<Widget> notifyRows(BuildContext context) {
   void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
   return [
     SwitchListTile(
-      secondary: const IconSquare(Icons.event_repeat_rounded, Color(0xFF6B4FA0)),
+      secondary: const IconSquare(Sf.event_repeat_rounded, Color(0xFF6B4FA0)),
       title: Text(tr('المراجعة الذكية'), style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(tr('يصلك إشعار في الخامسة مساءً بالسور التي حان وقت مراجعتها: بعد 3 أيام، ثم أسبوع، ثم شهر')),
       value: st.smartReview,
@@ -36,7 +36,7 @@ List<Widget> notifyRows(BuildContext context) {
     ),
     if (us.hasPlan)
       SwitchListTile(
-        secondary: const IconSquare(Icons.flag_rounded, Color(0xFF2F6C8A)),
+        secondary: const IconSquare(Sf.flag_rounded, Color(0xFF2F6C8A)),
         title: Text(tr('ورد الحفظ اليومي'), style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text('${tr('كل يوم في')} ${_clock(us.planHour * 60 + us.planMin)}'),
         value: us.planNotify,
@@ -48,7 +48,7 @@ List<Widget> notifyRows(BuildContext context) {
       )
     else
       GroupTile(
-        icon: Icons.flag_rounded,
+        icon: Sf.flag_rounded,
         color: const Color(0xFF2F6C8A),
         title: tr('ورد الحفظ اليومي'),
         subtitle: tr('ضع خطة للحفظ ليذكّرك التطبيق بوردها'),
@@ -56,7 +56,7 @@ List<Widget> notifyRows(BuildContext context) {
       ),
     if (us.hasKhatma)
       SwitchListTile(
-        secondary: const IconSquare(Icons.menu_book_rounded, Color(0xFF8A5E24)),
+        secondary: const IconSquare(Sf.menu_book_rounded, Color(0xFF8A5E24)),
         title: Text(tr('ورد الختمة'), style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(us.khatmaRem >= 0 ? '${tr('كل يوم في')} ${_clock(us.khatmaRem)} • ${tr('اضغط لتغيير الوقت')}' : tr('بلا تذكير')),
         value: us.khatmaRem >= 0,
@@ -75,7 +75,7 @@ List<Widget> notifyRows(BuildContext context) {
       )
     else
       GroupTile(
-        icon: Icons.menu_book_rounded,
+        icon: Sf.menu_book_rounded,
         color: const Color(0xFF8A5E24),
         title: tr('ورد الختمة'),
         subtitle: tr('ابدأ ختمة ليذكّرك التطبيق بوردها'),
@@ -115,7 +115,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             GroupCard(title: tr('القرآن'), children: notifyRows(context)),
             GroupCard(title: tr('اليوم'), children: [
               SwitchListTile(
-                secondary: const IconSquare(Icons.nights_stay_rounded, Color(0xFF4A5BB5)),
+                secondary: const IconSquare(Sf.nights_stay_rounded, Color(0xFF4A5BB5)),
                 title: Text(tr('كلمة المساء'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(tr('تذكير واحد في التاسعة مساءً بما بقي من بنود «اليوم»')),
                 value: DayStore.I.evening,
@@ -130,13 +130,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               if (pc.ready)
                 for (final p in prayers)
                   SwitchListTile(
-                    secondary: IconSquare(p.$1 == 0 ? Icons.wb_twilight_rounded : (p.$1 >= 4 ? Icons.nightlight_round : Icons.wb_sunny_rounded), const Color(0xFFB07A2A)),
+                    secondary: IconSquare(p.$1 == 0 ? Sf.wb_twilight_rounded : (p.$1 >= 4 ? Sf.nightlight_round : Sf.wb_sunny_rounded), const Color(0xFFB07A2A)),
                     title: Text('${tr('تنبيه')} ${tr(p.$2)}', style: const TextStyle(fontWeight: FontWeight.w600)),
                     value: pc.alert[p.$1],
                     onChanged: (v) => pc.setAlert(p.$1, v),
                   ),
               GroupTile(
-                icon: Icons.tune_rounded,
+                icon: Sf.tune_rounded,
                 color: const Color(0xFF4F5B66),
                 title: tr('صوت الأذان وإعدادات الأوقات'),
                 subtitle: pc.ready ? tr('المؤذن، وطريقة الحساب، وتعديل الدقائق') : tr('حدّد موقعك أولًا لتظهر تنبيهات الصلاة'),
@@ -151,7 +151,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: SoftButton(
                   label: tr('اسمح بالإشعارات'),
-                  icon: Icons.notifications_active_rounded,
+                  icon: Sf.notifications_active_rounded,
                   soft: true,
                   onTap: () async {
                     final ok = await Notify.ask();

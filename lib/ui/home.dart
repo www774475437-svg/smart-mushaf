@@ -57,15 +57,15 @@ class HomeScreen extends StatelessWidget {
             return HeadedList(
               padding: EdgeInsets.only(bottom: barRoom(context)),
               head: BigHead('تصفح', actions: [
-                (Icons.search_rounded, tr('البحث'), () => go(const SearchScreen())),
-                (Icons.settings_rounded, tr('الإعدادات'), () => onTab(4)),
+                (Sf.search_rounded, tr('البحث'), () => go(const SearchScreen())),
+                (Sf.settings_rounded, tr('الإعدادات'), () => onTab(4)),
               ]),
               children: [
                 AppSettings.I.hintSeen('home_mic')
                     ? const SizedBox.shrink()
                     : Padding(
                         padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
-                        child: HintCard(id: 'home_mic', text: tr('بطاقة «التسميع» هنا تفتح التسميع على آخر صفحة قرأتها، أو على سورة أو جزء.'), icon: Icons.mic_rounded),
+                        child: HintCard(id: 'home_mic', text: tr('بطاقة «التسميع» هنا تفتح التسميع على آخر صفحة قرأتها، أو على سورة أو جزء.'), icon: Sf.mic_rounded),
                       ),
                 // the two large doors: remembrances and supplications
                 Padding(
@@ -117,7 +117,7 @@ class HomeScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(18),
                       child: ListTile(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        leading: const Icon(Icons.wb_sunny_rounded, color: kGoldDeep),
+                        leading: const Icon(Sf.wb_sunny_rounded, color: kGoldDeep),
                         title: Text(tr('يوم الجمعة'), style: TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(tr('اقرأ سورة الكهف')),
                         trailing: const FwdIcon(),
@@ -130,11 +130,11 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
                   child: Row(
                     children: [
-                      _Stat(Icons.menu_book_rounded, ar(st.pagesToday), 'صفحة اليوم'),
+                      _Stat(Sf.menu_book_rounded, ar(st.pagesToday), 'صفحة اليوم'),
                       const SizedBox(width: 8),
-                      _Stat(Icons.local_fire_department_rounded, ar(st.streak), 'أيام متتالية'),
+                      _Stat(Sf.local_fire_department_rounded, ar(st.streak), 'أيام متتالية', tone: const Color(0xFFFF9500)),
                       const SizedBox(width: 8),
-                      _Stat(Icons.verified_rounded, ar(st.memorized.length), 'سورة محفوظة'),
+                      _Stat(Sf.verified_rounded, ar(st.memorized.length), 'سورة محفوظة', tone: const Color(0xFF34C759)),
                     ],
                   ),
                 ),
@@ -146,7 +146,7 @@ class HomeScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(18),
                       child: ListTile(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        leading: IconSquare(st.planDoneToday ? Icons.check_rounded : Icons.flag_rounded, brownOf(context)),
+                        leading: IconSquare(st.planDoneToday ? Sf.check_rounded : Sf.flag_rounded, brownOf(context)),
                         title: Text(st.planDoneToday ? tr('أتممت ورد الحفظ اليوم') : 'ورد الحفظ اليوم',
                             style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(st.planDoneToday ? 'ورد الغد: ${planText()}' : planText()),
@@ -161,22 +161,22 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(children: [
                     _pair(
-                      _Tool('أعداد القرآن', Icons.pin_rounded, const Color(0xFF2F6C8A), 'كم وردت كل كلمة ومواضعها', () => go(const QuranCountsScreen())),
-                      _Tool('أسماء الله الحسنى', Icons.auto_stories_rounded, const Color(0xFF6B4FA0), 'الأسماء وشرحها', () => go(const AsmaScreen())),
+                      _Tool('أعداد القرآن', Sf.pin_rounded, const Color(0xFF2F6C8A), 'كم وردت كل كلمة ومواضعها', () => go(const QuranCountsScreen())),
+                      _Tool('أسماء الله الحسنى', Sf.auto_stories_rounded, const Color(0xFF6B4FA0), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                     ),
                     _pair(
-                      _Tool('الفهرس والعلامات', Icons.bookmarks_rounded, const Color(0xFF8A5E24), 'السور والأجزاء وعلاماتك',
+                      _Tool('الفهرس والعلامات', Sf.bookmarks_rounded, const Color(0xFF8A5E24), 'السور والأجزاء وعلاماتك',
                           () => showFihris(context, page: lp, onGo: (p, g) {
                                 mushafRequest.value = (p, g);
                                 navRequest.value = kTabMushaf;
                               })),
-                      _Tool('الإنجازات', Icons.emoji_events_rounded, const Color(0xFFA8433A), 'الأهداف والأوسمة',
+                      _Tool('الإنجازات', Sf.emoji_events_rounded, const Color(0xFFA8433A), 'الأهداف والأوسمة',
                           () => go(const AchievementsScreen())),
                     ),
                     _pair(
-                      _Tool('قضاء رمضان', Icons.nights_stay_rounded, const Color(0xFF8C3B6A),
+                      _Tool('قضاء رمضان', Sf.nights_stay_rounded, const Color(0xFF8C3B6A),
                           left > 0 ? 'بقي ${ar(left)}' : 'سجّل أيامك', () => go(const QadaScreen())),
-                      _Tool('المزيد', Icons.apps_rounded, const Color(0xFF4F5B66), 'التفسير الذكي والزكاة وخريطة الحفظ',
+                      _Tool('المزيد', Sf.apps_rounded, const Color(0xFF4F5B66), 'التفسير الذكي والزكاة وخريطة الحفظ',
                           () => go(MoreScreen(onTab: onTab))),
                     ),
                   ]),
@@ -210,7 +210,7 @@ class HomeScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                         child: ListTile(
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          leading: const Icon(Icons.bookmark_rounded, color: kGold),
+                          leading: const Icon(Sf.bookmark_rounded, color: kGold),
                           title: Text(b.g >= 0 ? q.ayahs[b.g].ref : 'صفحة ${ar(b.page)} • سورة ${surahName(q.surahOfPage(b.page))}'),
                           onTap: () => MushafScreen.open(context, b.page, flashG: b.g >= 0 ? b.g : null),
                         ),
@@ -274,7 +274,7 @@ class _TasmeeCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Row(children: [
-              TintSquare(Icons.mic_rounded, brown, size: 46),
+              TintSquare(Sf.mic_rounded, brown, size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -288,9 +288,9 @@ class _TasmeeCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(children: [
-            act(Icons.play_arrow_rounded, 'صفحة ${ar(page)}', () => go(TasmeeScreen(page: page, autoStart: true))),
-            act(Icons.spatial_audio_off_rounded, 'سورة أو جزء', () => showTasmeeRangeSheet(context)),
-            act(Icons.rule_rounded, mistakes > 0 ? 'أخطائي ${ar(mistakes)}' : 'أخطائي', () => go(const MemorizeScreen(tab: 2))),
+            act(Sf.play_arrow_rounded, 'صفحة ${ar(page)}', () => go(TasmeeScreen(page: page, autoStart: true))),
+            act(Sf.spatial_audio_off_rounded, 'سورة أو جزء', () => showTasmeeRangeSheet(context)),
+            act(Sf.rule_rounded, mistakes > 0 ? 'أخطائي ${ar(mistakes)}' : 'أخطائي', () => go(const MemorizeScreen(tab: 2))),
           ]),
         ]),
       ),
@@ -584,7 +584,8 @@ class _Tool extends StatelessWidget {
 class _Stat extends StatelessWidget {
   final IconData icon;
   final String value, label;
-  const _Stat(this.icon, this.value, this.label);
+  final Color? tone;
+  const _Stat(this.icon, this.value, this.label, {this.tone});
   @override
   Widget build(BuildContext context) {
     return Expanded(
@@ -592,12 +593,13 @@ class _Stat extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
           children: [
-            Icon(icon, color: kGoldDeep, size: 22),
-            const SizedBox(height: 4),
+            // the same crystal bead as the cards of «استكشف», each with its own colour
+            Orb(icon, tone ?? brownOf(context), size: 36),
+            const SizedBox(height: 6),
             Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             Text(tr(label), style: const TextStyle(fontSize: 11.5)),
           ],
@@ -624,7 +626,7 @@ class _AyahOfDay extends StatelessWidget {
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AyahDayScreen())),
         child: Column(children: [
           Row(children: [
-            const Icon(Icons.wb_sunny_outlined, color: kGoldDeep),
+            const Icon(Sf.wb_sunny_outlined, color: kGoldDeep),
             const SizedBox(width: 8),
             Expanded(child: Text(tr('آية اليوم'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
             Text(tr('التفسير والمشاركة'), style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
@@ -693,7 +695,7 @@ class _SeasonDoor extends StatelessWidget {
           const PositionedDirectional(
             start: 58,
             top: 0,
-            child: _Face(size: 44, color: Color(0xFFB8862F), child: Icon(Icons.nightlight_round, color: Colors.white, size: 22)),
+            child: _Face(size: 44, color: Color(0xFFB8862F), child: Icon(Sf.nightlight_round, color: Colors.white, size: 22)),
           ),
           PositionedDirectional(
             start: 18,
@@ -702,7 +704,7 @@ class _SeasonDoor extends StatelessWidget {
               size: 58,
               color: tone,
               child: n == 0
-                  ? const Icon(Icons.celebration_rounded, color: Colors.white, size: 26)
+                  ? const Icon(Sf.celebration_rounded, color: Colors.white, size: 26)
                   : FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Padding(
@@ -784,7 +786,7 @@ class _KhatmaDoor extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.play_arrow_rounded, size: 18, color: ink),
+                  Icon(Sf.play_arrow_rounded, size: 18, color: ink),
                   const SizedBox(width: 2),
                   Text(done == 0 ? tr('ابدأ') : tr('استئناف'), style: TextStyle(fontWeight: FontWeight.w800, color: ink, fontSize: 12.5)),
                 ]),
@@ -824,7 +826,7 @@ class _KhatmaDoor extends StatelessWidget {
                       child: Text('${ar(done)}/${ar(n)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
                     ),
                   )
-                : Icon(Icons.menu_book_rounded, color: ink, size: 26),
+                : Icon(Sf.menu_book_rounded, color: ink, size: 26),
           ),
         ),
       ),

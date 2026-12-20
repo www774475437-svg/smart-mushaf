@@ -67,7 +67,7 @@ class FiqhBookCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: const Color(0x66F1D9A6)),
               ),
-              child: const Icon(Icons.auto_stories_rounded, color: Color(0xFFF6E3B8), size: 34),
+              child: const Icon(Sf.auto_stories_rounded, color: Color(0xFFF6E3B8), size: 34),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -128,7 +128,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                     onChanged: (v) => setState(() => _q = v),
                     decoration: InputDecoration(
                       hintText: tr('بحث في الأذكار'),
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const Icon(Sf.search_rounded),
                       filled: true,
                       fillColor: Theme.of(context).colorScheme.surface,
                       isDense: true,
@@ -141,18 +141,18 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(children: [
-                      _Daily('الصباح والمساء', Icons.wb_twilight_rounded, const Color(0xFFB07A2A), () => _open(cats[0])),
+                      _Daily('الصباح والمساء', Sf.wb_twilight_rounded, const Color(0xFFB07A2A), () => _open(cats[0])),
                       const SizedBox(width: 10),
-                      _Daily('النوم', Icons.nightlight_round, const Color(0xFF4A5A94), () => _open(cats[1])),
+                      _Daily('النوم', Sf.nightlight_round, const Color(0xFF4A5A94), () => _open(cats[1])),
                     ]),
                   ),
                   const SizedBox(height: 10),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(children: [
-                      _Daily('الاستيقاظ', Icons.wb_sunny_rounded, const Color(0xFF7A8A3A), () => _open(cats[2])),
+                      _Daily('الاستيقاظ', Sf.wb_sunny_rounded, const Color(0xFF7A8A3A), () => _open(cats[2])),
                       const SizedBox(width: 10),
-                      _Daily('بعد الصلاة', Icons.mosque_rounded, const Color(0xFF2F6F5E), () => _open(cats[26])),
+                      _Daily('بعد الصلاة', Sf.mosque_rounded, const Color(0xFF2F6F5E), () => _open(cats[26])),
                     ]),
                   ),
                   for (final g in AdhkarData.groups) ...[
@@ -282,7 +282,7 @@ class _DhikrScreenState extends State<DhikrScreen> {
                     padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
                     onTap: () => openFiqhChapter(context, chapter),
                     child: Row(children: [
-                      Icon(Icons.auto_stories_rounded, color: brownOf(context)),
+                      Icon(Sf.auto_stories_rounded, color: brownOf(context)),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(tr('شرح هذا الباب من «فقه الأدعية والأذكار»'),
@@ -377,7 +377,7 @@ class _DhikrCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(children: [
-                  Icon(Icons.menu_book_rounded, size: 17, color: brownOf(ctx)),
+                  Icon(Sf.menu_book_rounded, size: 17, color: brownOf(ctx)),
                   const SizedBox(width: 6),
                   Text('${tr('المصدر')}: ${tr('سورة')} ${surahName(q.ayahs[g].s)}، ${tr('الآية')} ${ar(q.ayahs[g].a)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brownOf(ctx))),
                   const Spacer(),
@@ -388,7 +388,7 @@ class _DhikrCard extends StatelessWidget {
             const Divider(height: 22),
           ],
           if (chapter != null)
-            SoftButton(label: tr('شرح الباب من «فقه الأدعية والأذكار»'), icon: Icons.auto_stories_rounded, soft: true, onTap: () => openFiqhChapter(ctx, chapter!)),
+            SoftButton(label: tr('شرح الباب من «فقه الأدعية والأذكار»'), icon: Sf.auto_stories_rounded, soft: true, onTap: () => openFiqhChapter(ctx, chapter!)),
         ]),
       ),
     );
@@ -432,7 +432,7 @@ class _DhikrCard extends StatelessWidget {
                 ),
               ),
               full
-                  ? const Icon(Icons.check_rounded, size: 20, color: Color(0xFF2E8B63))
+                  ? const Icon(Sf.check_rounded, size: 20, color: Color(0xFF2E8B63))
                   : Text(ar(d.count - done), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
             ]),
           ),
@@ -449,7 +449,7 @@ class _DhikrCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(border: Border.all(color: brown.withValues(alpha: 0.45)), borderRadius: BorderRadius.circular(20)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.auto_stories_outlined, size: 16, color: brown),
+                          Icon(Sf.auto_stories_outlined, size: 16, color: brown),
                           const SizedBox(width: 6),
                           Text(tr('الشرح'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brown)),
                         ]),
@@ -463,7 +463,7 @@ class _DhikrCard extends StatelessWidget {
             IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: tr('إعادة العدّ'),
-              icon: Icon(Icons.refresh_rounded, size: 20, color: softInk(context)),
+              icon: Icon(Sf.refresh_rounded, size: 20, color: softInk(context)),
               onPressed: onReset,
             ),
           CopyShare(d.text),
@@ -583,7 +583,7 @@ class QuranDuaScreen extends StatelessWidget {
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                                   child: Row(children: [
-                                    Icon(Icons.menu_book_rounded, size: 17, color: brownOf(context)),
+                                    Icon(Sf.menu_book_rounded, size: 17, color: brownOf(context)),
                                     const SizedBox(width: 6),
                                     Text(ref, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: brownOf(context))),
                                   ]),

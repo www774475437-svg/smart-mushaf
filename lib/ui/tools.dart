@@ -173,7 +173,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                   setState(() => _n = 0);
                   _save();
                 },
-                icon: Icon(Icons.refresh_rounded, color: softInk(context)),
+                icon: Icon(Sf.refresh_rounded, color: softInk(context)),
               ),
             ]),
           ),
@@ -255,7 +255,7 @@ class HijriCard extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.18 : 0.11), borderRadius: BorderRadius.circular(18)),
           child: first.$2 == 0
-              ? Icon(Icons.celebration_rounded, color: brown, size: 28)
+              ? Icon(Sf.celebration_rounded, color: brown, size: 28)
               : Column(mainAxisSize: MainAxisSize.min, children: [
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -392,7 +392,7 @@ class _HijriScreenState extends State<HijriScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
                 child: Row(children: [
-                  Icon(Icons.calendar_month_rounded, color: brown, size: 20),
+                  Icon(Sf.calendar_month_rounded, color: brown, size: 20),
                   const SizedBox(width: 8),
                   Text('شهر ${hijriMonths[(h.$2 - 1).clamp(0, 11)]}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
                   const Spacer(),
@@ -449,10 +449,10 @@ class _HijriScreenState extends State<HijriScreen> {
               Expanded(
                 child: Text(tr('ضبط التاريخ بحسب رؤية بلدك'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
               ),
-              IconButton(onPressed: () => _move(-1), icon: const Icon(Icons.remove_circle_outline_rounded)),
+              IconButton(onPressed: () => _move(-1), icon: const Icon(Sf.remove_circle_outline_rounded)),
               Text(_shift == 0 ? tr('0') : (_shift > 0 ? '+${ar(_shift)}' : '-${ar(-_shift)}'),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              IconButton(onPressed: () => _move(1), icon: const Icon(Icons.add_circle_outline_rounded)),
+              IconButton(onPressed: () => _move(1), icon: const Icon(Sf.add_circle_outline_rounded)),
             ]),
           ),
           Padding(
@@ -596,9 +596,9 @@ class _QadaScreenState extends State<QadaScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
           child: Row(children: [
             Expanded(child: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700))),
-            IconButton(onPressed: minus, icon: const Icon(Icons.remove_circle_outline_rounded)),
+            IconButton(onPressed: minus, icon: const Icon(Sf.remove_circle_outline_rounded)),
             SizedBox(width: 44, child: Center(child: Text(ar(v), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)))),
-            IconButton(onPressed: plus, icon: const Icon(Icons.add_circle_outline_rounded)),
+            IconButton(onPressed: plus, icon: const Icon(Sf.add_circle_outline_rounded)),
           ]),
         );
     return Scaffold(
@@ -640,7 +640,7 @@ class _QadaScreenState extends State<QadaScreen> {
                   _set(_owed, _done + 1);
                   toast(context, tr('سُجّل يوم قضاء'));
                 },
-                icon: const Icon(Icons.check_rounded),
+                icon: const Icon(Sf.check_rounded),
                 label: Text(tr('قضيت يومًا اليوم'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               ),
             ),

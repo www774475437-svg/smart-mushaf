@@ -145,7 +145,7 @@ class _ComposerState extends State<_Composer> {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.keyboard_arrow_up_rounded, size: 18, color: softInk(context)),
+                  Icon(Sf.keyboard_arrow_up_rounded, size: 18, color: softInk(context)),
                   Text(tr('ردود جاهزة'), style: TextStyle(fontSize: 12, color: softInk(context))),
                 ]),
               ),
@@ -178,7 +178,7 @@ class _ComposerState extends State<_Composer> {
                     height: 48,
                     child: busy
                         ? const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.send_rounded, color: Colors.white, size: 22)),
+                        : const Icon(Sf.send_rounded, color: Colors.white, size: 22)),
               ),
             ),
           ]),
@@ -212,20 +212,20 @@ class _ForumScreenState extends State<ForumScreen> {
       showDragHandle: true,
       builder: (x) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: const Icon(Icons.reply_rounded), title: Text(tr('ردّ')), onTap: () => Navigator.pop(x, 're')),
-          ListTile(leading: const Icon(Icons.copy_rounded), title: Text(tr('نسخ')), onTap: () => Navigator.pop(x, 'copy')),
-          if (!mine) ListTile(leading: const Icon(Icons.flag_outlined), title: Text(tr('بلاغ')), onTap: () => Navigator.pop(x, 'rep')),
-          if (!mine) ListTile(leading: const Icon(Icons.visibility_off_outlined), title: Text('${tr('احجب')} ${m['by'] ?? ''}'), onTap: () => Navigator.pop(x, 'blk')),
-          if (!mine && c.isDev) ListTile(leading: const Icon(Icons.mail_outline_rounded), title: Text(tr('راسله')), onTap: () => Navigator.pop(x, 'dm')),
-          if (mine || c.can('del')) ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr('حذف الرسالة')), onTap: () => Navigator.pop(x, 'del')),
+          ListTile(leading: const Icon(Sf.reply_rounded), title: Text(tr('ردّ')), onTap: () => Navigator.pop(x, 're')),
+          ListTile(leading: const Icon(Sf.copy_rounded), title: Text(tr('نسخ')), onTap: () => Navigator.pop(x, 'copy')),
+          if (!mine) ListTile(leading: const Icon(Sf.flag_outlined), title: Text(tr('بلاغ')), onTap: () => Navigator.pop(x, 'rep')),
+          if (!mine) ListTile(leading: const Icon(Sf.visibility_off_outlined), title: Text('${tr('احجب')} ${m['by'] ?? ''}'), onTap: () => Navigator.pop(x, 'blk')),
+          if (!mine && c.isDev) ListTile(leading: const Icon(Sf.mail_outline_rounded), title: Text(tr('راسله')), onTap: () => Navigator.pop(x, 'dm')),
+          if (mine || c.can('del')) ListTile(leading: const Icon(Sf.delete_outline_rounded), title: Text(tr('حذف الرسالة')), onTap: () => Navigator.pop(x, 'del')),
           if (!mine && c.can('ban'))
             ListTile(
-                leading: const Icon(Icons.block_rounded),
+                leading: const Icon(Sf.block_rounded),
                 title: Text(tr(c.bans.containsKey(m['uid']) ? 'ارفع إيقافه' : 'أوقفه عن الكتابة')),
                 onTap: () => Navigator.pop(x, 'ban')),
           if (!mine && c.isDev)
             ListTile(
-                leading: const Icon(Icons.shield_outlined),
+                leading: const Icon(Sf.shield_outlined),
                 title: Text(tr(c.mods.containsKey(m['uid']) ? 'صلاحيات إشرافه' : 'اجعله مشرفًا')),
                 onTap: () => Navigator.pop(x, 'mod')),
         ]),
@@ -285,11 +285,11 @@ class _ForumScreenState extends State<ForumScreen> {
               ),
             ]),
             actions: [
-              BarIcon(tooltip: tr('قواعد المنتدى'), icon: const Icon(Icons.gavel_rounded), onPressed: () => showForumRules(context)),
+              BarIcon(tooltip: tr('قواعد المنتدى'), icon: const Icon(Sf.gavel_rounded), onPressed: () => showForumRules(context)),
               if (c.isMod)
                 BarIcon(
                     tooltip: tr('إشراف المنتدى'),
-                    icon: const Icon(Icons.admin_panel_settings_outlined),
+                    icon: const Icon(Sf.admin_panel_settings_outlined),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumAdminScreen()))),
             ],
           ),
@@ -304,7 +304,7 @@ class _ForumScreenState extends State<ForumScreen> {
                       padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
                       decoration: BoxDecoration(color: brown.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
                       child: Row(children: [
-                        Icon(Icons.push_pin_outlined, size: 17, color: brown),
+                        Icon(Sf.push_pin_outlined, size: 17, color: brown),
                         const SizedBox(width: 8),
                         Expanded(child: Text(c.forumPinned, style: const TextStyle(fontWeight: FontWeight.w700, height: 1.6))),
                       ]),
@@ -346,7 +346,7 @@ class _ForumScreenState extends State<ForumScreen> {
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     Row(mainAxisSize: MainAxisSize.min, children: [
                                       Text('${m['by']}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
-                                      if (m['mod'] == true) ...[const SizedBox(width: 5), Icon(Icons.verified_user_rounded, size: 14, color: brown)],
+                                      if (m['mod'] == true) ...[const SizedBox(width: 5), Icon(Sf.verified_user_rounded, size: 14, color: brown)],
                                     ]),
                                     if ('${m['re'] ?? ''}'.isNotEmpty)
                                       Container(
@@ -382,7 +382,7 @@ class _ForumScreenState extends State<ForumScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
                       child: SoftButton(
                           label: tr(c.busy ? 'لحظة…' : 'ادخل بحسابك لتكتب'),
-                          icon: Icons.login_rounded,
+                          icon: Sf.login_rounded,
                           onTap: c.busy ? null : () => durarSignIn(context)),
                     )
                   else if (!c.canWriteForum)
@@ -398,10 +398,10 @@ class _ForumScreenState extends State<ForumScreen> {
                           : Padding(
                               padding: const EdgeInsets.only(bottom: 6),
                               child: Row(children: [
-                                Icon(Icons.reply_rounded, size: 17, color: brown),
+                                Icon(Sf.reply_rounded, size: 17, color: brown),
                                 const SizedBox(width: 6),
                                 Expanded(child: Text('$reBy: $re', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft))),
-                                InkWell(onTap: () => setState(() => re = reBy = ''), child: Icon(Icons.close_rounded, size: 18, color: soft)),
+                                InkWell(onTap: () => setState(() => re = reBy = ''), child: Icon(Sf.close_rounded, size: 18, color: soft)),
                               ]),
                             ),
                       onSend: (t) async {
@@ -439,7 +439,7 @@ Future<void> editModPerms(BuildContext context, String who, String name) async {
             const SizedBox(height: 8),
             SoftButton(
                 label: tr('حفظ'),
-                icon: Icons.check_rounded,
+                icon: Sf.check_rounded,
                 onTap: () {
                   c.setMod(who, name, sel.toList());
                   Navigator.pop(x);
@@ -448,7 +448,7 @@ Future<void> editModPerms(BuildContext context, String who, String name) async {
               const SizedBox(height: 10),
               SoftButton(
                   label: tr('أزِل إشرافه'),
-                  icon: Icons.remove_moderator_outlined,
+                  icon: Sf.remove_moderator_outlined,
                   soft: true,
                   onTap: () {
                     c.setMod(who, name, null);
@@ -479,16 +479,16 @@ class ForumAdminScreen extends StatelessWidget {
         appBar: AppBar(title: Text(tr('إشراف المنتدى'))),
         body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 0, 16, 40)), children: [
           _head(context, 'المراجعة'),
-          if (c.can('rep')) _row(context, Icons.flag_outlined, 'البلاغات', 'رسائل بلّغ عنها الأعضاء', () => go(const ReportsScreen())),
-          if (c.can('ban')) _row(context, Icons.gpp_bad_outlined, 'الموقوفون', '${c.bans.length}', () => go(const BansScreen())),
-          if (c.can('face')) _row(context, Icons.account_circle_outlined, 'مراجعة الصور', 'صور الحسابات التي تنتظر القبول', () => go(const FaceReviewScreen())),
+          if (c.can('rep')) _row(context, Sf.flag_outlined, 'البلاغات', 'رسائل بلّغ عنها الأعضاء', () => go(const ReportsScreen())),
+          if (c.can('ban')) _row(context, Sf.gpp_bad_outlined, 'الموقوفون', '${c.bans.length}', () => go(const BansScreen())),
+          if (c.can('face')) _row(context, Sf.account_circle_outlined, 'مراجعة الصور', 'صور الحسابات التي تنتظر القبول', () => go(const FaceReviewScreen())),
           if (c.isDev) ...[
             _head(context, 'المحتوى'),
-            _row(context, Icons.push_pin_outlined, 'الرسالة المثبّتة', c.forumPinned.isEmpty ? 'لا شيء' : c.forumPinned, () async {
+            _row(context, Sf.push_pin_outlined, 'الرسالة المثبّتة', c.forumPinned.isEmpty ? 'لا شيء' : c.forumPinned, () async {
               final v = await _ask(context, 'الرسالة المثبّتة', initial: c.forumPinned, hint: 'اتركها فارغة لإزالتها', lines: 3);
               if (v != null) c.setConfig({'pinned': v.trim()});
             }),
-            _row(context, Icons.gavel_rounded, 'قواعد المنتدى', 'عدّلها متى شئت', () async {
+            _row(context, Sf.gavel_rounded, 'قواعد المنتدى', 'عدّلها متى شئت', () async {
               final v = await _ask(context, 'قواعد المنتدى', initial: c.forumRules, lines: 10);
               if (v != null && v.trim().isNotEmpty) c.setConfig({'rules': v.trim()});
             }),
@@ -630,7 +630,7 @@ class ModsScreen extends StatelessWidget {
             child: Text(tr('لإضافة مشرف: اضغط مطوّلًا على رسالته في المنتدى ثم «اجعله مشرفًا»، وحدّد صلاحياته.'), style: TextStyle(height: 1.8, color: softInk(context))),
           ),
           for (final e in c.mods.entries)
-            _row(context, Icons.shield_outlined, '${e.value['name']}', [for (final p in (e.value['perms'] as List? ?? const [])) kModPerms[p] ?? ''].join(' • '),
+            _row(context, Sf.shield_outlined, '${e.value['name']}', [for (final p in (e.value['perms'] as List? ?? const [])) kModPerms[p] ?? ''].join(' • '),
                 () => editModPerms(context, e.key, '${e.value['name']}')),
           if (c.mods.isEmpty) Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا مشرفين بعد.'), style: TextStyle(color: softInk(context))))),
         ]),
@@ -775,22 +775,22 @@ class DevBoxScreen extends StatelessWidget {
         body: !c.isDev
             ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
             : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-                _row(context, Icons.mark_email_unread_outlined, 'الرسائل', 'رسائل القرّاء واقتراحاتهم', () => go(const InboxScreen())),
-                _row(context, Icons.campaign_outlined, 'إعلان للجميع', c.notice.isEmpty ? 'سطر فوق «درر»، تفتحه وتغلقه' : c.notice, () async {
+                _row(context, Sf.mark_email_unread_outlined, 'الرسائل', 'رسائل القرّاء واقتراحاتهم', () => go(const InboxScreen())),
+                _row(context, Sf.campaign_outlined, 'إعلان للجميع', c.notice.isEmpty ? 'سطر فوق «درر»، تفتحه وتغلقه' : c.notice, () async {
                   final v = await _ask(context, 'إعلان للجميع', initial: c.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
                   if (v != null) c.announce(v);
                 }),
-                _row(context, Icons.auto_stories_outlined, 'درر والتحديات', 'التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات', () => go(const DevToolsScreen())),
-                _row(context, Icons.flag_outlined, 'البلاغات', 'الرسائل المبلّغ عنها', () => go(const ReportsScreen())),
-                _row(context, Icons.gpp_bad_outlined, 'المخالفون', '${tr('الموقوفون')}: ${c.bans.length}', () => go(const BansScreen())),
-                _row(context, Icons.admin_panel_settings_outlined, 'المشرفون', '${c.mods.length} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => go(const ModsScreen())),
-                _row(context, Icons.forum_outlined, 'إشراف المنتدى', 'من يكتب، والفاصل، والحدّ اليومي، والقواعد', () => go(const ForumAdminScreen())),
+                _row(context, Sf.auto_stories_outlined, 'درر والتحديات', 'التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات', () => go(const DevToolsScreen())),
+                _row(context, Sf.flag_outlined, 'البلاغات', 'الرسائل المبلّغ عنها', () => go(const ReportsScreen())),
+                _row(context, Sf.gpp_bad_outlined, 'المخالفون', '${tr('الموقوفون')}: ${c.bans.length}', () => go(const BansScreen())),
+                _row(context, Sf.admin_panel_settings_outlined, 'المشرفون', '${c.mods.length} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => go(const ModsScreen())),
+                _row(context, Sf.forum_outlined, 'إشراف المنتدى', 'من يكتب، والفاصل، والحدّ اليومي، والقواعد', () => go(const ForumAdminScreen())),
                 const Divider(height: 28),
                 const _DevNumbers(),
-                _row(context, Icons.local_fire_department_outlined, 'استهلاك Firebase', 'القراءات والكتابات اليوم', () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication)),
-                _row(context, Icons.shop_outlined, 'Google Play', 'التنزيلات والتقييمات', () => launchUrl(Uri.parse('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/app-dashboard'), mode: LaunchMode.externalApplication)),
-                _row(context, Icons.apple, 'App Store Connect', 'التنزيلات و TestFlight', () => launchUrl(Uri.parse('https://appstoreconnect.apple.com/apps'), mode: LaunchMode.externalApplication)),
-                _row(context, Icons.inventory_2_outlined, 'انقل الدرر القديمة إلى الحِزم', 'مرة واحدة: لتُقرأ كل مئة درّة بقراءة واحدة', () async {
+                _row(context, Sf.local_fire_department_outlined, 'استهلاك Firebase', 'القراءات والكتابات اليوم', () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication)),
+                _row(context, Sf.shop_outlined, 'Google Play', 'التنزيلات والتقييمات', () => launchUrl(Uri.parse('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/app-dashboard'), mode: LaunchMode.externalApplication)),
+                _row(context, Sf.apple, 'App Store Connect', 'التنزيلات و TestFlight', () => launchUrl(Uri.parse('https://appstoreconnect.apple.com/apps'), mode: LaunchMode.externalApplication)),
+                _row(context, Sf.inventory_2_outlined, 'انقل الدرر القديمة إلى الحِزم', 'مرة واحدة: لتُقرأ كل مئة درّة بقراءة واحدة', () async {
                   toast(context, 'جارٍ النقل…');
                   final m = await c.migratePacks();
                   if (context.mounted) toast(context, m);

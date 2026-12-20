@@ -44,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: GlassCircle(Icons.close_rounded, onTap: () => Navigator.of(context).maybePop()),
+                    child: GlassCircle(Sf.close_rounded, onTap: () => Navigator.of(context).maybePop()),
                   ),
                   const SizedBox(height: 10),
                   Padding(
@@ -58,7 +58,7 @@ class SettingsScreen extends StatelessWidget {
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       hintText: tr('ابحث في الإعدادات، مثل: القارئ'),
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const Icon(Sf.search_rounded),
                       isDense: true,
                       filled: true,
                       fillColor: Theme.of(context).colorScheme.surface,
@@ -94,9 +94,9 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(height: 12),
                       LensTabs(
                         items: [
-                          (Icons.brightness_auto_rounded, tr('حسب الجهاز')),
-                          (Icons.light_mode_rounded, tr('فاتح')),
-                          (Icons.dark_mode_rounded, tr('ليلي')),
+                          (Sf.brightness_auto_rounded, tr('حسب الجهاز')),
+                          (Sf.light_mode_rounded, tr('فاتح')),
+                          (Sf.dark_mode_rounded, tr('ليلي')),
                         ],
                         selected: st.themeAuto ? 0 : (st.theme == ReadTheme.night ? 2 : 1),
                         onChanged: (i) {
@@ -122,7 +122,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 if (AppIconSwitch.possible)
                   GroupTile(
-                    icon: Icons.apps_rounded,
+                    icon: Sf.apps_rounded,
                     color: kGoldDeep,
                     title: tr('أيقونة التطبيق'),
                     subtitle: tr('اختر شكل أيقونة التطبيق'),
@@ -132,7 +132,7 @@ class SettingsScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                   child: Row(
                     children: [
-                      const IconSquare(Icons.format_size_rounded, kGoldDeep),
+                      const IconSquare(Sf.format_size_rounded, kGoldDeep),
                       const SizedBox(width: 14),
                       Text('حجم خط المصحف: ${ar(st.fontSize.round())}',
                           style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16.5)),
@@ -159,7 +159,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => AppSettings.I.navShrink = v,
                 ),
                 SwitchListTile(
-                  secondary: const IconSquare(Icons.crop_square_rounded, kGold),
+                  secondary: const IconSquare(Sf.crop_square_rounded, kGold),
                   title: Text(tr('إطار الصفحة'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.showPageFrame,
                   onChanged: (v) => st.showPageFrame = v,
@@ -172,7 +172,7 @@ class SettingsScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                   child: Row(
                     children: [
-                      const IconSquare(Icons.swipe_rounded, kEmerald),
+                      const IconSquare(Sf.swipe_rounded, kEmerald),
                       const SizedBox(width: 14),
                       Expanded(child: Text(tr('طريقة القراءة'), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 16.5))),
                       Pills<bool>(
@@ -188,7 +188,7 @@ class SettingsScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                   child: Row(
                     children: [
-                      const IconSquare(Icons.slow_motion_video_rounded, Color(0xFF1565C0)),
+                      const IconSquare(Sf.slow_motion_video_rounded, Color(0xFF1565C0)),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Text('التمرير التلقائي: ${st.scrollMode ? 'الصفحة في' : 'صفحة كل'} ${ar(st.autoSeconds)} ثانية',
@@ -205,13 +205,13 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => st.autoSeconds = v.round(),
                 ),
                 SwitchListTile(
-                  secondary: const IconSquare(Icons.light_mode_rounded, Color(0xFFF9A825)),
+                  secondary: const IconSquare(Sf.light_mode_rounded, Color(0xFFF9A825)),
                   title: Text(tr('إبقاء الشاشة مضاءة أثناء القراءة'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.keepAwake,
                   onChanged: (v) => st.keepAwake = v,
                 ),
                 SwitchListTile(
-                  secondary: const IconSquare(Icons.sync_alt_rounded, Color(0xFF6A4C93)),
+                  secondary: const IconSquare(Sf.sync_alt_rounded, Color(0xFF6A4C93)),
                   title: Text(tr('تقليب الصفحات مع التلاوة'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.followAudio,
                   onChanged: (v) => st.followAudio = v,
@@ -221,7 +221,7 @@ class SettingsScreen extends StatelessWidget {
       case 'riwaya':
         return [
                 GroupTile(
-                  icon: Icons.auto_stories_rounded,
+                  icon: Sf.auto_stories_rounded,
                   color: const Color(0xFF00838F),
                   title: tr('الرواية المختارة'),
                   subtitle: riwayaById(st.riwaya).name,
@@ -232,13 +232,13 @@ class SettingsScreen extends StatelessWidget {
       case 'audio':
         return [
                 GroupTile(
-                  icon: Icons.mic_rounded,
+                  icon: Sf.mic_rounded,
                   color: kEmerald,
                   title: tr('القارئ'),
                   subtitle: Reciters.I.current.name,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen())),
                 ),
-                _stepper(context, Icons.speed_rounded, const Color(0xFF1565C0), 'سرعة التلاوة', '${st.speed}×', () {
+                _stepper(context, Sf.speed_rounded, const Color(0xFF1565C0), 'سرعة التلاوة', '${st.speed}×', () {
                   const s = [1.0, 1.25, 1.5];
                   final i = s.indexOf(st.speed);
                   if (i > 0) st.speed = s[i - 1];
@@ -247,7 +247,7 @@ class SettingsScreen extends StatelessWidget {
                   final i = s.indexOf(st.speed);
                   if (i < s.length - 1) st.speed = s[i < 0 ? 0 : i + 1];
                 }),
-                _stepper(context, Icons.repeat_one_rounded, const Color(0xFF2E7D32), 'تكرار كل آية',
+                _stepper(context, Sf.repeat_one_rounded, const Color(0xFF2E7D32), 'تكرار كل آية',
                     '${ar(st.repeatAyah)} ${st.repeatAyah == 1 ? 'مرة' : 'مرات'}', () {
                   // one by one up to ten, then in wider steps up to a hundred
                   const big = [10, 15, 20, 30, 40, 50, 70, 100];
@@ -266,7 +266,7 @@ class SettingsScreen extends StatelessWidget {
                     st.repeatAyah = big.firstWhere((x) => x > v, orElse: () => 100);
                   }
                 }),
-                _stepper(context, Icons.repeat_rounded, const Color(0xFFEF6C00), 'تكرار المقطع',
+                _stepper(context, Sf.repeat_rounded, const Color(0xFFEF6C00), 'تكرار المقطع',
                     st.repeatRange == 0 ? 'بلا توقف' : '${ar(st.repeatRange)} ${st.repeatRange == 1 ? 'مرة' : 'مرات'}', () {
                   const big = [10, 15, 20, 30, 40, 50, 70, 100];
                   final v = st.repeatRange;
@@ -288,7 +288,7 @@ class SettingsScreen extends StatelessWidget {
                   }
                 }),
                 SwitchListTile(
-                  secondary: const IconSquare(Icons.playlist_play_rounded, Color(0xFF00838F)),
+                  secondary: const IconSquare(Sf.playlist_play_rounded, Color(0xFF00838F)),
                   title: Text(tr('المتابعة إلى السورة التالية'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.continueNext,
                   onChanged: (v) => st.continueNext = v,
@@ -298,25 +298,25 @@ class SettingsScreen extends StatelessWidget {
       case 'tafsir':
         return [
                 GroupTile(
-                  icon: Icons.lightbulb_rounded,
+                  icon: Sf.lightbulb_rounded,
                   color: kGoldDeep,
                   title: tr('التفسير الافتراضي'),
                   subtitle: TafsirService.I.byId(st.tafsirId).name,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
                 ),
                 GroupTile(
-                  icon: Icons.download_for_offline_rounded,
+                  icon: Sf.download_for_offline_rounded,
                   color: const Color(0xFF37474F),
                   title: tr('تحميل التفاسير بدون إنترنت'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
                 ),
                 SwitchListTile(
-                  secondary: const IconSquare(Icons.translate_rounded, Color(0xFF1565C0)),
+                  secondary: const IconSquare(Sf.translate_rounded, Color(0xFF1565C0)),
                   title: Text(tr('إظهار الترجمة الإنجليزية'), style: TextStyle(fontWeight: FontWeight.w600)),
                   value: st.showTranslation,
                   onChanged: (v) => st.showTranslation = v,
                 ),
-                _stepper(context, Icons.record_voice_over_rounded, const Color(0xFF6A4C93), 'سرعة قراءة التفسير',
+                _stepper(context, Sf.record_voice_over_rounded, const Color(0xFF6A4C93), 'سرعة قراءة التفسير',
                     ar((st.ttsRate * 100).round()), () {
                   if (st.ttsRate > 0.25) st.ttsRate = ((st.ttsRate - 0.05) * 100).round() / 100;
                 }, () {
@@ -327,14 +327,14 @@ class SettingsScreen extends StatelessWidget {
       case 'lang':
         return [
                 ListTile(
-                  leading: const IconSquare(Icons.language_rounded, kEmerald),
+                  leading: const IconSquare(Sf.language_rounded, kEmerald),
                   title: Text(tr('لغة المعاني والصوت'), style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(kLangNative[st.lang] ?? st.lang),
                   trailing: const FwdIcon(),
                   onTap: () => showLanguagePicker(context),
                 ),
                 ListTile(
-                  leading: const IconSquare(Icons.palette_outlined, kEmerald),
+                  leading: const IconSquare(Sf.palette_outlined, kEmerald),
                   title: Text(tr('المصحف الموضوعي'), style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(st.topicColors ? tr('تلوين الآيات بحسب الموضوع: مفعّل') : 'تلوين الآيات بحسب الموضوع'),
                   trailing: const FwdIcon(),
@@ -347,14 +347,14 @@ class SettingsScreen extends StatelessWidget {
       case 'about':
         return [
           GroupTile(
-            icon: Icons.ios_share_rounded,
+            icon: Sf.ios_share_rounded,
             color: const Color(0xFF8A5E24),
             title: tr('الأجر بالنشر'),
             subtitle: tr('ادعُ غيرك إلى التطبيق'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareAppScreen())),
           ),
           GroupTile(
-            icon: Icons.info_outline_rounded,
+            icon: Sf.info_outline_rounded,
             color: const Color(0xFF607D8B),
             title: tr('عن التطبيق'),
             subtitle: tr('المطوّر، ما الجديد، المصادر والتراخيص'),
@@ -388,7 +388,7 @@ class SettingsScreen extends StatelessWidget {
       GroupCard(children: [
         if (kDurarOn)
           GroupTile(
-            icon: Icons.cloud_done_rounded,
+            icon: Sf.cloud_done_rounded,
             color: const Color(0xFF8A5E24),
             title: tr('الحساب والنسخ'),
             subtitle: tr('تنتقل بياناتك إلى أي هاتف'),
@@ -396,7 +396,7 @@ class SettingsScreen extends StatelessWidget {
           )
         else
           GroupTile(
-            icon: Icons.backup_rounded,
+            icon: Sf.backup_rounded,
             color: const Color(0xFF8A5E24),
             title: tr('النسخ اليدوي'),
             subtitle: tr('احفظ بياناتك في ملف أو رمز واسترجعها'),
@@ -405,25 +405,25 @@ class SettingsScreen extends StatelessWidget {
       ]),
       GroupCard(title: tr('المصحف'), children: [
         GroupTile(
-            icon: Icons.palette_rounded,
+            icon: Sf.palette_rounded,
             color: const Color(0xFF6B4FA0),
             title: tr('المظهر'),
             subtitle: '$themeName • ${tr(kAccents[st.accent].$1)}',
             onTap: () => open('المظهر', const ['look'])),
         GroupTile(
-            icon: Icons.menu_book_rounded,
+            icon: Sf.menu_book_rounded,
             color: const Color(0xFF8A5E24),
             title: tr('القراءة'),
             subtitle: '${st.scrollMode ? tr('تمرير عمودي') : tr('تقليب')} • ${riwayaById(st.riwaya).name}',
             onTap: () => open('القراءة', const ['read', 'riwaya'])),
         GroupTile(
-            icon: Icons.headphones_rounded,
+            icon: Sf.headphones_rounded,
             color: const Color(0xFF2F6C8A),
             title: tr('الصوت والتلاوة'),
             subtitle: Reciters.I.current.name,
             onTap: () => open('الصوت والتلاوة', const ['audio'])),
         GroupTile(
-            icon: Icons.lightbulb_rounded,
+            icon: Sf.lightbulb_rounded,
             color: const Color(0xFFB07A2A),
             title: tr('التفسير والترجمة'),
             subtitle: TafsirService.I.byId(st.tafsirId).name,
@@ -431,7 +431,7 @@ class SettingsScreen extends StatelessWidget {
       ]),
       GroupCard(title: tr('التذكيرات'), children: [
         GroupTile(
-            icon: Icons.notifications_active_rounded,
+            icon: Sf.notifications_active_rounded,
             color: const Color(0xFFA8433A),
             title: tr('الإشعارات'),
             subtitle: tr('الصلاة، والختمة، والحفظ والمراجعة'),
@@ -439,7 +439,7 @@ class SettingsScreen extends StatelessWidget {
       ]),
       GroupCard(title: tr('عام'), children: [
         GroupTile(
-            icon: Icons.language_rounded,
+            icon: Sf.language_rounded,
             color: const Color(0xFF4A5BB5),
             title: tr('اللغة والمصحف الموضوعي'),
             subtitle: kLangNative[st.lang] ?? st.lang,
@@ -477,7 +477,7 @@ class SettingsScreen extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.3 : 0.9), width: 2),
                   ),
-                  child: i == st.accent ? Icon(Icons.check_rounded, size: 20, color: dark ? Colors.black : Colors.white) : null,
+                  child: i == st.accent ? Icon(Sf.check_rounded, size: 20, color: dark ? Colors.black : Colors.white) : null,
                 ),
                 const SizedBox(height: 8),
                 Text(tr(kAccents[i].$1), style: TextStyle(fontSize: 13.5, fontWeight: i == st.accent ? FontWeight.w800 : FontWeight.w600)),
@@ -520,9 +520,9 @@ class SettingsScreen extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(onPressed: minus, icon: const Icon(Icons.remove_circle_outline_rounded)),
+          IconButton(onPressed: minus, icon: const Icon(Sf.remove_circle_outline_rounded)),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
-          IconButton(onPressed: plus, icon: const Icon(Icons.add_circle_outline_rounded)),
+          IconButton(onPressed: plus, icon: const Icon(Sf.add_circle_outline_rounded)),
         ],
       ),
     );
@@ -586,7 +586,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
           ),
           for (final r in kRiwayat)
             ListTile(
-              leading: Icon(cur == r.id ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              leading: Icon(cur == r.id ? Sf.radio_button_checked_rounded : Sf.radio_button_off_rounded,
                   color: kEmerald),
               title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(have[r.id] == true ? tr('جاهزة') : 'تحتاج تحميل (مرة واحدة)'),
@@ -594,7 +594,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                   ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
                   : have[r.id] == true
                       ? null
-                      : const Icon(Icons.download_rounded),
+                      : const Icon(Sf.download_rounded),
               onTap: busy.contains(r.id) ? null : () => _tap(r),
             ),
         ],
@@ -646,8 +646,8 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
     return ListTile(
       leading: Icon(
           cur == t.id
-              ? Icons.radio_button_checked_rounded
-              : (ok || !t.remote ? Icons.radio_button_off_rounded : Icons.cloud_download_outlined),
+              ? Sf.radio_button_checked_rounded
+              : (ok || !t.remote ? Sf.radio_button_off_rounded : Sf.cloud_download_outlined),
           color: ok || !t.remote ? kEmerald : Colors.grey),
       title: Text(title ?? t.name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(
@@ -668,7 +668,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
               : have[t.id] == true
                   ? IconButton(
                       tooltip: tr('حذف'),
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      icon: const Icon(Sf.delete_outline_rounded),
                       onPressed: () async {
                         await TafsirService.I.remove(t);
                         have[t.id] = false;
@@ -677,7 +677,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
                       },
                     )
                   : IconButton(
-                      tooltip: tr('تحميل'), icon: const Icon(Icons.download_rounded, color: kGoldDeep), onPressed: () => _download(t)),
+                      tooltip: tr('تحميل'), icon: const Icon(Sf.download_rounded, color: kGoldDeep), onPressed: () => _download(t)),
     );
   }
 

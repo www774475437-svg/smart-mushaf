@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -55,6 +58,89 @@ class MushafLayout {
       }
     });
   }
+  // The same pages with the tajweed colours: the King Fahd Complex coloured fonts, one per page,
+  // brought when first asked for and kept on the device. Their words carry the same codes as the
+  // plain page font, so a page only changes its font to take the colours.
+  final Set<String> _tajLoaded = {};
+  final Map<String, Future<bool>> _tajLoading = {};
+  final Map<String, DateTime> _tajFail = {};
+  static const _tajBases = [
+    'https://raw.githubusercontent.com/quran/quran.com-frontend-next/production/public/fonts/quran/hafs/v4/colrv1/ttf/p%d.ttf',
+    'https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p%d.ttf',
+    'https://static.qurancdn.com/fonts/quran/hafs/v4/colrv1/ttf/p%d.ttf',
+  ];
+
+  String tajFamily(int page, bool night) => night ? 'QCTN$page' : 'QCT$page';
+  bool tajReady(int page, bool night) => _tajLoaded.contains(tajFamily(page, night));
+
+  Future<bool> ensureTaj(int page, bool night) {
+    if (!qcf || qcfVersion != 2 || page < 1 || page > 604) return Future.value(false);
+    final fam = tajFamily(page, night);
+    if (_tajLoaded.contains(fam)) return Future.value(true);
+    // off the net: do not ask again at every redraw
+    final failed = _tajFail[fam];
+    if (failed != null && DateTime.now().difference(failed).inSeconds < 25) return Future.value(false);
+    return _tajLoading.putIfAbsent(fam, () async {
+      try {
+        final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/tajweed');
+        final f = File('${dir.path}/p$page.ttf');
+        Uint8List? bytes;
+        if (await f.exists() && await f.length() > 20000) {
+          bytes = await f.readAsBytes();
+        } else {
+          for (final b in _tajBases) {
+            try {
+              final r = await http.get(Uri.parse(b.replaceFirst('%d', '$page'))).timeout(const Duration(seconds: 20));
+              if (r.statusCode == 200 && r.bodyBytes.length > 20000) {
+                bytes = r.bodyBytes;
+                await dir.create(recursive: true);
+                await f.writeAsBytes(bytes, flush: true);
+                break;
+              }
+            } catch (_) {}
+          }
+        }
+        if (bytes == null) {
+          _tajLoading.remove(fam);
+          _tajFail[fam] = DateTime.now();
+          return false;
+        }
+        final data = night ? _nightPalette(bytes) : bytes;
+        final loader = FontLoader(fam)..addFont(Future.value(ByteData.sublistView(data)));
+        await loader.load();
+        _tajLoaded.add(fam);
+        return true;
+      } catch (_) {
+        _tajLoading.remove(fam);
+        return false;
+      }
+    });
+  }
+
+  /// The font draws with its first palette (black letters). For the night page its own second
+  /// palette (white letters, the same tajweed colours tuned for a dark page) is copied over the first.
+  static Uint8List _nightPalette(Uint8List src) {
+    final b = Uint8List.fromList(src);
+    final d = ByteData.sublistView(b);
+    try {
+      final n = d.getUint16(4);
+      for (var i = 0; i < n; i++) {
+        final o = 12 + i * 16;
+        if (String.fromCharCodes(b.sublist(o, o + 4)) != 'CPAL') continue;
+        final t = d.getUint32(o + 8);
+        final per = d.getUint16(t + 2), pals = d.getUint16(t + 4);
+        final recs = t + d.getUint32(t + 8);
+        if (pals < 2) return b;
+        final i0 = d.getUint16(t + 12), i1 = d.getUint16(t + 14);
+        for (var k = 0; k < per * 4; k++) {
+          b[recs + i0 * 4 + k] = b[recs + i1 * 4 + k];
+        }
+        return b;
+      }
+    } catch (_) {}
+    return b;
+  }
+
   /// Loads the fonts of the pages around [page] one after another, while the reader is still.
   Future<void> preload(int page) async {
     for (final p in [page, page + 1, page - 1, page + 2, page + 3, page - 2]) {

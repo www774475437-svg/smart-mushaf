@@ -79,18 +79,18 @@ class _KutubScreenState extends State<KutubScreen> {
                 ListCard([
                   for (final b in k.list.where((b) => b.sec == sec.key))
                     RowTile(
-                      leading: BookCover(brown, icon: Icons.menu_book_rounded),
+                      leading: BookCover(brown, icon: Sf.menu_book_rounded),
                       title: b.title,
                       sub: '${b.author.split('(').first.trim()}\n${ar(b.pages)} ${tr('صفحة')}${k.have.contains(b.id) ? '' : ' • ${b.kb >= 1024 ? '${(b.kb / 1024).toStringAsFixed(1)} م.ب' : '${ar(b.kb)} ك.ب'}'}',
                       trailing: k.busy.containsKey(b.id)
                           ? SizedBox(width: 28, height: 28, child: CircularProgressIndicator(value: k.busy[b.id], strokeWidth: 2.6))
                           : k.have.contains(b.id)
                               ? GlassMenuButton<String>(
-                                  icon: Icon(Icons.more_horiz_rounded, color: softInk(context)),
+                                  icon: Icon(Sf.more_horiz_rounded, color: softInk(context)),
                                   onSelected: (_) => k.remove(b),
-                                  items: [('del', tr('احذفه من الجوال'), Icons.delete_outline_rounded)],
+                                  items: [('del', tr('احذفه من الجوال'), Sf.delete_outline_rounded)],
                                 )
-                              : Icon(Icons.cloud_download_outlined, color: brown),
+                              : Icon(Sf.cloud_download_outlined, color: brown),
                       onTap: () => _tap(b),
                     ),
                 ]),
@@ -156,7 +156,7 @@ class _KitabScreenState extends State<KitabScreen> {
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
               onPressed: () => _read(last),
-              icon: const Icon(Icons.chrome_reader_mode_outlined),
+              icon: const Icon(Sf.chrome_reader_mode_outlined),
               label: Text(last > 0 ? '${tr('أكمل من صفحة')} ${ar(last + 1)}' : tr('ابدأ القراءة')),
             ),
           ]),
@@ -168,7 +168,7 @@ class _KitabScreenState extends State<KitabScreen> {
               onChanged: (v) => setState(() => q = v.trim()),
               decoration: InputDecoration(
                 hintText: tr('ابحث في أبواب الكتاب'),
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const Icon(Sf.search_rounded),
                 isDense: true,
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surface,

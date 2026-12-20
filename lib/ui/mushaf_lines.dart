@@ -124,13 +124,26 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final lay = MushafLayout.I;
     final lines = lay.pages[page - 1];
     final glyphs = lay.qcf && lay.fontReady(page);
-    final font = glyphs ? 'QCF$page' : _hafs;
+    final night = st.theme == ReadTheme.night;
+    // two fingers bring the page closer: its words flow again, larger, and the page scrolls down.
+    // The tajweed colours come with it, or always, as chosen in the reading options.
+    final plain = widget.showInfo && widget.recite == null && widget.marks == null;
+    final z = plain ? st.numOf('zoom', 100).clamp(100, 240) / 100.0 : 1.0;
+    final zoomed = z > 1.04;
+    final tajMode = st.numOf('tajweed', 0);
+    final wantTaj = plain && glyphs && (tajMode == 2 || (tajMode == 1 && zoomed));
+    final taj = wantTaj && lay.tajReady(page, night);
+    if (wantTaj && !taj) {
+      lay.ensureTaj(page, night).then((ok) {
+        if (ok && mounted) setState(() {});
+      });
+    }
+    final font = taj ? lay.tajFamily(page, night) : (glyphs ? 'QCF$page' : _hafs);
     final first = q.pageAyahs[page].isEmpty ? q.ayahs[0] : q.ayahs[q.pageAyahs[page].first];
     final audioG = AudioCtl.I.active ? AudioCtl.I.currentG : null;
     final hl = UserStore.I.highlights;
     // an ayah that carries one of the four coloured markers keeps that colour on the page
     final fas = <int, int>{for (final e in UserStore.I.fawasil.entries) if (e.value.isNotEmpty) e.value[0]: e.key};
-    final night = st.theme == ReadTheme.night;
     if (st.topicColors && !Topics.I.ready) Topics.I.load();
     // the ayah marks: a warm brown that sits quietly on the cream page
     final info = night ? const Color(0xFFC9A24A) : const Color(0xFFA5803A); // gold in both, as in the printed mushaf
@@ -155,7 +168,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
 
     final body = LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
-      final h = c.maxHeight;
+      final h = c.maxHeight.isFinite ? c.maxHeight : MediaQuery.of(context).size.height * 0.78;
       final ws = _measure(lines, font, glyphs);
       final maxW = ws.fold<double>(1, math.max);
       final full = lines.length >= 15;
@@ -164,6 +177,28 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       var fs = w * 100 / maxW * 0.995;
       fs = math.min(fs, lineH / (glyphs ? 1.45 : 1.72));
       if (!full) fs = math.min(w * 100 / maxW * 0.87, lineH / (glyphs ? 1.02 : 1.5));
+      final lineH0 = lineH, fs0 = fs;
+      if (zoomed) {
+        fs = fs0 * z;
+      }
+      final cellH = zoomed ? lineH0 * z : lineH;
+      // the zoomed page: the words of its lines, one after another, wrapped to the width
+      final flow = <Widget>[];
+      final blocks = <Widget>[];
+      void flush() {
+        if (flow.isEmpty) return;
+        blocks.add(Padding(
+          padding: EdgeInsets.symmetric(vertical: cellH * 0.04),
+          child: Wrap(
+            textDirection: TextDirection.rtl,
+            alignment: WrapAlignment.center,
+            runSpacing: cellH * 0.10,
+            children: List<Widget>.of(flow),
+          ),
+        ));
+        flow.clear();
+      }
+
       final rows = <Widget>[];
       for (var i = 0; i < lines.length; i++) {
         final l = lines[i];
@@ -197,7 +232,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           final natural = ws[i] * fs / 100;
           final centered = !full || natural < w * 0.72;
           final n = l.words.length;
-          final gap = centered ? fs * (glyphs ? 0.04 : 0.11) : math.max(0.0, (w - natural) / (2 * n));
+          final gap = (centered || zoomed) ? fs * (glyphs ? 0.04 : 0.11) : math.max(0.0, (w - natural) / (2 * n));
           final kids = <Widget>[];
           // background of each word, so neighbouring words of one ayah join into one rounded shape
           final topicOn = st.topicColors && widget.recite == null && widget.showInfo && Topics.I.ready;
@@ -255,7 +290,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               }
             }
           }
-          final rad = Radius.circular(lineH * 0.22);
+          final rad = Radius.circular(cellH * 0.22);
           for (var k = 0; k < n; k++) {
             final wd = l.words[k];
             final key = '$i:$k';
@@ -275,7 +310,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                   : () => widget.onWordDoubleTap!(wd),
               onLongPress: () => widget.onLongPress(wd.g),
               child: Container(
-                height: lineH * 0.9,
+                height: cellH * 0.9,
                 alignment: Alignment.center,
                 padding: EdgeInsets.symmetric(horizontal: gap),
                 decoration: key == widget.reciteStart
@@ -294,11 +329,16 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                           bottomLeft: endRun ? rad : Radius.zero,
                         ),
                       ),
-                child: Text(glyphs ? wd.c : wd.t,
-                    textDirection: TextDirection.rtl,
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    style: TextStyle(fontFamily: font, fontSize: fs, color: khHere ? Colors.white : fgs[k], height: glyphs ? 1.3 : 1.6)),
+                child: Transform.translate(
+                  // the coloured font keeps its letters a little higher in the line than the plain one
+                  offset: Offset(0, taj && !khHere ? fs * 0.095 : 0),
+                  child: Text(glyphs ? wd.c : wd.t,
+                      textDirection: TextDirection.rtl,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: TextStyle(
+                          fontFamily: taj && khHere ? 'QCF$page' : font, fontSize: fs, color: khHere ? Colors.white : fgs[k], height: glyphs ? 1.3 : 1.6)),
+                ),
               ),
             ));
             if (khHere && khLabel != null) {
@@ -327,6 +367,10 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               ]));
             }
           }
+          if (zoomed) {
+            flow.addAll(kids);
+            continue;
+          }
           child = FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
@@ -338,6 +382,13 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         } else {
           child = const SizedBox.shrink();
         }
+        if (zoomed) {
+          flush();
+          if (l.kind == 's' || l.kind == 'b') {
+            blocks.add(SizedBox(height: l.kind == 's' ? w / SurahFrame.ratio + lineH0 * 0.5 : lineH0 * 1.25, child: Center(child: child)));
+          }
+          continue;
+        }
         if (full) {
           rows.add(Expanded(child: Center(child: child)));
         } else {
@@ -345,6 +396,12 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           // a breath between the frame and what follows it
           if (l.kind == 's') rows.add(SizedBox(height: lineH * 0.85));
         }
+      }
+      if (zoomed) {
+        flush();
+        final colz = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: blocks);
+        // in page turning the closer page scrolls inside its own leaf; in the long scroll it simply grows
+        return widget.compact ? colz : SingleChildScrollView(padding: const EdgeInsets.only(top: 6, bottom: 150), child: colz);
       }
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: rows);
     });
@@ -382,7 +439,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 if (widget.showInfo && UserStore.I.isPageBookmarked(page))
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: Icon(Icons.bookmark_rounded, size: 26, color: night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14)),
+                    child: Icon(Sf.bookmark_rounded, size: 26, color: night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14)),
                   ),
                 Text('الجزء ${first.juz}', style: small),
                 const Spacer(),
@@ -390,7 +447,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               ],
             ),
           ),
-          Expanded(child: tapBody),
+          if (zoomed && widget.compact) tapBody else Expanded(child: tapBody),
           // in page turning: tall enough for the round reciting button to sit below the last line
           SizedBox(
             height: widget.compact ? 34 : 48,

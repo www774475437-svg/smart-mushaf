@@ -92,9 +92,9 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 BarIcon(
                   tooltip: tr('البلاغات'),
                   onPressed: _flags,
-                  icon: Badge(isLabelVisible: h.openFlags > 0, label: Text(ar(h.openFlags)), child: const Icon(Icons.flag_outlined)),
+                  icon: Badge(isLabelVisible: h.openFlags > 0, label: Text(ar(h.openFlags)), child: const Icon(Sf.flag_outlined)),
                 ),
-              if (teacher) BarIcon(tooltip: tr('إعدادات المحفظة'), icon: const Icon(Icons.tune_rounded), onPressed: _settings),
+              if (teacher) BarIcon(tooltip: tr('إعدادات المحفظة'), icon: const Icon(Sf.tune_rounded), onPressed: _settings),
             ],
             bottom: TabBar(tabs: [Tab(text: tr('الحلقة')), Tab(text: tr('المنتدى')), Tab(text: tr('الأعضاء')), Tab(text: tr('المواعيد'))]),
           ),
@@ -124,7 +124,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(h.live ? Icons.podcasts_rounded : Icons.headset_mic_rounded, color: kGold),
+              Icon(h.live ? Sf.podcasts_rounded : Sf.headset_mic_rounded, color: kGold),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(h.live ? '${tr('قد بدأ')} • ${tr('منذ')} ${ar(mins)} ${tr('د')}' : tr('الحلقة الصوتية'),
@@ -148,16 +148,16 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 }
                 _go(LiveScreen(h: h));
               },
-              icon: Icon(h.live ? Icons.login_rounded : Icons.play_arrow_rounded),
+              icon: Icon(h.live ? Sf.login_rounded : Sf.play_arrow_rounded),
               label: Text(h.live ? tr('ادخل الحلقة') : (teacher ? tr('ابدأ الحلقة') : tr('بانتظار الشيخ'))),
             ),
           ]),
         ),
       ),
       GroupCard(children: [
-        GroupTile(icon: Icons.person_rounded, color: kEmeraldDark, title: h.sheikh, subtitle: h.women ? tr('فرع النساء') : tr('فرع الرجال')),
-        if (h.mod.isNotEmpty) GroupTile(icon: Icons.shield_outlined, color: _blue, title: h.mod, subtitle: tr(roleName(Role.mod, woman: h.women))),
-        GroupTile(icon: Icons.groups_rounded, color: _blue, title: tr('الأعضاء'), subtitle: '${ar(h.members.length)} ${tr('من')} ${ar(h.capacity)}'),
+        GroupTile(icon: Sf.person_rounded, color: kEmeraldDark, title: h.sheikh, subtitle: h.women ? tr('فرع النساء') : tr('فرع الرجال')),
+        if (h.mod.isNotEmpty) GroupTile(icon: Sf.shield_outlined, color: _blue, title: h.mod, subtitle: tr(roleName(Role.mod, woman: h.women))),
+        GroupTile(icon: Sf.groups_rounded, color: _blue, title: tr('الأعضاء'), subtitle: '${ar(h.members.length)} ${tr('من')} ${ar(h.capacity)}'),
       ]),
       if (role == Role.student && st.meIn(h) != null) MyWirdCard(h: h, m: st.meIn(h)!),
       if (role == Role.student && st.meIn(h) != null) ReviewDueCard(h: h, number: st.myNumber),
@@ -167,24 +167,24 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
         GroupCard(title: 'طلبات القبول', children: [
           for (final r in h.requests.where((r) => r['state'] == null))
             ListTile(
-              leading: const Icon(Icons.how_to_reg_rounded, color: kGoldDeep),
+              leading: const Icon(Sf.how_to_reg_rounded, color: kGoldDeep),
               title: Text('${r['m']}'),
               subtitle: Text('${r['paid'] == true ? tr('دفعت الاشتراك') : tr('لم تدفع')} • ${agoText((r['t'] as num).toInt())}', style: const TextStyle(fontSize: 12.5)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 IconButton(
                     tooltip: tr('تواصل'),
-                    icon: const Icon(Icons.call_outlined),
+                    icon: const Icon(Sf.call_outlined),
                     onPressed: () => showSoon(context, title: tr('التواصل للتحقق'))),
                 IconButton(
                     tooltip: tr('رفض'),
-                    icon: const Icon(Icons.close_rounded, color: _red),
+                    icon: const Icon(Sf.close_rounded, color: _red),
                     onPressed: () {
                       r['state'] = 'no';
                       _save();
                     }),
                 IconButton(
                     tooltip: tr('قبول'),
-                    icon: const Icon(Icons.check_circle_rounded, color: kEmerald),
+                    icon: const Icon(Sf.check_circle_rounded, color: kEmerald),
                     onPressed: () {
                       r['state'] = 'ok';
                       final n = st.newNumber();
@@ -199,7 +199,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
         GroupCard(title: 'إعلانات', children: [
           for (final a in h.anns.reversed.take(3))
             ListTile(
-              leading: const Icon(Icons.campaign_rounded, color: kGoldDeep),
+              leading: const Icon(Sf.campaign_rounded, color: kGoldDeep),
               title: Text('${a['x']}', style: const TextStyle(height: 1.6)),
               subtitle: Text(agoText((a['t'] as num).toInt()), style: const TextStyle(fontSize: 12)),
             ),
@@ -208,7 +208,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
         GroupCard(title: teacher ? 'ملاحظات أُرسلت للطلاب' : 'ملاحظات الشيخ على تسميعي', children: [
           for (final r in shown.reversed.take(10))
             ListTile(
-              leading: const Icon(Icons.assignment_turned_in_rounded, color: kEmerald),
+              leading: const Icon(Sf.assignment_turned_in_rounded, color: kEmerald),
               title: Text(
                   '${tr('صفحة')} ${ar((r['page'] as num).toInt())} • ${ar((r['items'] as List).length)} ${tr('ملاحظة')}${r['toName'] != null && teacher ? ' • ${r['toName']}' : ''}'),
               subtitle: Text((r['items'] as List).map((e) => (e as Map)['w']).join(' ، '),
@@ -337,7 +337,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!mine)
             ListTile(
-                leading: const Icon(Icons.flag_outlined, color: _red),
+                leading: const Icon(Sf.flag_outlined, color: _red),
                 title: Text(tr('إبلاغ عن الرسالة')),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -345,7 +345,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 }),
           if (!mine && fromStudent)
             ListTile(
-                leading: const Icon(Icons.block_rounded),
+                leading: const Icon(Sf.block_rounded),
                 title: Text('${tr('حظر')} ${c['m']}'),
                 subtitle: Text(tr('لن ترى رسائله، وترفع الحظر من «حسابي»')),
                 onTap: () {
@@ -355,7 +355,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 }),
           if (staff || mine)
             ListTile(
-                leading: const Icon(Icons.delete_outline_rounded),
+                leading: const Icon(Sf.delete_outline_rounded),
                 title: Text(tr('حذف الرسالة')),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -364,7 +364,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 }),
           if (staff && target != null) ...[
             ListTile(
-                leading: Icon(target.muted ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+                leading: Icon(target.muted ? Sf.volume_up_rounded : Sf.volume_off_rounded),
                 title: Text(target.muted ? tr('السماح له بالكتابة') : tr('إيقاف رسائله')),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -372,7 +372,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                   _save();
                 }),
             ListTile(
-                leading: const Icon(Icons.ac_unit_rounded, color: _blue),
+                leading: const Icon(Sf.ac_unit_rounded, color: _blue),
                 title: Text(target.frozen ? tr('رفع التجميد') : tr('تجميد العضو')),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -402,7 +402,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
       'v' => InkWell(
           onTap: () => _play(c),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.play_circle_fill_rounded, color: kEmerald, size: 34),
+            const Icon(Sf.play_circle_fill_rounded, color: kEmerald, size: 34),
             const SizedBox(width: 8),
             Text('${tr('رسالة صوتية')} • ${ar((c['dur'] as num?)?.toInt() ?? 0)} ${tr('ث')}'),
           ]),
@@ -424,7 +424,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(mainAxisSize: MainAxisSize.min, children: [
-              if (ann) const Padding(padding: EdgeInsetsDirectional.only(end: 4), child: Icon(Icons.campaign_rounded, size: 15, color: kGoldDeep)),
+              if (ann) const Padding(padding: EdgeInsetsDirectional.only(end: 4), child: Icon(Sf.campaign_rounded, size: 15, color: kGoldDeep)),
               Flexible(child: Text('${c['m']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: kGoldDeep, fontWeight: FontWeight.w700))),
               RoleBadge('${c['r']}', women: h.women),
               if (c['to'] != null) const Tag('خاصة', kGoldDeep),
@@ -465,22 +465,22 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
           child: _recording
               ? Row(children: [
-                  IconButton(tooltip: tr('إلغاء'), icon: const Icon(Icons.delete_outline_rounded, color: _red), onPressed: () => _recToggle(cancel: true)),
-                  const Icon(Icons.fiber_manual_record_rounded, color: _red, size: 16),
+                  IconButton(tooltip: tr('إلغاء'), icon: const Icon(Sf.delete_outline_rounded, color: _red), onPressed: () => _recToggle(cancel: true)),
+                  const Icon(Sf.fiber_manual_record_rounded, color: _red, size: 16),
                   const SizedBox(width: 6),
                   Expanded(child: Text('${tr('جارٍ التسجيل')} • ${ar(secs ~/ 60)}:${secs % 60 < 10 ? '0' : ''}${ar(secs % 60)}')),
-                  IconButton.filled(onPressed: _recToggle, icon: const Icon(Icons.send_rounded)),
+                  IconButton.filled(onPressed: _recToggle, icon: const Icon(Sf.send_rounded)),
                 ])
               : Row(children: [
                   if (role == Role.student)
                     IconButton(
                         tooltip: tr('للشيخ وحده'),
-                        icon: Icon(_toSheikh ? Icons.lock_rounded : Icons.lock_open_rounded, color: _toSheikh ? kGoldDeep : null),
+                        icon: Icon(_toSheikh ? Sf.lock_rounded : Sf.lock_open_rounded, color: _toSheikh ? kGoldDeep : null),
                         onPressed: () {
                           setState(() => _toSheikh = !_toSheikh);
                           toast(context, _toSheikh ? 'رسالتك القادمة تصل إلى الشيخ وحده' : 'رسالتك القادمة يراها الجميع');
                         }),
-                  IconButton(tooltip: tr('صورة'), icon: const Icon(Icons.image_outlined), onPressed: _photo),
+                  IconButton(tooltip: tr('صورة'), icon: const Icon(Sf.image_outlined), onPressed: _photo),
                   Expanded(
                     child: TextField(
                       controller: _msg,
@@ -494,8 +494,8 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                       ),
                     ),
                   ),
-                  IconButton(tooltip: tr('تسجيل صوتي'), icon: const Icon(Icons.mic_none_rounded), onPressed: _recToggle),
-                  IconButton.filled(onPressed: _sendText, icon: const Icon(Icons.send_rounded)),
+                  IconButton(tooltip: tr('تسجيل صوتي'), icon: const Icon(Sf.mic_none_rounded), onPressed: _recToggle),
+                  IconButton.filled(onPressed: _sendText, icon: const Icon(Sf.send_rounded)),
                 ]),
         ),
       ),
@@ -551,7 +551,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                   Navigator.pop(ctx);
                 }),
             ListTile(
-                leading: const Icon(Icons.person_remove_alt_1_outlined, color: _red),
+                leading: const Icon(Sf.person_remove_alt_1_outlined, color: _red),
                 title: Text(tr('إخراجه من المحفظة')),
                 onTap: () async {
                   Navigator.pop(ctx);
@@ -562,14 +562,14 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 }),
           ] else ...[
             ListTile(
-                leading: const Icon(Icons.flag_outlined, color: _red),
+                leading: const Icon(Sf.flag_outlined, color: _red),
                 title: Text(tr('إبلاغ عن العضو')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _report(m.number, m.name);
                 }),
             ListTile(
-                leading: const Icon(Icons.block_rounded),
+                leading: const Icon(Sf.block_rounded),
                 title: Text(st.isBlocked(m.number) ? tr('رفع الحظر') : tr('حظر')),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -588,7 +588,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
         FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _addMember,
-            icon: const Icon(Icons.person_add_alt_1_rounded),
+            icon: const Icon(Sf.person_add_alt_1_rounded),
             label: Text(role == Role.dev ? tr('إضافة عضو برقمه (مجانًا)') : tr('إضافة عضو برقمه'))),
       const SizedBox(height: 8),
       if (list.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(tr('لا أعضاء بعد.'), textAlign: TextAlign.center)),
@@ -598,7 +598,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: ListTile(
-              leading: CircleAvatar(backgroundColor: kEmerald.withValues(alpha: 0.12), child: const Icon(Icons.person_rounded, color: kEmerald)),
+              leading: CircleAvatar(backgroundColor: kEmerald.withValues(alpha: 0.12), child: const Icon(Sf.person_rounded, color: kEmerald)),
               title: Row(children: [
                 Flexible(child: Text(m.name, overflow: TextOverflow.ellipsis)),
                 if (staff && m.isNew) Tag(h.women ? 'جديدة' : 'جديد', kEmerald),
@@ -630,11 +630,11 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: ListTile(
-            leading: const IconSquare(Icons.notifications_active_rounded, kGoldDeep),
+            leading: const IconSquare(Sf.notifications_active_rounded, kGoldDeep),
             title: Text(h.times[i]),
             trailing: teacher
                 ? IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded),
+                    icon: const Icon(Sf.delete_outline_rounded),
                     onPressed: () {
                       final gone = h.times.removeAt(i);
                       h.clock.removeWhere((c) => c['x'] == gone);
@@ -659,7 +659,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
             syncMajlisReminders();
             st.send(h, 'a', '${tr('موعد جديد')}: $s');
           },
-          icon: const Icon(Icons.add_alarm_rounded),
+          icon: const Icon(Sf.add_alarm_rounded),
           label: Text(tr('إضافة موعد')),
         ),
         const SizedBox(height: 8),
@@ -670,7 +670,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
             h.anns.add({'t': _now(), 'x': x});
             st.send(h, 'a', x);
           },
-          icon: const Icon(Icons.campaign_outlined),
+          icon: const Icon(Sf.campaign_outlined),
           label: Text(tr('نشر إعلان')),
         ),
         const SizedBox(height: 10),
@@ -754,17 +754,17 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
             child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 20), children: [
               Text(tr('إعدادات المحفظة'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
               GroupCard(children: [
-                GroupTile(icon: Icons.edit_outlined, color: kEmerald, title: tr('اسم المحفظة'), subtitle: h.name, onTap: () => edit('اسم المحفظة', h.name, (v) => h.name = v)),
-                if (isDev) GroupTile(icon: Icons.person_rounded, color: kGoldDeep, title: tr('الشيخ'), subtitle: h.sheikh, onTap: () => edit('اسم الشيخ أو المعلّمة', h.sheikh, (v) => h.sheikh = v)),
+                GroupTile(icon: Sf.edit_outlined, color: kEmerald, title: tr('اسم المحفظة'), subtitle: h.name, onTap: () => edit('اسم المحفظة', h.name, (v) => h.name = v)),
+                if (isDev) GroupTile(icon: Sf.person_rounded, color: kGoldDeep, title: tr('الشيخ'), subtitle: h.sheikh, onTap: () => edit('اسم الشيخ أو المعلّمة', h.sheikh, (v) => h.sheikh = v)),
                 if (isDev)
                   GroupTile(
-                      icon: Icons.shield_outlined,
+                      icon: Sf.shield_outlined,
                       color: _blue,
                       title: tr('مشرف الرسائل'),
                       subtitle: h.mod.isEmpty ? tr('لم يُعيَّن') : h.mod,
                       onTap: () => edit('اسم المشرف', h.mod, (v) => h.mod = v)),
                 GroupTile(
-                    icon: Icons.groups_rounded,
+                    icon: Sf.groups_rounded,
                     color: _blue,
                     title: tr('عدد المقاعد'),
                     subtitle: ar(h.capacity),
@@ -827,7 +827,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                             ..pop();
                         }
                       },
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      icon: const Icon(Sf.delete_outline_rounded),
                       label: Text(tr('حذف المحفظة'))),
                 ),
             ]),
@@ -918,14 +918,14 @@ class _StudentScreenState extends State<StudentScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final x in ready)
             ListTile(
-                leading: const Icon(Icons.emoji_events_outlined, color: kGoldDeep),
+                leading: const Icon(Sf.emoji_events_outlined, color: kGoldDeep),
                 title: Text(tr(x)),
                 onTap: () {
                   Navigator.pop(ctx);
                   send(tr(x));
                 }),
           ListTile(
-              leading: const Icon(Icons.edit_outlined),
+              leading: const Icon(Sf.edit_outlined),
               title: Text(tr('اكتب رسالة')),
               onTap: () async {
                 Navigator.pop(ctx);
@@ -954,7 +954,7 @@ class _StudentScreenState extends State<StudentScreen> {
     final mine = h.reports.where((r) => r['to'] == m.number).toList();
     return Scaffold(
       appBar: AppBar(title: Text(m.name), actions: [
-        BarIcon(tooltip: tr('تشجيع ورسالة خاصة'), icon: const Icon(Icons.emoji_events_outlined), onPressed: _cheer),
+        BarIcon(tooltip: tr('تشجيع ورسالة خاصة'), icon: const Icon(Sf.emoji_events_outlined), onPressed: _cheer),
       ]),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
@@ -964,7 +964,7 @@ class _StudentScreenState extends State<StudentScreen> {
             decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                CircleAvatar(radius: 24, backgroundColor: kEmerald.withValues(alpha: 0.12), child: const Icon(Icons.person_rounded, color: kEmerald, size: 28)),
+                CircleAvatar(radius: 24, backgroundColor: kEmerald.withValues(alpha: 0.12), child: const Icon(Sf.person_rounded, color: kEmerald, size: 28)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1004,19 +1004,19 @@ class _StudentScreenState extends State<StudentScreen> {
         GroupCard(title: 'خريطة حفظه', children: [JuzMap(m: m, onChanged: () => up(() {}))]),
         GroupCard(title: 'المتابعة والاختبار', children: [
           GroupTile(
-              icon: Icons.local_fire_department_outlined,
+              icon: Sf.local_fire_department_outlined,
               color: const Color(0xFFE65100),
               title: tr('أيام متتالية'),
               subtitle: '${ar(m.streak)} ${tr('يوم')} • ${tr('غائب منذ')} ${ar(m.absent)} ${tr('يوم')}',
               trailing: const SizedBox.shrink()),
           GroupTile(
-              icon: Icons.style_outlined,
+              icon: Sf.style_outlined,
               color: kEmerald,
               title: tr('بطاقاته اليومية'),
               subtitle: tr('ما سمّعه كل يوم وأخطاؤه وكلمة الشيخ'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardsScreen(h: h, number: m.number, name: m.name)))),
           GroupTile(
-              icon: Icons.fact_check_outlined,
+              icon: Sf.fact_check_outlined,
               color: kGoldDeep,
               title: tr('اختبار'),
               subtitle: m.tests.isEmpty ? tr('عشر آيات عشوائية من حفظه') : '${tr('آخر اختبار')}: ${ar((m.tests.last['grade'] as num).toInt())} • ${dateText((m.tests.last['t'] as num).toInt())}',
@@ -1024,7 +1024,7 @@ class _StudentScreenState extends State<StudentScreen> {
                     if (mounted) setState(() {});
                   })),
           GroupTile(
-              icon: Icons.compare_arrows_rounded,
+              icon: Sf.compare_arrows_rounded,
               color: kGoldDeep,
               title: tr('اختبار المتشابهات'),
               subtitle: tr('آيات تتشابه بداياتها'),
@@ -1038,17 +1038,17 @@ class _StudentScreenState extends State<StudentScreen> {
               onChanged: (v) => up(() => m.reviewer = v)),
           if (h.kids)
             ListTile(
-              leading: const Icon(Icons.stars_rounded, color: kGold),
+              leading: const Icon(Sf.stars_rounded, color: kGold),
               title: Text('${tr('نجومه')}: ${ar(m.stars)}', style: const TextStyle(fontWeight: FontWeight.w600)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(icon: const Icon(Icons.remove_circle_outline_rounded), onPressed: m.stars > 0 ? () => up(() => m.stars = m.stars - 1) : null),
-                IconButton(icon: const Icon(Icons.add_circle_rounded, color: kEmerald), onPressed: () => up(() => m.stars = m.stars + 1)),
+                IconButton(icon: const Icon(Sf.remove_circle_outline_rounded), onPressed: m.stars > 0 ? () => up(() => m.stars = m.stars - 1) : null),
+                IconButton(icon: const Icon(Sf.add_circle_rounded, color: kEmerald), onPressed: () => up(() => m.stars = m.stars + 1)),
               ]),
             ),
         ]),
         GroupCard(title: 'التقييم', children: [
           GroupTile(
-              icon: Icons.grade_outlined,
+              icon: Sf.grade_outlined,
               color: kGoldDeep,
               title: tr('الدرجة'),
               subtitle: m.grade < 0 ? tr('لم تُعطَ') : '${ar(m.grade)} ${tr('من')} ${ar(100)}',
@@ -1058,17 +1058,17 @@ class _StudentScreenState extends State<StudentScreen> {
               }),
           SwitchListTile(
               value: m.hafiz,
-              secondary: const IconSquare(Icons.workspace_premium_outlined, kGoldDeep),
+              secondary: const IconSquare(Sf.workspace_premium_outlined, kGoldDeep),
               title: Text(tr('حافظ'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
               onChanged: (v) => up(() => m.hafiz = v)),
           GroupTile(
-              icon: Icons.menu_book_outlined,
+              icon: Sf.menu_book_outlined,
               color: kEmerald,
               title: tr('حفظ من … إلى …'),
               subtitle: m.memorized.isEmpty ? tr('لم يُكتب') : m.memorized,
               onTap: () => _text('ما حفظه', m.memorized, (v) => m.memorized = v, hint: tr('مثال: من الفاتحة إلى آل عمران'))),
           GroupTile(
-              icon: Icons.playlist_remove_rounded,
+              icon: Sf.playlist_remove_rounded,
               color: _red,
               title: tr('ما ينقصه'),
               subtitle: m.lacking.isEmpty ? tr('لم يُكتب') : m.lacking,
@@ -1076,7 +1076,7 @@ class _StudentScreenState extends State<StudentScreen> {
           _level('الإتقان', m.mastery, (v) => m.mastery = v),
           _level('التجويد', m.tajweed, (v) => m.tajweed = v),
           GroupTile(
-              icon: Icons.record_voice_over_outlined,
+              icon: Sf.record_voice_over_outlined,
               color: _blue,
               title: tr('القراءات'),
               subtitle: m.qiraat.isEmpty ? tr('حفص عن عاصم') : m.qiraat,
@@ -1086,18 +1086,18 @@ class _StudentScreenState extends State<StudentScreen> {
           if (m.notes.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(tr('لا ملاحظات بعد.'), textAlign: TextAlign.center)),
           for (final n in m.notes.reversed)
             ListTile(
-              leading: Icon(n['k'] == 'note' ? Icons.sticky_note_2_outlined : Icons.error_outline_rounded, color: n['k'] == 'note' ? kGoldDeep : _red),
+              leading: Icon(n['k'] == 'note' ? Sf.sticky_note_2_outlined : Sf.error_outline_rounded, color: n['k'] == 'note' ? kGoldDeep : _red),
               title: Text('${n['x']}', style: const TextStyle(height: 1.6)),
               subtitle: Text('${tr(n['k'] == 'weak' ? 'ضعف' : (n['k'] == 'err' ? 'خطأ' : 'ملاحظة'))} • ${dateText((n['t'] as num).toInt())}', style: const TextStyle(fontSize: 12)),
-              trailing: IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => up(() => m.notes.remove(n))),
+              trailing: IconButton(icon: const Icon(Sf.close_rounded, size: 18), onPressed: () => up(() => m.notes.remove(n))),
             ),
-          ListTile(leading: const Icon(Icons.add_rounded, color: kEmerald), title: Text(tr('أضف ملاحظة أو ضعفًا أو خطأ')), onTap: _note),
+          ListTile(leading: const Icon(Sf.add_rounded, color: kEmerald), title: Text(tr('أضف ملاحظة أو ضعفًا أو خطأ')), onTap: _note),
         ]),
         if (mine.isNotEmpty)
           GroupCard(title: 'صفحات سمّعها', children: [
             for (final r in mine.reversed.take(10))
               ListTile(
-                leading: const Icon(Icons.assignment_turned_in_rounded, color: kEmerald),
+                leading: const Icon(Sf.assignment_turned_in_rounded, color: kEmerald),
                 title: Text('${tr('صفحة')} ${ar((r['page'] as num).toInt())} • ${ar((r['items'] as List).length)} ${tr('ملاحظة')}'),
                 subtitle: Text(dateText((r['t'] as num).toInt()), style: const TextStyle(fontSize: 12)),
                 onTap: () => showReport(context, r),
@@ -1111,7 +1111,7 @@ class _StudentScreenState extends State<StudentScreen> {
           SwitchListTile(value: m.frozen, title: Text(tr('تجميد العضو')), subtitle: Text(tr('لا يدخل المحفظة حتى يُرفع التجميد')), onChanged: (v) => up(() => m.frozen = v)),
           if (isDev) SwitchListTile(value: m.free, title: Text(tr('دخول مجاني بلا اشتراك')), onChanged: (v) => up(() => m.free = v)),
           ListTile(
-              leading: const Icon(Icons.person_remove_alt_1_outlined, color: _red),
+              leading: const Icon(Sf.person_remove_alt_1_outlined, color: _red),
               title: Text(tr('إخراجه من المحفظة')),
               onTap: () async {
                 if (await askSure(context, 'إخراج العضو؟', body: m.name)) {
@@ -1139,7 +1139,7 @@ void showReport(BuildContext context, Map<String, dynamic> r) {
         const SizedBox(height: 10),
         for (final it in items)
           ListTile(
-            leading: const Icon(Icons.error_outline_rounded, color: Colors.red),
+            leading: const Icon(Sf.error_outline_rounded, color: Colors.red),
             title: Text('${it['w']}', style: TextStyle(fontFamily: quranFont(), fontSize: 20, color: Colors.red.shade700)),
             subtitle: Text('${it['ref']}${(it['note'] as String? ?? '').isEmpty ? '' : '\n${it['note']}'}'),
           ),
@@ -1269,11 +1269,11 @@ class _LiveScreenState extends State<LiveScreen> {
             if (h.hands.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(tr('رفعوا أيديهم'), style: const TextStyle(fontWeight: FontWeight.w700, color: kGoldDeep))),
             for (final n in [...h.hands])
               ListTile(
-                leading: const Icon(Icons.back_hand_rounded, color: kGoldDeep),
+                leading: const Icon(Sf.back_hand_rounded, color: kGoldDeep),
                 title: Text(_nameOf(n)),
                 trailing: teacher
                     ? Row(mainAxisSize: MainAxisSize.min, children: [
-                        IconButton(tooltip: tr('رفض'), icon: const Icon(Icons.close_rounded, color: _red), onPressed: () => up(() => h.hands.remove(n))),
+                        IconButton(tooltip: tr('رفض'), icon: const Icon(Sf.close_rounded, color: _red), onPressed: () => up(() => h.hands.remove(n))),
                         FilledButton(
                             onPressed: () => up(() {
                                   h.hands.remove(n);
@@ -1288,7 +1288,7 @@ class _LiveScreenState extends State<LiveScreen> {
             if (h.present.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(tr('لا أحد متصل الآن.'), textAlign: TextAlign.center)),
             for (final e in h.present.entries)
               ListTile(
-                leading: Icon(h.speaker == e.key ? Icons.mic_rounded : Icons.headphones_rounded, color: h.speaker == e.key ? _red : kEmerald),
+                leading: Icon(h.speaker == e.key ? Sf.mic_rounded : Sf.headphones_rounded, color: h.speaker == e.key ? _red : kEmerald),
                 title: Text(_nameOf(e.key)),
                 subtitle: Text('${tr('منضم منذ')} ${ar(((_now() - (e.value as num).toInt()) / 60000).floor())} ${tr('د')}${h.speaker == e.key ? ' • ${tr('يتكلم الآن')}' : ''}',
                     style: const TextStyle(fontSize: 12.5)),
@@ -1304,7 +1304,7 @@ class _LiveScreenState extends State<LiveScreen> {
                           }
                           if (h.members.isNotEmpty && !h.hands.contains(h.members.first.number)) h.hands.add(h.members.first.number);
                         }),
-                    icon: const Icon(Icons.science_outlined),
+                    icon: const Icon(Sf.science_outlined),
                     label: Text(tr('للمطوّر: جرّب بحضور الأعضاء ورفع يد'))),
               ),
           ]),
@@ -1320,7 +1320,7 @@ class _LiveScreenState extends State<LiveScreen> {
       builder: (ctx) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
           Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(tr('من يسمّع الآن؟'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
-          for (final m in h.members) ListTile(leading: const Icon(Icons.person_rounded), title: Text(m.name), subtitle: Text(m.number), onTap: () => Navigator.pop(ctx, m)),
+          for (final m in h.members) ListTile(leading: const Icon(Sf.person_rounded), title: Text(m.name), subtitle: Text(m.number), onTap: () => Navigator.pop(ctx, m)),
         ]),
       ),
     );
@@ -1350,7 +1350,7 @@ class _LiveScreenState extends State<LiveScreen> {
         appBar: AppBar(
           title: Text('${tr('حلقة')} ${h.name}'),
           actions: [
-            BarIcon(tooltip: tr('البث الصوتي'), icon: const Icon(Icons.graphic_eq_rounded), onPressed: () => showSoon(context, title: tr('البث الصوتي المباشر'))),
+            BarIcon(tooltip: tr('البث الصوتي'), icon: const Icon(Sf.graphic_eq_rounded), onPressed: () => showSoon(context, title: tr('البث الصوتي المباشر'))),
             if (teacher) TextButton(onPressed: _toggleLive, child: Text(h.live ? tr('إنهاء') : tr('ابدأ البث'), style: TextStyle(color: h.live ? _red : kEmerald, fontWeight: FontWeight.w700))),
           ],
         ),
@@ -1358,11 +1358,11 @@ class _LiveScreenState extends State<LiveScreen> {
           SizedBox(
             height: 40,
             child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-              _chip(h.live ? Icons.podcasts_rounded : Icons.pause_circle_outline_rounded, h.live ? '${tr('مباشر')} • ${ar(mins)} ${tr('د')}' : tr('لم يبدأ البث'), c: h.live ? _red : null),
-              _chip(Icons.headphones_rounded, '${ar(h.present.length)} ${tr('متصل')}', onTap: _people),
-              if (h.hands.isNotEmpty) _chip(Icons.back_hand_rounded, '${ar(h.hands.length)} ${tr('يد مرفوعة')}', c: kGoldDeep, onTap: _people),
-              if (h.speaker.isNotEmpty) _chip(Icons.mic_rounded, '${tr('يتكلم')}: ${_nameOf(h.speaker)}', c: _red, onTap: _people),
-              if (teacher) _chip(Icons.person_search_rounded, reciter == null ? tr('من يسمّع؟') : '${tr('يسمّع')}: ${reciter!.name}', onTap: _pickReciter),
+              _chip(h.live ? Sf.podcasts_rounded : Sf.pause_circle_outline_rounded, h.live ? '${tr('مباشر')} • ${ar(mins)} ${tr('د')}' : tr('لم يبدأ البث'), c: h.live ? _red : null),
+              _chip(Sf.headphones_rounded, '${ar(h.present.length)} ${tr('متصل')}', onTap: _people),
+              if (h.hands.isNotEmpty) _chip(Sf.back_hand_rounded, '${ar(h.hands.length)} ${tr('يد مرفوعة')}', c: kGoldDeep, onTap: _people),
+              if (h.speaker.isNotEmpty) _chip(Sf.mic_rounded, '${tr('يتكلم')}: ${_nameOf(h.speaker)}', c: _red, onTap: _people),
+              if (teacher) _chip(Sf.person_search_rounded, reciter == null ? tr('من يسمّع؟') : '${tr('يسمّع')}: ${reciter!.name}', onTap: _pickReciter),
             ]),
           ),
           Container(
@@ -1370,7 +1370,7 @@ class _LiveScreenState extends State<LiveScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 6),
             decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(18)),
             child: Row(children: [
-              IconButton(onPressed: teacher && page > 1 ? () => _setPage(page - 1) : null, icon: const Icon(Icons.chevron_right_rounded)),
+              IconButton(onPressed: teacher && page > 1 ? () => _setPage(page - 1) : null, icon: const Icon(Sf.chevron_right_rounded)),
               Expanded(
                 child: GestureDetector(
                   onTap: !teacher
@@ -1401,11 +1401,11 @@ class _LiveScreenState extends State<LiveScreen> {
                   ? FilledButton.icon(
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                       onPressed: _send,
-                      icon: const Icon(Icons.send_rounded),
+                      icon: const Icon(Sf.send_rounded),
                       label: Text('${tr('أنهِ التسميع وأرسل البطاقة')} (${ar(marks.length)})'))
                   : staff
                       ? OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _people, icon: const Icon(Icons.groups_rounded), label: Text(tr('المتصلون')))
+                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _people, icon: const Icon(Sf.groups_rounded), label: Text(tr('المتصلون')))
                       : FilledButton.icon(
                           style: FilledButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size.fromHeight(50), backgroundColor: speaking ? _red : (handUp ? kGoldDeep : kEmerald)),
                           onPressed: speaking
@@ -1414,7 +1414,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                   handUp ? h.hands.remove(st.myNumber) : h.hands.add(st.myNumber);
                                   st.save();
                                 },
-                          icon: Icon(speaking ? Icons.mic_rounded : Icons.back_hand_rounded),
+                          icon: Icon(speaking ? Sf.mic_rounded : Sf.back_hand_rounded),
                           label: Text(speaking ? tr('أنت تتكلم الآن • صوت فقط') : (handUp ? tr('يدك مرفوعة • اضغط لإنزالها') : tr('ارفع يدك')))),
             ),
           ),

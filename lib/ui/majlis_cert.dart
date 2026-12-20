@@ -273,7 +273,7 @@ class _IssueCertScreenState extends State<IssueCertScreen> {
                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SignatureScreen(h: h)));
                   if (mounted) setState(() {});
                 },
-                icon: const Icon(Icons.draw_outlined),
+                icon: const Icon(Sf.draw_outlined),
                 label: Text(tr('لم يوقّع الشيخ بعد • أضف التوقيع'))),
           ),
         GroupCard(title: 'مرتبة الشهادة', children: [
@@ -326,7 +326,7 @@ class _IssueCertScreenState extends State<IssueCertScreen> {
             FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 onPressed: _issue,
-                icon: const Icon(Icons.workspace_premium_rounded),
+                icon: const Icon(Sf.workspace_premium_rounded),
                 label: Text(tr('إصدار الشهادة'))),
           ]),
         ),
@@ -370,7 +370,7 @@ class _CertScreenState extends State<CertScreen> {
         BarIcon(
             tooltip: tr('مشاركة'),
             onPressed: busy ? null : _share,
-            icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.ios_share_rounded)),
+            icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Sf.ios_share_rounded)),
       ]),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
@@ -378,12 +378,12 @@ class _CertScreenState extends State<CertScreen> {
           child: InteractiveViewer(maxScale: 5, child: RepaintBoundary(key: _key, child: CertificateView(c))),
         ),
         GroupCard(children: [
-          GroupTile(icon: Icons.verified_rounded, color: kEmerald, title: tr('شهادة موثّقة'), subtitle: '${tr('رقم التحقق')}: ${c['no']}', trailing: const SizedBox.shrink()),
-          GroupTile(icon: Icons.person_rounded, color: kGoldDeep, title: '${c['name']}', subtitle: '${c['hname'] ?? widget.h.name} • ${c['sheikh']}', trailing: const SizedBox.shrink()),
-          GroupTile(icon: Icons.event_rounded, color: kGoldDeep, title: tr('تاريخ الإصدار'), subtitle: dateText((c['t'] as num).toInt()), trailing: const SizedBox.shrink()),
+          GroupTile(icon: Sf.verified_rounded, color: kEmerald, title: tr('شهادة موثّقة'), subtitle: '${tr('رقم التحقق')}: ${c['no']}', trailing: const SizedBox.shrink()),
+          GroupTile(icon: Sf.person_rounded, color: kGoldDeep, title: '${c['name']}', subtitle: '${c['hname'] ?? widget.h.name} • ${c['sheikh']}', trailing: const SizedBox.shrink()),
+          GroupTile(icon: Sf.event_rounded, color: kGoldDeep, title: tr('تاريخ الإصدار'), subtitle: dateText((c['t'] as num).toInt()), trailing: const SizedBox.shrink()),
           if (m != null)
             GroupTile(
-                icon: Icons.badge_outlined,
+                icon: Sf.badge_outlined,
                 color: kEmerald,
                 title: tr('صفحة صاحب الشهادة'),
                 subtitle: tr('حفظه والتزامه وتقييم الشيخ وشهاداته'),
@@ -403,7 +403,7 @@ Future<void> verifyCert(BuildContext context) async {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.gpp_bad_outlined, color: Color(0xFFC62828), size: 40),
+        icon: const Icon(Sf.gpp_bad_outlined, color: Color(0xFFC62828), size: 40),
         title: Text(tr('لا شهادة بهذا الرقم')),
         content: Text(tr('لم نجد شهادة صادرة بهذا الرقم. تأكد من الرقم المكتوب أسفل الشهادة.'), textAlign: TextAlign.center),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('حسنًا')))],
@@ -502,7 +502,7 @@ class StudentProfileScreen extends StatelessWidget {
             decoration: BoxDecoration(
                 gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3C362D), Color(0xFF1C1914)]), borderRadius: BorderRadius.circular(22)),
             child: Row(children: [
-              const CircleAvatar(radius: 26, backgroundColor: Colors.white12, child: Icon(Icons.person_rounded, color: kGold, size: 30)),
+              const CircleAvatar(radius: 26, backgroundColor: Colors.white12, child: Icon(Sf.person_rounded, color: kGold, size: 30)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -520,24 +520,24 @@ class StudentProfileScreen extends StatelessWidget {
           ),
         ),
         GroupCard(title: 'ما سجّله الشيخ', children: [
-          GroupTile(icon: Icons.menu_book_outlined, color: kEmerald, title: tr('الحفظ'), subtitle: m.memorized.isEmpty ? tr('لم يُكتب') : m.memorized, trailing: m.hafiz ? const Tag('حافظ', kGoldDeep) : const SizedBox.shrink()),
-          GroupTile(icon: Icons.verified_outlined, color: kGoldDeep, title: tr('الإتقان'), subtitle: tr(levels[m.mastery.clamp(0, 4)]), trailing: const SizedBox.shrink()),
-          GroupTile(icon: Icons.graphic_eq_rounded, color: kGoldDeep, title: tr('التجويد'), subtitle: tr(levels[m.tajweed.clamp(0, 4)]), trailing: const SizedBox.shrink()),
-          GroupTile(icon: Icons.record_voice_over_outlined, color: kEmerald, title: tr('القراءات'), subtitle: m.qiraat.isEmpty ? tr('حفص عن عاصم') : m.qiraat, trailing: const SizedBox.shrink()),
+          GroupTile(icon: Sf.menu_book_outlined, color: kEmerald, title: tr('الحفظ'), subtitle: m.memorized.isEmpty ? tr('لم يُكتب') : m.memorized, trailing: m.hafiz ? const Tag('حافظ', kGoldDeep) : const SizedBox.shrink()),
+          GroupTile(icon: Sf.verified_outlined, color: kGoldDeep, title: tr('الإتقان'), subtitle: tr(levels[m.mastery.clamp(0, 4)]), trailing: const SizedBox.shrink()),
+          GroupTile(icon: Sf.graphic_eq_rounded, color: kGoldDeep, title: tr('التجويد'), subtitle: tr(levels[m.tajweed.clamp(0, 4)]), trailing: const SizedBox.shrink()),
+          GroupTile(icon: Sf.record_voice_over_outlined, color: kEmerald, title: tr('القراءات'), subtitle: m.qiraat.isEmpty ? tr('حفص عن عاصم') : m.qiraat, trailing: const SizedBox.shrink()),
           GroupTile(
-              icon: Icons.local_fire_department_outlined,
+              icon: Sf.local_fire_department_outlined,
               color: const Color(0xFFE65100),
               title: tr('الالتزام'),
               subtitle: '${tr('حضر')} ${ar(m.week)} ${tr('من آخر سبعة أيام')} • ${ar(m.days.length)} ${tr('يوم حضور')} • ${ar(m.minutes)} ${tr('دقيقة')}',
               trailing: m.regular ? const Tag('مداوم', Color(0xFFE65100)) : const SizedBox.shrink()),
           if (m.plan.isNotEmpty)
-            GroupTile(icon: Icons.flag_outlined, color: kEmerald, title: tr('خطة الحفظ'), subtitle: '${ar(done)} ${tr('من')} ${ar(m.plan.length)}', trailing: const SizedBox.shrink()),
+            GroupTile(icon: Sf.flag_outlined, color: kEmerald, title: tr('خطة الحفظ'), subtitle: '${ar(done)} ${tr('من')} ${ar(m.plan.length)}', trailing: const SizedBox.shrink()),
         ]),
         GroupCard(title: 'الشهادات', children: [
           if (certs.isEmpty) Padding(padding: const EdgeInsets.all(18), child: Text(tr('لا شهادات بعد.'), textAlign: TextAlign.center)),
           for (final c in certs.reversed)
             ListTile(
-              leading: const Icon(Icons.workspace_premium_rounded, color: kGoldDeep),
+              leading: const Icon(Sf.workspace_premium_rounded, color: kGoldDeep),
               title: Text('${c['title']}', style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${c['no']} • ${dateText((c['t'] as num).toInt())}', style: const TextStyle(fontSize: 12)),
               trailing: const FwdIcon(),

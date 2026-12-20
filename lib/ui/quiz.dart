@@ -510,9 +510,9 @@ class _QuizScreenState extends State<QuizScreen> {
                                 shape: BoxShape.circle,
                               ),
                               child: isRight
-                                  ? const Icon(Icons.check_rounded, size: 19, color: Colors.white)
+                                  ? const Icon(Sf.check_rounded, size: 19, color: Colors.white)
                                   : (isWrong
-                                      ? const Icon(Icons.close_rounded, size: 19, color: Colors.white)
+                                      ? const Icon(Sf.close_rounded, size: 19, color: Colors.white)
                                       : Text(ar(i + 1), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: brown))),
                             ),
                             const SizedBox(width: 12),
@@ -545,7 +545,7 @@ class _QuizScreenState extends State<QuizScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                       onPressed: () => MushafScreen.open(context, q.ayahs[c.g].page, flashG: c.g),
-                      icon: const Icon(Icons.menu_book_rounded),
+                      icon: const Icon(Sf.menu_book_rounded),
                       label: Text(tr('افتح في المصحف')),
                     ),
                   ),
@@ -554,7 +554,7 @@ class _QuizScreenState extends State<QuizScreen> {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                       onPressed: _next,
-                      icon: const Icon(Icons.arrow_back_rounded),
+                      icon: const Icon(Sf.arrow_back_rounded),
                       label: Text(tr('السؤال التالي')),
                     ),
                   ),

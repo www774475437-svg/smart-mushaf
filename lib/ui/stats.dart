@@ -24,7 +24,7 @@ Map<String, int> statSeries(int kind) {
 }
 
 const statTitles = ['القراءة', 'التسميع', 'الأذكار'];
-const statIcons = [Icons.article_rounded, Icons.mic_rounded, Icons.wb_twilight_rounded];
+const statIcons = [Sf.article_rounded, Sf.mic_rounded, Sf.wb_twilight_rounded];
 const statUnits = ['صفحة', 'صفحة', 'ذكر'];
 const statTones = [Color(0xFF8A5E24), Color(0xFF2F6C8A), Color(0xFF6B4FA0)];
 
@@ -278,7 +278,7 @@ class _StatsScreenState extends State<StatsScreen> {
               decoration: BoxDecoration(
                   color: (change >= 0 ? const Color(0xFF2E8B63) : const Color(0xFFB3463F)).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(change >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                Icon(change >= 0 ? Sf.trending_up_rounded : Sf.trending_down_rounded,
                     size: 15, color: change >= 0 ? const Color(0xFF2E8B63) : const Color(0xFFB3463F)),
                 const SizedBox(width: 3),
                 Text('${change.abs()}%',
@@ -343,15 +343,15 @@ class _StatsScreenState extends State<StatsScreen> {
     Widget row3(List<Widget> t) => Row(children: [t[0], const SizedBox(width: 10), t[1], const SizedBox(width: 10), t[2]]);
     if (kind == 0) {
       rows.add(row3([
-        _tile(Icons.menu_book_rounded, '$total', 'صفحات مقروءة'),
-        _tile(Icons.local_fire_department_rounded, '${UserStore.runNow(m)}', 'أيام المداومة'),
-        _tile(Icons.calendar_month_rounded, '$active', 'أيام نشطة'),
+        _tile(Sf.menu_book_rounded, '$total', 'صفحات مقروءة'),
+        _tile(Sf.local_fire_department_rounded, '${UserStore.runNow(m)}', 'أيام المداومة'),
+        _tile(Sf.calendar_month_rounded, '$active', 'أيام نشطة'),
       ]));
       rows.add(const SizedBox(height: 10));
       rows.add(row3([
-        _tile(Icons.today_rounded, '$today', 'صفحات اليوم'),
-        _tile(Icons.bar_chart_rounded, avg, 'معدل اليوم النشط'),
-        _tile(Icons.event_available_rounded, st.hasKhatma ? '${st.khatmaDone.length}/${st.khatmaDays}' : '-', 'أوراد الختمة'),
+        _tile(Sf.today_rounded, '$today', 'صفحات اليوم'),
+        _tile(Sf.bar_chart_rounded, avg, 'معدل اليوم النشط'),
+        _tile(Sf.event_available_rounded, st.hasKhatma ? '${st.khatmaDone.length}/${st.khatmaDays}' : '-', 'أوراد الختمة'),
       ]));
     } else if (kind == 1) {
       final mem = memorizedPages();
@@ -365,27 +365,27 @@ class _StatsScreenState extends State<StatsScreen> {
       final cut = now.subtract(Duration(days: n)).millisecondsSinceEpoch;
       final fresh = DayStore.I.hifzDone.where((h) => ((h['at'] as num?)?.toInt() ?? 0) >= cut).length;
       rows.add(row3([
-        _tile(Icons.school_rounded, '${mem.length}', 'صفحات محفوظة'),
-        _tile(Icons.verified_rounded, '$strong', 'صفحات متقنة'),
-        _tile(Icons.bookmark_added_rounded, '${st.memorized.length}', 'سور محفوظة'),
+        _tile(Sf.school_rounded, '${mem.length}', 'صفحات محفوظة'),
+        _tile(Sf.verified_rounded, '$strong', 'صفحات متقنة'),
+        _tile(Sf.bookmark_added_rounded, '${st.memorized.length}', 'سور محفوظة'),
       ]));
       rows.add(const SizedBox(height: 10));
       rows.add(row3([
-        _tile(Icons.mic_rounded, '$total', 'صفحات سمّعتها'),
-        _tile(Icons.error_outline_rounded, '$wrong', 'كلمات أخطأت فيها'),
-        _tile(Icons.add_task_rounded, '$fresh', 'حفظ جديد'),
+        _tile(Sf.mic_rounded, '$total', 'صفحات سمّعتها'),
+        _tile(Sf.error_outline_rounded, '$wrong', 'كلمات أخطأت فيها'),
+        _tile(Sf.add_task_rounded, '$fresh', 'حفظ جديد'),
       ]));
     } else {
       rows.add(row3([
-        _tile(Icons.wb_twilight_rounded, '$total', 'مجموع الأذكار'),
-        _tile(Icons.local_fire_department_rounded, '${UserStore.runNow(m)}', 'أيام المداومة'),
-        _tile(Icons.calendar_month_rounded, '$active', 'أيام نشطة'),
+        _tile(Sf.wb_twilight_rounded, '$total', 'مجموع الأذكار'),
+        _tile(Sf.local_fire_department_rounded, '${UserStore.runNow(m)}', 'أيام المداومة'),
+        _tile(Sf.calendar_month_rounded, '$active', 'أيام نشطة'),
       ]));
       rows.add(const SizedBox(height: 10));
       rows.add(row3([
-        _tile(Icons.today_rounded, '$today', 'أذكار اليوم'),
-        _tile(Icons.bar_chart_rounded, avg, 'معدل اليوم النشط'),
-        _tile(Icons.emoji_events_rounded, '${UserStore.longestRun(m)}', 'أطول مداومة'),
+        _tile(Sf.today_rounded, '$today', 'أذكار اليوم'),
+        _tile(Sf.bar_chart_rounded, avg, 'معدل اليوم النشط'),
+        _tile(Sf.emoji_events_rounded, '${UserStore.longestRun(m)}', 'أطول مداومة'),
       ]));
     }
     return rows;
@@ -437,24 +437,24 @@ class _StatsScreenState extends State<StatsScreen> {
     }
     final trend = w0 == 0 ? (w1 > 0 ? tr('بداية جديدة') : tr('لا تغيّر')) : (w1 >= w0 ? 'صاعد ${ar(((w1 - w0) * 100 / w0).round())}%' : 'نازل ${ar(((w0 - w1) * 100 / w0).round())}%');
     return [
-      _insight(Icons.today_rounded, tr('اليوم'), '${ar(today)} $unit', today == 0 ? tr('لم تبدأ اليوم بعد.') : ''),
+      _insight(Sf.today_rounded, tr('اليوم'), '${ar(today)} $unit', today == 0 ? tr('لم تبدأ اليوم بعد.') : ''),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: _insight(Icons.local_fire_department_rounded, tr('المداومة الحالية'), '${ar(run)} ${tr('يوم')}', '')),
+        Expanded(child: _insight(Sf.local_fire_department_rounded, tr('المداومة الحالية'), '${ar(run)} ${tr('يوم')}', '')),
         const SizedBox(width: 10),
-        Expanded(child: _insight(Icons.emoji_events_rounded, tr('أطول مداومة'), '${ar(best)} ${tr('يوم')}', '')),
+        Expanded(child: _insight(Sf.emoji_events_rounded, tr('أطول مداومة'), '${ar(best)} ${tr('يوم')}', '')),
       ]),
       const SizedBox(height: 10),
-      _insight(Icons.calendar_month_rounded, 'مجموع ${_monthNames[now.month - 1]}', '${ar(month)} $unit', ''),
+      _insight(Sf.calendar_month_rounded, 'مجموع ${_monthNames[now.month - 1]}', '${ar(month)} $unit', ''),
       const SizedBox(height: 10),
-      _insight(Icons.rule_rounded, tr('الانتظام في آخر 30 يومًا'), '${ar((act30 * 100 / 30).round())}%', '${ar(act30)} ${tr('يومًا نشطًا من 30')}'),
+      _insight(Sf.rule_rounded, tr('الانتظام في آخر 30 يومًا'), '${ar((act30 * 100 / 30).round())}%', '${ar(act30)} ${tr('يومًا نشطًا من 30')}'),
       const SizedBox(height: 10),
-      _insight(w1 >= w0 ? Icons.trending_up_rounded : Icons.trending_down_rounded, tr('الاتجاه'), trend,
+      _insight(w1 >= w0 ? Sf.trending_up_rounded : Sf.trending_down_rounded, tr('الاتجاه'), trend,
           'هذا الأسبوع ${ar(w1)} • الأسبوع الماضي ${ar(w0)}'),
       const SizedBox(height: 10),
-      _insight(Icons.person_rounded, tr('نمطك'), type, typeNote),
+      _insight(Sf.person_rounded, tr('نمطك'), type, typeNote),
       const SizedBox(height: 10),
-      _insight(Icons.event_rounded, tr('أنشط أيامك'), byDay[bestDay] == 0 ? '-' : tr(_dayFull[bestDay]), ''),
+      _insight(Sf.event_rounded, tr('أنشط أيامك'), byDay[bestDay] == 0 ? '-' : tr(_dayFull[bestDay]), ''),
       const SizedBox(height: 10),
       SoftCard(
         padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
@@ -501,7 +501,7 @@ class _StatsScreenState extends State<StatsScreen> {
         const SizedBox(height: 16),
         SoftButton(
             label: tr('التقرير الأسبوعي'),
-            icon: Icons.summarize_rounded,
+            icon: Sf.summarize_rounded,
             soft: true,
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyReportScreen()))),
       ]),

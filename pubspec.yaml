@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  cupertino_icons: ^1.0.8
+  video_player: ^2.9.2
   just_audio: ^0.9.42
   just_audio_background: ^0.0.1-beta.13
   shared_preferences: ^2.3.2

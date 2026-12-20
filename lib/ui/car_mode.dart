@@ -91,7 +91,7 @@ class CarScreen extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.close_rounded, color: Colors.white, size: 26),
+                          const Icon(Sf.close_rounded, color: Colors.white, size: 26),
                           const SizedBox(width: 8),
                           Text(tr('خروج'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                         ]),
@@ -99,7 +99,7 @@ class CarScreen extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  const Icon(Icons.directions_car_rounded, color: gold, size: 30),
+                  const Icon(Sf.directions_car_rounded, color: gold, size: 30),
                   const SizedBox(width: 8),
                   Text(tr('وضع السيارة'), style: const TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.w800)),
                 ]),
@@ -121,11 +121,11 @@ class CarScreen extends StatelessWidget {
                 const Spacer(),
                 // the mushaf reads from right to left: what comes next lies to the left
                 Row(textDirection: TextDirection.rtl, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  big(Icons.skip_next_rounded, 'السابقة', a.active ? a.previous : null),
-                  big(a.active && a.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, a.active && a.playing ? 'إيقاف مؤقت' : 'تشغيل',
+                  big(Sf.skip_next_rounded, 'السابقة', a.active ? a.previous : null),
+                  big(a.active && a.playing ? Sf.pause_rounded : Sf.play_arrow_rounded, a.active && a.playing ? 'إيقاف مؤقت' : 'تشغيل',
                       a.active ? a.toggle : _playFromLast,
                       size: 132, main: true),
-                  big(Icons.skip_previous_rounded, 'التالية', a.active ? a.next : null),
+                  big(Sf.skip_previous_rounded, 'التالية', a.active ? a.next : null),
                 ]),
                 const Spacer(),
               ]),

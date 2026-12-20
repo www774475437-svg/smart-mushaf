@@ -124,8 +124,8 @@ class _ListenScreenState extends State<ListenScreen> {
               return HeadedList(
                 padding: EdgeInsets.only(bottom: barRoom(context) + 70),
                 head: BigHead('استمع', actions: [
-                  (Icons.search_rounded, 'البحث', () => _go(const SearchScreen())),
-                  (Icons.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
+                  (Sf.search_rounded, 'البحث', () => _go(const SearchScreen())),
+                  (Sf.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
                 ]),
                 search: HeadSearch(hint: 'ابحث عن قارئ', onChanged: (v) => setState(() => _rq = v)),
                 children: [
@@ -144,7 +144,7 @@ class _ListenScreenState extends State<ListenScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         Row(children: [
-                          TintSquare(Icons.headphones_rounded, brown, size: 50),
+                          TintSquare(Sf.headphones_rounded, brown, size: 50),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -168,7 +168,7 @@ class _ListenScreenState extends State<ListenScreen> {
                             flex: 6,
                             child: SoftButton(
                               height: 50,
-                              icon: Icons.play_arrow_rounded,
+                              icon: Sf.play_arrow_rounded,
                               label: 'من حيث وقفت • ${ar(lp)}',
                               onTap: () {
                                 final ids = q.pageAyahs[lp];
@@ -183,7 +183,7 @@ class _ListenScreenState extends State<ListenScreen> {
                             child: SoftButton(
                               height: 50,
                               soft: true,
-                              icon: Icons.headphones_rounded,
+                              icon: Sf.headphones_rounded,
                               label: 'سورة ${surahName(ls)}',
                               onTap: () => AudioCtl.I.playSurah(ls),
                             ),
@@ -195,7 +195,7 @@ class _ListenScreenState extends State<ListenScreen> {
                   const SectionTitle('السور'),
                   ListCard([
                     RowTile(
-                      leading: TintSquare(Icons.format_list_numbered_rtl_rounded, brown),
+                      leading: TintSquare(Sf.format_list_numbered_rtl_rounded, listTone(0)),
                       title: 'كل السور بصوت ${cur.name}',
                       sub: tr('تشغيل أي سورة، وتنزيلها لتُسمع بلا إنترنت'),
                       onTap: () => _go(ReciterSurahsScreen(r: cur)),
@@ -212,7 +212,7 @@ class _ListenScreenState extends State<ListenScreen> {
                           Padding(
                             padding: const EdgeInsetsDirectional.only(end: 8),
                             child: ActionChip(
-                              avatar: Icon(Icons.play_arrow_rounded, size: 18, color: brown),
+                              avatar: Icon(Sf.play_arrow_rounded, size: 18, color: brown),
                               label: Text(surahName(s)),
                               onPressed: () {
                                 AudioCtl.I.playSurah(s);
@@ -237,19 +237,19 @@ class _ListenScreenState extends State<ListenScreen> {
                   const SectionTitle('التفاسير والشروح الصوتية'),
                   ListCard([
                     RowTile(
-                      leading: TintSquare(Icons.record_voice_over_rounded, brown),
+                      leading: TintSquare(Sf.record_voice_over_rounded, listTone(1)),
                       title: tr('المختصر في التفسير'),
                       sub: tr('تُتلى الآية ثم يُقرأ تفسيرها • مركز تفسير'),
                       onTap: () => _go(const MukhtasarAudioScreen()),
                     ),
                     RowTile(
-                      leading: TintSquare(Icons.school_rounded, brown),
+                      leading: TintSquare(Sf.school_rounded, listTone(2)),
                       title: tr('شرح تفسير ابن كثير'),
                       sub: tr('دروس الشيخ يحيى الحجوري، سورة سورة'),
                       onTap: () => _go(const HajuriTafsirScreen()),
                     ),
                     RowTile(
-                      leading: TintSquare(Icons.menu_book_rounded, brown),
+                      leading: TintSquare(Sf.menu_book_rounded, listTone(3)),
                       title: tr('مصحف الحجوري المرتل'),
                       sub: tr('سورة كاملة'),
                       onTap: () => _go(ReciterSurahsScreen(r: rs.hajuri)),
@@ -262,7 +262,7 @@ class _ListenScreenState extends State<ListenScreen> {
                   const SectionTitle('كل القرّاء'),
                   ListCard([
                     RowTile(
-                      leading: TintSquare(Icons.groups_rounded, brown),
+                      leading: TintSquare(Sf.groups_rounded, listTone(4)),
                       title: rs.all.isEmpty ? 'جميع القرّاء' : 'جميع القرّاء • ${ar(rs.all.length)} تلاوة',
                       sub: rs.all.isEmpty
                           ? (rs.loadingAll ? 'جارٍ تحميل القائمة…' : (rs.allError ?? 'تُحمَّل القائمة من الإنترنت أول مرة'))
@@ -313,7 +313,7 @@ class _ReciterListScreenState extends State<ReciterListScreen> {
             onChanged: (v) => setState(() => _q = v),
             decoration: InputDecoration(
               hintText: tr('ابحث عن قارئ'),
-              prefixIcon: const Icon(Icons.search_rounded),
+              prefixIcon: const Icon(Sf.search_rounded),
               filled: true,
               fillColor: Theme.of(context).colorScheme.surface,
               isDense: true,

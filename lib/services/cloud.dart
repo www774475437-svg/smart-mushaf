@@ -850,6 +850,62 @@ class Cloud extends ChangeNotifier {
 
   List<Map<String, dynamic>> _list(String k) => [for (final e in (config[k] as List? ?? const [])) Map<String, dynamic>.from(e as Map)];
   List<Map<String, dynamic>> get devLog => _list('log');
+
+  // The backgrounds of «المشاهدة» the developer adds for everyone. Their list lives in the shared
+  // settings; each picture is one document of its own (in durarPack), fetched once and kept.
+  List<Map<String, dynamic>> get wbg => _list('wbg');
+
+  /// Adds a picture for everyone. Returns an Arabic error text, or null when added.
+  Future<String?> wbgAddImage(Uint8List bytes, String name) async {
+    if (!isDev) return 'هذه لحساب المطوّر وحده.';
+    if (bytes.length > 700000) return 'الصورة كبيرة. اختر صورة أصغر.';
+    final id = '${DateTime.now().millisecondsSinceEpoch}';
+    try {
+      await _db.collection('durarPack').doc('bg_$id').set({'p': base64Encode(bytes), 'at': DateTime.now().millisecondsSinceEpoch});
+      await _db.collection('config').doc('main').set({
+        'wbg': [...wbg, {'id': id, 't': 'img', 'n': name}]
+      }, SetOptions(merge: true));
+      return null;
+    } catch (_) {
+      return 'تعذّرت الإضافة. تأكد من الاتصال بالإنترنت.';
+    }
+  }
+
+  /// Adds a looping video for everyone by its direct link.
+  Future<String?> wbgAddVideo(String url, String name) async {
+    if (!isDev) return 'هذه لحساب المطوّر وحده.';
+    final u = url.trim();
+    if (!u.startsWith('https://')) return 'ضع رابطًا مباشرًا للفيديو يبدأ بـ https';
+    try {
+      await _db.collection('config').doc('main').set({
+        'wbg': [...wbg, {'id': '${DateTime.now().millisecondsSinceEpoch}', 't': 'vid', 'n': name, 'u': u}]
+      }, SetOptions(merge: true));
+      return null;
+    } catch (_) {
+      return 'تعذّرت الإضافة. تأكد من الاتصال بالإنترنت.';
+    }
+  }
+
+  Future<void> wbgRemove(String id) async {
+    if (!isDev) return;
+    try {
+      await _db.collection('config').doc('main').set({
+        'wbg': [for (final e in wbg) if ('${e['id']}' != id) e]
+      }, SetOptions(merge: true));
+      await _db.collection('durarPack').doc('bg_$id').delete();
+    } catch (_) {}
+  }
+
+  Future<Uint8List?> wbgBytes(String id) async {
+    if (!ready) return null;
+    try {
+      final d = await _db.collection('durarPack').doc('bg_$id').get();
+      final p = d.data()?['p'];
+      return p is String && p.isNotEmpty ? base64Decode(p) : null;
+    } catch (_) {
+      return null;
+    }
+  }
   List<Map<String, dynamic>> get annLog => _list('ann');
 
   /// One more line in the record of what the developer did (the last 80 are kept).

@@ -116,7 +116,7 @@ class HintCard extends StatelessWidget {
   final String id, text;
   final IconData icon;
   final VoidCallback? onClose;
-  const HintCard({super.key, required this.id, required this.text, this.icon = Icons.touch_app_rounded, this.onClose});
+  const HintCard({super.key, required this.id, required this.text, this.icon = Sf.touch_app_rounded, this.onClose});
   @override
   Widget build(BuildContext context) {
     final st = AppSettings.I;
@@ -151,7 +151,7 @@ class HintCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: col.text.withValues(alpha: 0.10)),
-                child: Icon(Icons.close_rounded, size: 24, color: col.text),
+                child: Icon(Sf.close_rounded, size: 24, color: col.text),
               ),
             ),
           ),
@@ -782,7 +782,7 @@ class _BookPickerState extends State<_BookPicker> {
       if (edit) {
         trail = IconButton(
           tooltip: tr('تثبيت'),
-          icon: Icon(pins.contains(id) ? Icons.push_pin_rounded : Icons.push_pin_outlined, color: pins.contains(id) ? green : text.withValues(alpha: 0.35)),
+          icon: Icon(pins.contains(id) ? Sf.push_pin_rounded : Sf.push_pin_outlined, color: pins.contains(id) ? green : text.withValues(alpha: 0.35)),
           onPressed: () => _pin(id),
         );
       } else if (_loading.containsKey(id)) {
@@ -790,9 +790,9 @@ class _BookPickerState extends State<_BookPicker> {
             padding: const EdgeInsets.all(12),
             child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, value: _loading[id]! < 0.05 ? null : _loading[id])));
       } else if (on) {
-        trail = const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.check_circle_rounded, color: green));
+        trail = const Padding(padding: EdgeInsets.all(12), child: Icon(Sf.check_circle_rounded, color: green));
       } else if (t != null && !_has(t)) {
-        trail = IconButton(tooltip: tr('تحميل'), icon: const Icon(Icons.cloud_download_outlined, color: green), onPressed: () => _download(t));
+        trail = IconButton(tooltip: tr('تحميل'), icon: const Icon(Sf.cloud_download_outlined, color: green), onPressed: () => _download(t));
       } else {
         trail = const SizedBox(width: 48);
       }
@@ -828,7 +828,7 @@ class _BookPickerState extends State<_BookPicker> {
             child: Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 14, 16),
               child: Row(children: [
-                Icon(Icons.menu_book_rounded, color: brown, size: 30),
+                Icon(Sf.menu_book_rounded, color: brown, size: 30),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -836,7 +836,7 @@ class _BookPickerState extends State<_BookPicker> {
                     Text(tr('صفحات المصحف كما هي'), style: TextStyle(fontSize: 13.5, color: brown, height: 1.5)),
                   ]),
                 ),
-                if (sel.isEmpty) const Icon(Icons.check_circle_rounded, color: green, size: 26),
+                if (sel.isEmpty) const Icon(Sf.check_circle_rounded, color: green, size: 26),
               ]),
             ),
           ),
@@ -862,7 +862,7 @@ class _BookPickerState extends State<_BookPicker> {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
             child: Row(children: [
               edit
-                  ? circle(Icons.check_rounded, () => setState(() => edit = false), 'تم')
+                  ? circle(Sf.check_rounded, () => setState(() => edit = false), 'تم')
                   : Glass(
                       radius: 22,
                       child: InkWell(
@@ -882,7 +882,7 @@ class _BookPickerState extends State<_BookPicker> {
                   ),
                 ),
               ),
-              circle(Icons.close_rounded, () => Navigator.pop(context), 'إغلاق'),
+              circle(Sf.close_rounded, () => Navigator.pop(context), 'إغلاق'),
             ]),
           ),
           Expanded(
@@ -931,11 +931,11 @@ class _BookPickerState extends State<_BookPicker> {
                           ListTile(
                             key: ValueKey(sel[i]),
                             contentPadding: const EdgeInsetsDirectional.fromSTEB(18, 0, 6, 0),
-                            leading: ReorderableDragStartListener(index: i, child: Icon(Icons.drag_handle_rounded, color: brown)),
+                            leading: ReorderableDragStartListener(index: i, child: Icon(Sf.drag_handle_rounded, color: brown)),
                             title: Text(svc.byId(sel[i]).title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: text)),
                             trailing: IconButton(
                               tooltip: tr('إزالة'),
-                              icon: Icon(Icons.remove_circle_outline_rounded, color: text.withValues(alpha: 0.45)),
+                              icon: Icon(Sf.remove_circle_outline_rounded, color: text.withValues(alpha: 0.45)),
                               onPressed: () {
                                 setState(() => sel.removeAt(i));
                                 AppSettings.I.books = [...sel];
@@ -1062,7 +1062,7 @@ Future<void> showLanguagePicker(BuildContext context) {
           ListTile(
             title: Text(kLangNative[k] ?? codes[k]!, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: kLangNative.containsKey(k) && k != 'ar' ? Text(codes[k]!, style: const TextStyle(fontSize: 12)) : null,
-            trailing: AppSettings.I.lang == k ? const Icon(Icons.check_rounded, color: kEmerald) : null,
+            trailing: AppSettings.I.lang == k ? const Icon(Sf.check_rounded, color: kEmerald) : null,
             onTap: () {
               Navigator.pop(c);
               applyLanguage(context, k);

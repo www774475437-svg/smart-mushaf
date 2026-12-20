@@ -231,7 +231,7 @@ class _AyahSheetState extends State<AyahSheet> {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.record_voice_over_rounded, color: kGoldDeep),
+                    leading: const Icon(Sf.record_voice_over_rounded, color: kGoldDeep),
                     title: Text(tr('سمِّع هذه الصفحة')),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -240,7 +240,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 56),
                   ListTile(
-                    leading: const Icon(Icons.sticky_note_2_outlined, color: kGoldDeep),
+                    leading: const Icon(Sf.sticky_note_2_outlined, color: kGoldDeep),
                     title: Text(UserStore.I.notes.containsKey(g) ? tr('تعديل الملاحظة') : 'كتابة ملاحظة'),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -249,7 +249,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 56),
                   ListTile(
-                    leading: const Icon(Icons.image_outlined, color: kGoldDeep),
+                    leading: const Icon(Sf.image_outlined, color: kGoldDeep),
                     title: Text(tr('مشاركة الآية كصورة')),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -258,7 +258,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   const Divider(height: 1, indent: 56),
                   ListTile(
-                    leading: const Icon(Icons.repeat_one_rounded, color: kGoldDeep),
+                    leading: const Icon(Sf.repeat_one_rounded, color: kGoldDeep),
                     title: Text(tr('كرّر الآية للحفظ')),
                     subtitle: Text('عدد التكرار من الإعدادات: ${ar(AppSettings.I.repeatAyah)}'),
                     onTap: () {
@@ -270,7 +270,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   ),
                   if (kUnfinishedOn) const Divider(height: 1, indent: 56),
                   if (kUnfinishedOn) ListTile(
-                    leading: const Icon(Icons.lightbulb_outline_rounded, color: kGoldDeep),
+                    leading: const Icon(Sf.lightbulb_outline_rounded, color: kGoldDeep),
                     title: Text(tr('اسأل الذكاء الاصطناعي')),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -310,7 +310,7 @@ class _AyahSheetState extends State<AyahSheet> {
                     for (var i = 0; i < 4; i++) ...[
                       if (i > 0) const Divider(height: 1, indent: 56),
                       ListTile(
-                        leading: Icon(UserStore.I.fawasil[i] != null ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                        leading: Icon(UserStore.I.fawasil[i] != null ? Sf.bookmark_rounded : Sf.bookmark_border_rounded,
                             color: kFasilColors[i], size: 30),
                         title: Text(kFasilNames[i]),
                         subtitle: UserStore.I.fawasil[i] == null
@@ -321,7 +321,7 @@ class _AyahSheetState extends State<AyahSheet> {
                         trailing: UserStore.I.fawasil[i] == null
                             ? null
                             : IconButton(
-                                icon: const Icon(Icons.close_rounded, size: 20),
+                                icon: const Icon(Sf.close_rounded, size: 20),
                                 onPressed: () => UserStore.I.setFasil(i, null),
                               ),
                         onTap: () {
@@ -391,7 +391,7 @@ class _AyahSheetState extends State<AyahSheet> {
                       child: CircleAvatar(
                         radius: 15,
                         backgroundColor: Colors.grey.withValues(alpha: 0.22),
-                        child: const Icon(Icons.close_rounded, size: 18, color: kGoldDeep),
+                        child: const Icon(Sf.close_rounded, size: 18, color: kGoldDeep),
                       ),
                     ),
                   ],
@@ -403,7 +403,7 @@ class _AyahSheetState extends State<AyahSheet> {
                       onTap: _editNote,
                       padding: const EdgeInsets.all(12),
                       child: Row(children: [
-                        const Icon(Icons.sticky_note_2_outlined, size: 20, color: kGoldDeep),
+                        const Icon(Sf.sticky_note_2_outlined, size: 20, color: kGoldDeep),
                         const SizedBox(width: 8),
                         Expanded(child: Text(st.notes[g]!, style: const TextStyle(height: 1.6))),
                       ]),
@@ -418,7 +418,7 @@ class _AyahSheetState extends State<AyahSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         child: Row(
                           children: [
-                            Icon(firstColor != null ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                            Icon(firstColor != null ? Sf.bookmark_rounded : Sf.bookmark_border_rounded,
                                 color: kFasilColors[firstColor ?? 0], size: 28),
                             const SizedBox(width: 10),
                             Expanded(
@@ -444,7 +444,7 @@ class _AyahSheetState extends State<AyahSheet> {
                         onTap: _fawasil,
                         child: Row(
                           children: [
-                            Icon(Icons.format_list_bulleted_rounded, color: green),
+                            Icon(Sf.format_list_bulleted_rounded, color: green),
                             const SizedBox(width: 10),
                             Text(tr('الكل'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                             const Spacer(),
@@ -462,7 +462,7 @@ class _AyahSheetState extends State<AyahSheet> {
                       child: _Tile(
                         onTap: () => _play(q.surahEndG(ay.s), cont: true),
                         child: Row(children: [
-                          Icon(Icons.play_arrow_rounded, color: green, size: 28),
+                          Icon(Sf.play_arrow_rounded, color: green, size: 28),
                           const SizedBox(width: 8),
                           Text(tr('تشغيل'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                         ]),
@@ -473,7 +473,7 @@ class _AyahSheetState extends State<AyahSheet> {
                       child: _Tile(
                         onTap: _playTo,
                         child: Row(children: [
-                          Icon(Icons.play_arrow_rounded, color: green, size: 28),
+                          Icon(Sf.play_arrow_rounded, color: green, size: 28),
                           const SizedBox(width: 8),
                           Text(tr('تشغيل إلى'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                           const Spacer(),
@@ -488,7 +488,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   onTap: () => showReciterSheet(context, page: ay.page),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   child: Row(children: [
-                    Icon(Icons.mic_none_rounded, color: green),
+                    Icon(Sf.mic_none_rounded, color: green),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(Reciters.I.current.name,
@@ -539,7 +539,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   onTap: _openLibrary,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   child: Row(children: [
-                    Icon(Icons.local_library_rounded, color: green),
+                    Icon(Sf.local_library_rounded, color: green),
                     const SizedBox(width: 10),
                     Expanded(child: Text(tr('كل التفاسير'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16))),
                     const FwdIcon(color: Colors.grey),
@@ -553,7 +553,7 @@ class _AyahSheetState extends State<AyahSheet> {
                   },
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   child: Row(children: [
-                    Icon(Icons.add_circle_outline_rounded, color: green),
+                    Icon(Sf.add_circle_outline_rounded, color: green),
                     const SizedBox(width: 10),
                     Expanded(child: Text(tr('أضف تفسيرًا آخر'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16))),
                   ]),
@@ -562,7 +562,7 @@ class _AyahSheetState extends State<AyahSheet> {
                 _Tile(
                   onTap: () => openChroma(context, surah: ay.s, ayah: ay.a),
                   child: Row(children: [
-                    Icon(Icons.movie_creation_rounded, color: green),
+                    Icon(Sf.movie_creation_rounded, color: green),
                     const SizedBox(width: 10),
                     Expanded(child: Text(tr('اصنع مقطع فيديو من هذه الآية'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16))),
                     const FwdIcon(color: Colors.grey),
@@ -575,14 +575,14 @@ class _AyahSheetState extends State<AyahSheet> {
                       child: _Tile(
                         onTap: () => _copy('﴿${ay.text}﴾ $refText', 'نُسخت الآية'),
                         onLongPress: () => _copy('﴿${q.clean[g]}﴾ [سورة ${surahName(ay.s)}: ${ay.a}]', 'نُسخت بلا تشكيل'),
-                        child: Icon(Icons.copy_rounded, color: green),
+                        child: Icon(Sf.copy_rounded, color: green),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _Tile(
                         onTap: () => _copy('﴿${q.clean[g]}﴾ [سورة ${surahName(ay.s)}: ${ay.a}]', 'نُسخت بلا تشكيل'),
-                        child: Icon(Icons.text_fields_rounded, color: green),
+                        child: Icon(Sf.text_fields_rounded, color: green),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -593,7 +593,7 @@ class _AyahSheetState extends State<AyahSheet> {
                         onLongPress: () =>
                             Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShareImageScreen(g: g))),
                         child: Row(children: [
-                          Icon(Icons.ios_share_rounded, color: green),
+                          Icon(Sf.ios_share_rounded, color: green),
                           const SizedBox(width: 10),
                           Text(tr('مشاركة'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                           const Spacer(),
@@ -622,7 +622,7 @@ class _AyahSheetState extends State<AyahSheet> {
                             shape: BoxShape.circle,
                             border: Border.all(color: cur == null ? green : Colors.grey, width: cur == null ? 2.5 : 1.2),
                           ),
-                          child: Icon(Icons.block_rounded, size: 20, color: Colors.grey.withValues(alpha: 0.7)),
+                          child: Icon(Sf.block_rounded, size: 20, color: Colors.grey.withValues(alpha: 0.7)),
                         ),
                       ),
                       for (var i = 0; i < kHighlightColors.length; i++)
@@ -726,14 +726,14 @@ Future<void> showTafsirOrder(BuildContext context) => showModalBottomSheet<void>
                     final first = t.id == AppSettings.I.tafsirId;
                     return ListTile(
                       key: ValueKey(t.id),
-                      leading: ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.drag_handle_rounded))),
+                      leading: ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Sf.drag_handle_rounded))),
                       title: Text(t.title, style: TextStyle(fontWeight: FontWeight.w600, color: off ? Theme.of(c).hintColor : null)),
                       subtitle: first ? Text(tr('الأول'), style: TextStyle(color: green, fontSize: 12, fontWeight: FontWeight.w700)) : null,
                       trailing: first
                           ? null
                           : IconButton(
                               tooltip: tr(off ? 'أظهره' : 'أخفه'),
-                              icon: Icon(off ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: off ? null : green),
+                              icon: Icon(off ? Sf.visibility_off_outlined : Sf.visibility_outlined, color: off ? null : green),
                               onPressed: () {
                                 hideTafsir(t.id, !off);
                                 set(() {});
@@ -751,7 +751,7 @@ Future<void> showTafsirOrder(BuildContext context) => showModalBottomSheet<void>
                     await Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const TafsirsScreen()));
                     set(() {});
                   },
-                  icon: const Icon(Icons.library_add_rounded),
+                  icon: const Icon(Sf.library_add_rounded),
                   label: Text(tr('أضف تفسيرًا آخر')),
                 ),
               ),
@@ -851,7 +851,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ayah: q.clean[g],
                         g: g);
                   },
-                  icon: const Icon(Icons.auto_stories_outlined, size: 18),
+                  icon: const Icon(Sf.auto_stories_outlined, size: 18),
                   label: Text(tr('انشرها في «درر»')),
                 ),
               ),
@@ -863,7 +863,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 await showTafsirOrder(context);
                 if (mounted) setState(() {});
               },
-              icon: const Icon(Icons.tune_rounded, size: 18),
+              icon: const Icon(Sf.tune_rounded, size: 18),
               label: Text(tr('رتّب التفاسير')),
             ),
           ),
@@ -877,7 +877,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen()));
                 if (mounted) setState(() {});
               },
-              icon: const Icon(Icons.library_add_rounded),
+              icon: const Icon(Sf.library_add_rounded),
               label: Text(tr('أضف تفاسير أخرى أو تفسيرًا بلغة أخرى')),
             ),
           ),
@@ -910,9 +910,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
               IconButton(
                 tooltip: tr('حجم الخط'),
                 onPressed: () => setState(() => scale = scale >= 1.4 ? 0.9 : scale + 0.15),
-                icon: Icon(Icons.format_size_rounded, color: green),
+                icon: Icon(Sf.format_size_rounded, color: green),
               ),
-              _navBtn(Icons.chevron_right_rounded, () => _move(-1)),
+              _navBtn(Sf.chevron_right_rounded, () => _move(-1)),
               const SizedBox(width: 8),
               Expanded(
                 child: Container(
@@ -923,7 +923,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              _navBtn(Icons.chevron_left_rounded, () => _move(1)),
+              _navBtn(Sf.chevron_left_rounded, () => _move(1)),
             ],
           ),
         ),
@@ -1067,27 +1067,27 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
-                                if (kDurarOn && widget.t.lang == 'ar') _act(Icons.auto_stories_outlined, 'درر', () => _durra(stripTashkeel(text))),
-                                _act(Icons.copy_rounded, 'نسخ', () {
+                                if (kDurarOn && widget.t.lang == 'ar') _act(Sf.auto_stories_outlined, 'درر', () => _durra(stripTashkeel(text))),
+                                _act(Sf.copy_rounded, 'نسخ', () {
                                   Clipboard.setData(ClipboardData(text: '${widget.t.title} ${widget.refText}:\n${stripTashkeel(text)}'));
                                   toast(context, tr('نُسخ التفسير'));
                                 }),
-                                _act(Icons.ios_share_rounded, 'مشاركة', () {
+                                _act(Sf.ios_share_rounded, 'مشاركة', () {
                                   Share.share(
                                       '﴿${QuranData.I.clean[widget.g]}﴾ ${widget.refText}\n\n${widget.t.title}:\n${stripTashkeel(text)}');
                                 }),
-                                _act(Icons.image_outlined, 'صورة', () {
+                                _act(Sf.image_outlined, 'صورة', () {
                                   Navigator.of(context).push(MaterialPageRoute(
                                       builder: (_) => ShareImageScreen(g: widget.g, tafsir: stripTashkeel(text), tafsirName: widget.t.title)));
                                 }),
                                 if (!first)
-                                  _act(Icons.push_pin_outlined, 'الأول', () {
+                                  _act(Sf.push_pin_outlined, 'الأول', () {
                                     AppSettings.I.tafsirId = widget.t.id;
                                     toast(context, 'صار ${widget.t.title} هو التفسير الأول');
                                     widget.onChanged?.call();
                                   }),
                                 if (!first)
-                                  _act(Icons.visibility_off_outlined, 'إخفاء', () {
+                                  _act(Sf.visibility_off_outlined, 'إخفاء', () {
                                     hideTafsir(widget.t.id, true);
                                     toast(context, 'أُخفي ${widget.t.title}. تعيده من «رتّب التفاسير».');
                                     widget.onChanged?.call();

@@ -72,7 +72,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.lightbulb_rounded, color: Colors.white, size: 34),
+                    Icon(Sf.lightbulb_rounded, color: Colors.white, size: 34),
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -90,7 +90,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                         style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
                         onPressed: () => showSoon(context),
-                        icon: const Icon(Icons.question_answer_rounded),
+                        icon: const Icon(Sf.question_answer_rounded),
                         label: Text(tr('اسأل عن الصفحة')),
                       ),
                     ),
@@ -100,7 +100,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                         style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
                         onPressed: () => showSoon(context, title: tr('تفسير ابن عثيمين')),
-                        icon: const Icon(Icons.menu_book_rounded),
+                        icon: const Icon(Sf.menu_book_rounded),
                         label: Text(tr('ابن عثيمين')),
                       ),
                     ),
@@ -116,8 +116,8 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
             onSubmitted: (_) => _doSearch(),
             decoration: InputDecoration(
               hintText: tr('ابحث عن معنى في التفسير… (مثال: الصبر)'),
-              prefixIcon: const Icon(Icons.manage_search_rounded),
-              suffixIcon: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: _doSearch),
+              prefixIcon: const Icon(Sf.manage_search_rounded),
+              suffixIcon: IconButton(icon: const Icon(Sf.arrow_back_rounded), onPressed: _doSearch),
               filled: true,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
             ),
@@ -183,7 +183,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
               children: [
                 IconButton.filledTonal(
                   onPressed: page > 1 ? () => setState(() => page--) : null,
-                  icon: const Icon(Icons.chevron_right_rounded),
+                  icon: const Icon(Sf.chevron_right_rounded),
                 ),
                 Expanded(
                   child: Column(
@@ -205,7 +205,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
               children: [
                 TextButton.icon(
                   onPressed: () => MushafScreen.open(context, page),
-                  icon: const Icon(Icons.menu_book_rounded),
+                  icon: const Icon(Sf.menu_book_rounded),
                   label: Text(tr('افتح الصفحة في المصحف')),
                 ),
                 // a man reads the tafsir, not the phone's voice: «المختصر الصوتي», ayah then its meaning
@@ -223,7 +223,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                         if (ids.isEmpty) return;
                         a.playRange(ids.first, ids.last, reciter: Reciters.I.mukhtasar);
                       },
-                      icon: Icon(on ? Icons.stop_rounded : Icons.headphones_rounded),
+                      icon: Icon(on ? Sf.stop_rounded : Sf.headphones_rounded),
                       label: Text(on ? tr('إيقاف') : tr('استمع: المختصر الصوتي')),
                     );
                   },
@@ -238,7 +238,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
               borderRadius: BorderRadius.circular(18),
               child: ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                leading: const IconSquare(Icons.history_edu_rounded, Color(0xFF6D4C41)),
+                leading: const IconSquare(Sf.history_edu_rounded, Color(0xFF6D4C41)),
                 title: Text(tr('أسباب النزول'), style: TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(tr('الصحيح المسند من أسباب النزول — مقبل الوادعي')),
                 trailing: const FwdIcon(),

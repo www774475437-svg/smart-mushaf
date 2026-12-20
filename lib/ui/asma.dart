@@ -65,7 +65,7 @@ class _AsmaScreenState extends State<AsmaScreen> {
               child: AnimatedRotation(
                 turns: on ? 0.5 : 0,
                 duration: const Duration(milliseconds: 220),
-                child: Icon(Icons.expand_more_rounded, size: 20, color: softInk(context)),
+                child: Icon(Sf.expand_more_rounded, size: 20, color: softInk(context)),
               ),
             ),
             Center(
@@ -108,7 +108,7 @@ class _AsmaScreenState extends State<AsmaScreen> {
           alignment: AlignmentDirectional.centerEnd,
           child: SoftButton(
             label: tr('الشرح كاملًا والأدلة'),
-            icon: Icons.menu_book_rounded,
+            icon: Sf.menu_book_rounded,
             soft: true,
             height: 44,
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NameScreen(index: i))),
@@ -147,7 +147,7 @@ class _AsmaScreenState extends State<AsmaScreen> {
                         }),
                         decoration: InputDecoration(
                           hintText: tr('بحث عن اسم أو معنى'),
-                          prefixIcon: const Icon(Icons.search_rounded),
+                          prefixIcon: const Icon(Sf.search_rounded),
                           filled: true,
                           fillColor: Theme.of(context).colorScheme.surface,
                           isDense: true,

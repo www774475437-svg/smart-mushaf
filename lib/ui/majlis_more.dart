@@ -26,45 +26,45 @@ class HalaqaTools extends StatelessWidget {
     return GroupCard(title: 'أدوات المحفظة', children: [
       if (!teacher && me != null)
         GroupTile(
-            icon: Icons.style_outlined,
+            icon: Sf.style_outlined,
             color: kEmerald,
             title: tr('بطاقاتي اليومية'),
             subtitle: '${tr('أيام متتالية')}: ${ar(me.streak)}${h.kids ? ' • ${tr('نجومي')}: ${ar(me.stars)}' : ''}',
             onTap: () => go(CardsScreen(h: h, number: me.number, name: me.name))),
-      GroupTile(icon: Icons.military_tech_outlined, color: kGoldDeep, title: tr('لوحة الشرف'), subtitle: tr('أكثر الطلاب التزامًا هذا الأسبوع'), onTap: () => go(HonourScreen(h: h))),
+      GroupTile(icon: Sf.military_tech_outlined, color: kGoldDeep, title: tr('لوحة الشرف'), subtitle: tr('أكثر الطلاب التزامًا هذا الأسبوع'), onTap: () => go(HonourScreen(h: h))),
       GroupTile(
-          icon: Icons.play_lesson_outlined,
+          icon: Sf.play_lesson_outlined,
           color: kEmerald,
           title: tr('الدروس'),
           subtitle: h.lessons.isEmpty ? tr('قرآن وتجويد وتعليم') : '${h.lessons.last['title']}',
           onTap: () => go(LessonsScreen(h: h))),
       GroupTile(
-          icon: Icons.workspace_premium_outlined,
+          icon: Sf.workspace_premium_outlined,
           color: kGoldDeep,
           title: tr('الشهادات'),
           subtitle: teacher ? '${ar(h.certs.length)} ${tr('شهادة صادرة')}' : tr('شهاداتي، والتحقق من شهادة'),
           onTap: () => go(CertsScreen(h: h))),
       GroupTile(
-          icon: Icons.account_tree_outlined,
+          icon: Sf.account_tree_outlined,
           color: kEmerald,
           title: h.women ? tr('سند المعلّمة وإجازتها') : tr('سند الشيخ وإجازته'),
           subtitle: h.sanad.isEmpty ? tr('لم يُكتب بعد') : h.sanad.split('\n').first,
           onTap: () => go(SanadScreen(h: h))),
       GroupTile(
-          icon: Icons.emoji_events_outlined,
+          icon: Sf.emoji_events_outlined,
           color: kGoldDeep,
           title: tr('المسابقات'),
           subtitle: h.comps.isEmpty ? tr('لا مسابقة الآن') : '${h.comps.last['title']}',
           onTap: () => go(CompsScreen(h: h))),
       GroupTile(
-          icon: Icons.event_available_outlined,
+          icon: Sf.event_available_outlined,
           color: kEmerald,
           title: tr('موعد خاص مع الشيخ'),
           subtitle: teacher ? (waiting > 0 ? '${ar(waiting)} ${tr('طلب ينتظر')}' : tr('لا طلبات')) : tr('احجز وقتًا للتسميع وحدك'),
           onTap: () => go(BookingsScreen(h: h))),
       if (teacher)
         GroupTile(
-            icon: Icons.draw_outlined,
+            icon: Sf.draw_outlined,
             color: kEmerald,
             title: tr('توقيع الشيخ'),
             subtitle: h.sig.isEmpty ? tr('لم يوقّع بعد') : tr('محفوظ، ويظهر على الشهادات'),
@@ -84,14 +84,14 @@ class MyWirdCard extends StatelessWidget {
     return GroupCard(title: 'وِردي وخطتي من الشيخ', children: [
       if (m.wird.isNotEmpty)
         ListTile(
-          leading: Icon(m.wirdDone ? Icons.check_circle_rounded : Icons.bookmark_outline_rounded, color: m.wirdDone ? kEmerald : kGoldDeep),
+          leading: Icon(m.wirdDone ? Sf.check_circle_rounded : Sf.bookmark_outline_rounded, color: m.wirdDone ? kEmerald : kGoldDeep),
           title: Text(m.wird, style: const TextStyle(height: 1.6)),
           subtitle: Text(m.wirdDone ? tr('أقرّ الشيخ أنك أتممته') : tr('سمّعه في الحلقة، أو سجّله بصوتك وأرسله للشيخ من المنتدى (زر القفل)'), style: const TextStyle(fontSize: 12)),
         ),
       for (final p in m.plan)
         ListTile(
           dense: true,
-          leading: Icon(p['done'] == true ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: p['done'] == true ? kEmerald : null),
+          leading: Icon(p['done'] == true ? Sf.check_box_rounded : Sf.check_box_outline_blank_rounded, color: p['done'] == true ? kEmerald : null),
           title: Text('${p['x']}'),
         ),
     ]);
@@ -147,7 +147,7 @@ class _StudentToolsState extends State<StudentTools> {
     return Column(children: [
       GroupCard(title: 'الوِرد وخطة الحفظ', children: [
         GroupTile(
-            icon: Icons.bookmark_outline_rounded,
+            icon: Sf.bookmark_outline_rounded,
             color: kGoldDeep,
             title: tr('وِرده الحالي'),
             subtitle: m.wird.isEmpty ? tr('لم يُحدَّد') : m.wird,
@@ -168,11 +168,11 @@ class _StudentToolsState extends State<StudentTools> {
             value: p['done'] == true,
             controlAffinity: ListTileControlAffinity.leading,
             title: Text('${p['x']}'),
-            secondary: IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => up(() => m.plan.remove(p))),
+            secondary: IconButton(icon: const Icon(Sf.close_rounded, size: 18), onPressed: () => up(() => m.plan.remove(p))),
             onChanged: (v) => up(() => p['done'] = v == true),
           ),
         ListTile(
-            leading: const Icon(Icons.add_rounded, color: kEmerald),
+            leading: const Icon(Sf.add_rounded, color: kEmerald),
             title: Text(tr('أضف خطوة إلى خطة الحفظ')),
             onTap: () async {
               final v = await askText(context, 'خطوة في الخطة', hint: tr('مثال: جزء عمّ في شهر'));
@@ -180,9 +180,9 @@ class _StudentToolsState extends State<StudentTools> {
             }),
       ]),
       GroupCard(title: 'الشهادات والتقارير', children: [
-        GroupTile(icon: Icons.workspace_premium_outlined, color: kGoldDeep, title: tr('إصدار شهادة له'), subtitle: tr('باسم الشيخ وتوقيعه، ولها رقم ورمز للتحقق'), onTap: () => go(IssueCertScreen(h: h, m: m))),
-        GroupTile(icon: Icons.badge_outlined, color: kEmerald, title: tr('صفحته كما يراها الناس'), subtitle: tr('تُفتح بعد مسح رمز الشهادة'), onTap: () => go(StudentProfileScreen(h: h, m: m))),
-        GroupTile(icon: Icons.family_restroom_rounded, color: kGoldDeep, title: tr('تقرير الشهر لوليّ الأمر'), subtitle: tr('الحضور والدرجات والحفظ في رسالة تُرسل'), onTap: () => Share.share(_report())),
+        GroupTile(icon: Sf.workspace_premium_outlined, color: kGoldDeep, title: tr('إصدار شهادة له'), subtitle: tr('باسم الشيخ وتوقيعه، ولها رقم ورمز للتحقق'), onTap: () => go(IssueCertScreen(h: h, m: m))),
+        GroupTile(icon: Sf.badge_outlined, color: kEmerald, title: tr('صفحته كما يراها الناس'), subtitle: tr('تُفتح بعد مسح رمز الشهادة'), onTap: () => go(StudentProfileScreen(h: h, m: m))),
+        GroupTile(icon: Sf.family_restroom_rounded, color: kGoldDeep, title: tr('تقرير الشهر لوليّ الأمر'), subtitle: tr('الحضور والدرجات والحفظ في رسالة تُرسل'), onTap: () => Share.share(_report())),
       ]),
     ]);
   }
@@ -198,7 +198,7 @@ class CertsScreen extends StatelessWidget {
     final list = teacher ? h.certs : h.certs.where((c) => c['n'] == st.myNumber).toList();
     return Scaffold(
       appBar: AppBar(title: Text(tr('الشهادات')), actions: [
-        BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
+        BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Sf.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
       ]),
       body: ListView(padding: barPad(context, const EdgeInsets.only(top: 8, bottom: 40)), children: [
         if (teacher)
@@ -214,7 +214,7 @@ class CertsScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               child: ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                leading: const Icon(Icons.workspace_premium_rounded, color: kGoldDeep, size: 30),
+                leading: const Icon(Sf.workspace_premium_rounded, color: kGoldDeep, size: 30),
                 title: Text('${c['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${c['name']} • ${c['no']} • ${dateText((c['t'] as num).toInt())}', style: const TextStyle(fontSize: 12)),
                 trailing: const FwdIcon(),
@@ -244,7 +244,7 @@ class _SanadScreenState extends State<SanadScreen> {
       appBar: AppBar(title: Text(h.women ? tr('سند المعلّمة وإجازتها') : tr('سند الشيخ وإجازته'))),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         GroupCard(children: [
-          GroupTile(icon: Icons.person_rounded, color: kEmeraldDark, title: h.sheikh, subtitle: h.name, trailing: const SizedBox.shrink()),
+          GroupTile(icon: Sf.person_rounded, color: kEmeraldDark, title: h.sheikh, subtitle: h.name, trailing: const SizedBox.shrink()),
           Padding(
             padding: const EdgeInsets.all(18),
             child: Text(h.sanad.isEmpty ? tr('لم يُكتب السند بعد.') : h.sanad, style: const TextStyle(height: 1.9, fontSize: 15.5)),
@@ -263,13 +263,13 @@ class _SanadScreenState extends State<SanadScreen> {
                     MajlisStore.I.save();
                     setState(() {});
                   },
-                  icon: const Icon(Icons.edit_outlined),
+                  icon: const Icon(Sf.edit_outlined),
                   label: Text(tr('اكتب السند'))),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   onPressed: () => showSoon(context, title: tr('صورة الإجازة')),
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  icon: const Icon(Sf.add_photo_alternate_outlined),
                   label: Text(tr('أضف صورة الإجازة'))),
             ]),
           ),
@@ -324,9 +324,9 @@ class _CompsScreenState extends State<CompsScreen> {
                     child: Text(ar(i + 1), style: TextStyle(fontWeight: FontWeight.w700, color: i == 0 ? Colors.black : null))),
                 title: Text(rank[i].name),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (teacher && c['open'] != false) IconButton(icon: const Icon(Icons.remove_circle_outline_rounded), onPressed: () => give(rank[i], -1)),
+                  if (teacher && c['open'] != false) IconButton(icon: const Icon(Sf.remove_circle_outline_rounded), onPressed: () => give(rank[i], -1)),
                   Text('${ar(of(rank[i]))} ${tr('نقطة')}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if (teacher && c['open'] != false) IconButton(icon: const Icon(Icons.add_circle_rounded, color: kEmerald), onPressed: () => give(rank[i], 1)),
+                  if (teacher && c['open'] != false) IconButton(icon: const Icon(Sf.add_circle_rounded, color: kEmerald), onPressed: () => give(rank[i], 1)),
                 ]),
               ),
             if (teacher)
@@ -360,7 +360,7 @@ class _CompsScreenState extends State<CompsScreen> {
                 up(() => h.comps.add({'id': 'k${_now()}', 'title': t, 'prize': p ?? '', 't': _now(), 'open': true, 'pts': <String, dynamic>{}}));
                 MajlisStore.I.send(h, 'a', '${tr('مسابقة جديدة')}: $t');
               },
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(Sf.add_rounded),
               label: Text(tr('مسابقة جديدة')))
           : null,
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 100)), children: [
@@ -370,7 +370,7 @@ class _CompsScreenState extends State<CompsScreen> {
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: ListTile(
-              leading: const Icon(Icons.emoji_events_rounded, color: kGoldDeep),
+              leading: const Icon(Sf.emoji_events_rounded, color: kGoldDeep),
               title: Row(children: [
                 Flexible(child: Text('${c['title']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                 Tag(c['open'] == false ? 'انتهت' : 'جارية', c['open'] == false ? _red : kEmerald),
@@ -378,7 +378,7 @@ class _CompsScreenState extends State<CompsScreen> {
               subtitle: Text(dateText((c['t'] as num).toInt()), style: const TextStyle(fontSize: 12)),
               trailing: teacher
                   ? IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      icon: const Icon(Sf.delete_outline_rounded),
                       onPressed: () async {
                         if (await askSure(context, 'حذف المسابقة؟')) up(() => h.comps.remove(c));
                       })
@@ -427,7 +427,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 up(() => h.books.add({'n': st.myNumber, 'm': st.displayName(h), 'when': '${d.isEmpty ? '' : '$d • '}${t.format(context)}', 't': _now()}));
                 toast(context, 'وصل طلبك إلى الشيخ');
               },
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(Sf.add_rounded),
               label: Text(tr('اطلب موعدًا'))),
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 100)), children: [
         Padding(
@@ -439,7 +439,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: ListTile(
-              leading: const Icon(Icons.event_available_rounded, color: kGoldDeep),
+              leading: const Icon(Sf.event_available_rounded, color: kGoldDeep),
               title: Row(children: [
                 Flexible(child: Text('${b['when']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
                 if (b['state'] == 'ok') const Tag('مقبول', kEmerald),
@@ -449,9 +449,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
               subtitle: Text('${b['m']} • ${agoText((b['t'] as num).toInt())}', style: const TextStyle(fontSize: 12)),
               trailing: teacher && b['state'] == null
                   ? Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(icon: const Icon(Icons.close_rounded, color: _red), onPressed: () => up(() => b['state'] = 'no')),
+                      IconButton(icon: const Icon(Sf.close_rounded, color: _red), onPressed: () => up(() => b['state'] = 'no')),
                       IconButton(
-                          icon: const Icon(Icons.check_circle_rounded, color: kEmerald),
+                          icon: const Icon(Sf.check_circle_rounded, color: kEmerald),
                           onPressed: () {
                             up(() => b['state'] = 'ok');
                             st.send(h, 't', '${tr('قُبل موعدك الخاص')}: ${b['when']}', to: '${b['n']}');

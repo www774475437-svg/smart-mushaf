@@ -81,7 +81,7 @@ class _AccountScreenState extends State<AccountScreen> {
             SoftCard(
               child: c.signedIn
                   ? Row(children: [
-                      Icon(Icons.cloud_done_rounded, color: brownOf(context)),
+                      Icon(Sf.cloud_done_rounded, color: brownOf(context)),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -96,7 +96,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       const SizedBox(height: 12),
                       SoftButton(
                           label: tr(c.busy ? 'لحظة…' : 'ادخل بحسابك'),
-                          icon: Icons.login_rounded,
+                          icon: Sf.login_rounded,
                           onTap: c.busy ? null : () => durarSignIn(context)),
                     ]),
             ),
@@ -122,9 +122,9 @@ class _AccountScreenState extends State<AccountScreen> {
                 ]),
               ),
               const SizedBox(height: 14),
-              SoftButton(label: tr(busy ? 'لحظة…' : 'انسخ الآن'), icon: Icons.cloud_upload_rounded, onTap: busy ? null : () => _run(c.backup, 'حُفظت نسختك في حسابك')),
+              SoftButton(label: tr(busy ? 'لحظة…' : 'انسخ الآن'), icon: Sf.cloud_upload_rounded, onTap: busy ? null : () => _run(c.backup, 'حُفظت نسختك في حسابك')),
               const SizedBox(height: 10),
-              SoftButton(label: tr('استرجع نسختي إلى هذا الهاتف'), icon: Icons.cloud_download_rounded, soft: true, onTap: busy ? null : _restore),
+              SoftButton(label: tr('استرجع نسختي إلى هذا الهاتف'), icon: Sf.cloud_download_rounded, soft: true, onTap: busy ? null : _restore),
               Padding(
                 padding: const EdgeInsets.fromLTRB(6, 14, 6, 0),
                 child: Text(tr('تشمل النسخة: آخر صفحة، العلامات والفواصل والتظليل، الملاحظات، الختمة، خريطة الحفظ والأخطاء، إحصائيات القراءة والتسميع، وبنود «اليوم». لا يراها غيرك.'),
@@ -136,7 +136,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
                   onTap: () => pickFace(context),
                   child: Row(children: [
-                    Icon(Icons.account_circle_rounded, color: brownOf(context)),
+                    Icon(Sf.account_circle_rounded, color: brownOf(context)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -152,19 +152,19 @@ class _AccountScreenState extends State<AccountScreen> {
             const SizedBox(height: 14),
             ListCard([
               RowTile(
-                leading: TintSquare(Icons.gavel_rounded, brownOf(context), size: 38),
+                leading: TintSquare(Sf.gavel_rounded, brownOf(context), size: 38),
                 title: tr('شروط الاستخدام'),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DurarTermsScreen())),
               ),
               RowTile(
-                leading: TintSquare(Icons.block_rounded, brownOf(context), size: 38),
+                leading: TintSquare(Sf.block_rounded, brownOf(context), size: 38),
                 title: tr('المحجوبون'),
                 sub: tr('من حجبتَهم في «درر»'),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlockedScreen())),
               ),
               if (c.signedIn)
                 RowTile(
-                  leading: const TintSquare(Icons.person_remove_outlined, Color(0xFFB3261E), size: 38),
+                  leading: const TintSquare(Sf.person_remove_outlined, Color(0xFFB3261E), size: 38),
                   title: tr('حذف الحساب'),
                   sub: tr('يُحذف حسابك وكل ما فيه نهائيًّا'),
                   onTap: c.busy ? null : () => deleteAccountFlow(context),
@@ -176,7 +176,7 @@ class _AccountScreenState extends State<AccountScreen> {
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16), textStyle: const TextStyle(fontFamily: 'Tajawal', fontSize: 13, fontWeight: FontWeight.w700)),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
-                icon: const Icon(Icons.save_alt_rounded, size: 18),
+                icon: const Icon(Sf.save_alt_rounded, size: 18),
                 label: Text(tr('النسخ اليدوي')),
               ),
             ),

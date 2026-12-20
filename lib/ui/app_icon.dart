@@ -127,7 +127,7 @@ Future<void> showAppIconPicker(BuildContext context, {VoidCallback? onChanged}) 
                               ),
                             ),
                             if (appIconsHidden().contains(i.$2))
-                              const Positioned.fill(child: Center(child: Icon(Icons.visibility_off_rounded, color: Colors.white, size: 26))),
+                              const Positioned.fill(child: Center(child: Icon(Sf.visibility_off_rounded, color: Colors.white, size: 26))),
                           ]),
                         ),
                         const SizedBox(height: 8),

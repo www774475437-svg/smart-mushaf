@@ -71,7 +71,7 @@ void showTasmeeRangeSheet(BuildContext context) {
                           toG: to,
                           rangeName: bySurah ? 'سورة ${surahName(surah)}' : 'الجزء ${ar(juz)}')));
                 },
-                icon: const Icon(Icons.mic_rounded),
+                icon: const Icon(Sf.mic_rounded),
                 label: Text(tr('ابدأ التسميع')),
               ),
             ],
@@ -112,26 +112,26 @@ class AchievementsScreen extends StatelessWidget {
           }
           final groups = <String, List<_Badge>>{
             'المداومة': [
-              _Badge('ثلاثة أيام متتالية', 'اقرأ ثلاثة أيام بلا انقطاع', Icons.local_fire_department_rounded, st.streak, 3),
-              _Badge('أسبوع متصل', 'سبعة أيام بلا انقطاع', Icons.local_fire_department_rounded, st.streak, 7),
-              _Badge('شهر متصل', 'ثلاثون يومًا بلا انقطاع', Icons.local_fire_department_rounded, st.streak, 30),
+              _Badge('ثلاثة أيام متتالية', 'اقرأ ثلاثة أيام بلا انقطاع', Sf.local_fire_department_rounded, st.streak, 3),
+              _Badge('أسبوع متصل', 'سبعة أيام بلا انقطاع', Sf.local_fire_department_rounded, st.streak, 7),
+              _Badge('شهر متصل', 'ثلاثون يومًا بلا انقطاع', Sf.local_fire_department_rounded, st.streak, 30),
             ],
             'القراءة': [
-              _Badge('جزء كامل', 'اقرأ عشرين صفحة', Icons.menu_book_rounded, read, 20),
-              _Badge('مئة صفحة', 'اقرأ مئة صفحة', Icons.menu_book_rounded, read, 100),
-              _Badge('ختمة', 'اقرأ ست مئة وأربع صفحات', Icons.auto_stories_rounded, read, 604),
+              _Badge('جزء كامل', 'اقرأ عشرين صفحة', Sf.menu_book_rounded, read, 20),
+              _Badge('مئة صفحة', 'اقرأ مئة صفحة', Sf.menu_book_rounded, read, 100),
+              _Badge('ختمة', 'اقرأ ست مئة وأربع صفحات', Sf.auto_stories_rounded, read, 604),
             ],
             'الحفظ والتسميع': [
-              _Badge('أول صفحة متقنة', 'سمِّع صفحة بلا أخطاء', Icons.verified_rounded, strong, 1),
-              _Badge('جزء متقن', 'عشرون صفحة بلا أخطاء', Icons.verified_rounded, strong, 20),
-              _Badge('خمسة أجزاء', 'مئة صفحة بلا أخطاء', Icons.workspace_premium_rounded, strong, 100),
-              _Badge('حافظ', 'المصحف كله بلا أخطاء', Icons.workspace_premium_rounded, strong, 604),
-              _Badge('خمسون تسميعًا', 'سمِّع خمسين صفحة', Icons.mic_rounded, tp, 50),
+              _Badge('أول صفحة متقنة', 'سمِّع صفحة بلا أخطاء', Sf.verified_rounded, strong, 1),
+              _Badge('جزء متقن', 'عشرون صفحة بلا أخطاء', Sf.verified_rounded, strong, 20),
+              _Badge('خمسة أجزاء', 'مئة صفحة بلا أخطاء', Sf.workspace_premium_rounded, strong, 100),
+              _Badge('حافظ', 'المصحف كله بلا أخطاء', Sf.workspace_premium_rounded, strong, 604),
+              _Badge('خمسون تسميعًا', 'سمِّع خمسين صفحة', Sf.mic_rounded, tp, 50),
             ],
             'الاختبارات': [
-              _Badge('خمسون جوابًا صحيحًا', 'في أي اختبار', Icons.quiz_rounded, qr, 50),
-              _Badge('خمس مئة جواب صحيح', 'في أي اختبار', Icons.quiz_rounded, qr, 500),
-              _Badge('بلا أخطاء', 'أجب عن كل «أسئلة أخطائي»', Icons.task_alt_rounded, st.mistakes.isEmpty && qr > 0 ? 1 : 0, 1),
+              _Badge('خمسون جوابًا صحيحًا', 'في أي اختبار', Sf.quiz_rounded, qr, 50),
+              _Badge('خمس مئة جواب صحيح', 'في أي اختبار', Sf.quiz_rounded, qr, 500),
+              _Badge('بلا أخطاء', 'أجب عن كل «أسئلة أخطائي»', Sf.task_alt_rounded, st.mistakes.isEmpty && qr > 0 ? 1 : 0, 1),
             ],
           };
           final all = groups.values.expand((e) => e).toList();
@@ -143,10 +143,10 @@ class AchievementsScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
                 child: Row(children: [
                   for (final e in [
-                    ('متقنة', strong, Icons.verified_rounded),
-                    ('مقروءة', read, Icons.menu_book_rounded),
-                    ('مسمَّعة', tp, Icons.mic_rounded),
-                    ('أيام متتالية', st.streak, Icons.local_fire_department_rounded),
+                    ('متقنة', strong, Sf.verified_rounded),
+                    ('مقروءة', read, Sf.menu_book_rounded),
+                    ('مسمَّعة', tp, Sf.mic_rounded),
+                    ('أيام متتالية', st.streak, Sf.local_fire_department_rounded),
                   ])
                     Expanded(
                       child: Container(
@@ -192,7 +192,7 @@ class AchievementsScreen extends StatelessWidget {
                         ],
                       ),
                       trailing: b.done
-                          ? const Icon(Icons.check_circle_rounded, color: kGoldDeep)
+                          ? const Icon(Sf.check_circle_rounded, color: kGoldDeep)
                           : Text('${ar(b.have.clamp(0, b.need))}/${ar(b.need)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                     ),
                 ]),
@@ -249,13 +249,13 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
           GroupCard(title: tr('حفظ نسخة'), children: [
             GroupTile(
-                icon: Icons.ios_share_rounded,
+                icon: Sf.ios_share_rounded,
                 color: kEmerald,
                 title: tr('حفظ ملف النسخة أو إرساله'),
                 subtitle: tr('احفظه في ملفاتك أو أرسله إلى نفسك'),
                 onTap: _share),
             GroupTile(
-                icon: Icons.copy_rounded,
+                icon: Sf.copy_rounded,
                 color: const Color(0xFF1565C0),
                 title: tr('نسخ النسخة نصًّا'),
                 onTap: () async {
@@ -284,7 +284,7 @@ class _BackupScreenState extends State<BackupScreen> {
                         final d = await Clipboard.getData('text/plain');
                         if (d?.text != null) _c.text = d!.text!;
                       },
-                      icon: const Icon(Icons.paste_rounded),
+                      icon: const Icon(Sf.paste_rounded),
                       label: Text(tr('لصق')),
                     ),
                   ),
@@ -299,7 +299,7 @@ class _BackupScreenState extends State<BackupScreen> {
                         toast(context, ok ? 'استُرجعت بياناتك' : 'هذا النص ليس نسخة احتياطية من تبيان القرآن');
                         if (ok) _c.clear();
                       },
-                      icon: const Icon(Icons.restore_rounded),
+                      icon: const Icon(Sf.restore_rounded),
                       label: Text(tr('استرجاع')),
                     ),
                   ),

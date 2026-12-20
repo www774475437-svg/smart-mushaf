@@ -68,15 +68,15 @@ class TasmeeModesScreen extends StatelessWidget {
       appBar: AppBar(title: Text(tr('أوضاع الحفظ والتسميع'))),
       body: ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 20), children: [
         group('الحفظ الجديد', [
-          row(Icons.school_rounded, kEmerald, 'طريقة الحفظ', 'قراءة فاستماع فتكرار، ثم يسمّع لك التطبيق ولا تنتقل حتى تتقن', const HifzMethodScreen()),
+          row(Sf.school_rounded, kEmerald, 'طريقة الحفظ', 'قراءة فاستماع فتكرار، ثم يسمّع لك التطبيق ولا تنتقل حتى تتقن', const HifzMethodScreen()),
         ]),
         group('المراجعة', [
-          row(Icons.auto_graph_rounded, kGoldDeep, 'المراجعة الذكية', 'صفحاتك مرتّبة من الأضعف، فتبدأ بما تخطئ فيه أكثر', const SmartReviewScreen()),
-          row(Icons.link_rounded, kEmerald, 'ربط الصفحات', 'آخر الصفحة مع أول التي بعدها، حيث يتعثّر الحافظ', const PageLinkScreen()),
+          row(Sf.auto_graph_rounded, kGoldDeep, 'المراجعة الذكية', 'صفحاتك مرتّبة من الأضعف، فتبدأ بما تخطئ فيه أكثر', const SmartReviewScreen()),
+          row(Sf.link_rounded, kEmerald, 'ربط الصفحات', 'آخر الصفحة مع أول التي بعدها، حيث يتعثّر الحافظ', const PageLinkScreen()),
         ]),
         group('الاختبار', [
-          row(Icons.compare_arrows_rounded, kGoldDeep, 'المتشابهات', 'آيتان متشابهتان معًا، والفرق بينهما بلون', const AlikeScreen()),
-          row(Icons.fact_check_rounded, kEmerald, 'اختبار الجزء', 'مواضع متفرقة من جزء تختاره، كأنك أمام لجنة', const JuzExamScreen()),
+          row(Sf.compare_arrows_rounded, kGoldDeep, 'المتشابهات', 'آيتان متشابهتان معًا، والفرق بينهما بلون', const AlikeScreen()),
+          row(Sf.fact_check_rounded, kEmerald, 'اختبار الجزء', 'مواضع متفرقة من جزء تختاره، كأنك أمام لجنة', const JuzExamScreen()),
         ]),
       ]),
     );
@@ -115,7 +115,7 @@ class SmartReviewScreen extends StatelessWidget {
               child: FilledButton.icon(
                   style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                   onPressed: () => _recite(context, q.pageAyahs[pages.first].first, q.pageAyahs[pages.first].last, 'المراجعة الذكية'),
-                  icon: const Icon(Icons.mic_rounded),
+                  icon: const Icon(Sf.mic_rounded),
                   label: Text('${tr('ابدأ بالأضعف')}: ${tr('صفحة')} ${ar(pages.first)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
             ),
             const SizedBox(height: 10),
@@ -132,7 +132,7 @@ class SmartReviewScreen extends StatelessWidget {
                   ),
                   title: Text('${tr('صفحة')} ${ar(p)} • ${surahName(q.surahOfPage(p))}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text((errs[p] ?? 0) > 0 ? '${ar(errs[p]!)} ${tr('خطأ مسجَّل')}' : tr('معلَّمة ضعيفة في خريطة الحفظ'), style: const TextStyle(fontSize: 12.5)),
-                  trailing: const Icon(Icons.mic_none_rounded, color: kEmerald),
+                  trailing: const Icon(Sf.mic_none_rounded, color: kEmerald),
                   onTap: () => _recite(context, q.pageAyahs[p].first, q.pageAyahs[p].last, 'المراجعة الذكية'),
                 ),
               ),
@@ -301,10 +301,10 @@ class _PageLinkScreenState extends State<PageLinkScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 Text('${tr('صفحة')} ${ar(pg)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.link_rounded, color: kGoldDeep, size: 20)),
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Sf.link_rounded, color: kGoldDeep, size: 20)),
                 Text('${tr('صفحة')} ${ar(pg + 1)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 const Spacer(),
-                if (mastered.contains(pg)) const Icon(Icons.verified_rounded, color: kEmerald, size: 22),
+                if (mastered.contains(pg)) const Icon(Sf.verified_rounded, color: kEmerald, size: 22),
                 if (last[pg] != null) Text(' ${ar(last[pg]!)}٪', style: TextStyle(fontWeight: FontWeight.w800, color: last[pg]! >= _pass ? kEmerald : _red)),
               ]),
               Text(surahName(q.surahOfPage(pg)), style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
@@ -318,17 +318,17 @@ class _PageLinkScreenState extends State<PageLinkScreen> {
             ]),
           ),
           const SizedBox(height: 14),
-          _btn(mastered.contains(pg) ? 'راجع الربط' : 'سمِّع الربط', Icons.mic_rounded, () => _go(pg)),
+          _btn(mastered.contains(pg) ? 'راجع الربط' : 'سمِّع الربط', Sf.mic_rounded, () => _go(pg)),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
-                child: _btn('السابق', Icons.chevron_right_rounded, () {
+                child: _btn('السابق', Sf.chevron_right_rounded, () {
               final i = shown.indexOf(pg);
               if (i > 0) setState(() => page = shown[i - 1]);
             }, soft: true)),
             const SizedBox(width: 10),
             Expanded(
-                child: _btn('التالي', Icons.chevron_left_rounded, () {
+                child: _btn('التالي', Sf.chevron_left_rounded, () {
               final i = shown.indexOf(pg);
               if (i >= 0 && i < shown.length - 1) setState(() => page = shown[i + 1]);
             }, soft: true)),
@@ -438,7 +438,7 @@ class _AlikeScreenState extends State<AlikeScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.mic_none_rounded, size: 18, color: kEmerald),
+                        const Icon(Sf.mic_none_rounded, size: 18, color: kEmerald),
                         Text(tr('سمِّعها'), style: const TextStyle(fontSize: 12.5, color: kEmerald, fontWeight: FontWeight.w700)),
                       ]),
                     ),
@@ -521,18 +521,18 @@ class _JuzExamScreenState extends State<JuzExamScreen> {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
           decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
           child: Row(children: [
-            IconButton(onPressed: juz > 1 ? () => _setJuz(juz - 1) : null, icon: const Icon(Icons.chevron_right_rounded, size: 30)),
+            IconButton(onPressed: juz > 1 ? () => _setJuz(juz - 1) : null, icon: const Icon(Sf.chevron_right_rounded, size: 30)),
             Expanded(
               child: Column(children: [
                 Text('${tr('الجزء')} ${ar(juz)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 Text('${surahName(q.ayahs[q.juzStartG[juz]].s)} • ${tr('الصفحات')} ${ar(p1)}–${ar(p2)}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
               ]),
             ),
-            IconButton(onPressed: juz < 30 ? () => _setJuz(juz + 1) : null, icon: const Icon(Icons.chevron_left_rounded, size: 30)),
+            IconButton(onPressed: juz < 30 ? () => _setJuz(juz + 1) : null, icon: const Icon(Sf.chevron_left_rounded, size: 30)),
           ]),
         ),
         const SizedBox(height: 12),
-        _btn(spots.isEmpty ? 'ابدأ الاختبار' : 'أسئلة أخرى', spots.isEmpty ? Icons.play_arrow_rounded : Icons.refresh_rounded, _draw, soft: spots.isNotEmpty),
+        _btn(spots.isEmpty ? 'ابدأ الاختبار' : 'أسئلة أخرى', spots.isEmpty ? Sf.play_arrow_rounded : Sf.refresh_rounded, _draw, soft: spots.isNotEmpty),
         if (spots.isEmpty)
           Padding(
               padding: const EdgeInsets.fromLTRB(10, 22, 10, 0),
@@ -617,7 +617,7 @@ class _JuzExamScreenState extends State<JuzExamScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: _btn(score[spots[i]] == null ? 'سمِّع من هنا' : 'أعد التسميع', Icons.mic_rounded, () => _ask(spots[i]), soft: score[spots[i]] != null, h: 48),
+                child: _btn(score[spots[i]] == null ? 'سمِّع من هنا' : 'أعد التسميع', Sf.mic_rounded, () => _ask(spots[i]), soft: score[spots[i]] != null, h: 48),
               ),
             ]),
           ),

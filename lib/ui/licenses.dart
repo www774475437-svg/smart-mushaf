@@ -140,7 +140,7 @@ class LicensesScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: OutlinedButton.icon(
               onPressed: () => showLicensePage(context: context, applicationName: 'Tibyan Al-Quran'),
-              icon: const Icon(Icons.article_outlined),
+              icon: const Icon(Sf.article_outlined),
               label: const Text('Open-source packages'),
             ),
           ),

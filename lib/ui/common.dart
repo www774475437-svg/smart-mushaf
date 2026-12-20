@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
 import 'chroma_page.dart';
+import 'sf.dart';
+export 'sf.dart';
 import '../services/majlis_store.dart' show majlisVisible;
 import '../services/settings.dart';
 
@@ -149,7 +151,7 @@ ThemeData buildTheme(bool dark) {
     switchTheme: SwitchThemeData(
       // the phone's own switch: a full white knob on a green or a grey track
       thumbColor: const WidgetStatePropertyAll(Colors.white),
-      thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
+      thumbIcon: const WidgetStatePropertyAll(Icon(Sf.circle, color: Colors.transparent)),
       trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? const Color(0xFF34C759) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       trackOutlineWidth: const WidgetStatePropertyAll(0),
@@ -254,7 +256,7 @@ void toast(BuildContext c, String m) {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(bad ? Icons.info_rounded : Icons.check_circle_rounded, color: bad ? kGoldDeep : const Color(0xFF2E8B63), size: 22),
+                  Icon(bad ? Sf.info_rounded : Sf.check_circle_rounded, color: bad ? kGoldDeep : const Color(0xFF2E8B63), size: 22),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(m,
@@ -308,7 +310,7 @@ class IconSquare extends StatelessWidget {
 
 Color rowTint(IconData icon) {
   const tones = [0xFFFF9500, 0xFF34C759, 0xFF00C7BE, 0xFF30B0C7, 0xFF32ADE6, 0xFF007AFF, 0xFF5856D6, 0xFFAF52DE, 0xFFFF2D55, 0xFF8E8E93, 0xFFA2845E];
-  final h = ((icon.codePoint * 2654435761) & 0x7fffffff) >> 7;
+  final h = ((Sf.keyOf(icon) * 2654435761) & 0x7fffffff) >> 7;
   return Color(tones[h % tones.length]);
 }
 
@@ -450,14 +452,24 @@ class Pulse extends StatefulWidget {
 
 class _PulseState extends State<Pulse> {
   bool _down = false;
+  Offset? _at;
   void _set(bool v) {
     if (mounted && _down != v) setState(() => _down = v);
   }
 
   @override
   Widget build(BuildContext context) => Listener(
-        onPointerDown: (_) => _set(true),
-        onPointerUp: (_) => _set(false),
+        onPointerDown: (e) {
+          _at = e.position;
+          _set(true);
+        },
+        onPointerUp: (e) {
+          // the light tap of the phone under the finger, as its own buttons give; not while scrolling
+          final d = _at;
+          if (d != null && (e.position - d).distance < 12) HapticFeedback.selectionClick();
+          _at = null;
+          _set(false);
+        },
         onPointerCancel: (_) => _set(false),
         child: AnimatedScale(
           scale: _down ? widget.low : 1,
@@ -497,7 +509,7 @@ class CrystalBack extends StatelessWidget {
               ),
               border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.95), width: 1),
             ),
-            child: Icon(rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, size: 27, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+            child: Icon(rtl ? Sf.chevron_right_rounded : Sf.chevron_left_rounded, size: 27, color: dark ? Colors.white : const Color(0xFF1F1B14)),
           ),
         ),
       ),
@@ -612,7 +624,7 @@ class GlassMenuButton<T> extends StatelessWidget {
   const GlassMenuButton({super.key, required this.items, required this.onSelected, this.icon});
   @override
   Widget build(BuildContext context) => IconButton(
-        icon: icon ?? const Icon(Icons.more_horiz_rounded),
+        icon: icon ?? const Icon(Sf.more_horiz_rounded),
         onPressed: () async {
           final box = context.findRenderObject() as RenderBox;
           final at = box.localToGlobal(box.size.center(Offset.zero));
@@ -980,7 +992,7 @@ Future<void> showSoon(BuildContext context, {String? title}) {
   return showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.lightbulb_rounded, color: kGold, size: 40),
+      icon: const Icon(Sf.lightbulb_rounded, color: kGold, size: 40),
       title: Text(title ?? tr('الذكاء الاصطناعي')),
       content: Text(tr('هذه الميزة قريبًا بإذن الله.'), textAlign: TextAlign.center),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('حسنًا')))],
@@ -1028,7 +1040,7 @@ class DurarIcon extends StatelessWidget {
   final Color color;
   const DurarIcon({super.key, this.size = 24, required this.color});
   @override
-  Widget build(BuildContext context) => Icon(Icons.send_rounded, size: size, color: color);
+  Widget build(BuildContext context) => Icon(Sf.send_rounded, size: size, color: color);
 }
 
 /// A request to show one of the main sections, made from a page that sits above them.
@@ -1086,19 +1098,19 @@ class _NavPillState extends State<NavPill> {
   bool _touch = false;
 
   static const _items = <(int, IconData, String)>[
-    (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
-    (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
-    (kTabMajlis, Icons.groups_rounded, 'المجلس'),
-    (kTabDurar, Icons.send_rounded, 'درر'),
-    (kTabListen, Icons.headphones_rounded, 'استمع'),
-    (kTabLibrary, Icons.library_books_rounded, 'المكتبة'),
+    (kTabMushaf, Sf.menu_book_rounded, 'المصحف'),
+    (kTabBrowse, Sf.grid_view_rounded, 'تصفح'),
+    (kTabMajlis, Sf.groups_rounded, 'المجلس'),
+    (kTabDurar, Sf.send_rounded, 'درر'),
+    (kTabListen, Sf.headphones_rounded, 'استمع'),
+    (kTabLibrary, Sf.library_books_rounded, 'المكتبة'),
   ];
 
   static IconData iconOf(int tab) {
     for (final it in _items) {
       if (it.$1 == tab) return it.$2;
     }
-    return Icons.settings_rounded;
+    return Sf.settings_rounded;
   }
 
   static Color _tone(BuildContext c) => isDark(c) ? const Color(0xFFD2B27A) : const Color(0xFF8A5E24);
@@ -1256,7 +1268,7 @@ class _NavPillState extends State<NavPill> {
       ),
       if (showSearch) ...[
         const SizedBox(width: 8),
-        circle(Icons.search_rounded, onSearch, tr('البحث')),
+        circle(Sf.search_rounded, onSearch, tr('البحث')),
       ],
     ]);
 
@@ -1265,7 +1277,7 @@ class _NavPillState extends State<NavPill> {
       child: Row(children: [
         circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone),
         const Spacer(),
-        circle(Icons.search_rounded, onSearch, tr('البحث')),
+        circle(Sf.search_rounded, onSearch, tr('البحث')),
       ]),
     );
 
@@ -1362,7 +1374,7 @@ class FwdIcon extends StatelessWidget {
   const FwdIcon({super.key, this.color, this.size});
   @override
   Widget build(BuildContext context) => Icon(
-      Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+      Directionality.of(context) == TextDirection.rtl ? Sf.chevron_left_rounded : Sf.chevron_right_rounded,
       color: color,
       size: size);
 }
@@ -1461,7 +1473,7 @@ void showNetNotice(BuildContext c) {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.wifi_off_rounded, size: 54, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+                    Icon(Sf.wifi_off_rounded, size: 54, color: dark ? Colors.white : const Color(0xFF1F1B14)),
                     const SizedBox(height: 12),
                     Text(tr('تأكد من اتصال الشبكة'),
                         textAlign: TextAlign.center,

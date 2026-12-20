@@ -135,7 +135,7 @@ class _BookSavedListState extends State<BookSavedList> {
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     if (m.kind == 'b')
                                       Row(children: [
-                                        const Icon(Icons.bookmark_rounded, size: 18, color: kGoldDeep),
+                                        const Icon(Sf.bookmark_rounded, size: 18, color: kGoldDeep),
                                         const SizedBox(width: 6),
                                         Expanded(
                                             child: Text(m.text.isEmpty ? m.title : m.text,
@@ -154,7 +154,7 @@ class _BookSavedListState extends State<BookSavedList> {
                                         IconButton(
                                           visualDensity: VisualDensity.compact,
                                           tooltip: tr('نسخ مع العزو'),
-                                          icon: Icon(Icons.copy_rounded, size: 18, color: softInk(context)),
+                                          icon: Icon(Sf.copy_rounded, size: 18, color: softInk(context)),
                                           onPressed: () async {
                                             await Clipboard.setData(ClipboardData(text: _out(m)));
                                             if (context.mounted) toast(context, tr('نُسخ مع العزو'));
@@ -163,14 +163,14 @@ class _BookSavedListState extends State<BookSavedList> {
                                         IconButton(
                                           visualDensity: VisualDensity.compact,
                                           tooltip: tr('مشاركة'),
-                                          icon: Icon(Icons.ios_share_rounded, size: 18, color: softInk(context)),
+                                          icon: Icon(Sf.ios_share_rounded, size: 18, color: softInk(context)),
                                           onPressed: () => Share.share(_out(m)),
                                         ),
                                       ],
                                       IconButton(
                                         visualDensity: VisualDensity.compact,
                                         tooltip: tr('حذف'),
-                                        icon: Icon(Icons.delete_outline_rounded, size: 19, color: softInk(context)),
+                                        icon: Icon(Sf.delete_outline_rounded, size: 19, color: softInk(context)),
                                         onPressed: () => BookMarks.I.remove(m),
                                       ),
                                     ]),

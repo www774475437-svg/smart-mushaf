@@ -98,7 +98,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: () => _open(last >= 0 && last < b.pages.length ? last : 0),
-                      icon: const Icon(Icons.menu_book_rounded, size: 20),
+                      icon: const Icon(Sf.menu_book_rounded, size: 20),
                       label: Text(
                         last > 0 && last < b.pages.length
                             ? 'متابعة القراءة • ج${ar(b.pages[last].vol)} ص${ar(b.pages[last].no)}'
@@ -117,7 +117,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
               onChanged: (x) => setState(() => _q = x),
               decoration: InputDecoration(
                 hintText: tr('بحث في أبواب الكتاب'),
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const Icon(Sf.search_rounded),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surface,
                 isDense: true,

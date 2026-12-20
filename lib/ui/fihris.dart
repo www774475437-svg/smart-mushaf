@@ -109,7 +109,7 @@ class _FihrisState extends State<_Fihris> {
           Text(tr('الفهرس'), style: TextStyle(color: brown, fontSize: 19, fontWeight: FontWeight.w800)),
           Align(
             alignment: Alignment.centerLeft,
-            child: GlassCircle(Icons.close_rounded, size: 44, onTap: () => Navigator.of(context).pop()),
+            child: GlassCircle(Sf.close_rounded, size: 44, onTap: () => Navigator.of(context).pop()),
           ),
         ]),
       );
@@ -125,7 +125,7 @@ class _FihrisState extends State<_Fihris> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
               child: Row(children: [
-                Icon(Icons.menu_book_rounded, color: brown, size: 24),
+                Icon(Sf.menu_book_rounded, color: brown, size: 24),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(bookLabel(AppSettings.I.books),
@@ -148,10 +148,10 @@ class _FihrisState extends State<_Fihris> {
           selected: tab,
           onChanged: (i) => setState(() => tab = i),
           items: [
-            (Icons.format_list_bulleted_rounded, tr('السور')),
-            (Icons.grid_view_rounded, tr('الأجزاء')),
-            (Icons.edit_note_rounded, tr('الملاحظات')),
-            (Icons.bookmark_rounded, tr('العلامات')),
+            (Sf.format_list_bulleted_rounded, tr('السور')),
+            (Sf.grid_view_rounded, tr('الأجزاء')),
+            (Sf.edit_note_rounded, tr('الملاحظات')),
+            (Sf.bookmark_rounded, tr('العلامات')),
           ],
         ),
       );
@@ -224,7 +224,7 @@ class _FihrisState extends State<_Fihris> {
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             hintText: tr('بحث في أسماء السور'),
-            prefixIcon: Icon(Icons.search_rounded, color: dim),
+            prefixIcon: Icon(Sf.search_rounded, color: dim),
             filled: true,
             fillColor: card,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide.none),
@@ -240,7 +240,7 @@ class _FihrisState extends State<_Fihris> {
           if (normalizeAr(surahName(s)).contains(f) || '$s' == filter) s
       ];
       items.add(const SizedBox(height: 8));
-      items.add(found.isEmpty ? _empty(Icons.search_off_rounded, 'لا توجد سورة بهذا الاسم', '') : _group([for (final s in found) _surahRow(s)]));
+      items.add(found.isEmpty ? _empty(Sf.search_off_rounded, 'لا توجد سورة بهذا الاسم', '') : _group([for (final s in found) _surahRow(s)]));
     } else {
       for (var j = 1; j <= 30; j++) {
         final inJuz = [
@@ -358,7 +358,7 @@ class _FihrisState extends State<_Fihris> {
     final q = QuranData.I;
     final keys = UserStore.I.notes.keys.toList();
     if (keys.isEmpty) {
-      return ListView(children: [_empty(Icons.sticky_note_2_outlined, 'لا توجد ملاحظات', 'اضغط مطولًا على أي آية ثم اختر «ملاحظاتي» لتكتب ملاحظة')]);
+      return ListView(children: [_empty(Sf.sticky_note_2_outlined, 'لا توجد ملاحظات', 'اضغط مطولًا على أي آية ثم اختر «ملاحظاتي» لتكتب ملاحظة')]);
     }
     keys.sort();
     if (!notesByPage) keys.sort((a, b) => b.compareTo(a));
@@ -374,7 +374,7 @@ class _FihrisState extends State<_Fihris> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
               child: Row(children: [
-                Icon(Icons.edit_note_rounded, color: brown, size: 24),
+                Icon(Sf.edit_note_rounded, color: brown, size: 24),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -430,7 +430,7 @@ class _FihrisState extends State<_Fihris> {
           '${surahName(a.s)} — الآية ${ar(a.a)}', q.clean[e.key], () => u.setHighlight(e.key, null)));
     }
     if (all.isEmpty) {
-      return ListView(children: [_empty(Icons.bookmark_border_rounded, 'لا توجد علامات', 'علامة الصفحة من الزر الذي في أعلى المصحف، وعلامة الآية وفواصلها وتظليلها بالضغط المطوّل على الآية')]);
+      return ListView(children: [_empty(Sf.bookmark_border_rounded, 'لا توجد علامات', 'علامة الصفحة من الزر الذي في أعلى المصحف، وعلامة الآية وفواصلها وتظليلها بالضغط المطوّل على الآية')]);
     }
     final shown = [for (final r in all) if (kind < 0 || r.kind == kind) r];
     if (byPage) {
@@ -486,7 +486,7 @@ class _FihrisState extends State<_Fihris> {
                 color: r.page == widget.page ? sel : null,
                 padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
                 child: Row(children: [
-                  Icon(r.kind == 3 ? Icons.circle : Icons.bookmark_rounded, color: r.color, size: r.kind == 3 ? 18 : 24),
+                  Icon(r.kind == 3 ? Sf.circle : Sf.bookmark_rounded, color: r.color, size: r.kind == 3 ? 18 : 24),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -499,7 +499,7 @@ class _FihrisState extends State<_Fihris> {
                   if (editing)
                     IconButton(
                       tooltip: tr('حذف'),
-                      icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFB3352E)),
+                      icon: const Icon(Sf.delete_outline_rounded, color: Color(0xFFB3352E)),
                       onPressed: r.remove,
                     )
                   else

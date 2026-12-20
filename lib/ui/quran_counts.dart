@@ -162,7 +162,7 @@ class _QuranCountsScreenState extends State<QuranCountsScreen> {
             ]),
           ),
           Text(ar(n), style: TextStyle(fontSize: strong ? 20 : 17, fontWeight: FontWeight.w800, color: brown)),
-          if (onTap != null) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.chevron_left_rounded, size: 20, color: softInk(context))),
+          if (onTap != null) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: Icon(Sf.chevron_left_rounded, size: 20, color: softInk(context))),
         ]),
       ),
     );
@@ -224,11 +224,11 @@ class _QuranCountsScreenState extends State<QuranCountsScreen> {
                     onChanged: (v) => setState(() => _q = normalizeAr(v).replaceAll(' ', '')),
                     decoration: InputDecoration(
                       hintText: tr('اكتب كلمة لتعرف كم مرة وردت'),
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const Icon(Sf.search_rounded),
                       suffixIcon: _q.isEmpty
                           ? null
                           : IconButton(
-                              icon: const Icon(Icons.close_rounded),
+                              icon: const Icon(Sf.close_rounded),
                               onPressed: () {
                                 _c.clear();
                                 setState(() => _q = '');
@@ -366,7 +366,7 @@ class CountPlacesScreen extends StatelessWidget {
             if (places.isNotEmpty)
               FilledButton.tonalIcon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CountFlipScreen(title: title, places: places, start: 0))),
-                icon: const Icon(Icons.menu_book_rounded, size: 18),
+                icon: const Icon(Sf.menu_book_rounded, size: 18),
                 label: Text(tr('تصفّح المواضع')),
               ),
           ]),
@@ -488,12 +488,12 @@ class _CountFlipScreenState extends State<CountFlipScreen> {
               radius: 26,
               tint: 0.92,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(tooltip: tr('السابق'), onPressed: _i > 0 ? () => _go(-1) : null, icon: const Icon(Icons.chevron_right_rounded, size: 30)),
+                IconButton(tooltip: tr('السابق'), onPressed: _i > 0 ? () => _go(-1) : null, icon: const Icon(Sf.chevron_right_rounded, size: 30)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text('${ar(_i + 1)} / ${ar(widget.places.length)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: brown)),
                 ),
-                IconButton(tooltip: tr('التالي'), onPressed: _i < widget.places.length - 1 ? () => _go(1) : null, icon: const Icon(Icons.chevron_left_rounded, size: 30)),
+                IconButton(tooltip: tr('التالي'), onPressed: _i < widget.places.length - 1 ? () => _go(1) : null, icon: const Icon(Sf.chevron_left_rounded, size: 30)),
               ]),
             ),
           ),

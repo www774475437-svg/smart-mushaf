@@ -15,12 +15,12 @@ import 'qibla.dart';
 import 'tools.dart';
 
 const List<IconData> kPrayerIcons = [
-  Icons.wb_twilight_rounded,
-  Icons.wb_sunny_outlined,
-  Icons.wb_sunny_rounded,
-  Icons.light_mode_outlined,
-  Icons.nights_stay_rounded,
-  Icons.nightlight_round,
+  Sf.wb_twilight_rounded,
+  Sf.wb_sunny_outlined,
+  Sf.wb_sunny_rounded,
+  Sf.light_mode_outlined,
+  Sf.nights_stay_rounded,
+  Sf.nightlight_round,
 ];
 
 const List<String> _gMonths = [
@@ -85,7 +85,7 @@ class PrayerCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  TintSquare(Icons.access_time_filled_rounded, brown, size: 46),
+                  TintSquare(Sf.access_time_filled_rounded, brown, size: 46),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -117,7 +117,7 @@ class PrayerCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(color: brown.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.my_location_rounded, size: 16, color: brown),
+                      Icon(Sf.my_location_rounded, size: 16, color: brown),
                       const SizedBox(width: 6),
                       Text(tr('اضغط لتحديد موقعك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
                     ]),
@@ -136,7 +136,7 @@ class PrayerCard extends StatelessWidget {
               final today = t.nextIndex(now) >= 0;
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  TintSquare(ni >= 0 ? kPrayerIcons[ni] : Icons.access_time_filled_rounded, brown, size: 46),
+                  TintSquare(ni >= 0 ? kPrayerIcons[ni] : Sf.access_time_filled_rounded, brown, size: 46),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -188,7 +188,7 @@ class PrayerCard extends StatelessWidget {
                 if (c.city.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Row(children: [
-                    Icon(Icons.near_me_rounded, size: 13, color: softInk(context)),
+                    Icon(Sf.near_me_rounded, size: 13, color: softInk(context)),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(c.city.split('،').take(2).join('،'),
@@ -242,12 +242,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
         actions: [
           BarIcon(
             tooltip: tr('التقويم الهجري'),
-            icon: const Icon(Icons.calendar_month_rounded),
+            icon: const Icon(Sf.calendar_month_rounded),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
           ),
           BarIcon(
             tooltip: tr('إعدادات أوقات الصلاة'),
-            icon: const Icon(Icons.settings_rounded),
+            icon: const Icon(Sf.settings_rounded),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerSettingsScreen())),
           ),
         ],
@@ -265,7 +265,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   color: Theme.of(context).colorScheme.surface,
                 ),
                 child: Column(children: [
-                  Icon(Icons.location_on_rounded, color: brown, size: 46),
+                  Icon(Sf.location_on_rounded, color: brown, size: 46),
                   const SizedBox(height: 10),
                   Text(tr('حدّد موقعك لحساب أوقات الصلاة'),
                       textAlign: TextAlign.center,
@@ -276,7 +276,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   const SizedBox(height: 18),
                   SoftButton(
                     label: _busy ? tr('جارٍ تحديد الموقع…') : tr('حدّد موقعي تلقائيًّا'),
-                    icon: Icons.my_location_rounded,
+                    icon: Sf.my_location_rounded,
                     onTap: _busy ? null : _locate,
                   ),
                   const SizedBox(height: 8),
@@ -340,7 +340,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(children: [
-                          const Icon(Icons.notifications_active_rounded, color: Color(0xFFC62828)),
+                          const Icon(Sf.notifications_active_rounded, color: Color(0xFFC62828)),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(tr('اضغط هنا ليصلك الأذان في هاتفك عند دخول وقت كل صلاة'),
@@ -369,7 +369,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.near_me_rounded, size: 14, color: brown),
+                          Icon(Sf.near_me_rounded, size: 14, color: brown),
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(c.city.isEmpty ? tr('موقعك المحفوظ') : c.city,
@@ -445,7 +445,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                                   padding: EdgeInsets.zero,
                                   tooltip: c.alert[i] ? 'التنبيه مفعّل' : 'التنبيه متوقف',
                                   onPressed: () => c.setAlert(i, !c.alert[i]),
-                                  icon: Icon(c.alert[i] ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+                                  icon: Icon(c.alert[i] ? Sf.notifications_active_rounded : Sf.notifications_off_outlined,
                                       color: c.alert[i] ? brown : softInk(context).withValues(alpha: 0.6), size: 19),
                                 ),
                               ),
@@ -564,7 +564,7 @@ class _CitySearchState extends State<_CitySearch> {
             filled: true,
             isDense: true,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-            suffixIcon: IconButton(onPressed: _go, icon: const Icon(Icons.search_rounded)),
+            suffixIcon: IconButton(onPressed: _go, icon: const Icon(Sf.search_rounded)),
           ),
         ),
         if (_busy) const Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(strokeWidth: 2.5)),
@@ -575,7 +575,7 @@ class _CitySearchState extends State<_CitySearch> {
             children: [
               for (final p in _res)
                 ListTile(
-                  leading: Icon(Icons.location_city_rounded, color: brownOf(context)),
+                  leading: Icon(Sf.location_city_rounded, color: brownOf(context)),
                   title: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.6)),
                   onTap: () {
                     PrayerCtl.I.setPlace(p.lat, p.lng, p.name.split('،').take(3).join('،'));
@@ -651,7 +651,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
           ),
         );
 
-    Widget mark(bool on) => Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+    Widget mark(bool on) => Icon(on ? Sf.check_circle_rounded : Sf.radio_button_unchecked_rounded,
         color: on ? brown : softInk(context).withValues(alpha: 0.6), size: 24);
 
     Widget choice(String title, bool on, VoidCallback f, {String? sub, Widget? before, IconData? icon}) => InkWell(
@@ -689,7 +689,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 14, 14),
                     child: Row(children: [
-                      Icon(Icons.near_me_rounded, color: softInk(context), size: 22),
+                      Icon(Sf.near_me_rounded, color: softInk(context), size: 22),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -702,7 +702,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                                 style: TextStyle(fontSize: 12.5, color: brown, height: 1.5)),
                         ]),
                       ),
-                      Icon(Icons.my_location_rounded, color: brown, size: 22),
+                      Icon(Sf.my_location_rounded, color: brown, size: 22),
                     ]),
                   ),
                 ),
@@ -711,7 +711,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(18, 15, 12, 15),
                     child: Row(children: [
-                      Icon(Icons.location_city_rounded, color: softInk(context), size: 22),
+                      Icon(Sf.location_city_rounded, color: softInk(context), size: 22),
                       const SizedBox(width: 12),
                       Expanded(child: Text(tr('إدخال اسم المدينة'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                       FwdIcon(color: softInk(context)),
@@ -723,7 +723,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(18, 15, 12, 15),
                     child: Row(children: [
-                      Icon(Icons.pin_drop_outlined, color: softInk(context), size: 22),
+                      Icon(Sf.pin_drop_outlined, color: softInk(context), size: 22),
                       const SizedBox(width: 12),
                       Expanded(child: Text(tr('إدخال خط العرض والطول'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                       FwdIcon(color: softInk(context)),
@@ -757,7 +757,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                               final ok = await AudioCtl.I.playAdhan(e.key, e.value);
                               if (!ok && context.mounted) toast(context, tr('تعذّر تشغيل الأذان. تأكد من الاتصال.'));
                             },
-                            icon: Icon(Icons.play_circle_fill_rounded, color: softInk(context), size: 26),
+                            icon: Icon(Sf.play_circle_fill_rounded, color: softInk(context), size: 26),
                           ),
                   ),
               ]),
@@ -782,7 +782,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                       ),
                       IconButton(
                           onPressed: () => c.setAdj(i, c.adj[i] - 1),
-                          icon: Icon(Icons.remove_circle_rounded, color: softInk(context), size: 28)),
+                          icon: Icon(Sf.remove_circle_rounded, color: softInk(context), size: 28)),
                       SizedBox(
                         width: 34,
                         child: Text(arText('${c.adj[i]}'),
@@ -792,7 +792,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                       ),
                       IconButton(
                           onPressed: () => c.setAdj(i, c.adj[i] + 1),
-                          icon: Icon(Icons.add_circle_rounded, color: softInk(context), size: 28)),
+                          icon: Icon(Sf.add_circle_rounded, color: softInk(context), size: 28)),
                     ]),
                   ),
               ]),

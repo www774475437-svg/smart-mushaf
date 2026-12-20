@@ -94,7 +94,7 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
                 GroupCard(title: tr('المقدمات'), children: [
                   for (final e in intro)
                     GroupTile(
-                        icon: Icons.menu_book_rounded,
+                        icon: Sf.menu_book_rounded,
                         color: kGoldDeep,
                         title: e['title'] as String,
                         subtitle: '${ar((e['lessons'] as List).length)} درسًا',
@@ -142,7 +142,7 @@ class _LessonsScreen extends StatelessWidget {
                 child: Text(ar(i + 1), style: const TextStyle(color: kEmerald, fontWeight: FontWeight.w700, fontSize: 13))),
             title: Text(l['t'] as String, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.6)),
             subtitle: mb > 0 ? Text('${ar(mb)} ميجابايت', style: const TextStyle(fontSize: 12)) : null,
-            trailing: const Icon(Icons.play_circle_outline_rounded, color: kEmerald),
+            trailing: const Icon(Sf.play_circle_outline_rounded, color: kEmerald),
             onTap: () {
               // the sheikh's site first; if it does not answer, the copy kept in the app's store
               AudioCtl.I.playUrl(l['u'] as String, 'تفسير ابن كثير — الحجوري', '$name • الدرس ${ar(i + 1)}',

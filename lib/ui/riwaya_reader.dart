@@ -72,7 +72,7 @@ class _RiwayaReaderState extends State<RiwayaReader> {
                   if (s > 1)
                     OutlinedButton.icon(
                       onPressed: () => setState(() => s--),
-                      icon: const Icon(Icons.chevron_right_rounded),
+                      icon: const Icon(Sf.chevron_right_rounded),
                       label: Text(surahName(s - 1)),
                     ),
                   const Spacer(),

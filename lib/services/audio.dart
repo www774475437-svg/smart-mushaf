@@ -525,6 +525,22 @@ class AudioCtl extends ChangeNotifier {
   }
 
   Timer? _sleep;
+  /// How far the reciter is through the ayah he is reading (0 to 1), as well as it can be known.
+  double ayahProgress() {
+    final ms = player.position.inMilliseconds;
+    final t = _timing;
+    final g = currentG;
+    if (t != null && g != null) {
+      final a = QuranData.I.ayahs[g].a;
+      for (final e in t) {
+        if (e[0] == a && e[2] > e[1]) return ((ms - e[1]) / (e[2] - e[1])).clamp(0.0, 1.0).toDouble();
+      }
+      return 0;
+    }
+    final d = player.duration?.inMilliseconds ?? 0;
+    return d <= 0 ? 0 : (ms / d).clamp(0.0, 1.0).toDouble();
+  }
+
   DateTime? sleepAt;
 
   /// Stops the recitation after [minutes] (0 cancels).

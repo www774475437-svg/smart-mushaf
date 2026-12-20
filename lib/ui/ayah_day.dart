@@ -118,7 +118,7 @@ class _AyahDayScreenState extends State<AyahDayScreen> {
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
           child: Column(children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.wb_sunny_outlined, color: kGoldDeep, size: 20),
+              Icon(Sf.wb_sunny_outlined, color: kGoldDeep, size: 20),
               const SizedBox(width: 6),
               Text('سورة ${surahName(ay.s)}  •  الآية ${ar(ay.a)}', style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w700, fontSize: 14)),
             ]),
@@ -155,13 +155,13 @@ class _AyahDayScreenState extends State<AyahDayScreen> {
           future: _tafsir,
           builder: (context, s) => SoftButton(
             label: tr('مشاركة كصورة'),
-            icon: Icons.ios_share_rounded,
+            icon: Sf.ios_share_rounded,
             onTap: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => ShareImageScreen(g: g, tafsir: s.hasData ? s.data : null, tafsirName: s.hasData ? name() : null))),
           ),
         ),
         const SizedBox(height: 10),
-        SoftButton(label: tr('افتحها في المصحف'), icon: Icons.menu_book_rounded, soft: true, onTap: () => MushafScreen.open(context, ay.page, flashG: g)),
+        SoftButton(label: tr('افتحها في المصحف'), icon: Sf.menu_book_rounded, soft: true, onTap: () => MushafScreen.open(context, ay.page, flashG: g)),
       ]),
     );
   }

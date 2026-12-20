@@ -23,10 +23,10 @@ import 'books.dart';
 import 'khatma.dart';
 import 'car_mode.dart';
 import 'common.dart';
-import 'repeat_sheet.dart';
 import 'fihris.dart';
 import 'topics_screen.dart';
 import 'mushaf_lines.dart';
+import 'player.dart';
 import 'reciter_sheet.dart';
 import 'search.dart';
 import 'tasmee.dart';
@@ -503,11 +503,17 @@ class _MushafScreenState extends State<MushafScreen> {
           backgroundColor: col.bg,
           body: Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) {
+            onPointerDown: (e) {
               _touchMs = DateTime.now().millisecondsSinceEpoch;
               _armHide();
+              _pinchDown(e);
             },
-            onPointerUp: (_) => _touchMs = DateTime.now().millisecondsSinceEpoch,
+            onPointerMove: _pinchMove,
+            onPointerUp: (e) {
+              _touchMs = DateTime.now().millisecondsSinceEpoch;
+              _pinchUp(e);
+            },
+            onPointerCancel: _pinchUp,
             child: Stack(
             children: [
               Positioned.fill(
@@ -526,7 +532,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: HintCard(
                     id: _hint!,
                     text: _hints[_hint!]!,
-                    icon: _hint == 'book_pinch' ? Icons.pinch_rounded : Icons.touch_app_rounded,
+                    icon: _hint == 'book_pinch' ? Sf.pinch_rounded : Sf.touch_app_rounded,
                     onClose: () => setState(() => _hint = null),
                   ),
                 ),
@@ -577,7 +583,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                 AudioCtl.I.stop();
                                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
                               },
-                              child: SizedBox(width: 42, height: 42, child: Icon(Icons.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
+                              child: SizedBox(width: 42, height: 42, child: Icon(Sf.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
                             ),
                           ),
                           const SizedBox(width: 60),
@@ -596,6 +602,47 @@ class _MushafScreenState extends State<MushafScreen> {
     );
   }
 
+  // Two fingers on the mushaf page bring it closer or send it back (the page then flows and scrolls).
+  final Map<int, Offset> _fingers = {};
+  double _pinchDist = 0;
+  int _pinchFrom = 100;
+  bool _pinching = false;
+
+  bool get _canPinch => AppSettings.I.books.isEmpty && MushafLayout.I.ready && quranFont() == 'UthmanicHafs';
+
+  void _pinchDown(PointerDownEvent e) {
+    if (!_canPinch) return;
+    _fingers[e.pointer] = e.position;
+    if (_fingers.length == 2) {
+      final p = _fingers.values.toList();
+      _pinchDist = (p[0] - p[1]).distance;
+      _pinchFrom = AppSettings.I.numOf('zoom', 100).clamp(100, 240).toInt();
+      if (!_pinching) setState(() => _pinching = true);
+    }
+  }
+
+  void _pinchMove(PointerMoveEvent e) {
+    if (!_fingers.containsKey(e.pointer)) return;
+    _fingers[e.pointer] = e.position;
+    if (!_pinching || _fingers.length != 2 || _pinchDist < 20) return;
+    final p = _fingers.values.toList();
+    final want = (_pinchFrom * (p[0] - p[1]).distance / _pinchDist).clamp(100.0, 240.0);
+    // in steps, so the page is not laid out again at every hair of movement
+    final step = (want / 6).round() * 6;
+    final int z = step < 106 ? 100 : step.clamp(100, 240).toInt();
+    if (z != AppSettings.I.numOf('zoom', 100)) {
+      if (z == 100 || AppSettings.I.numOf('zoom', 100) == 100) HapticFeedback.selectionClick();
+      AppSettings.I.setNum('zoom', z);
+    }
+  }
+
+  void _pinchUp(PointerEvent e) {
+    _fingers.remove(e.pointer);
+    if (_pinching && _fingers.length < 2) {
+      if (mounted) setState(() => _pinching = false);
+    }
+  }
+
   Widget _pageView() {
     // The same page widget is handed back while nothing in it changed, so showing the bars
     // or moving to the next page does not rebuild the pages on screen.
@@ -610,7 +657,7 @@ class _MushafScreenState extends State<MushafScreen> {
       itemCount: 604,
       onPageChanged: (i) => _setPage(i + 1),
       allowImplicitScrolling: true,
-      physics: const PageScrollPhysics(parent: BouncingScrollPhysics()),
+      physics: _pinching ? const NeverScrollableScrollPhysics() : const PageScrollPhysics(parent: BouncingScrollPhysics()),
       itemBuilder: (_, i) => _pageCache.putIfAbsent(
           i,
           () => RepaintBoundary(
@@ -692,7 +739,7 @@ class _MushafScreenState extends State<MushafScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.check_circle_rounded, color: Colors.white, size: 19),
+                    const Icon(Sf.check_circle_rounded, color: Colors.white, size: 19),
                     const SizedBox(width: 7),
                     Text(tr('أتممتُ الوِرد'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
                   ]),
@@ -771,11 +818,11 @@ class _MushafScreenState extends State<MushafScreen> {
                 ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      _ctlBtn(Icons.close_rounded, w.stop, tr('إيقاف الورد')),
-                      _ctlBtn(w.paused ? Icons.play_arrow_rounded : Icons.pause_rounded, () => act(w.toggle), w.paused ? tr('متابعة') : tr('توقف'), c: WirdRun.kGreen),
-                      _ctlBtn(Icons.remove_rounded, () => act(() => w.faster(true)), tr('أسرع')),
+                      _ctlBtn(Sf.close_rounded, w.stop, tr('إيقاف الورد')),
+                      _ctlBtn(w.paused ? Sf.play_arrow_rounded : Sf.pause_rounded, () => act(w.toggle), w.paused ? tr('متابعة') : tr('توقف'), c: WirdRun.kGreen),
+                      _ctlBtn(Sf.remove_rounded, () => act(() => w.faster(true)), tr('أسرع')),
                       _ctlTime(w.secsLabel, tr('للصفحة')),
-                      _ctlBtn(Icons.add_rounded, () => act(() => w.faster(false)), tr('أبطأ')),
+                      _ctlBtn(Sf.add_rounded, () => act(() => w.faster(false)), tr('أبطأ')),
                     ]),
                   )
                 : InkWell(
@@ -784,7 +831,7 @@ class _MushafScreenState extends State<MushafScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(w.paused ? Icons.pause_rounded : Icons.auto_stories_rounded, size: 18, color: WirdRun.kGreen),
+                        Icon(w.paused ? Sf.pause_rounded : Sf.auto_stories_rounded, size: 18, color: WirdRun.kGreen),
                         const SizedBox(width: 6),
                         Text(w.secsLabel, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink)),
                       ]),
@@ -831,8 +878,8 @@ class _MushafScreenState extends State<MushafScreen> {
                       height: 46,
                       child: Icon(
                           vertical
-                              ? (ahead ? Icons.keyboard_double_arrow_down_rounded : Icons.keyboard_double_arrow_up_rounded)
-                              : (ahead ? Icons.keyboard_double_arrow_left_rounded : Icons.keyboard_double_arrow_right_rounded),
+                              ? (ahead ? Sf.keyboard_double_arrow_down_rounded : Sf.keyboard_double_arrow_up_rounded)
+                              : (ahead ? Sf.keyboard_double_arrow_left_rounded : Sf.keyboard_double_arrow_right_rounded),
                           color: Colors.white,
                           size: 26),
                     ),
@@ -891,8 +938,8 @@ class _MushafScreenState extends State<MushafScreen> {
                   return Row(
                     children: [
                       group([
-                        mark(Icons.menu_rounded, 'الفهرس', () => showFihris(context, page: page, onGo: _fromIndex)),
-                        mark(marked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'علامة الصفحة', () {
+                        mark(Sf.menu_rounded, 'الفهرس', () => showFihris(context, page: page, onGo: _fromIndex)),
+                        mark(marked ? Sf.bookmark_rounded : Sf.bookmark_border_rounded, 'علامة الصفحة', () {
                           UserStore.I.togglePageBookmark(page);
                           toast(context, marked ? 'أُزيلت العلامة' : 'حُفظت علامة على الصفحة ${ar(page)}');
                         }, color: marked ? col.accent : null),
@@ -921,7 +968,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 2),
-                                    Icon(Icons.expand_more_rounded, size: 18, color: ic.withValues(alpha: 0.5)),
+                                    Icon(Sf.expand_more_rounded, size: 18, color: ic.withValues(alpha: 0.5)),
                                   ]),
                                 ),
                               ),
@@ -932,7 +979,7 @@ class _MushafScreenState extends State<MushafScreen> {
                       const SizedBox(width: 8),
                       group([
                         if (UserStore.I.hasKhatma)
-                          mark(Icons.auto_stories_rounded, 'الختمة', () => showKhatmaSheet(context, onGo: _fromIndex),
+                          mark(Sf.auto_stories_rounded, 'الختمة', () => showKhatmaSheet(context, onGo: _fromIndex),
                               child: Stack(alignment: Alignment.center, children: [
                                 SizedBox(
                                   width: cs - 12,
@@ -945,12 +992,12 @@ class _MushafScreenState extends State<MushafScreen> {
                                     backgroundColor: ic.withValues(alpha: 0.12),
                                   ),
                                 ),
-                                Icon(Icons.auto_stories_rounded, color: ic, size: cs * 0.36),
+                                Icon(Sf.auto_stories_rounded, color: ic, size: cs * 0.36),
                               ])),
                         if (AppSettings.I.books.isEmpty)
-                          mark(autoOn ? Icons.pause_circle_outline_rounded : Icons.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
+                          mark(autoOn ? Sf.pause_circle_outline_rounded : Sf.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
                               color: autoOn ? col.accent : null),
-                        mark(Icons.settings_outlined, 'خيارات القراءة', () => showReadingOptions(context, onAutoChanged: () {
+                        mark(Sf.settings_outlined, 'خيارات القراءة', () => showReadingOptions(context, onAutoChanged: () {
                               if (autoOn) _schedule();
                             })),
                       ]),
@@ -993,13 +1040,13 @@ class _MushafScreenState extends State<MushafScreen> {
                 if (g != null) _goTo(QuranData.I.ayahs[g].page);
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             // the page slider floats on a pane of glass like the bar under it, so the page shows through
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Glass(
                 dark: st_night,
-                radius: 24,
+                radius: 21,
                 child: Builder(builder: (context) {
                   return Container(
                     child: SafeArea(
@@ -1028,7 +1075,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                   width: 44,
                                   height: 44,
                                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    Icon(Icons.undo_rounded, size: 18, color: st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318)),
+                                    Icon(Sf.undo_rounded, size: 18, color: st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318)),
                                     Text('${_backPage!}',
                                         style: TextStyle(
                                             fontSize: 11, height: 1.0, fontWeight: FontWeight.w800, color: st_night ? const Color(0xFFE9E3D2) : const Color(0xFF2A2318))),
@@ -1042,14 +1089,15 @@ class _MushafScreenState extends State<MushafScreen> {
                       Expanded(
                         child: SliderTheme(
                           data: SliderTheme.of(context).copyWith(
-                            trackHeight: 6,
+                            trackHeight: 5,
                             activeTrackColor: ic,
                             inactiveTrackColor: (st_night ? Colors.white : Colors.black).withValues(alpha: 0.10),
                             thumbColor: Colors.white,
-                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 11, elevation: 3, pressedElevation: 6),
-                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9, elevation: 3, pressedElevation: 6),
+                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
                           ),
-                          child: Slider(
+                          // as slim as the player above it, so the three panes read as one family
+                          child: SizedBox(height: 38, child: Slider(
                             min: 1,
                             max: 604,
                             value: page.toDouble(),
@@ -1061,7 +1109,7 @@ class _MushafScreenState extends State<MushafScreen> {
                               _goTo(v.round(), animate: false);
                               setState(() {});
                             },
-                          ),
+                          )),
                         ),
                       ),
                       Container(
@@ -1162,13 +1210,13 @@ class _MushafScreenState extends State<MushafScreen> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _ctlBtn(Icons.close_rounded, () => act(_stopAuto), tr('إيقاف التمرير')),
-            _ctlBtn(autoPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, () => act(() => setState(() => autoPaused = !autoPaused)),
+            _ctlBtn(Sf.close_rounded, () => act(_stopAuto), tr('إيقاف التمرير')),
+            _ctlBtn(autoPaused ? Sf.play_arrow_rounded : Sf.pause_rounded, () => act(() => setState(() => autoPaused = !autoPaused)),
                 autoPaused ? tr('متابعة') : tr('توقف مؤقت'),
                 c: _autoTone),
-            _ctlBtn(Icons.remove_rounded, () => act(() => _changeAutoSpeed(false)), tr('أبطأ')),
+            _ctlBtn(Sf.remove_rounded, () => act(() => _changeAutoSpeed(false)), tr('أبطأ')),
             _ctlTime(label, tr('للصفحة')),
-            _ctlBtn(Icons.add_rounded, () => act(() => _changeAutoSpeed(true)), tr('أسرع')),
+            _ctlBtn(Sf.add_rounded, () => act(() => _changeAutoSpeed(true)), tr('أسرع')),
           ]),
         ),
       ),
@@ -1333,7 +1381,7 @@ class _MushafPageState extends State<MushafPage> {
           compact: !widget.expand,
           onLongPress: widget.onLongPress,
           onWordDoubleTap: widget.onWordDoubleTap);
-      if (widget.expand) return pg;
+      if (widget.expand || AppSettings.I.numOf('zoom', 100) > 104) return pg;
       // vertical scrolling: the very same page with its lines the same size, the pages close together
       final mq = MediaQuery.of(context);
       return SizedBox(height: mq.size.height - mq.padding.vertical - 2, child: pg);
@@ -1528,7 +1576,6 @@ class AudioBar extends StatelessWidget {
         final a = AudioCtl.I;
         final dark = AppSettings.I.theme == ReadTheme.night;
         final green = dark ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810);
-        final bg = dark ? const Color(0xFF161618) : const Color(0xFFF2F2F7);
         if (a.error != null && !a.active) {
           return Container(
             margin: const EdgeInsets.fromLTRB(40, 0, 40, 0),
@@ -1541,13 +1588,13 @@ class AudioBar extends StatelessWidget {
                   a.error = null;
                   a.stop();
                 },
-                child: const Icon(Icons.close, color: Colors.white),
+                child: const Icon(Sf.close, color: Colors.white),
               ),
             ]),
           );
         }
         if (!a.active && onPlay == null) return const SizedBox.shrink();
-        if (a.active) return _BigPlayer(page: page, green: green, bg: bg, onLocate: onLocate);
+        if (a.active) return MiniPlayer(page: page, onLocate: onLocate, dark: dark);
         final q = QuranData.I;
         final r = a.playingReciter ?? Reciters.I.current;
         String title = a.active ? (a.customTitle ?? r.name) : Reciters.I.current.name;
@@ -1576,7 +1623,7 @@ class AudioBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(24),
                   onTap: () => showReciterSheet(context, page: page),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     child: Row(
                       children: [
                         Flexible(
@@ -1587,14 +1634,14 @@ class AudioBar extends StatelessWidget {
                               Text(title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                                  style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 15)),
                               if (where != null)
                                 Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: green.withValues(alpha: 0.6))),
                             ],
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: green.withValues(alpha: 0.5)),
+                        Icon(Sf.keyboard_arrow_down_rounded, size: 18, color: green.withValues(alpha: 0.5)),
                       ],
                     ),
                   ),
@@ -1614,18 +1661,18 @@ class AudioBar extends StatelessWidget {
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: tr('إيقاف'),
-                  icon: Icon(Icons.stop_rounded, color: green),
+                  icon: Icon(Sf.stop_rounded, color: green),
                   onPressed: a.stop,
                 ),
               ],
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: tr('وضع السيارة'),
-                icon: Icon(Icons.directions_car_rounded, color: green, size: 21),
+                icon: Icon(Sf.directions_car_rounded, color: green, size: 21),
                 onPressed: () => openCarMode(context),
               ),
               IconButton(
-                icon: Icon(a.active && a.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: green, size: 32),
+                icon: Icon(a.active && a.playing ? Sf.pause_rounded : Sf.play_arrow_rounded, color: green, size: 26),
                 onPressed: a.active ? a.toggle : onPlay,
               ),
             ],
@@ -1665,7 +1712,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                 const SizedBox(height: 16),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.palette_outlined),
+                  leading: const Icon(Sf.palette_outlined),
                   title: Text(tr('المصحف الموضوعي'), style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(tr('تلوين الآيات بحسب الموضوع')),
                   trailing: Switch(value: st.topicColors, onChanged: (v) => st.topicColors = v),
@@ -1680,6 +1727,34 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                   onChanged: (v) => st.scrollMode = v,
                 ),
                 const SizedBox(height: 16),
+                if (MushafLayout.I.ready && quranFont() == 'UthmanicHafs' && st.books.isEmpty) ...[
+                  Text('${tr('التقريب')}: ${ar(st.numOf('zoom', 100).clamp(100, 240).toInt())}٪', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Slider(
+                    min: 100,
+                    max: 240,
+                    divisions: 14,
+                    value: st.numOf('zoom', 100).clamp(100, 240).toDouble(),
+                    onChanged: (v) => st.setNum('zoom', v.round()),
+                  ),
+                  Text(tr('أو باعد بين إصبعين على الصفحة لتقريبها، وقارب بينهما لتعود كما كانت.'),
+                      style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
+                  const SizedBox(height: 14),
+                  Text(tr('ألوان التجويد'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Seg<int>(
+                    values: const [0, 1, 2],
+                    selected: st.numOf('tajweed', 0).clamp(0, 2),
+                    label: (v) => const ['بلا ألوان', 'عند التقريب', 'دائمًا'][v],
+                    onChanged: (v) => st.setNum('tajweed', v),
+                  ),
+                  if (st.numOf('tajweed', 0) > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(tr('تُجلب صفحات التجويد الملوّنة من الشبكة أول مرة، ثم تبقى في جهازك.'),
+                          style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
+                    ),
+                  const SizedBox(height: 16),
+                ],
                 Text('حجم الخط: ${ar(st.fontSize.round())}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 Slider(min: 16, max: 40, divisions: 24, value: st.fontSize, onChanged: (v) => st.fontSize = v),
                 Text('سرعة التمرير التلقائي: ${st.scrollMode ? 'الصفحة في' : 'صفحة كل'} ${ar(st.autoSeconds)} ثانية',
@@ -1739,183 +1814,4 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
       },
     ),
   );
-}
-
-
-String _mmss(Duration d) {
-  final m = d.inMinutes;
-  final s = d.inSeconds % 60;
-  return '$m:${s.toString().padLeft(2, '0')}';
-}
-
-/// The full player shown while a recitation is playing.
-class _BigPlayer extends StatelessWidget {
-  final int? page;
-  final Color green, bg;
-  final VoidCallback? onLocate;
-  const _BigPlayer({this.page, required this.green, required this.bg, this.onLocate});
-  @override
-  Widget build(BuildContext context) {
-    final a = AudioCtl.I;
-    final q = QuranData.I;
-    final r = a.playingReciter ?? Reciters.I.current;
-    final title = a.customTitle ?? r.name;
-    String where = '';
-    if (a.customTitle != null) {
-      where = a.customSub ?? '';
-    } else if (a.surahPlaying != null) {
-      where = 'سورة ${surahName(a.surahPlaying!)}';
-    } else if (a.currentG != null) {
-      final ay = q.ayahs[a.currentG!];
-      where = '${surahName(ay.s)}: ${ay.a}';
-    }
-    final night = AppSettings.I.theme == ReadTheme.night;
-    final soft = green.withValues(alpha: 0.55);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Glass(
-      dark: night,
-      radius: 30,
-      child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              GestureDetector(
-                onTap: a.stop,
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: green.withValues(alpha: 0.08)),
-                  child: Icon(Icons.close_rounded, size: 17, color: soft),
-                ),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: () => showReciterSheet(context, page: page),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 15.5)),
-                          ),
-                          Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: soft),
-                        ],
-                      ),
-                      if (where.isNotEmpty) Text(where, style: TextStyle(fontSize: 12, color: soft)),
-                    ],
-                  ),
-                ),
-              ),
-              if (onLocate != null &&
-                  a.currentG != null &&
-                  page != null &&
-                  q.ayahs[a.currentG!].page != page)
-                Pulse(
-                  low: 0.88,
-                  child: Tooltip(
-                    message: tr('العودة إلى ما يقرؤه القارئ'),
-                    child: GestureDetector(
-                      onTap: onLocate,
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFF2E8B63),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.2),
-                          boxShadow: const [BoxShadow(color: Color(0x332E8B63), blurRadius: 8, offset: Offset(0, 2))],
-                        ),
-                        child: const Icon(Icons.undo_rounded, size: 19, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                const SizedBox(width: 32),
-            ],
-          ),
-          StreamBuilder<Duration>(
-            stream: a.player.positionStream,
-            builder: (context, snap) {
-              final pos = snap.data ?? Duration.zero;
-              final dur = a.player.duration ?? Duration.zero;
-              final max = dur.inMilliseconds <= 0 ? 1.0 : dur.inMilliseconds.toDouble();
-              final v = pos.inMilliseconds.toDouble().clamp(0.0, max);
-              return Row(
-                children: [
-                  SizedBox(width: 38, child: Text(_mmss(pos), style: TextStyle(fontSize: 11, color: soft))),
-                  Expanded(
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 4,
-                        activeTrackColor: green.withValues(alpha: 0.85),
-                        inactiveTrackColor: green.withValues(alpha: 0.12),
-                        thumbColor: green,
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5, elevation: 0),
-                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                      ),
-                      child: Slider(
-                        min: 0,
-                        max: max,
-                        value: v,
-                        onChanged: (x) => a.player.seek(Duration(milliseconds: x.round())),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 38,
-                    child: Text(dur == Duration.zero ? '' : '-${_mmss(dur - pos)}',
-                        textAlign: TextAlign.end, style: TextStyle(fontSize: 11, color: soft)),
-                  ),
-                ],
-              );
-            },
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                tooltip: tr('تكرار'),
-                icon: Icon(a.looping || AppSettings.I.repeatAyah > 1 || AppSettings.I.repeatRange > 1 ? Icons.repeat_on_rounded : Icons.repeat_rounded, color: green),
-                onPressed: () => showRepeatSheet(context),
-              ),
-              IconButton(
-                tooltip: tr('الآية السابقة'),
-                icon: Icon(Icons.fast_forward_rounded, color: green, size: 30),
-                onPressed: a.previous,
-              ),
-              IconButton(
-                icon: Icon(a.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: green, size: 42),
-                onPressed: a.toggle,
-              ),
-              IconButton(
-                tooltip: tr('الآية التالية'),
-                icon: Icon(Icons.fast_rewind_rounded, color: green, size: 30),
-                onPressed: a.next,
-              ),
-              TextButton(
-                onPressed: () {
-                  const speeds = [1.0, 1.25, 1.5];
-                  final i = speeds.indexOf(AppSettings.I.speed);
-                  a.setSpeed(speeds[(i + 1) % speeds.length]);
-                },
-                child: Text('${AppSettings.I.speed == 1.0 ? '1' : AppSettings.I.speed}×',
-                    style: TextStyle(color: green, fontWeight: FontWeight.w700, fontSize: 15)),
-              ),
-            ],
-          ),
-        ],
-      ),
-      ),
-      ),
-    );
-  }
 }

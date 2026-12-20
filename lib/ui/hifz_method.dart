@@ -48,7 +48,7 @@ class AdviceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.format_quote_rounded, color: kGoldDeep, size: 22),
+        const Icon(Sf.format_quote_rounded, color: kGoldDeep, size: 22),
         Text(a.$1, style: const TextStyle(fontSize: 16.5, height: 1.95, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         Text(a.$2, style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
@@ -350,7 +350,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
       child: Column(children: [
         ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (n / target).clamp(0, 1).toDouble(), minHeight: 7)),
         const SizedBox(height: 10),
-        _btn('${tr(label)}   ${ar(n)} ${tr('من')} ${ar(target)}', Icons.add_task_rounded, () {
+        _btn('${tr(label)}   ${ar(n)} ${tr('من')} ${ar(target)}', Sf.add_task_rounded, () {
           final v = n + 1;
           _put(key, v);
           if (v >= target) onDone?.call();
@@ -398,7 +398,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       const AdviceCard(),
       if (five)
-        _banner('أتممتَ خمس صفحات', 'سمِّعها الآن متصلة مرة واحدة قبل أن تزيد عليها.', Icons.layers_rounded, () async {
+        _banner('أتممتَ خمس صفحات', 'سمِّعها الآن متصلة مرة واحدة قبل أن تزيد عليها.', Sf.layers_rounded, () async {
           final l = done.sublist(done.length - 5);
           await _tasmee((l.first['from'] as num).toInt(), (l.last['to'] as num).toInt(), 'خمس صفحات متصلة');
           done.last['five'] = true;
@@ -406,7 +406,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           if (mounted) setState(() {});
         }),
       if (friday)
-        _banner('محفوظ الأسبوع', 'اليوم الجمعة: سمِّع كل ما حفظته هذا الأسبوع دفعة واحدة.', Icons.event_repeat_rounded,
+        _banner('محفوظ الأسبوع', 'اليوم الجمعة: سمِّع كل ما حفظته هذا الأسبوع دفعة واحدة.', Sf.event_repeat_rounded,
             () => _tasmee((week.first['from'] as num).toInt(), (week.last['to'] as num).toInt(), 'محفوظ الأسبوع')),
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
@@ -454,7 +454,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           ]),
         ),
       const SizedBox(height: 8),
-      _wide('ابدأ الحفظ', Icons.play_arrow_rounded, _start),
+      _wide('ابدأ الحفظ', Sf.play_arrow_rounded, _start),
       if (done.isNotEmpty) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
@@ -463,14 +463,14 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
         for (final d in done.reversed.take(12))
           ListTile(
             dense: true,
-            leading: const Icon(Icons.check_box_rounded, color: kEmerald),
+            leading: const Icon(Sf.check_box_rounded, color: kEmerald),
             title: Text('${tr('صفحة')} ${ar((d['page'] as num).toInt())} • ${surahName(q.ayahs[(d['from'] as num).toInt()].s)}'),
             subtitle: Text(
                 '${tr('كرّرها')} ${ar(((d['reps'] as num?)?.toInt() ?? 0) + ((d['reads'] as num?)?.toInt() ?? 0))} ${tr('مرة')} • ${ar((d['mins'] as num?)?.toInt() ?? 0)} ${tr('دقيقة')} • ${tr('الحفظ')} ${ar((d['pct2'] as num?)?.toInt() ?? 0)}٪',
                 style: const TextStyle(fontSize: 12)),
             trailing: IconButton(
                 tooltip: tr('سمِّعها'),
-                icon: const Icon(Icons.mic_none_rounded),
+                icon: const Icon(Sf.mic_none_rounded),
                 onPressed: () => _tasmee((d['from'] as num).toInt(), (d['to'] as num).toInt(), 'مراجعة')),
           ),
       ],
@@ -487,7 +487,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
             leading: Icon(i, color: kEmerald),
             title: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text(tr(sub), style: const TextStyle(fontSize: 12.5, height: 1.5)),
-            trailing: const Icon(Icons.mic_rounded, color: kEmerald),
+            trailing: const Icon(Sf.mic_rounded, color: kEmerald),
             onTap: onTap,
           ),
         ),
@@ -503,7 +503,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
         final pf = (prev!['from'] as num).toInt(), pt = (prev['to'] as num).toInt();
         return [
           _stepHead(1, 'راجع حفظ الأمس', 'لا جديد قبل تثبيت القديم. سمِّع صفحة ${ar((prev['page'] as num).toInt())} على التطبيق.'),
-          _wide('سمِّع حفظ الأمس', Icons.mic_rounded, () async {
+          _wide('سمِّع حفظ الأمس', Sf.mic_rounded, () async {
             final pct = await _tasmee(pf, pt, 'حفظ الأمس');
             if (pct == null) return;
             if (pct >= 90) {
@@ -522,7 +522,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           _stepHead(2, 'اربط الصفحتين', 'كرِّر آخر ما حفظته أمس مع أول الجديد خمس عشرة مرة، ثم سمِّعه.'),
           _text(a, b),
           _counter('كرّرتُ الربط', 'link', 15),
-          _wide('سمِّع الربط', Icons.mic_rounded, () async {
+          _wide('سمِّع الربط', Sf.mic_rounded, () async {
             final pct = await _tasmee(a, b, 'ربط الصفحتين');
             if (pct != null && pct >= 90) {
               _put('step', 2);
@@ -543,7 +543,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           _stepHead(prev == null ? 2 : 4, 'استمع إليه مرتين', 'بصوت مرتَّل، وتابع بعينك مواضع الوقف والمدّ.'),
           _listen(from, to),
           _text(from, to),
-          _wide(_playing && AudioCtl.I.active ? 'أوقف التلاوة' : 'شغِّل التلاوة', _playing && AudioCtl.I.active ? Icons.stop_rounded : Icons.play_arrow_rounded,
+          _wide(_playing && AudioCtl.I.active ? 'أوقف التلاوة' : 'شغِّل التلاوة', _playing && AudioCtl.I.active ? Sf.stop_rounded : Sf.play_arrow_rounded,
               () => _playing && AudioCtl.I.active ? _stopPlay() : _play(from, to)),
           _counter('سمعتُه', 'listens', 2, onDone: () {
             _stopPlay();
@@ -567,7 +567,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
       case 5:
         return [
           _stepHead(prev == null ? 4 : 6, 'سمِّع على التطبيق', 'يسمعك التطبيق ويحسب نسبة حفظك. لا تنتقل حتى تقلّ الأخطاء جدًّا.'),
-          _wide('ابدأ التسميع', Icons.mic_rounded, () => _exam(second: false)),
+          _wide('ابدأ التسميع', Sf.mic_rounded, () => _exam(second: false)),
           Center(child: TextButton(onPressed: () => _put('step', 4), child: Text(tr('أريد أن أكرّر أكثر أولًا')))),
         ];
       case 6:
@@ -580,7 +580,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(color: kEmerald.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
               child: Column(children: [
-                const Icon(Icons.verified_rounded, color: kEmerald, size: 42),
+                const Icon(Sf.verified_rounded, color: kEmerald, size: 42),
                 const SizedBox(height: 6),
                 Text('${tr('ما شاء الله، حفظك ممتاز')} • ${ar(_i('pct1'))}٪', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
@@ -593,7 +593,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
               ]),
             ),
           ),
-          _wide(left > 0 ? 'سمِّعه غيبًا (الأفضل بعد انتهاء الاستراحة)' : 'سمِّعه غيبًا الآن', Icons.mic_rounded, () => _exam(second: true), outline: left > 0),
+          _wide(left > 0 ? 'سمِّعه غيبًا (الأفضل بعد انتهاء الاستراحة)' : 'سمِّعه غيبًا الآن', Sf.mic_rounded, () => _exam(second: true), outline: left > 0),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 4, 22, 0),
             child: Text(tr('في هذا التسميع: إن وقفتَ لتتذكّر فلا بأس، وإن رجعتَ فأعدتَ الكلمة صحيحة لم تُحسب عليك.'), style: const TextStyle(fontSize: 12.5, height: 1.7)),
@@ -611,7 +611,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           SwitchListTile(dense: true, value: hideText, title: Text(tr('أخفِ النص')), onChanged: (v) => setState(() => hideText = v)),
           _text(from, to),
           _counter('كرّرتُه', 'reps', _i('repT', 10)),
-          _wide('سمِّعه غيبًا', Icons.mic_rounded, () => _exam(second: true), outline: _i('reps') < _i('repT', 10)),
+          _wide('سمِّعه غيبًا', Sf.mic_rounded, () => _exam(second: true), outline: _i('reps') < _i('repT', 10)),
         ];
       default:
         final miss = _missed().toSet().toList();
@@ -654,7 +654,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
             child: Text(tr('ماذا بعد؟ غدًا تسمّع هذا المقطع أولًا، ثم تربطه بالصفحة التي بعده، ثم تحفظ الجديد.'), style: const TextStyle(height: 1.8)),
           ),
-          _wide('أنهِ وسجِّله في محفوظي', Icons.check_rounded, _finish),
+          _wide('أنهِ وسجِّله في محفوظي', Sf.check_rounded, _finish),
         ];
     }
   }
@@ -669,7 +669,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           if (active)
             BarIcon(
                 tooltip: tr('اترك هذا المقطع'),
-                icon: const Icon(Icons.close_rounded),
+                icon: const Icon(Sf.close_rounded),
                 onPressed: () async {
                   final ok = await showDialog<bool>(
                     context: context,

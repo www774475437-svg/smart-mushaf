@@ -67,7 +67,7 @@ class _IndexScreenState extends State<IndexScreen> {
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: tr('ابحث عن سورة…'),
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const Icon(Sf.search_rounded),
                       filled: true,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                       contentPadding: EdgeInsets.zero,
@@ -87,7 +87,7 @@ class _IndexScreenState extends State<IndexScreen> {
                             '${q.surahMeccan[s] ? 'مكية' : 'مدنية'} • آياتها ${ar(q.surahCount[s])} • صفحة ${ar(q.surahPage(s))}'),
                         trailing: IconButton(
                           tooltip: tr('استمع للسورة'),
-                          icon: const Icon(Icons.play_circle_outline_rounded, color: kEmerald),
+                          icon: const Icon(Sf.play_circle_outline_rounded, color: kEmerald),
                           onPressed: () {
                             AudioCtl.I.playSurah(s);
                             toast(context, 'تشغيل سورة ${surahName(s)}');
@@ -140,7 +140,7 @@ class _IndexScreenState extends State<IndexScreen> {
                     for (var i = 0; i < 4; i++)
                       if (UserStore.I.fawasil[i] != null)
                         ListTile(
-                          leading: Icon(Icons.bookmark_rounded, color: kFasilColors[i], size: 28),
+                          leading: Icon(Sf.bookmark_rounded, color: kFasilColors[i], size: 28),
                           title: Text('الفاصل ${kFasilNames[i]}'),
                           subtitle: Text(q.ayahs[UserStore.I.fawasil[i]![0]].ref),
                           onTap: () => MushafScreen.open(context, q.ayahs[UserStore.I.fawasil[i]![0]].page,
@@ -148,7 +148,7 @@ class _IndexScreenState extends State<IndexScreen> {
                         ),
                     for (final b in bs)
                       ListTile(
-                        leading: const Icon(Icons.bookmark_rounded, color: kGold),
+                        leading: const Icon(Sf.bookmark_rounded, color: kGold),
                         title: Text(b.g >= 0 ? q.ayahs[b.g].ref : 'صفحة ${ar(b.page)}'),
                         subtitle: Text(b.g >= 0
                             ? q.clean[b.g]
@@ -157,7 +157,7 @@ class _IndexScreenState extends State<IndexScreen> {
                             overflow: TextOverflow.ellipsis),
                         onTap: () => MushafScreen.open(context, b.page, flashG: b.g >= 0 ? b.g : null),
                         trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline_rounded),
+                          icon: const Icon(Sf.delete_outline_rounded),
                           onPressed: () => UserStore.I.removeBookmark(b),
                         ),
                       ),
@@ -168,7 +168,7 @@ class _IndexScreenState extends State<IndexScreen> {
                       ),
                     for (final e in UserStore.I.notes.entries)
                       ListTile(
-                        leading: const Icon(Icons.sticky_note_2_outlined, color: kGoldDeep),
+                        leading: const Icon(Sf.sticky_note_2_outlined, color: kGoldDeep),
                         title: Text(q.ayahs[e.key].ref),
                         subtitle: Text(e.value, maxLines: 2, overflow: TextOverflow.ellipsis),
                         onTap: () => MushafScreen.open(context, q.ayahs[e.key].page, flashG: e.key),
@@ -187,7 +187,7 @@ class _IndexScreenState extends State<IndexScreen> {
                         subtitle: Text(q.clean[g], maxLines: 1, overflow: TextOverflow.ellipsis),
                         onTap: () => MushafScreen.open(context, q.ayahs[g].page, flashG: g),
                         trailing: IconButton(
-                          icon: const Icon(Icons.format_color_reset_rounded),
+                          icon: const Icon(Sf.format_color_reset_rounded),
                           onPressed: () => UserStore.I.setHighlight(g, null),
                         ),
                       ),

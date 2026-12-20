@@ -132,7 +132,7 @@ class AbsentCard extends StatelessWidget {
     return GroupCard(title: 'غابوا ثلاثة أيام أو أكثر', children: [
       for (final m in gone.take(8))
         ListTile(
-          leading: const Icon(Icons.notification_important_outlined, color: _red),
+          leading: const Icon(Sf.notification_important_outlined, color: _red),
           title: Text(m.name),
           subtitle: Text('${tr('غائب منذ')} ${ar(m.absent)} ${tr('يوم')}', style: const TextStyle(fontSize: 12.5)),
           trailing: TextButton(
@@ -173,7 +173,7 @@ class HonourScreen extends StatelessWidget {
             child: ListTile(
               leading: CircleAvatar(
                   backgroundColor: i < 3 ? kGold : kEmerald.withValues(alpha: 0.1),
-                  child: i < 3 ? Icon(Icons.emoji_events_rounded, color: i == 0 ? Colors.black : Colors.white, size: 20) : Text(ar(i + 1), style: const TextStyle(fontWeight: FontWeight.w700))),
+                  child: i < 3 ? Icon(Sf.emoji_events_rounded, color: i == 0 ? Colors.black : Colors.white, size: 20) : Text(ar(i + 1), style: const TextStyle(fontWeight: FontWeight.w700))),
               title: Text(list[i].name, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text('${tr('حضر')} ${ar(list[i].week)}/7 • ${tr('متتالية')} ${ar(list[i].streak)} ${tr('يوم')} • ${ar(list[i].minutes)} ${tr('دقيقة')}',
                   style: const TextStyle(fontSize: 12.5)),
@@ -252,7 +252,7 @@ class _TestScreenState extends State<TestScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.fact_check_rounded, color: kEmerald, size: 40),
+        icon: const Icon(Sf.fact_check_rounded, color: kEmerald, size: 40),
         title: Text('${tr('النتيجة')}: ${ar(grade)} ${tr('من')} ${ar(100)}'),
         content: Text('${tr('أصاب')} ${ar(right)} ${tr('من')} ${ar(picks.length)}. ${tr('حُفظت في صفحة الطالب.')}', textAlign: TextAlign.center),
         actions: [
@@ -309,7 +309,7 @@ class _TestScreenState extends State<TestScreen> {
               child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: _red, foregroundColor: Colors.white),
                   onPressed: () => _mark(false),
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(Sf.close_rounded),
                   label: Text(tr('أخطأ'))),
             ),
             const SizedBox(width: 12),
@@ -317,7 +317,7 @@ class _TestScreenState extends State<TestScreen> {
               child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                   onPressed: () => _mark(true),
-                  icon: const Icon(Icons.check_rounded),
+                  icon: const Icon(Sf.check_rounded),
                   label: Text(tr('أصاب'))),
             ),
           ]),
@@ -358,7 +358,7 @@ Future<Map<String, dynamic>?> askVerdict(BuildContext context, Halaqa h, String 
                   child: ChoiceChip(label: Text(p), selected: verdict == p, onSelected: (_) => setS(() => verdict = verdict == p ? '' : p)),
                 ),
               ActionChip(
-                  avatar: const Icon(Icons.add_rounded, size: 18),
+                  avatar: const Icon(Sf.add_rounded, size: 18),
                   label: Text(tr('عبارة جديدة')),
                   onPressed: () async {
                     final v = await askText(ctx, 'عبارة تُحفظ لك', hint: tr('مثال: ما شاء الله، زادك الله حرصًا'));
@@ -383,7 +383,7 @@ Future<Map<String, dynamic>?> askVerdict(BuildContext context, Halaqa h, String 
             FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                 onPressed: () => Navigator.pop(ctx, {'verdict': verdict, 'note': note.text.trim(), 'public': public}),
-                icon: const Icon(Icons.send_rounded),
+                icon: const Icon(Sf.send_rounded),
                 label: Text(tr('أرسل البطاقة'))),
           ]),
         ),
@@ -416,7 +416,7 @@ class CardsScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    const Icon(Icons.assignment_turned_in_rounded, color: kEmerald, size: 20),
+                    const Icon(Sf.assignment_turned_in_rounded, color: kEmerald, size: 20),
                     const SizedBox(width: 8),
                     Expanded(child: Text('${tr('صفحة')} ${ar((r['page'] as num).toInt())}', style: const TextStyle(fontWeight: FontWeight.w700))),
                     Text(dateText((r['t'] as num).toInt()), style: const TextStyle(fontSize: 12)),
@@ -455,7 +455,7 @@ class ReviewDueCard extends StatelessWidget {
     due.sort();
     return GroupCard(title: 'مراجعة اليوم', children: [
       ListTile(
-        leading: const Icon(Icons.history_rounded, color: kGoldDeep),
+        leading: const Icon(Sf.history_rounded, color: kGoldDeep),
         title: Text('${tr('راجع')} ${tr(due.length == 1 ? 'صفحة' : 'الصفحات')} ${due.map(ar).join('، ')}'),
         subtitle: Text(tr('سمّعتَها من قبل، وحان وقت مراجعتها حتى لا تُنسى'), style: const TextStyle(fontSize: 12.5)),
       ),
@@ -516,7 +516,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
       appBar: AppBar(title: Text(h == null ? tr('الدروس العامة') : tr('الدروس'))),
       floatingActionButton: teacher
           ? FloatingActionButton.extended(
-              backgroundColor: kEmerald, foregroundColor: Colors.white, onPressed: () => _add(h!), icon: const Icon(Icons.add_rounded), label: Text(tr('درس جديد')))
+              backgroundColor: kEmerald, foregroundColor: Colors.white, onPressed: () => _add(h!), icon: const Icon(Sf.add_rounded), label: Text(tr('درس جديد')))
           : null,
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 100)), children: [
         Padding(
@@ -528,7 +528,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
             child: FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: kGold, foregroundColor: Colors.black),
                 onPressed: () => _add(h!, public: true),
-                icon: const Icon(Icons.campaign_rounded),
+                icon: const Icon(Sf.campaign_rounded),
                 label: Text(tr('أذِن لك المطوّر بدرس عام واحد • ابدأه'))),
           ),
         if (rows.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا دروس بعد.'), textAlign: TextAlign.center)),
@@ -537,7 +537,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: ListTile(
-              leading: const Icon(Icons.play_lesson_outlined, color: kGoldDeep),
+              leading: const Icon(Sf.play_lesson_outlined, color: kGoldDeep),
               title: Row(children: [
                 Flexible(child: Text('${e.$2['title']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                 Tag('${e.$2['kind']}', kEmerald),
@@ -555,9 +555,9 @@ class _LessonsScreenState extends State<LessonsScreen> {
                   }
                 },
                 items: [
-                  ('play', tr('استمع أو حمّل'), Icons.play_circle_outline_rounded),
-                  if (isDev) ('pub', e.$2['pub'] == true ? tr('إلغاء نشره للجميع') : tr('انشره لجميع المشتركين'), Icons.public_rounded),
-                  if (isDev || (teacher && e.$1 == h)) ('del', tr('حذف'), Icons.delete_outline_rounded),
+                  ('play', tr('استمع أو حمّل'), Sf.play_circle_outline_rounded),
+                  if (isDev) ('pub', e.$2['pub'] == true ? tr('إلغاء نشره للجميع') : tr('انشره لجميع المشتركين'), Sf.public_rounded),
+                  if (isDev || (teacher && e.$1 == h)) ('del', tr('حذف'), Sf.delete_outline_rounded),
                 ],
               ),
             ),
@@ -579,11 +579,11 @@ void showReviewCall(BuildContext context, Halaqa h, Member m) {
           Text('${tr('مراجعة مع')} ${m.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
           const SizedBox(height: 10),
           for (final (IconData i, String t) in [
-            (Icons.fiber_manual_record_rounded, 'هذا الاتصال مسجَّل، ويسمعه الشيخ خلال يوم ثم يُحذف'),
-            (Icons.menu_book_rounded, 'للتسميع والمراجعة فقط، ولا حديث في غير ذلك'),
-            (Icons.timer_outlined, 'المدة التي حدّدها الشيخ: ${ar(h.reviewMins)} دقيقة ثم ينتهي الاتصال'),
+            (Sf.fiber_manual_record_rounded, 'هذا الاتصال مسجَّل، ويسمعه الشيخ خلال يوم ثم يُحذف'),
+            (Sf.menu_book_rounded, 'للتسميع والمراجعة فقط، ولا حديث في غير ذلك'),
+            (Sf.timer_outlined, 'المدة التي حدّدها الشيخ: ${ar(h.reviewMins)} دقيقة ثم ينتهي الاتصال'),
           ])
-            ListTile(dense: true, leading: Icon(i, color: i == Icons.fiber_manual_record_rounded ? _red : kGoldDeep), title: Text(tr(t), style: const TextStyle(height: 1.6))),
+            ListTile(dense: true, leading: Icon(i, color: i == Sf.fiber_manual_record_rounded ? _red : kGoldDeep), title: Text(tr(t), style: const TextStyle(height: 1.6))),
           const SizedBox(height: 8),
           FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
@@ -591,7 +591,7 @@ void showReviewCall(BuildContext context, Halaqa h, Member m) {
                 Navigator.pop(ctx);
                 showSoon(context, title: tr('اتصال المراجعة'));
               },
-              icon: const Icon(Icons.call_rounded),
+              icon: const Icon(Sf.call_rounded),
               label: Text(tr('ابدأ الاتصال'))),
         ]),
       ),

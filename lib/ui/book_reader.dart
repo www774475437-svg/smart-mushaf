@@ -272,16 +272,16 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
               ]),
             ),
             ListCard([
-              if (b.heads.isNotEmpty) row(Icons.format_list_bulleted_rounded, 'الفهرس', b.chapterOf(_i), _index),
-              row(Icons.search_rounded, 'بحث في الكتاب', null, _search),
-              row(Icons.pin_outlined, 'اذهب إلى صفحة', '${b.refOf(_i)} • ${ar(_i + 1)} ${tr('من')} ${ar(b.count)}', _goTo),
-              row(Icons.bookmarks_outlined, 'محفوظاتي في هذا الكتاب', 'العلامات والتظليلات والاقتباسات', _saved),
+              if (b.heads.isNotEmpty) row(Sf.format_list_bulleted_rounded, 'الفهرس', b.chapterOf(_i), _index),
+              row(Sf.search_rounded, 'بحث في الكتاب', null, _search),
+              row(Sf.pin_outlined, 'اذهب إلى صفحة', '${b.refOf(_i)} • ${ar(_i + 1)} ${tr('من')} ${ar(b.count)}', _goTo),
+              row(Sf.bookmarks_outlined, 'محفوظاتي في هذا الكتاب', 'العلامات والتظليلات والاقتباسات', _saved),
             ]),
             const SizedBox(height: 12),
             ListCard([
-              row(hasNote ? Icons.sticky_note_2_rounded : Icons.sticky_note_2_outlined, hasNote ? 'عدّل ملاحظة الصفحة' : 'ملاحظة على الصفحة', null, _note),
-              row(Icons.copy_rounded, 'نسخ الصفحة مع العزو', null, () => _copy('${b.textOf(_i)}\n\n${b.citeOf(_i)}', 'نُسخت الصفحة مع العزو')),
-              row(Icons.ios_share_rounded, 'مشاركة الصفحة', null, () => Share.share('${b.textOf(_i)}\n\n${b.citeOf(_i)}')),
+              row(hasNote ? Sf.sticky_note_2_rounded : Sf.sticky_note_2_outlined, hasNote ? 'عدّل ملاحظة الصفحة' : 'ملاحظة على الصفحة', null, _note),
+              row(Sf.copy_rounded, 'نسخ الصفحة مع العزو', null, () => _copy('${b.textOf(_i)}\n\n${b.citeOf(_i)}', 'نُسخت الصفحة مع العزو')),
+              row(Sf.ios_share_rounded, 'مشاركة الصفحة', null, () => Share.share('${b.textOf(_i)}\n\n${b.citeOf(_i)}')),
               if (kDurarOn)
                 RowTile(
                   leading: Container(
@@ -331,10 +331,10 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                 visualDensity: VisualDensity.compact,
                 tooltip: tr(marked ? 'ارفع العلامة' : 'ضع علامة على الصفحة'),
                 onPressed: _toggleMark,
-                icon: Icon(marked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: marked ? kGoldDeep : null),
+                icon: Icon(marked ? Sf.bookmark_rounded : Sf.bookmark_border_rounded, color: marked ? kGoldDeep : null),
               ),
               if (_mode != 2) const BookSizeButton(),
-              BarIcon(tooltip: tr('خيارات الكتاب'), onPressed: _menu, icon: const Icon(Icons.menu_rounded)),
+              BarIcon(tooltip: tr('خيارات الكتاب'), onPressed: _menu, icon: const Icon(Sf.menu_rounded)),
             ],
           ),
           body: Stack(children: [
@@ -587,7 +587,7 @@ class _SheetHead extends StatelessWidget {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: tr(hint),
-              prefixIcon: const Icon(Icons.search_rounded),
+              prefixIcon: const Icon(Sf.search_rounded),
               isDense: true,
               filled: true,
               fillColor: isDark(context) ? Colors.white10 : Colors.black.withValues(alpha: 0.05),

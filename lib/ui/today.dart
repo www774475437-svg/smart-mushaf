@@ -16,12 +16,12 @@ import 'khatma.dart';
 import 'reader.dart';
 
 const _icons = <String, IconData>{
-  'hifz': Icons.school_rounded,
-  'khatma': Icons.event_available_rounded,
-  'tafsir': Icons.menu_book_rounded,
-  'adhkarM': Icons.wb_sunny_rounded,
-  'adhkarE': Icons.nightlight_round,
-  'listen': Icons.headphones_rounded,
+  'hifz': Sf.school_rounded,
+  'khatma': Sf.event_available_rounded,
+  'tafsir': Sf.menu_book_rounded,
+  'adhkarM': Sf.wb_sunny_rounded,
+  'adhkarE': Sf.nightlight_round,
+  'listen': Sf.headphones_rounded,
 };
 
 /// «اليوم»: one tidy list of what he set for himself, each with its tick. What is done sinks
@@ -124,7 +124,7 @@ class _TodayCardState extends State<TodayCard> {
                     ),
                   if (ds.streak > 1) ...[
                     const SizedBox(width: 8),
-                    Icon(Icons.local_fire_department_rounded, size: 17, color: brown),
+                    Icon(Sf.local_fire_department_rounded, size: 17, color: brown),
                     Text(ar(ds.streak), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
                   ],
                   const Spacer(),
@@ -177,7 +177,7 @@ class _TodayCardState extends State<TodayCard> {
                             }
                             ds.setDone(k, !ds.isDone(k));
                           },
-                          icon: Icon(ds.isDone(k) ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: ds.isDone(k) ? kEmerald : soft, size: 27),
+                          icon: Icon(ds.isDone(k) ? Sf.check_box_rounded : Sf.check_box_outline_blank_rounded, color: ds.isDone(k) ? kEmerald : soft, size: 27),
                         ),
                       ]),
                     ),
@@ -229,7 +229,7 @@ void showTafsirOfDay(BuildContext context) {
                   ds.setDone('tafsir', true);
                   set(() {});
                 },
-                icon: const Icon(Icons.check_rounded),
+                icon: const Icon(Sf.check_rounded),
                 label: Text(tr('قرأتُها • الآية التالية'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           ),
         ]),
@@ -275,12 +275,12 @@ class TodayEditScreen extends StatelessWidget {
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(
                           tooltip: tr('أزِله'),
-                          icon: const Icon(Icons.remove_circle_outline_rounded),
+                          icon: const Icon(Sf.remove_circle_outline_rounded),
                           onPressed: () {
                             ds.items.remove(k);
                             ds.save();
                           }),
-                      const Icon(Icons.drag_handle_rounded),
+                      const Icon(Sf.drag_handle_rounded),
                     ]),
                   ),
               ],
@@ -295,7 +295,7 @@ class TodayEditScreen extends StatelessWidget {
                 leading: Icon(_icons[k]),
                 title: Text(tr(kDayKinds[k]!.$1)),
                 subtitle: Text(tr(kDayKinds[k]!.$2), style: const TextStyle(fontSize: 12.5)),
-                trailing: const Icon(Icons.add_circle_rounded, color: kEmerald),
+                trailing: const Icon(Sf.add_circle_rounded, color: kEmerald),
                 onTap: () {
                   ds.items.add(k);
                   ds.save();

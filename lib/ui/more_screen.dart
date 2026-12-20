@@ -30,19 +30,19 @@ class MoreScreen extends StatelessWidget {
         children: [
           GroupCard(title: tr('الحفظ'), children: [
             GroupTile(
-                icon: Icons.grid_view_rounded,
+                icon: Sf.grid_view_rounded,
                 color: const Color(0xFF8A5E24),
                 title: tr('خريطة الحفظ'),
                 subtitle: tr('صفحات المصحف بألوان حفظك'),
                 onTap: () => go(const HifzMapScreen())),
             GroupTile(
-                icon: Icons.flag_rounded,
+                icon: Sf.flag_rounded,
                 color: const Color(0xFF1565C0),
                 title: tr('خطة الحفظ اليومية'),
                 subtitle: tr('ورد كل يوم مع تذكير'),
                 onTap: () => go(const HifzPlanScreen())),
             GroupTile(
-                icon: Icons.hearing_rounded,
+                icon: Sf.hearing_rounded,
                 color: const Color(0xFF00838F),
                 title: tr('القراءة بالمتابعة'),
                 subtitle: tr('اقرأ بصوتك والتظليل يتبعك ويقلّب الصفحة'),
@@ -50,7 +50,7 @@ class MoreScreen extends StatelessWidget {
           ]),
           GroupCard(title: tr('الاستماع'), children: [
             GroupTile(
-                icon: Icons.directions_car_rounded,
+                icon: Sf.directions_car_rounded,
                 color: const Color(0xFF4F5B66),
                 title: tr('وضع السيارة'),
                 subtitle: tr('أزرار كبيرة للاستماع وأنت تقود'),
@@ -58,7 +58,7 @@ class MoreScreen extends StatelessWidget {
           ]),
           GroupCard(title: tr('التصميم'), children: [
             GroupTile(
-                icon: Icons.movie_creation_rounded,
+                icon: Sf.movie_creation_rounded,
                 color: const Color(0xFFB08D3C),
                 title: tr('صناعة مقطع قرآني'),
                 subtitle: tr('فيديو بالآيات وصوت القارئ والتفسير، جاهز للنشر'),
@@ -66,23 +66,23 @@ class MoreScreen extends StatelessWidget {
           ]),
           GroupCard(title: tr('التدبّر'), children: [
             GroupTile(
-                icon: Icons.lightbulb_rounded,
+                icon: Sf.lightbulb_rounded,
                 color: const Color(0xFFB07A2A),
                 title: tr('التفسير الذكي'),
                 subtitle: tr('تفسير الصفحة والبحث فيه'),
                 onTap: () => go(const SmartTafsirScreen())),
             GroupTile(
-                icon: Icons.headphones_rounded,
+                icon: Sf.headphones_rounded,
                 color: const Color(0xFF6B4FA0),
                 title: tr('تفسير ابن كثير بصوت الحجوري'),
                 subtitle: tr('دروس مسجَّلة مرتبة على السور'),
                 onTap: () => go(const HajuriTafsirScreen())),
             if (kUnfinishedOn || QuranData.I.asbab.isNotEmpty)
-              GroupTile(icon: Icons.history_edu_rounded, color: const Color(0xFF6D4C41), title: tr('أسباب النزول'), onTap: () => go(const AsbabScreen())),
+              GroupTile(icon: Sf.history_edu_rounded, color: const Color(0xFF6D4C41), title: tr('أسباب النزول'), onTap: () => go(const AsbabScreen())),
           ]),
           GroupCard(title: tr('أدوات'), children: [
             GroupTile(
-                icon: Icons.percent_rounded,
+                icon: Sf.percent_rounded,
                 color: const Color(0xFF4A5BB5),
                 title: tr('الزكاة'),
                 subtitle: tr('حاسبة الزكاة'),
@@ -196,13 +196,15 @@ class ChromaBanner extends StatelessWidget {
         child: InkWell(
           onTap: () => openChroma(context),
           child: Stack(children: [
+            // the mark of «القرآن كروما» itself, its black square gone: a large faint echo of its golden
+            // frame runs off the corner, so the mark beside the name looks drawn into the card
             PositionedDirectional(
-              end: -18,
-              top: -22,
-              child: Icon(Icons.movie_creation_rounded, size: 130, color: brown.withValues(alpha: 0.07)),
+              end: -34,
+              top: -40,
+              child: Opacity(opacity: isDark(context) ? 0.10 : 0.13, child: Image.asset('assets/images/chroma_frame.png', height: 190, filterQuality: FilterQuality.medium)),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -219,11 +221,12 @@ class ChromaBanner extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: 12),
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: brown.withValues(alpha: 0.14), shape: BoxShape.circle),
-                  child: Icon(Icons.play_arrow_rounded, color: brown, size: 28),
+                SizedBox(
+                  height: 70,
+                  child: Stack(alignment: Alignment.center, children: [
+                    Image.asset('assets/images/chroma_frame.png', height: 70, filterQuality: FilterQuality.medium),
+                    Image.asset('assets/images/chroma_play.png', height: 70, color: brown, filterQuality: FilterQuality.medium),
+                  ]),
                 ),
               ]),
             ),

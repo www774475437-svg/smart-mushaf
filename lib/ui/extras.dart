@@ -78,7 +78,7 @@ class _NotesScreenState extends State<NotesScreen> {
                       IconButton(
                         tooltip: tr('حذف الملاحظة'),
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                        icon: const Icon(Sf.delete_outline_rounded, size: 20),
                         onPressed: () => Kutub.I.setNote(id, page, ''),
                       ),
                     ]),
@@ -127,7 +127,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 onChanged: (v) => setState(() => q = v),
                 decoration: InputDecoration(
                   hintText: tr('ابحث في ملاحظاتك أو باسم السورة'),
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const Icon(Sf.search_rounded),
                   isDense: true,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -163,7 +163,7 @@ class _NotesScreenState extends State<NotesScreen> {
                             IconButton(
                               tooltip: tr('حذف الملاحظة'),
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                              icon: const Icon(Sf.delete_outline_rounded, size: 20),
                               onPressed: () => UserStore.I.setNote(g, ''),
                             ),
                           ]),
@@ -275,7 +275,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
             ChoiceChip(label: Text(ar(n)), selected: count == n, onSelected: (_) => setState(() => count = n)),
         ]),
         const SizedBox(height: 22),
-        FilledButton.icon(onPressed: _start, icon: const Icon(Icons.play_arrow_rounded), label: Text(tr('ابدأ الاختبار'))),
+        FilledButton.icon(onPressed: _start, icon: const Icon(Sf.play_arrow_rounded), label: Text(tr('ابدأ الاختبار'))),
       ]);
     } else if (qs.isEmpty) {
       body = Center(
@@ -357,7 +357,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
               width: double.infinity,
               height: 52,
               child: FilledButton.icon(
-                  onPressed: () => setState(() => shown = true), icon: const Icon(Icons.visibility_rounded), label: Text(tr('أكملتُها، اكشف الآية'))),
+                  onPressed: () => setState(() => shown = true), icon: const Icon(Sf.visibility_rounded), label: Text(tr('أكملتُها، اكشف الآية'))),
             )
           else
             Row(children: [
@@ -365,14 +365,14 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
                 child: SizedBox(
                   height: 52,
                   child: OutlinedButton.icon(
-                      onPressed: () => _answer(false), icon: const Icon(Icons.close_rounded, color: Color(0xFFC62828)), label: Text(tr('لم أعرفها'))),
+                      onPressed: () => _answer(false), icon: const Icon(Sf.close_rounded, color: Color(0xFFC62828)), label: Text(tr('لم أعرفها'))),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: SizedBox(
                   height: 52,
-                  child: FilledButton.icon(onPressed: () => _answer(true), icon: const Icon(Icons.check_rounded), label: Text(tr('عرفتُها'))),
+                  child: FilledButton.icon(onPressed: () => _answer(true), icon: const Icon(Sf.check_rounded), label: Text(tr('عرفتُها'))),
                 ),
               ),
             ]),
@@ -442,7 +442,7 @@ Future<void> showReadTimer(BuildContext context) {
                 Text(t.label, style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: kEmerald)),
                 Text('من ${ar(t.minutes)} دقيقة', style: TextStyle(color: Theme.of(c).hintColor)),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(onPressed: t.stop, icon: const Icon(Icons.stop_rounded), label: Text(tr('أوقف المؤقّت'))),
+                OutlinedButton.icon(onPressed: t.stop, icon: const Icon(Sf.stop_rounded), label: Text(tr('أوقف المؤقّت'))),
               ] else ...[
                 Text(t.done ? tr('انتهى الوقت. تقبّل الله منك.') : 'اختر مدة الجلسة، ويرنّ التطبيق عند نهايتها ما دام مفتوحًا.',
                     textAlign: TextAlign.center, style: const TextStyle(height: 1.8)),
