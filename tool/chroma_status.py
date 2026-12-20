@@ -77,7 +77,8 @@ for c in cs.get('data', []):
 print('== sizes (newest build)')
 if bs.get('data'):
     b0 = bs['data'][0]
-    for bb in get(f"/v1/builds/{b0['id']}/buildBundles").get('data', []):
+    bx = get(f"/v1/builds/{b0['id']}?include=buildBundles")
+    for bb in [i for i in bx.get('included', []) if i['type'] == 'buildBundles']:
         fs = get(f"/v1/buildBundles/{bb['id']}/buildBundleFileSizes?limit=200").get('data', [])
         for f in fs:
             a = f['attributes']
