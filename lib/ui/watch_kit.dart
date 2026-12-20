@@ -644,7 +644,7 @@ class _WatchStageState extends State<WatchStage> {
         duration: const Duration(milliseconds: 180),
         padding: EdgeInsets.symmetric(horizontal: fs * 0.06),
         decoration: BoxDecoration(
-          color: lit ? (light ? const Color(0x33A5803A) : const Color(0x33FFD27A)) : Colors.transparent,
+          color: lit ? (light ? const Color(0x38A5803A) : const Color(0x4DC9A24A)) : Colors.transparent,
           borderRadius: BorderRadius.circular(fs * 0.3),
         ),
         child: t,

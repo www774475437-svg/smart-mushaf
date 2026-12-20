@@ -439,7 +439,7 @@ class Icon extends StatelessWidget {
         child: SizedBox(
           width: s,
           height: s,
-          child: OverflowBox(maxWidth: math.max(s, w), maxHeight: math.max(s, h), child: Center(child: img)),
+          child: OverflowBox(minWidth: 0, minHeight: 0, maxWidth: math.max(s, w), maxHeight: math.max(s, h), child: Center(child: img)),
         ),
       ),
     );

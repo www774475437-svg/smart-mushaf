@@ -365,7 +365,8 @@ class Demo {
         await wait(7000);
       });
       await see('p04b_watch_low', () async {
-        await scrollDown();
+        await wait(400);
+        await scrollDown(from: 0.8, to: 0.25);
         await wait(1200);
       });
       await scrollUp();
@@ -399,8 +400,10 @@ class Demo {
         await wait(4000);
       });
       // a reciter «القرآن كروما» timed word by word: the word now said is lit
-      AudioCtl.I.stop();
-      Reciters.I.select('ea:Alafasy_128kbps');
+      await AudioCtl.I.stop();
+      await Reciters.I.loadAll();
+      await wait(600);
+      Reciters.I.select(Reciters.I.byId('tm:102') != null ? 'tm:102' : 'tm:133');
       AppSettings.I.setText('wbg', 's0');
       AppSettings.I.setNum('wFont', 0);
       AudioCtl.I.playRange(q.gOf(2, 255), q.gOf(2, 256));
