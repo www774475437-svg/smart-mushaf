@@ -16,20 +16,20 @@ class TestsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brown = brownOf(context);
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    Widget act(IconData icon, String text, VoidCallback f) => Expanded(
+    Widget act(IconData icon, String text, VoidCallback f, [Color? tone]) => Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: f,
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 3),
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              decoration: BoxDecoration(color: brown.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: (tone ?? brown).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
               child: Column(children: [
-                Icon(icon, color: brown, size: 22),
+                Icon(icon, color: tone ?? brown, size: 22),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(tr(text), maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brown)),
+                  child: Text(tr(text), maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark(context) ? Colors.white : const Color(0xFF1C1810))),
                 ),
               ]),
             ),
@@ -44,7 +44,7 @@ class TestsCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Row(children: [
-              TintSquare(Sf.school_rounded, brown, size: 46),
+              TintSquare(Sf.school_rounded, const Color(0xFF007AFF), size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -58,9 +58,9 @@ class TestsCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(children: [
-            act(Sf.school_rounded, 'اختبار الحفظ', () => go(const QuizScreen(kind: 2))),
-            act(Sf.difference_rounded, 'المتشابهات', () => go(const QuizScreen(kind: 1))),
-            act(Sf.format_quote_rounded, 'أول الآية', () => go(const FirstWordsScreen())),
+            act(Sf.school_rounded, 'اختبار الحفظ', () => go(const QuizScreen(kind: 2)), const Color(0xFF34C759)),
+            act(Sf.difference_rounded, 'المتشابهات', () => go(const QuizScreen(kind: 1)), const Color(0xFF5856D6)),
+            act(Sf.format_quote_rounded, 'أول الآية', () => go(const FirstWordsScreen()), const Color(0xFF30B0C7)),
           ]),
         ]),
       ),

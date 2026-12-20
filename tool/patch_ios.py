@@ -190,3 +190,342 @@ try:
         print('launch image set')
 except Exception as e:  # noqa
     print('launch image not set:', e)
+
+
+# ---------------- picture in picture: «المشاهدة» in the phone's own floating window, like a video ----------------
+# The window is drawn here on the phone itself (the background, moving if it is a moving scene, and the ayah
+# over it), so it keeps going over other apps and when the app is away, where Flutter cannot draw.
+a = ad.read_text()
+if 'PipChannel' not in a:
+    m = re.search(r'GeneratedPluginRegistrant\.register\(with: ([^)]+)\)', a)
+    reg = m.group(1)
+    a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "PipChannel") { PipChannel.register(with: r) }' % reg, 1)
+    for imp in ('import AVKit', 'import AVFoundation', 'import CoreText'):
+        if imp not in a:
+            a = imp + '\n' + a
+    a += r'''
+
+class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
+  static let me = PipChannel()
+  static var ch: FlutterMethodChannel?
+  static var fontsDir = ""
+
+  let W = 960, H = 540
+  var layer: AVSampleBufferDisplayLayer?
+  var host: UIView?
+  var ctl: AVPictureInPictureController?
+  var timer: DispatchSourceTimer?
+  let q = DispatchQueue(label: "tibyan.pip")
+
+  // what is drawn
+  var frames: [CGImage] = []
+  var frameAt = 0
+  var still: CGImage?
+  var grad: [UIColor] = [UIColor(red: 0.06, green: 0.10, blue: 0.08, alpha: 1), UIColor(red: 0.02, green: 0.03, blue: 0.03, alpha: 1)]
+  var light = false
+  var textImg: CGImage?
+  var textKey = ""
+  var paused = false
+  var bgKey = ""
+  var quranFont = "KFGQPC HAFS Uthmanic Script"
+  var pipOn = false
+  var idle = 0
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let c = FlutterMethodChannel(name: "tibyan/pip", binaryMessenger: registrar.messenger())
+    ch = c
+    registrar.addMethodCallDelegate(me, channel: c)
+    me.loadFont(registrar.lookupKey(forAsset: "assets/fonts/UthmanicHafs.ttf"))
+  }
+
+  func loadFont(_ key: String) {
+    let path = Bundle.main.path(forResource: key, ofType: nil) ?? (Bundle.main.bundlePath + "/Frameworks/App.framework/flutter_assets/assets/fonts/UthmanicHafs.ttf")
+    let url = URL(fileURLWithPath: path)
+    if let prov = CGDataProvider(url: url as CFURL), let f = CGFont(prov), let n = f.postScriptName as String? {
+      var err: Unmanaged<CFError>?
+      CTFontManagerRegisterGraphicsFont(f, &err)
+      quranFont = n
+    }
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let m = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "supported":
+      if #available(iOS 15.0, *) { result(AVPictureInPictureController.isPictureInPictureSupported()) } else { result(false) }
+    case "update":
+      update(m)
+      result(true)
+    case "arm":
+      // ready to open by itself when the app is left
+      prepare()
+      if #available(iOS 15.0, *) { ctl?.canStartPictureInPictureAutomaticallyFromInline = (m["on"] as? Bool) ?? false }
+      result(true)
+    case "start":
+      prepare()
+      startWhenPossible(tries: 15)
+      result(true)
+    case "stop":
+      ctl?.stopPictureInPicture()
+      if #available(iOS 15.0, *) { ctl?.canStartPictureInPictureAutomaticallyFromInline = false }
+      result(true)
+    case "active":
+      result(ctl?.isPictureInPictureActive ?? false)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  func prepare() {
+    guard #available(iOS 15.0, *), layer == nil else { return }
+    guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first { $0.isKeyWindow } }).first?.rootViewController?.view
+            ?? UIApplication.shared.windows.first?.rootViewController?.view else { return }
+    let v = UIView(frame: CGRect(x: 0, y: 0, width: 160, height: 90))
+    v.isUserInteractionEnabled = false
+    let l = AVSampleBufferDisplayLayer()
+    l.frame = v.bounds
+    l.videoGravity = .resizeAspect
+    v.layer.addSublayer(l)
+    root.insertSubview(v, at: 0)  // in the window, behind the app's own page
+    host = v
+    layer = l
+    let src = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: l, playbackDelegate: self)
+    let c = AVPictureInPictureController(contentSource: src)
+    c.delegate = self
+    c.requiresLinearPlayback = true
+    ctl = c
+    run()
+  }
+
+  func run() {
+    timer?.cancel()
+    let t = DispatchSource.makeTimerSource(queue: q)
+    t.schedule(deadline: .now(), repeating: .milliseconds(66))
+    t.setEventHandler { [weak self] in self?.tick() }
+    t.resume()
+    timer = t
+  }
+
+  func startWhenPossible(tries: Int) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+      guard let c = self.ctl else { return }
+      if c.isPictureInPicturePossible { c.startPictureInPicture() } else if tries > 0 { self.startWhenPossible(tries: tries - 1) }
+    }
+  }
+
+  // ---- what the Dart side tells: the picture behind, the ayah and the names
+  func update(_ m: [String: Any]) {
+    let ayah = m["ayah"] as? String ?? ""
+    let title = m["title"] as? String ?? ""
+    let foot = m["foot"] as? String ?? ""
+    let isLight = m["light"] as? Bool ?? false
+    let p = m["paused"] as? Bool ?? false
+    let bg = m["bg"] as? String ?? ""
+    let url = m["url"] as? String ?? ""
+    let cols = m["grad"] as? [Int] ?? []
+    q.async {
+      self.paused = p
+      self.light = isLight
+      if cols.count == 2 { self.grad = cols.map { PipChannel.color($0) } }
+      let k = "\(ayah)|\(title)|\(foot)|\(isLight)"
+      if k != self.textKey {
+        self.textKey = k
+        self.textImg = self.drawText(ayah: ayah, title: title, foot: foot)
+      }
+      let bk = bg + "|" + url
+      if bk != self.bgKey {
+        self.bgKey = bk
+        self.loadBg(path: bg, url: url)
+      }
+    }
+    DispatchQueue.main.async {
+      if #available(iOS 15.0, *) { self.ctl?.invalidatePlaybackState() }
+    }
+  }
+
+  static func color(_ v: Int) -> UIColor {
+    UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+  }
+
+  func loadBg(path: String, url: String) {
+    frames = []
+    frameAt = 0
+    still = nil
+    if !path.isEmpty, FileManager.default.fileExists(atPath: path) {
+      if path.hasSuffix(".mp4") { readFilm(URL(fileURLWithPath: path)) } else { still = scaled(UIImage(contentsOfFile: path)?.cgImage) }
+      return
+    }
+    guard !url.isEmpty, let u = URL(string: url) else { return }
+    URLSession.shared.dataTask(with: u) { data, _, _ in
+      guard let data = data else { return }
+      self.q.async {
+        if url.hasSuffix(".mp4") {
+          let f = URL(fileURLWithPath: NSTemporaryDirectory() + "pip_bg.mp4")
+          try? data.write(to: f)
+          self.readFilm(f)
+        } else {
+          self.still = self.scaled(UIImage(data: data)?.cgImage)
+        }
+      }
+    }.resume()
+  }
+
+  // a short moving scene, read once into small pictures and shown again and again
+  func readFilm(_ u: URL) {
+    let asset = AVURLAsset(url: u)
+    guard let track = asset.tracks(withMediaType: .video).first, let r = try? AVAssetReader(asset: asset) else { return }
+    let out = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+    r.add(out)
+    r.startReading()
+    var list: [CGImage] = []
+    var i = 0
+    let ci = CIContext()
+    while let sb = out.copyNextSampleBuffer() {
+      defer { i += 1 }
+      if i % 2 != 0 { continue }  // fifteen pictures a second are enough
+      guard let pb = CMSampleBufferGetImageBuffer(sb) else { continue }
+      let img = CIImage(cvPixelBuffer: pb)
+      let s = CGFloat(W) / img.extent.width
+      if let cg = ci.createCGImage(img.transformed(by: CGAffineTransform(scaleX: s, y: s)), from: CGRect(x: 0, y: 0, width: CGFloat(W), height: img.extent.height * s)) {
+        list.append(cg)
+      }
+      if list.count >= 140 { break }
+    }
+    frames = list
+  }
+
+  func scaled(_ cg: CGImage?) -> CGImage? {
+    guard let cg = cg else { return nil }
+    let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue)
+    // fill the frame, cut at the edges like a video
+    let sw = CGFloat(W) / CGFloat(cg.width), sh = CGFloat(H) / CGFloat(cg.height)
+    let s = max(sw, sh)
+    let w = CGFloat(cg.width) * s, h = CGFloat(cg.height) * s
+    ctx?.interpolationQuality = .high
+    ctx?.draw(cg, in: CGRect(x: (CGFloat(W) - w) / 2, y: (CGFloat(H) - h) / 2, width: w, height: h))
+    return ctx?.makeImage()
+  }
+
+  func drawText(ayah: String, title: String, foot: String) -> CGImage? {
+    let size = CGSize(width: W, height: H)
+    let ink = light ? UIColor(red: 0.11, green: 0.09, blue: 0.06, alpha: 1) : UIColor.white
+    let soft = ink.withAlphaComponent(0.75)
+    let fmt = UIGraphicsImageRendererFormat()
+    fmt.scale = 1
+    fmt.opaque = false
+    let img = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in
+      let para = NSMutableParagraphStyle()
+      para.alignment = .center
+      para.baseWritingDirection = .rightToLeft
+      para.lineBreakMode = .byWordWrapping
+      // the surah's name at the top, the reciter and page at the foot
+      let small = UIFont.systemFont(ofSize: 26, weight: .semibold)
+      (title as NSString).draw(in: CGRect(x: 40, y: 22, width: CGFloat(W) - 80, height: 40), withAttributes: [.font: small, .foregroundColor: soft, .paragraphStyle: para])
+      (foot as NSString).draw(in: CGRect(x: 40, y: CGFloat(H) - 58, width: CGFloat(W) - 80, height: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 22, weight: .medium), .foregroundColor: soft, .paragraphStyle: para])
+      // the ayah as large as it can be in the middle
+      let box = CGRect(x: 50, y: 74, width: CGFloat(W) - 100, height: CGFloat(H) - 150)
+      var fs: CGFloat = 64
+      var attr: [NSAttributedString.Key: Any] = [:]
+      var r = CGRect.zero
+      while fs >= 22 {
+        let f = UIFont(name: quranFont, size: fs) ?? UIFont.systemFont(ofSize: fs)
+        let shadow = NSShadow()
+        shadow.shadowColor = (light ? UIColor.white : UIColor.black).withAlphaComponent(0.55)
+        shadow.shadowBlurRadius = 8
+        attr = [.font: f, .foregroundColor: ink, .paragraphStyle: para, .shadow: shadow]
+        r = (ayah as NSString).boundingRect(with: CGSize(width: box.width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin], attributes: attr, context: nil)
+        if r.height <= box.height { break }
+        fs -= 4
+      }
+      let y = box.minY + max(0, (box.height - r.height) / 2)
+      (ayah as NSString).draw(with: CGRect(x: box.minX, y: y, width: box.width, height: box.height - (y - box.minY)), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attr, context: nil)
+    }
+    return img.cgImage
+  }
+
+  // one picture of the window: the background, a soft veil, the writing
+  func tick() {
+    guard let l = layer else { return }
+    // only ready and waiting: a picture now and then is enough
+    if !pipOn {
+      idle += 1
+      if idle % 8 != 1 { return }
+    }
+    var pb: CVPixelBuffer?
+    let attrs = [kCVPixelBufferCGImageCompatibilityKey: true, kCVPixelBufferCGBitmapContextCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
+    CVPixelBufferCreate(kCFAllocatorDefault, W, H, kCVPixelFormatType_32BGRA, attrs, &pb)
+    guard let buf = pb else { return }
+    CVPixelBufferLockBaseAddress(buf, [])
+    if let ctx = CGContext(data: CVPixelBufferGetBaseAddress(buf), width: W, height: H, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buf),
+                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) {
+      let full = CGRect(x: 0, y: 0, width: W, height: H)
+      if !frames.isEmpty {
+        ctx.draw(frames[frameAt % frames.count], in: full)
+        if !paused { frameAt += 1 }
+      } else if let s = still {
+        ctx.draw(s, in: full)
+      } else {
+        let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: grad.map { $0.cgColor } as CFArray, locations: [0, 1])!
+        ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: CGFloat(H)), end: CGPoint(x: CGFloat(W), y: 0), options: [])
+      }
+      if frames.isEmpty == false || still != nil {
+        ctx.setFillColor((light ? UIColor.white : UIColor.black).withAlphaComponent(0.36).cgColor)
+        ctx.fill(full)
+      }
+      if let t = textImg { ctx.draw(t, in: full) }
+    }
+    CVPixelBufferUnlockBaseAddress(buf, [])
+
+    var fmt: CMVideoFormatDescription?
+    CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: buf, formatDescriptionOut: &fmt)
+    guard let f = fmt else { return }
+    var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 15), presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
+    var sb: CMSampleBuffer?
+    CMSampleBufferCreateReadyWithImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: buf, formatDescription: f, sampleTiming: &timing, sampleBufferOut: &sb)
+    guard let s = sb else { return }
+    if let arr = CMSampleBufferGetSampleAttachmentsArray(s, createIfNecessary: true) as? [NSMutableDictionary], let d = arr.first {
+      d[kCMSampleAttachmentKey_DisplayImmediately] = true
+    }
+    DispatchQueue.main.async {
+      if l.status == .failed { l.flush() }
+      if l.isReadyForMoreMediaData { l.enqueue(s) }
+    }
+  }
+
+  // ---- the buttons of the phone's window
+  func pictureInPictureController(_ c: AVPictureInPictureController, setPlaying playing: Bool) {
+    paused = !playing
+    PipChannel.ch?.invokeMethod("toggle", arguments: playing)
+  }
+  func pictureInPictureControllerTimeRangeForPlayback(_ c: AVPictureInPictureController) -> CMTimeRange {
+    CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+  }
+  func pictureInPictureControllerIsPlaybackPaused(_ c: AVPictureInPictureController) -> Bool { paused }
+  func pictureInPictureController(_ c: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions) {}
+  func pictureInPictureController(_ c: AVPictureInPictureController, skipByInterval skipInterval: CMTime, completion completionHandler: @escaping () -> Void) {
+    PipChannel.ch?.invokeMethod("skip", arguments: CMTimeGetSeconds(skipInterval))
+    completionHandler()
+  }
+
+  // the button that brings it back into the app: the app opens «المشاهدة» where it was
+  func pictureInPictureController(_ c: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
+    PipChannel.ch?.invokeMethod("restore", arguments: nil)
+    completionHandler(true)
+  }
+  func pictureInPictureControllerWillStartPictureInPicture(_ c: AVPictureInPictureController) {
+    q.async { self.pipOn = true }
+  }
+  func pictureInPictureControllerDidStartPictureInPicture(_ c: AVPictureInPictureController) {
+    PipChannel.ch?.invokeMethod("state", arguments: true)
+  }
+  func pictureInPictureControllerDidStopPictureInPicture(_ c: AVPictureInPictureController) {
+    q.async { self.pipOn = false }
+    PipChannel.ch?.invokeMethod("state", arguments: false)
+  }
+  func pictureInPictureController(_ c: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
+    PipChannel.ch?.invokeMethod("failed", arguments: error.localizedDescription)
+  }
+}
+'''
+    ad.write_text(a)
+print('picture in picture ready')

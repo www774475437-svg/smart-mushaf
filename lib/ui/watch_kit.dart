@@ -80,6 +80,18 @@ const List<WatchBg> kScenes = [
 ];
 
 /// Where the nature pictures live: chosen from Wikimedia Commons (public domain or CC0 only), a little darkened.
+/// The kinds of the real pictures, for the row of kinds (each picture has its own name besides).
+const Map<String, String> kBgCatNames = {
+  'night': 'ليل ونجوم',
+  'sky': 'سماء وغيوم',
+  'sea': 'بحر',
+  'mountain': 'جبال',
+  'forest': 'أشجار وضباب',
+  'water': 'أنهار وشلالات',
+  'desert': 'صحراء',
+  'mosque': 'مساجد',
+};
+
 const String kBgLib = 'https://raw.githubusercontent.com/www774475437-svg/smart-mushaf/watch-bg';
 
 /// The backgrounds at hand: the app's scenes, what the developer added for everyone, and the reader's own.
@@ -141,7 +153,7 @@ class WatchBgs extends ChangeNotifier {
         // a short moving scene: brought to the phone when it is first chosen, then kept
         final id = '${e['id']}';
         final f = _dir.isNotEmpty && File('$_dir/n_$id.mp4').existsSync() ? '$_dir/n_$id.mp4' : null;
-        films.add(WatchBg('n:$id', 'vid', '${e['kn'] ?? ''}', path: f, url: '$kBgLib/v/$id.mp4', thumb: '$kBgLib/v/${id}_t.jpg', cat: '${e['k'] ?? ''}'));
+        films.add(WatchBg('n:$id', 'vid', '${e['n'] ?? e['kn'] ?? ''}', path: f, url: '$kBgLib/v/$id.mp4', thumb: '$kBgLib/v/${id}_t.jpg', cat: '${e['k'] ?? ''}'));
       } else {
         pics.addAll(_picsOf(e));
       }
@@ -160,7 +172,7 @@ class WatchBgs extends ChangeNotifier {
   }
 
   List<WatchBg> _picsOf(Map<String, dynamic> e) => [
-          WatchBg('n:${e['id']}', 'img', '${e['kn'] ?? ''}',
+          WatchBg('n:${e['id']}', 'img', '${e['n'] ?? e['kn'] ?? ''}',
               path: _dir.isNotEmpty && File('$_dir/n_${e['id']}.jpg').existsSync() ? '$_dir/n_${e['id']}.jpg' : null,
               url: '$kBgLib/${e['id']}.jpg',
               thumb: '$kBgLib/${e['id']}_t.jpg',
@@ -665,14 +677,16 @@ class _WatchStageState extends State<WatchStage> {
   bool get _page => AppSettings.I.numOf('wMode', 0) == 1;
   bool get _glow => AppSettings.I.numOf('wGlow', 1) == 1;
   double get _scale => AppSettings.I.numOf('wSize', 100).clamp(70, 140) / 100.0;
+  /// The page of the mushaf moving up with the reciter's voice (the default), or standing still and turning.
+  bool get _flow => AppSettings.I.numOf('wFlow', 1) == 1;
 
   Future<void> _prep(int g) async {
     final lay = MushafLayout.I;
     if (!lay.ready || !lay.qcf) return;
     final light = WatchBgs.I.current.light;
     final p = QuranData.I.ayahs[g].page;
-    for (final pg in [p, p + 1]) {
-      if (pg > 604) continue;
+    for (final pg in [p, p + 1, p - 1]) {
+      if (pg > 604 || pg < 1) continue;
       await lay.ensureFont(pg);
       if (_font == 0) await lay.ensureTaj(pg, !light);
     }
@@ -798,7 +812,8 @@ class _WatchStageState extends State<WatchStage> {
               textAlign: TextAlign.center, style: TextStyle(color: ink, fontSize: u * 0.075, fontWeight: FontWeight.w700, height: 1.6)),
         );
       }
-      final chunkKey = _page ? 'p${g == null ? 0 : q.ayahs[g].page}' : '$g:${_chunkOf(g)}';
+      // the flowing page is one moving strip: it is never swapped out, it slides on with the reading
+      final chunkKey = _page ? (_flow ? 'flow' : 'p${g == null ? 0 : q.ayahs[g].page}') : '$g:${_chunkOf(g)}';
       return ClipRect(
         child: Stack(fit: StackFit.expand, children: [
           BgView(bg),
@@ -1002,6 +1017,7 @@ class _WatchStageState extends State<WatchStage> {
     final p = q.ayahs[g].page;
     if (!lay.ready || !lay.qcf || !lay.fontReady(p)) return _ayah(g, w, math.min(w, h * 1.5), ink);
     final all = lay.pages[p - 1];
+    if (_flow && w > h * 1.3) return _flowPage(g, w, h, ink);
     // on a wide screen (the phone turned, or the wide stage) the whole page would come out small: there the
     // lines round the ayah being read are shown, larger, and they move on with the reading
     var lines = all;
@@ -1036,6 +1052,152 @@ class _WatchStageState extends State<WatchStage> {
       rows.add(SizedBox(height: lineH, width: w, child: FittedBox(fit: BoxFit.scaleDown, child: child)));
     }
     return Column(mainAxisSize: MainAxisSize.min, children: rows);
+  }
+
+  // where each page starts, counted in rows from the start of the mushaf (a page's lines and the
+  // small gap after it), so the strip can move on from page to page without a jump
+  static List<double>? _starts;
+  static const double _gap = 0.7;
+
+  double _startOf(int p) {
+    final lay = MushafLayout.I;
+    if (_starts == null || _starts!.length != lay.pages.length + 1) {
+      final s = <double>[0];
+      for (final pg in lay.pages) {
+        s.add(s.last + pg.length + _gap);
+      }
+      _starts = s;
+    }
+    return _starts![(p - 1).clamp(0, _starts!.length - 1)];
+  }
+
+  /// The mushaf as one strip that rises with the voice: the line being read stays a little above the
+  /// middle, the pages before and after it are there above and below, and nothing jumps.
+  Widget _flowPage(int g, double w, double h, Color ink) {
+    final lay = MushafLayout.I;
+    final q = QuranData.I;
+    final light = WatchBgs.I.current.light;
+    final p = q.ayahs[g].page;
+    final lineH = h / 4.6;
+    final fs = math.min(lineH * 0.6 * _scale, lineH * 0.82);
+
+    // the words of this ayah, in order, as the timing counts them
+    final body = [for (final e in _words(g)) if (!e.$2.end) e.$2];
+
+    // where the reading is now, as a row of the whole mushaf with its part of that row
+    double? at;
+    final word = _word;
+    for (final pg in [p, p + 1]) {
+      if (pg > lay.pages.length) continue;
+      final ls = lay.pages[pg - 1];
+      for (var i = 0; i < ls.length; i++) {
+        final l = ls[i];
+        if (l.kind != 'w') continue;
+        final mine = [for (final wd in l.words) if (wd.g == g && !wd.end) wd];
+        if (mine.isEmpty) continue;
+        final row = _startOf(pg) + i;
+        if (word != null && word < body.length && mine.contains(body[word])) {
+          final k = l.words.indexOf(body[word]);
+          at = row + (k + 0.5) / math.max(1, l.words.length);
+        }
+      }
+    }
+    if (at == null) {
+      // no word timing: from the first line of the ayah to its last, as far through it as the voice is
+      double? first, last;
+      for (final pg in [p, p + 1]) {
+        if (pg > lay.pages.length) continue;
+        final ls = lay.pages[pg - 1];
+        for (var i = 0; i < ls.length; i++) {
+          if (ls[i].kind == 'w' && ls[i].words.any((wd) => wd.g == g)) {
+            final row = _startOf(pg) + i;
+            first ??= row;
+            last = row + 1;
+          }
+        }
+      }
+      first ??= _startOf(p);
+      last ??= first + 1;
+      at = first + (last - first) * AudioCtl.I.ayahProgress().clamp(0.0, 1.0);
+    }
+
+    Widget pageRows(int pg) {
+      if (pg < 1 || pg > lay.pages.length) return const SizedBox.shrink();
+      final ls = lay.pages[pg - 1];
+      final ready = lay.fontReady(pg);
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final l in ls)
+          SizedBox(
+            height: lineH,
+            width: w,
+            child: !ready
+                ? null
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: l.kind == 's'
+                        ? _surahTitle(l.surah, lineH * 0.62, ink.withValues(alpha: 0.85))
+                        : l.kind == 'b'
+                            ? Text(lay.basmala, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: fs * 0.9, color: ink.withValues(alpha: 0.8)))
+                            : l.kind == 'w'
+                                ? Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
+                                    for (final wd in l.words)
+                                      Builder(builder: (_) {
+                                        final idx = wd.g == g && !wd.end ? body.indexOf(wd) : -1;
+                                        final lit = _glow && _word != null && idx >= 0 && idx == _word;
+                                        return _glyph(pg, wd, fs, ink, light, lit: lit, quiet: wd.g != g);
+                                      }),
+                                  ])
+                                : const SizedBox.shrink(),
+                  ),
+          ),
+        // the turn of the page: a thin line with its number
+        SizedBox(
+          height: lineH * _gap,
+          width: w,
+          child: Center(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: w * 0.18, height: 0.8, color: ink.withValues(alpha: 0.22)),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: lineH * 0.18),
+                child: Text(ar(pg), style: TextStyle(color: ink.withValues(alpha: 0.5), fontSize: (lineH * 0.24).clamp(9.0, 15.0), fontWeight: FontWeight.w600)),
+              ),
+              Container(width: w * 0.18, height: 0.8, color: ink.withValues(alpha: 0.22)),
+            ]),
+          ),
+        ),
+      ]);
+    }
+
+    final base = _startOf(math.max(1, p - 1));
+    final target = at;
+    return SizedBox(
+      width: w,
+      height: h,
+      child: ClipRect(
+        child: ShaderMask(
+          // the strip fades out at its top and bottom edges instead of being cut
+          shaderCallback: (r) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+            stops: [0, 0.16, 0.84, 1],
+          ).createShader(r),
+          blendMode: BlendMode.dstIn,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: target),
+            duration: const Duration(milliseconds: 1100),
+            curve: Curves.easeOutCubic,
+            builder: (context, y, child) => OverflowBox(
+              alignment: Alignment.topCenter,
+              minHeight: 0,
+              maxHeight: double.infinity,
+              child: Transform.translate(offset: Offset(0, h * 0.42 - (y - base) * lineH), child: child),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [pageRows(p - 1), pageRows(p), pageRows(p + 1)]),
+          ),
+        ),
+      ),
+    );
   }
 }
 

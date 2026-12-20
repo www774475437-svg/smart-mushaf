@@ -348,6 +348,20 @@ class _MushafScreenState extends State<MushafScreen> {
     } catch (_) {}
   }
 
+  bool _sliding = false;
+  DateTime _liveAt = DateTime(2000);
+
+  /// Shows a page at once while the slider is dragged, without keeping it as the place read.
+  void _liveJump(int p) {
+    try {
+      if (AppSettings.I.scrollMode && AppSettings.I.books.isEmpty) {
+        if (_isc.isAttached) _isc.jumpTo(index: p - 1);
+      } else if (!AppSettings.I.scrollMode && _pc.hasClients) {
+        _pc.jumpToPage(p - 1);
+      }
+    } catch (_) {}
+  }
+
   void _goTo(int p, {bool animate = true}) {
     p = p.clamp(1, 604);
     // the place is kept at once, whatever way he came here and whether he leaves or stays
@@ -1100,7 +1114,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
                   child: Row(
                     children: [
-                      if (_backPage != null && _backPage != page)
+                      if (_backPage != null && _backPage != page && !_sliding)
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: Tooltip(
@@ -1129,7 +1143,11 @@ class _MushafScreenState extends State<MushafScreen> {
                             ),
                           ),
                         ),
-                      Text('${604}', style: TextStyle(color: ic, fontSize: 12, fontWeight: FontWeight.w700)),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: _sliding ? const SizedBox.shrink() : Text('${604}', style: TextStyle(color: ic, fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
                       Expanded(
                         child: SliderTheme(
                           data: SliderTheme.of(context).copyWith(
@@ -1144,7 +1162,8 @@ class _MushafScreenState extends State<MushafScreen> {
                             overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
                             overlayColor: Colors.transparent,
                             showValueIndicator: ShowValueIndicator.onlyForContinuous,
-                            valueIndicatorShape: const RectangularSliderValueIndicatorShape(),
+                            // a glass bubble over the finger: the surah's name, the page, the juz and the hizb
+                            valueIndicatorShape: _PageBubble(page, st_night),
                             valueIndicatorColor: st_night ? const Color(0xF22A2A2E) : const Color(0xF7FFFFFF),
                             valueIndicatorTextStyle: TextStyle(
                                 fontFamily: 'Tajawal', fontSize: 14, fontWeight: FontWeight.w700, color: st_night ? Colors.white : const Color(0xFF1F1B14)),
@@ -1155,9 +1174,26 @@ class _MushafScreenState extends State<MushafScreen> {
                             max: 604,
                             value: page.toDouble(),
                             label: '${surahName(QuranData.I.surahOfPage(page))}  ·  ${tr('الصفحة')} $page  ·  ${tr('الجزء')} ${QuranData.I.juzOfPage(page)}',
-                            onChangeStart: (_) => _dragFrom = page,
-                            onChanged: (v) => setState(() => page = v.round()),
+                            onChangeStart: (_) {
+                              _dragFrom = page;
+                              setState(() => _sliding = true);
+                            },
+                            onChanged: (v) {
+                              final p = v.round();
+                              if (p == page) return;
+                              final q = QuranData.I;
+                              // a light tick at every new juz
+                              if (q.juzOfPage(p) != q.juzOfPage(page)) HapticFeedback.selectionClick();
+                              setState(() => page = p);
+                              // the pages turn behind the finger as it moves
+                              final now = DateTime.now();
+                              if (now.difference(_liveAt).inMilliseconds > 70) {
+                                _liveAt = now;
+                                _liveJump(p);
+                              }
+                            },
                             onChangeEnd: (v) {
+                              _sliding = false;
                               // a far move leaves a way back to where he was
                               if ((v.round() - _dragFrom).abs() > 1) _backPage = _dragFrom;
                               _goTo(v.round(), animate: false);
@@ -1166,7 +1202,11 @@ class _MushafScreenState extends State<MushafScreen> {
                           )),
                         ),
                       ),
-                      Text('1', style: TextStyle(color: ic, fontSize: 12, fontWeight: FontWeight.w700)),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: _sliding ? const SizedBox.shrink() : Text('1', style: TextStyle(color: ic, fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
                     ],
                   ),
                 ),
@@ -1957,6 +1997,80 @@ class _PageThumb extends SliderComponentShape {
   }
 }
 
+
+/// The bubble that rises over the page slider while it is dragged: glass, with the surah's name and under it
+/// the page, the juz and the hizb; it follows the finger and stays inside the screen.
+class _PageBubble extends SliderComponentShape {
+  final int page;
+  final bool night;
+  const _PageBubble(this.page, this.night);
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(170, 64);
+  @override
+  void paint(PaintingContext context, Offset center,
+      {required Animation<double> activationAnimation,
+      required Animation<double> enableAnimation,
+      required bool isDiscrete,
+      required TextPainter labelPainter,
+      required RenderBox parentBox,
+      required SliderThemeData sliderTheme,
+      required TextDirection textDirection,
+      required double value,
+      required double textScaleFactor,
+      required Size sizeWithOverflow}) {
+    final t = Curves.easeOutBack.transform(activationAnimation.value.clamp(0.0, 1.0));
+    if (t <= 0.01) return;
+    final c = context.canvas;
+    final q = QuranData.I;
+    final ink = night ? const Color(0xFFF4F1EA) : const Color(0xFF1F1B14);
+    final soft = night ? const Color(0xB3F4F1EA) : const Color(0xFF7A6F5E);
+    final name = TextPainter(
+        text: TextSpan(text: surahName(q.surahOfPage(page)), style: TextStyle(fontFamily: 'Tajawal', fontSize: 17, fontWeight: FontWeight.w800, color: ink, height: 1.2)),
+        textDirection: TextDirection.rtl)
+      ..layout();
+    final sub = TextPainter(
+        text: TextSpan(
+            text: '${tr('الصفحة')} $page  ·  ${tr('الجزء')} ${q.juzOfPage(page)}  ·  ${tr('الحزب')} ${q.hizbOfPage(page)}',
+            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, fontWeight: FontWeight.w700, color: soft, height: 1.2)),
+        textDirection: TextDirection.rtl)
+      ..layout();
+    final w = math.max(name.width, sub.width) + 34;
+    const h = 58.0;
+    // above the handle, kept inside the slider's box on both sides
+    final box = parentBox.localToGlobal(Offset.zero);
+    final screenW = sizeWithOverflow.width;
+    var cx = center.dx;
+    final gx = box.dx + cx;
+    if (gx - w / 2 < 8) cx += 8 - (gx - w / 2);
+    if (gx + w / 2 > screenW - 8) cx -= gx + w / 2 - (screenW - 8);
+    final cy = center.dy - 26 - h / 2 - 8 * t;
+    c.save();
+    c.translate(cx, cy + h / 2);
+    c.scale(0.6 + 0.4 * t);
+    c.translate(-cx, -(cy + h / 2));
+    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy), width: w, height: h), const Radius.circular(20));
+    c.drawRRect(r.shift(const Offset(0, 5)), Paint()..color = Colors.black.withValues(alpha: 0.16 * t)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+    c.drawRRect(
+        r,
+        Paint()
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night
+                  ? [const Color(0xF2323236), const Color(0xF2222225)]
+                  : [const Color(0xFAFFFFFF), const Color(0xF2F6F2EA)])
+              .createShader(r.outerRect));
+    c.drawRRect(
+        r.deflate(0.8),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+            Colors.white.withValues(alpha: night ? 0.30 : 0.95),
+            (night ? Colors.white : accentOf(false)).withValues(alpha: 0.18),
+          ]).createShader(r.outerRect));
+    name.paint(c, Offset(cx - name.width / 2, cy - h / 2 + 8));
+    sub.paint(c, Offset(cx - sub.width / 2, cy - h / 2 + 10 + name.height));
+    c.restore();
+  }
+}
 
 /// The page slider's groove, as glass: a soft frosted channel with a fine light rim, and the part already
 /// read filled with the accent, lighter at its start.

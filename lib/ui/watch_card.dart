@@ -10,6 +10,7 @@ import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
+import '../services/pip.dart';
 import '../services/tr.dart';
 import 'browse_kit.dart' show brownOf;
 import 'common.dart';
@@ -106,15 +107,23 @@ class _WatchCard extends StatefulWidget {
 }
 
 class _WatchCardState extends State<_WatchCard> {
+  final GlobalKey _stageKey = GlobalKey();
   @override
   void initState() {
     super.initState();
     AudioCtl.I.addListener(_on);
+    // leaving the app with the card open carries it on in the phone's floating window
+    NativePip.onRestore = () {
+      final c = BarRoutes.navKey.currentContext;
+      if (c != null) openNowPlaying(c, watch: true);
+    };
+    NativePip.arm(true);
   }
 
   @override
   void dispose() {
     AudioCtl.I.removeListener(_on);
+    if (!NativePip.active) NativePip.arm(false);
     super.dispose();
   }
 
@@ -206,7 +215,7 @@ class _WatchCardState extends State<_WatchCard> {
                     },
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(20),
-                      child: const AspectRatio(aspectRatio: 16 / 9, child: WatchStage()),
+                      child: AspectRatio(aspectRatio: 16 / 9, child: RepaintBoundary(key: _stageKey, child: const WatchStage())),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -245,7 +254,7 @@ class _WatchCardState extends State<_WatchCard> {
                       FloatingWatch.show(nav.context);
                     }),
                     const SizedBox(width: 8),
-                    pill(Icon(CupertinoIcons.fullscreen, size: 21, color: ink), 'الشاشة الكاملة', () => openWatchFull(context)),
+                    pill(Icon(CupertinoIcons.fullscreen, size: 21, color: ink), 'الشاشة الكاملة', () => openWatchFull(context, from: _stageKey)),
                     const SizedBox(width: 8),
                     pill(Icon(CupertinoIcons.music_albums, size: 21, color: ink), 'المشغّل الكامل', () {
                       final nav = Navigator.of(context);
@@ -294,10 +303,19 @@ class FloatingWatch {
   static OverlayEntry? _e;
   static Offset _at = const Offset(16, 120);
 
-  static void show(BuildContext context) {
+  /// On the iPhone this is the phone's own floating window, like a video's: it plays inside the app and over
+  /// other apps, with its own close button and a button that comes back to «المشاهدة». Elsewhere it is a
+  /// small window over the app's pages.
+  static Future<void> show(BuildContext context) async {
     hide();
-    final ov = Overlay.maybeOf(context, rootOverlay: true);
-    if (ov == null) return;
+    final nav = Navigator.of(context, rootNavigator: true);
+    final ov = nav.overlay;
+    NativePip.onRestore = () {
+      final c = BarRoutes.navKey.currentContext;
+      if (c != null) openNowPlaying(c, watch: true);
+    };
+    if (await NativePip.start()) return;
+    if (ov == null || !ov.mounted) return;
     _e = OverlayEntry(builder: (_) => const _Floating());
     ov.insert(_e!);
   }
@@ -350,11 +368,6 @@ class _FloatingState extends State<_Floating> {
           // it settles at the nearer side
           setState(() => FloatingWatch._at = Offset(x + w / 2 < mq.size.width / 2 ? 12 : mq.size.width - w - 12, y));
         },
-        onTap: () {
-          final nav = Navigator.of(context, rootNavigator: true);
-          FloatingWatch.hide();
-          openWatchCard(nav.context);
-        },
         child: Material(
           type: MaterialType.transparency,
           child: Container(
@@ -378,6 +391,24 @@ class _FloatingState extends State<_Floating> {
                       height: 24,
                       decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
                       child: const Icon(CupertinoIcons.xmark, size: 12, color: Colors.white),
+                    ),
+                  ),
+                ),
+                // back into «المشاهدة», on the page it was
+                PositionedDirectional(
+                  top: 5,
+                  start: 5,
+                  child: GestureDetector(
+                    onTap: () {
+                      final c = BarRoutes.navKey.currentContext ?? context;
+                      FloatingWatch.hide();
+                      openNowPlaying(c, watch: true);
+                    },
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
+                      child: const Icon(CupertinoIcons.arrow_up_left_arrow_down_right, size: 12, color: Colors.white),
                     ),
                   ),
                 ),

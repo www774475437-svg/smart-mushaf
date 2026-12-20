@@ -246,20 +246,20 @@ class _TasmeeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brown = brownOf(context);
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    Widget act(IconData icon, String text, VoidCallback f) => Expanded(
+    Widget act(IconData icon, String text, VoidCallback f, [Color? tone]) => Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: f,
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 3),
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              decoration: BoxDecoration(color: brown.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: (tone ?? brown).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
               child: Column(children: [
-                Icon(icon, color: brown, size: 22),
+                Icon(icon, color: tone ?? brown, size: 22),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(text, maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brown)),
+                  child: Text(text, maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark(context) ? Colors.white : const Color(0xFF1C1810))),
                 ),
               ]),
             ),
@@ -274,7 +274,7 @@ class _TasmeeCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Row(children: [
-              TintSquare(Sf.mic_rounded, brown, size: 46),
+              TintSquare(Sf.mic_rounded, const Color(0xFFFF2D55), size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -288,9 +288,9 @@ class _TasmeeCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(children: [
-            act(Sf.play_arrow_rounded, 'صفحة ${ar(page)}', () => go(TasmeeScreen(page: page, autoStart: true))),
-            act(Sf.spatial_audio_off_rounded, 'سورة أو جزء', () => showTasmeeRangeSheet(context)),
-            act(Sf.rule_rounded, mistakes > 0 ? 'أخطائي ${ar(mistakes)}' : 'أخطائي', () => go(const MemorizeScreen(tab: 2))),
+            act(Sf.play_arrow_rounded, 'صفحة ${ar(page)}', () => go(TasmeeScreen(page: page, autoStart: true)), const Color(0xFF007AFF)),
+            act(Sf.spatial_audio_off_rounded, 'سورة أو جزء', () => showTasmeeRangeSheet(context), const Color(0xFFAF52DE)),
+            act(Sf.rule_rounded, mistakes > 0 ? 'أخطائي ${ar(mistakes)}' : 'أخطائي', () => go(const MemorizeScreen(tab: 2)), const Color(0xFFFF9500)),
           ]),
         ]),
       ),

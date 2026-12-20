@@ -189,7 +189,7 @@ class Sf {
   static const IconData near_me_rounded = IconData(0xf6f1, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf8f8']); // cup:location_fill
   static const IconData new_releases_outlined = IconData(0xf5ae, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf20e']); // cup:burst
   static const IconData nightlight_round = IconData(0xf719, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['ke42f']); // cup:moon_fill
-  static const IconData nights_stay_rounded = IconData(0xf71b, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf0008']); // cup:moon_stars_fill
+  static const IconData nights_stay_rounded = IconData(0xf719, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['ke42f']); // cup:moon_fill — the moon alone, without stars, everywhere
   static const IconData notification_important_outlined = IconData(0xf58a, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf233']); // cup:bell_circle
   static const IconData notifications_active_rounded = IconData(0xf3e2, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf0026']); // cup:bell_fill
   static const IconData notifications_none_rounded = IconData(0xf3e1, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf0027']); // cup:bell

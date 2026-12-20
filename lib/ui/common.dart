@@ -46,8 +46,9 @@ PageColors pageColors(ReadTheme t) {
     case ReadTheme.day:
       // the day page is the warm sugar white by default; the app's earlier white stays as a choice («أبيض»)
       if (AppSettings.I.numOf('dayTone', 0) == 1) {
-        return const PageColors(Color(0xFFFFFDF7), Color(0xFF1C1810), Color(0xFFA8832F), Color(0xFFC9A24A),
-            Color(0xFFFFFFFF), Color(0xFFF3EEDF));
+        // plain white paper, black letters: clearly apart from the warm sugar of «نهاري»
+        return const PageColors(Color(0xFFFFFFFF), Color(0xFF111111), Color(0xFFA8832F), Color(0xFFC9A24A),
+            Color(0xFFFFFFFF), Color(0xFFF2F2F4));
       }
       return const PageColors(Color(0xFFFFFBF7), Color(0xFF1C1810), Color(0xFFA8832F), Color(0xFFC9A24A),
           Color(0xFFFFFFFF), Color(0xFFF3EEDF));
