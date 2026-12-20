@@ -344,13 +344,17 @@ class Demo {
       mushafRequest.value = (3, null);
       await see('p01_mushaf', () async {
         await wait(2500);
-        await tapAt(at(0.5, 0.5));
-        await wait(1200);
-      });
+        await tapAt(at(0.5, 0.45));
+        await wait(700);
+      }, settle: 300);
       await see('p02_mini', () async {
         AudioCtl.I.playRange(q.gOf(2, 6), q.gOf(2, 16));
-        await wait(7000);
-      });
+        await wait(6000);
+      }, settle: 300);
+      await see('p02b_mini', () async {
+        await tapAt(at(0.5, 0.45));
+        await wait(700);
+      }, settle: 300);
       await see('p03_listen', () async {
         if (ctx() != null) openNowPlaying(ctx()!);
         await wait(3000);

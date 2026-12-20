@@ -606,21 +606,17 @@ class _Watch extends StatelessWidget {
               radius: 20,
               lifted: false,
               child: InkWell(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  f();
-                },
+                onTap: f,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-                  child: Row(children: [
-                    Icon(i, size: 19, color: acc),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 11, color: soft, height: 1.2)),
-                        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ink, height: 1.35)),
-                      ]),
-                    ),
+                  padding: const EdgeInsets.fromLTRB(6, 9, 6, 9),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(i, size: 13, color: acc),
+                      const SizedBox(width: 4),
+                      Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 11, color: soft, height: 1.2)),
+                    ]),
+                    const SizedBox(height: 2),
+                    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ink, height: 1.35)),
                   ]),
                 ),
               ),
@@ -695,7 +691,7 @@ class _Watch extends StatelessWidget {
           const SizedBox(width: 8),
           chip(CupertinoIcons.text_quote, 'تحت الآية', watchSubTitle(st.textOf('wSub')), () => showWatchSetup(context, only: 0)),
           const SizedBox(width: 8),
-          chip(CupertinoIcons.textformat, 'الخط', tr(kWatchFonts[st.numOf('wFont').clamp(0, 2).toInt()]), () => showWatchSetup(context, only: 1)),
+          chip(CupertinoIcons.textformat, 'الخط', tr(kWatchFontsShort[st.numOf('wFont').clamp(0, 2).toInt()]), () => showWatchSetup(context, only: 1)),
         ]),
         if (a.customTitle == null && s != null && a.currentG == null)
           Padding(

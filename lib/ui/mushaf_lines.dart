@@ -368,7 +368,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             }
           }
           if (zoomed) {
-            flow.addAll(kids);
+            // each word keeps to its own width, so the words of a line sit side by side
+            flow.addAll([for (final kid in kids) IntrinsicWidth(child: kid)]);
             continue;
           }
           child = FittedBox(

@@ -1137,4 +1137,6 @@ const Map<String, String> kEnMore = {
   'دائمًا': 'Always',
   'تُجلب صفحات التجويد الملوّنة من الشبكة أول مرة، ثم تبقى في جهازك.': 'The coloured tajweed pages are fetched once, then kept on your device.',
   'ص': 'p.',
+  'ملوّن بالتجويد': 'Tajweed colours',
+  'عثماني': 'Uthmani',
 };

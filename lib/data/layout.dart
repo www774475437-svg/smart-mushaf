@@ -105,7 +105,7 @@ class MushafLayout {
           _tajFail[fam] = DateTime.now();
           return false;
         }
-        final data = night ? _nightPalette(bytes) : bytes;
+        final data = _tune(bytes, night);
         final loader = FontLoader(fam)..addFont(Future.value(ByteData.sublistView(data)));
         await loader.load();
         _tajLoaded.add(fam);
@@ -119,7 +119,9 @@ class MushafLayout {
 
   /// The font draws with its first palette (black letters). For the night page its own second
   /// palette (white letters, the same tajweed colours tuned for a dark page) is copied over the first.
-  static Uint8List _nightPalette(Uint8List src) {
+  /// By day the ayah marks take the mushaf's gold instead of the font's pink. In both, the thin
+  /// guide frames the font carries around some small marks (its fifteenth colour) are made clear.
+  static Uint8List _tune(Uint8List src, bool night) {
     final b = Uint8List.fromList(src);
     final d = ByteData.sublistView(b);
     try {
@@ -130,11 +132,26 @@ class MushafLayout {
         final t = d.getUint32(o + 8);
         final per = d.getUint16(t + 2), pals = d.getUint16(t + 4);
         final recs = t + d.getUint32(t + 8);
-        if (pals < 2) return b;
-        final i0 = d.getUint16(t + 12), i1 = d.getUint16(t + 14);
-        for (var k = 0; k < per * 4; k++) {
-          b[recs + i0 * 4 + k] = b[recs + i1 * 4 + k];
+        final p0 = recs + d.getUint16(t + 12) * 4;
+        if (night && pals >= 2) {
+          final p1 = recs + d.getUint16(t + 14) * 4;
+          for (var k = 0; k < per * 4; k++) {
+            b[p0 + k] = b[p1 + k];
+          }
         }
+        void put(int idx, int r, int g, int bl) {
+          if (idx >= per) return;
+          b[p0 + idx * 4] = bl;
+          b[p0 + idx * 4 + 1] = g;
+          b[p0 + idx * 4 + 2] = r;
+        }
+
+        if (!night) {
+          put(10, 138, 94, 36);
+          put(11, 165, 128, 58);
+          put(12, 247, 240, 222);
+        }
+        if (per > 14) b[p0 + 14 * 4 + 3] = 0;
         return b;
       }
     } catch (_) {}

@@ -216,7 +216,7 @@ class Sf {
   static const IconData play_circle_outline_rounded = IconData(0xf76f, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf00a2']);
   static const IconData play_lesson_outlined = IconData(0xf771, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf2b4']);
   static const IconData playlist_add_check_rounded = IconData(0xf84e, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf00a7']);
-  static const IconData playlist_play_rounded = IconData(0xf726, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf00a9']);
+  static const IconData playlist_play_rounded = IconData(0xf6e8, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf00a9']);
   static const IconData playlist_remove_rounded = IconData(0xf84f, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf0367']);
   static const IconData podcasts_rounded = IconData(0xf63c, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf00ac']);
   static const IconData public_rounded = IconData(0xf68d, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf00c6']);

@@ -70,7 +70,7 @@ jobs:
           sleep 2
           ls -la "$DIR" | head -60
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
-          for f in "$DIR"/p[0-9][0-9]_*.png; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert('RGB');im=im.resize((im.width//2,im.height//2));im.save(sys.argv[2],quality=88)" "$f" "out/$(basename "${f%.png}").jpg"; done
+          for f in "$DIR"/p[0-9][0-9]*_*.png; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert('RGB');im=im.resize((im.width//2,im.height//2));im.save(sys.argv[2],quality=88)" "$f" "out/$(basename "${f%.png}").jpg"; done
           echo "ended at: $(cat "$DIR/demo_step.txt" 2>/dev/null)" | tee -a out/log.txt
           xcrun simctl spawn "$ID" log show --last 12m --predicate 'eventMessage CONTAINS "DEMO"' --style compact 2>/dev/null | grep -o 'DEMO.*' | head -90 | tee -a out/log.txt || true
           xcrun simctl shutdown "$ID" || true

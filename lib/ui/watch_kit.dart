@@ -361,6 +361,9 @@ List<String> watchSubIds() => ['', 'muyassar', 'en', for (final t in TafsirServi
 
 const List<String> kWatchFonts = ['مصحف المدينة بألوان التجويد', 'مصحف المدينة', 'الخط العثماني'];
 
+/// The same, short, for the little buttons.
+const List<String> kWatchFontsShort = ['ملوّن بالتجويد', 'مصحف المدينة', 'عثماني'];
+
 /// The stage of «المشاهدة»: the ayah being recited, large, over the chosen background.
 class WatchStage extends StatefulWidget {
   /// The whole screen, turned on its side on a phone.
