@@ -1315,10 +1315,57 @@ class _WatchSetupState extends State<_WatchSetup> {
 
   Widget _subs() {
     final cur = AppSettings.I.textOf('wSub');
-    return _list([
-      for (final id in watchSubIds())
-        _choice(watchSubTitle(id), cur == id, () => AppSettings.I.setText('wSub', id),
-            sub: id.isEmpty ? tr('الآية وحدها') : (id == 'muyassar' ? tr('معنى الآية بعبارة قريبة') : null)),
+    final col = AppSettings.I.numOf('wSubC').toInt();
+    final acc = brownOf(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // the colour of what is written under the ayah: a row of round swatches above the choices
+      if (cur.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 6, bottom: 8),
+          child: Text(tr('لون الكتابة تحت الآية'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: softInk(context))),
+        ),
+        SizedBox(
+          height: 66,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (final c in kWatchSubColors)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    AppSettings.I.setNum('wSubC', c.$2);
+                    setState(() {});
+                  },
+                  child: Column(children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      width: 38,
+                      height: 38,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: col == c.$2 ? acc : Colors.transparent, width: 2.2)),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: c.$2 == 0 ? Colors.white : Color(c.$2),
+                          border: Border.all(color: Colors.black.withValues(alpha: 0.12)),
+                        ),
+                        child: c.$2 == 0 ? Center(child: Text('ع', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.black.withValues(alpha: 0.6)))) : null,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(tr(c.$1), style: TextStyle(fontSize: 11, color: col == c.$2 ? acc : softInk(context), fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+      ],
+      _list([
+        for (final id in watchSubIds())
+          _choice(watchSubTitle(id), cur == id, () => AppSettings.I.setText('wSub', id),
+              sub: id.isEmpty ? tr('الآية وحدها') : (id == 'muyassar' ? tr('معنى الآية بعبارة قريبة') : null)),
+      ]),
     ]);
   }
 

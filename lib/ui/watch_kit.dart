@@ -791,7 +791,7 @@ class _WatchStageState extends State<WatchStage> {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       textDirection: AppSettings.I.textOf('wSub') == 'en' ? TextDirection.ltr : null,
-                      style: TextStyle(color: ink.withValues(alpha: 0.9), fontSize: (u * 0.034).clamp(10.5, 22.0), height: 1.55)),
+                      style: TextStyle(color: watchSubColor(ink), fontSize: (u * 0.034).clamp(10.5, 22.0), height: 1.55)),
                 ),
               Row(children: [
                 Flexible(
@@ -981,4 +981,20 @@ class _WatchStageState extends State<WatchStage> {
     }
     return Column(mainAxisSize: MainAxisSize.min, children: rows);
   }
+}
+
+
+/// The colours the reader may give the writing under the ayah (tafsir or translation).
+const List<(String, int)> kWatchSubColors = [
+  ('كالآية', 0),
+  ('ذهبي', 0xFFF2D58A),
+  ('أصفر فاتح', 0xFFFFF1A8),
+  ('أخضر فاتح', 0xFFB8E6B0),
+  ('سماوي', 0xFFA9DCF5),
+  ('وردي فاتح', 0xFFF6C3CF),
+];
+
+Color watchSubColor(Color ink) {
+  final v = AppSettings.I.numOf('wSubC').toInt();
+  return v == 0 ? ink.withValues(alpha: 0.9) : Color(v);
 }
