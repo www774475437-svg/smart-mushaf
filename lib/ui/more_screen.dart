@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../services/settings.dart';
@@ -180,8 +181,21 @@ class HifzMapScreen extends StatelessWidget {
 
 /// The door to «القرآن كروما» (the verse-video maker), from edge to edge above the home page's tiles:
 /// the app's own card colour, with the name written large in a slightly different shade, like a drawing.
-class ChromaBanner extends StatelessWidget {
+class ChromaBanner extends StatefulWidget {
   const ChromaBanner({super.key});
+  @override
+  State<ChromaBanner> createState() => _ChromaBannerState();
+}
+
+class _ChromaBannerState extends State<ChromaBanner> with SingleTickerProviderStateMixin {
+  // the rings keep opening out from the mark, slowly, as on a page that opens from where it was pressed
+  late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
+
+  @override
+  void dispose() {
+    _wave.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -199,7 +213,9 @@ class ChromaBanner extends StatelessWidget {
             // fine golden rings open out from the mark, in its own gold, fading as they widen: tidy
             // lines that draw the eye to it
             Positioned.fill(
-              child: CustomPaint(painter: _ChromaRings(Directionality.of(context) == TextDirection.rtl, isDark(context))),
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _ChromaRings(Directionality.of(context) == TextDirection.rtl, isDark(context), _wave)),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -239,25 +255,72 @@ class ChromaBanner extends StatelessWidget {
 class _ChromaRings extends CustomPainter {
   final bool rtl;
   final bool dark;
-  _ChromaRings(this.rtl, this.dark);
-  @override
-  void paint(Canvas canvas, Size size) {
-    // the mark sits at the far end of the card, 20 in from the edge and 70 across
-    final c = Offset(rtl ? 55 : size.width - 55, size.height / 2);
-    const gold = Color(0xFFC9A24B);
-    const radii = [46.0, 62.0, 80.0, 100.0];
-    const alphas = [0.60, 0.40, 0.25, 0.13];
-    for (var i = 0; i < radii.length; i++) {
-      canvas.drawCircle(
-          c,
-          radii[i],
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = i == 0 ? 1.5 : 1.1
-            ..color = gold.withValues(alpha: alphas[i] * (dark ? 0.8 : 1)));
+  final Animation<double> t;
+  _ChromaRings(this.rtl, this.dark, this.t) : super(repaint: t);
+
+  static const _gold = Color(0xFFC9A24B);
+
+  /// One ring drawn in the frame's own filigree: short arcs joined by a small leaf on the ring with a
+  /// pair of scrolls curling out of it to both sides and a bead beyond, all round the circle.
+  void _ring(Canvas canvas, Offset c, double r, double alpha, double turn) {
+    if (alpha <= 0.01) return;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = r < 60 ? 1.4 : 1.1
+      ..color = _gold.withValues(alpha: alpha);
+    final fill = Paint()..color = _gold.withValues(alpha: alpha);
+    final n = (2 * math.pi * r / 34).round().clamp(8, 40);
+    final step = 2 * math.pi / n;
+    final leaf = r < 60 ? 4.2 : 5.2;
+    final gap = leaf * 1.25 / r;
+    Offset at(double a, double rr) => c + Offset(math.cos(a) * rr, math.sin(a) * rr);
+    for (var i = 0; i < n; i++) {
+      final a = turn + i * step;
+      // the arc between two ornaments
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r), a + gap, step - 2 * gap, false, line);
+      // the leaf lying along the ring
+      final m = a + step;
+      final p0 = at(m - gap, r), p1 = at(m + gap, r);
+      final out = at(m, r + leaf * 0.9), inn = at(m, r - leaf * 0.9);
+      canvas.drawPath(
+          Path()
+            ..moveTo(p0.dx, p0.dy)
+            ..quadraticBezierTo(out.dx, out.dy, p1.dx, p1.dy)
+            ..quadraticBezierTo(inn.dx, inn.dy, p0.dx, p0.dy),
+          line);
+      // two scrolls rising out of the leaf, one to each side, each turning back on itself
+      for (final side in [-1.0, 1.0]) {
+        final base = at(m, r + leaf * 0.9);
+        final tip = at(m + side * gap * 1.6, r + leaf * 2.3);
+        final back = at(m + side * gap * 0.9, r + leaf * 2.0);
+        canvas.drawPath(
+            Path()
+              ..moveTo(base.dx, base.dy)
+              ..quadraticBezierTo(at(m + side * gap * 0.2, r + leaf * 2.4).dx, at(m + side * gap * 0.2, r + leaf * 2.4).dy, tip.dx, tip.dy)
+              ..quadraticBezierTo(at(m + side * gap * 1.7, r + leaf * 1.5).dx, at(m + side * gap * 1.7, r + leaf * 1.5).dy, back.dx, back.dy),
+            line);
+      }
+      canvas.drawCircle(at(m, r + leaf * 3.0), r < 60 ? 1.1 : 0.95, fill);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _ChromaRings old) => old.rtl != rtl || old.dark != dark;
+  void paint(Canvas canvas, Size size) {
+    // the mark sits at the far end of the card, 20 in from the edge and 70 across
+    final c = Offset(rtl ? 55 : size.width - 55, size.height / 2);
+    final v = t.value;
+    // the first ring holds still round the mark; the others keep opening out and fading as they widen
+    _ring(canvas, c, 46, dark ? 0.5 : 0.62, v * math.pi / 6);
+    const count = 3;
+    for (var i = 0; i < count; i++) {
+      final f = (i + v) / count; // 0 → 1 as a ring travels out
+      final r = 62 + f * 70;
+      final alpha = (f < 0.12 ? f / 0.12 : 1 - (f - 0.12) / 0.88) * 0.42 * (dark ? 0.8 : 1);
+      _ring(canvas, c, r, alpha, (i.isEven ? -1 : 1) * v * math.pi / 8);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChromaRings old) => old.rtl != rtl || old.dark != dark || old.t != t;
 }

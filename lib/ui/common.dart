@@ -1330,9 +1330,19 @@ class _NavPillState extends State<NavPill> {
                 InkWell(
                   customBorder: const CircleBorder(),
                   onTap: onExpand,
-                  child: SizedBox(width: 56, height: 56, child: Center(child: Image.asset('assets/images/nav_mushaf.png', width: 34, height: 34, fit: BoxFit.contain))),
+                  // the app's own icon, as on the home screen, a little larger than the other circles
+                  child: SizedBox(
+                    width: 62,
+                    height: 62,
+                    child: Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10.5),
+                        child: Image.asset('assets/images/logo.png', width: 46, height: 46, fit: BoxFit.cover, cacheWidth: 160, filterQuality: FilterQuality.medium),
+                      ),
+                    ),
+                  ),
                 ),
-                28,
+                31,
               ),
             ),
           )
