@@ -814,7 +814,7 @@ class _Watch extends StatelessWidget {
             onChanged: (v) => st.setNum('wMode', v),
           ),
         ),
-        row(CupertinoIcons.photo, const Color(0xFF34C759), 'الخلفية', tr(WatchBgs.I.current.name), () => showWatchSetup(context, only: 2)),
+        row(CupertinoIcons.photo, accentOf(false), 'الخلفية', tr(WatchBgs.I.current.name), () => showWatchSetup(context, only: 2)),
         row(CupertinoIcons.text_quote, const Color(0xFF007AFF), 'تحت الآية', watchSubTitle(st.textOf('wSub')), () => showWatchSetup(context, only: 0)),
         row(CupertinoIcons.textformat, const Color(0xFFFF9500), 'الخط', tr(kWatchFontsShort[st.numOf('wFont').clamp(0, 2).toInt()]), () => showWatchSetup(context, only: 1)),
         Padding(

@@ -155,7 +155,7 @@ ThemeData buildTheme(bool dark) {
       // the phone's own switch: a full white knob on a green or a grey track
       thumbColor: const WidgetStatePropertyAll(Colors.white),
       thumbIcon: const WidgetStatePropertyAll(mat.Icon(Sf.circle, color: Colors.transparent)),
-      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? const Color(0xFF34C759) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
+      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? accentOf(dark) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       trackOutlineWidth: const WidgetStatePropertyAll(0),
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
