@@ -852,7 +852,7 @@ class _Watch extends StatelessWidget {
         for (var i = 0; i < next.length; i++)
           Builder(builder: (context) {
             final n = next[i];
-            final look = i == 0 ? null : kLooks[(i - 1) % kLooks.length];
+            final look = i == 0 ? null : kLooks[i % kLooks.length];
             final bg = look == null ? WatchBgs.I.current : bgOf(look.bg);
             final tint = bg.light ? const Color(0xFF1C1810) : Colors.white;
             return InkWell(
