@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
+import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -243,19 +244,21 @@ class _MushafScreenState extends State<MushafScreen> {
 
   void _setPage(int p) {
     if (p == page) return;
+    final ahead = p > page ? 1 : -1;
     setState(() => page = p);
     // he turned the page himself while the wird walks: it goes on from there
     if (WirdRun.I.active && !_wirdMove) WirdRun.I.userTo(p);
-    // Saving and loading fonts wait until the page has settled, so the turn itself stays smooth.
+    // The pages he is heading to are made ready at once, the way he is turning, so a quick run of
+    // turns never meets a page still being prepared (the fonts open off the screen's thread).
+    () async {
+      for (final q in [p + ahead, p + 2 * ahead, p - ahead, p + 3 * ahead, p + 4 * ahead]) {
+        await warmMushafPage(q);
+      }
+    }();
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 450), () {
       if (!mounted) return;
       UserStore.I.setLastPage(page);
-      MushafLayout.I.preload(page).then((_) {
-        for (final p in [page + 1, page - 1, page + 2]) {
-          warmMushafPage(p);
-        }
-      });
     });
   }
 
@@ -678,14 +681,14 @@ class _MushafScreenState extends State<MushafScreen> {
       _pageCache.clear();
       _cacheSel = selectedG;
     }
-    _pageCache.removeWhere((k, _) => (k + 1 - page).abs() > 3);
+    _pageCache.removeWhere((k, _) => (k + 1 - page).abs() > 4);
     return PageView.builder(
       key: const ValueKey('pages'),
       controller: _pc,
       itemCount: 604,
       onPageChanged: (i) => _setPage(i + 1),
       allowImplicitScrolling: true,
-      physics: _pinching ? const NeverScrollableScrollPhysics() : const PageScrollPhysics(parent: BouncingScrollPhysics()),
+      physics: _pinching ? const NeverScrollableScrollPhysics() : const _QuickPagePhysics(),
       itemBuilder: (_, i) => _pageCache.putIfAbsent(
           i,
           () => RepaintBoundary(
@@ -1912,4 +1915,19 @@ class _PageThumb extends SliderComponentShape {
       ..layout();
     tp.paint(c, center - Offset(tp.width / 2, tp.height / 2));
   }
+}
+
+
+/// Turning the mushaf's pages: the page follows the finger closely and settles quickly and firmly,
+/// with no slow drift at the end, and a light flick is enough to turn it.
+class _QuickPagePhysics extends PageScrollPhysics {
+  const _QuickPagePhysics({super.parent});
+  @override
+  _QuickPagePhysics applyTo(ScrollPhysics? ancestor) => _QuickPagePhysics(parent: buildParent(ancestor));
+  @override
+  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.4, stiffness: 420, ratio: 1.0);
+  @override
+  double get minFlingVelocity => 60;
+  @override
+  double get dragStartDistanceMotionThreshold => 2;
 }

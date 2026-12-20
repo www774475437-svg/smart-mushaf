@@ -40,7 +40,10 @@ Uint8List _unpack(Uint8List b) =>
 Future<ByteData> _pageFont(int page) async {
   try {
     final z = await rootBundle.load('assets/qcf/p$page.ttf.gz');
-    return ByteData.sublistView(_unpack(z.buffer.asUint8List(z.offsetInBytes, z.lengthInBytes)));
+    final packed = z.buffer.asUint8List(z.offsetInBytes, z.lengthInBytes);
+    // opened away from the screen's own thread, so a page turning is never held up by it
+    final open = kIsWeb ? _unpack(packed) : await compute(_unpack, packed);
+    return ByteData.sublistView(open);
   } catch (_) {
     return rootBundle.load('assets/qcf/p$page.ttf');
   }
