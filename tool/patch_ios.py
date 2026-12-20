@@ -178,3 +178,15 @@ class WatchChannel: NSObject, FlutterPlugin, WCSessionDelegate {
 """
     ad.write_text(a)
 print('watch channel ready')
+
+# the first thing seen when the app opens, and its card among the open apps: the app's gold mushaf in
+# the middle of the white page (the same mark and size the app then shows itself)
+try:
+    li = ios / 'Runner/Assets.xcassets/LaunchImage.imageset'
+    if li.is_dir():
+        book = Image.open('assets/images/book.png').convert('RGBA')
+        for n, px in (('LaunchImage.png', 178), ('LaunchImage@2x.png', 356), ('LaunchImage@3x.png', 534)):
+            book.resize((px, px), Image.LANCZOS).save(li / n)
+        print('launch image set')
+except Exception as e:  # noqa
+    print('launch image not set:', e)
