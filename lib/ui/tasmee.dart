@@ -16,7 +16,7 @@ import '../services/offline_asr.dart';
 import '../services/mutashabih.dart';
 import '../services/recite_matcher.dart';
 import '../services/store.dart';
-import 'browse_kit.dart' show brownOf;
+import 'browse_kit.dart' show brownOf, softInk;
 import 'common.dart';
 import 'hifz_extras.dart';
 import 'memorize.dart';
