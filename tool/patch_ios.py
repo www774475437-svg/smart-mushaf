@@ -278,15 +278,17 @@ class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate,
 
   func prepare() {
     guard #available(iOS 15.0, *), layer == nil else { return }
-    guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first { $0.isKeyWindow } }).first?.rootViewController?.view
-            ?? UIApplication.shared.windows.first?.rootViewController?.view else { return }
+    guard let win = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first { $0.isKeyWindow } }).first
+            ?? UIApplication.shared.windows.first, let root = win.rootViewController?.view else { return }
     let v = UIView(frame: CGRect(x: 0, y: 0, width: 160, height: 90))
     v.isUserInteractionEnabled = false
     let l = AVSampleBufferDisplayLayer()
     l.frame = v.bounds
     l.videoGravity = .resizeAspect
     v.layer.addSublayer(l)
-    root.insertSubview(v, at: 0)  // in the window, behind the app's own page
+    // in the window but under the app's whole page, so it is never seen there; the phone's own floating
+    // window shows what it holds
+    win.insertSubview(v, belowSubview: root)
     host = v
     layer = l
     let src = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: l, playbackDelegate: self)
