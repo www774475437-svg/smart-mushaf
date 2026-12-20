@@ -21,6 +21,7 @@ import '../services/word_timing.dart';
 import 'browse_kit.dart';
 import 'car_mode.dart';
 import 'common.dart';
+import 'chroma_page.dart' show ChromaName;
 import 'reciter_sheet.dart';
 import 'repeat_sheet.dart';
 import 'watch_kit.dart';
@@ -665,20 +666,6 @@ class _Watch extends StatelessWidget {
       }
     }
 
-    Widget row(IconData icon, Color tone, String title, String value, VoidCallback onTap) => GroupTile(
-          icon: icon,
-          color: tone,
-          title: tr(title),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 14.5)),
-            ),
-            const SizedBox(width: 6),
-            const FwdIcon(),
-          ]),
-          onTap: onTap,
-        );
 
     // a small wide screen in a look: the tiles of the ready looks and of what comes next
     Widget screen(WatchBg bg, Widget child, {double radius = 12}) => ClipRRect(
@@ -756,6 +743,40 @@ class _Watch extends StatelessWidget {
         IconButton(tooltip: tr('السورة التالية'), onPressed: () => _stepSurah(1), icon: Icon(CupertinoIcons.backward_end_fill, color: ink, size: 21)),
       ]),
       const SizedBox(height: 16),
+      // «القرآن كروما» in the middle of the page: its own mark and its own two-coloured name; it opens
+      // on the surah and ayah being shown, as a thing of its own (the background here is not carried over)
+      if (a.customTitle == null && (g != null || s != null))
+        Center(
+          child: Pulse(
+            low: 0.95,
+            child: Glass(
+              radius: 26,
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  openChroma(context, surah: g != null ? q.ayahs[g].s : s, ayah: g != null ? q.ayahs[g].a : null);
+                },
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 20, 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Stack(alignment: Alignment.center, children: [
+                        Image.asset('assets/images/chroma_frame.png', height: 40, filterQuality: FilterQuality.medium),
+                        Image.asset('assets/images/chroma_play.png', height: 40, color: acc, filterQuality: FilterQuality.medium),
+                      ]),
+                    ),
+                    const SizedBox(width: 10),
+                    const ChromaName(size: 19),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      const SizedBox(height: 18),
       // the backgrounds in one row that slides sideways: the next one shows half at the edge, so it is
       // plain there are more; the three lines open all of them
       Padding(
@@ -832,9 +853,42 @@ class _Watch extends StatelessWidget {
             onChanged: (v) => st.setNum('wMode', v),
           ),
         ),
-        row(CupertinoIcons.photo, accentOf(false), 'الخلفية', tr(WatchBgs.I.current.name), () => showWatchSetup(context, only: 2)),
-        row(CupertinoIcons.text_quote, const Color(0xFF007AFF), 'تحت الآية', watchSubTitle(st.textOf('wSub')), () => showWatchSetup(context, only: 0)),
-        row(CupertinoIcons.textformat, const Color(0xFFFF9500), 'الخط', tr(kWatchFontsShort[st.numOf('wFont').clamp(0, 2).toInt()]), () => showWatchSetup(context, only: 1)),
+        // the three choices side by side, each showing what is chosen now; one touch opens its sheet
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+          child: Row(children: [
+            for (final t in [
+              (CupertinoIcons.photo, accentOf(false), 'الخلفية', tr(WatchBgs.I.current.name), 2),
+              (CupertinoIcons.text_quote, const Color(0xFF007AFF), 'تحت الآية', watchSubTitle(st.textOf('wSub')), 0),
+              (CupertinoIcons.textformat, const Color(0xFFFF9500), 'الخط', tr(kWatchFontsShort[st.numOf('wFont').clamp(0, 2).toInt()]), 1),
+            ]) ...[
+              if (t.$5 != 2) const SizedBox(width: 8),
+              Expanded(
+                child: Pulse(
+                  low: 0.95,
+                  child: Material(
+                    color: ink.withValues(alpha: dark ? 0.08 : 0.04),
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => showWatchSetup(context, only: t.$5),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+                        child: Column(children: [
+                          IconSquare(t.$1, t.$2),
+                          const SizedBox(height: 7),
+                          Text(tr(t.$3), maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
+                          const SizedBox(height: 1),
+                          Text(t.$4, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
           child: Row(children: [
