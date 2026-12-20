@@ -484,13 +484,17 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             height: widget.compact ? 34 : 48,
             child: Row(
               children: [
-                const Spacer(),
-                // the hizb and its quarters sit inside the same plate as the page's number
+                // as in the printed mushaf: the number sits on the outer side of each page, to the
+                // right on a right-hand page and to the left on a left-hand one
+                if (page.isEven) const Spacer(),
+                // the hizb and its quarter join the plate only on the page where a quarter begins,
+                // so the plate is small on the other pages
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: widget.headLink && mushafPageTap != null ? () => mushafPageTap!(context, page) : null,
-                  child: PageNumberBadge(page: page, col: col, extra: hizbLabel(first.hq)),
+                  child: PageNumberBadge(page: page, col: col, extra: quarterStartLabel(page)),
                 ),
+                if (page.isOdd) const Spacer(),
               ],
             ),
           ),

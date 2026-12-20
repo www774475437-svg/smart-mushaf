@@ -10,6 +10,7 @@ import 'package:flutter/material.dart' as mat show Icon;
 import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
+import '../data/quran.dart' show QuranData;
 import 'chroma_page.dart';
 import 'sf.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
@@ -1020,6 +1021,29 @@ Future<void> showSoon(BuildContext context, {String? title}) {
 
 /// End-of-ayah mark: the mushaf font draws the number inside its ornament.
 String ayahMark(int a) => (MushafLayout.I.ready && quranFont() == 'UthmanicHafs') ? ar(a) : '﴿${ar(a)}﴾';
+
+/// The quarter that begins on [page], written short as in the printed mushaf («1/4 الحزب 24»);
+/// null on a page where no quarter begins.
+String? quarterStartLabel(int page) {
+  final q = QuranData.I;
+  if (page < 1 || page >= q.pageAyahs.length) return null;
+  final here = q.pageAyahs[page];
+  if (here.isEmpty) return null;
+  int before = 0;
+  if (page > 1 && q.pageAyahs[page - 1].isNotEmpty) before = q.ayahs[q.pageAyahs[page - 1].last].hq;
+  int? started;
+  for (final g in here) {
+    final hq = q.ayahs[g].hq;
+    if (hq != before) {
+      started = hq;
+      before = hq;
+    }
+  }
+  if (started == null) return null;
+  final h = ((started - 1) ~/ 4) + 1;
+  const parts = ['', '1/4 ', '1/2 ', '3/4 '];
+  return '${parts[(started - 1) % 4]}الحزب $h';
+}
 
 String hizbLabel(int hq) {
   final h = ((hq - 1) ~/ 4) + 1;
