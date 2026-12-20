@@ -196,12 +196,10 @@ class ChromaBanner extends StatelessWidget {
         child: InkWell(
           onTap: () => openChroma(context),
           child: Stack(children: [
-            // the mark of «القرآن كروما» itself, its black square gone: a large faint echo of its golden
-            // frame runs off the corner, so the mark beside the name looks drawn into the card
-            PositionedDirectional(
-              end: -34,
-              top: -40,
-              child: Opacity(opacity: isDark(context) ? 0.10 : 0.13, child: Image.asset('assets/images/chroma_frame.png', height: 190, filterQuality: FilterQuality.medium)),
+            // fine golden rings open out from the mark, in its own gold, fading as they widen: tidy
+            // lines that draw the eye to it
+            Positioned.fill(
+              child: CustomPaint(painter: _ChromaRings(Directionality.of(context) == TextDirection.rtl, isDark(context))),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -235,4 +233,31 @@ class ChromaBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+
+class _ChromaRings extends CustomPainter {
+  final bool rtl;
+  final bool dark;
+  _ChromaRings(this.rtl, this.dark);
+  @override
+  void paint(Canvas canvas, Size size) {
+    // the mark sits at the far end of the card, 20 in from the edge and 70 across
+    final c = Offset(rtl ? 55 : size.width - 55, size.height / 2);
+    const gold = Color(0xFFC9A24B);
+    const radii = [46.0, 62.0, 80.0, 100.0];
+    const alphas = [0.60, 0.40, 0.25, 0.13];
+    for (var i = 0; i < radii.length; i++) {
+      canvas.drawCircle(
+          c,
+          radii[i],
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = i == 0 ? 1.5 : 1.1
+            ..color = gold.withValues(alpha: alphas[i] * (dark ? 0.8 : 1)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChromaRings old) => old.rtl != rtl || old.dark != dark;
 }
