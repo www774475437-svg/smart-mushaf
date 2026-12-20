@@ -67,10 +67,9 @@ const List<WatchLook> kLooks = [
 ];
 
 /// The background a reader starts with (and falls back to when his own is gone).
-const String kDefaultBg = 's2';
+const String kDefaultBg = 's6';
 
 const List<WatchBg> kScenes = [
-  WatchBg('s2', 'scene', 'قبيل الفجر', scene: 2),
   WatchBg('s3', 'scene', 'زمرّد', scene: 3),
   WatchBg('s4', 'scene', 'رمال', scene: 4),
   WatchBg('s5', 'scene', 'سواد خالص', scene: 5),
@@ -213,7 +212,31 @@ class WatchBgs extends ChangeNotifier {
     }
   }
 
-  List<WatchBg> get all => [...kScenes, ...library, ...shared, ...mine];
+  // the real pictures first, then what the developer added for everyone and the reader's own; the drawn
+  // scenes come last
+  List<WatchBg> get all {
+    final list = [...library, ...shared, ...mine, ...kScenes];
+    final pins = pinned;
+    if (pins.isEmpty) return list;
+    // what the reader pinned stands at the very front, in the order he pinned it
+    final front = [for (final id in pins) ...list.where((b) => b.id == id)];
+    return [...front, ...list.where((b) => !pins.contains(b.id))];
+  }
+
+  /// The backgrounds pinned to the front (a long press on one pins it or lets it go).
+  List<String> get pinned {
+    final raw = AppSettings.I.textOf('wbgPins');
+    return raw.isEmpty ? const [] : raw.split(',');
+  }
+
+  bool isPinned(WatchBg b) => pinned.contains(b.id);
+
+  void togglePin(WatchBg b) {
+    final p = [...pinned];
+    if (!p.remove(b.id)) p.add(b.id);
+    AppSettings.I.setText('wbgPins', p.join(','));
+    notifyListeners();
+  }
 
   WatchBg get current {
     final id = AppSettings.I.textOf('wbg', kDefaultBg);

@@ -405,7 +405,7 @@ class Demo {
       await Reciters.I.loadAll();
       await wait(600);
       Reciters.I.select(Reciters.I.byId('tm:102') != null ? 'tm:102' : 'tm:133');
-      AppSettings.I.setText('wbg', 's2');
+      AppSettings.I.setText('wbg', 's6');
       AppSettings.I.setNum('wFont', 0);
       AudioCtl.I.playRange(q.gOf(2, 255), q.gOf(2, 256));
       await see('p10b_word_lit', () async {
@@ -471,7 +471,7 @@ class Demo {
       home();
       await see('p20_night_watch', () async {
         AppSettings.I.theme = ReadTheme.night;
-        AppSettings.I.setText('wbg', 's2');
+        AppSettings.I.setText('wbg', 's6');
         AppSettings.I.setNum('wFont', 0);
         show(kTabMushaf);
         await wait(1500);

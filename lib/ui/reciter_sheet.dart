@@ -223,7 +223,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       title: Text(r.name, style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, fontSize: 16.5, color: sel ? green : null)),
       subtitle: r.id == kMukhtasarId
           ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', style: const TextStyle(color: kGoldDeep))
-          : Text(tr(_kindOf(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: softInk(context), fontSize: 13)),
+          : Text(tr(_kindOf(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
       trailing: IconButton(
         tooltip: tr('السور والتحميل'),
         icon: Icon(Sf.info_outline_rounded, color: green),

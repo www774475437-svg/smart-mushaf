@@ -839,6 +839,10 @@ class _Watch extends StatelessWidget {
                       HapticFeedback.selectionClick();
                       WatchBgs.I.choose(b);
                     },
+                    onLongPress: () {
+                      HapticFeedback.mediumImpact();
+                      WatchBgs.I.togglePin(b);
+                    },
                     child: SizedBox(
                       width: 150,
                       child: Column(children: [
@@ -851,7 +855,15 @@ class _Watch extends StatelessWidget {
                               // a soft dark veil, so every picture sits quietly behind the writing
                               DecoratedBox(
                                 decoration: BoxDecoration(color: Colors.black.withValues(alpha: b.light ? 0.10 : 0.28)),
-                                child: Center(
+                                child: WatchBgs.I.isPinned(b)
+                                    ? Stack(fit: StackFit.expand, children: [
+                                        Center(
+                                          child: Text('بِسۡمِ ٱللَّهِ',
+                                              style: TextStyle(fontFamily: quranFont(), fontSize: 17, color: b.light ? const Color(0xFF1C1810) : Colors.white, height: 1.6)),
+                                        ),
+                                        PositionedDirectional(top: 5, start: 5, child: _PinMark()),
+                                      ])
+                                    : Center(
                                   child: Text('بِسۡمِ ٱللَّهِ',
                                       style: TextStyle(fontFamily: quranFont(), fontSize: 17, color: b.light ? const Color(0xFF1C1810) : Colors.white, height: 1.6)),
                                 ),
@@ -1323,7 +1335,7 @@ class _WatchSetupState extends State<_WatchSetup> {
     final cur = WatchBgs.I.current;
     final acc = brownOf(context);
     final ink = isDark(context) ? Colors.white : const Color(0xFF1C1810);
-    Widget tile(Widget child, {required VoidCallback onTap, VoidCallback? onLong, bool on = false, String? label}) => GestureDetector(
+    Widget tile(Widget child, {required VoidCallback onTap, VoidCallback? onLong, bool on = false, bool pinned = false, String? label}) => GestureDetector(
           onTap: () {
             HapticFeedback.selectionClick();
             onTap();
@@ -1334,7 +1346,16 @@ class _WatchSetupState extends State<_WatchSetup> {
               duration: const Duration(milliseconds: 180),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: on ? acc : Colors.transparent, width: 2.5)),
               padding: const EdgeInsets.all(2.5),
-              child: ClipRRect(borderRadius: BorderRadius.circular(11), child: AspectRatio(aspectRatio: 16 / 9, child: child)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(fit: StackFit.expand, children: [
+                    child,
+                    if (pinned) PositionedDirectional(top: 5, start: 5, child: _PinMark()),
+                  ]),
+                ),
+              ),
             ),
             const SizedBox(height: 3),
             Text(label ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: on ? acc : softInk(context), fontWeight: FontWeight.w600)),
@@ -1406,6 +1427,7 @@ class _WatchSetupState extends State<_WatchSetup> {
                 on: b.id == cur.id,
                 label: tr(b.name),
                 onTap: () => WatchBgs.I.choose(b),
+                pinned: WatchBgs.I.isPinned(b),
                 onLong: b.id.startsWith('m:')
                     ? () async {
                         final ok = await showDialog<bool>(
@@ -1420,7 +1442,10 @@ class _WatchSetupState extends State<_WatchSetup> {
                         );
                         if (ok == true) WatchBgs.I.removeMine(b);
                       }
-                    : null),
+                    : () {
+                        HapticFeedback.mediumImpact();
+                        WatchBgs.I.togglePin(b);
+                      }),
           if (qn.isEmpty && (_bcat.isEmpty || _bcat == 'm')) ...[
             tile(add, label: tr('صورة من جهازك'), onTap: () => WatchBgs.I.addMine(video: false)),
             tile(add, label: tr('فيديو من جهازك'), onTap: () => WatchBgs.I.addMine(video: true)),
@@ -1441,7 +1466,7 @@ class _WatchSetupState extends State<_WatchSetup> {
           ),
         ),
       ]),
-      Text(tr('صور الطبيعة من «ويكيميديا كومنز» (ملك عام)، معتّمة قليلًا ليظهر الخط. ولحذف خلفية أضفتها اضغط عليها مطوّلًا.'),
+      Text(tr('صور الطبيعة من «ويكيميديا كومنز» (ملك عام)، معتّمة قليلًا ليظهر الخط. واضغط مطوّلًا على خلفية لتثبّتها في الأول، أو لتحذف خلفية أضفتها.'),
           textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: softInk(context), height: 1.6)),
       if (Cloud.I.isDev)
         Padding(
@@ -1782,4 +1807,16 @@ class _BgNetSearchScreenState extends State<BgNetSearchScreen> {
       ]),
     );
   }
+}
+
+
+/// The small mark on a pinned background.
+class _PinMark extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
+        child: const Icon(CupertinoIcons.pin_fill, size: 12, color: Colors.white),
+      );
 }
