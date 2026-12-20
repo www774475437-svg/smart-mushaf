@@ -1,0 +1,30 @@
+ended at: end
+DEMO p01_mushaf
+DEMO p02_mini
+DEMO p02b_mini
+DEMO p03_listen
+DEMO tap "مشاهدة" at 164,103
+DEMO p04_watch
+DEMO p04b_watch_low
+DEMO p05_setup_sub
+DEMO p07_setup_bg
+DEMO p08_watch_dunes
+DEMO p08b_nature
+DEMO p09_full
+DEMO p10_watch_light
+DEMO p10b_word_lit
+DEMO p10c_page_mode
+DEMO p10d_mini_small
+DEMO p11_zoom_taj
+DEMO p12_taj_page
+DEMO p13_options
+DEMO p14_browse
+DEMO p15_browse2
+DEMO p16_library
+DEMO p17_listen_tab
+DEMO p18_more
+DEMO p19_settings
+DEMO p20_night_watch
+DEMO p21_night_page
+DEMO end
+DEMO"' '--style' 'compact'
