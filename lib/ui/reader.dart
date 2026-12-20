@@ -1122,14 +1122,23 @@ class _MushafScreenState extends State<MushafScreen> {
                             activeTrackColor: ic,
                             inactiveTrackColor: (st_night ? Colors.white : Colors.black).withValues(alpha: 0.10),
                             thumbColor: Colors.white,
-                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9, elevation: 3, pressedElevation: 6),
-                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                            // the handle itself carries the page's number; while it is dragged a glass
+                            // word rises over it with the surah, the page and the juz it has reached
+                            thumbShape: _PageThumb(page, st_night),
+                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
+                            overlayColor: Colors.transparent,
+                            showValueIndicator: ShowValueIndicator.onlyForContinuous,
+                            valueIndicatorShape: const RectangularSliderValueIndicatorShape(),
+                            valueIndicatorColor: st_night ? const Color(0xF22A2A2E) : const Color(0xF7FFFFFF),
+                            valueIndicatorTextStyle: TextStyle(
+                                fontFamily: 'Tajawal', fontSize: 14, fontWeight: FontWeight.w700, color: st_night ? Colors.white : const Color(0xFF1F1B14)),
                           ),
                           // as slim as the player above it, so the three panes read as one family
                           child: SizedBox(height: 38, child: Slider(
                             min: 1,
                             max: 604,
                             value: page.toDouble(),
+                            label: '${surahName(QuranData.I.surahOfPage(page))}  ·  ${tr('الصفحة')} $page  ·  ${tr('الجزء')} ${QuranData.I.juzOfPage(page)}',
                             onChangeStart: (_) => _dragFrom = page,
                             onChanged: (v) => setState(() => page = v.round()),
                             onChangeEnd: (v) {
@@ -1141,13 +1150,7 @@ class _MushafScreenState extends State<MushafScreen> {
                           )),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                        decoration: BoxDecoration(color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14), borderRadius: BorderRadius.circular(12)),
-                        child: Text('$page',
-                            style: TextStyle(
-                                color: st_night ? Colors.black : Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                      ),
+                      Text('1', style: TextStyle(color: ic, fontSize: 12, fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),
@@ -1868,4 +1871,44 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
       },
     ),
   );
+}
+
+
+/// The handle of the pages' slider: a small raised pill with the page's number written on it.
+class _PageThumb extends SliderComponentShape {
+  final int page;
+  final bool night;
+  const _PageThumb(this.page, this.night);
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(48, 26);
+  @override
+  void paint(PaintingContext context, Offset center,
+      {required Animation<double> activationAnimation,
+      required Animation<double> enableAnimation,
+      required bool isDiscrete,
+      required TextPainter labelPainter,
+      required RenderBox parentBox,
+      required SliderThemeData sliderTheme,
+      required TextDirection textDirection,
+      required double value,
+      required double textScaleFactor,
+      required Size sizeWithOverflow}) {
+    final c = context.canvas;
+    // it grows a little under the finger
+    final k = 1 + 0.12 * activationAnimation.value;
+    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: center, width: 48 * k, height: 26 * k), Radius.circular(13 * k));
+    c.drawRRect(r.shift(const Offset(0, 2)), Paint()..color = Colors.black.withValues(alpha: 0.18)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    c.drawRRect(r, Paint()..color = night ? const Color(0xFFF2F2F2) : Colors.white);
+    c.drawRRect(
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = accentOf(night).withValues(alpha: 0.45));
+    final tp = TextPainter(
+        text: TextSpan(text: '$page', style: TextStyle(fontFamily: 'Tajawal', fontSize: 13.5 * k, fontWeight: FontWeight.w800, color: night ? Colors.black : accentOf(false), height: 1.1)),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    tp.paint(c, center - Offset(tp.width / 2, tp.height / 2));
+  }
 }
