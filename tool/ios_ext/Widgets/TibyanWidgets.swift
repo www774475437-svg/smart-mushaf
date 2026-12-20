@@ -23,12 +23,55 @@ func link(_ s: String) -> URL? {
   return c.url
 }
 
+func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
+
+// The face of every widget follows the sky of the hour, by the day's own prayer times: the deep
+// blue of the night, the first light of dawn, the clear morning, the bright noon, the gold of the
+// afternoon and the warm dusk after sunset. The writing turns light or dark with it.
+struct Sky {
+  let top: Color
+  let bottom: Color
+  let dark: Bool
+  let accent: Color
+  var fg: Color { dark ? Color.white : ink }
+  var soft: Color { dark ? Color.white.opacity(0.66) : ink.opacity(0.56) }
+  var tone: Color { dark ? accent : brown }
+  var chip: Color { dark ? Color.white.opacity(0.11) : Color.white.opacity(0.62) }
+  var onChip: Color { dark ? accent : brown }
+  var onChipText: Color { dark ? ink : Color.white }
+  var back: LinearGradient { LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom) }
+}
+
+func dayTimes() -> [Date] {
+  let parts = val("pr_times").split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+  return parts.count >= 7 ? parts.prefix(7).map { Date(timeIntervalSince1970: $0 / 1000) } : []
+}
+
+func sky(_ d: Date) -> Sky {
+  let t = dayTimes()
+  var phase = 0  // 0 night, 1 dawn, 2 morning, 3 noon, 4 afternoon, 5 dusk
+  if t.count >= 7 && d < t[6] && d > t[0].addingTimeInterval(-86400) {
+    if d < t[0] { phase = 0 } else if d < t[1] { phase = 1 } else if d < t[2] { phase = 2 } else if d < t[3] { phase = 3 } else if d < t[4] { phase = 4 } else if d < t[5] { phase = 5 } else { phase = 0 }
+  } else {
+    let h = Calendar.current.component(.hour, from: d)
+    if h < 5 { phase = 0 } else if h < 7 { phase = 1 } else if h < 12 { phase = 2 } else if h < 15 { phase = 3 } else if h < 17 { phase = 4 } else if h < 19 { phase = 5 } else { phase = 0 }
+  }
+  switch phase {
+  case 1: return Sky(top: rgb(0.15, 0.19, 0.36), bottom: rgb(0.74, 0.47, 0.42), dark: true, accent: rgb(0.99, 0.84, 0.58))
+  case 2: return Sky(top: rgb(0.99, 0.975, 0.92), bottom: rgb(0.94, 0.88, 0.74), dark: false, accent: gold)
+  case 3: return Sky(top: cream1, bottom: cream2, dark: false, accent: gold)
+  case 4: return Sky(top: rgb(0.995, 0.94, 0.80), bottom: rgb(0.93, 0.77, 0.50), dark: false, accent: gold)
+  case 5: return Sky(top: rgb(0.23, 0.16, 0.31), bottom: rgb(0.76, 0.40, 0.25), dark: true, accent: rgb(1.0, 0.84, 0.58))
+  default: return Sky(top: rgb(0.08, 0.10, 0.19), bottom: rgb(0.03, 0.04, 0.08), dark: true, accent: rgb(0.86, 0.72, 0.42))
+  }
+}
+
 extension View {
-  @ViewBuilder func cardBack() -> some View {
+  @ViewBuilder func cardBack(_ k: Sky) -> some View {
     if #available(iOSApplicationExtension 17.0, *) {
-      self.containerBackground(for: .widget) { LinearGradient(colors: [cream1, cream2], startPoint: .topTrailing, endPoint: .bottomLeading) }
+      self.containerBackground(for: .widget) { k.back }
     } else {
-      self.padding(12).background(LinearGradient(colors: [cream1, cream2], startPoint: .topTrailing, endPoint: .bottomLeading))
+      self.padding(12).background(k.back)
     }
   }
 }
@@ -72,24 +115,36 @@ struct PrayerProvider: TimelineProvider {
   }
 }
 
+func prayerSymbol(_ n: Int) -> String {
+  switch n {
+  case 0, 6: return "sunrise"
+  case 2: return "sun.max"
+  case 3: return "sun.min"
+  case 4: return "sunset"
+  default: return "moon"
+  }
+}
+
 struct PrayerSmall: View {
   let e: PrayerEntry
   var body: some View {
+    let k = sky(e.date)
     if e.times.count < 7 {
-      Text("افتح التطبيق وحدّد موقعك").font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center).foregroundColor(ink)
+      Text("افتح التطبيق وحدّد موقعك").font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center).foregroundColor(k.fg)
     } else {
       let n = e.next
-      VStack(alignment: .leading, spacing: 3) {
-        HStack {
-          Image(systemName: n == 0 || n == 6 ? "sunrise.fill" : (n >= 4 ? "moon.stars.fill" : "sun.max.fill")).foregroundColor(gold)
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center) {
+          Image(systemName: prayerSymbol(n)).font(.system(size: 17, weight: .medium)).foregroundColor(k.tone)
           Spacer()
-          Text(e.hijri).font(.system(size: 10, weight: .semibold)).foregroundColor(brown).lineLimit(1)
+          Text(e.hijri).font(.system(size: 10, weight: .semibold)).foregroundColor(k.soft).lineLimit(1).minimumScaleFactor(0.8)
         }
         Spacer(minLength: 2)
-        Text(prayerNames[n]).font(.system(size: 22, weight: .heavy)).foregroundColor(ink)
-        Text(clock(e.times[n])).font(.system(size: 15, weight: .bold)).foregroundColor(brown)
-        Text(e.times[n], style: .timer).font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundColor(ink.opacity(0.7))
-        Text(e.city).font(.system(size: 10)).foregroundColor(ink.opacity(0.5)).lineLimit(1)
+        Text(prayerNames[n]).font(.system(size: 23, weight: .bold)).foregroundColor(k.fg)
+        Text(clock(e.times[n])).font(.system(size: 15, weight: .semibold).monospacedDigit()).foregroundColor(k.tone)
+        Spacer(minLength: 2)
+        Text("بعد").font(.system(size: 10, weight: .medium)).foregroundColor(k.soft)
+        Text(e.times[n], style: .timer).font(.system(size: 17, weight: .semibold).monospacedDigit()).foregroundColor(k.fg)
       }
       .environment(\.layoutDirection, .rightToLeft)
     }
@@ -99,38 +154,42 @@ struct PrayerSmall: View {
 struct PrayerWide: View {
   let e: PrayerEntry
   var body: some View {
+    let k = sky(e.date)
     if e.times.count < 7 {
-      Text("افتح التطبيق وحدّد موقعك").font(.system(size: 15, weight: .semibold)).foregroundColor(ink)
+      Text("افتح التطبيق وحدّد موقعك").font(.system(size: 15, weight: .semibold)).foregroundColor(k.fg)
     } else {
       let n = e.next
-      VStack(spacing: 8) {
-        HStack {
+      VStack(spacing: 9) {
+        HStack(alignment: .bottom) {
           VStack(alignment: .leading, spacing: 1) {
-            Text("الصلاة القادمة").font(.system(size: 11, weight: .semibold)).foregroundColor(ink.opacity(0.55))
-            Text("\(prayerNames[n])  \(clock(e.times[n]))").font(.system(size: 19, weight: .heavy)).foregroundColor(ink)
+            Text("الصلاة القادمة").font(.system(size: 11, weight: .medium)).foregroundColor(k.soft)
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+              Text(prayerNames[n]).font(.system(size: 22, weight: .bold)).foregroundColor(k.fg)
+              Text(clock(e.times[n])).font(.system(size: 17, weight: .semibold).monospacedDigit()).foregroundColor(k.tone)
+            }
           }
           Spacer()
           VStack(alignment: .trailing, spacing: 1) {
-            Text("بعد").font(.system(size: 11, weight: .semibold)).foregroundColor(ink.opacity(0.55))
-            Text(e.times[n], style: .timer).font(.system(size: 18, weight: .heavy).monospacedDigit()).foregroundColor(brown).multilineTextAlignment(.trailing)
+            Text("بعد").font(.system(size: 11, weight: .medium)).foregroundColor(k.soft)
+            Text(e.times[n], style: .timer).font(.system(size: 20, weight: .semibold).monospacedDigit()).foregroundColor(k.fg).multilineTextAlignment(.trailing)
           }
         }
         HStack(spacing: 4) {
           ForEach([0, 1, 2, 3, 4, 5], id: \.self) { i in
             let on = i == n || (n == 6 && i == 0)
-            VStack(spacing: 2) {
-              Text(prayerNames[i]).font(.system(size: 10, weight: .bold)).foregroundColor(on ? .white : ink.opacity(0.6))
-              Text(clock(e.times[i])).font(.system(size: 12, weight: .heavy).monospacedDigit()).foregroundColor(on ? .white : ink)
+            VStack(spacing: 3) {
+              Text(prayerNames[i]).font(.system(size: 10, weight: .semibold)).foregroundColor(on ? k.onChipText : k.soft).lineLimit(1).minimumScaleFactor(0.8)
+              Text(clock(e.times[i])).font(.system(size: 12.5, weight: .bold).monospacedDigit()).foregroundColor(on ? k.onChipText : k.fg)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 10).fill(on ? brown : Color.white.opacity(0.65)))
+            .frame(maxWidth: .infinity).padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? k.onChip : k.chip))
           }
         }
-        HStack {
-          Image(systemName: "location.fill").font(.system(size: 9)).foregroundColor(ink.opacity(0.45))
-          Text(e.city).font(.system(size: 10)).foregroundColor(ink.opacity(0.5)).lineLimit(1)
+        HStack(spacing: 4) {
+          Image(systemName: "location.fill").font(.system(size: 8)).foregroundColor(k.soft)
+          Text(e.city).font(.system(size: 10)).foregroundColor(k.soft).lineLimit(1)
           Spacer()
-          Text(e.hijri).font(.system(size: 10, weight: .semibold)).foregroundColor(brown).lineLimit(1)
+          Text(e.hijri).font(.system(size: 10, weight: .semibold)).foregroundColor(k.tone).lineLimit(1)
         }
       }
       .environment(\.layoutDirection, .rightToLeft)
@@ -171,8 +230,8 @@ struct PrayerView: View {
   var body: some View {
     Group {
       switch family {
-      case .systemSmall: PrayerSmall(e: e).cardBack()
-      case .systemMedium: PrayerWide(e: e).cardBack()
+      case .systemSmall: PrayerSmall(e: e).cardBack(sky(e.date))
+      case .systemMedium: PrayerWide(e: e).cardBack(sky(e.date))
       default:
         if #available(iOSApplicationExtension 17.0, *) {
           PrayerLock(e: e).containerBackground(for: .widget) { Color.clear }
@@ -202,23 +261,29 @@ struct CardProvider: TimelineProvider {
   func placeholder(in context: Context) -> CardEntry { CardEntry(date: Date()) }
   func getSnapshot(in context: Context, completion: @escaping (CardEntry) -> Void) { completion(CardEntry(date: Date())) }
   func getTimeline(in context: Context, completion: @escaping (Timeline<CardEntry>) -> Void) {
-    completion(Timeline(entries: [CardEntry(date: Date())], policy: .after(Date().addingTimeInterval(3600))))
+    let now = Date()
+    var entries = [CardEntry(date: now)]
+    // a new face at each prayer time, so the sky of the card turns with the day
+    for t in dayTimes() where t > now && t < now.addingTimeInterval(3 * 3600) { entries.append(CardEntry(date: t.addingTimeInterval(1))) }
+    completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600))))
   }
 }
 
 struct KhatmaView: View {
   @Environment(\.widgetFamily) var family
+  let date: Date
   var body: some View {
+    let k = sky(date)
     let done = Double(val("kh_done", "0")) ?? 0
     let total = Double(val("kh_total", "0")) ?? 0
     let has = total > 0
     let ring = ZStack {
-      Circle().stroke(brown.opacity(0.15), lineWidth: 7)
-      Circle().trim(from: 0, to: has ? done / total : 0).stroke(brown, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+      Circle().stroke(k.tone.opacity(0.18), lineWidth: 6)
+      Circle().trim(from: 0, to: has ? done / total : 0).stroke(k.tone, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
       if has {
-        Text("\(Int(done))/\(Int(total))").font(.system(size: 13, weight: .heavy)).foregroundColor(brown).minimumScaleFactor(0.6)
+        Text("\(Int(done))/\(Int(total))").font(.system(size: 13, weight: .bold).monospacedDigit()).foregroundColor(k.fg).minimumScaleFactor(0.6)
       } else {
-        Image(systemName: "book.fill").foregroundColor(brown)
+        Image(systemName: "book").foregroundColor(k.tone)
       }
     }
     Group {
@@ -229,14 +294,14 @@ struct KhatmaView: View {
       } else {
         VStack(spacing: 6) {
           ring.frame(width: 62, height: 62)
-          Text(val("kh_name", "الختمة")).font(.system(size: 14, weight: .heavy)).foregroundColor(ink).lineLimit(1)
-          Text(val("kh_m", "ابدأ ختمة من التطبيق")).font(.system(size: 11, weight: .semibold)).foregroundColor(brown).lineLimit(1).minimumScaleFactor(0.7)
+          Text(val("kh_name", "الختمة")).font(.system(size: 14, weight: .bold)).foregroundColor(k.fg).lineLimit(1)
+          Text(val("kh_m", "ابدأ ختمة من التطبيق")).font(.system(size: 11, weight: .semibold)).foregroundColor(k.tone).lineLimit(1).minimumScaleFactor(0.7)
           if !val("kh_s").isEmpty {
-            Text(val("kh_s")).font(.system(size: 9.5)).foregroundColor(ink.opacity(0.55)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(val("kh_s")).font(.system(size: 9.5)).foregroundColor(k.soft).lineLimit(1).minimumScaleFactor(0.7)
           }
         }
         .environment(\.layoutDirection, .rightToLeft)
-        .cardBack()
+        .cardBack(k)
       }
     }
     .widgetURL(link(val("kh_u", "smartmushaf://open?to=kh")))
@@ -245,7 +310,7 @@ struct KhatmaView: View {
 
 struct KhatmaWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "KhatmaWidget", provider: CardProvider()) { _ in KhatmaView() }
+    StaticConfiguration(kind: "KhatmaWidget", provider: CardProvider()) { e in KhatmaView(date: e.date) }
       .configurationDisplayName("الختمة")
       .description("تقدّم ختمتك وورد اليوم")
       .supportedFamilies([.systemSmall, .accessoryCircular])
@@ -253,26 +318,27 @@ struct KhatmaWidget: Widget {
 }
 
 struct AyahView: View {
+  let date: Date
   var body: some View {
+    let k = sky(date)
     VStack(spacing: 6) {
       HStack {
-        Image(systemName: "sun.max").foregroundColor(gold)
-        Text("آية اليوم").font(.system(size: 12, weight: .heavy)).foregroundColor(ink)
+        Text("آية اليوم").font(.system(size: 12, weight: .semibold)).foregroundColor(k.soft)
         Spacer()
-        Text(val("ay_s")).font(.system(size: 11, weight: .semibold)).foregroundColor(gold)
+        Text(val("ay_s")).font(.system(size: 11, weight: .semibold)).foregroundColor(k.tone)
       }
-      Text(val("ay_m", "افتح التطبيق")).font(.system(size: 16, weight: .medium)).foregroundColor(ink)
-        .multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.6).frame(maxWidth: .infinity, maxHeight: .infinity)
+      Text(val("ay_m", "افتح التطبيق")).font(.system(size: 17, weight: .medium)).foregroundColor(k.fg)
+        .multilineTextAlignment(.center).lineSpacing(3).lineLimit(4).minimumScaleFactor(0.6).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .environment(\.layoutDirection, .rightToLeft)
-    .cardBack()
+    .cardBack(k)
     .widgetURL(link(val("ay_u")))
   }
 }
 
 struct AyahWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "AyahWidget", provider: CardProvider()) { _ in AyahView() }
+    StaticConfiguration(kind: "AyahWidget", provider: CardProvider()) { e in AyahView(date: e.date) }
       .configurationDisplayName("آية اليوم")
       .description("آية كل يوم")
       .supportedFamilies([.systemMedium])
@@ -280,24 +346,26 @@ struct AyahWidget: Widget {
 }
 
 struct ContinueView: View {
+  let date: Date
   var body: some View {
+    let k = sky(date)
     VStack(alignment: .leading, spacing: 4) {
-      Image(systemName: "book.pages.fill").font(.system(size: 22)).foregroundColor(brown)
+      Image(systemName: "book").font(.system(size: 21, weight: .medium)).foregroundColor(k.tone)
       Spacer(minLength: 2)
-      Text("أكمل القراءة").font(.system(size: 11, weight: .semibold)).foregroundColor(ink.opacity(0.55))
-      Text(val("co_m", "المصحف")).font(.system(size: 17, weight: .heavy)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.7)
-      Text(val("co_s")).font(.system(size: 10)).foregroundColor(ink.opacity(0.55)).lineLimit(2)
+      Text("أكمل القراءة").font(.system(size: 11, weight: .medium)).foregroundColor(k.soft)
+      Text(val("co_m", "المصحف")).font(.system(size: 18, weight: .bold)).foregroundColor(k.fg).lineLimit(1).minimumScaleFactor(0.7)
+      Text(val("co_s")).font(.system(size: 10)).foregroundColor(k.soft).lineLimit(2)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .environment(\.layoutDirection, .rightToLeft)
-    .cardBack()
+    .cardBack(k)
     .widgetURL(link(val("co_u")))
   }
 }
 
 struct ContinueWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "ContinueWidget", provider: CardProvider()) { _ in ContinueView() }
+    StaticConfiguration(kind: "ContinueWidget", provider: CardProvider()) { e in ContinueView(date: e.date) }
       .configurationDisplayName("أكمل القراءة")
       .description("يفتح المصحف على آخر صفحة قرأتها")
       .supportedFamilies([.systemSmall])
@@ -309,31 +377,33 @@ struct MarksView: View {
     Color(red: 0.80, green: 0.25, blue: 0.22), Color(red: 0.90, green: 0.70, blue: 0.15),
     Color(red: 0.25, green: 0.60, blue: 0.35), Color(red: 0.22, green: 0.45, blue: 0.80),
   ]
+  let date: Date
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      Text("الفواصل").font(.system(size: 12, weight: .heavy)).foregroundColor(ink)
+    let k = sky(date)
+    VStack(alignment: .leading, spacing: 7) {
+      Text("الفواصل").font(.system(size: 12, weight: .semibold)).foregroundColor(k.soft)
       LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
         ForEach(0..<4, id: \.self) { i in
           Link(destination: link(val("fw\(i)_u", "smartmushaf://open?to=fw"))!) {
             HStack(spacing: 6) {
               Image(systemName: "bookmark.fill").foregroundColor(colors[i])
-              Text(val("fw\(i)_m").isEmpty ? "—" : val("fw\(i)_m")).font(.system(size: 12, weight: .bold)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.7)
+              Text(val("fw\(i)_m").isEmpty ? "—" : val("fw\(i)_m")).font(.system(size: 12, weight: .semibold)).foregroundColor(k.fg).lineLimit(1).minimumScaleFactor(0.7)
               Spacer(minLength: 0)
             }
             .padding(.horizontal, 8).padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.7)))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(k.chip))
           }
         }
       }
     }
     .environment(\.layoutDirection, .rightToLeft)
-    .cardBack()
+    .cardBack(k)
   }
 }
 
 struct MarksWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "FawasilWidget", provider: CardProvider()) { _ in MarksView() }
+    StaticConfiguration(kind: "FawasilWidget", provider: CardProvider()) { e in MarksView(date: e.date) }
       .configurationDisplayName("الفواصل")
       .description("علاماتك الملوّنة، والضغط يفتح صفحتها")
       .supportedFamilies([.systemMedium])
