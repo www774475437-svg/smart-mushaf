@@ -1,0 +1,65 @@
+{
+ "sky": [
+  {
+   "t": "File:Timelapse of Clouds over Bellevue Canyon.webm",
+   "s": 8,
+   "len": 8
+  },
+  {
+   "t": "File:Winter Timelapse of Clouds Roiling over Rimrock on Okanagan Mountain.webm",
+   "s": 30,
+   "len": 8
+  },
+  {
+   "t": "File:Grand Canyon National Park- Timelapse Video - Summer Clouds (7775362134).webm",
+   "s": 3,
+   "len": 8
+  },
+  {
+   "t": "File:Grand Canyon National Park timelapse from Yaki Point.webm",
+   "s": 15,
+   "len": 8
+  },
+  {
+   "t": "File:Timelapse Joshua Tree Clouds and Sunset Near West Entrance.webm",
+   "s": 3,
+   "len": 8
+  }
+ ],
+ "water": [
+  {
+   "t": "File:Rapids and Falls of the Youghiogheny at Ohiopyle.webm",
+   "s": 88,
+   "len": 8
+  },
+  {
+   "t": "File:Delaneys Falls.webm",
+   "s": 15,
+   "len": 8
+  }
+ ],
+ "forest": [
+  {
+   "t": "File:-TravelTuesday with My Public Lands (23825649569).webm",
+   "s": 0,
+   "len": 5.5
+  },
+  {
+   "t": "File:Okanagan Wila wafting on branches in freezing fog.webm",
+   "s": 5,
+   "len": 8
+  }
+ ],
+ "night": [
+  {
+   "t": "File:Stars and Clouds Over Headstone Rock (30230087163).webm",
+   "s": 2,
+   "len": 8
+  },
+  {
+   "t": "File:Milky Way over a Joshua tree (30865856965).webm",
+   "s": 0,
+   "len": 4.2
+  }
+ ]
+}
