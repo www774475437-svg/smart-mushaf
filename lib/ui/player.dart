@@ -208,7 +208,7 @@ class MiniPlayer extends StatelessWidget {
                   btn(CupertinoIcons.forward_fill, a.previous, tip: 'الآية السابقة'),
                   btn(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, a.toggle, size: 25, w: 40),
                   btn(CupertinoIcons.backward_fill, a.next, tip: 'الآية التالية'),
-                  btn(CupertinoIcons.tv, () => openNowPlaying(context, watch: true), size: 20, tip: 'المشاهدة'),
+                  btn(Icons.smart_display_rounded, () => openNowPlaying(context, watch: true), size: 20, tip: 'المشاهدة'),
                   Tooltip(
                     message: tr('إيقاف'),
                     child: InkResponse(
@@ -572,13 +572,13 @@ class _Listen extends StatelessWidget {
             ]),
             hair,
             Row(children: [
-              cell(CupertinoIcons.tv, 'المشاهدة', onWatch),
+              cell(Icons.smart_display_rounded, 'المشاهدة', onWatch),
               vhair,
-              cell(st.followAudio ? CupertinoIcons.book_fill : CupertinoIcons.book, 'متابعة الصفحة', () => st.followAudio = !st.followAudio, on: st.followAudio),
+              cell(Icons.chrome_reader_mode_rounded, 'متابعة الصفحة', () => st.followAudio = !st.followAudio, on: st.followAudio),
               vhair,
               cell(CupertinoIcons.car_detailed, 'وضع السيارة', () => openCarMode(context)),
               vhair,
-              cell(CupertinoIcons.waveform_circle, 'القارئ', () => showReciterSheet(context)),
+              cell(Icons.mic_external_on_rounded, 'القارئ', () => showReciterSheet(context)),
             ]),
           ]),
         ),

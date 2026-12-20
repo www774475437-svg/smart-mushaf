@@ -372,7 +372,12 @@ class SymAtlas {
     await Future.wait(jobs);
   }
 
-  static (ui.Image, double, double)? of(IconData i) => i.fontFamily == 'CupertinoIcons' ? _img[i.codePoint] : null;
+  static (ui.Image, double, double)? of(IconData i) {
+    if (_img.isEmpty) return null;
+    if (i.fontFamily == 'CupertinoIcons') return _img[i.codePoint];
+    if (i.fontFamily == 'MaterialIcons') return _img[i.codePoint | 0x80000000];
+    return null;
+  }
 }
 
 /// The app's icon: the real Apple symbol on iPhone where there is one, the glyph everywhere else.

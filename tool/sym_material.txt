@@ -1,0 +1,11 @@
+chrome_reader_mode_rounded=book.pages
+mic_external_on_rounded=mic.circle
+smart_display_rounded=play.rectangle
+school_rounded=graduationcap.fill
+school_outlined=graduationcap
+emoji_events_rounded=trophy.fill
+emoji_events_outlined=trophy
+spa_outlined=leaf
+apple=apple.logo
+fiber_new_rounded=seal.fill
+download_for_offline_rounded=arrow.down.circle.fill

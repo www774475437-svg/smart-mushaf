@@ -13,5 +13,12 @@ for f in glob.glob('lib/**/*.dart', recursive=True):
 SPECIAL = dict(l.split('=', 1) for l in open('tool/sym_special.txt').read().split() if '=' in l)
 def sf(n): return SPECIAL.get(n, n.replace('_', '.'))
 rows = sorted({(allc[n], n) for n in used_names if n in allc})
-open('tool/sym_names.txt', 'w').write(''.join(f'{cp:x}\t{sf(n)}\t{n}\n' for cp, n in rows))
+out = ''.join(f'{cp:x}\t{sf(n)}\t{n}\n' for cp, n in rows)
+# Material marks that have no open Apple-style glyph: on iPhone they too take the real symbol (key m<codepoint>)
+if len(sys.argv) > 2:
+    MAT = {k: int(v, 16) for k, v in re.findall(r'static const IconData (\w+) =\s*IconData\(\s*(0x[0-9a-f]+)', open(sys.argv[2]).read())}
+    for l in open('tool/sym_material.txt').read().split():
+        k, v = l.split('=', 1)
+        if k in MAT: out += f'm{MAT[k]:x}\t{v}\t{k}\n'
+open('tool/sym_names.txt', 'w').write(out)
 print(len(rows), 'symbols')

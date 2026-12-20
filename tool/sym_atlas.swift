@@ -20,7 +20,12 @@ var missing: [String] = []
 
 for line in lines.split(separator: "\n") {
   let parts = line.split(separator: "\t")
-  guard parts.count >= 2, let cp = UInt32(parts[0], radix: 16) else { continue }
+  guard parts.count >= 2 else { continue }
+  // "m…": a Material mark, kept apart from the open glyphs by the top bit
+  let key = String(parts[0])
+  let isMat = key.hasPrefix("m")
+  guard let raw = UInt32(isMat ? String(key.dropFirst()) : key, radix: 16) else { continue }
+  let cp = isMat ? (raw | 0x80000000) : raw
   let name = String(parts[1])
   guard let base = NSImage(systemSymbolName: name, accessibilityDescription: nil) else {
     missing.append(name)

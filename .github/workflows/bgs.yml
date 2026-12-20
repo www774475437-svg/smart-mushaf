@@ -1,0 +1,29 @@
+name: Watch backgrounds
+
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: 'find (candidates) or make (the chosen ones)'
+        default: find
+
+permissions:
+  contents: write
+
+jobs:
+  bgs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install -q pillow
+      - run: python3 tool/bg_pick.py ${{ inputs.do }} out
+      - name: Keep them
+        run: |
+          cd out
+          B=${{ inputs.do == 'make' && 'watch-bg' || 'bg-cand' }}
+          git init -q -b $B
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "خلفيات المشاهدة"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $B

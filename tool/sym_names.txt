@@ -241,3 +241,14 @@ f8d8	drop	drop
 f8e1	chart.line.uptrend.xyaxis	graph_square
 f8e2	chart.line.uptrend.xyaxis	graph_square_fill
 f90e	rectangle.portrait.and.arrow.right	square_arrow_right
+mf63e	book.pages	chrome_reader_mode_rounded
+mf8ba	mic.circle	mic_external_on_rounded
+mf0198	play.rectangle	smart_display_rounded
+mf012e	graduationcap.fill	school_rounded
+mf33c	graduationcap	school_outlined
+mf707	trophy.fill	emoji_events_rounded
+mf01a	trophy	emoji_events_outlined
+mf3bb	leaf	spa_outlined
+mf04be	apple.logo	apple
+mf742	seal.fill	fiber_new_rounded
+mf6de	arrow.down.circle.fill	download_for_offline_rounded
