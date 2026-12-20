@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Icon;
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
@@ -28,21 +29,61 @@ class WatchBg {
   final String kind;
   final String name;
   final String? path, url;
+
+  /// A small copy for the tiles of the picker, and the kind it is listed under (night, desert...).
+  final String? thumb;
+  final String cat;
   final int scene;
 
   /// A light scene carries dark letters.
   final bool light;
-  const WatchBg(this.id, this.kind, this.name, {this.path, this.url, this.scene = 0, this.light = false});
+  const WatchBg(this.id, this.kind, this.name, {this.path, this.url, this.thumb, this.cat = '', this.scene = 0, this.light = false});
 }
+
+/// A ready look of «المشاهدة», as the ready designs of «القرآن كروما»: a background, the letters, the way of showing.
+class WatchLook {
+  final String id, name, bg;
+  final int font, mode;
+  const WatchLook(this.id, this.name, this.bg, this.font, this.mode);
+
+  bool get on => AppSettings.I.textOf('wbg', 's0') == bg && AppSettings.I.numOf('wFont') == font && AppSettings.I.numOf('wMode') == mode;
+
+  void apply() {
+    AppSettings.I.setText('wbg', bg);
+    AppSettings.I.setNum('wFont', font);
+    AppSettings.I.setNum('wMode', mode);
+    AppSettings.I.setNum('wDim', 0);
+    WatchBgs.I.touch();
+  }
+}
+
+const List<WatchLook> kLooks = [
+  WatchLook('night', 'الليل', 's0', 0, 0),
+  WatchLook('gold', 'الذهبي', 's1', 1, 0),
+  WatchLook('arches', 'الأقواس', 's8', 0, 0),
+  WatchLook('page', 'صفحة المصحف', 's5', 0, 1),
+  WatchLook('dusk', 'الغروب', 's6', 1, 0),
+  WatchLook('emerald', 'الزمرّد', 's3', 0, 0),
+  WatchLook('sky', 'السماء', 's7', 1, 0),
+  WatchLook('violet', 'البنفسجي', 's9', 0, 0),
+  WatchLook('sand', 'الرمال', 's4', 1, 1),
+];
 
 const List<WatchBg> kScenes = [
   WatchBg('s0', 'scene', 'ليل هادئ', scene: 0),
   WatchBg('s1', 'scene', 'كثبان ذهبية', scene: 1),
   WatchBg('s2', 'scene', 'قبيل الفجر', scene: 2),
   WatchBg('s3', 'scene', 'زمرّد', scene: 3),
-  WatchBg('s4', 'scene', 'رمل فاتح', scene: 4, light: true),
+  WatchBg('s4', 'scene', 'رمال', scene: 4),
   WatchBg('s5', 'scene', 'سواد خالص', scene: 5),
+  WatchBg('s6', 'scene', 'غروب', scene: 6),
+  WatchBg('s7', 'scene', 'سماء', scene: 7),
+  WatchBg('s8', 'scene', 'أقواس', scene: 8),
+  WatchBg('s9', 'scene', 'بنفسجي', scene: 9),
 ];
+
+/// Where the nature pictures live: chosen from Wikimedia Commons (public domain or CC0 only), a little darkened.
+const String kBgLib = 'https://raw.githubusercontent.com/www774475437-svg/smart-mushaf/watch-bg';
 
 /// The backgrounds at hand: the app's scenes, what the developer added for everyone, and the reader's own.
 class WatchBgs extends ChangeNotifier {
@@ -70,6 +111,68 @@ class WatchBgs extends ChangeNotifier {
     } catch (_) {}
     Cloud.I.addListener(notifyListeners);
     notifyListeners();
+    _loadLib();
+  }
+
+  void touch() => notifyListeners();
+
+  // the nature pictures: their list is read from the net now and then and kept; each picture is
+  // brought when first chosen and stays on the device
+  List<Map<String, dynamic>> _lib = [];
+  Future<void> _loadLib() async {
+    try {
+      final raw = AppSettings.I.textOf('wbgLib');
+      if (raw.isNotEmpty) _lib = [for (final e in (jsonDecode(raw)['items'] as List)) Map<String, dynamic>.from(e as Map)];
+      notifyListeners();
+      final r = await http.get(Uri.parse('$kBgLib/index.json')).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200) {
+        final body = utf8.decode(r.bodyBytes);
+        final items = [for (final e in (jsonDecode(body)['items'] as List)) Map<String, dynamic>.from(e as Map)];
+        if (items.isNotEmpty) {
+          _lib = items;
+          AppSettings.I.setText('wbgLib', body);
+          notifyListeners();
+        }
+      }
+    } catch (_) {}
+  }
+
+  List<WatchBg> get library => [
+        for (final e in _lib)
+          WatchBg('n:${e['id']}', 'img', '${e['kn'] ?? ''}',
+              path: _dir.isNotEmpty && File('$_dir/n_${e['id']}.jpg').existsSync() ? '$_dir/n_${e['id']}.jpg' : null,
+              url: '$kBgLib/${e['id']}.jpg',
+              thumb: '$kBgLib/${e['id']}_t.jpg',
+              cat: '${e['k'] ?? ''}')
+      ];
+
+  Future<void> _keep(WatchBg b) async {
+    if (_dir.isEmpty || b.url == null || !_fetching.add(b.id)) return;
+    try {
+      final r = await http.get(Uri.parse(b.url!)).timeout(const Duration(seconds: 40));
+      if (r.statusCode == 200 && r.bodyBytes.length > 5000) {
+        await File('$_dir/n_${b.id.substring(2)}.jpg').writeAsBytes(r.bodyBytes, flush: true);
+        notifyListeners();
+      }
+    } catch (_) {}
+    _fetching.remove(b.id);
+  }
+
+  /// A picture found on the net (bytes already brought), kept as one of the reader's own.
+  Future<bool> addBytes(List<int> bytes, String name) async {
+    await load();
+    try {
+      final id = '${DateTime.now().millisecondsSinceEpoch}';
+      final f = '$_dir/m_$id.jpg';
+      await File(f).writeAsBytes(bytes, flush: true);
+      final b = WatchBg('m:$id', 'img', name, path: f);
+      mine = [...mine, b];
+      _saveMine();
+      choose(b);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void _saveMine() => AppSettings.I.setText(
@@ -113,7 +216,7 @@ class WatchBgs extends ChangeNotifier {
     }
   }
 
-  List<WatchBg> get all => [...kScenes, ...shared, ...mine];
+  List<WatchBg> get all => [...kScenes, ...library, ...shared, ...mine];
 
   WatchBg get current {
     final id = AppSettings.I.textOf('wbg', 's0');
@@ -124,6 +227,7 @@ class WatchBgs extends ChangeNotifier {
   }
 
   void choose(WatchBg b) {
+    if (b.id.startsWith('n:') && b.path == null) _keep(b);
     AppSettings.I.setText('wbg', b.id);
     notifyListeners();
   }
@@ -170,8 +274,15 @@ class BgView extends StatelessWidget {
   const BgView(this.bg, {super.key, this.still = false});
   @override
   Widget build(BuildContext context) {
-    if (bg.kind == 'img' && bg.path != null) {
+    if (bg.kind == 'img' && bg.path != null && (still ? bg.thumb == null : true)) {
       return Image.file(File(bg.path!), fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const _Scene(0, still: true));
+    }
+    if (bg.kind == 'img' && (bg.url != null || bg.thumb != null)) {
+      // not on the device yet: shown from the net over a dark ground (the small copy in the tiles)
+      return Stack(fit: StackFit.expand, children: [
+        const ColoredBox(color: Color(0xFF0B0B0D)),
+        Image.network(still ? (bg.thumb ?? bg.url!) : bg.url!, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const _Scene(5, still: true)),
+      ]);
     }
     if (bg.kind == 'vid') {
       if (still) {
@@ -337,10 +448,48 @@ class _ScenePainter extends CustomPainter {
         }
         break;
       case 4:
-        _fill(c, s, const [Color(0xFFFBF6EA), Color(0xFFF3E9D2), Color(0xFFE9DAB8)]);
-        _glow(c, Offset(s.width * (0.75 + 0.03 * w), s.height * 0.18), s.shortestSide * 0.7, const Color(0x66FFFFFF));
-        _dune(c, s, 0.74, 0.03, 0.9 + w * 0.2, const [Color(0xFFE6D3A8), Color(0xFFEFE2C4)]);
-        _dune(c, s, 0.86, 0.035, 3.0 - w2 * 0.2, const [Color(0xFFD9C08A), Color(0xFFE8D7B0)]);
+        _fill(c, s, const [Color(0xFF1E150B), Color(0xFF3A2A16), Color(0xFF5C452A)]);
+        _glow(c, Offset(s.width * (0.75 + 0.03 * w), s.height * 0.2), s.shortestSide * 0.7, const Color(0x33E9C46A));
+        _dune(c, s, 0.74, 0.03, 0.9 + w * 0.2, const [Color(0xFF6B5230), Color(0xFF2A1E10)]);
+        _dune(c, s, 0.86, 0.035, 3.0 - w2 * 0.2, const [Color(0xFF8A6A3F), Color(0xFF33240F)]);
+        break;
+      case 6:
+        _fill(c, s, const [Color(0xFF160A24), Color(0xFF3A1638), Color(0xFF7A3A2E), Color(0xFFB07A42)], stops: const [0, 0.42, 0.8, 1]);
+        _glow(c, Offset(s.width * (0.5 + 0.04 * w), s.height * 1.02), s.shortestSide * 0.8, const Color(0x55FFB870));
+        _dune(c, s, 0.92, 0.015, 2.0 + w * 0.1, const [Color(0xFF1A0E1C), Color(0xFF0C0610)]);
+        break;
+      case 7:
+        _fill(c, s, const [Color(0xFF06233F), Color(0xFF0D3B66), Color(0xFF1A5A86)]);
+        _glow(c, Offset(s.width * (0.3 + 0.08 * w), s.height * 0.3), s.shortestSide * 0.6, const Color(0x22FFFFFF));
+        _glow(c, Offset(s.width * (0.75 - 0.06 * w2), s.height * 0.55), s.shortestSide * 0.7, const Color(0x1AFFFFFF));
+        break;
+      case 8:
+        _fill(c, s, const [Color(0xFF050505), Color(0xFF111214), Color(0xFF1B1D21)]);
+        _glow(c, Offset(s.width * 0.5, s.height * (0.5 + 0.02 * w)), s.shortestSide * 0.7, const Color(0x22D4AD5A));
+        final pa = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1, s.width * 0.004)
+          ..color = const Color(0x38D4AD5A);
+        for (var i = 0; i < 5; i++) {
+          final x = s.width * (0.1 + i * 0.2), aw = s.width * 0.14, top = s.height * 0.55;
+          c.drawPath(
+              Path()
+                ..moveTo(x - aw / 2, s.height)
+                ..lineTo(x - aw / 2, top)
+                ..quadraticBezierTo(x - aw / 2, top - aw * 0.9, x, top - aw * 1.15)
+                ..quadraticBezierTo(x + aw / 2, top - aw * 0.9, x + aw / 2, top)
+                ..lineTo(x + aw / 2, s.height),
+              pa);
+        }
+        break;
+      case 9:
+        _fill(c, s, const [Color(0xFF07040F), Color(0xFF1A1036), Color(0xFF2E1D55)]);
+        _glow(c, Offset(s.width * 0.5, s.height * (0.4 + 0.03 * w)), s.shortestSide * 0.8, const Color(0x333D2A7A));
+        final rnd = math.Random(11);
+        for (var i = 0; i < 40; i++) {
+          c.drawCircle(Offset(rnd.nextDouble() * s.width, rnd.nextDouble() * s.height), 0.5 + rnd.nextDouble() * 0.8,
+              Paint()..color = const Color(0xFFD9D2FF).withValues(alpha: 0.2 + 0.5 * (0.5 + 0.5 * math.sin(t * math.pi * 2 * (1 + i % 3) + i))));
+        }
         break;
       default:
         c.drawRect(Offset.zero & s, Paint()..color = Colors.black);
@@ -523,7 +672,7 @@ class _WatchStageState extends State<WatchStage> {
     final bg = WatchBgs.I.current;
     final ink = bg.light ? const Color(0xFF1C1810) : Colors.white;
     final soft = ink.withValues(alpha: 0.72);
-    final dim = AppSettings.I.numOf('wDim', bg.kind == 'scene' ? 0 : 38).clamp(0, 80) / 100.0;
+    final dim = AppSettings.I.numOf('wDim', bg.kind == 'scene' || bg.id.startsWith('n:') ? 0 : 42).clamp(0, 80) / 100.0;
     final g = _g;
     final r = a.playingReciter ?? Reciters.I.current;
     final s = g != null ? q.ayahs[g].s : a.surahPlaying;
