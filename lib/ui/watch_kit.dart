@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -133,8 +134,32 @@ class WatchBgs extends ChangeNotifier {
     } catch (_) {}
   }
 
-  List<WatchBg> get library => [
-        for (final e in _lib)
+  List<WatchBg> get library {
+    final pics = <WatchBg>[], films = <WatchBg>[];
+    for (final e in _lib) {
+      if (e['t'] == 'vid') {
+        // a short moving scene: brought to the phone when it is first chosen, then kept
+        final id = '${e['id']}';
+        final f = _dir.isNotEmpty && File('$_dir/n_$id.mp4').existsSync() ? '$_dir/n_$id.mp4' : null;
+        films.add(WatchBg('n:$id', 'vid', '${e['kn'] ?? ''}', path: f, url: '$kBgLib/v/$id.mp4', thumb: '$kBgLib/v/${id}_t.jpg', cat: '${e['k'] ?? ''}'));
+      } else {
+        pics.addAll(_picsOf(e));
+      }
+    }
+    // a moving one first, then one after every four pictures
+    final out = <WatchBg>[];
+    var f = 0;
+    for (var i = 0; i < pics.length; i++) {
+      if (i % 4 == 0 && f < films.length) out.add(films[f++]);
+      out.add(pics[i]);
+    }
+    while (f < films.length) {
+      out.add(films[f++]);
+    }
+    return out;
+  }
+
+  List<WatchBg> _picsOf(Map<String, dynamic> e) => [
           WatchBg('n:${e['id']}', 'img', '${e['kn'] ?? ''}',
               path: _dir.isNotEmpty && File('$_dir/n_${e['id']}.jpg').existsSync() ? '$_dir/n_${e['id']}.jpg' : null,
               url: '$kBgLib/${e['id']}.jpg',
@@ -145,9 +170,9 @@ class WatchBgs extends ChangeNotifier {
   Future<void> _keep(WatchBg b) async {
     if (_dir.isEmpty || b.url == null || !_fetching.add(b.id)) return;
     try {
-      final r = await http.get(Uri.parse(b.url!)).timeout(const Duration(seconds: 40));
+      final r = await http.get(Uri.parse(b.url!)).timeout(const Duration(seconds: 90));
       if (r.statusCode == 200 && r.bodyBytes.length > 5000) {
-        await File('$_dir/n_${b.id.substring(2)}.jpg').writeAsBytes(r.bodyBytes, flush: true);
+        await File('$_dir/n_${b.id.substring(2)}.${b.kind == 'vid' ? 'mp4' : 'jpg'}').writeAsBytes(r.bodyBytes, flush: true);
         notifyListeners();
       }
     } catch (_) {}
@@ -239,6 +264,12 @@ class WatchBgs extends ChangeNotifier {
   }
 
   WatchBg get current {
+    // a reader who never chose starts on the first moving scene, once the library is known
+    if (AppSettings.I.textOf('wbg').isEmpty) {
+      for (final b in library) {
+        if (b.kind == 'vid') return b;
+      }
+    }
     final id = AppSettings.I.textOf('wbg', kDefaultBg);
     for (final b in all) {
       if (b.id == id) return b;
@@ -308,7 +339,17 @@ class BgView extends StatelessWidget {
       if (still) {
         return Stack(fit: StackFit.expand, children: [
           const _Scene(5, still: true),
-          Center(child: Icon(Sf.movie_creation_rounded, color: Colors.white.withValues(alpha: 0.8), size: 26)),
+          if (bg.thumb != null) Image.network(bg.thumb!, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          // a small mark in the corner says it moves
+          PositionedDirectional(
+            bottom: 5,
+            end: 5,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
+              child: Icon(CupertinoIcons.play_fill, color: Colors.white.withValues(alpha: 0.9), size: 11),
+            ),
+          ),
         ]);
       }
       return _VideoBg(key: ValueKey(bg.id), bg: bg);
