@@ -20,7 +20,6 @@ import 'services/settings.dart';
 import 'services/store.dart';
 import 'ui/durar.dart';
 import 'ui/common.dart';
-import 'ui/zoom_route.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'ui/welcome.dart';
@@ -62,7 +61,6 @@ Future<void> main() async {
   await TafsirService.I.init();
   await AppFonts.init();
   // the real Apple symbols on iPhone: drawn once, before the first page shows
-  TapOrigin.install();
   await SymAtlas.load().timeout(const Duration(milliseconds: 900), onTimeout: () {});
   try {
     await PrayerCtl.I.init();

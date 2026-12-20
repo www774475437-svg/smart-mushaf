@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 import '../data/layout.dart';
 import 'chroma_page.dart';
 import 'sf.dart';
-import 'zoom_route.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 export 'sf.dart';
 import '../services/majlis_store.dart' show majlisVisible;
 import '../services/settings.dart';
@@ -107,10 +107,10 @@ ThemeData buildTheme(bool dark) {
     scaffoldBackgroundColor: bg,
     // one family of shapes for the whole app: clean rounded faces with a soft shadow, the word in
     // the app's green; the same in every page
-    // a page grows out of the card or row pressed and goes back into it; the edge swipe back stays
+    // the iPhone's own page slide on both phones, with its swipe back from the edge
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: ZoomFromTapTransitions(),
-      TargetPlatform.iOS: ZoomFromTapTransitions(),
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
     }),
     // every box the reader writes in: the same soft white pill, on every page
     textSelectionTheme: TextSelectionThemeData(cursorColor: accentOf(dark), selectionHandleColor: accentOf(dark)),
