@@ -73,3 +73,16 @@ for c in cs.get('data', []):
     keep = [l for l in lines if any(k in l for k in ('Exception', 'Termination', 'Triggered', 'QuranChroma', 'Thread 0', 'Crashed', 'reason'))]
     print('\n'.join(keep[:60]))
     print('-----')
+
+print('== sizes (newest build)')
+if bs.get('data'):
+    b0 = bs['data'][0]
+    for bb in get(f"/v1/builds/{b0['id']}/buildBundles").get('data', []):
+        fs = get(f"/v1/buildBundles/{bb['id']}/buildBundleFileSizes?limit=200").get('data', [])
+        for f in fs:
+            a = f['attributes']
+            if a.get('deviceModel') in ('Universal', 'iPhone17,1', 'iPhone12,8', 'iPhone14,7', 'iPhone10,4') or 'Universal' in str(a.get('deviceModel')):
+                print('SIZE', b0['attributes'].get('version'), a.get('deviceModel'), a.get('osVersion'), 'download=', round((a.get('downloadBytes') or 0)/1e6, 1), 'MB', 'install=', round((a.get('installBytes') or 0)/1e6, 1), 'MB')
+        if fs:
+            mx = max(fs, key=lambda f: f['attributes'].get('installBytes') or 0)['attributes']
+            print('SIZE max', mx.get('deviceModel'), round((mx.get('downloadBytes') or 0)/1e6, 1), round((mx.get('installBytes') or 0)/1e6, 1))
