@@ -17,6 +17,9 @@ import 'common.dart';
 import 'surah_card.dart';
 
 /// A mushaf page drawn line by line exactly as in the Madinah mushaf (15 lines).
+/// Set by the open mushaf: a press on the juz or the surah at the top of a page opens the index.
+void Function(BuildContext context, int page)? mushafHeadTap;
+
 class MushafLinesPage extends StatefulWidget {
   final int page;
   final int? selectedG;
@@ -43,6 +46,9 @@ class MushafLinesPage extends StatefulWidget {
   /// In vertical scrolling: no room kept for the screen's edges, the number right under the last line,
   /// then a thin golden line before the next page.
   final bool compact;
+
+  /// The juz and the surah at the top carry a small arrow and open the index when pressed.
+  final bool headLink;
   const MushafLinesPage(
       {super.key,
       required this.page,
@@ -56,7 +62,8 @@ class MushafLinesPage extends StatefulWidget {
       this.reciteOpen = false,
       this.reciteStart,
       this.showInfo = true,
-      this.compact = false});
+      this.compact = false,
+      this.headLink = false});
   @override
   State<MushafLinesPage> createState() => _MushafLinesPageState();
 }
@@ -113,6 +120,24 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       }
       return out;
     });
+  }
+
+  /// A word of the page's top line; in the open mushaf it has a small arrow and opens the index.
+  Widget _headWord(String t, TextStyle st, int page) {
+    final f = mushafHeadTap;
+    if (!widget.headLink || f == null) return Text(t, style: st);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => f(context, page),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(t, style: st),
+          const SizedBox(width: 3),
+          Icon(Sf.keyboard_arrow_down_rounded, size: 13, color: st.color),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -442,9 +467,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                     padding: const EdgeInsetsDirectional.only(end: 6),
                     child: Icon(Sf.bookmark_rounded, size: 26, color: night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14)),
                   ),
-                Text('الجزء ${first.juz}', style: small),
+                _headWord('الجزء ${first.juz}', small, page),
                 const Spacer(),
-                Text(surahName(first.s), style: small),
+                _headWord(surahName(first.s), small, page),
               ],
             ),
           ),

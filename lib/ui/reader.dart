@@ -121,6 +121,7 @@ class _MushafScreenState extends State<MushafScreen> {
   @override
   void initState() {
     super.initState();
+    mushafHeadTap = (c, p) => showFihris(c, page: p, onGo: _fromIndex);
     keepBarAway(context);
     page = widget.page.clamp(1, 604);
     MushafLayout.I.preload(page);
@@ -1399,6 +1400,7 @@ class _MushafPageState extends State<MushafPage> {
           // while the explained words are red, one touch on any of them opens its meaning at once
           onMarkTap: _flash == null ? null : widget.onWordDoubleTap,
           compact: !widget.expand,
+          headLink: true,
           onLongPress: widget.onLongPress,
           onWordDoubleTap: widget.onWordDoubleTap);
       if (widget.expand || AppSettings.I.numOf('zoom', 100) > 104) return pg;
