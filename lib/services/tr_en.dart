@@ -1145,4 +1145,6 @@ const Map<String, String> kEnMore = {
   'إضاءة الكلمة مع القارئ': 'Light the word as recited',
   'بتوقيت «القرآن كروما» الدقيق لهذا القارئ': 'Exact Quran Chroma timing for this reciter',
   'تقريبية لهذا القارئ؛ الدقيقة لقرّاء «القرآن كروما»': 'Approximate for this reciter; exact for Quran Chroma reciters',
+  'السورة السابقة': 'Previous surah',
+  'السورة التالية': 'Next surah',
 };

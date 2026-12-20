@@ -49,6 +49,20 @@ int? _nowSurah() {
   return a.surahPlaying;
 }
 
+/// The surah before or after the one being recited, by the same reciter.
+void _stepSurah(int d) {
+  final a = AudioCtl.I;
+  final s = _nowSurah();
+  if (s == null) return;
+  final r = a.playingReciter ?? Reciters.I.current;
+  var n = s + d;
+  while (n >= 1 && n <= 114 && !r.hasSurah(n)) {
+    n += d;
+  }
+  if (n < 1 || n > 114) return;
+  a.playSurah(n, reciter: a.playingReciter);
+}
+
 void _cycleSpeed() {
   const speeds = [1.0, 1.25, 1.5];
   final i = speeds.indexOf(AppSettings.I.speed);
@@ -445,7 +459,7 @@ class _Listen extends StatelessWidget {
               HapticFeedback.selectionClick();
               f();
             },
-            child: SizedBox(width: 50, height: 56, child: Icon(i, size: size, color: ink)),
+            child: SizedBox(width: 44, height: 56, child: Icon(i, size: size, color: ink)),
           ),
         );
 
@@ -508,8 +522,9 @@ class _Listen extends StatelessWidget {
         const _Scrub(),
         const SizedBox(height: 10),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          round(CupertinoIcons.goforward_10, () => skip(-10), size: 25, tip: 'ارجع 10 ثوان'),
-          round(CupertinoIcons.forward_fill, a.previous, size: 28, tip: 'الآية السابقة'),
+          round(CupertinoIcons.goforward_10, () => skip(-10), size: 23, tip: 'ارجع 10 ثوان'),
+          round(CupertinoIcons.forward_end_fill, () => _stepSurah(-1), size: 21, tip: 'السورة السابقة'),
+          round(CupertinoIcons.forward_fill, a.previous, size: 27, tip: 'الآية السابقة'),
           Pulse(
             low: 0.92,
             child: GestureDetector(
@@ -518,8 +533,8 @@ class _Listen extends StatelessWidget {
                 a.toggle();
               },
               child: Container(
-                width: 76,
-                height: 76,
+                width: 70,
+                height: 70,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: acc,
@@ -529,8 +544,9 @@ class _Listen extends StatelessWidget {
               ),
             ),
           ),
-          round(CupertinoIcons.backward_fill, a.next, size: 28, tip: 'الآية التالية'),
-          round(CupertinoIcons.gobackward_10, () => skip(10), size: 25, tip: 'تقدّم 10 ثوان'),
+          round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية'),
+          round(CupertinoIcons.backward_end_fill, () => _stepSurah(1), size: 21, tip: 'السورة التالية'),
+          round(CupertinoIcons.gobackward_10, () => skip(10), size: 23, tip: 'تقدّم 10 ثوان'),
         ]),
         const SizedBox(height: 22),
         // the controls: one pane of glass, not a box for each
@@ -664,19 +680,19 @@ class _Watch extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 28),
       children: [
-        // the stage: taller than wide on a phone, as the short clips of «القرآن كروما»
+        // the stage: wide like a video, so laid on its side it fills the screen
         Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: wide ? 760 : double.infinity),
             child: AspectRatio(
-              aspectRatio: wide ? 16 / 9 : (st.numOf('wMode') == 1 ? 0.8 : 0.95),
+              aspectRatio: st.numOf('wMode') == 1 && !wide ? 0.8 : 16 / 9,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(18),
                   boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 24, offset: const Offset(0, 10))],
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(18),
                   child: GestureDetector(
                     onDoubleTap: () => openWatchFull(context),
                     child: RepaintBoundary(key: stageKey, child: const WatchStage()),
@@ -716,8 +732,10 @@ class _Watch extends StatelessWidget {
         const SizedBox(height: 6),
         const _Scrub(),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          IconButton(tooltip: tr('السورة السابقة'), onPressed: () => _stepSurah(-1), icon: Icon(CupertinoIcons.forward_end_fill, color: ink, size: 21)),
+          const SizedBox(width: 6),
           IconButton(tooltip: tr('الآية السابقة'), onPressed: a.previous, icon: Icon(CupertinoIcons.forward_fill, color: ink, size: 26)),
-          const SizedBox(width: 22),
+          const SizedBox(width: 16),
           Pulse(
             low: 0.92,
             child: GestureDetector(
@@ -737,8 +755,10 @@ class _Watch extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 22),
+          const SizedBox(width: 16),
           IconButton(tooltip: tr('الآية التالية'), onPressed: a.next, icon: Icon(CupertinoIcons.backward_fill, color: ink, size: 26)),
+          const SizedBox(width: 6),
+          IconButton(tooltip: tr('السورة التالية'), onPressed: () => _stepSurah(1), icon: Icon(CupertinoIcons.backward_end_fill, color: ink, size: 21)),
         ]),
         const SizedBox(height: 14),
         // how it is shown: one tidy group, as the phone's own settings

@@ -514,7 +514,7 @@ class _WatchStageState extends State<WatchStage> {
         });
   }
 
-  int get _per => widget.full ? 14 : 9;
+  int get _per => widget.full ? 14 : 11;
 
   @override
   Widget build(BuildContext context) {
@@ -577,11 +577,11 @@ class _WatchStageState extends State<WatchStage> {
                 Padding(
                   padding: EdgeInsets.only(bottom: h * 0.02, left: w * 0.03, right: w * 0.03),
                   child: Text(_sub,
-                      maxLines: widget.full ? 3 : 4,
+                      maxLines: widget.full || h > w ? 3 : 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       textDirection: AppSettings.I.textOf('wSub') == 'en' ? TextDirection.ltr : null,
-                      style: TextStyle(color: ink.withValues(alpha: 0.9), fontSize: (u * 0.036).clamp(11.0, 22.0), height: 1.65)),
+                      style: TextStyle(color: ink.withValues(alpha: 0.9), fontSize: (u * 0.034).clamp(10.5, 22.0), height: 1.55)),
                 ),
               Row(children: [
                 Flexible(
