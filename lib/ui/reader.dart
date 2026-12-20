@@ -1658,13 +1658,23 @@ class AudioBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             children: [
+              // the reciter's name chooses the recitation; the rest of the pane opens the full player
               Expanded(
-                child: InkWell(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (!a.active) onPlay?.call();
+                    openNowPlaying(context);
+                  },
+                  child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: InkWell(
                   borderRadius: BorderRadius.circular(24),
                   onTap: () => showReciterSheet(context, page: page),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(
                           child: Column(
@@ -1685,6 +1695,8 @@ class AudioBar extends StatelessWidget {
                       ],
                     ),
                   ),
+                ),
+                ),
                 ),
               ),
               if (a.active) ...[
