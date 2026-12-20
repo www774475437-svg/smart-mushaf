@@ -74,7 +74,8 @@ class _FihrisState extends State<_Fihris> {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     return Padding(
-      padding: EdgeInsets.only(top: mq.padding.top + 28),
+      // the sheet stops under the clock and the island, leaving a strip of the page above it
+      padding: EdgeInsets.only(top: mq.viewPadding.top + 16),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         child: BackdropFilter(
@@ -217,9 +218,9 @@ class _FihrisState extends State<_Fihris> {
   Widget _surahs() {
     final q = QuranData.I;
     final f = normalizeAr(filter);
-    final items = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+    // the search box keeps its place while the list runs under it
+    final search = Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
         child: TextField(
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
@@ -232,8 +233,8 @@ class _FihrisState extends State<_Fihris> {
           ),
           onChanged: (v) => setState(() => filter = v.trim()),
         ),
-      ),
-    ];
+      );
+    final items = <Widget>[];
     if (f.isNotEmpty) {
       final found = [
         for (var s = 1; s <= 114; s++)
@@ -251,7 +252,7 @@ class _FihrisState extends State<_Fihris> {
         if (inJuz.isNotEmpty) items.add(_group([for (final s in inJuz) _surahRow(s)]));
       }
     }
-    return ListView(padding: const EdgeInsets.only(bottom: 30), children: items);
+    return Column(children: [search, Expanded(child: ListView(padding: const EdgeInsets.only(bottom: 30), children: items))]);
   }
 
   // ---------- parts ----------
