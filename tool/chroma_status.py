@@ -61,3 +61,15 @@ for b in bs.get('data', [])[:4]:
     print('   ATTR', json.dumps({k: v for k, v in b['attributes'].items() if k not in ('iconAssetToken',)}, ensure_ascii=False))
     loc = get(f"/v1/builds/{b['id']}/betaBuildLocalizations").get('data', [])
     print('   NOTES', [(x['attributes'].get('locale'), bool(x['attributes'].get('whatsNew'))) for x in loc])
+
+print('== crashes (TestFlight)')
+cs = get(f'/v1/apps/{aid}/betaFeedbackCrashSubmissions?limit=5&sort=-createdDate')
+for c in cs.get('data', []):
+    a = c['attributes']
+    print('CRASH', a.get('createdDate'), a.get('buildBundleId'), 'build=', (a.get('appVersion') or ''), a.get('deviceModel'), a.get('osVersion'), 'comment=', a.get('comment'))
+    log = get(f"/v1/betaFeedbackCrashSubmissions/{c['id']}/crashLog")
+    txt = ((log.get('data') or {}).get('attributes') or {}).get('logText') or ''
+    lines = txt.splitlines()
+    keep = [l for l in lines if any(k in l for k in ('Exception', 'Termination', 'Triggered', 'QuranChroma', 'Thread 0', 'Crashed', 'reason'))]
+    print('\n'.join(keep[:60]))
+    print('-----')
