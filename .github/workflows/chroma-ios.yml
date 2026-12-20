@@ -42,6 +42,8 @@ jobs:
       - name: Create the Xcode project
         run: |
           brew install xcodegen
+          # توقيت القرّاء يُجلب من الموقع عند أول استعمال، فلا يُضمّن في التطبيق (أخفّ)
+          rm -rf chroma/web/timings
           cd chroma/ios && xcodegen generate
 
       - name: Register the app identifier and check the app record
