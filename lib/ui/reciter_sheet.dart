@@ -212,6 +212,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     );
   }
 
+  /// What sets this recitation apart from his others: its style or riwaya, or how it plays.
+  static String _kindOf(Reciter r) => r.sub.isNotEmpty ? r.sub : (r.perAyah ? 'آية بآية' : 'سورة كاملة');
+
   Widget _reciter(Reciter r) {
     final sel = Reciters.I.currentId == r.id;
     final green = Theme.of(context).colorScheme.primary;
@@ -220,7 +223,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       title: Text(r.name, style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, fontSize: 16.5, color: sel ? green : null)),
       subtitle: r.id == kMukhtasarId
           ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', style: const TextStyle(color: kGoldDeep))
-          : null,
+          : Text(tr(_kindOf(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: softInk(context), fontSize: 13)),
       trailing: IconButton(
         tooltip: tr('السور والتحميل'),
         icon: Icon(Sf.info_outline_rounded, color: green),
@@ -252,7 +255,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
             final list = <Reciter>[];
             // a search looks through every reciter the app knows, each of his recitations on its own row
             for (final r in [rs.hajuri, ...rs.timed, ...rs.perAyah, ...rs.custom, if (q.isNotEmpty) ...rs.all]) {
-              final key = q.isNotEmpty ? r.id : normalizeAr(r.name.split('(').first.trim());
+              // in a search each of his recitations has its own row, told apart by its kind; the same
+              // recitation from two sources shows once
+              final key = q.isNotEmpty ? '${normalizeAr(r.name)}|${_kindOf(r)}' : normalizeAr(r.name.split('(').first.trim());
               if (r.custom || seen.add(key)) list.add(r);
             }
             list.sort((a, b) => normalizeAr(a.name).compareTo(normalizeAr(b.name)));
