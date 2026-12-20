@@ -132,9 +132,9 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       _Stat(Sf.menu_book_rounded, ar(st.pagesToday), 'صفحة اليوم'),
                       const SizedBox(width: 8),
-                      _Stat(Sf.local_fire_department_rounded, ar(st.streak), 'أيام متتالية'),
+                      _Stat(Sf.local_fire_department_rounded, ar(st.streak), 'أيام متتالية', tone: const Color(0xFFFF9500)),
                       const SizedBox(width: 8),
-                      _Stat(Sf.verified_rounded, ar(st.memorized.length), 'سورة محفوظة'),
+                      _Stat(Sf.verified_rounded, ar(st.memorized.length), 'سورة محفوظة', tone: const Color(0xFF34C759)),
                     ],
                   ),
                 ),

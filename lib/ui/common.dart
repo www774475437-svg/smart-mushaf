@@ -318,8 +318,11 @@ class IconSquare extends StatelessWidget {
   }
 }
 
-// one colour for every row's mark across the app (the app's own), so no page has its own colour
-Color rowTint(IconData icon) => accentOf(false);
+Color rowTint(IconData icon) {
+  const tones = [0xFFFF9500, 0xFF34C759, 0xFF00C7BE, 0xFF30B0C7, 0xFF32ADE6, 0xFF007AFF, 0xFF5856D6, 0xFFAF52DE, 0xFFFF2D55, 0xFF8E8E93, 0xFFA2845E];
+  final h = ((Sf.keyOf(icon) * 2654435761) & 0x7fffffff) >> 7;
+  return Color(tones[h % tones.length]);
+}
 
 /// Crystal: what is behind shows through, blurred, under a bright edge and a soft light from above.
 /// The bottom bar, the round buttons over the pages and the floating sheets are all made of it.

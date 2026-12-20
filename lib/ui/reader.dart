@@ -406,7 +406,8 @@ class _MushafScreenState extends State<MushafScreen> {
       if (autoPaused || !mounted) return;
       final secs = AppSettings.I.autoSeconds;
       _autoMs += 200;
-      if (AppSettings.I.scrollMode && AppSettings.I.books.isEmpty) {
+      // every vertical strip glides (the mushaf, a tafsir or another book); turned pages turn
+      if (_mode != 0) {
         if (_autoMs % 1000 == 0) {
           _soc.animateScroll(offset: h * 1.1 / secs, duration: const Duration(milliseconds: 1000), curve: Curves.linear);
         }
@@ -1022,7 +1023,7 @@ class _MushafScreenState extends State<MushafScreen> {
                                 ),
                                 Icon(Sf.auto_stories_rounded, color: ic, size: cs * 0.36),
                               ])),
-                        if (AppSettings.I.books.isEmpty)
+                        // the same buttons whatever is open: the mushaf, a tafsir or another book
                           mark(autoOn ? Sf.pause_circle_outline_rounded : Sf.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
                               color: autoOn ? col.accent : null),
                         mark(Sf.settings_outlined, 'خيارات القراءة', () => showReadingOptions(context, onAutoChanged: () {
