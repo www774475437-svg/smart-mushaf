@@ -1025,7 +1025,13 @@ class _WatchSetupState extends State<_WatchSetup> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 38, height: 5, decoration: BoxDecoration(color: ink.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(3))),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              // what is chosen shows at once, above the choices
+              if (AudioCtl.I.active)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(20), child: const SizedBox(height: 164, width: double.infinity, child: WatchStage())),
+                ),
               if (only == null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
