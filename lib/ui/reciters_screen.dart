@@ -208,7 +208,16 @@ class _RecitersScreenState extends State<RecitersScreen> {
                                 ..._riwayat(rest.where((r) => !Reciters.isHafs(r))),
                               ],
                       ),
-                      _AllTab(match: _match, tile: _tile, head: _head),
+                      // while searching, both pages show the same: every reciter that matches
+                      if (q.isNotEmpty)
+                        ListView(padding: const EdgeInsets.only(bottom: 30), children: [
+                          ...[...front, ...rest.where(Reciters.isHafs), ...rs.perAyah, ...rest.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
+                          if (rs.all.where(_match).isNotEmpty) _head('من جميع القرّاء (سورة كاملة)'),
+                          ...[...rs.all.where(Reciters.isHafs), ...rs.all.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
+                          if (rs.loadingAll) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
+                        ])
+                      else
+                        _AllTab(match: _match, tile: _tile, head: _head),
                     ],
                   ),
                 ),

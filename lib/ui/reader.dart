@@ -566,7 +566,6 @@ class _MushafScreenState extends State<MushafScreen> {
                 bottom: MediaQuery.of(context).padding.bottom + (bars ? 150 : 12),
                 child: _wirdBar(),
               ),
-              Positioned(left: 0, right: 0, top: 120, bottom: 220, child: _backToReciter()),
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
               // when the bars have left, the reciting button stays within reach; not over a tafsir
               // or a translation, where it would cover the text (the one in the bar remains)
@@ -864,6 +863,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   /// While a recitation goes on in another page: an arrow at the middle of the side that page
   /// lies on, which brings the reader back to what is being recited.
+  // ignore: unused_element
   Widget _backToReciter() {
     return ListenableBuilder(
       listenable: AudioCtl.I,

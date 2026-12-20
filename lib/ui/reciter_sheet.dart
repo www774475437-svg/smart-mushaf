@@ -250,8 +250,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
             // one row per reciter: the continuous recording when there is one
             final seen = <String>{};
             final list = <Reciter>[];
-            for (final r in [rs.hajuri, ...rs.timed, ...rs.perAyah, ...rs.custom]) {
-              final key = normalizeAr(r.name.split('(').first.trim());
+            // a search looks through every reciter the app knows, each of his recitations on its own row
+            for (final r in [rs.hajuri, ...rs.timed, ...rs.perAyah, ...rs.custom, if (q.isNotEmpty) ...rs.all]) {
+              final key = q.isNotEmpty ? r.id : normalizeAr(r.name.split('(').first.trim());
               if (r.custom || seen.add(key)) list.add(r);
             }
             list.sort((a, b) => normalizeAr(a.name).compareTo(normalizeAr(b.name)));
@@ -281,9 +282,12 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 ),
                 const SizedBox(height: 14),
                 TextField(
-                  onChanged: (v) => setState(() => q = v.trim()),
+                  onChanged: (v) {
+                    setState(() => q = v.trim());
+                    if (q.isNotEmpty) Reciters.I.loadAll();
+                  },
                   decoration: InputDecoration(
-                    hintText: tr('بحث'),
+                    hintText: tr('ابحث في جميع القرّاء'),
                     prefixIcon: const Icon(Sf.search_rounded),
                     contentPadding: EdgeInsets.zero,
                   ),

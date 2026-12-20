@@ -220,7 +220,6 @@ f85e	textformat.abc	textformat_abc
 f85f	textformat.abc.dottedunderline	textformat_abc_dottedunderline
 f861	textformat.size	textformat_size
 f868	timer	timer
-f881	tv	tv
 f894	waveform	waveform
 f895	waveform.circle	waveform_circle
 f896	waveform.circle.fill	waveform_circle_fill
