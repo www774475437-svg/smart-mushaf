@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatf
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' as mat show Icon;
 import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
@@ -151,7 +152,7 @@ ThemeData buildTheme(bool dark) {
     switchTheme: SwitchThemeData(
       // the phone's own switch: a full white knob on a green or a grey track
       thumbColor: const WidgetStatePropertyAll(Colors.white),
-      thumbIcon: const WidgetStatePropertyAll(Icon(Sf.circle, color: Colors.transparent)),
+      thumbIcon: const WidgetStatePropertyAll(mat.Icon(Sf.circle, color: Colors.transparent)),
       trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? const Color(0xFF34C759) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       trackOutlineWidth: const WidgetStatePropertyAll(0),
