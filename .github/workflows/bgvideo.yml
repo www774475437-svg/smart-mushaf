@@ -1,0 +1,40 @@
+name: Watch moving backgrounds
+
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: 'find (candidates) or make (the chosen ones, added to watch-bg)'
+        default: find
+
+permissions:
+  contents: write
+
+jobs:
+  vid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && python3 -m pip install -q pillow
+      - name: Find
+        if: inputs.do == 'find'
+        run: |
+          python3 tool/bg_video.py find out
+          cd out
+          git init -q -b bgv-cand
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "مقاطع مرشحة"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bgv-cand
+      - name: Make
+        if: inputs.do == 'make'
+        run: |
+          git clone -q --depth 1 -b watch-bg "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" lib
+          python3 tool/bg_video.py make out lib
+          cp out/made.jpg lib/v/made.jpg
+          cd lib
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "خلفيات متحركة قصيرة" && git push -q origin watch-bg
+          du -sh v; ls -la v
