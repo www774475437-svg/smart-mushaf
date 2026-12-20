@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/kutub.dart';
 import '../data/tafsir.dart';

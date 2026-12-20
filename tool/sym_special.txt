@@ -1,0 +1,12 @@
+add=plus add_circled=plus.circle add_circled_solid=plus.circle.fill search=magnifyingglass checkmark_alt=checkmark
+checkmark_alt_circle=checkmark.circle checkmark_alt_circle_fill=checkmark.circle.fill share=square.and.arrow.up square_arrow_up=square.and.arrow.up
+square_arrow_down=square.and.arrow.down square_pencil=square.and.pencil square_pencil_fill=square.and.pencil gear_alt=gearshape gear_alt_fill=gearshape.fill
+speaker_2=speaker.wave.2 speaker_2_fill=speaker.wave.2.fill speaker_3_fill=speaker.wave.3.fill smallcircle_fill_circle=smallcircle.filled.circle
+cloud_download=icloud.and.arrow.down cloud_download_fill=icloud.and.arrow.down.fill cloud_upload_fill=icloud.and.arrow.up.fill doc_checkmark_fill=checkmark.rectangle.portrait.fill
+graph_square=chart.line.uptrend.xyaxis graph_square_fill=chart.line.uptrend.xyaxis reply=arrowshape.turn.up.left chart_bar_alt_fill=chart.bar.xaxis
+pencil_outline=pencil.line mail=envelope lab_flask=flask map_pin=mappin location_solid=location.fill device_phone_portrait=iphone
+circle_lefthalf_fill=circle.lefthalf.filled infinite=infinity snow=snowflake fullscreen=arrow.up.left.and.arrow.down.right
+fullscreen_exit=arrow.down.right.and.arrow.up.left car_detailed=car.fill burst=seal square_arrow_right=rectangle.portrait.and.arrow.right
+calendar_today=calendar person_badge_plus_fill=person.fill.badge.plus person_crop_rectangle=person.text.rectangle rectangle_3_offgrid=rectangle.3.group
+line_horizontal_3=line.3.horizontal dot_radiowaves_left_right=dot.radiowaves.left.and.right question_circle=questionmark.circle question_circle_fill=questionmark.circle.fill
+bubble_left_bubble_right=bubble.left.and.bubble.right bubble_left_bubble_right_fill=bubble.left.and.bubble.right.fill arrow_up_arrow_down=arrow.up.arrow.down

@@ -58,6 +58,8 @@ Future<void> main() async {
   await AudioCtl.I.init();
   await TafsirService.I.init();
   await AppFonts.init();
+  // the real Apple symbols on iPhone: drawn once, before the first page shows
+  await SymAtlas.load().timeout(const Duration(milliseconds: 900), onTimeout: () {});
   try {
     await PrayerCtl.I.init();
   } catch (_) {}

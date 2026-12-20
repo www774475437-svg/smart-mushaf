@@ -40,6 +40,8 @@ jobs:
           curl -fsSL -o assets/asr/model.int8.onnx $B/asr-quran-ctc2-a75/model.int8.onnx
           curl -fsSL -o assets/asr/tokens.txt $B/asr-quran-ctc2-a75/tokens.txt
           curl -fsSL -o assets/asr/silero_vad.onnx $B/asr-quran-base/silero_vad.onnx
+      - name: Draw the real Apple symbols for the iPhone
+        run: swift tool/sym_atlas.swift tool/sym_names.txt assets/sym/sym.bin || echo "symbols not drawn; the open glyphs stay"
       - name: Create iOS project
         run: |
           flutter create --org com.abualathari --project-name smart_mushaf --platforms ios .

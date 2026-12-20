@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/browse_data.dart' show hijriOf, hijriMonths;
 import '../data/quran.dart';

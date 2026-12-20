@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
