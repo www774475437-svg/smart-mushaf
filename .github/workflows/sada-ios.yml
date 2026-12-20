@@ -58,6 +58,34 @@ jobs:
           python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
           python3 tool/library_asc.py
 
+      - name: Notifications on the iPhone (the app identifier's Push capability)
+        id: push
+        if: steps.asc.outputs.ready == '1'
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          e = os.environ
+          tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 900, 'aud': 'appstoreconnect-v1'}, e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
+          def api(m, path, body=None):
+              r = urllib.request.Request('https://api.appstoreconnect.apple.com' + path, method=m, data=json.dumps(body).encode() if body else None,
+                                         headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+              try:
+                  return json.loads(urllib.request.urlopen(r, timeout=60).read() or b'{}')
+              except urllib.error.HTTPError as x:
+                  return {'error': x.code, 'msg': x.read().decode()[:400]}
+          b = api('GET', '/v1/bundleIds?filter[identifier]=' + e['BUNDLE_ID'] + '&include=bundleIdCapabilities&limit=5')
+          bid = next(x['id'] for x in b['data'] if x['attributes']['identifier'] == e['BUNDLE_ID'])
+          have = [x['attributes']['capabilityType'] for x in b.get('included', []) if x['type'] == 'bundleIdCapabilities']
+          ok = 'PUSH_NOTIFICATIONS' in have
+          if not ok:
+              r = api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'PUSH_NOTIFICATIONS'},
+                      'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid}}}}})
+              print(r.get('msg', 'push capability added'))
+              ok = 'error' not in r or r['error'] == 409
+          print('push', ok)
+          open(e['GITHUB_OUTPUT'], 'a').write('on=%d\n' % (1 if ok else 0))
+          PY
+
       - name: Signing certificate and profile
         if: steps.asc.outputs.ready == '1'
         run: |
@@ -94,7 +122,7 @@ jobs:
           flutter create --org com.abualathari --project-name sada --platforms ios .
           rm -rf test
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
-          APPLE_TEAM_ID=$APPLE_TEAM_ID PROFILE_NAME="$PROFILE_NAME" python3 tool/patch_ios.py
+          PUSH="${{ steps.push.outputs.on }}" APPLE_TEAM_ID=$APPLE_TEAM_ID PROFILE_NAME="$PROFILE_NAME" python3 tool/patch_ios.py
 
       - name: Build
         working-directory: app
