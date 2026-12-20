@@ -379,7 +379,7 @@ class _HeadedListState extends State<HeadedList> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
                       child: Row(children: [
-                        GlassCircle(Sf.menu_book_rounded, size: 42, tip: tr('المصحف'), color: brownOf(context), onTap: () => navRequest.value = kTabMushaf),
+                        const ToMushafButton(),
                         Expanded(
                           child: Text(tr(title),
                               textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -541,3 +541,79 @@ class RowTile extends StatelessWidget {
 
 /// The room a main page leaves at its end so its last card clears the floating bar.
 double barRoom(BuildContext c) => MediaQuery.of(c).padding.bottom + 24;
+
+
+/// The way to the mushaf at the top of the main pages: an open book drawn in gold with an arrow
+/// over it that runs from gold through black to white.
+class ToMushafButton extends StatelessWidget {
+  const ToMushafButton({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Tooltip(
+      message: tr('المصحف'),
+      child: Pulse(
+        low: 0.9,
+        child: Glass(
+          radius: 21,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => navRequest.value = kTabMushaf,
+            child: SizedBox(width: 42, height: 42, child: CustomPaint(painter: _ToMushafPainter(rtl))),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToMushafPainter extends CustomPainter {
+  final bool rtl;
+  _ToMushafPainter(this.rtl);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 42;
+    canvas.scale(k);
+    const gold = Color(0xFFC29A3E);
+    final page = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..color = gold;
+    // the leaves of the open book, fanning from the spine
+    for (var i = 0; i < 4; i++) {
+      page.strokeWidth = i == 0 ? 1.7 : 1.1;
+      for (final sd in [-1.0, 1.0]) {
+        final p = Path()
+          ..moveTo(21, 31 - i * 0.5)
+          ..quadraticBezierTo(21 + sd * 6.5, 27.2 - i * 1.7, 21 + sd * (13.5 - i * 0.9), 29.4 - i * 2.1);
+        canvas.drawPath(p, page);
+      }
+    }
+    // the arrow over it: gold, then black, then white at its tail
+    final tip = rtl ? 28.0 : 14.0, tail = rtl ? 14.0 : 28.0, back = rtl ? -1.0 : 1.0;
+    final arrow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 2
+      ..shader = LinearGradient(colors: const [gold, Color(0xFF14110C), Colors.white], stops: const [0, 0.55, 1])
+          .createShader(Rect.fromPoints(Offset(tip, 14), Offset(tail, 14)));
+    if (!rtl) {
+      arrow.shader = LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: const [gold, Color(0xFF14110C), Colors.white], stops: const [0, 0.55, 1])
+          .createShader(const Rect.fromLTRB(14, 10, 28, 18));
+    } else {
+      arrow.shader = LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: const [gold, Color(0xFF14110C), Colors.white], stops: const [0, 0.55, 1])
+          .createShader(const Rect.fromLTRB(14, 10, 28, 18));
+    }
+    canvas.drawLine(Offset(tail, 14), Offset(tip, 14), arrow);
+    canvas.drawPath(
+        Path()
+          ..moveTo(tip + back * 4, 10.4)
+          ..lineTo(tip, 14)
+          ..lineTo(tip + back * 4, 17.6),
+        arrow);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ToMushafPainter old) => old.rtl != rtl;
+}
