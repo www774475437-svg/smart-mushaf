@@ -22,7 +22,7 @@ import 'gharib_sheet.dart';
 import '../data/layout.dart';
 import 'books.dart';
 import 'khatma.dart';
-import 'car_mode.dart';
+import 'watch_card.dart';
 import 'common.dart';
 import 'fihris.dart';
 import 'topics_screen.dart';
@@ -1717,11 +1717,12 @@ class AudioBar extends StatelessWidget {
                   onPressed: a.stop,
                 ),
               ],
+              // the ayahs shown as a film, in a card over the page («وضع السيارة» lives in «استماع»)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: tr('وضع السيارة'),
-                icon: Icon(Sf.directions_car_rounded, color: green, size: 21),
-                onPressed: () => openCarMode(context),
+                tooltip: tr('المشاهدة'),
+                icon: WatchMark(color: green, size: 22),
+                onPressed: () => openWatchCard(context, onPlay: onPlay),
               ),
               IconButton(
                 icon: Icon(a.active && a.playing ? Sf.pause_rounded : Sf.play_arrow_rounded, color: green, size: 26),

@@ -22,6 +22,7 @@ import 'browse_kit.dart';
 import 'car_mode.dart';
 import 'common.dart';
 import 'chroma_page.dart' show ChromaName;
+import 'watch_card.dart' show FloatingWatch;
 import 'reciter_sheet.dart';
 import 'repeat_sheet.dart';
 import 'watch_kit.dart';
@@ -713,6 +714,13 @@ class _Watch extends StatelessWidget {
           ]),
         ),
         GlassCircle(CupertinoIcons.square_arrow_up, size: 40, tip: tr('شارك الآية صورة'), onTap: onSnap),
+        const SizedBox(width: 8),
+        // a small window that stays showing the ayahs over the rest of the app
+        GlassCircle(CupertinoIcons.rectangle_on_rectangle, size: 40, tip: tr('نافذة عائمة'), onTap: () {
+          final nav = Navigator.of(context);
+          nav.maybePop();
+          FloatingWatch.show(nav.context);
+        }),
         const SizedBox(width: 8),
         GlassCircle(CupertinoIcons.fullscreen, size: 40, tip: tr('الشاشة الكاملة'), onTap: () => openWatchFull(context)),
       ]),
