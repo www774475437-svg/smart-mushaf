@@ -87,7 +87,10 @@ class _WayPainter extends CustomPainter {
 class ReadWayCards extends StatelessWidget {
   final bool vertical;
   final ValueChanged<bool> onChanged;
-  const ReadWayCards({super.key, required this.vertical, required this.onChanged});
+
+  /// Smaller cards, the same design, for the reading options, so the rows below them stay in sight.
+  final bool compact;
+  const ReadWayCards({super.key, required this.vertical, required this.onChanged, this.compact = false});
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
@@ -101,17 +104,17 @@ class ReadWayCards extends StatelessWidget {
             onTap: () => onChanged(v),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
+              padding: compact ? const EdgeInsets.fromLTRB(8, 9, 8, 7) : const EdgeInsets.fromLTRB(8, 14, 8, 10),
               decoration: BoxDecoration(
                 color: on ? (dark ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.92)) : (dark ? Colors.white.withValues(alpha: 0.06) : const Color(0x12787880)),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(compact ? 16 : 20),
                 border: Border.all(color: on ? acc.withValues(alpha: 0.55) : Colors.transparent, width: 1.4),
                 boxShadow: on && !dark ? const [BoxShadow(color: Color(0x16000000), blurRadius: 10, offset: Offset(0, 3))] : null,
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                ReadWayAnim(vertical: v, ink: on ? acc : ink),
-                const SizedBox(height: 10),
-                Text(tr(name), style: TextStyle(fontSize: 13.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? acc : ink)),
+                ReadWayAnim(vertical: v, ink: on ? acc : ink, size: compact ? 38 : 64),
+                SizedBox(height: compact ? 6 : 10),
+                Text(tr(name), style: TextStyle(fontSize: compact ? 12.5 : 13.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? acc : ink)),
               ]),
             ),
           ),

@@ -1778,7 +1778,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                 ),
                 Text(tr('طريقة القراءة'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                ReadWayCards(vertical: st.scrollMode, onChanged: (v) => st.scrollMode = v),
+                ReadWayCards(compact: true, vertical: st.scrollMode, onChanged: (v) => st.scrollMode = v),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
