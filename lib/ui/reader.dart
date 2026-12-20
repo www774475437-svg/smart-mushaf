@@ -29,6 +29,7 @@ import 'mushaf_lines.dart';
 import 'player.dart';
 import 'reciter_sheet.dart';
 import 'read_way.dart';
+import 'browse_mode.dart';
 import 'search.dart';
 import 'tasmee.dart';
 import '../data/tafsir.dart';
@@ -123,6 +124,7 @@ class _MushafScreenState extends State<MushafScreen> {
   void initState() {
     super.initState();
     mushafHeadTap = (c, p) => showFihris(c, page: p, onGo: _fromIndex);
+    mushafPageTap = (c, p) => showBrowseMode(c, page: p, onGo: (n) => _fromIndex(n, null));
     keepBarAway(context);
     page = widget.page.clamp(1, 604);
     MushafLayout.I.preload(page);
@@ -1734,11 +1736,29 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
               children: [
                 Text(tr('الوضع'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Seg<ReadTheme>(
-                  values: ReadTheme.values,
-                  selected: st.theme,
-                  label: (t) => const {ReadTheme.day: 'نهاري', ReadTheme.paper: 'ورقي', ReadTheme.night: 'ليلي'}[t]!,
-                  onChanged: (t) => st.theme = t,
+                // four faces: the sugar day (the default), the app's earlier white, paper and night
+                Seg<int>(
+                  values: const [0, 1, 2, 3],
+                  selected: st.theme == ReadTheme.day ? (st.numOf('dayTone', 0) == 1 ? 1 : 0) : (st.theme == ReadTheme.paper ? 2 : 3),
+                  label: (i) => const ['نهاري', 'أبيض', 'ورقي', 'ليلي'][i],
+                  onChanged: (i) {
+                    if (i < 2) st.setNum('dayTone', i);
+                    st.theme = i < 2 ? ReadTheme.day : (i == 2 ? ReadTheme.paper : ReadTheme.night);
+                  },
+                ),
+                const SizedBox(height: 10),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: const Icon(Sf.grid_view_rounded),
+                  title: Text(tr('وضع التصفح'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  subtitle: Text(tr('صفحات المصحف صغيرة أمامك، تختار منها'), style: const TextStyle(fontSize: 12)),
+                  trailing: const FwdIcon(),
+                  onTap: () {
+                    final f = mushafPageTap;
+                    Navigator.of(ctx).pop();
+                    if (f != null) f(context, UserStore.I.lastPage.clamp(1, 604));
+                  },
                 ),
                 const SizedBox(height: 16),
                 ListTile(

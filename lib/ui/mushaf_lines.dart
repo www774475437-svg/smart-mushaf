@@ -20,6 +20,9 @@ import 'surah_card.dart';
 /// Set by the open mushaf: a press on the juz or the surah at the top of a page opens the index.
 void Function(BuildContext context, int page)? mushafHeadTap;
 
+/// Set by the open mushaf: a press on the page's number opens «وضع التصفح».
+void Function(BuildContext context, int page)? mushafPageTap;
+
 class MushafLinesPage extends StatefulWidget {
   final int page;
   final int? selectedG;
@@ -454,7 +457,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     );
 
     final inner = Padding(
-      padding: EdgeInsets.fromLTRB(8, 4, 8, widget.compact ? 0 : 4),
+      // the lines keep a clear margin from both edges of the screen
+      padding: EdgeInsets.fromLTRB(12, 4, 12, widget.compact ? 0 : 4),
       child: Column(
         children: [
           SizedBox(
@@ -473,6 +477,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               ],
             ),
           ),
+          if (!widget.compact) const SizedBox(height: 12),
           if (zoomed && widget.compact) tapBody else Expanded(child: tapBody),
           // in page turning: tall enough for the round reciting button to sit below the last line
           SizedBox(
@@ -481,7 +486,11 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               children: [
                 Text(hizbLabel(first.hq), style: small),
                 const Spacer(),
-                PageNumberBadge(page: page, col: col),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.headLink && mushafPageTap != null ? () => mushafPageTap!(context, page) : null,
+                  child: PageNumberBadge(page: page, col: col),
+                ),
               ],
             ),
           ),
