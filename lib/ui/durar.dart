@@ -689,7 +689,8 @@ class _DurarScreenState extends State<DurarScreen> {
                             borderRadius: BorderRadius.circular(30),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: s.shownName))),
                             child: Container(
-                              padding: const EdgeInsetsDirectional.fromSTEB(3, 3, 11, 3),
+                              height: 42,
+                              padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 12, 6),
                               decoration: BoxDecoration(color: _line(context), borderRadius: BorderRadius.circular(30)),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 ListenableBuilder(listenable: Cloud.I, builder: (_, __) => DurarAvatar(s.shownName, size: 30)),
@@ -705,28 +706,30 @@ class _DurarScreenState extends State<DurarScreen> {
                             child: Text('دُرَر', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 30, fontWeight: FontWeight.w700, height: 1.25, color: ink)),
                           ),
                         ),
+                        TopPane([
                         IconButton(
-                            tooltip: tr('المنتدى'),
-                            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
-                            icon: Icon(Sf.forum_outlined, color: ink)),
-                        ListenableBuilder(
-                          listenable: Cloud.I,
-                          builder: (context, _) => IconButton(
-                              tooltip: tr('الإشعارات والتحديات'),
-                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotifScreen())),
-                              icon: Badge(
-                                  isLabelVisible: Cloud.I.inbox.any((e) => e['k'] == 'ch'),
-                                  backgroundColor: const Color(0xFFB3352E),
-                                  smallSize: 9,
-                                  child: Icon(Sf.notifications_none_rounded, color: ink))),
-                        ),
-                        IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Sf.search_rounded, color: ink)),
-                        GlassMenuButton<int>(
-                          icon: Icon(Sf.tune_rounded, color: ink),
-                          items: const [(0, 'كل الدرر', Sf.auto_stories_outlined), (1, 'من تتابعهم', Sf.people_outline_rounded), (2, 'الشيوخ', Sf.school_outlined)],
-                          onSelected: (v) => setState(() => tab = v),
-                        ),
-                        const SizedBox(width: 4),
+                              tooltip: tr('المنتدى'),
+                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
+                              icon: Icon(Sf.forum_outlined, size: 21, color: ink)),
+                          ListenableBuilder(
+                            listenable: Cloud.I,
+                            builder: (context, _) => IconButton(
+                                tooltip: tr('الإشعارات والتحديات'),
+                                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotifScreen())),
+                                icon: Badge(
+                                    isLabelVisible: Cloud.I.inbox.any((e) => e['k'] == 'ch'),
+                                    backgroundColor: const Color(0xFFB3352E),
+                                    smallSize: 9,
+                                    child: Icon(Sf.notifications_none_rounded, size: 21, color: ink))),
+                          ),
+                          IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Sf.search_rounded, size: 21, color: ink)),
+                          GlassMenuButton<int>(
+                            icon: Icon(Sf.tune_rounded, size: 21, color: ink),
+                            items: const [(0, 'كل الدرر', Sf.auto_stories_outlined), (1, 'من تتابعهم', Sf.people_outline_rounded), (2, 'الشيوخ', Sf.school_outlined)],
+                            onSelected: (v) => setState(() => tab = v),
+                          ),
+                        ]),
+                        const SizedBox(width: 10),
                       ]),
               ),
               ListenableBuilder(

@@ -500,7 +500,10 @@ class CrystalBack extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.3 : 0.10), blurRadius: 12, offset: const Offset(0, 3))],
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.07), blurRadius: 6, offset: const Offset(0, 1.5)),
+          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.18 : 0.04), blurRadius: 1.5, offset: const Offset(0, 0.5)),
+        ],
       ),
       child: ClipOval(
         child: BackdropFilter(
@@ -1837,8 +1840,10 @@ class _ActionPane extends StatelessWidget {
     return Center(
       child: Pulse(
         low: 0.94,
-        child: Glass(
+        child: _BarShade(
+          child: Glass(
           radius: 21,
+          lifted: false,
           child: SizedBox(
             height: 42,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1860,6 +1865,58 @@ class _ActionPane extends StatelessWidget {
                   ),
                 ),
               if (marks.length > 1) const SizedBox(width: 4),
+            ]),
+          ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The shade under a button in the top line: short and close, so the line ends cleanly
+/// with no cut edge beneath the buttons.
+class _BarShade extends StatelessWidget {
+  final Widget child;
+  final bool round;
+  const _BarShade({required this.child, this.round = false});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: round ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: round ? null : BorderRadius.circular(21),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.07), blurRadius: 6, offset: const Offset(0, 1.5)),
+          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.18 : 0.04), blurRadius: 1.5, offset: const Offset(0, 0.5)),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Buttons of a page that draws its own top line, gathered in the same glass pane and at the
+/// same size as the buttons of every other page.
+class TopPane extends StatelessWidget {
+  final List<Widget> children;
+  const TopPane(this.children, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
+    return _BarShade(
+      child: Glass(
+        radius: 21,
+        lifted: false,
+        child: SizedBox(
+          height: 42,
+          child: IconTheme.merge(
+            data: IconThemeData(size: 21, color: ink),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(width: 4),
+              for (final c in children) SizedBox(width: 40, height: 42, child: Center(child: c)),
+              const SizedBox(width: 4),
             ]),
           ),
         ),
