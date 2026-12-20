@@ -349,18 +349,6 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   bool _sliding = false;
-  DateTime _liveAt = DateTime(2000);
-
-  /// Shows a page at once while the slider is dragged, without keeping it as the place read.
-  void _liveJump(int p) {
-    try {
-      if (AppSettings.I.scrollMode && AppSettings.I.books.isEmpty) {
-        if (_isc.isAttached) _isc.jumpTo(index: p - 1);
-      } else if (!AppSettings.I.scrollMode && _pc.hasClients) {
-        _pc.jumpToPage(p - 1);
-      }
-    } catch (_) {}
-  }
 
   void _goTo(int p, {bool animate = true}) {
     p = p.clamp(1, 604);
@@ -986,15 +974,18 @@ class _MushafScreenState extends State<MushafScreen> {
                 listenable: UserStore.I,
                 builder: (context, _) {
                   final marked = UserStore.I.isPageBookmarked(page);
-                  return Row(
+                  return HeroMode(
+                    // the marks go over to an opened page only while they show
+                    enabled: bars,
+                    child: Row(
                     children: [
-                      group([
+                      TopMorph(side: 'lead', child: group([
                         mark(Sf.menu_rounded, 'الفهرس', () => showFihris(context, page: page, onGo: _fromIndex)),
                         mark(marked ? Sf.bookmark_rounded : Sf.bookmark_border_rounded, 'علامة الصفحة', () {
                           UserStore.I.togglePageBookmark(page);
                           toast(context, marked ? 'أُزيلت العلامة' : 'حُفظت علامة على الصفحة ${ar(page)}');
                         }, color: marked ? col.accent : null),
-                      ]),
+                      ])),
                       const SizedBox(width: 8),
                       // the name of what is being read: the mushaf, a tafsir or a translation
                       Expanded(
@@ -1028,7 +1019,7 @@ class _MushafScreenState extends State<MushafScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      group([
+                      TopMorph(side: 'trail', child: group([
                         if (UserStore.I.hasKhatma)
                           mark(Sf.auto_stories_rounded, 'الختمة', () => showKhatmaSheet(context, onGo: _fromIndex),
                               child: Stack(alignment: Alignment.center, children: [
@@ -1051,8 +1042,9 @@ class _MushafScreenState extends State<MushafScreen> {
                         mark(Sf.settings_outlined, 'خيارات القراءة', () => showReadingOptions(context, onAutoChanged: () {
                               if (autoOn) _schedule();
                             })),
-                      ]),
+                      ])),
                     ],
+                  ),
                   );
                 },
               ),
@@ -1089,7 +1081,14 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: autoWide ? _autoWideBar(col) : _autoDial(col),
                 ),
               ),
-            AudioBar(
+            AnimatedOpacity(
+              opacity: _sliding ? 0 : 1,
+              duration: const Duration(milliseconds: 180),
+              child: AnimatedScale(
+                scale: _sliding ? 0.94 : 1,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                child: AudioBar(
               page: page,
               compact: _moving,
               onPlay: _playPage,
@@ -1098,10 +1097,15 @@ class _MushafScreenState extends State<MushafScreen> {
                 if (g != null) _goTo(QuranData.I.ayahs[g].page);
               },
             ),
+              ),
+            ),
             const SizedBox(height: 6),
             // the page slider floats on a pane of glass like the bar under it, so the page shows through
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+            AnimatedPadding(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutBack,
+              // under the finger the pane stretches out to the edges, as the bars of the iPhone do
+              padding: EdgeInsets.symmetric(horizontal: _sliding ? 4 : 12),
               child: Glass(
                 dark: st_night,
                 radius: 21,
@@ -1184,13 +1188,8 @@ class _MushafScreenState extends State<MushafScreen> {
                               final q = QuranData.I;
                               // a light tick at every new juz
                               if (q.juzOfPage(p) != q.juzOfPage(page)) HapticFeedback.selectionClick();
+                              // the page behind stays as it is while the finger moves; it turns once, when let go
                               setState(() => page = p);
-                              // the pages turn behind the finger as it moves
-                              final now = DateTime.now();
-                              if (now.difference(_liveAt).inMilliseconds > 70) {
-                                _liveAt = now;
-                                _liveJump(p);
-                              }
                             },
                             onChangeEnd: (v) {
                               _sliding = false;

@@ -249,23 +249,44 @@ class BigHead extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(22, 14, 16, 4),
       child: Row(children: [
         Expanded(child: Text(tr(title), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.3))),
-        if (actions.isNotEmpty)
-          Glass(
-            radius: 24,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                for (final a in actions)
-                  IconButton(
-                      tooltip: a.$2,
-                      onPressed: a.$3,
-                      iconSize: 22,
-                      color: isDark(context) ? Colors.white : const Color(0xFF1F1B14),
-                      icon: Icon(a.$1)),
-              ]),
-            ),
-          ),
+        if (actions.isNotEmpty) TopMorph(side: 'trail', child: HeadPane(actions)),
       ]),
+    );
+  }
+}
+
+/// The buttons at the top of a main page in one pane of glass, the same size as the top buttons of every
+/// other page: 42 high, each mark 40 wide.
+class HeadPane extends StatelessWidget {
+  final List<(IconData, String, VoidCallback)> actions;
+  const HeadPane(this.actions, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
+    return Pulse(
+      low: 0.94,
+      child: Glass(
+        radius: 21,
+        child: SizedBox(
+          height: 42,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(width: 4),
+            for (final a in actions)
+              Tooltip(
+                message: a.$2,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    a.$3();
+                  },
+                  child: SizedBox(width: 40, height: 42, child: Icon(a.$1, size: 21, color: ink)),
+                ),
+              ),
+            const SizedBox(width: 4),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -334,7 +355,18 @@ class _HeadedListState extends State<HeadedList> {
             onRefresh: _refresh,
             builder: (context, mode, pulled, trigger, extent) => _PullMark(mode: mode, t: (pulled / trigger).clamp(0.0, 1.0)),
           ),
-          SliverToBoxAdapter(child: SizedBox(height: _headH, child: head)),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: _headH,
+              // the big title's buttons go over to an opened page while they show; once the small bar has
+              // taken their place, it is the small bar's that go
+              child: ValueListenableBuilder<double>(
+                valueListenable: _off,
+                child: head,
+                builder: (context, off, head) => HeroMode(enabled: ((off - 22) / 30) < 0.5, child: head!),
+              ),
+            ),
+          ),
           if (search != null) const SliverToBoxAdapter(child: SizedBox(height: _searchH)),
           SliverPadding(padding: widget.padding ?? EdgeInsets.zero, sliver: SliverList(delegate: SliverChildListDelegate(widget.children))),
         ],
@@ -382,26 +414,13 @@ class _HeadedListState extends State<HeadedList> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
                       child: Row(children: [
-                        const ToMushafButton(),
+                        HeroMode(enabled: t >= 0.5, child: const TopMorph(side: 'lead', child: ToMushafButton())),
                         Expanded(
                           child: Text(tr(title),
                               textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         ),
                         if (actions.isNotEmpty)
-                          Glass(
-                            radius: 21,
-                            child: SizedBox(
-                              height: 42,
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                for (final a in actions)
-                                  IconButton(
-                                      tooltip: a.$2,
-                                      onPressed: a.$3,
-                                      visualDensity: VisualDensity.compact,
-                                      icon: Icon(a.$1, size: 21, color: dark ? Colors.white : const Color(0xFF1F1B14))),
-                              ]),
-                            ),
-                          )
+                          HeroMode(enabled: t >= 0.5, child: TopMorph(side: 'trail', child: HeadPane(actions)))
                         else
                           const SizedBox(width: 42),
                       ]),

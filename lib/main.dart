@@ -386,7 +386,11 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         extendBody: true,
         body: NotificationListener<UserScrollNotification>(
           onNotification: _onScroll,
-          child: FadeTransition(opacity: _fade, child: IndexedStack(index: _i, children: pages)),
+          child: FadeTransition(
+            opacity: _fade,
+            // only the section shown takes part when its top marks go over to an opened page
+            child: IndexedStack(index: _i, children: [for (var k = 0; k < pages.length; k++) HeroMode(enabled: k == _i, child: pages[k])]),
+          ),
         ),
         // inside the mushaf the bar belongs to the page itself, so it can leave with the other bars
         bottomNavigationBar: _i == kTabMushaf

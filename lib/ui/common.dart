@@ -111,8 +111,8 @@ ThemeData buildTheme(bool dark) {
     // the app's green; the same in every page
     // the iPhone's own page slide on both phones, with its swipe back from the edge
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.android: CardPageTransitions(),
+      TargetPlatform.iOS: CardPageTransitions(),
     }),
     // every box the reader writes in: the same soft white pill, on every page
     textSelectionTheme: TextSelectionThemeData(cursorColor: accentOf(dark), selectionHandleColor: accentOf(dark)),
@@ -496,7 +496,9 @@ class _PulseState extends State<Pulse> {
 class CrystalBack extends StatelessWidget {
   const CrystalBack({super.key});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TopMorph(side: 'lead', child: _crystal(context));
+
+  Widget _crystal(BuildContext context) {
     final dark = isDark(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return DecoratedBox(
@@ -1880,7 +1882,8 @@ class _ActionPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
     return Center(
-      child: PaneOpen(
+      child: TopMorph(
+        side: 'trail',
         child: Pulse(
         low: 0.94,
         child: _BarShade(
@@ -1949,7 +1952,7 @@ class TopPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
-    return PaneOpen(child: _BarShade(
+    return TopMorph(side: 'trail', child: _BarShade(
       child: Glass(
         radius: 21,
         lifted: false,
@@ -1969,6 +1972,94 @@ class TopPane extends StatelessWidget {
   }
 }
 
+
+/// A mark or pane of marks at the top of a page that goes over to the next page with it: when a page opens,
+/// the panes of the page under it fly to the places of the new page's panes, growing or shrinking on the way
+/// (three marks into one circle, one into three), their marks fading out and the new ones fading in; going
+/// back, the same the other way, following the finger when the page is drawn back. [side] is 'lead' for the
+/// mark by the way back, 'trail' for the pane at the other end.
+class TopMorph extends StatelessWidget {
+  final String side;
+  final Widget child;
+  const TopMorph({super.key, required this.side, required this.child});
+  @override
+  Widget build(BuildContext context) => Hero(
+        tag: 'tb-$side',
+        transitionOnUserGestures: true,
+        createRectTween: (a, b) => MaterialRectCenterArcTween(begin: a, end: b),
+        flightShuttleBuilder: _flight,
+        child: child,
+      );
+
+  static Widget _flight(BuildContext flightContext, Animation<double> animation, HeroFlightDirection dir, BuildContext fromCtx, BuildContext toCtx) {
+    final from = (fromCtx.widget as Hero).child;
+    final to = (toCtx.widget as Hero).child;
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) {
+        // how far from the old marks to the new, whichever way the page goes
+        final p = (dir == HeroFlightDirection.push ? animation.value : 1 - animation.value).clamp(0.0, 1.0);
+        final out = Curves.easeIn.transform((1 - p / 0.55).clamp(0.0, 1.0));
+        final inn = Curves.easeOut.transform(((p - 0.4) / 0.6).clamp(0.0, 1.0));
+        return LayoutBuilder(builder: (context, box) {
+          final r = math.min(box.maxWidth, box.maxHeight) / 2;
+          Widget face(Widget w, double o) => o <= 0.01
+              ? const SizedBox.shrink()
+              : Opacity(
+                  opacity: o,
+                  child: OverflowBox(minWidth: 0, minHeight: 0, maxWidth: double.infinity, maxHeight: double.infinity, child: IgnorePointer(child: w)),
+                );
+          return Material(
+            type: MaterialType.transparency,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(r),
+              child: Stack(fit: StackFit.expand, children: [
+                // one glass that stretches and narrows on the way
+                Glass(radius: r, lifted: false, child: const SizedBox.expand()),
+                face(from, out),
+                face(to, inn),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+  }
+}
+
+/// Every page opens as a card coming in from the side, its corners rounded like the screen's while it moves,
+/// and the page under it dims a little and slides back behind it; a pull from the edge takes it back the same way.
+class CardPageTransitions extends PageTransitionsBuilder {
+  const CardPageTransitions();
+  static const _ios = CupertinoPageTransitionsBuilder();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    return _ios.buildTransitions(route, context, animation, secondaryAnimation, _CardFace(primary: animation, secondary: secondaryAnimation, child: child));
+  }
+}
+
+class _CardFace extends StatelessWidget {
+  final Animation<double> primary, secondary;
+  final Widget child;
+  const _CardFace({required this.primary, required this.secondary, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return AnimatedBuilder(
+      animation: Listenable.merge([primary, secondary]),
+      child: child,
+      builder: (context, child) {
+        final moving = primary.value > 0 && primary.value < 1;
+        final under = secondary.value;
+        // the same build at every moment, so the page under it never loses its place or what is typed
+        return Stack(fit: StackFit.passthrough, children: [
+          ClipRRect(borderRadius: BorderRadius.circular(moving ? 44 : 0), clipBehavior: moving ? Clip.antiAlias : Clip.none, child: child),
+          Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.14 * under.clamp(0.0, 1.0))))),
+        ]);
+      },
+    );
+  }
+}
 
 /// A pane of buttons at the top opens out of a single circle when its page comes in, the marks appearing
 /// as it widens, the way a toolbar grows from one button to several on the iPhone.
