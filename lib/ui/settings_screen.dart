@@ -574,7 +574,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   Widget build(BuildContext context) {
     final cur = AppSettings.I.riwaya;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الروايات'))),
+      appBar: GlassAppBar(title: Text(tr('الروايات'))),
       body: ListView(
         children: [
           Padding(
@@ -690,7 +690,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
     }
     final names = langs.keys.toList();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('المكتبة والتفاسير'))),
+      appBar: GlassAppBar(title: Text(tr('المكتبة والتفاسير'))),
       body: ListView(
         padding: barPad(context, const EdgeInsets.only(bottom: 30)),
         children: [
@@ -806,7 +806,7 @@ class SettingsPartScreen extends StatelessWidget {
     return settingsTheme(
       context,
       Scaffold(
-        appBar: AppBar(title: Text(tr(title))),
+        appBar: GlassAppBar(title: Text(tr(title))),
         body: ListenableBuilder(
           listenable: Listenable.merge([AppSettings.I, Reciters.I]),
           builder: (context, _) => ListView(

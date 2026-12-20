@@ -16,7 +16,7 @@ class WeeklyReportScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('التقرير الأسبوعي'))),
+      appBar: GlassAppBar(title: Text(tr('التقرير الأسبوعي'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {

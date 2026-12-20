@@ -160,7 +160,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
       builder: (context, _) {
         final items = st.list.where((m) => m.branch == branch).toList();
         return Scaffold(
-          appBar: AppBar(title: Text(tr('مجلس الحفاظ')), actions: [
+          appBar: GlassAppBar(title: Text(tr('مجلس الحفاظ')), actions: [
             BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Sf.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
             BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Sf.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
             BarIcon(tooltip: tr('حسابي'), icon: const Icon(Sf.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
@@ -367,7 +367,7 @@ class MyMajlisScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = MajlisStore.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('حسابي في المجلس'))),
+      appBar: GlassAppBar(title: Text(tr('حسابي في المجلس'))),
       body: ListenableBuilder(
         listenable: st,
         builder: (context, _) => ListView(children: [
@@ -483,7 +483,7 @@ class _DevDashboardState extends State<DevDashboard> {
         final flags = st.list.fold<int>(0, (a, h) => a + h.openFlags);
         final shown = q.isEmpty ? all : all.where((e) => e.$2.name.contains(q) || e.$2.number.contains(q)).toList();
         return Scaffold(
-          appBar: AppBar(title: Text(tr('لوحة المطوّر')), actions: [
+          appBar: GlassAppBar(title: Text(tr('لوحة المطوّر')), actions: [
             BarIcon(tooltip: tr('إدخال عضو مجانًا'), icon: const Icon(Sf.person_add_alt_1_rounded), onPressed: _addFree),
           ]),
           body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [

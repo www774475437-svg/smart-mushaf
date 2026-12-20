@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide Icon;
 
 import 'sf.dart';
+import 'common.dart' show GlassAppBar;
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -166,7 +167,7 @@ class _ChromaPageState extends State<ChromaPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         toolbarHeight: 44,
         title: Text(tr('القرآن كروما'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         centerTitle: true,

@@ -31,7 +31,7 @@ class _RiwayaReaderState extends State<RiwayaReader> {
     final rw = riwayaById(widget.riwayaId);
     return Scaffold(
       backgroundColor: col.bg,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         backgroundColor: col.bar,
         foregroundColor: col.text,
         title: Column(

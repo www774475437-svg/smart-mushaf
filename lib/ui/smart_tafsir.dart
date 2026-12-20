@@ -58,7 +58,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
     final ids = q.pageAyahs[page];
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('التفسير الذكي'))),
+      appBar: GlassAppBar(title: Text(tr('التفسير الذكي'))),
       body: ListView(
         padding: barPad(context, const EdgeInsets.fromLTRB(16, 4, 16, 30)),
         children: [
@@ -320,7 +320,7 @@ class AsbabScreen extends StatelessWidget {
     final q = QuranData.I;
     final keys = q.asbab.keys.toList()..sort();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('أسباب النزول'))),
+      appBar: GlassAppBar(title: Text(tr('أسباب النزول'))),
       body: keys.isEmpty
           ? Center(
               child: Padding(

@@ -32,7 +32,7 @@ class KhatmaScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الختمة')), actions: [
+      appBar: GlassAppBar(title: Text(tr('الختمة')), actions: [
         BarIcon(tooltip: tr('الختمات المكتملة'), icon: const Icon(Sf.history_rounded), onPressed: () => go(const _KhatmaHistory())),
         BarIcon(tooltip: tr('ختمة جديدة'), icon: const Icon(Sf.add_rounded), onPressed: () => showNewKhatma(context)),
         const SizedBox(width: 4),
@@ -210,7 +210,7 @@ class KhatmaDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الختمة'))),
+      appBar: GlassAppBar(title: Text(tr('الختمة'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -919,7 +919,7 @@ class _KhatmaHistory extends StatelessWidget {
     final h = UserStore.I.khatmaHist;
     final soft = softInk(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الختمات المكتملة'))),
+      appBar: GlassAppBar(title: Text(tr('الختمات المكتملة'))),
       body: h.isEmpty
           ? Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [

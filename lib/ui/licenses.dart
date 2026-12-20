@@ -107,7 +107,7 @@ class LicensesScreen extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Licenses')),
+        appBar: GlassAppBar(title: const Text('Licenses')),
         body: ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 20), children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),

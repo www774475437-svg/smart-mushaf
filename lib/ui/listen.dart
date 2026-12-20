@@ -305,7 +305,7 @@ class _ReciterListScreenState extends State<ReciterListScreen> {
     final f = normalizeAr(_q.trim());
     final l = f.isEmpty ? widget.list : widget.list.where((r) => normalizeAr('${r.name} ${r.sub}').contains(f)).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: GlassAppBar(title: Text(widget.title)),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),

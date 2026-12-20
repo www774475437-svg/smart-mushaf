@@ -106,7 +106,7 @@ class _AyahSheetState extends State<AyahSheet> {
       fullscreenDialog: true,
       builder: (ctx) => Scaffold(
         backgroundColor: _sheetBg(ctx),
-        appBar: AppBar(backgroundColor: _sheetBg(ctx), title: Text(tr('تشغيل إلى'))),
+        appBar: GlassAppBar(backgroundColor: _sheetBg(ctx), title: Text(tr('تشغيل إلى'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -805,7 +805,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final order = shownTafsirs();
     return Scaffold(
       backgroundColor: _sheetBg(context),
-      appBar: AppBar(backgroundColor: _sheetBg(context), title: Text(tr('المكتبة'))),
+      appBar: GlassAppBar(backgroundColor: _sheetBg(context), title: Text(tr('المكتبة'))),
       body: SingleChildScrollView(
         key: ValueKey(g),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),

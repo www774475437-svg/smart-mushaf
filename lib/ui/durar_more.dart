@@ -283,7 +283,7 @@ class CollectionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = DurarStore.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('مجموعاتي'))),
+      appBar: GlassAppBar(title: Text(tr('مجموعاتي'))),
       body: ListenableBuilder(
         listenable: s,
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
@@ -313,7 +313,7 @@ class CollectionScreen extends StatelessWidget {
       builder: (context, _) {
         final l = s.colOf(name);
         return Scaffold(
-          appBar: AppBar(title: Text(name), actions: [
+          appBar: GlassAppBar(title: Text(name), actions: [
             BarIcon(tooltip: tr('احذف المجموعة'), icon: const Icon(Sf.delete_outline_rounded), onPressed: () {
               s.colDelete(name);
               Navigator.pop(context);
@@ -452,12 +452,12 @@ class QowScreen extends StatelessWidget {
         final q = Cloud.I.qow;
         final brown = brownOf(context);
         if (q == null) {
-          return Scaffold(appBar: AppBar(title: Text(tr('سؤال الأسبوع'))), body: Center(child: Text(tr('لا سؤال هذا الأسبوع.'))));
+          return Scaffold(appBar: GlassAppBar(title: Text(tr('سؤال الأسبوع'))), body: Center(child: Text(tr('لا سؤال هذا الأسبوع.'))));
         }
         final qid = '${q['id']}';
         final ans = DurarStore.I.all.where((d) => d.qw == qid && !Cloud.I.isHidden(d)).toList()..sort((a, b) => b.likes != a.likes ? b.likes.compareTo(a.likes) : b.at.compareTo(a.at));
         return Scaffold(
-          appBar: AppBar(title: Text(tr('سؤال الأسبوع'))),
+          appBar: GlassAppBar(title: Text(tr('سؤال الأسبوع'))),
           body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 120)), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 6, 18, 4),
@@ -625,7 +625,7 @@ class _NotifScreenState extends State<NotifScreen> {
     final soft = softInk(context);
     final brown = brownOf(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الإشعارات والتحديات')), actions: [
+      appBar: GlassAppBar(title: Text(tr('الإشعارات والتحديات')), actions: [
         BarIcon(tooltip: tr('تحديث'), icon: const Icon(Sf.refresh_rounded), onPressed: () => c.inboxLoad(force: true)),
         const SizedBox(width: 4),
       ]),
@@ -867,7 +867,7 @@ class _ChallengeNewScreenState extends State<ChallengeNewScreen> {
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(tr('تحدٍّ جديد'))),
+      appBar: GlassAppBar(title: Text(tr('تحدٍّ جديد'))),
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 120)), children: [
         LensTabs(items: const [(null, 'صفحات'), (null, 'سورة'), (null, 'جزء'), (null, 'آيات')], selected: kind, onChanged: (i) => setState(() => kind = i)),
         const SizedBox(height: 12),
@@ -992,7 +992,7 @@ class MedalsScreen extends StatelessWidget {
     final l = medals();
     final got = l.where((m) => m.got).length;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الأوسمة'))),
+      appBar: GlassAppBar(title: Text(tr('الأوسمة'))),
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 120)), children: [
         Text('نلت ${ar(got)} من ${ar(l.length)}', textAlign: TextAlign.center, style: TextStyle(color: softInk(context), fontWeight: FontWeight.w600)),
         const SizedBox(height: 12),
@@ -1116,7 +1116,7 @@ class _FaceReviewScreenState extends State<FaceReviewScreen> {
   Widget build(BuildContext context) {
     final l = _l;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('مراجعة الصور'))),
+      appBar: GlassAppBar(title: Text(tr('مراجعة الصور'))),
       body: !Cloud.I.can('face')
           ? Center(child: Text(tr('هذه الخانة للمطوّر ومن أذن له.')))
           : l == null
@@ -1171,7 +1171,7 @@ class DevToolsScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: Text(tr('درر والتحديات'))),
+        appBar: GlassAppBar(title: Text(tr('درر والتحديات'))),
         body: !c.isDev
             ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
             : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
@@ -1242,7 +1242,7 @@ class ChRequestsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Cloud.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('طلبات التحديات'))),
+      appBar: GlassAppBar(title: Text(tr('طلبات التحديات'))),
       body: StreamBuilder(
         stream: c.reportsStream(),
         builder: (context, sn) {
@@ -1322,7 +1322,7 @@ class _GrantFindState extends State<_GrantFind> {
     final c = Cloud.I;
     final per = c.config['chPer'] as Map? ?? const {};
     return Scaffold(
-      appBar: AppBar(title: Text(tr('حدّ شخص بعينه'))),
+      appBar: GlassAppBar(title: Text(tr('حدّ شخص بعينه'))),
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 120)), children: [
         Row(children: [
           Expanded(child: TextField(controller: _t, decoration: InputDecoration(hintText: tr('رقمه (7 أرقام) أو أول اسمه'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))))),
@@ -1361,7 +1361,7 @@ class _ActLog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = Cloud.I.devLog.reversed.toList();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('سجل الإجراءات'))),
+      appBar: GlassAppBar(title: Text(tr('سجل الإجراءات'))),
       body: l.isEmpty
           ? Center(child: Text(tr('لا شيء بعد.'), style: TextStyle(color: softInk(context))))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
@@ -1390,7 +1390,7 @@ class _AnnLogState extends State<_AnnLog> {
     final c = Cloud.I;
     final l = c.annLog.reversed.toList();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('سجل الإعلانات'))),
+      appBar: GlassAppBar(title: Text(tr('سجل الإعلانات'))),
       body: l.isEmpty
           ? Center(child: Text(tr('لم ترسل إعلانًا بعد.'), style: TextStyle(color: softInk(context))))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
@@ -1426,7 +1426,7 @@ class _DurarStats extends StatelessWidget {
           child: Row(children: [Expanded(child: Text(a, maxLines: 1, overflow: TextOverflow.ellipsis)), Text(b, style: const TextStyle(fontWeight: FontWeight.w800))]),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(tr('إحصائيات درر'))),
+      appBar: GlassAppBar(title: Text(tr('إحصائيات درر'))),
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 120)), children: [
         Text('من ${ar(all.length)} درّة على هذا الجوال، بلا قراءة جديدة من الخادم.', style: TextStyle(fontSize: 12.5, color: softInk(context))),
         _title(context, 'أكثر الدرر إعجابًا'),

@@ -181,7 +181,7 @@ class DurraScreen extends StatelessWidget {
         final l = relatedDurar(d);
         return Scaffold(
           backgroundColor: _bg(context),
-          appBar: AppBar(
+          appBar: GlassAppBar(
               backgroundColor: _bg(context),
               surfaceTintColor: Colors.transparent,
               title: Text('دُرَّة', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 26, fontWeight: FontWeight.w700, color: _ink(context)))),
@@ -856,7 +856,7 @@ class DurarSheikhScreen extends StatelessWidget {
         final fav = s.isFav(name);
         return Scaffold(
           backgroundColor: _bg(context),
-          appBar: AppBar(backgroundColor: _bg(context), surfaceTintColor: Colors.transparent, title: Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+          appBar: GlassAppBar(backgroundColor: _bg(context), surfaceTintColor: Colors.transparent, title: Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
           body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
@@ -969,7 +969,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
         final following = s.follows_(name);
         return Scaffold(
           backgroundColor: _bg(context),
-          appBar: AppBar(
+          appBar: GlassAppBar(
               backgroundColor: _bg(context),
               surfaceTintColor: Colors.transparent,
               title: Text(me ? tr('صفحتي') : name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),

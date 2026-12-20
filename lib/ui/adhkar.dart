@@ -115,7 +115,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
     final q = _q.trim();
     return Scaffold(
       backgroundColor: pageTint(context, adhkarTone),
-      appBar: AppBar(title: Text(tr('الأذكار')), backgroundColor: pageTint(context, adhkarTone)),
+      appBar: GlassAppBar(title: Text(tr('الأذكار')), backgroundColor: pageTint(context, adhkarTone)),
       body: cats.isEmpty
           ? const LoadingBody()
           : ListView(
@@ -248,7 +248,7 @@ class _DhikrScreenState extends State<DhikrScreen> {
       builder: (context, _) {
         final size = readSize();
         return Scaffold(
-          appBar: AppBar(
+          appBar: GlassAppBar(
             title: Text(widget.cat.title, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700)),
             actions: const [TextSizeButton()],
           ),
@@ -495,7 +495,7 @@ class _DuaScreenState extends State<DuaScreen> {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       backgroundColor: pageTint(context, duaTone),
-      appBar: AppBar(title: Text(tr('الأدعية من القرآن والسنة')), backgroundColor: pageTint(context, duaTone)),
+      appBar: GlassAppBar(title: Text(tr('الأدعية من القرآن والسنة')), backgroundColor: pageTint(context, duaTone)),
       body: ListView(
         padding: barPad(context, const EdgeInsets.only(bottom: 40)),
         children: [
@@ -553,7 +553,7 @@ class QuranDuaScreen extends StatelessWidget {
         ];
         return Scaffold(
           backgroundColor: pageTint(context, duaTone),
-          appBar: AppBar(title: Text(tr('الدعاء من القرآن')), backgroundColor: pageTint(context, duaTone), actions: const [TextSizeButton()]),
+          appBar: GlassAppBar(title: Text(tr('الدعاء من القرآن')), backgroundColor: pageTint(context, duaTone), actions: const [TextSizeButton()]),
           body: list.isEmpty
               ? const LoadingBody(failed: true)
               : ListView.builder(
@@ -611,7 +611,7 @@ class SunnahDuaScreen extends StatelessWidget {
     final cats = AdhkarData.I.cats;
     return Scaffold(
       backgroundColor: pageTint(context, duaTone),
-      appBar: AppBar(title: Text(tr('الدعاء من السنة')), backgroundColor: pageTint(context, duaTone)),
+      appBar: GlassAppBar(title: Text(tr('الدعاء من السنة')), backgroundColor: pageTint(context, duaTone)),
       body: cats.isEmpty
           ? const LoadingBody()
           : ListView(

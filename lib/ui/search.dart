@@ -115,7 +115,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('البحث'))),
+      appBar: GlassAppBar(title: Text(tr('البحث'))),
       body: Column(
         children: [
           Padding(

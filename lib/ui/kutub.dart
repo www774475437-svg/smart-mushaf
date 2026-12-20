@@ -37,7 +37,7 @@ class _KutubScreenState extends State<KutubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('كتب أهل العلم'))),
+      appBar: GlassAppBar(title: Text(tr('كتب أهل العلم'))),
       body: ListenableBuilder(
         listenable: k,
         builder: (context, _) {
@@ -135,7 +135,7 @@ class _KitabScreenState extends State<KitabScreen> {
   Widget build(BuildContext context) {
     if (b == null) {
       return Scaffold(
-          appBar: AppBar(),
+          appBar: GlassAppBar(),
           body: Center(child: failed ? Text(tr('الكتاب غير محمَّل. ارجع وحمّله من المكتبة.')) : const CircularProgressIndicator()));
     }
     final k = b!;
@@ -143,7 +143,7 @@ class _KitabScreenState extends State<KitabScreen> {
     final brown = brownOf(context);
     final heads = q.isEmpty ? k.heads : k.heads.where((h) => h.$1.contains(q)).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(k.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      appBar: GlassAppBar(title: Text(k.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Container(
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),

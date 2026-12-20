@@ -20,6 +20,9 @@ import 'services/settings.dart';
 import 'services/store.dart';
 import 'ui/durar.dart';
 import 'ui/common.dart';
+import 'ui/zoom_route.dart';
+import 'package:quick_actions/quick_actions.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'ui/welcome.dart';
 import 'ui/home.dart';
 import 'ui/listen.dart';
@@ -59,6 +62,7 @@ Future<void> main() async {
   await TafsirService.I.init();
   await AppFonts.init();
   // the real Apple symbols on iPhone: drawn once, before the first page shows
+  TapOrigin.install();
   await SymAtlas.load().timeout(const Duration(milliseconds: 900), onTimeout: () {});
   try {
     await PrayerCtl.I.init();
@@ -237,6 +241,16 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         if (u != null) _fromWidget(u);
       }).catchError((_) {});
       _sub = HomeWidget.widgetClicked.listen(_fromWidget, onError: (_) {});
+    }
+    // a long press on the app's icon on the iPhone: the quick doors listed in its menu
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      try {
+        const QuickActions().initialize((t) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _fromWidget(Uri.parse(t == 'page' ? 'smartmushaf://page' : 'smartmushaf://open?to=$t'));
+          });
+        });
+      } catch (_) {}
     }
   }
 

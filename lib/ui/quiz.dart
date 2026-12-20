@@ -357,7 +357,7 @@ class _QuizScreenState extends State<QuizScreen> {
           ]),
         );
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(const ['اختبار أكمل الآية', 'اختبار المتشابهات', 'اختبار الحفظ', 'أسئلة أخطائي'][widget.kind]),
       ),
       body: ListView(

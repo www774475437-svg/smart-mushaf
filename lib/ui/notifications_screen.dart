@@ -106,7 +106,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final pc = PrayerCtl.I;
     const prayers = [(0, 'الفجر'), (2, 'الظهر'), (3, 'العصر'), (4, 'المغرب'), (5, 'العشاء')];
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الإشعارات'))),
+      appBar: GlassAppBar(title: Text(tr('الإشعارات'))),
       body: ListenableBuilder(
         listenable: Listenable.merge([AppSettings.I, UserStore.I, pc, DayStore.I]),
         builder: (context, _) => ListTileTheme(

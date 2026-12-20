@@ -47,7 +47,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
   Widget build(BuildContext context) {
     final b = FiqhBook.I;
     if (b.pages.isEmpty) {
-      return Scaffold(appBar: AppBar(title: Text(tr('فقه الأدعية والأذكار'))), body: const LoadingBody());
+      return Scaffold(appBar: GlassAppBar(title: Text(tr('فقه الأدعية والأذكار'))), body: const LoadingBody());
     }
     final last = AppSettings.I.numOf('fiqhPage', -1);
     final q = _q.trim();
@@ -65,7 +65,7 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
     final v = _vol.clamp(0, vols.isEmpty ? 0 : vols.length - 1);
     final brown = brownOf(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('فقه الأدعية والأذكار'))),
+      appBar: GlassAppBar(title: Text(tr('فقه الأدعية والأذكار'))),
       body: ListView(
         padding: barPad(context, const EdgeInsets.only(bottom: 40)),
         children: [

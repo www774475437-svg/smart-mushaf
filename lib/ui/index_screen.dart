@@ -39,7 +39,7 @@ class _IndexScreenState extends State<IndexScreen> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: GlassAppBar(
           title: Text(tr('الفهرس')),
           bottom: TabBar(tabs: [Tab(text: tr('السور')), Tab(text: tr('الأجزاء')), Tab(text: tr('العلامات'))]),
         ),

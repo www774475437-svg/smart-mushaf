@@ -128,7 +128,7 @@ class _AsmaScreenState extends State<AsmaScreen> {
     ];
     final soft = softInk(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('أسماء الله الحسنى'))),
+      appBar: GlassAppBar(title: Text(tr('أسماء الله الحسنى'))),
       body: all.isEmpty
           ? const LoadingBody()
           : LayoutBuilder(builder: (context, box) {
@@ -224,7 +224,7 @@ class _NameScreenState extends State<NameScreen> {
         final size = readSize();
         final cur = all[_i.clamp(0, all.length - 1)];
         return Scaffold(
-          appBar: AppBar(
+          appBar: GlassAppBar(
             title: Text('${ar(_i + 1)} من ${ar(all.length)}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
             actions: [
               CopyShare('${cur.name}\n${cur.meaning}\n\n${cur.explanation}\n\n[شرح أسماء الله الحسنى، سعيد القحطاني]'),

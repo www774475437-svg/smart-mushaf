@@ -77,7 +77,7 @@ class TestsScreen extends StatelessWidget {
     final brown = brownOf(context);
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الاختبارات'))),
+      appBar: GlassAppBar(title: Text(tr('الاختبارات'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {

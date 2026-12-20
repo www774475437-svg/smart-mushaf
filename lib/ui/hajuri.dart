@@ -66,7 +66,7 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('تفسير ابن كثير — الحجوري'))),
+      appBar: GlassAppBar(title: Text(tr('تفسير ابن كثير — الحجوري'))),
       body: FutureBuilder<List<dynamic>>(
         future: f,
         builder: (context, snap) {
@@ -127,28 +127,35 @@ class _LessonsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final ls = (e['lessons'] as List).cast<Map<String, dynamic>>();
     return Scaffold(
-      appBar: AppBar(title: Text(name)),
-      body: ListView.separated(
-        padding: const EdgeInsets.only(bottom: 30),
+      appBar: GlassAppBar(title: Text(name)),
+      // the lessons sit on one white card with rounded ends, like every list in the app
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
         itemCount: ls.length,
-        separatorBuilder: (_, __) => const Divider(height: 1, indent: 60),
         itemBuilder: (context, i) {
           final l = ls[i];
           final mb = ((l['z'] as num? ?? 0) / 1048576).round();
-          return ListTile(
-            leading: CircleAvatar(
-                radius: 17,
-                backgroundColor: kEmerald.withValues(alpha: 0.12),
-                child: Text(ar(i + 1), style: const TextStyle(color: kEmerald, fontWeight: FontWeight.w700, fontSize: 13))),
+          const r = Radius.circular(22);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.vertical(top: i == 0 ? r : Radius.zero, bottom: i == ls.length - 1 ? r : Radius.zero),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+            leading: SurahNumberBadge(i + 1),
             title: Text(l['t'] as String, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.6)),
             subtitle: mb > 0 ? Text('${ar(mb)} ميجابايت', style: const TextStyle(fontSize: 12)) : null,
-            trailing: const Icon(Sf.play_circle_outline_rounded, color: kEmerald),
+            trailing: Icon(Sf.play_circle_outline_rounded, color: accentOf(false)),
             onTap: () {
               // the sheikh's site first; if it does not answer, the copy kept in the app's store
               AudioCtl.I.playUrl(l['u'] as String, 'تفسير ابن كثير — الحجوري', '$name • الدرس ${ar(i + 1)}',
                   backup: '$kStore/hajuri-tafsir-${(e['surah'] as int).toString().padLeft(3, '0')}/${l['id']}.mp3');
               toast(context, 'تشغيل الدرس ${ar(i + 1)}');
             },
+              ),
+              if (i < ls.length - 1) const Divider(height: 1, indent: 64),
+            ]),
           );
         },
       ),

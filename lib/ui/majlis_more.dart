@@ -197,7 +197,7 @@ class CertsScreen extends StatelessWidget {
     final teacher = st.isTeacher(h);
     final list = teacher ? h.certs : h.certs.where((c) => c['n'] == st.myNumber).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الشهادات')), actions: [
+      appBar: GlassAppBar(title: Text(tr('الشهادات')), actions: [
         BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Sf.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
       ]),
       body: ListView(padding: barPad(context, const EdgeInsets.only(top: 8, bottom: 40)), children: [
@@ -241,7 +241,7 @@ class _SanadScreenState extends State<SanadScreen> {
     final h = widget.h;
     final teacher = MajlisStore.I.isTeacher(h);
     return Scaffold(
-      appBar: AppBar(title: Text(h.women ? tr('سند المعلّمة وإجازتها') : tr('سند الشيخ وإجازته'))),
+      appBar: GlassAppBar(title: Text(h.women ? tr('سند المعلّمة وإجازتها') : tr('سند الشيخ وإجازته'))),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         GroupCard(children: [
           GroupTile(icon: Sf.person_rounded, color: kEmeraldDark, title: h.sheikh, subtitle: h.name, trailing: const SizedBox.shrink()),
@@ -348,7 +348,7 @@ class _CompsScreenState extends State<CompsScreen> {
   Widget build(BuildContext context) {
     final teacher = MajlisStore.I.isTeacher(h);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('المسابقات'))),
+      appBar: GlassAppBar(title: Text(tr('المسابقات'))),
       floatingActionButton: teacher
           ? FloatingActionButton.extended(
               backgroundColor: kEmerald,
@@ -413,7 +413,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final teacher = st.isTeacher(h);
     final list = teacher ? h.books : h.books.where((b) => b['n'] == st.myNumber).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('موعد خاص مع الشيخ'))),
+      appBar: GlassAppBar(title: Text(tr('موعد خاص مع الشيخ'))),
       floatingActionButton: teacher
           ? null
           : FloatingActionButton.extended(

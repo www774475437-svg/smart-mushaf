@@ -72,7 +72,7 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الحساب والنسخ الاحتياطي'))),
+      appBar: GlassAppBar(title: Text(tr('الحساب والنسخ الاحتياطي'))),
       body: ListenableBuilder(
         listenable: c,
         builder: (context, _) {

@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kIsWeb;
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/material.dart' as mat show Icon;
@@ -13,6 +12,7 @@ import 'package:flutter/services.dart';
 import '../data/layout.dart';
 import 'chroma_page.dart';
 import 'sf.dart';
+import 'zoom_route.dart';
 export 'sf.dart';
 import '../services/majlis_store.dart' show majlisVisible;
 import '../services/settings.dart';
@@ -102,9 +102,10 @@ ThemeData buildTheme(bool dark) {
     scaffoldBackgroundColor: bg,
     // one family of shapes for the whole app: clean rounded faces with a soft shadow, the word in
     // the app's green; the same in every page
+    // a page grows out of the card or row pressed and goes back into it; the edge swipe back stays
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.android: ZoomFromTapTransitions(),
+      TargetPlatform.iOS: ZoomFromTapTransitions(),
     }),
     // every box the reader writes in: the same soft white pill, on every page
     textSelectionTheme: TextSelectionThemeData(cursorColor: accentOf(dark), selectionHandleColor: accentOf(dark)),
@@ -115,8 +116,9 @@ ThemeData buildTheme(bool dark) {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: dark ? Colors.white10 : const Color(0x12000000))),
+      // writing in a box keeps it calm: a faint edge in the app's colour, not a dark ring
       focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: dark ? Colors.white38 : const Color(0x551F1B14), width: 1.3)),
+          borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: accentOf(dark).withValues(alpha: dark ? 0.35 : 0.22), width: 1)),
       hintStyle: TextStyle(color: dark ? Colors.white38 : const Color(0xFFA49E92), fontWeight: FontWeight.w500),
       labelStyle: TextStyle(color: dark ? Colors.white60 : const Color(0xFF8C8577)),
       prefixIconColor: dark ? Colors.white54 : const Color(0xFF8C8577),
@@ -209,6 +211,8 @@ ThemeData buildTheme(bool dark) {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: Colors.white.withValues(alpha: dark ? 0.12 : 0.9))),
         textStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 15, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF1C1810))),
     appBarTheme: AppBarTheme(
+      // the way back sits where the mushaf button sits on the main pages, on every page
+      leadingWidth: 70,
       backgroundColor: bg,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
@@ -309,11 +313,8 @@ class IconSquare extends StatelessWidget {
   }
 }
 
-Color rowTint(IconData icon) {
-  const tones = [0xFFFF9500, 0xFF34C759, 0xFF00C7BE, 0xFF30B0C7, 0xFF32ADE6, 0xFF007AFF, 0xFF5856D6, 0xFFAF52DE, 0xFFFF2D55, 0xFF8E8E93, 0xFFA2845E];
-  final h = ((Sf.keyOf(icon) * 2654435761) & 0x7fffffff) >> 7;
-  return Color(tones[h % tones.length]);
-}
+// one colour for every row's mark across the app (the app's own), so no page has its own colour
+Color rowTint(IconData icon) => accentOf(false);
 
 /// Crystal: what is behind shows through, blurred, under a bright edge and a soft light from above.
 /// The bottom bar, the round buttons over the pages and the floating sheets are all made of it.
@@ -351,8 +352,8 @@ class Glass extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: dark
-                    ? [Colors.white.withValues(alpha: 0.16 * tint), Colors.white.withValues(alpha: 0.07 * tint)]
-                    : [Colors.white.withValues(alpha: 0.82 * tint), Colors.white.withValues(alpha: 0.62 * tint)],
+                    ? [Colors.white.withValues(alpha: 0.12 * tint), Colors.white.withValues(alpha: 0.05 * tint)]
+                    : [Colors.white.withValues(alpha: 0.58 * tint), Colors.white.withValues(alpha: 0.40 * tint)],
               ),
               border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.9), width: 1.2),
             ),
@@ -497,8 +498,8 @@ class CrystalBack extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
-            width: 38,
-            height: 38,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
@@ -506,7 +507,7 @@ class CrystalBack extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: dark
                     ? [Colors.white.withValues(alpha: 0.18), Colors.white.withValues(alpha: 0.09)]
-                    : [Colors.white.withValues(alpha: 0.82), Colors.white.withValues(alpha: 0.60)],
+                    : [Colors.white.withValues(alpha: 0.58), Colors.white.withValues(alpha: 0.40)],
               ),
               border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.95), width: 1),
             ),
@@ -927,16 +928,20 @@ class Pills<T> extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                // the chosen one is the raised white pane with the app's colour, as in the switches
+                // over the mushaf; the others lie flat and see-through
                 decoration: BoxDecoration(
                   color: v == selected
-                      ? (isDark(context) ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14))
-                      : (isDark(context) ? Colors.white.withValues(alpha: 0.10) : const Color(0x14787880)),
+                      ? (isDark(context) ? Colors.white.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.92))
+                      : (isDark(context) ? Colors.white.withValues(alpha: 0.08) : const Color(0x14787880)),
                   borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: v == selected ? accentOf(isDark(context)).withValues(alpha: 0.35) : Colors.transparent),
+                  boxShadow: v == selected && !isDark(context) ? const [BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2))] : null,
                 ),
                 child: Text(label(v),
                     style: TextStyle(
                         fontSize: 14,
-                        color: v == selected ? (isDark(context) ? Colors.black : Colors.white) : cs.onSurface,
+                        color: v == selected ? accentOf(isDark(context)) : cs.onSurface,
                         fontWeight: v == selected ? FontWeight.w700 : FontWeight.w500)),
               ),
             ),
@@ -955,12 +960,13 @@ class SurahNumberBadge extends StatelessWidget {
       width: 40,
       height: 40,
       alignment: Alignment.center,
+      // the same soft round number on every list of the app, in the app's colour
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: kGold, width: 1.6),
-        color: kGold.withValues(alpha: 0.08),
+        border: Border.all(color: accentOf(isDark(context)).withValues(alpha: 0.30), width: 1.2),
+        color: accentOf(isDark(context)).withValues(alpha: 0.08),
       ),
-      child: Text(ar(n), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+      child: Text(ar(n), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: accentOf(isDark(context)))),
     );
   }
 }
@@ -1400,7 +1406,7 @@ class SoftButton extends StatelessWidget {
     final faces = soft
         ? (dark
             ? [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.08)]
-            : [Colors.white.withValues(alpha: 0.80), Colors.white.withValues(alpha: 0.58)])
+            : [Colors.white.withValues(alpha: 0.58), Colors.white.withValues(alpha: 0.40)])
         : (dark
             ? [const Color(0xFFF6F4EF).withValues(alpha: 0.95), const Color(0xFFE6E2DA).withValues(alpha: 0.88)]
             : [const Color(0xFF332B20).withValues(alpha: 0.93), const Color(0xFF1F1B14).withValues(alpha: 0.86)]);
@@ -1721,5 +1727,87 @@ Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
   }
   if (!await launchUrl(u, mode: LaunchMode.inAppBrowserView)) {
     await launchUrl(u, mode: LaunchMode.externalApplication);
+  }
+}
+
+
+/// The top of every inner page, laid out as on the main pages: the round way back at one end, the
+/// name in the middle, and at the other end one pane of glass holding the page's small buttons
+/// together (not loose marks, each in its own place). Buttons that are not plain marks (a menu,
+/// a word) stay beside the pane as they were.
+class GlassAppBar extends AppBar {
+  GlassAppBar({
+    super.key,
+    super.leading,
+    super.automaticallyImplyLeading,
+    super.title,
+    List<Widget>? actions,
+    super.bottom,
+    super.elevation,
+    super.backgroundColor,
+    super.foregroundColor,
+    super.surfaceTintColor,
+    super.centerTitle,
+    super.titleSpacing,
+    super.toolbarHeight,
+  }) : super(actions: _paneOf(actions));
+
+  static List<Widget>? _paneOf(List<Widget>? list) {
+    if (list == null || list.isEmpty) return list;
+    final marks = <(Widget, VoidCallback?, String?, Color?)>[];
+    final rest = <Widget>[];
+    for (final w in list) {
+      if (w is BarIcon) {
+        marks.add((w.icon, w.onPressed, w.tooltip, w.color));
+      } else if (w is IconButton && w.icon is! CrystalBack) {
+        marks.add((w.icon, w.onPressed, w.tooltip, w.color));
+      } else {
+        rest.add(w);
+      }
+    }
+    if (marks.isEmpty) return list;
+    return [...rest, _ActionPane(marks), const SizedBox(width: 14)];
+  }
+}
+
+Widget _tipped(String? tip, Widget w) => (tip == null || tip.isEmpty) ? w : Tooltip(message: tip, child: w);
+
+class _ActionPane extends StatelessWidget {
+  final List<(Widget, VoidCallback?, String?, Color?)> marks;
+  const _ActionPane(this.marks);
+  @override
+  Widget build(BuildContext context) {
+    final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
+    return Center(
+      child: Pulse(
+        low: 0.94,
+        child: Glass(
+          radius: 21,
+          child: SizedBox(
+            height: 42,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (marks.length > 1) const SizedBox(width: 4),
+              for (final m in marks)
+                Opacity(
+                  opacity: m.$2 == null ? 0.45 : 1,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: m.$2,
+                    child: _tipped(
+                      m.$3,
+                      SizedBox(
+                        width: marks.length > 1 ? 40 : 42,
+                        height: 42,
+                        child: IconTheme.merge(data: IconThemeData(size: 21, color: m.$4 ?? ink), child: Center(child: m.$1)),
+                      ),
+                    ),
+                  ),
+                ),
+              if (marks.length > 1) const SizedBox(width: 4),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -237,7 +237,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Widget build(BuildContext context) {
     final brown = brownOf(context);
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(tr('أوقات الصلاة')),
         actions: [
           BarIcon(
@@ -673,7 +673,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('إعدادات أوقات الصلاة'))),
+      appBar: GlassAppBar(title: Text(tr('إعدادات أوقات الصلاة'))),
       body: ListenableBuilder(
         listenable: PrayerCtl.I,
         builder: (context, _) {

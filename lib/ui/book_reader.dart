@@ -313,7 +313,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         final marked = BookMarks.I.marked(b.id, _i);
         final vp = b.volPage(_i);
         return Scaffold(
-          appBar: AppBar(
+          appBar: GlassAppBar(
             titleSpacing: 0,
             title: InkWell(
               onTap: _goTo,

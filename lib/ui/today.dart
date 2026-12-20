@@ -246,7 +246,7 @@ class TodayEditScreen extends StatelessWidget {
     final ds = DayStore.I;
     const days = ['لا يوم', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
     return Scaffold(
-      appBar: AppBar(title: Text(tr('وِرد اليوم'))),
+      appBar: GlassAppBar(title: Text(tr('وِرد اليوم'))),
       body: ListenableBuilder(
         listenable: ds,
         builder: (context, _) {

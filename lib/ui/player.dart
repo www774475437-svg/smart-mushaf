@@ -1512,7 +1512,7 @@ class _WatchBgDevScreenState extends State<WatchBgDevScreen> {
         final list = c.wbg;
         final ready = {for (final b in WatchBgs.I.shared) b.id: b};
         return Scaffold(
-          appBar: AppBar(title: Text(tr('خلفيات المشاهدة للجميع'))),
+          appBar: GlassAppBar(title: Text(tr('خلفيات المشاهدة للجميع'))),
           body: !c.isDev
               ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
               : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
@@ -1643,7 +1643,7 @@ class _BgNetSearchScreenState extends State<BgNetSearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('صور من الإنترنت'))),
+      appBar: GlassAppBar(title: Text(tr('صور من الإنترنت'))),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),

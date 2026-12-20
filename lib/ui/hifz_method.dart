@@ -663,7 +663,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
   Widget build(BuildContext context) {
     final active = s != null;
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(active ? _name() : tr('طريقة الحفظ'), style: const TextStyle(fontSize: 17)),
         actions: [
           if (active)

@@ -263,7 +263,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
     final soft = softInk(context);
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('ميدان الحفظ')), actions: [
+      appBar: GlassAppBar(title: Text(tr('ميدان الحفظ')), actions: [
         BarIcon(tooltip: tr('تحديث'), icon: const Icon(Sf.refresh_rounded), onPressed: () => Cloud.I.arenaLoad(force: true)),
         const SizedBox(width: 4),
       ]),

@@ -98,7 +98,7 @@ class _NotesScreenState extends State<NotesScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-      appBar: AppBar(title: Text(tr('ملاحظاتي')), bottom: TabBar(tabs: [Tab(text: tr('على الآيات')), Tab(text: tr('على الكتب'))])),
+      appBar: GlassAppBar(title: Text(tr('ملاحظاتي')), bottom: TabBar(tabs: [Tab(text: tr('على الآيات')), Tab(text: tr('على الكتب'))])),
       body: TabBarView(children: [ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -379,7 +379,7 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
         ]),
       );
     }
-    return Scaffold(appBar: AppBar(title: Text(tr('اختبار أول الآية'))), body: body);
+    return Scaffold(appBar: GlassAppBar(title: Text(tr('اختبار أول الآية'))), body: body);
   }
 }
 

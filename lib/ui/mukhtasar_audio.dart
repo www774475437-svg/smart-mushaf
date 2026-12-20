@@ -24,7 +24,7 @@ class MukhtasarAudioScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: const Text(kMukhtasarAudioName)),
+      appBar: GlassAppBar(title: const Text(kMukhtasarAudioName)),
       body: ListView(
         padding: barPad(context, const EdgeInsets.only(bottom: 30)),
         children: [

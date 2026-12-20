@@ -1331,11 +1331,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final badN = state.values.where((v) => v == 2 || v == 3 || v == 6).length;
     final tkN = state.values.where((v) => v == 4).length;
     if (!MushafLayout.I.ready) {
-      return Scaffold(appBar: AppBar(title: Text(tr('التسميع'))), body: Center(child: Text(tr('صفحات المصحف غير متوفرة'))));
+      return Scaffold(appBar: GlassAppBar(title: Text(tr('التسميع'))), body: Center(child: Text(tr('صفحات المصحف غير متوفرة'))));
     }
     return Scaffold(
       backgroundColor: col.bg,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         backgroundColor: col.soft,
         automaticallyImplyLeading: false,
         leading: IconButton(tooltip: tr('خروج'), icon: const Icon(Sf.close_rounded, size: 28), onPressed: () => Navigator.maybePop(context)),

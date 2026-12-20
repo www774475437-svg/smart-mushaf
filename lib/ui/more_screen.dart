@@ -24,7 +24,7 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
-      appBar: AppBar(title: Text(tr('المزيد'))),
+      appBar: GlassAppBar(title: Text(tr('المزيد'))),
       body: ListView(
         padding: EdgeInsets.only(bottom: barRoom(context)),
         children: [
@@ -104,7 +104,7 @@ class HifzMapScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('خريطة الحفظ'))),
+      appBar: GlassAppBar(title: Text(tr('خريطة الحفظ'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {

@@ -65,7 +65,7 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
     final tfs = n > 800 ? 11.5 : (n > 500 ? 12.5 : (n > 280 ? 13.5 : 14.5));
     final gold = light ? kGoldDeep : kGold;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('مشاركة كصورة'))),
+      appBar: GlassAppBar(title: Text(tr('مشاركة كصورة'))),
       body: ListView(
         padding: barPad(context, const EdgeInsets.all(16)),
         children: [

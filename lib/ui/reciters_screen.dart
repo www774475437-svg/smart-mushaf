@@ -145,7 +145,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: GlassAppBar(
           title: Text(tr('القرّاء')),
           bottom: TabBar(tabs: [
             Tab(text: tr('مع تظليل الآية')),
@@ -361,7 +361,7 @@ class ReciterSurahsScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(actions: [FavReciterButton(r.id), const SizedBox(width: 4)]),
+      appBar: GlassAppBar(actions: [FavReciterButton(r.id), const SizedBox(width: 4)]),
       body: ListenableBuilder(
         listenable: AudioCtl.I,
         builder: (context, _) {

@@ -160,7 +160,7 @@ class HonourScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = [...h.members]..sort((a, b) => b.week != a.week ? b.week - a.week : (b.streak != a.streak ? b.streak - a.streak : b.minutes - a.minutes));
     return Scaffold(
-      appBar: AppBar(title: Text(tr('لوحة الشرف'))),
+      appBar: GlassAppBar(title: Text(tr('لوحة الشرف'))),
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 40)), children: [
         Text(tr('أكثر الطلاب التزامًا هذا الأسبوع'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 10),
@@ -278,12 +278,12 @@ class _TestScreenState extends State<TestScreen> {
   @override
   Widget build(BuildContext context) {
     final q = QuranData.I;
-    if (picks.isEmpty) return Scaffold(appBar: AppBar(), body: Center(child: Text(tr('لا آيات للاختبار.'))));
+    if (picks.isEmpty) return Scaffold(appBar: GlassAppBar(), body: Center(child: Text(tr('لا آيات للاختبار.'))));
     final ay = q.ayahs[picks[i]];
     final words = ay.text.split(' ');
     final head = words.take(3).join(' ');
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.alike ? tr('اختبار المتشابهات') : tr('اختبار')} • ${widget.m.name}')),
+      appBar: GlassAppBar(title: Text('${widget.alike ? tr('اختبار المتشابهات') : tr('اختبار')} • ${widget.m.name}')),
       body: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(children: [
@@ -402,7 +402,7 @@ class CardsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = h.reports.where((r) => r['to'] == number).toList();
     return Scaffold(
-      appBar: AppBar(title: Text('${tr('بطاقات')} $name')),
+      appBar: GlassAppBar(title: Text('${tr('بطاقات')} $name')),
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 40)), children: [
         if (list.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا بطاقات بعد. تُكتب البطاقة بعد كل تسميع على الشيخ.'), textAlign: TextAlign.center)),
         for (final r in list.reversed)
@@ -513,7 +513,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
           if (h == null ? l['pub'] == true : (x == h || l['pub'] == true)) (x, l)
     ]..sort((a, b) => ((b.$2['t'] as num) - (a.$2['t'] as num)).toInt());
     return Scaffold(
-      appBar: AppBar(title: Text(h == null ? tr('الدروس العامة') : tr('الدروس'))),
+      appBar: GlassAppBar(title: Text(h == null ? tr('الدروس العامة') : tr('الدروس'))),
       floatingActionButton: teacher
           ? FloatingActionButton.extended(
               backgroundColor: kEmerald, foregroundColor: Colors.white, onPressed: () => _add(h!), icon: const Icon(Sf.add_rounded), label: Text(tr('درس جديد')))

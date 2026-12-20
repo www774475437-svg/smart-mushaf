@@ -27,6 +27,13 @@ d['CFBundleURLTypes'] = [{'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['
 # on the iPad the app fills the screen and stays upright, like on the phone
 d['UIRequiresFullScreen'] = True
 d['UISupportedInterfaceOrientations~ipad'] = ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown']
+# a long press on the icon: four quick doors, with the phone's own symbols
+d['UIApplicationShortcutItems'] = [
+    {'UIApplicationShortcutItemType': 'page', 'UIApplicationShortcutItemTitle': 'أكمل القراءة', 'UIApplicationShortcutItemIconSymbolName': 'book'},
+    {'UIApplicationShortcutItemType': 'pl', 'UIApplicationShortcutItemTitle': 'استمع إلى الصفحة', 'UIApplicationShortcutItemIconSymbolName': 'headphones'},
+    {'UIApplicationShortcutItemType': 'ts', 'UIApplicationShortcutItemTitle': 'التسميع', 'UIApplicationShortcutItemIconSymbolName': 'mic'},
+    {'UIApplicationShortcutItemType': 'pr', 'UIApplicationShortcutItemTitle': 'أوقات الصلاة', 'UIApplicationShortcutItemIconSymbolName': 'clock'},
+]
 p.write_bytes(plistlib.dumps(d))
 
 # deployment target (the speech and recognition plugins need a recent iOS)

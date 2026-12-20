@@ -618,7 +618,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
     final bottom = MediaQuery.of(context).padding.bottom;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,

@@ -28,7 +28,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final card = Theme.of(context).cardColor;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('المصحف الموضوعي'))),
+      appBar: GlassAppBar(title: Text(tr('المصحف الموضوعي'))),
       body: ListenableBuilder(
         listenable: AppSettings.I,
         builder: (context, _) => ListView(

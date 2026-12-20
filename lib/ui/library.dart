@@ -477,7 +477,7 @@ class _ShelfScreenState extends State<ShelfScreen> {
     }
     final names = groups.keys.toList()..sort();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: GlassAppBar(title: Text(widget.title)),
       body: ListView(
         padding: barPad(context, const EdgeInsets.only(bottom: 40)),
         children: [
@@ -523,7 +523,7 @@ class _DhikrShelf extends StatelessWidget {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     const ok = SizedBox(width: 48, height: 48, child: Icon(Sf.check_circle_rounded, color: Color(0xFF2E7D5B), size: 24));
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الأذكار والدعاء'))),
+      appBar: GlassAppBar(title: Text(tr('الأذكار والدعاء'))),
       body: ListView(padding: barPad(context, const EdgeInsets.only(top: 12, bottom: 40)), children: [
         ListCard([
           RowTile(

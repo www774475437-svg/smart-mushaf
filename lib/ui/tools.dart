@@ -59,7 +59,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
     final round = _t > 0 ? _n ~/ _t : 0;
     final inRound = _t > 0 ? _n % _t : _n;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('المسبحة'))),
+      appBar: GlassAppBar(title: Text(tr('المسبحة'))),
       body: SafeArea(
         child: Column(children: [
           SizedBox(
@@ -355,7 +355,7 @@ class _HijriScreenState extends State<HijriScreen> {
           child: Text(tr(t), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(tr('التقويم الهجري'))),
+      appBar: GlassAppBar(title: Text(tr('التقويم الهجري'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 10),
         children: [
@@ -518,7 +518,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(tr('حاسبة الزكاة'))),
+      appBar: GlassAppBar(title: Text(tr('حاسبة الزكاة'))),
       body: ListView(
         padding: barPad(context, const EdgeInsets.fromLTRB(16, 12, 16, 40)),
         children: [
@@ -602,7 +602,7 @@ class _QadaScreenState extends State<QadaScreen> {
           ]),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(tr('قضاء رمضان'))),
+      appBar: GlassAppBar(title: Text(tr('قضاء رمضان'))),
       body: ListView(
         padding: barPad(context, const EdgeInsets.fromLTRB(16, 12, 16, 40)),
         children: [

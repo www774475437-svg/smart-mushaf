@@ -62,7 +62,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
     final q = QuranData.I;
     final n = q.surahCount[s];
     return Scaffold(
-        appBar: AppBar(title: Text(tr('الحفظ والتسميع'))),
+        appBar: GlassAppBar(title: Text(tr('الحفظ والتسميع'))),
         body: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
@@ -615,7 +615,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
     final useDisplay = display.length == words.length;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text('التسميع • ${surahName(ay.s)}')),
+      appBar: GlassAppBar(title: Text('التسميع • ${surahName(ay.s)}')),
       body: ListView(
         padding: barPad(context, const EdgeInsets.all(16)),
         children: [
@@ -777,7 +777,7 @@ class _HideTestScreenState extends State<HideTestScreen> {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('اختبار الإخفاء'))),
+      appBar: GlassAppBar(title: Text(tr('اختبار الإخفاء'))),
       body: Column(
         children: [
           Padding(

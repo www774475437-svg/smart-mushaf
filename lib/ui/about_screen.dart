@@ -21,7 +21,7 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final soft = softInk(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('عن التطبيق'))),
+      appBar: GlassAppBar(title: Text(tr('عن التطبيق'))),
       body: ListTileTheme(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
         child: ListView(padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20), children: [
@@ -129,7 +129,7 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
           ]),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الأجر بالنشر'))),
+      appBar: GlassAppBar(title: Text(tr('الأجر بالنشر'))),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
         SoftCard(
           radius: 26,

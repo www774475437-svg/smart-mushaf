@@ -210,7 +210,7 @@ class _QuranCountsScreenState extends State<QuranCountsScreen> {
     final qc = QCount.I;
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('أعداد القرآن'))),
+      appBar: GlassAppBar(title: Text(tr('أعداد القرآن'))),
       body: !_ready
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -354,7 +354,7 @@ class CountPlacesScreen extends StatelessWidget {
     final q = QuranData.I;
     final brown = brownOf(context);
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: GlassAppBar(title: Text(title)),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
@@ -453,7 +453,7 @@ class _CountFlipScreenState extends State<CountFlipScreen> {
     final ay = q.ayahs[widget.places[_i].$1];
     final brown = brownOf(context);
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           Text('${tr('موضع')} ${ar(_i + 1)} ${tr('من')} ${ar(widget.places.length)} • ${surahName(ay.s)} ${ar(ay.a)}', style: TextStyle(fontSize: 12.5, color: softInk(context))),

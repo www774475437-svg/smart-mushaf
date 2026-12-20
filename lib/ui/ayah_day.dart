@@ -103,7 +103,7 @@ class _AyahDayScreenState extends State<AyahDayScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('آية اليوم'))),
+      appBar: GlassAppBar(title: Text(tr('آية اليوم'))),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
         Text(tr(_week[now.weekday - 1]), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: soft, fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),

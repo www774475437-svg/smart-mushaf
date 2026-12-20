@@ -49,7 +49,7 @@ class _HifzPlanScreenState extends State<HifzPlanScreen> {
   Widget build(BuildContext context) {
     final q = QuranData.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('خطة الحفظ اليومية'))),
+      appBar: GlassAppBar(title: Text(tr('خطة الحفظ اليومية'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {

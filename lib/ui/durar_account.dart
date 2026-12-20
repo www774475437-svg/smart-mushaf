@@ -26,7 +26,7 @@ class DurarTermsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final brown = brownOf(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('شروط الاستخدام'))),
+      appBar: GlassAppBar(title: Text(tr('شروط الاستخدام'))),
       body: Column(children: [
         Expanded(
           child: ListView(padding: EdgeInsets.fromLTRB(18, 10, 18, ask ? 16 : barRoom(context) + 20), children: [
@@ -157,7 +157,7 @@ class BlockedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = DurarStore.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('المحجوبون'))),
+      appBar: GlassAppBar(title: Text(tr('المحجوبون'))),
       body: ListenableBuilder(
         listenable: s,
         builder: (context, _) => s.blocked.isEmpty

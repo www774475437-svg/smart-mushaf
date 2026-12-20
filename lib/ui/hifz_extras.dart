@@ -98,7 +98,7 @@ class AchievementsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الأهداف والأوسمة'))),
+      appBar: GlassAppBar(title: Text(tr('الأهداف والأوسمة'))),
       body: ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {
@@ -237,7 +237,7 @@ class _BackupScreenState extends State<BackupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('النسخ الاحتياطي'))),
+      appBar: GlassAppBar(title: Text(tr('النسخ الاحتياطي'))),
       body: ListView(
         padding: barPad(context, const EdgeInsets.only(bottom: 30)),
         children: [

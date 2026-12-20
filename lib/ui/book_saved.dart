@@ -196,7 +196,7 @@ class BookSavedScreen extends StatelessWidget {
   const BookSavedScreen({super.key, required this.onOpen});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(tr('محفوظات الكتب'))),
+        appBar: GlassAppBar(title: Text(tr('محفوظات الكتب'))),
         body: BookSavedList(onOpen: onOpen),
       );
 }

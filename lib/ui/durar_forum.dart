@@ -273,7 +273,7 @@ class _ForumScreenState extends State<ForumScreen> {
         final brown = brownOf(context), soft = softInk(context);
         final open = c.forumWho == 0;
         return Scaffold(
-          appBar: AppBar(
+          appBar: GlassAppBar(
             centerTitle: false,
             title: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(tr('المنتدى')),
@@ -476,7 +476,7 @@ class ForumAdminScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: Text(tr('إشراف المنتدى'))),
+        appBar: GlassAppBar(title: Text(tr('إشراف المنتدى'))),
         body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 0, 16, 40)), children: [
           _head(context, 'المراجعة'),
           if (c.can('rep')) _row(context, Sf.flag_outlined, 'البلاغات', 'رسائل بلّغ عنها الأعضاء', () => go(const ReportsScreen())),
@@ -537,7 +537,7 @@ class ReportsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Cloud.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('البلاغات'))),
+      appBar: GlassAppBar(title: Text(tr('البلاغات'))),
       body: StreamBuilder(
         stream: c.reportsStream(),
         builder: (context, sn) {
@@ -588,7 +588,7 @@ class BansScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Cloud.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الموقوفون'))),
+      appBar: GlassAppBar(title: Text(tr('الموقوفون'))),
       body: ListenableBuilder(
         listenable: c,
         builder: (context, _) => c.bans.isEmpty
@@ -621,7 +621,7 @@ class ModsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Cloud.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('المشرفون'))),
+      appBar: GlassAppBar(title: Text(tr('المشرفون'))),
       body: ListenableBuilder(
         listenable: c,
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 40), children: [
@@ -649,7 +649,7 @@ class DmScreen extends StatelessWidget {
     final asDev = who != c.uid;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(asDev ? name : tr('راسل المطوّر'))),
+      appBar: GlassAppBar(title: Text(asDev ? name : tr('راسل المطوّر'))),
       body: Column(children: [
         Expanded(
           child: StreamBuilder(
@@ -701,7 +701,7 @@ class InboxScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Cloud.I;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الرسائل'))),
+      appBar: GlassAppBar(title: Text(tr('الرسائل'))),
       body: StreamBuilder(
         stream: c.inboxStream(),
         builder: (context, sn) {
@@ -771,7 +771,7 @@ class DevBoxScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: Text(tr('خانة المطوّر'))),
+        appBar: GlassAppBar(title: Text(tr('خانة المطوّر'))),
         body: !c.isDev
             ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
             : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [

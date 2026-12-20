@@ -258,7 +258,7 @@ class _IssueCertScreenState extends State<IssueCertScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('${tr('شهادة لـ')} ${m.name}')),
+      appBar: GlassAppBar(title: Text('${tr('شهادة لـ')} ${m.name}')),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
@@ -366,7 +366,7 @@ class _CertScreenState extends State<CertScreen> {
     final c = widget.c;
     final m = widget.h.member('${c['n']}');
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الشهادة')), actions: [
+      appBar: GlassAppBar(title: Text(tr('الشهادة')), actions: [
         BarIcon(
             tooltip: tr('مشاركة'),
             onPressed: busy ? null : _share,
@@ -437,7 +437,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('توقيع الشيخ'))),
+      appBar: GlassAppBar(title: Text(tr('توقيع الشيخ'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
@@ -493,7 +493,7 @@ class StudentProfileScreen extends StatelessWidget {
     final certs = h.certs.where((c) => c['n'] == m.number).toList();
     final done = m.plan.where((p) => p['done'] == true).length;
     return Scaffold(
-      appBar: AppBar(title: Text(m.name)),
+      appBar: GlassAppBar(title: Text(m.name)),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),

@@ -26,7 +26,8 @@ Map<String, int> statSeries(int kind) {
 const statTitles = ['القراءة', 'التسميع', 'الأذكار'];
 const statIcons = [Sf.article_rounded, Sf.mic_rounded, Sf.wb_twilight_rounded];
 const statUnits = ['صفحة', 'صفحة', 'ذكر'];
-const statTones = [Color(0xFF8A5E24), Color(0xFF2F6C8A), Color(0xFF6B4FA0)];
+// one colour for all three cards, the app's own
+List<Color> get statTones => List.filled(3, accentOf(false));
 
 /// The cards of the week on «تصفح»: reading, reciting and the remembrances, each with its seven
 /// bars; a swipe moves between them and a press opens the full statistics of that card.
@@ -37,7 +38,8 @@ class StatCards extends StatefulWidget {
 }
 
 class _StatCardsState extends State<StatCards> {
-  final _pc = PageController(viewportFraction: 0.92);
+  // a good part of the next card shows at the side, so it is plain there is more to swipe to
+  final _pc = PageController(viewportFraction: 0.86);
   int _at = 0;
 
   @override
@@ -54,10 +56,11 @@ class _StatCardsState extends State<StatCards> {
         height: 252,
         child: PageView.builder(
           controller: _pc,
+          padEnds: false,
           itemCount: 3,
           onPageChanged: (i) => setState(() => _at = i),
           itemBuilder: (context, k) => Padding(
-            padding: const EdgeInsets.fromLTRB(5, 8, 5, 6),
+            padding: EdgeInsetsDirectional.fromSTEB(k == 0 ? 16 : 5, 8, k == 2 ? 16 : 5, 6),
             child: _WeekCard(kind: k),
           ),
         ),
@@ -484,7 +487,7 @@ class _StatsScreenState extends State<StatsScreen> {
   Widget build(BuildContext context) {
     final m = statSeries(kind);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('الإحصائيات'))),
+      appBar: GlassAppBar(title: Text(tr('الإحصائيات'))),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
         _seg(statTitles, kind, (i) => setState(() => kind = i)),
         const SizedBox(height: 10),

@@ -82,7 +82,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
       builder: (context, _) => DefaultTabController(
         length: 4,
         child: Scaffold(
-          appBar: AppBar(
+          appBar: GlassAppBar(
             title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(h.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               Text('${tr('أنت هنا')}: ${tr(roleName(role, woman: h.women))}', style: const TextStyle(fontSize: 11.5)),
@@ -953,7 +953,7 @@ class _StudentScreenState extends State<StudentScreen> {
     final days = m.days.toSet();
     final mine = h.reports.where((r) => r['to'] == m.number).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(m.name), actions: [
+      appBar: GlassAppBar(title: Text(m.name), actions: [
         BarIcon(tooltip: tr('تشجيع ورسالة خاصة'), icon: const Icon(Sf.emoji_events_outlined), onPressed: _cheer),
       ]),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
@@ -1347,7 +1347,7 @@ class _LiveScreenState extends State<LiveScreen> {
         final handUp = h.hands.contains(st.myNumber);
         final speaking = h.speaker == st.myNumber;
         return Scaffold(
-        appBar: AppBar(
+        appBar: GlassAppBar(
           title: Text('${tr('حلقة')} ${h.name}'),
           actions: [
             BarIcon(tooltip: tr('البث الصوتي'), icon: const Icon(Sf.graphic_eq_rounded), onPressed: () => showSoon(context, title: tr('البث الصوتي المباشر'))),
