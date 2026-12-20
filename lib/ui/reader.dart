@@ -28,6 +28,7 @@ import 'topics_screen.dart';
 import 'mushaf_lines.dart';
 import 'player.dart';
 import 'reciter_sheet.dart';
+import 'read_way.dart';
 import 'search.dart';
 import 'tasmee.dart';
 import '../data/tafsir.dart';
@@ -378,7 +379,12 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   // ---------- auto scroll ----------
-  void _startAuto() {
+  Future<void> _startAuto() async {
+    // the mushaf itself: sideways or upward is asked first, unless the reader fixed his choice
+    if (AppSettings.I.books.isEmpty && !readWayFixed()) {
+      final v = await askReadWay(context);
+      if (v == null || !mounted) return;
+    }
     setState(() {
       autoOn = true;
       autoPaused = false;
@@ -1745,13 +1751,16 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                 ),
                 Text(tr('طريقة القراءة'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Seg<bool>(
-                  values: const [false, true],
-                  selected: st.scrollMode,
-                  label: (v) => v ? 'تمرير عمودي' : 'تقليب الصفحات',
-                  onChanged: (v) => st.scrollMode = v,
+                ReadWayCards(vertical: st.scrollMode, onChanged: (v) => st.scrollMode = v),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(tr('اعتمد هذه الطريقة في التمرير التلقائي'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  subtitle: Text(tr('إن أطفأته سُئلت عنها كلما بدأت التمرير التلقائي'), style: const TextStyle(fontSize: 11.5)),
+                  value: readWayFixed(),
+                  onChanged: (v) => st.setNum('autoWayFixed', v ? 1 : 0),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 if (MushafLayout.I.ready && quranFont() == 'UthmanicHafs' && st.books.isEmpty) ...[
                   Text('${tr('التقريب')}: ${ar(st.numOf('zoom', 100).clamp(100, 240).toInt())}٪', style: const TextStyle(fontWeight: FontWeight.w700)),
                   Slider(
