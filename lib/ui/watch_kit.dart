@@ -622,6 +622,12 @@ class _WatchStageState extends State<WatchStage> {
   String _sub = '';
   String _subFor = '';
 
+  // a long tafsir or translation is shown in parts, one after the other, each long enough to be read
+  List<String> _parts = const [];
+  String _partsKey = '';
+  int _part = 0;
+  DateTime _partAt = DateTime.now();
+
   @override
   void initState() {
     super.initState();
@@ -713,7 +719,46 @@ class _WatchStageState extends State<WatchStage> {
     return out;
   }
 
+  /// The writing cut at words into parts that each fit in the given lines.
+  List<String> _split(String text, TextStyle style, double width, int lines, TextDirection dir) {
+    final key = '${text.hashCode}|${width.round()}|${style.fontSize}|$lines';
+    if (key == _partsKey) return _parts;
+    final words = text.split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+    final out = <String>[];
+    var cur = '';
+    bool fits(String t) {
+      final tp = TextPainter(text: TextSpan(text: '$t …', style: style), textDirection: dir, textAlign: TextAlign.center, maxLines: lines)
+        ..layout(maxWidth: width);
+      return !tp.didExceedMaxLines;
+    }
+
+    for (final wd in words) {
+      final next = cur.isEmpty ? wd : '$cur $wd';
+      if (cur.isNotEmpty && !fits(next)) {
+        out.add(cur);
+        cur = wd;
+      } else {
+        cur = next;
+      }
+    }
+    if (cur.isNotEmpty) out.add(cur);
+    _partsKey = key;
+    _parts = out.isEmpty ? [text] : out;
+    _part = 0;
+    _partAt = DateTime.now();
+    return _parts;
+  }
+
   void _step() {
+    if (_parts.length > 1 && _part < _parts.length - 1 && AudioCtl.I.playing && mounted) {
+      final stay = math.max(3.5, _parts[_part].length / 13.0);
+      if (DateTime.now().difference(_partAt).inMilliseconds > stay * 1000) {
+        setState(() {
+          _part++;
+          _partAt = DateTime.now();
+        });
+      }
+    }
     final g = _g;
     if (g == null || !mounted) return;
     final body = [for (final e in _words(g)) if (!e.$2.end) e.$2];
@@ -784,15 +829,26 @@ class _WatchStageState extends State<WatchStage> {
                 ),
               ),
               if (_sub.isNotEmpty && !_page)
-                Padding(
-                  padding: EdgeInsets.only(bottom: h * 0.02, left: w * 0.03, right: w * 0.03),
-                  child: Text(_sub,
-                      maxLines: widget.full || h > w ? 3 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      textDirection: AppSettings.I.textOf('wSub') == 'en' ? TextDirection.ltr : null,
-                      style: TextStyle(color: watchSubColor(ink), fontSize: (u * 0.034).clamp(10.5, 22.0), height: 1.55)),
-                ),
+                Builder(builder: (context) {
+                  final lines = widget.full || h > w ? 3 : 2;
+                  final style = TextStyle(color: watchSubColor(ink), fontSize: (u * 0.034).clamp(10.5, 22.0), height: 1.55);
+                  final dir = AppSettings.I.textOf('wSub') == 'en' ? TextDirection.ltr : TextDirection.rtl;
+                  final parts = _split(_sub, style, w * 0.94, lines, dir);
+                  final i = _part.clamp(0, parts.length - 1);
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: h * 0.02, left: w * 0.03, right: w * 0.03),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 350),
+                      child: Text(parts[i] + (i < parts.length - 1 ? ' …' : ''),
+                          key: ValueKey('$i:${parts.length}'),
+                          maxLines: lines + 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          textDirection: dir,
+                          style: style),
+                    ),
+                  );
+                }),
               Row(children: [
                 Flexible(
                   child: Text(a.customTitle == null ? r.name : (a.customSub ?? ''),
