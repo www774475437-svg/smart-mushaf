@@ -525,6 +525,25 @@ class AudioCtl extends ChangeNotifier {
   }
 
   Timer? _sleep;
+  /// The file being played holds the whole surah (a continuous recitation timed by ayah).
+  bool get wholeFile => _timing != null;
+
+  /// Where the current ayah lies in the file being played (ms), when it is known.
+  (int, int)? ayahSpan() {
+    final g = currentG;
+    if (g == null) return null;
+    final t = _timing;
+    if (t != null) {
+      final a = QuranData.I.ayahs[g].a;
+      for (final e in t) {
+        if (e[0] == a) return (e[1], e[2]);
+      }
+      return null;
+    }
+    final d = player.duration?.inMilliseconds ?? 0;
+    return d > 0 ? (0, d) : null;
+  }
+
   /// How far the reciter is through the ayah he is reading (0 to 1), as well as it can be known.
   double ayahProgress() {
     final ms = player.position.inMilliseconds;

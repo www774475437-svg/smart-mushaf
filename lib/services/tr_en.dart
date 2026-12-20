@@ -1139,4 +1139,10 @@ const Map<String, String> kEnMore = {
   'ص': 'p.',
   'ملوّن بالتجويد': 'Tajweed colours',
   'عثماني': 'Uthmani',
+  'شكل العرض': 'Display',
+  'صفحة المصحف': 'Mushaf page',
+  'حجم الكتابة': 'Text size',
+  'إضاءة الكلمة مع القارئ': 'Light the word as recited',
+  'بتوقيت «القرآن كروما» الدقيق لهذا القارئ': 'Exact Quran Chroma timing for this reciter',
+  'تقريبية لهذا القارئ؛ الدقيقة لقرّاء «القرآن كروما»': 'Approximate for this reciter; exact for Quran Chroma reciters',
 };

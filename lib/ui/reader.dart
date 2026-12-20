@@ -517,10 +517,26 @@ class _MushafScreenState extends State<MushafScreen> {
             child: Stack(
             children: [
               Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => bars = !bars),
-                  child: scroll ? _scrollView() : (mode == 2 ? _bookScroll() : _pageView()),
+                child: NotificationListener<ScrollNotification>(
+                  // while the pages move the player draws itself small, then comes back
+                  onNotification: (n) {
+                    if (n.depth > 1) return false;
+                    if (n is ScrollStartNotification || (n is ScrollUpdateNotification && n.dragDetails != null)) {
+                      _calm?.cancel();
+                      if (!_moving && AudioCtl.I.active) setState(() => _moving = true);
+                    } else if (n is ScrollEndNotification) {
+                      _calm?.cancel();
+                      _calm = Timer(const Duration(milliseconds: 1400), () {
+                        if (mounted && _moving) setState(() => _moving = false);
+                      });
+                    }
+                    return false;
+                  },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => bars = !bars),
+                    child: scroll ? _scrollView() : (mode == 2 ? _bookScroll() : _pageView()),
+                  ),
                 ),
               ),
               _topBar(col),
@@ -601,6 +617,9 @@ class _MushafScreenState extends State<MushafScreen> {
       },
     );
   }
+
+  bool _moving = false;
+  Timer? _calm;
 
   // Two fingers on the mushaf page bring it closer or send it back (the page then flows and scrolls).
   final Map<int, Offset> _fingers = {};
@@ -1034,6 +1053,7 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             AudioBar(
               page: page,
+              compact: _moving,
               onPlay: _playPage,
               onLocate: () {
                 final g = AudioCtl.I.currentG;
@@ -1567,7 +1587,10 @@ class AudioBar extends StatelessWidget {
 
   /// Jumps back to the page of the ayah being recited.
   final VoidCallback? onLocate;
-  const AudioBar({super.key, this.page, this.onPlay, this.onLocate});
+
+  /// The pages are moving: the player keeps small.
+  final bool compact;
+  const AudioBar({super.key, this.page, this.onPlay, this.onLocate, this.compact = false});
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -1594,7 +1617,7 @@ class AudioBar extends StatelessWidget {
           );
         }
         if (!a.active && onPlay == null) return const SizedBox.shrink();
-        if (a.active) return MiniPlayer(page: page, onLocate: onLocate, dark: dark);
+        if (a.active) return MiniPlayer(page: page, onLocate: onLocate, dark: dark, compact: compact);
         final q = QuranData.I;
         final r = a.playingReciter ?? Reciters.I.current;
         String title = a.active ? (a.customTitle ?? r.name) : Reciters.I.current.name;

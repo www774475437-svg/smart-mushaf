@@ -16,6 +16,7 @@ import '../data/tafsir.dart';
 import '../services/audio.dart';
 import '../services/cloud.dart';
 import '../services/settings.dart';
+import '../services/word_timing.dart';
 import '../services/tr.dart';
 import 'common.dart';
 
@@ -364,7 +365,37 @@ const List<String> kWatchFonts = ['مصحف المدينة بألوان التج
 /// The same, short, for the little buttons.
 const List<String> kWatchFontsShort = ['ملوّن بالتجويد', 'مصحف المدينة', 'عثماني'];
 
-/// The stage of «المشاهدة»: the ayah being recited, large, over the chosen background.
+/// How the word now being said is known: from the times «القرآن كروما» measured, by reckoning, or not at all.
+enum WordSource { precise, reckoned, none }
+
+/// The word now being said in the ayah now being recited, counted from 0 among its [n] words.
+(int?, WordSource) wordNow(int g, List<LWord> words) {
+  final a = AudioCtl.I;
+  if (!a.active || a.currentG != g || words.isEmpty) return (null, WordSource.none);
+  final ay = QuranData.I.ayahs[g];
+  final r = a.playingReciter ?? Reciters.I.current;
+  final ms = a.player.position.inMilliseconds;
+  final whole = a.wholeFile;
+  if (WordTiming.I.has(r)) {
+    final w = WordTiming.I.wordAt(r, ay.s, ay.a, ms, whole: whole);
+    if (w != null) return (w.clamp(0, words.length - 1), WordSource.precise);
+  }
+  // no measured times: the ayah's time shared by the length of its words
+  final span = a.ayahSpan();
+  if (span == null || span.$2 <= span.$1) return (null, WordSource.none);
+  final p = ((ms - span.$1) / (span.$2 - span.$1)).clamp(0.0, 0.999);
+  final lens = [for (final w in words) math.max(2, w.t.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '').length)];
+  final total = lens.fold<int>(0, (x, y) => x + y);
+  var acc = 0.0;
+  for (var i = 0; i < lens.length; i++) {
+    acc += lens[i] / total;
+    if (p < acc) return (i, WordSource.reckoned);
+  }
+  return (lens.length - 1, WordSource.reckoned);
+}
+
+/// The stage of «المشاهدة»: the ayah being recited, large, over the chosen background, the word now
+/// said lit; or the whole page of the mushaf with the ayah lit.
 class WatchStage extends StatefulWidget {
   /// The whole screen, turned on its side on a phone.
   final bool full;
@@ -375,8 +406,9 @@ class WatchStage extends StatefulWidget {
 
 class _WatchStageState extends State<WatchStage> {
   Timer? _tick;
-  int _chunk = 0;
   int? _g;
+  int? _word;
+  WordSource _src = WordSource.none;
   String _sub = '';
   String _subFor = '';
 
@@ -387,7 +419,7 @@ class _WatchStageState extends State<WatchStage> {
     AudioCtl.I.addListener(_on);
     AppSettings.I.addListener(_on);
     WatchBgs.I.addListener(_on);
-    _tick = Timer.periodic(const Duration(milliseconds: 350), (_) => _step());
+    _tick = Timer.periodic(const Duration(milliseconds: 90), (_) => _step());
     _g = AudioCtl.I.currentG;
     if (_g != null) _prep(_g!);
     _loadSub();
@@ -406,7 +438,7 @@ class _WatchStageState extends State<WatchStage> {
     final g = AudioCtl.I.currentG;
     if (g != _g) {
       _g = g;
-      _chunk = 0;
+      _word = null;
       if (g != null) _prep(g);
     }
     _loadSub();
@@ -414,6 +446,9 @@ class _WatchStageState extends State<WatchStage> {
   }
 
   int get _font => AppSettings.I.numOf('wFont', 0).clamp(0, 2).toInt();
+  bool get _page => AppSettings.I.numOf('wMode', 0) == 1;
+  bool get _glow => AppSettings.I.numOf('wGlow', 1) == 1;
+  double get _scale => AppSettings.I.numOf('wSize', 100).clamp(70, 140) / 100.0;
 
   Future<void> _prep(int g) async {
     final lay = MushafLayout.I;
@@ -421,18 +456,11 @@ class _WatchStageState extends State<WatchStage> {
     final light = WatchBgs.I.current.light;
     final p = QuranData.I.ayahs[g].page;
     for (final pg in [p, p + 1]) {
+      if (pg > 604) continue;
       await lay.ensureFont(pg);
       if (_font == 0) await lay.ensureTaj(pg, !light);
     }
     if (mounted && _g == g) setState(() {});
-    // the next ayah's page is made ready ahead of it
-    if (g + 1 < QuranData.I.ayahs.length) {
-      final np = QuranData.I.ayahs[g + 1].page;
-      if (np != p) {
-        await lay.ensureFont(np);
-        if (_font == 0) await lay.ensureTaj(np, !light);
-      }
-    }
   }
 
   Future<void> _loadSub() async {
@@ -452,10 +480,16 @@ class _WatchStageState extends State<WatchStage> {
     } catch (_) {}
   }
 
+  int _wFor = -1;
+  List<(int, LWord)> _wCache = const [];
+
   List<(int, LWord)> _words(int g) {
+    if (g == _wFor && _wCache.isNotEmpty) return _wCache;
     final lay = MushafLayout.I;
     final out = <(int, LWord)>[];
     if (!lay.ready) return out;
+    _wFor = g;
+    _wCache = out;
     final p0 = QuranData.I.ayahs[g].page;
     for (final p in [p0, p0 + 1]) {
       if (p < 1 || p > lay.pages.length) continue;
@@ -469,18 +503,18 @@ class _WatchStageState extends State<WatchStage> {
     return out;
   }
 
-  int get _per => widget.full ? 14 : 10;
-
-  int _chunksOf(int n) => n <= _per ? 1 : (n / _per).ceil();
-
   void _step() {
     final g = _g;
     if (g == null || !mounted) return;
-    final n = _words(g).where((e) => !e.$2.end).length;
-    final k = _chunksOf(n);
-    final c = k <= 1 ? 0 : math.min(k - 1, (AudioCtl.I.ayahProgress() * k).floor());
-    if (c != _chunk) setState(() => _chunk = c);
+    final body = [for (final e in _words(g)) if (!e.$2.end) e.$2];
+    final (w, src) = wordNow(g, body);
+    if (w != _word || src != _src) setState(() {
+          _word = w;
+          _src = src;
+        });
   }
+
+  int get _per => widget.full ? 14 : 9;
 
   @override
   Widget build(BuildContext context) {
@@ -498,8 +532,10 @@ class _WatchStageState extends State<WatchStage> {
       final w = c.maxWidth, h = c.maxHeight;
       final u = math.min(w, h * 1.5);
       Widget middle;
-      if (g != null) {
-        middle = _ayah(g, w, u, ink);
+      if (g != null && _page) {
+        middle = _wholePage(g, w * 0.92, h * 0.74, ink);
+      } else if (g != null) {
+        middle = _ayah(g, w, u * _scale, ink);
       } else {
         middle = Padding(
           padding: EdgeInsets.symmetric(horizontal: w * 0.08),
@@ -507,6 +543,7 @@ class _WatchStageState extends State<WatchStage> {
               textAlign: TextAlign.center, style: TextStyle(color: ink, fontSize: u * 0.075, fontWeight: FontWeight.w700, height: 1.6)),
         );
       }
+      final chunkKey = _page ? 'p${g == null ? 0 : q.ayahs[g].page}' : '$g:${_chunkOf(g)}';
       return ClipRect(
         child: Stack(fit: StackFit.expand, children: [
           BgView(bg),
@@ -519,20 +556,24 @@ class _WatchStageState extends State<WatchStage> {
               ),
             ),
           Padding(
-            padding: EdgeInsets.fromLTRB(w * 0.045, h * 0.05, w * 0.045, h * 0.045),
+            padding: EdgeInsets.fromLTRB(w * 0.045, h * 0.045, w * 0.045, h * 0.04),
             child: Column(children: [
-              if (s != null && g != null) _surahTitle(s, u * 0.062, soft),
+              if (s != null && g != null && !_page) _surahTitle(s, u * 0.062, soft),
               Expanded(
                 child: Center(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 420),
                     switchInCurve: Curves.easeOut,
                     switchOutCurve: Curves.easeIn,
-                    child: KeyedSubtree(key: ValueKey('$g:$_chunk:${bg.light}:$_font'), child: middle),
+                    transitionBuilder: (child, an) => FadeTransition(
+                      opacity: an,
+                      child: SlideTransition(position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(an), child: child),
+                    ),
+                    child: KeyedSubtree(key: ValueKey('$chunkKey:${bg.light}:$_font:$_page'), child: middle),
                   ),
                 ),
               ),
-              if (_sub.isNotEmpty)
+              if (_sub.isNotEmpty && !_page)
                 Padding(
                   padding: EdgeInsets.only(bottom: h * 0.02, left: w * 0.03, right: w * 0.03),
                   child: Text(_sub,
@@ -559,6 +600,18 @@ class _WatchStageState extends State<WatchStage> {
     });
   }
 
+  /// Which part of a long ayah is shown: the one that holds the word now said.
+  int _chunkOf(int? g) {
+    if (g == null) return 0;
+    final n = _words(g).where((e) => !e.$2.end).length;
+    if (n <= _per) return 0;
+    final k = (n / _per).ceil();
+    final per = (n / k).ceil();
+    final w = _word;
+    if (w != null) return math.min(k - 1, w ~/ per);
+    return math.min(k - 1, (AudioCtl.I.ayahProgress() * k).floor());
+  }
+
   Widget _surahTitle(int s, double size, Color ink) {
     if (!AppFonts.surahNames) {
       return Text('سورة ${surahName(s)}', style: TextStyle(color: ink, fontSize: size * 0.8, fontWeight: FontWeight.w700));
@@ -570,6 +623,35 @@ class _WatchStageState extends State<WatchStage> {
     ]);
   }
 
+  /// One word in the mushaf's own letters; the word now said is lit, the rest of the ayah quieter.
+  Widget _glyph(int page, LWord wd, double fs, Color ink, bool light, {required bool lit, required bool quiet}) {
+    final lay = MushafLayout.I;
+    final taj = _font == 0 && lay.tajReady(page, !light);
+    final mark = light ? const Color(0xFFA5803A) : const Color(0xFFE2C377);
+    Widget t = Text(wd.c,
+        textDirection: TextDirection.rtl,
+        softWrap: false,
+        style: TextStyle(
+            fontFamily: taj ? lay.tajFamily(page, !light) : 'QCF$page',
+            fontSize: fs,
+            height: 1.42,
+            color: wd.end ? mark : (lit && !taj ? (light ? const Color(0xFF7A5516) : const Color(0xFFFFE3A0)) : ink)));
+    if (taj) t = Transform.translate(offset: Offset(0, fs * 0.095), child: t);
+    return AnimatedOpacity(
+      opacity: quiet ? (light ? 0.42 : 0.5) : 1,
+      duration: const Duration(milliseconds: 180),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: EdgeInsets.symmetric(horizontal: fs * 0.06),
+        decoration: BoxDecoration(
+          color: lit ? (light ? const Color(0x33A5803A) : const Color(0x33FFD27A)) : Colors.transparent,
+          borderRadius: BorderRadius.circular(fs * 0.3),
+        ),
+        child: t,
+      ),
+    );
+  }
+
   Widget _ayah(int g, double w, double u, Color ink) {
     final lay = MushafLayout.I;
     final q = QuranData.I;
@@ -578,46 +660,54 @@ class _WatchStageState extends State<WatchStage> {
     final body = [for (final e in all) if (!e.$2.end) e];
     final end = [for (final e in all) if (e.$2.end) e];
     final glyphs = _font < 2 && lay.qcf && all.isNotEmpty && all.every((e) => lay.fontReady(e.$1) && e.$2.c.isNotEmpty);
-    final k = _chunksOf(body.length);
+    final k = body.length <= _per ? 1 : (body.length / _per).ceil();
     final per = k <= 1 ? body.length : (body.length / k).ceil();
-    final ci = _chunk.clamp(0, k - 1);
+    final ci = _chunkOf(g).clamp(0, k - 1);
     final from = ci * per, to = math.min(body.length, from + per);
     final part = [...body.sublist(math.min(from, body.length), to), if (ci == k - 1) ...end];
     final n = part.length;
     final fs = u * (n <= 4 ? 0.118 : n <= 7 ? 0.1 : n <= 10 ? 0.088 : 0.078);
+    final lightOn = _glow && _word != null;
 
     Widget flow;
     if (glyphs) {
       flow = Wrap(
         textDirection: TextDirection.rtl,
         alignment: WrapAlignment.center,
-        runSpacing: fs * 0.18,
-        spacing: fs * 0.09,
+        runSpacing: fs * 0.16,
+        spacing: fs * 0.04,
         children: [
-          for (final e in part)
+          for (var i = 0; i < part.length; i++)
             Builder(builder: (_) {
-              final taj = _font == 0 && lay.tajReady(e.$1, !light);
-              return Text(e.$2.c,
-                  textDirection: TextDirection.rtl,
-                  softWrap: false,
-                  style: TextStyle(
-                      fontFamily: taj ? lay.tajFamily(e.$1, !light) : 'QCF${e.$1}',
-                      fontSize: fs,
-                      height: 1.42,
-                      color: e.$2.end ? (light ? const Color(0xFFA5803A) : const Color(0xFFE2C377)) : ink));
+              final idx = from + i;
+              final isEnd = part[i].$2.end;
+              final lit = lightOn && !isEnd && idx == _word;
+              return _glyph(part[i].$1, part[i].$2, fs, ink, light, lit: lit, quiet: lightOn && !isEnd && idx > _word!);
             }),
         ],
       );
     } else {
       final ws = q.ayahs[g].text.split(' ').where((x) => x.isNotEmpty).toList();
-      final kk = _chunksOf(ws.length);
+      final kk = ws.length <= _per ? 1 : (ws.length / _per).ceil();
       final pp = kk <= 1 ? ws.length : (ws.length / kk).ceil();
-      final cc = _chunk.clamp(0, kk - 1);
-      final seg = ws.sublist(math.min(cc * pp, ws.length), math.min(ws.length, cc * pp + pp)).join(' ');
-      flow = Text(cc == kk - 1 ? '$seg ${ayahMark(q.ayahs[g].a)}' : seg,
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.rtl,
-          style: TextStyle(fontFamily: quranFont(), fontSize: fs * 0.72, height: 1.95, color: ink));
+      final cc = ci.clamp(0, kk - 1);
+      final f0 = math.min(cc * pp, ws.length), f1 = math.min(ws.length, cc * pp + pp);
+      final hi = light ? const Color(0xFF7A5516) : const Color(0xFFFFE3A0);
+      flow = Text.rich(
+        TextSpan(children: [
+          for (var i = f0; i < f1; i++)
+            TextSpan(
+              text: '${ws[i]} ',
+              style: TextStyle(
+                  color: lightOn && i == _word ? hi : (lightOn && i > _word! ? ink.withValues(alpha: 0.5) : ink),
+                  backgroundColor: lightOn && i == _word ? hi.withValues(alpha: 0.16) : null),
+            ),
+          if (cc == kk - 1) TextSpan(text: ayahMark(q.ayahs[g].a), style: TextStyle(color: light ? const Color(0xFFA5803A) : const Color(0xFFE2C377))),
+        ]),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.rtl,
+        style: TextStyle(fontFamily: quranFont(), fontSize: fs * 0.72, height: 1.95, color: ink),
+      );
     }
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: w * 0.88, child: flow))),
@@ -626,7 +716,8 @@ class _WatchStageState extends State<WatchStage> {
           padding: const EdgeInsets.only(top: 8),
           child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
             for (var i = 0; i < k; i++)
-              Container(
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
                 width: i == ci ? 14 : 5,
                 height: 5,
                 margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -635,5 +726,40 @@ class _WatchStageState extends State<WatchStage> {
           ]),
         ),
     ]);
+  }
+
+  /// The whole page of the mushaf, line by line as printed, the ayah being recited lit and the rest quieter.
+  Widget _wholePage(int g, double w, double h, Color ink) {
+    final lay = MushafLayout.I;
+    final q = QuranData.I;
+    final light = WatchBgs.I.current.light;
+    final p = q.ayahs[g].page;
+    if (!lay.ready || !lay.qcf || !lay.fontReady(p)) return _ayah(g, w, math.min(w, h * 1.5), ink);
+    final lines = lay.pages[p - 1];
+    final lineH = h / math.max(lines.length, 8);
+    final fs = lineH * 0.6;
+    final body = [for (final l in lines) if (l.kind == 'w') for (final wd in l.words) if (wd.g == g && !wd.end) wd];
+    final rows = <Widget>[];
+    for (final l in lines) {
+      Widget child;
+      if (l.kind == 's') {
+        child = _surahTitle(l.surah, lineH * 0.62, ink.withValues(alpha: 0.85));
+      } else if (l.kind == 'b') {
+        child = Text(lay.basmala, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: fs * 0.9, color: ink.withValues(alpha: 0.8)));
+      } else if (l.kind == 'w') {
+        child = Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
+          for (final wd in l.words)
+            Builder(builder: (_) {
+              final idx = wd.g == g && !wd.end ? body.indexOf(wd) : -1;
+              final lit = _glow && _word != null && idx == _word;
+              return _glyph(p, wd, fs, ink, light, lit: lit, quiet: wd.g != g);
+            }),
+        ]);
+      } else {
+        child = const SizedBox.shrink();
+      }
+      rows.add(SizedBox(height: lineH, width: w, child: FittedBox(fit: BoxFit.scaleDown, child: child)));
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: rows);
   }
 }
