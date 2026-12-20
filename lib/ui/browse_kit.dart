@@ -194,7 +194,10 @@ class TintSquare extends StatelessWidget {
 
 /// The colour of a list's marks: one colour for the whole app (the app's own), as he asked, so no
 /// page or row has a colour of its own. The number is kept so every list reads the same way.
-Color listTone(int i) => accentOf(false);
+Color listTone(int i) {
+  const tones = [0xFF007AFF, 0xFFFF9500, 0xFF34C759, 0xFFAF52DE, 0xFFFF2D55, 0xFF30B0C7, 0xFF5856D6, 0xFFA2845E, 0xFF00C7BE, 0xFFFF3B30, 0xFF32ADE6];
+  return Color(tones[i % tones.length]);
+}
 
 /// A round face in its own colour with a bright rim and a light from above, the same build as the
 /// faces of the adhkar and dua cards. The cards of «استكشف» carry it.

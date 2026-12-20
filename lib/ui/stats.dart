@@ -27,7 +27,7 @@ const statTitles = ['القراءة', 'التسميع', 'الأذكار'];
 const statIcons = [Sf.article_rounded, Sf.mic_rounded, Sf.wb_twilight_rounded];
 const statUnits = ['صفحة', 'صفحة', 'ذكر'];
 // one colour for all three cards, the app's own
-List<Color> get statTones => List.filled(3, accentOf(false));
+const statTones = [Color(0xFF8A5E24), Color(0xFF2F6C8A), Color(0xFF6B4FA0)];
 
 /// The cards of the week on «تصفح»: reading, reciting and the remembrances, each with its seven
 /// bars; a swipe moves between them and a press opens the full statistics of that card.

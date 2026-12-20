@@ -129,36 +129,42 @@ class HintCard extends StatelessWidget {
     final st = AppSettings.I;
     final col = pageColors(st.theme);
     final night = st.theme == ReadTheme.night;
-    return Material(
-      color: night ? const Color(0xFF1A1A1C) : const Color(0xFFF1EFEA),
-      elevation: 3,
-      shadowColor: Colors.black26,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Colors.black.withValues(alpha: 0.06))),
+    final acc = accentOf(night);
+    // the same crystal card and the same round glass ✕ as the sheets of the app
+    return Glass(
+      dark: night,
+      radius: 22,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 14),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 4), child: Icon(icon, size: 30, color: col.text.withValues(alpha: 0.5))),
-          const SizedBox(width: 10),
+          Container(
+            width: 40,
+            height: 40,
+            margin: const EdgeInsets.only(top: 2),
+            decoration: BoxDecoration(color: acc.withValues(alpha: night ? 0.22 : 0.12), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, size: 22, color: acc),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('تلميحة'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: col.text)),
               const SizedBox(height: 2),
-              Text(text, style: TextStyle(fontSize: 13.5, height: 1.6, color: col.text.withValues(alpha: 0.85))),
+              Text(text, style: TextStyle(fontSize: 13.5, height: 1.6, color: col.text.withValues(alpha: 0.8))),
             ]),
           ),
-          InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () {
-              AppSettings.I.closeHint(id);
-              onClose?.call();
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: col.text.withValues(alpha: 0.10)),
-                child: Icon(Sf.close_rounded, size: 24, color: col.text),
+          const SizedBox(width: 6),
+          Pulse(
+            low: 0.9,
+            child: Glass(
+              dark: night,
+              radius: 21,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  AppSettings.I.closeHint(id);
+                  onClose?.call();
+                },
+                child: SizedBox(width: 42, height: 42, child: Icon(Sf.close_rounded, size: 20, color: col.text)),
               ),
             ),
           ),
