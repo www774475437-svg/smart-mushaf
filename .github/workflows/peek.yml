@@ -1,0 +1,86 @@
+name: Peek
+
+# The still pictures of the store page: the tour's «shots» part on an iPhone and an iPad, then the tilted store art (phone, iPad, Google Play and its wide banner).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: peek-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BID: com.abualathari.smartMushaf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Cache Quran data and fonts
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
+      - name: Download Quran data and fonts
+        run: python3 tool/build_data.py && bash tool/get_adhan.sh
+      - name: Put the fast recitation model inside the app
+        run: |
+          B=https://github.com/www774475437-svg/smart-mushaf-store/releases/download
+          curl -fsSL -o assets/asr/model.int8.onnx $B/asr-quran-ctc2-a75/model.int8.onnx
+          curl -fsSL -o assets/asr/tokens.txt $B/asr-quran-ctc2-a75/tokens.txt
+          curl -fsSL -o assets/asr/silero_vad.onnx $B/asr-quran-base/silero_vad.onnx
+      - name: Create iOS project
+        run: |
+          flutter create --org com.abualathari --project-name smart_mushaf --platforms ios .
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          python3 tool/patch_ios.py
+      - run: |
+          flutter pub get
+          dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
+      - name: Build for the simulator
+        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=PART=peek --dart-define=BUILD=${{ github.run_number }}
+      - name: Take the pictures on an iPhone
+        run: |
+          mkdir -p out
+          ID=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcrun simctl install "$ID" build/ios/iphonesimulator/Runner.app
+          xcrun simctl privacy "$ID" grant location $BID || true
+          xcrun simctl privacy "$ID" grant microphone $BID || true
+          DIR=$(xcrun simctl get_app_container "$ID" $BID data)/Documents
+          rm -f "$DIR/demo_step.txt" "$DIR"/*.png
+          xcrun simctl launch "$ID" $BID
+          for i in $(seq 1 420); do
+            s=$(cat "$DIR/demo_step.txt" 2>/dev/null || true)
+            [ "$s" = end ] && break
+            sleep 1
+          done
+          sleep 2
+          ls -la "$DIR" | head -60
+          python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
+          for f in "$DIR"/p[0-9][0-9]_*.png; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert('RGB');im=im.resize((im.width//2,im.height//2));im.save(sys.argv[2],quality=88)" "$f" "out/$(basename "${f%.png}").jpg"; done
+          echo "ended at: $(cat "$DIR/demo_step.txt" 2>/dev/null)" | tee -a out/log.txt
+          xcrun simctl spawn "$ID" log show --last 12m --predicate 'eventMessage CONTAINS "DEMO"' --style compact 2>/dev/null | grep -o 'DEMO.*' | head -90 | tee -a out/log.txt || true
+          xcrun simctl shutdown "$ID" || true
+      - name: Keep them
+        if: always()
+        run: |
+          set +e
+          cd out
+          git init -q -b peek-shots
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "صور المعاينة"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" peek-shots

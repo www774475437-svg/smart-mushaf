@@ -1040,7 +1040,7 @@ class DurarIcon extends StatelessWidget {
   final Color color;
   const DurarIcon({super.key, this.size = 24, required this.color});
   @override
-  Widget build(BuildContext context) => Icon(Sf.send_rounded, size: size, color: color);
+  Widget build(BuildContext context) => Icon(Icons.send_rounded, size: size, color: color);
 }
 
 /// A request to show one of the main sections, made from a page that sits above them.
@@ -1098,12 +1098,12 @@ class _NavPillState extends State<NavPill> {
   bool _touch = false;
 
   static const _items = <(int, IconData, String)>[
-    (kTabMushaf, Sf.menu_book_rounded, 'المصحف'),
-    (kTabBrowse, Sf.grid_view_rounded, 'تصفح'),
-    (kTabMajlis, Sf.groups_rounded, 'المجلس'),
-    (kTabDurar, Sf.send_rounded, 'درر'),
-    (kTabListen, Sf.headphones_rounded, 'استمع'),
-    (kTabLibrary, Sf.library_books_rounded, 'المكتبة'),
+    (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
+    (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
+    (kTabMajlis, Icons.groups_rounded, 'المجلس'),
+    (kTabDurar, Icons.send_rounded, 'درر'),
+    (kTabListen, Icons.headphones_rounded, 'استمع'),
+    (kTabLibrary, Icons.library_books_rounded, 'المكتبة'),
   ];
 
   static IconData iconOf(int tab) {

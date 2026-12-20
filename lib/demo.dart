@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'data/book_marks.dart';
 import 'data/browse_data.dart';
 import 'data/kutub.dart';
+import 'data/quran.dart';
 import 'services/audio.dart';
 import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
@@ -19,6 +20,10 @@ import 'ui/fiqh_book.dart';
 import 'ui/kutub.dart';
 import 'ui/common.dart';
 import 'ui/hifz_method.dart';
+import 'ui/more_screen.dart';
+import 'ui/player.dart';
+import 'ui/reader.dart' show showReadingOptions;
+import 'ui/settings_screen.dart';
 import 'ui/prayer_screen.dart';
 import 'ui/search.dart';
 import 'ui/tasmee.dart';
@@ -315,6 +320,136 @@ class Demo {
     final part = Platform.environment['PART'] ?? const String.fromEnvironment('PART');
     if (const String.fromEnvironment('LOOK') == '1') {
       await _look();
+      await mark('end');
+      return;
+    }
+    if (part == 'peek') {
+      // ---------- a look at the player, «المشاهدة», the closer page and the new marks
+      Future<void> see(String name, Future<void> Function() f, {int settle = 1600}) async {
+        try {
+          await f().timeout(const Duration(seconds: 50));
+        } catch (e) {
+          // ignore: avoid_print
+          print('DEMO peek "$name" failed: $e');
+        }
+        finger.value = null;
+        caption.value = null;
+        await wait(settle);
+        await mark(name);
+      }
+
+      void home() => BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
+      BuildContext? ctx() => BarRoutes.navKey.currentContext;
+      final q = QuranData.I;
+      mushafRequest.value = (3, null);
+      await see('p01_mushaf', () async {
+        await wait(2500);
+        await tapAt(at(0.5, 0.5));
+        await wait(1200);
+      });
+      await see('p02_mini', () async {
+        AudioCtl.I.playRange(q.gOf(2, 6), q.gOf(2, 16));
+        await wait(7000);
+      });
+      await see('p03_listen', () async {
+        if (ctx() != null) openNowPlaying(ctx()!);
+        await wait(3000);
+      });
+      await see('p04_watch', () async {
+        await tapText('مشاهدة');
+        await wait(7000);
+      });
+      await see('p05_setup_sub', () async {
+        if (ctx() != null) showWatchSetup(ctx()!);
+        await wait(1800);
+      });
+      await see('p06_setup_font', () async {
+        await tapText('التالي');
+        await wait(1200);
+      });
+      await see('p07_setup_bg', () async {
+        await tapText('التالي');
+        await wait(1500);
+      });
+      await see('p08_watch_dunes', () async {
+        await tapText('كثبان ذهبية');
+        await wait(600);
+        await tapText('ابدأ المشاهدة');
+        AppSettings.I.setText('wSub', 'muyassar');
+        await wait(6000);
+      });
+      await see('p09_full', () async {
+        if (ctx() != null) openWatchFull(ctx()!);
+        await wait(5000);
+      });
+      await see('p10_watch_light', () async {
+        await back();
+        AppSettings.I.setText('wbg', 's4');
+        AppSettings.I.setNum('wFont', 1);
+        await wait(4000);
+      });
+      home();
+      await wait(800);
+      AudioCtl.I.stop();
+      await see('p11_zoom_taj', () async {
+        AppSettings.I.setNum('tajweed', 1);
+        AppSettings.I.setNum('zoom', 160);
+        show(kTabMushaf);
+        await wait(9000);
+      });
+      await see('p12_taj_page', () async {
+        AppSettings.I.setNum('zoom', 100);
+        AppSettings.I.setNum('tajweed', 2);
+        await wait(6000);
+      });
+      await see('p13_options', () async {
+        if (ctx() != null) showReadingOptions(ctx()!);
+        await wait(1500);
+        await scrollDown();
+        await wait(800);
+      });
+      await back();
+      AppSettings.I.setNum('tajweed', 0);
+      await see('p14_browse', () async {
+        show(kTabBrowse);
+        await wait(2500);
+      });
+      await see('p15_browse2', () async {
+        await scrollDown();
+        await wait(1200);
+      });
+      await see('p16_library', () async {
+        show(kTabLibrary);
+        await wait(2500);
+      });
+      await see('p17_listen_tab', () async {
+        show(kTabListen);
+        await wait(2500);
+      });
+      await see('p18_more', () async {
+        await open(MoreScreen(onTab: (_) {}));
+        await wait(2000);
+      });
+      home();
+      await see('p19_settings', () async {
+        await open(const SettingsScreen());
+        await wait(2000);
+      });
+      home();
+      await see('p20_night_watch', () async {
+        AppSettings.I.theme = ReadTheme.night;
+        AppSettings.I.setText('wbg', 's0');
+        AppSettings.I.setNum('wFont', 0);
+        show(kTabMushaf);
+        await wait(1500);
+        AudioCtl.I.playRange(q.gOf(36, 1), q.gOf(36, 12));
+        await wait(5000);
+      });
+      await see('p21_night_page', () async {
+        if (ctx() != null) openNowPlaying(ctx()!, watch: true);
+        await wait(7000);
+      });
+      AudioCtl.I.stop();
       await mark('end');
       return;
     }
