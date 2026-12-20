@@ -371,23 +371,24 @@ class Demo {
       });
       await scrollUp();
       await see('p05_setup_sub', () async {
-        if (ctx() != null) showWatchSetup(ctx()!);
+        if (ctx() != null) showWatchSetup(ctx()!, only: 0);
         await wait(1800);
       });
-      await see('p06_setup_font', () async {
-        await tapText('التالي');
-        await wait(1200);
-      });
+      await back();
       await see('p07_setup_bg', () async {
-        await tapText('التالي');
-        await wait(1500);
+        if (ctx() != null) showWatchSetup(ctx()!, only: 2);
+        await wait(5000);
       });
+      await back();
       await see('p08_watch_dunes', () async {
-        await tapText('كثبان ذهبية');
-        await wait(600);
-        await tapText('ابدأ المشاهدة');
+        AppSettings.I.setText('wbg', 's1');
         AppSettings.I.setText('wSub', 'muyassar');
         await wait(6000);
+      });
+      await see('p08b_nature', () async {
+        AppSettings.I.setText('wbg', 'n:sea1');
+        AppSettings.I.setText('wSub', '');
+        await wait(7000);
       });
       await see('p09_full', () async {
         if (ctx() != null) openWatchFull(ctx()!);
@@ -395,7 +396,7 @@ class Demo {
       });
       await see('p10_watch_light', () async {
         await back();
-        AppSettings.I.setText('wbg', 's4');
+        AppSettings.I.setText('wbg', 's8');
         AppSettings.I.setNum('wFont', 1);
         await wait(4000);
       });
