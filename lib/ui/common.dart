@@ -1879,7 +1879,8 @@ class _ActionPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
     return Center(
-      child: Pulse(
+      child: PaneOpen(
+        child: Pulse(
         low: 0.94,
         child: _BarShade(
           child: Glass(
@@ -1910,6 +1911,7 @@ class _ActionPane extends StatelessWidget {
           ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -1946,7 +1948,7 @@ class TopPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
-    return _BarShade(
+    return PaneOpen(child: _BarShade(
       child: Glass(
         radius: 21,
         lifted: false,
@@ -1960,6 +1962,33 @@ class TopPane extends StatelessWidget {
               const SizedBox(width: 4),
             ]),
           ),
+        ),
+      ),
+    ));
+  }
+}
+
+
+/// A pane of buttons at the top opens out of a single circle when its page comes in, the marks appearing
+/// as it widens, the way a toolbar grows from one button to several on the iPhone.
+class PaneOpen extends StatelessWidget {
+  final Widget child;
+  const PaneOpen({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, child) => ClipRRect(
+        borderRadius: BorderRadius.circular(21),
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          // from the width of one circle to its whole width
+          widthFactor: t == 1 ? null : (0.28 + 0.72 * t).clamp(0.0, 1.0),
+          child: Opacity(opacity: (0.35 + 0.65 * t).clamp(0.0, 1.0), child: child),
         ),
       ),
     );

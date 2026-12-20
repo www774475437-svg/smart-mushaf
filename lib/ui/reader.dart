@@ -928,7 +928,8 @@ class _MushafScreenState extends State<MushafScreen> {
   Widget _topBar(PageColors col) {
     final night = st_night;
     final ic = night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810);
-    final cs = MediaQuery.of(context).size.width < 380 ? 38.0 : 44.0;
+    // the same size as the top buttons of every other page: 42 high, each mark 40 wide
+    final cs = MediaQuery.of(context).size.width < 380 ? 38.0 : 42.0;
     // one mark inside a group of glass: no face of its own, the group is the glass
     Widget mark(IconData icon, String tip, VoidCallback onTap, {Color? color, Widget? child}) => Tooltip(
           message: tip,
@@ -938,7 +939,7 @@ class _MushafScreenState extends State<MushafScreen> {
               HapticFeedback.selectionClick();
               onTap();
             },
-            child: SizedBox(width: cs, height: cs, child: Center(child: child ?? Icon(icon, color: color ?? ic, size: cs * 0.5))),
+            child: SizedBox(width: cs - 2, height: cs, child: Center(child: child ?? Icon(icon, color: color ?? ic, size: cs * 0.5))),
           ),
         );
     // marks that do alike share one pane, as Apple groups the items of a toolbar
@@ -956,9 +957,13 @@ class _MushafScreenState extends State<MushafScreen> {
       right: 0,
       child: IgnorePointer(
         ignoring: !bars,
-        child: AnimatedOpacity(
+        child: AnimatedSlide(
+          offset: bars ? Offset.zero : const Offset(0, -0.35),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          child: AnimatedOpacity(
           opacity: bars ? 1 : 0,
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 220),
           child: SafeArea(
             bottom: false,
             child: Padding(
@@ -1039,6 +1044,7 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
           ),
+          ),
         ),
       ),
     );
@@ -1048,7 +1054,12 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Widget _bottomArea(PageColors col) {
     final ic = accentOf(st_night);
-    return IgnorePointer(
+    return AnimatedSlide(
+      // it sinks softly away with the top line, and rises again with it
+      offset: bars ? Offset.zero : const Offset(0, 0.12),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: IgnorePointer(
       ignoring: !bars,
       child: AnimatedOpacity(
         opacity: bars ? 1 : 0,
@@ -1122,13 +1133,14 @@ class _MushafScreenState extends State<MushafScreen> {
                       Expanded(
                         child: SliderTheme(
                           data: SliderTheme.of(context).copyWith(
-                            trackHeight: 5,
+                            trackHeight: 7,
                             activeTrackColor: ic,
                             inactiveTrackColor: (st_night ? Colors.white : Colors.black).withValues(alpha: 0.10),
                             thumbColor: Colors.white,
                             // the handle itself carries the page's number; while it is dragged a glass
                             // word rises over it with the surah, the page and the juz it has reached
                             thumbShape: _PageThumb(page, st_night),
+                            trackShape: _GlassTrack(st_night),
                             overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
                             overlayColor: Colors.transparent,
                             showValueIndicator: ShowValueIndicator.onlyForContinuous,
@@ -1183,6 +1195,7 @@ class _MushafScreenState extends State<MushafScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -1915,7 +1928,21 @@ class _PageThumb extends SliderComponentShape {
     final k = 1 + 0.12 * activationAnimation.value;
     final r = RRect.fromRectAndRadius(Rect.fromCenter(center: center, width: 48 * k, height: 26 * k), Radius.circular(13 * k));
     c.drawRRect(r.shift(const Offset(0, 2)), Paint()..color = Colors.black.withValues(alpha: 0.18)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-    c.drawRRect(r, Paint()..color = night ? const Color(0xFFF2F2F2) : Colors.white);
+    c.drawRRect(
+        r,
+        Paint()
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night
+                  ? const [Color(0xFFFFFFFF), Color(0xFFE6E6E6)]
+                  : const [Color(0xFFFFFFFF), Color(0xFFF3EFE7)])
+              .createShader(r.outerRect));
+    // a thin shine along the top edge, as on glass
+    c.drawRRect(
+        r.deflate(1.2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: [Colors.white, Colors.white.withValues(alpha: 0)])
+              .createShader(r.outerRect));
     c.drawRRect(
         r,
         Paint()
@@ -1930,6 +1957,58 @@ class _PageThumb extends SliderComponentShape {
   }
 }
 
+
+/// The page slider's groove, as glass: a soft frosted channel with a fine light rim, and the part already
+/// read filled with the accent, lighter at its start.
+class _GlassTrack extends SliderTrackShape with BaseSliderTrackShape {
+  final bool night;
+  const _GlassTrack(this.night);
+  @override
+  void paint(PaintingContext context, Offset offset,
+      {required RenderBox parentBox,
+      required SliderThemeData sliderTheme,
+      required Animation<double> enableAnimation,
+      required TextDirection textDirection,
+      required Offset thumbCenter,
+      Offset? secondaryOffset,
+      bool isDiscrete = false,
+      bool isEnabled = false,
+      double additionalActiveTrackHeight = 0}) {
+    final rect = getPreferredRect(parentBox: parentBox, offset: offset, sliderTheme: sliderTheme, isEnabled: isEnabled, isDiscrete: isDiscrete);
+    final c = context.canvas;
+    final rad = Radius.circular(rect.height / 2);
+    final groove = RRect.fromRectAndRadius(rect, rad);
+    c.drawRRect(groove, Paint()..color = (night ? Colors.white : Colors.black).withValues(alpha: night ? 0.12 : 0.07));
+    // the inner shade at the top of the channel and its light rim make it read as set into glass
+    c.drawRRect(
+        groove,
+        Paint()
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+            Colors.black.withValues(alpha: night ? 0.25 : 0.08),
+            Colors.transparent,
+          ]).createShader(rect));
+    c.drawRRect(
+        groove,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = Colors.white.withValues(alpha: night ? 0.18 : 0.7));
+    // the read part: from the start side (the right, in this mushaf) to the handle
+    final rtl = textDirection == TextDirection.rtl;
+    final filled = rtl ? Rect.fromLTRB(thumbCenter.dx, rect.top, rect.right, rect.bottom) : Rect.fromLTRB(rect.left, rect.top, thumbCenter.dx, rect.bottom);
+    if (filled.width > 0) {
+      final acc = sliderTheme.activeTrackColor ?? accentOf(night);
+      c.drawRRect(
+          RRect.fromRectAndRadius(filled, rad),
+          Paint()
+            ..shader = LinearGradient(
+              begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+              end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+              colors: [acc.withValues(alpha: 0.55), acc],
+            ).createShader(filled));
+    }
+  }
+}
 
 /// Turning the mushaf's pages: the page follows the finger closely and settles quickly and firmly,
 /// with no slow drift at the end, and a light flick is enough to turn it.
