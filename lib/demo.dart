@@ -10,6 +10,7 @@ import 'data/book_marks.dart';
 import 'data/browse_data.dart';
 import 'data/kutub.dart';
 import 'data/quran.dart';
+import 'data/reciters.dart';
 import 'services/audio.dart';
 import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
@@ -363,6 +364,11 @@ class Demo {
         await tapText('مشاهدة');
         await wait(7000);
       });
+      await see('p04b_watch_low', () async {
+        await scrollDown();
+        await wait(1200);
+      });
+      await scrollUp();
       await see('p05_setup_sub', () async {
         if (ctx() != null) showWatchSetup(ctx()!);
         await wait(1800);
@@ -392,8 +398,27 @@ class Demo {
         AppSettings.I.setNum('wFont', 1);
         await wait(4000);
       });
+      // a reciter «القرآن كروما» timed word by word: the word now said is lit
+      AudioCtl.I.stop();
+      Reciters.I.select('ea:Alafasy_128kbps');
+      AppSettings.I.setText('wbg', 's0');
+      AppSettings.I.setNum('wFont', 0);
+      AudioCtl.I.playRange(q.gOf(2, 255), q.gOf(2, 256));
+      await see('p10b_word_lit', () async {
+        await wait(9000);
+      });
+      await see('p10c_page_mode', () async {
+        AppSettings.I.setNum('wMode', 1);
+        await wait(5000);
+      });
+      AppSettings.I.setNum('wMode', 0);
       home();
       await wait(800);
+      await see('p10d_mini_small', () async {
+        show(kTabMushaf);
+        await wait(2500);
+        await swipe(at(0.5, 0.7), at(0.5, 0.35), ms: 1400);
+      }, settle: 100);
       AudioCtl.I.stop();
       await see('p11_zoom_taj', () async {
         AppSettings.I.setNum('tajweed', 1);
