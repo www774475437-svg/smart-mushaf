@@ -30,10 +30,10 @@ jobs:
       - name: Make
         if: inputs.do == 'make'
         run: |
-          git clone -q --depth 1 -b watch-bg "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" lib
-          python3 tool/bg_video.py make out lib
-          cp out/made.jpg lib/v/made.jpg
-          cd lib
+          git clone -q --depth 1 -b watch-bg "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bglib
+          python3 tool/bg_video.py make out bglib
+          cp out/made.jpg bglib/v/made.jpg
+          cd bglib
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
           git add -A && git commit -q -m "خلفيات متحركة قصيرة" && git push -q origin watch-bg
