@@ -479,11 +479,22 @@ class _WithBar extends StatelessWidget {
                                 valueListenable: b.small,
                                 builder: (context, small, _) => ValueListenableBuilder<int>(
                                   valueListenable: rootTab,
-                                  builder: (context, tab, _) => NavPill(
+                                  builder: (context, tab, _) => ValueListenableBuilder<bool>(
+                                   valueListenable: b.solo,
+                                   builder: (context, solo, _) => NavPill(
                                     selected: tab,
                                     collapsed: small,
+                                    solo: solo,
                                     showSearch: tab == kTabMushaf,
-                                    onExpand: () => b.small.value = false,
+                                    onExpand: () {
+                                      b.small.value = false;
+                                      // over a page with its own tools the bar opens for a moment, then folds again
+                                      if (b.topSolo) {
+                                        Future.delayed(const Duration(seconds: 5), () {
+                                          if (b.topSolo) b.small.value = true;
+                                        });
+                                      }
+                                    },
                                     onTap: (i) {
                                       if (i == tab && small) {
                                         b.small.value = false;
@@ -493,6 +504,7 @@ class _WithBar extends StatelessWidget {
                                     },
                                     onSearch: () => _push(const SearchScreen()),
                                     onMic: () => _push(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true)),
+                                   ),
                                   ),
                                 ),
                               ),

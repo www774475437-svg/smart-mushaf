@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide Icon;
 
 import 'sf.dart';
-import 'common.dart' show GlassAppBar;
+import 'common.dart' show GlassAppBar, keepBarSolo, accentOf, isDark, Pulse, SoftButton;
+import '../services/settings.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -20,6 +22,133 @@ import '../services/tr.dart';
 /// the app's size, and joined to the app by a small bridge. Through the bridge the editor takes the recitations
 /// already downloaded here (and what it fetches is kept in the same place, so nothing is downloaded twice), and
 /// hands back the finished video to be saved in Photos or shared.
+/// «القرآن كروما» has its own app in the stores. Inside this app it is a small guest for a month: the
+/// reader is told how many days are left and where the full app is, and after the month its button
+/// opens the store page instead.
+const kChromaIos = 'https://apps.apple.com/app/id6840540132';
+
+/// Empty until the app is public on Google Play; while empty nothing about the store shows on Android
+/// and the guest editor keeps working there.
+const kChromaPlay = '';
+const kChromaGuestDays = 30;
+
+String? chromaStoreUrl() {
+  if (kIsWeb) return null;
+  if (defaultTargetPlatform == TargetPlatform.iOS) return kChromaIos;
+  if (defaultTargetPlatform == TargetPlatform.android && kChromaPlay.isNotEmpty) return kChromaPlay;
+  return null;
+}
+
+String chromaStoreName() => defaultTargetPlatform == TargetPlatform.iOS ? 'متجر أبل' : 'متجر جوجل';
+
+int _nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+/// Whole days since the editor was first opened here (0 on the first day).
+int chromaDaysUsed() {
+  final first = AppSettings.I.numOf('chromaFirst', 0);
+  if (first <= 0) return 0;
+  return ((_nowSec() - first) / 86400).floor().clamp(0, 100000);
+}
+
+int chromaDaysLeft() => (kChromaGuestDays - chromaDaysUsed()).clamp(0, kChromaGuestDays);
+
+bool chromaExpired() => chromaStoreUrl() != null && AppSettings.I.numOf('chromaFirst', 0) > 0 && chromaDaysLeft() <= 0;
+
+Future<void> openChromaStore() async {
+  final u = chromaStoreUrl();
+  if (u != null) await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+}
+
+/// The page's name as the editor itself writes it: heavy, the second word in the app's colour.
+class ChromaName extends StatelessWidget {
+  final double size;
+  const ChromaName({super.key, this.size = 22});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    return Text.rich(
+      TextSpan(children: [
+        TextSpan(text: 'القرآن ', style: TextStyle(color: dark ? Colors.white : const Color(0xFF1B1711))),
+        TextSpan(text: 'كروما', style: TextStyle(color: accentOf(dark))),
+      ]),
+      style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, height: 1.2),
+    );
+  }
+}
+
+/// The door to the full app: a pill in the colour of the word «كروما», lighter at one end.
+class _StorePill extends StatelessWidget {
+  const _StorePill();
+  @override
+  Widget build(BuildContext context) {
+    final c = accentOf(false);
+    return Pulse(
+      child: GestureDetector(
+        onTap: openChromaStore,
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(19),
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: [Color.lerp(c, Colors.white, 0.30)!, c, Color.lerp(c, Colors.black, 0.22)!],
+            ),
+            boxShadow: [BoxShadow(color: c.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4))],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Sf.download_rounded, size: 17, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(tr('حمّل التطبيق'), style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+String _daysWord(int n) => n == 1 ? 'يوم واحد' : (n == 2 ? 'يومان' : (n <= 10 ? '$n أيام' : '$n يومًا'));
+
+/// Asks, with a way to close it, to take the full app from the store; says how many days are left.
+Future<void> _askForStore(BuildContext context) async {
+  final left = chromaDaysLeft();
+  await showDialog<void>(
+    context: context,
+    barrierColor: Colors.black38,
+    builder: (ctx) {
+      final cs = Theme.of(ctx).colorScheme;
+      return Dialog(
+        backgroundColor: cs.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: IconButton(tooltip: tr('إغلاق'), onPressed: () => Navigator.pop(ctx), icon: Icon(Sf.close_rounded, color: cs.onSurfaceVariant)),
+            ),
+            Image.asset('assets/images/chroma_frame.png', width: 76, height: 76),
+            const SizedBox(height: 12),
+            const ChromaName(size: 24),
+            const SizedBox(height: 10),
+            Text('${tr('هذه نسخة مصغّرة داخل «تبيان القرآن»، تنتهي بعد')} ${_daysWord(left)}.\n${tr('نزّل التطبيق الكامل من')} ${tr(chromaStoreName())}.',
+                textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.7, fontSize: 14.5)),
+            const SizedBox(height: 16),
+            SoftButton(
+                label: '${tr('نزّله من')} ${tr(chromaStoreName())}',
+                icon: Sf.download_rounded,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  openChromaStore();
+                }),
+          ]),
+        ),
+      );
+    },
+  );
+}
+
 class ChromaPage extends StatefulWidget {
   final Uri url;
   const ChromaPage({super.key, required this.url});
@@ -41,6 +170,11 @@ class _ChromaPageState extends State<ChromaPage> {
   void initState() {
     super.initState();
     getApplicationDocumentsDirectory().then((d) => _docs = d.path).catchError((_) => '');
+    // the bar folds to one circle with the app's mark, so the editor's own tools show whole
+    keepBarSolo(context);
+    final st = AppSettings.I;
+    if (st.numOf('chromaFirst', 0) <= 0) st.setNum('chromaFirst', _nowSec());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAsk());
     late final PlatformWebViewControllerCreationParams params;
     if (WebViewPlatform.instance is WebKitWebViewPlatform) {
       params = WebKitWebViewControllerCreationParams(
@@ -69,6 +203,28 @@ class _ChromaPageState extends State<ChromaPage> {
     final p = _c.platform;
     if (p is AndroidWebViewController) p.setMediaPlaybackRequiresUserGesture(false);
     _c.loadRequest(widget.url);
+  }
+
+  /// After a day, after three days, and from the tenth day once every day.
+  void _maybeAsk() {
+    if (!mounted || chromaStoreUrl() == null) return;
+    final st = AppSettings.I;
+    final days = chromaDaysUsed();
+    final stage = st.numOf('chromaAsked', 0);
+    final today = _nowSec() ~/ 86400;
+    var ask = false;
+    if (days >= 10) {
+      if (st.numOf('chromaAskDay', 0) != today) ask = true;
+    } else if (days >= 3 && stage < 2) {
+      ask = true;
+      st.setNum('chromaAsked', 2);
+    } else if (days >= 1 && stage < 1) {
+      ask = true;
+      st.setNum('chromaAsked', 1);
+    }
+    if (!ask) return;
+    st.setNum('chromaAskDay', today);
+    _askForStore(context);
   }
 
   @override
@@ -166,15 +322,22 @@ class _ChromaPageState extends State<ChromaPage> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final store = chromaStoreUrl() != null;
+    final left = chromaDaysLeft();
     return Scaffold(
       appBar: GlassAppBar(
-        toolbarHeight: 44,
-        title: Text(tr('القرآن كروما'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        toolbarHeight: 52,
+        title: const ChromaName(),
         centerTitle: true,
+        actions: [if (store) const Padding(padding: EdgeInsetsDirectional.only(end: 14), child: Center(child: _StorePill()))],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(2),
-          child: _progress < 100 && !_failed
-              ? LinearProgressIndicator(value: _progress / 100, minHeight: 2, color: cs.primary, backgroundColor: Colors.transparent)
+          preferredSize: Size.fromHeight(store ? 22 : 2),
+          child: store
+              ? SizedBox(
+                  height: 22,
+                  child: Text('${tr('تنتهي النسخة المصغّرة هنا بعد')} ${_daysWord(left)}',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                )
               : const SizedBox(height: 2),
         ),
       ),
@@ -200,7 +363,41 @@ class _ChromaPageState extends State<ChromaPage> {
                 ]),
               ),
             )
-          : WebViewWidget(controller: _c),
+          : Stack(children: [
+              WebViewWidget(controller: _c),
+              // while the editor loads: its mark rises with a ring that fills round it
+              if (_progress < 100)
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: Center(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: 0.6, end: 1),
+                        duration: const Duration(milliseconds: 520),
+                        curve: Curves.easeOutBack,
+                        builder: (_, t, child) => Transform.scale(scale: t, child: child),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          SizedBox(
+                            width: 104,
+                            height: 104,
+                            child: Stack(alignment: Alignment.center, children: [
+                              SizedBox(
+                                width: 104,
+                                height: 104,
+                                child: CircularProgressIndicator(
+                                    value: (_progress / 100).clamp(0.03, 1.0), strokeWidth: 3.5, strokeCap: StrokeCap.round, color: accentOf(isDark(context)), backgroundColor: cs.onSurface.withValues(alpha: 0.08)),
+                              ),
+                              Image.asset('assets/images/chroma_frame.png', width: 70, height: 70),
+                            ]),
+                          ),
+                          const SizedBox(height: 14),
+                          Text('$_progress / 100', style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w700, fontSize: 13)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
     );
   }
 }

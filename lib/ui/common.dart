@@ -1071,6 +1071,9 @@ class NavPill extends StatefulWidget {
   /// The round search button beside the full bar (the mushaf has no other search).
   final bool showSearch;
   final bool collapsed;
+
+  /// Folded to a single circle carrying the app's own mark, nothing else (over a page with tools of its own).
+  final bool solo;
   final VoidCallback? onExpand;
   const NavPill(
       {super.key,
@@ -1080,6 +1083,7 @@ class NavPill extends StatefulWidget {
       this.onMic,
       this.showSearch = false,
       this.collapsed = false,
+      this.solo = false,
       this.onExpand});
 
   static IconData iconOf(int tab) => _NavPillState.iconOf(tab);
@@ -1282,9 +1286,25 @@ class _NavPillState extends State<NavPill> {
     final small = SizedBox(
       height: 64,
       child: Row(children: [
-        circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone),
+        if (widget.solo)
+          Tooltip(
+            message: tr('إظهار الشريط'),
+            child: Pulse(
+              low: 0.9,
+              child: glass(
+                InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onExpand,
+                  child: SizedBox(width: 56, height: 56, child: Center(child: Image.asset('assets/images/nav_mushaf.png', width: 34, height: 34, fit: BoxFit.contain))),
+                ),
+                28,
+              ),
+            ),
+          )
+        else
+          circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone),
         const Spacer(),
-        circle(Sf.search_rounded, onSearch, tr('البحث')),
+        if (!widget.solo) circle(Sf.search_rounded, onSearch, tr('البحث')),
       ]),
     );
 
@@ -1619,6 +1639,12 @@ class BarRoutes extends NavigatorObserver {
   /// Pages read from top to bottom with no buttons of their own at the bottom (a book): the bar
   /// keeps to its small buttons at the sides there, so the whole page shows.
   final Set<Route<dynamic>> _smallFor = {};
+
+  /// Pages with tools of their own at the bottom (the verse-video maker): the bar folds to one circle with
+  /// the app's mark, which opens the bar for a few seconds when pressed.
+  final Set<Route<dynamic>> _soloFor = {};
+  final ValueNotifier<bool> solo = ValueNotifier<bool>(false);
+  bool get topSolo => _stack.isNotEmpty && _soloFor.contains(_stack.last);
   Route<dynamic>? _lastTop;
 
   bool get pinnedSmall => _stack.isNotEmpty && _smallFor.contains(_stack.last);
@@ -1628,6 +1654,7 @@ class BarRoutes extends NavigatorObserver {
     final v = _stack.length > 1 && top is PageRoute && !_away.contains(top);
     final moved = top != _lastTop;
     _lastTop = top;
+    solo.value = top != null && _soloFor.contains(top);
     if (v != show.value) {
       show.value = v;
       if (v) small.value = _smallFor.contains(top);
@@ -1641,6 +1668,17 @@ class BarRoutes extends NavigatorObserver {
     if (r == null) return;
     _smallFor.add(r);
     if (_stack.isNotEmpty && _stack.last == r) small.value = true;
+  }
+
+  void _soloOn(BuildContext c) {
+    final r = ModalRoute.of(c);
+    if (r == null) return;
+    _smallFor.add(r);
+    _soloFor.add(r);
+    if (_stack.isNotEmpty && _stack.last == r) {
+      small.value = true;
+      solo.value = true;
+    }
   }
 
   void _awayFor(BuildContext c) {
@@ -1700,6 +1738,11 @@ void keepBarSmall(BuildContext c) => WidgetsBinding.instance.addPostFrameCallbac
       if (c.mounted) BarRoutes.I._smallOn(c);
     });
 
+/// A page with tools of its own at the bottom asks the bar to fold to one circle with the app's mark.
+void keepBarSolo(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (c.mounted) BarRoutes.I._soloOn(c);
+    });
+
 /// A page with its own controls at the bottom asks the bar to stand aside while it is open.
 void keepBarAway(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback((_) {
       if (c.mounted) BarRoutes.I._awayFor(c);
@@ -1712,6 +1755,11 @@ EdgeInsets barPad(BuildContext c, EdgeInsets e) => e.copyWith(bottom: e.bottom +
 /// Opens «القرآن كروما» (the verse-video maker) inside the app, in the system's in-app browser page, so it adds
 /// nothing to the app's size. With a surah and an ayah it starts from that ayah; the user then picks where to stop.
 Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
+  // after its month as a guest here, the button leads to the full app's page in the store
+  if (chromaExpired()) {
+    await openChromaStore();
+    return;
+  }
   // the editor takes this app's look: light or dark, and the accent colour the user chose
   final dark = Theme.of(context).brightness == Brightness.dark;
   final c = accentOf(dark);
