@@ -881,9 +881,18 @@ class _WatchStageState extends State<WatchStage> {
     final light = WatchBgs.I.current.light;
     final p = q.ayahs[g].page;
     if (!lay.ready || !lay.qcf || !lay.fontReady(p)) return _ayah(g, w, math.min(w, h * 1.5), ink);
-    final lines = lay.pages[p - 1];
-    final lineH = h / math.max(lines.length, 8);
-    final fs = lineH * 0.6;
+    final all = lay.pages[p - 1];
+    // on a wide screen (the phone turned, or the wide stage) the whole page would come out small: there the
+    // lines round the ayah being read are shown, larger, and they move on with the reading
+    var lines = all;
+    if (w > h * 1.3 && all.length > 8) {
+      const span = 7;
+      final at = all.indexWhere((l) => l.kind == 'w' && l.words.any((wd) => wd.g == g));
+      final from = (math.max(0, at) - 2).clamp(0, all.length - span);
+      lines = all.sublist(from, from + span);
+    }
+    final lineH = h / math.max(lines.length, lines == all ? 8 : 5);
+    final fs = math.min(lineH * 0.6 * _scale, lineH * 0.82);
     final body = [for (final l in lines) if (l.kind == 'w') for (final wd in l.words) if (wd.g == g && !wd.end) wd];
     final rows = <Widget>[];
     for (final l in lines) {

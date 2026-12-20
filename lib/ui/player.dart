@@ -698,14 +698,14 @@ class _Watch extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(a.customTitle ?? (s != null ? '${tr('سورة')} ${surahName(s)}' : r.name),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink, height: 1.3)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: ink, height: 1.3)),
             InkWell(
               borderRadius: BorderRadius.circular(10),
               onTap: a.customTitle != null ? null : () => showReciterSheet(context),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Flexible(
                   child: Text([if (a.customTitle == null) r.name, if (g != null) '${tr('الآية')} ${ar(q.ayahs[g].a)}'].join('  ·  '),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: acc, fontWeight: FontWeight.w600)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: acc, fontWeight: FontWeight.w700)),
                 ),
                 if (a.customTitle == null) ...[const SizedBox(width: 3), Icon(CupertinoIcons.chevron_down, size: 11, color: acc)],
               ]),
@@ -717,31 +717,58 @@ class _Watch extends StatelessWidget {
         GlassCircle(CupertinoIcons.fullscreen, size: 40, tip: tr('الشاشة الكاملة'), onTap: () => openWatchFull(context)),
       ]),
       const SizedBox(height: 6),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        IconButton(tooltip: tr('السورة السابقة'), onPressed: () => _stepSurah(-1), icon: Icon(CupertinoIcons.forward_end_fill, color: ink, size: 21)),
-        const SizedBox(width: 6),
-        IconButton(tooltip: tr('الآية السابقة'), onPressed: a.previous, icon: Icon(CupertinoIcons.forward_fill, color: ink, size: 26)),
-        const SizedBox(width: 16),
-        Pulse(
-          low: 0.92,
-          child: GestureDetector(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              a.toggle();
-            },
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: acc, boxShadow: [BoxShadow(color: acc.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6))]),
-              child: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 26, color: dark ? const Color(0xFF1B1408) : Colors.white),
+      // the same row of controls as on «استماع», button for button, so the two faces of the player match
+      Builder(builder: (context) {
+        void skip(int secs) {
+          final d = a.player.duration;
+          var to = a.player.position + Duration(seconds: secs);
+          if (to < Duration.zero) to = Duration.zero;
+          if (d != null && to > d) to = d;
+          a.player.seek(to);
+        }
+
+        Widget round(IconData i, VoidCallback f, {double size = 26, String? tip}) => Tooltip(
+              message: tr(tip ?? ''),
+              child: InkResponse(
+                radius: 28,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  f();
+                },
+                child: SizedBox(width: 44, height: 56, child: Icon(i, size: size, color: ink)),
+              ),
+            );
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            round(CupertinoIcons.goforward_10, () => skip(-10), size: 23, tip: 'ارجع 10 ثوان'),
+            round(CupertinoIcons.forward_end_fill, () => _stepSurah(-1), size: 21, tip: 'السورة السابقة'),
+            round(CupertinoIcons.forward_fill, a.previous, size: 27, tip: 'الآية السابقة'),
+            Pulse(
+              low: 0.92,
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  a.toggle();
+                },
+                child: Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: acc,
+                    boxShadow: [BoxShadow(color: acc.withValues(alpha: 0.30), blurRadius: 18, offset: const Offset(0, 6))],
+                  ),
+                  child: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 32, color: dark ? const Color(0xFF1B1408) : Colors.white),
+                ),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        IconButton(tooltip: tr('الآية التالية'), onPressed: a.next, icon: Icon(CupertinoIcons.backward_fill, color: ink, size: 26)),
-        const SizedBox(width: 6),
-        IconButton(tooltip: tr('السورة التالية'), onPressed: () => _stepSurah(1), icon: Icon(CupertinoIcons.backward_end_fill, color: ink, size: 21)),
-      ]),
+            round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية'),
+            round(CupertinoIcons.backward_end_fill, () => _stepSurah(1), size: 21, tip: 'السورة التالية'),
+            round(CupertinoIcons.gobackward_10, () => skip(10), size: 23, tip: 'تقدّم 10 ثوان'),
+          ]),
+        );
+      }),
       const SizedBox(height: 16),
       // «القرآن كروما» in the middle of the page: its own mark and its own two-coloured name; it opens
       // on the surah and ayah being shown, as a thing of its own (the background here is not carried over)
