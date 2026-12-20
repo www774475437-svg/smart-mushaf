@@ -1325,24 +1325,31 @@ class _NavPillState extends State<NavPill> {
           Tooltip(
             message: tr('إظهار الشريط'),
             child: Pulse(
-              low: 0.9,
-              child: glass(
-                InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onExpand,
-                  // the app's own icon, as on the home screen, a little larger than the other circles
-                  child: SizedBox(
-                    width: 62,
-                    height: 62,
-                    child: Center(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10.5),
-                        child: Image.asset('assets/images/logo.png', width: 46, height: 46, fit: BoxFit.cover, cacheWidth: 160, filterQuality: FilterQuality.medium),
+              low: 0.92,
+              // over «القرآن كروما»: the app's own icon sits right on the page's first tab and covers it
+              // whole, in a pane as wide as that tab, so nothing of the tab shows through
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  color: (dark ? const Color(0xFF1C1C1E) : Colors.white).withValues(alpha: 0.94),
+                ),
+                child: glass(
+                  InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: onExpand,
+                    child: SizedBox(
+                      width: 104,
+                      height: 60,
+                      child: Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(11),
+                          child: Image.asset('assets/images/logo.png', width: 48, height: 48, fit: BoxFit.cover, cacheWidth: 160, filterQuality: FilterQuality.medium),
+                        ),
                       ),
                     ),
                   ),
+                  30,
                 ),
-                31,
               ),
             ),
           )
