@@ -255,11 +255,18 @@ for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').
     # the short films of the app (app previews): up to three for the phone, three for the iPad
     import time
     for ptype, films in (('IPHONE_67', sorted(glob.glob('art/preview*.mp4'))), ('IPAD_PRO_3GEN_129', sorted(glob.glob('art/ipad_preview*.mp4')))):
-        films = films[:3]
-        if not films:
-            continue
+        # pictures only on the store page, no films: whatever films the version carried over are taken off
+        films = []
         sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appPreviewSets').get('data', [])
         ps = next((s for s in sets if s['attributes']['previewType'] == ptype), None)
+        if not films:
+            if ps:
+                gone = 0
+                for pv in api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data', []):
+                    api('DELETE', f"/v1/appPreviews/{pv['id']}")
+                    gone += 1
+                print('done: films taken off', ptype, gone)
+            continue
         if ps:
             for pv in api('GET', f"/v1/appPreviewSets/{ps['id']}/appPreviews").get('data', []):
                 api('DELETE', f"/v1/appPreviews/{pv['id']}")
