@@ -80,11 +80,18 @@ jobs:
           dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
 
       - name: Build APK
-        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build apk --release --split-debug-info=build/dbg --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
 
       - name: Name the APK
         run: cp build/app/outputs/flutter-apk/app-release.apk smart-mushaf-1.0.${{ github.run_number }}.apk
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dart-symbols-android-apk-${{ github.run_number }}
+          path: build/dbg
+          retention-days: 90
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: smart-mushaf-apk

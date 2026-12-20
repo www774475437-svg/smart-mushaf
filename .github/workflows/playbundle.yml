@@ -83,13 +83,20 @@ jobs:
           dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
 
       - name: Build the Google Play bundle (AAB)
-        run: flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}0 --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
+        run: flutter build appbundle --release --split-debug-info=build/dbg --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}0 --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
 
       - name: Name the bundle and show its size
         run: |
           cp build/app/outputs/bundle/release/app-release.aab tibyan-quran-1.0.${{ github.run_number }}.aab
           ls -la tibyan-quran-*.aab
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dart-symbols-android-aab-${{ github.run_number }}
+          path: build/dbg
+          retention-days: 90
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: tibyan-quran-aab

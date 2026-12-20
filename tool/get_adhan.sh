@@ -9,3 +9,4 @@ for id in mulla hadrawi fida abbas afifi kamal najdi afasy qatami; do
 done
 ls -la assets/adhan | head -30
 python3 tool/slim_assets.py
+python3 tool/pack_fonts.py

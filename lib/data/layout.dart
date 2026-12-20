@@ -31,6 +31,21 @@ class LLine {
 Map<String, dynamic> _decodeLayout(Uint8List b) =>
     jsonDecode(utf8.decode(GZipDecoder().decodeBytes(b))) as Map<String, dynamic>;
 
+/// Opens a packed font back to the very same bytes it had before packing.
+Uint8List _unpack(Uint8List b) =>
+    kIsWeb ? Uint8List.fromList(GZipDecoder().decodeBytes(b)) : Uint8List.fromList(gzip.decode(b));
+
+/// The font of one mushaf page. It is kept packed inside the app (the same font, only smaller to
+/// store) and opened here; a build that has the plain font still works as before.
+Future<ByteData> _pageFont(int page) async {
+  try {
+    final z = await rootBundle.load('assets/qcf/p$page.ttf.gz');
+    return ByteData.sublistView(_unpack(z.buffer.asUint8List(z.offsetInBytes, z.lengthInBytes)));
+  } catch (_) {
+    return rootBundle.load('assets/qcf/p$page.ttf');
+  }
+}
+
 /// The Madinah mushaf layout: which words sit on which line of each page.
 class MushafLayout {
   MushafLayout._();
@@ -48,7 +63,7 @@ class MushafLayout {
     if (_fontLoaded.contains(page)) return Future.value(true);
     return _fontLoading.putIfAbsent(page, () async {
       try {
-        final loader = FontLoader('QCF$page')..addFont(rootBundle.load('assets/qcf/p$page.ttf'));
+        final loader = FontLoader('QCF$page')..addFont(_pageFont(page));
         await loader.load();
         _fontLoaded.add(page);
         return true;
@@ -83,18 +98,33 @@ class MushafLayout {
     return _tajLoading.putIfAbsent(fam, () async {
       try {
         final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/tajweed');
+        // kept packed on the device (the same font in less space); a font kept plain by an
+        // earlier version is packed the first time it is opened again
+        final z = File('${dir.path}/p$page.ttf.gz');
         final f = File('${dir.path}/p$page.ttf');
         Uint8List? bytes;
-        if (await f.exists() && await f.length() > 20000) {
+        if (await z.exists() && await z.length() > 5000) {
+          try {
+            bytes = _unpack(await z.readAsBytes());
+          } catch (_) {
+            bytes = null;
+          }
+        }
+        if (bytes == null && await f.exists() && await f.length() > 20000) {
           bytes = await f.readAsBytes();
-        } else {
+          try {
+            await z.writeAsBytes(gzip.encode(bytes), flush: true);
+            await f.delete();
+          } catch (_) {}
+        }
+        if (bytes == null) {
           for (final b in _tajBases) {
             try {
               final r = await http.get(Uri.parse(b.replaceFirst('%d', '$page'))).timeout(const Duration(seconds: 20));
               if (r.statusCode == 200 && r.bodyBytes.length > 20000) {
                 bytes = r.bodyBytes;
                 await dir.create(recursive: true);
-                await f.writeAsBytes(bytes, flush: true);
+                await z.writeAsBytes(gzip.encode(bytes), flush: true);
                 break;
               }
             } catch (_) {}

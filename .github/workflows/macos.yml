@@ -66,6 +66,7 @@ jobs:
         run: |
           python3 -m pip install -q --user --break-system-packages fonttools || python3 -m pip install -q fonttools
           python3 tool/fix_fonts.py assets/qcf
+          python3 tool/pack_fonts.py
 
       - name: Put the fast recitation model inside the app
         run: |
