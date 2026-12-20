@@ -484,12 +484,12 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             height: widget.compact ? 34 : 48,
             child: Row(
               children: [
-                Text(hizbLabel(first.hq), style: small),
                 const Spacer(),
+                // the hizb and its quarters sit inside the same plate as the page's number
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: widget.headLink && mushafPageTap != null ? () => mushafPageTap!(context, page) : null,
-                  child: PageNumberBadge(page: page, col: col),
+                  child: PageNumberBadge(page: page, col: col, extra: hizbLabel(first.hq)),
                 ),
               ],
             ),

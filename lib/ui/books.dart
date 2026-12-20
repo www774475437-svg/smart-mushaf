@@ -37,74 +37,81 @@ String bookLabel(List<String> ids) {
 class PageNumberBadge extends StatelessWidget {
   final int page;
   final PageColors col;
-  const PageNumberBadge({super.key, required this.page, required this.col});
+
+  /// What the page also marks (a quarter, a half, a hizb): written inside the same plate, before the number.
+  final String? extra;
+  const PageNumberBadge({super.key, required this.page, required this.col, this.extra});
   @override
   Widget build(BuildContext context) {
     final night = AppSettings.I.theme == ReadTheme.night;
+    final ink = night ? const Color(0xFFE2CFA6) : const Color(0xFF3A2C14);
+    final e = extra ?? '';
     return SizedBox(
-      width: 68,
-      height: 38,
+      height: 34,
       child: CustomPaint(
         painter: _BadgePainter(col, AppSettings.I.theme),
-        child: Center(
-          child: Text(ar(page),
-              style: TextStyle(
-                  color: night ? const Color(0xFFD9BD86) : const Color(0xFF7A5A22),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  height: 1.15)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (e.isNotEmpty) ...[
+              Text(e, style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w500, height: 1.15)),
+              Container(width: 1, height: 12, margin: const EdgeInsets.symmetric(horizontal: 9), color: ink.withValues(alpha: 0.28)),
+            ],
+            Text(ar(page), style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w600, height: 1.15)),
+          ]),
         ),
       ),
     );
   }
 }
 
-/// The page number's frame: the ayah mark drawn out into a rectangle. A soft-cornered plate with
-/// a fine second line inside it, a crown of three small loops above and below as on the mark,
-/// and a smaller crown at each end.
+/// The plate of the page's number: the ayah mark drawn long. A slim double-ruled band with a small
+/// leaf and two curls closing each end, in the same fine gold line as the marks between the ayahs.
 class _BadgePainter extends CustomPainter {
   final PageColors col;
   final ReadTheme theme;
   _BadgePainter(this.col, this.theme);
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
+    final w = size.width, h = size.height, cy = h / 2;
     final night = theme == ReadTheme.night;
-    // the same warm gold as the ayah marks
-    final tone = night ? const Color(0xFF7BCBB0) : const Color(0xFFA5803A);
-    final fill = Paint()..color = night ? const Color(0xFF19191B) : const Color(0xFFF6EFE0);
-    final line = Paint()
+    final tone = night ? const Color(0xFFBFA06A) : const Color(0xFFA5803A);
+    final fill = Paint()..color = night ? const Color(0xFF1B1915) : const Color(0xFFF4ECDD);
+    Paint line(double sw) => Paint()
       ..color = tone
       ..style = PaintingStyle.stroke
-      ..isAntiAlias = true;
-    final dot = Paint()..color = tone;
-    const ix = 7.0, iy = 6.0;
+      ..strokeWidth = sw
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    const ix = 11.0, iy = 5.0;
+    final body = RRect.fromRectAndRadius(Rect.fromLTRB(ix, iy, w - ix, h - iy), Radius.circular(cy - iy));
 
-    // a crown at [o], opening toward (ux, uy), scaled by k
-    void crown(Offset o, double ux, double uy, double k) {
-      final tx = -uy, ty = ux;
-      Offset at(double a, double b) => Offset(o.dx + tx * a * k + ux * b * k, o.dy + ty * a * k + uy * b * k);
-      for (final (a, r) in [(0.0, 2.5), (-3.6, 1.9), (3.6, 1.9)]) {
-        final c = at(a, r * 0.75);
-        canvas.drawCircle(c, r * k, fill);
-        canvas.drawCircle(c, r * k, line..strokeWidth = 0.8);
-      }
-      canvas.drawCircle(at(0, 2.0), 0.7 * k, dot);
-      for (final s in [-1.0, 1.0]) {
-        final c = at(s * 7.2, 0.2);
-        canvas.drawCircle(c, 1.25 * k, fill);
-        canvas.drawCircle(c, 1.25 * k, line..strokeWidth = 0.7);
+    // the closing of one end: [x] is the end of the band, [u] points outward
+    void end(double x, double u) {
+      final leaf = Path()
+        ..moveTo(x - u * 1.5, cy - 4.6)
+        ..quadraticBezierTo(x + u * 5.5, cy - 4.2, x + u * 9.5, cy)
+        ..quadraticBezierTo(x + u * 5.5, cy + 4.2, x - u * 1.5, cy + 4.6)
+        ..close();
+      canvas.drawPath(leaf, fill);
+      canvas.drawPath(leaf, line(0.9));
+      canvas.drawLine(Offset(x + u * 1.5, cy), Offset(x + u * 6.2, cy), line(0.6));
+      for (final v in [-1.0, 1.0]) {
+        // a curl that leaves the band, rises and turns back on itself
+        final curl = Path()
+          ..moveTo(x - u * 5, cy + v * (cy - iy))
+          ..quadraticBezierTo(x + u * 3.5, cy + v * (cy - iy + 1.5), x + u * 5.2, cy + v * 7.6)
+          ..quadraticBezierTo(x + u * 6.2, cy + v * 5.2, x + u * 3.6, cy + v * 5.6)
+          ..quadraticBezierTo(x + u * 2.4, cy + v * 6.6, x + u * 3.6, cy + v * 7.4);
+        canvas.drawPath(curl, line(0.8));
       }
     }
 
-    crown(Offset(w / 2, iy), 0, -1, 1);
-    crown(Offset(w / 2, h - iy), 0, 1, 1);
-    crown(Offset(ix, h / 2), -1, 0, 0.78);
-    crown(Offset(w - ix, h / 2), 1, 0, 0.78);
-    final body = RRect.fromRectAndRadius(Rect.fromLTRB(ix, iy, w - ix, h - iy), const Radius.circular(9));
+    end(ix, -1);
+    end(w - ix, 1);
     canvas.drawRRect(body, fill);
-    canvas.drawRRect(body, line..strokeWidth = 1.1);
-    canvas.drawRRect(body.deflate(2.6), line..strokeWidth = 0.55);
+    canvas.drawRRect(body, line(1.0));
+    canvas.drawRRect(body.deflate(2.4), line(0.5));
   }
 
   @override
