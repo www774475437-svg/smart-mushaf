@@ -8,6 +8,8 @@ import 'book_pager.dart';
 import 'book_reader.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'covers.dart' show clothOf;
+import 'fiqh_book.dart' show FiqhBookScreen;
 import 'library.dart' show BookCover, BookTile;
 
 /// The library's books, by section, each with its download cloud.
@@ -74,13 +76,24 @@ class _KutubScreenState extends State<KutubScreen> {
                         ]),
                 ),
               ),
+            // the book of the remembrances is in the app itself
+            const SectionTitle('الأذكار والأدعية'),
+            ListCard([
+              RowTile(
+                leading: BookCover(clothOf('fiqh')),
+                title: tr('فقه الأدعية والأذكار'),
+                sub: tr('عبد الرزاق بن عبد المحسن البدر • ثلاثة أجزاء'),
+                trailing: const SizedBox(width: 48, height: 48, child: Icon(Sf.check_circle_rounded, color: Color(0xFF2E7D5B), size: 24)),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiqhBookScreen())),
+              ),
+            ]),
             for (final sec in kKutubSections.entries)
               if (k.list.any((b) => b.sec == sec.key)) ...[
                 SectionTitle(sec.value),
                 ListCard([
                   for (final b in k.list.where((b) => b.sec == sec.key))
                     RowTile(
-                      leading: BookCover(brown, icon: Sf.menu_book_rounded),
+                      leading: BookCover(clothOf(b.id)),
                       title: b.title,
                       sub: '${b.author.split('(').first.trim()}\n${ar(b.pages)} ${tr('صفحة')}${k.have.contains(b.id) ? '' : ' • ${b.kb >= 1024 ? '${(b.kb / 1024).toStringAsFixed(1)} م.ب' : '${ar(b.kb)} ك.ب'}'}',
                       trailing: k.busy.containsKey(b.id)

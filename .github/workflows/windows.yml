@@ -32,7 +32,7 @@ jobs:
 
       - name: Download Quran data and fonts
         shell: bash
-        run: python tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && bash tool/get_adhan.sh
+        run: python tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && cp tool/data/layout1.json.gz assets/data/layout1.json.gz && bash tool/get_adhan.sh
 
       - name: Put the fast recitation model inside the app
         shell: bash

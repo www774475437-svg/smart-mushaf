@@ -47,7 +47,7 @@ jobs:
       - name: Download fonts
         run: test -f assets/fonts/NotoNaskh-Regular.ttf || python3 tool/build_data.py
       - run: flutter pub add --dev flutter_test --sdk=flutter && flutter pub get
-      - run: flutter test test/
+      - run: mkdir -p test && cp tool/peek/*_test.dart test/ && flutter test test/
       - uses: actions/upload-artifact@v4
         with:
           name: peek

@@ -152,7 +152,7 @@ class _MushafAyahState extends State<MushafAyah> {
         textDirection: TextDirection.rtl,
         softWrap: false,
         style: TextStyle(
-            fontFamily: taj ? lay.tajFamily(page, widget.dark) : 'QCF$page', fontSize: fs, height: 1.42, color: wd.end ? mark : widget.ink));
+            fontFamily: taj ? lay.tajFamily(page, widget.dark) : lay.fam(page), fontSize: fs, height: 1.42, color: wd.end ? mark : widget.ink));
     // the coloured font keeps its letters a little higher in the line than the plain one
     return taj ? Transform.translate(offset: Offset(0, fs * 0.095), child: t) : t;
   }

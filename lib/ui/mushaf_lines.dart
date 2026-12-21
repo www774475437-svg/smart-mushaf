@@ -166,7 +166,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         if (ok && mounted) setState(() {});
       });
     }
-    final font = taj ? lay.tajFamily(page, night) : (glyphs ? 'QCF$page' : _hafs);
+    final font = taj ? lay.tajFamily(page, night) : (glyphs ? lay.fam(page) : _hafs);
     final first = q.pageAyahs[page].isEmpty ? q.ayahs[0] : q.ayahs[q.pageAyahs[page].first];
     final audioG = AudioCtl.I.active ? AudioCtl.I.currentG : null;
     final hl = UserStore.I.highlights;
@@ -247,7 +247,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                         Text(String.fromCharCode(bg[k]),
                             textDirection: TextDirection.rtl,
                             softWrap: false,
-                            style: TextStyle(fontFamily: 'QCF1', fontSize: bfs, color: col.text, height: 1.3)),
+                            style: TextStyle(fontFamily: lay.fam(1), fontSize: bfs, color: col.text, height: 1.3)),
                         if (k < bg.length - 1) SizedBox(width: bfs * (k == 0 ? 0.30 : 0.14)),
                       ],
                     ])
@@ -258,7 +258,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           );
         } else if (l.kind == 'w') {
           final natural = ws[i] * fs / 100;
-          final centered = !full || natural < w * 0.72;
+          // the first print sets one line of يس a little narrower, spread by its kashidas
+          final centered = !full || natural < w * (lay.edition == 1 ? 0.66 : 0.72);
           final n = l.words.length;
           final gap = (centered || zoomed) ? fs * (glyphs ? 0.04 : 0.11) : math.max(0.0, (w - natural) / (2 * n));
           final kids = <Widget>[];
@@ -365,7 +366,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                       softWrap: false,
                       overflow: TextOverflow.visible,
                       style: TextStyle(
-                          fontFamily: taj && khHere ? 'QCF$page' : font, fontSize: fs, color: khHere ? Colors.white : fgs[k], height: glyphs ? 1.3 : 1.6)),
+                          fontFamily: taj && khHere ? lay.fam(page) : font, fontSize: fs, color: khHere ? Colors.white : fgs[k], height: glyphs ? 1.3 : 1.6)),
                 ),
               ),
             ));
@@ -603,7 +604,7 @@ Future<void> warmMushafPage(int page) async {
   if (!lay.ready || page < 1 || page > lay.pages.length) return;
   if (lay.qcf) await lay.ensureFont(page);
   final glyphs = lay.qcf && lay.fontReady(page);
-  final font = glyphs ? 'QCF$page' : 'UthmanicHafs';
+  final font = glyphs ? lay.fam(page) : 'UthmanicHafs';
   if (_MushafLinesPageState._widths.containsKey('$font:$page')) return;
   _MushafLinesPageState._measureFor(page, lay.pages[page - 1], font, glyphs);
 }

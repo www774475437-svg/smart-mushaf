@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'quran.dart';
+import '../services/settings.dart';
 
 class LWord {
   final int g;
@@ -55,26 +56,122 @@ class MushafLayout {
   static final MushafLayout I = MushafLayout._();
   bool ready = false;
   bool qcf = false;
-  final Set<int> _fontLoaded = {};
-  final Map<int, Future<bool>> _fontLoading = {};
+  final Set<String> _fontLoaded = {};
+  final Map<String, Future<bool>> _fontLoading = {};
 
-  bool fontReady(int page) => _fontLoaded.contains(page);
+  /// Which print of مصحف المدينة the pages are drawn from: 2 the print of 1421هـ (inside the app),
+  /// 1 the first print of 1405هـ (its line layout inside the app, its page fonts brought from the
+  /// net page by page, or all at once, and kept on the phone).
+  int edition = 2;
+
+  /// The font family of a page in the print shown now.
+  String fam(int page) => edition == 1 ? 'QCFo$page' : 'QCF$page';
+
+  bool fontReady(int page) => _fontLoaded.contains(fam(page));
 
   /// Loads the printed-mushaf font of one page (each page has its own font).
   Future<bool> ensureFont(int page) {
     if (!qcf || page < 1 || page > 604) return Future.value(false);
-    if (_fontLoaded.contains(page)) return Future.value(true);
-    return _fontLoading.putIfAbsent(page, () async {
+    final f = fam(page);
+    if (_fontLoaded.contains(f)) return Future.value(true);
+    final old = edition == 1;
+    return _fontLoading.putIfAbsent(f, () async {
       try {
-        final loader = FontLoader('QCF$page')..addFont(_pageFont(page));
+        final Future<ByteData> data;
+        if (old) {
+          final b = await _oldFont(page);
+          if (b == null) {
+            _fontLoading.remove(f);
+            return false;
+          }
+          data = Future.value(ByteData.sublistView(b));
+        } else {
+          data = _pageFont(page);
+        }
+        final loader = FontLoader(f)..addFont(data);
         await loader.load();
-        _fontLoaded.add(page);
+        _fontLoaded.add(f);
         return true;
       } catch (_) {
-        _fontLoading.remove(page);
+        _fontLoading.remove(f);
         return false;
       }
     });
+  }
+
+  static const _oldBases = [
+    'https://raw.githubusercontent.com/quran/quran.com-frontend-next/production/public/fonts/quran/hafs/v1/ttf/p%d.ttf',
+    'https://static.qurancdn.com/fonts/quran/hafs/v1/ttf/p%d.ttf',
+    'https://verses.quran.foundation/fonts/quran/hafs/v1/ttf/p%d.ttf',
+  ];
+
+  Future<Directory> _oldDir() async => Directory('${(await getApplicationDocumentsDirectory()).path}/qcf1405');
+
+  /// The font of a page of the 1405 print: from the phone if it was brought before, else from the net.
+  Future<Uint8List?> _oldFont(int page, {bool keepOnly = false}) async {
+    if (kIsWeb) return null;
+    try {
+      final dir = await _oldDir();
+      final z = File('${dir.path}/p$page.ttf.gz');
+      if (await z.exists() && await z.length() > 5000) {
+        if (keepOnly) return Uint8List(0);
+        try {
+          return _unpack(await z.readAsBytes());
+        } catch (_) {}
+      }
+      for (final b in _oldBases) {
+        try {
+          final r = await http.get(Uri.parse(b.replaceFirst('%d', '$page'))).timeout(const Duration(seconds: 25));
+          if (r.statusCode == 200 && r.bodyBytes.length > 20000) {
+            await dir.create(recursive: true);
+            await z.writeAsBytes(gzip.encode(r.bodyBytes), flush: true);
+            return r.bodyBytes;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// How many pages of the 1405 print are on the phone.
+  Future<int> oldPagesHere() async {
+    if (kIsWeb) return 0;
+    try {
+      final dir = await _oldDir();
+      if (!await dir.exists()) return 0;
+      return dir.listSync().whereType<File>().where((f) => f.path.endsWith('.ttf.gz')).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Brings every page of the 1405 print to the phone, a few at a time; [onPage] counts them.
+  Future<bool> downloadOld(void Function(int done) onPage, {bool Function()? stop}) async {
+    var done = 0, failed = 0;
+    final pages = [for (var p = 1; p <= 604; p++) p];
+    while (pages.isNotEmpty) {
+      if (stop?.call() ?? false) return false;
+      final part = pages.take(6).toList();
+      pages.removeRange(0, part.length);
+      final r = await Future.wait([for (final p in part) _oldFont(p, keepOnly: true)]);
+      for (final x in r) {
+        if (x == null) {
+          failed++;
+        } else {
+          done++;
+        }
+      }
+      onPage(done);
+    }
+    return failed == 0;
+  }
+
+  /// Removes the 1405 print's pages from the phone.
+  Future<void> removeOld() async {
+    try {
+      final dir = await _oldDir();
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {}
   }
   // The same pages with the tajweed colours: the King Fahd Complex coloured fonts, one per page,
   // brought when first asked for and kept on the device. Their words carry the same codes as the
@@ -92,7 +189,8 @@ class MushafLayout {
   bool tajReady(int page, bool night) => _tajLoaded.contains(tajFamily(page, night));
 
   Future<bool> ensureTaj(int page, bool night) {
-    if (!qcf || qcfVersion != 2 || page < 1 || page > 604) return Future.value(false);
+    // the coloured fonts are those of the 1421 print only
+    if (!qcf || qcfVersion != 2 || edition == 1 || page < 1 || page > 604) return Future.value(false);
     final fam = tajFamily(page, night);
     if (_tajLoaded.contains(fam)) return Future.value(true);
     // off the net: do not ask again at every redraw
@@ -200,10 +298,98 @@ class MushafLayout {
 
   String basmala = '';
 
-  /// The calligraphic basmala as glyphs of the page-1 font.
-  String basmalaGlyphs = '';
+  /// The calligraphic basmala as glyphs of the page-1 font, of each print.
+  String _bg2 = '', _bg1 = '';
+  String get basmalaGlyphs => edition == 1 && _bg1.isNotEmpty ? _bg1 : _bg2;
   int qcfVersion = 0;
-  final List<List<LLine>> pages = [];
+  final List<List<LLine>> _pages2 = [], _pages1 = [];
+
+  /// The pages of the print shown now.
+  List<List<LLine>> get pages => edition == 1 && _pages1.length == 604 ? _pages1 : _pages2;
+
+  /// Shows the pages of [e] (1 the 1405 print, 2 the 1421 print): its layout is read the first time,
+  /// and each ayah takes the page it is on in that print.
+  Future<bool> setEdition(int e) async {
+    if (e == 1 && _pages1.length != 604) {
+      try {
+        final data = await rootBundle.load('assets/data/layout1.json.gz');
+        final m = await compute(_decodeLayout, data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+        _pages1
+          ..clear()
+          ..addAll(_parse(m, 4, null));
+        final bg = m['bg'] as List?;
+        if (bg != null && bg.length == 2) _bg1 = (bg[1] as String?) ?? '';
+      } catch (_) {
+        _pages1.clear();
+      }
+      if (_pages1.length != 604) return false;
+    }
+    edition = e == 1 ? 1 : 2;
+    _placeAyahs();
+    if (qcf) ensureFont(1);
+    return true;
+  }
+
+  /// Every ayah takes the page its first word is on, in the print shown now.
+  void _placeAyahs() {
+    final q = QuranData.I;
+    if (q.ayahs.isEmpty) return;
+    final at = List<int>.filled(q.ayahs.length, 0);
+    for (var p = 0; p < pages.length; p++) {
+      for (final l in pages[p]) {
+        for (final w in l.words) {
+          if (w.g >= 0 && w.g < at.length && at[w.g] == 0) at[w.g] = p + 1;
+        }
+      }
+    }
+    if (at.any((x) => x == 0)) return;
+    for (final pa in q.pageAyahs) {
+      pa.clear();
+    }
+    for (var g = 0; g < at.length; g++) {
+      q.ayahs[g].page = at[g];
+      q.pageAyahs[at[g]].add(g);
+    }
+  }
+
+  /// The pages of a layout file; [ci] is where each word keeps its glyph code in it, and
+  /// [texts] gathers each ayah's words when given.
+  List<List<LLine>> _parse(Map<String, dynamic> m, int ci, Map<int, StringBuffer>? texts) {
+    final out = <List<LLine>>[];
+    for (final pg in (m['p'] as List)) {
+      final lines = <LLine>[];
+      for (final l in (pg as List)) {
+        if (l == null) {
+          lines.add(const LLine(''));
+          continue;
+        }
+        final ll = l as List;
+        final k = ll[0] as String;
+        if (k == 's') {
+          lines.add(LLine('s', surah: (ll[1] as num).toInt()));
+        } else if (k == 'b') {
+          lines.add(const LLine('b'));
+        } else {
+          final ws = <LWord>[];
+          for (final w in (ll[1] as List)) {
+            final wl = w as List;
+            final g = (wl[0] as num).toInt();
+            final t = wl[1] as String;
+            final e = (wl[2] as num) == 1;
+            ws.add(LWord(g, t, e, (qcfVersion > 0 && wl.length > ci) ? (wl[ci] as String? ?? '') : ''));
+            if (!e && texts != null) {
+              final b = texts[g] ??= StringBuffer();
+              if (b.isNotEmpty) b.write(' ');
+              b.write(t);
+            }
+          }
+          lines.add(LLine('w', words: ws));
+        }
+      }
+      out.add(lines);
+    }
+    return out;
+  }
 
   Future<void> load() async {
     if (ready) return;
@@ -219,39 +405,10 @@ class MushafLayout {
       final m = await compute(_decodeLayout, data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
       basmala = (m['b'] as String?) ?? '';
       final texts = <int, StringBuffer>{};
-      for (final pg in (m['p'] as List)) {
-        final lines = <LLine>[];
-        for (final l in (pg as List)) {
-          if (l == null) {
-            lines.add(const LLine(''));
-            continue;
-          }
-          final ll = l as List;
-          final k = ll[0] as String;
-          if (k == 's') {
-            lines.add(LLine('s', surah: (ll[1] as num).toInt()));
-          } else if (k == 'b') {
-            lines.add(const LLine('b'));
-          } else {
-            final ws = <LWord>[];
-            for (final w in (ll[1] as List)) {
-              final wl = w as List;
-              final g = (wl[0] as num).toInt();
-              final t = wl[1] as String;
-              final e = (wl[2] as num) == 1;
-              ws.add(LWord(g, t, e, (qcfVersion > 0 && wl.length > ci) ? (wl[ci] as String? ?? '') : ''));
-              if (!e) {
-                final b = texts[g] ??= StringBuffer();
-                if (b.isNotEmpty) b.write(' ');
-                b.write(t);
-              }
-            }
-            lines.add(LLine('w', words: ws));
-          }
-        }
-        pages.add(lines);
-      }
-      if (pages.length == 604) {
+      _pages2
+        ..clear()
+        ..addAll(_parse(m, ci, texts));
+      if (_pages2.length == 604) {
         // Use the same King Fahd Complex text everywhere a verse is shown.
         final q = QuranData.I;
         texts.forEach((g, b) {
@@ -261,9 +418,12 @@ class MushafLayout {
         qcf = qcfVersion > 0;
         final bg = m['bg'] as List?;
         if (qcf && bg != null && bg.length == 2) {
-          basmalaGlyphs = (bg[qcfVersion == 2 ? 0 : 1] as String?) ?? '';
-          ensureFont(1);
+          _bg2 = (bg[qcfVersion == 2 ? 0 : 1] as String?) ?? '';
         }
+        // the print he chose (the 1421 print unless he chose the first one)
+        _placeAyahs();
+        if (qcfVersion == 2 && AppSettings.I.numOf('mushafEd', 2) == 1) await setEdition(1);
+        if (qcf) ensureFont(1);
       }
     } catch (_) {
       ready = false;

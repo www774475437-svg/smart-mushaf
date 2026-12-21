@@ -10,7 +10,10 @@ own page and line. Nothing is written unless every check below passes:
   - every full page's word lines are wide enough to be spread to the page's full width (as in the
     printed mushaf), except the short lines that close a surah.
 
-Usage: python3 tool/build_layout.py [out.json.gz] [--fonts assets/qcf] [--cache dir]
+Usage: python3 tool/build_layout.py [out.json.gz] [--fonts assets/qcf] [--cache dir] [--v1]
+
+With --v1 the layout is that of the older print (1405H): each word goes on its page and line of that
+print (v1_page, line_v1), and the checks are made with that print's fonts (the v1 page fonts).
 """
 import collections
 import concurrent.futures
@@ -32,6 +35,7 @@ def opt(name, default):
     return default
 
 
+V1 = '--v1' in sys.argv
 FONTS = opt('--fonts', 'assets/qcf')
 CACHE = opt('--cache', '')
 
@@ -55,7 +59,7 @@ def page_verses(p):
     out, pg = [], 1
     while True:
         d = json.loads(get('https://api.quran.com/api/v4/verses/by_page/%d?words=true&per_page=50&page=%d&mushaf=1'
-                           '&word_fields=text_qpc_hafs,text_uthmani,line_number,code_v1,code_v2,page_number' % (p, pg)))
+                           '&word_fields=text_qpc_hafs,text_uthmani,line_number,code_v1,code_v2,page_number,v1_page,line_v1' % (p, pg)))
         out += d.get('verses', [])
         nxt = (d.get('pagination') or {}).get('next_page')
         if not nxt:
@@ -77,11 +81,11 @@ for p, vs in enumerate(allp, 1):
         ss, aa = (int(x) for x in v['verse_key'].split(':'))
         for w in v.get('words', []):
             k = (ss, aa, int(w['position']))
-            pn = int(w.get('page_number') or p)
+            pn = int((w.get('v1_page') if V1 else w.get('page_number')) or p)
             if k in words and words[k][0] != pn:
                 raise SystemExit('word %s said to be on two pages' % (k,))
             t = w.get('text_qpc_hafs') or w.get('text_uthmani') or w.get('text') or ''
-            words[k] = (pn, int(w.get('line_number') or 0), t, 1 if w.get('char_type_name') == 'end' else 0,
+            words[k] = (pn, int((w.get('line_v1') if V1 else w.get('line_number')) or 0), t, 1 if w.get('char_type_name') == 'end' else 0,
                         w.get('code_v2') or '', w.get('code_v1') or '')
 
 counts = collections.Counter()
@@ -149,7 +153,8 @@ for p in range(1, 605):
     pages.append(res)
 
 # ---- the checks against the page fonts ----
-KNOWN_SHORT = {(604, 14)}
+# the older print sets one line of يس narrower, spread by its kashidas (the page spreads it from 0.66)
+KNOWN_SHORT = {(604, 14)} | ({(443, 13)} if V1 else set())
 problems = []
 short = []
 try:
@@ -168,7 +173,7 @@ if have_fonts:
                 continue
             wsum = 0
             for gi, t, e, c2, c1 in l[1]:
-                for ch in c2:
+                for ch in (c1 if V1 else c2):
                     if ch == ' ':
                         continue
                     if ord(ch) not in cmap:
@@ -184,7 +189,7 @@ if have_fonts:
                     nxt = pages[p - 1][i + 1] if i + 1 < len(pages[p - 1]) else None
                     # a line that closes a surah may be short, as printed, and so are the
                     # last lines of the last page
-                    if nxt is None or nxt[0] != 'w' or (p, i + 1) in KNOWN_SHORT:
+                    if nxt is None or nxt[0] != 'w' or (p, i + 1) in KNOWN_SHORT or (V1 and wv >= mx * 0.66):
                         short.append('page %d line %d %.2f' % (p, i + 1, wv / mx))
                     else:
                         problems.append('page %d line %d is narrow (%.2f of the page)' % (p, i + 1, wv / mx))

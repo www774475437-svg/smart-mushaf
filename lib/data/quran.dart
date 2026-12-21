@@ -43,7 +43,10 @@ String stripTashkeel(String s) {
 }
 
 class Ayah {
-  final int g, s, a, page, juz, hq;
+  final int g, s, a, juz, hq;
+
+  /// The page the ayah begins on, in the print of the mushaf shown now.
+  int page;
   final bool sajda;
   String text;
   Ayah(this.g, this.s, this.a, this.page, this.juz, this.hq, this.sajda, this.text);

@@ -1005,7 +1005,7 @@ class _WatchStageState extends State<WatchStage> {
         textDirection: TextDirection.rtl,
         softWrap: false,
         style: TextStyle(
-            fontFamily: taj ? lay.tajFamily(page, !light) : 'QCF$page',
+            fontFamily: taj ? lay.tajFamily(page, !light) : lay.fam(page),
             fontSize: fs,
             height: 1.42,
             color: wd.end ? mark : (lit && !taj ? (light ? const Color(0xFF7A5516) : const Color(0xFFFFE3A0)) : ink)));

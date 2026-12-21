@@ -45,7 +45,7 @@ jobs:
           key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
 
       - name: Download Quran data and fonts
-        run: python3 tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && bash tool/get_adhan.sh
+        run: python3 tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && cp tool/data/layout1.json.gz assets/data/layout1.json.gz && bash tool/get_adhan.sh
 
       - name: Clean the page fonts for Apple's font check
         run: |
