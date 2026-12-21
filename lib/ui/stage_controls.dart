@@ -213,7 +213,7 @@ class StageOverlayState extends State<StageOverlay> {
                     toast(context, tr(v ? 'التشغيل التلقائي مفعّل' : 'التشغيل التلقائي متوقف'));
                   }),
                   const SizedBox(width: 4),
-                  if (airplay) _mark(CupertinoIcons.airplay, StageExport.route, size: 22, tip: 'عرض على شاشة أخرى'),
+                  if (airplay) _mark(CupertinoIcons.tv, StageExport.route, size: 22, tip: 'عرض على شاشة أخرى'),
                   _mark(CupertinoIcons.gear_alt, widget.onSettings, size: 23, tip: 'الإعدادات'),
                 ]),
               ),
