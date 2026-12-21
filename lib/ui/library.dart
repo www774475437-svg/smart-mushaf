@@ -366,7 +366,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                   Shelf(
                     title: 'الحفظ والمراجعة',
-                    height: 128,
+                    height: 134,
                     items: [
                       ToolCard(icon: Sf.record_voice_over_rounded, tone: 7, title: 'الحفظ والتسميع', sub: tr('التسميع بالصوت، واختبار الإخفاء'), onTap: () => _go(const MemorizeScreen())),
                       ToolCard(
@@ -393,7 +393,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                   Shelf(
                     title: 'علاماتي',
-                    height: 128,
+                    height: 134,
                     items: [
                       ToolCard(
                           icon: Sf.bookmarks_rounded,
@@ -762,15 +762,15 @@ class ToolCard extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          width: 150,
+          width: 156,
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(24)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             TintSquare(icon, listTone(tone)),
             const Spacer(),
-            Text(tr(title), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            Text(tr(title), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.3)),
             const SizedBox(height: 2),
-            Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: softInk(context), height: 1.35)),
+            Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: softInk(context), height: 1.35)),
           ]),
         ),
       ),
