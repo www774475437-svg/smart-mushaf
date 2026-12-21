@@ -35,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
       context,
       Scaffold(
       body: SafeArea(child: ListenableBuilder(
-        listenable: Listenable.merge([AppSettings.I, Reciters.I, _setQ]),
+        listenable: Listenable.merge([AppSettings.I, Reciters.I, _setQ, if (kDurarOn) Cloud.I]),
         builder: (context, _) {
           return ListView(
             padding: EdgeInsets.only(bottom: barRoom(context) + 20),
@@ -423,6 +423,8 @@ class SettingsScreen extends StatelessWidget {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPartScreen(title: title, keys: keys)));
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return [
+      // the developer's box, at the very top, once his own account opened it
+      if (kDurarOn && Cloud.I.isDev && st.numOf('devBox', 0) == 1) const DevSummaryCard(),
       // the account first: everything he keeps goes with it
       GroupCard(children: [
         if (kDurarOn)
@@ -795,6 +797,8 @@ Future<void> versionTap(BuildContext context) async {
     await Cloud.I.init();
     if (!context.mounted) return;
     if (Cloud.I.isDev) {
+      // from now on his box stands at the top of the settings, until he hides it
+      AppSettings.I.setNum('devBox', 1);
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevBoxScreen()));
       return;
     }

@@ -777,44 +777,115 @@ class DevBoxScreen extends StatelessWidget {
         appBar: GlassAppBar(title: Text(tr('خانة المطوّر'))),
         body: !c.isDev
             ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
-            : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-                const _DevNumbers(),
-                const SizedBox(height: 8),
-                _row(context, Sf.mark_email_unread_outlined, 'الرسائل', 'رسائل القرّاء واقتراحاتهم', () => go(const InboxScreen())),
-                _row(context, Sf.campaign_outlined, 'إعلان للجميع', c.notice.isEmpty ? 'سطر فوق «درر»، تفتحه وتغلقه' : c.notice, () async {
-                  final v = await _ask(context, 'إعلان للجميع', initial: c.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
-                  if (v != null) c.announce(v);
-                }),
-                _row(context, Sf.auto_stories_outlined, 'درر والتحديات', 'التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات', () => go(const DevToolsScreen())),
-                _row(context, Sf.flag_outlined, 'البلاغات', 'الرسائل المبلّغ عنها', () => go(const ReportsScreen())),
-                _row(context, Sf.gpp_bad_outlined, 'المخالفون', '${tr('الموقوفون')}: ${c.bans.length}', () => go(const BansScreen())),
-                _row(context, Sf.admin_panel_settings_outlined, 'المشرفون', '${c.mods.length} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => go(const ModsScreen())),
-                _row(context, Sf.forum_outlined, 'إشراف المنتدى', 'من يكتب، والفاصل، والحدّ اليومي، والقواعد', () => go(const ForumAdminScreen())),
-                const Divider(height: 28),
-                _row(context, Sf.local_fire_department_outlined, 'استهلاك Firebase', 'القراءات والكتابات اليوم', () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication)),
-                _row(context, Sf.shop_outlined, 'Google Play', 'التنزيلات والتقييمات', () => launchUrl(Uri.parse('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/app-dashboard'), mode: LaunchMode.externalApplication)),
-                _row(context, Sf.apple, 'App Store Connect', 'التنزيلات و TestFlight', () => launchUrl(Uri.parse('https://appstoreconnect.apple.com/apps'), mode: LaunchMode.externalApplication)),
-                _row(context, Sf.inventory_2_outlined, 'انقل الدرر القديمة إلى الحِزم', 'مرة واحدة: لتُقرأ كل مئة درّة بقراءة واحدة', () async {
-                  toast(context, 'جارٍ النقل…');
-                  final m = await c.migratePacks();
-                  if (context.mounted) toast(context, m);
-                }),
-                const Divider(height: 28),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
-                  child: Text(tr('النشر في «درر»: شغّل وأوقف'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brownOf(context))),
-                ),
-                SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                    title: Text(tr('نشر الأعضاء الدرر')),
-                    subtitle: Text(tr('إذا أوقفته لا ينشر أحد درّة.')),
-                    value: c.publishOn,
-                    onChanged: (v) => c.setConfig({'publish': v})),
-                SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                    title: Text(tr('المنتدى ظاهر للجميع')),
-                    value: !c.forumHidden,
-                    onChanged: (v) => c.setConfig({'hidden': !v})),
+            : ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 40), children: [
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: _DevNumbers()),
+                // what waits for him first
+                GroupCard(title: tr('ما ينتظرك'), children: [
+                  GroupTile(
+                      icon: Sf.mark_email_unread_outlined,
+                      color: const Color(0xFF2F6C8A),
+                      title: tr('الرسائل'),
+                      subtitle: tr('رسائل القرّاء واقتراحاتهم، وردّك عليها'),
+                      onTap: () => go(const InboxScreen())),
+                  GroupTile(
+                      icon: Sf.flag_outlined,
+                      color: const Color(0xFFC0453A),
+                      title: tr('البلاغات'),
+                      subtitle: tr('الرسائل والدرر المبلّغ عنها'),
+                      onTap: () => go(const ReportsScreen())),
+                ]),
+                GroupCard(title: tr('الإشراف'), children: [
+                  GroupTile(
+                      icon: Sf.admin_panel_settings_outlined,
+                      color: const Color(0xFF6B4FA0),
+                      title: tr('المشرفون'),
+                      subtitle: '${ar(c.mods.length)} • ${tr('أضفهم وحدّد صلاحياتهم')}',
+                      onTap: () => go(const ModsScreen())),
+                  GroupTile(
+                      icon: Sf.gpp_bad_outlined,
+                      color: const Color(0xFFA8433A),
+                      title: tr('المخالفون'),
+                      subtitle: '${tr('الموقوفون')}: ${ar(c.bans.length)}',
+                      onTap: () => go(const BansScreen())),
+                  GroupTile(
+                      icon: Sf.forum_outlined,
+                      color: const Color(0xFF8A5E24),
+                      title: tr('إشراف المنتدى'),
+                      subtitle: tr('من يكتب، والفاصل، والحدّ اليومي، والقواعد'),
+                      onTap: () => go(const ForumAdminScreen())),
+                ]),
+                GroupCard(title: tr('درر'), children: [
+                  GroupTile(
+                      icon: Sf.campaign_outlined,
+                      color: const Color(0xFFB07A2A),
+                      title: tr('إعلان للجميع'),
+                      subtitle: c.notice.isEmpty ? tr('سطر فوق «درر»، تفتحه وتغلقه') : c.notice,
+                      onTap: () async {
+                        final v = await _ask(context, 'إعلان للجميع', initial: c.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
+                        if (v != null) c.announce(v);
+                      }),
+                  GroupTile(
+                      icon: Sf.auto_stories_outlined,
+                      color: const Color(0xFF2E7D5B),
+                      title: tr('درر والتحديات'),
+                      subtitle: tr('التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات'),
+                      onTap: () => go(const DevToolsScreen())),
+                  GroupTile(
+                      icon: Sf.edit_note_rounded,
+                      color: const Color(0xFF2E7D5B),
+                      title: tr('نشر الأعضاء الدرر'),
+                      subtitle: tr('إذا أوقفته لا ينشر أحد درّة'),
+                      trailing: Switch(value: c.publishOn, onChanged: (v) => c.setConfig({'publish': v})),
+                      onTap: () => c.setConfig({'publish': !c.publishOn})),
+                  GroupTile(
+                      icon: Sf.forum_outlined,
+                      color: const Color(0xFF2F6C8A),
+                      title: tr('المنتدى ظاهر للجميع'),
+                      trailing: Switch(value: !c.forumHidden, onChanged: (v) => c.setConfig({'hidden': !v})),
+                      onTap: () => c.setConfig({'hidden': !c.forumHidden})),
+                ]),
+                GroupCard(title: tr('المتاجر والخادم'), children: [
+                  GroupTile(
+                      icon: Sf.local_fire_department_outlined,
+                      color: const Color(0xFFE8772E),
+                      title: tr('استهلاك Firebase'),
+                      subtitle: tr('القراءات والكتابات اليوم'),
+                      onTap: () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication)),
+                  GroupTile(
+                      icon: Sf.shop_outlined,
+                      color: const Color(0xFF34A853),
+                      title: 'Google Play',
+                      subtitle: tr('التنزيلات والتقييمات'),
+                      onTap: () => launchUrl(Uri.parse('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/app-dashboard'),
+                          mode: LaunchMode.externalApplication)),
+                  GroupTile(
+                      icon: Sf.apple,
+                      color: const Color(0xFF1C1C1E),
+                      title: 'App Store Connect',
+                      subtitle: tr('التنزيلات و TestFlight'),
+                      onTap: () => launchUrl(Uri.parse('https://appstoreconnect.apple.com/apps'), mode: LaunchMode.externalApplication)),
+                ]),
+                GroupCard(title: tr('أدوات'), children: [
+                  GroupTile(
+                      icon: Sf.inventory_2_outlined,
+                      color: const Color(0xFF8E8E93),
+                      title: tr('انقل الدرر القديمة إلى الحِزم'),
+                      subtitle: tr('مرة واحدة: لتُقرأ كل مئة درّة بقراءة واحدة'),
+                      onTap: () async {
+                        toast(context, 'جارٍ النقل…');
+                        final m = await c.migratePacks();
+                        if (context.mounted) toast(context, m);
+                      }),
+                  GroupTile(
+                      icon: Sf.visibility_off_outlined,
+                      color: const Color(0xFF8E8E93),
+                      title: tr('أخفِ الخانة من الإعدادات'),
+                      subtitle: tr('تعود بخمس عشرة ضغطة على رقم الإصدار'),
+                      onTap: () {
+                        AppSettings.I.setNum('devBox', 0);
+                        Navigator.of(context).maybePop();
+                      }),
+                ]),
               ]),
       ),
     );
@@ -963,5 +1034,142 @@ class _DevNumbersState extends State<_DevNumbers> {
             style: TextStyle(fontSize: 11.5, color: soft, height: 1.6)),
       ),
     ]);
+  }
+}
+
+
+/// At the top of the settings, once the developer opened his box (his account, then fifteen touches on
+/// the version): today's numbers at a glance, and the way to everything else.
+class DevSummaryCard extends StatefulWidget {
+  const DevSummaryCard({super.key});
+  @override
+  State<DevSummaryCard> createState() => _DevSummaryCardState();
+}
+
+class _DevSummaryCardState extends State<DevSummaryCard> {
+  Map<String, int> n = {}, day = {};
+  bool busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => busy = true);
+    final r = await Future.wait([Cloud.I.devCounts(), Cloud.I.devDay(arenaDay())]);
+    if (!mounted) return;
+    setState(() {
+      n = r[0];
+      day = r[1];
+      busy = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) {
+          if (mounted) setState(() {});
+        });
+    Widget num(String v, String label, {Color? tone}) => Expanded(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(color: brown.withValues(alpha: dark ? 0.16 : 0.08), borderRadius: BorderRadius.circular(18)),
+            child: Column(children: [
+              FittedBox(child: Text(busy ? '…' : v, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: tone))),
+              Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        );
+    final waiting = (n['inbox'] ?? 0) + (n['reports'] ?? 0);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: brown.withValues(alpha: 0.35)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const SizedBox(width: 6),
+          Icon(Sf.verified_user_rounded, color: brown, size: 22),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr('خانة المطوّر'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: brown))),
+          TextButton(onPressed: busy ? null : _load, child: Text(tr('حدّث الأرقام'), style: TextStyle(color: soft, fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          num(ar(day['act'] ?? 0), 'نشطون اليوم'),
+          num(ar(n['uDay'] ?? 0), 'جدد اليوم', tone: const Color(0xFF2E7D5B)),
+          num(ar(n['users'] ?? 0), 'المسجَّلون'),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          num(ar(n['dDay'] ?? 0), 'درر اليوم'),
+          num(ar(n['fDay'] ?? 0), 'المنتدى اليوم'),
+          num(ar(waiting), 'ينتظرك', tone: waiting > 0 ? const Color(0xFFC0453A) : null),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            flex: 3,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB3453A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+              onPressed: () => go(const DevBoxScreen()),
+              child: Text(tr('الإحصائيات وكل أدواتك'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 2,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: soft.withValues(alpha: 0.14),
+                  foregroundColor: dark ? Colors.white : Colors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+              onPressed: () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication),
+              child: Text(tr('استهلاك Firebase'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          for (final t in [
+            (Sf.mark_email_unread_outlined, 'الرسائل', () => go(const InboxScreen())),
+            (Sf.flag_outlined, 'البلاغات', () => go(const ReportsScreen())),
+            (Sf.admin_panel_settings_outlined, 'المشرفون', () => go(const ModsScreen())),
+            (Sf.campaign_outlined, 'إعلان', () async {
+              final v = await _ask(context, 'إعلان للجميع', initial: Cloud.I.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
+              if (v != null) Cloud.I.announce(v);
+            }),
+          ])
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: t.$3,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(children: [
+                    Icon(t.$1, color: brown, size: 22),
+                    const SizedBox(height: 4),
+                    Text(tr(t.$2), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ]),
+    );
   }
 }
