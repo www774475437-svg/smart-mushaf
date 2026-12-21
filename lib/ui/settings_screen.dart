@@ -84,89 +84,10 @@ class SettingsScreen extends StatelessWidget {
   List<Widget> part(BuildContext context, String k) {
     final st = AppSettings.I;
     switch (k) {
+      case 'mode':
+        return [_modeTabs(st)];
       case 'look':
-        return [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tr('المظهر'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 12),
-                      LensTabs(
-                        items: [
-                          (Sf.brightness_auto_rounded, tr('حسب الجهاز')),
-                          (Sf.light_mode_rounded, tr('فاتح')),
-                          (Sf.dark_mode_rounded, tr('ليلي')),
-                        ],
-                        selected: st.themeAuto ? 0 : (st.theme == ReadTheme.night ? 2 : 1),
-                        onChanged: (i) {
-                          if (i == 0) {
-                            st.themeAuto = true;
-                          } else if (i == 1) {
-                            st.theme = st.themeSaved == ReadTheme.night ? ReadTheme.day : st.themeSaved;
-                          } else {
-                            st.theme = ReadTheme.night;
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      Text(tr('لون التطبيق'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 12),
-                      _accents(context, st),
-                      const SizedBox(height: 20),
-                      Text(tr('لون الصفحة'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 12),
-                      _themeDots(st),
-                    ],
-                  ),
-                ),
-                if (AppIconSwitch.possible)
-                  GroupTile(
-                    icon: Sf.apps_rounded,
-                    color: kGoldDeep,
-                    title: tr('أيقونة التطبيق'),
-                    subtitle: tr('اختر شكل أيقونة التطبيق'),
-                    onTap: () => showAppIconPicker(context),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                  child: Row(
-                    children: [
-                      const IconSquare(Sf.format_size_rounded, kGoldDeep),
-                      const SizedBox(width: 14),
-                      Text('حجم خط المصحف: ${ar(st.fontSize.round())}',
-                          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16.5)),
-                    ],
-                  ),
-                ),
-                Slider(min: 16, max: 40, divisions: 24, value: st.fontSize, onChanged: (v) => st.fontSize = v),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Text(tr('ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontFamily: quranFont(), fontSize: st.fontSize, height: 1.9)),
-                ),
-                SwitchListTile(
-                  title: Text(tr('فتح المصحف مباشرة عند تشغيل التطبيق')),
-                  subtitle: Text(tr('يفتح على آخر صفحة قرأتها، واضغط على الصفحة لتظهر الأزرار')),
-                  value: AppSettings.I.openMushaf,
-                  onChanged: (v) => AppSettings.I.openMushaf = v,
-                ),
-                SwitchListTile(
-                  title: Text(tr('الشريط السفلي المتحرك')),
-                  subtitle: Text(tr('ينكمش إلى دائرة واحدة عند النزول في الصفحة، ويعود عند الصعود')),
-                  value: AppSettings.I.navShrink,
-                  onChanged: (v) => AppSettings.I.navShrink = v,
-                ),
-                SwitchListTile(
-                  secondary: const IconSquare(Sf.crop_square_rounded, kGold),
-                  title: Text(tr('إطار الصفحة'), style: TextStyle(fontWeight: FontWeight.w600)),
-                  value: st.showPageFrame,
-                  onChanged: (v) => st.showPageFrame = v,
-                ),
-              
-        ];
+        return [..._lookColours(context, st), ..._lookFont(context, st), ..._lookShape(context, st)];
       case 'read':
         return [
                 Padding(
@@ -367,7 +288,8 @@ class SettingsScreen extends StatelessWidget {
   }
 
   static const partTitles = {
-    'look': 'المظهر',
+    'mode': 'المظهر',
+    'look': 'الألوان والخط',
     'read': 'القراءة',
     'riwaya': 'الرواية',
     'audio': 'الصوت والتلاوة',
@@ -377,13 +299,129 @@ class SettingsScreen extends StatelessWidget {
     'about': 'عام',
   };
 
+
+  /// Light, dark, or as the phone is: on the main page of the settings, by itself.
+  Widget _modeTabs(AppSettings st) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        child: LensTabs(
+          items: [
+            (Sf.brightness_auto_rounded, tr('حسب الجهاز')),
+            (Sf.light_mode_rounded, tr('فاتح')),
+            (Sf.dark_mode_rounded, tr('ليلي')),
+          ],
+          selected: st.themeAuto ? 0 : (st.theme == ReadTheme.night ? 2 : 1),
+          onChanged: (i) {
+            if (i == 0) {
+              st.themeAuto = true;
+            } else if (i == 1) {
+              st.theme = st.themeSaved == ReadTheme.night ? ReadTheme.day : st.themeSaved;
+            } else {
+              st.theme = ReadTheme.night;
+            }
+          },
+        ),
+      );
+
+  List<Widget> _lookColours(BuildContext context, AppSettings st) => [
+        Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 14), child: _accents(context, st)),
+      ];
+
+  List<Widget> _lookPage(BuildContext context, AppSettings st) => [
+        Padding(padding: const EdgeInsets.fromLTRB(14, 16, 14, 14), child: _themeDots(context, st)),
+      ];
+
+  List<Widget> _lookFont(BuildContext context, AppSettings st) {
+    final dark = isDark(context);
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        child: Row(children: [
+          const IconSquare(Sf.format_size_rounded, kGoldDeep),
+          const SizedBox(width: 14),
+          Expanded(child: Text(tr('حجم خط المصحف'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16.5))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: accentOf(dark).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+            child: Text(ar(st.fontSize.round()), style: TextStyle(fontWeight: FontWeight.w800, color: accentOf(dark))),
+          ),
+        ]),
+      ),
+      Row(children: [
+        const SizedBox(width: 16),
+        Text('ع', style: TextStyle(fontSize: 13, color: softInk(context))),
+        Expanded(child: Slider(min: 16, max: 40, divisions: 24, value: st.fontSize, onChanged: (v) => st.fontSize = v)),
+        Text('ع', style: TextStyle(fontSize: 22, color: softInk(context))),
+        const SizedBox(width: 16),
+      ]),
+      // the size as it will look, on the page's own colour
+      Container(
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: {ReadTheme.day: const Color(0xFFFFFFFF), ReadTheme.paper: const Color(0xFFF6EBD2), ReadTheme.night: const Color(0xFF141414)}[st.theme],
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: dark ? Colors.white12 : const Color(0x14000000)),
+        ),
+        child: Text('ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: quranFont(), fontSize: st.fontSize, height: 1.9, color: st.theme == ReadTheme.night ? const Color(0xFFEDE6D6) : Colors.black)),
+      ),
+    ];
+  }
+
+  List<Widget> _lookShape(BuildContext context, AppSettings st) => [
+        if (AppIconSwitch.possible)
+          GroupTile(
+            icon: Sf.apps_rounded,
+            color: kGoldDeep,
+            title: tr('أيقونة التطبيق'),
+            subtitle: tr('اختر شكل أيقونة التطبيق'),
+            onTap: () => showAppIconPicker(context),
+          ),
+        GroupTile(
+          icon: Sf.crop_square_rounded,
+          color: kGold,
+          title: tr('إطار الصفحة'),
+          subtitle: tr('الزخرفة حول صفحة المصحف'),
+          trailing: Switch(value: st.showPageFrame, onChanged: (v) => st.showPageFrame = v),
+          onTap: () => st.showPageFrame = !st.showPageFrame,
+        ),
+        GroupTile(
+          icon: Sf.menu_book_rounded,
+          color: kGold,
+          title: tr('فتح المصحف مباشرة'),
+          subtitle: tr('عند تشغيل التطبيق، على آخر صفحة قرأتها'),
+          trailing: Switch(value: st.openMushaf, onChanged: (v) => st.openMushaf = v),
+          onTap: () => st.openMushaf = !st.openMushaf,
+        ),
+        GroupTile(
+          icon: Sf.dashboard_customize_outlined,
+          color: kGold,
+          title: tr('الشريط السفلي المتحرك'),
+          subtitle: tr('ينكمش إلى دائرة عند النزول، ويعود عند الصعود'),
+          trailing: Switch(value: st.navShrink, onChanged: (v) => st.navShrink = v),
+          onTap: () => st.navShrink = !st.navShrink,
+        ),
+      ];
+
+  /// «الألوان والخط» in cards of their own: the app's colour, the page's, the mushaf's script, the shape.
+  List<Widget> lookCards(BuildContext context) {
+    final st = AppSettings.I;
+    return [
+      GroupCard(title: tr('لون التطبيق'), children: _lookColours(context, st)),
+      GroupCard(title: tr('لون الصفحة'), children: _lookPage(context, st)),
+      GroupCard(title: tr('خط المصحف'), children: _lookFont(context, st)),
+      GroupCard(title: tr('الشكل'), children: _lookShape(context, st)),
+    ];
+  }
+
   /// The short list of the main page: every row opens a page of its own.
   List<Widget> _main(BuildContext context) {
     final st = AppSettings.I;
     void open(String title, List<String> keys) =>
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPartScreen(title: title, keys: keys)));
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    final themeName = st.themeAuto ? tr('حسب الجهاز') : (st.theme == ReadTheme.night ? tr('ليلي') : tr('فاتح'));
     return [
       // the account first: everything he keeps goes with it
       GroupCard(children: [
@@ -404,13 +442,17 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => go(const BackupScreen()),
           ),
       ]),
-      GroupCard(title: tr('المصحف'), children: [
+      // light or dark, right here; the colours and the script on a page of their own
+      GroupCard(title: tr('المظهر'), children: [
+        _modeTabs(st),
         GroupTile(
             icon: Sf.palette_rounded,
             color: const Color(0xFF6B4FA0),
-            title: tr('المظهر'),
-            subtitle: '$themeName • ${tr(kAccents[st.accent].$1)}',
-            onTap: () => open('المظهر', const ['look'])),
+            title: tr('الألوان والخط'),
+            subtitle: '${tr(kAccents[st.accent].$1)} • ${tr('الخط')} ${ar(st.fontSize.round())}',
+            onTap: () => open('الألوان والخط', const ['look'])),
+      ]),
+      GroupCard(title: tr('المصحف'), children: [
         GroupTile(
             icon: Sf.menu_book_rounded,
             color: const Color(0xFF8A5E24),
@@ -453,7 +495,9 @@ class SettingsScreen extends StatelessWidget {
   /// The colours of the app: a round face of each, its name under it, and a ring on the chosen one.
   Widget _accents(BuildContext context, AppSettings st) {
     final dark = isDark(context);
-    return Wrap(spacing: 10, runSpacing: 10, children: [
+    return LayoutBuilder(builder: (context, box) {
+     final w = (box.maxWidth - 20) / 3;
+     return Wrap(spacing: 10, runSpacing: 10, children: [
       for (var i = 0; i < kAccents.length; i++)
         Pulse(
           low: 0.94,
@@ -461,7 +505,7 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => st.accent = i,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              width: 92,
+              width: w,
               padding: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
                 color: dark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF6F5F1),
@@ -486,27 +530,49 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         ),
-    ]);
+     ]);
+    });
   }
 
-  Widget _themeDots(AppSettings st) {
+  Widget _themeDots(BuildContext context, AppSettings st) {
     const fill = {ReadTheme.day: Color(0xFFFFFFFF), ReadTheme.paper: Color(0xFFF6EBD2), ReadTheme.night: Color(0xFF111111)};
+    const name = {ReadTheme.day: 'أبيض', ReadTheme.paper: 'ورقي', ReadTheme.night: 'أسود'};
+    final dark = isDark(context);
+    final brown = accentOf(dark);
     return Row(children: [
-      for (final t in ReadTheme.values.reversed)
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 14),
+      for (final t in ReadTheme.values)
+        Expanded(
           child: GestureDetector(
             onTap: () => st.theme = t,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 46,
-              height: 46,
+              duration: const Duration(milliseconds: 180),
+              margin: const EdgeInsets.symmetric(horizontal: 5),
+              padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
               decoration: BoxDecoration(
-                color: fill[t],
-                shape: BoxShape.circle,
-                border: Border.all(
-                    color: t == st.theme ? const Color(0xFF8A5E24) : const Color(0x22000000), width: t == st.theme ? 3 : 1),
+                color: dark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF6F5F1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: t == st.theme ? brown : Colors.transparent, width: 2),
               ),
+              child: Column(children: [
+                // a little page of that colour, with its lines
+                Container(
+                  width: 40,
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: fill[t],
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: const Color(0x22000000)),
+                    boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 2))],
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    for (var k = 0; k < 4; k++)
+                      Container(height: 2, color: (t == ReadTheme.night ? Colors.white : Colors.black).withValues(alpha: 0.35)),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                Text(tr(name[t]!), style: TextStyle(fontSize: 13.5, fontWeight: t == st.theme ? FontWeight.w800 : FontWeight.w600)),
+              ]),
             ),
           ),
         ),
@@ -814,7 +880,10 @@ class SettingsPartScreen extends StatelessWidget {
             padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20),
             children: [
               for (final k in keys)
-                GroupCard(title: keys.length > 1 ? SettingsScreen.partTitles[k] : null, children: const SettingsScreen().part(context, k)),
+                if (k == 'look')
+                  ...const SettingsScreen().lookCards(context)
+                else
+                  GroupCard(title: keys.length > 1 ? SettingsScreen.partTitles[k] : null, children: const SettingsScreen().part(context, k)),
             ],
           ),
         ),
