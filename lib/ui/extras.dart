@@ -100,7 +100,7 @@ class _NotesScreenState extends State<NotesScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-      appBar: GlassAppBar(title: Text(tr('ملاحظاتي')), bottom: TabBar(tabs: [Tab(text: tr('على الآيات')), Tab(text: tr('على الكتب'))])),
+      appBar: GlassAppBar(title: Text(tr('ملاحظاتي')), bottom: GlassTabs([tr('على الآيات'), tr('على الكتب')])),
       body: TabBarView(children: [ListenableBuilder(
         listenable: UserStore.I,
         builder: (context, _) {

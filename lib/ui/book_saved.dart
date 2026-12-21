@@ -55,28 +55,14 @@ class _BookSavedListState extends State<BookSavedList> {
             if (m.kind == _kinds[tab] && (tab != 0 || color < 0 || m.color == color)) m,
         ];
         return Column(children: [
+          // the three heads in the app's own glass tabs, with the count of each
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Row(children: [
-              for (var i = 0; i < 3; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => setState(() => tab = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: tab == i ? brown : Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(14)),
-                      child: Text('${tr(_names[i])} ${ar(mine.where((m) => m.kind == _kinds[i]).length)}',
-                          maxLines: 1,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: tab == i ? (dark ? const Color(0xFF1B1408) : Colors.white) : null)),
-                    ),
-                  ),
-                ),
-              ],
-            ]),
+            child: LensTabs(
+              items: [for (var i = 0; i < 3; i++) (null, '${tr(_names[i])} ${ar(mine.where((m) => m.kind == _kinds[i]).length)}')],
+              selected: tab,
+              onChanged: (i) => setState(() => tab = i),
+            ),
           ),
           if (tab == 0)
             Padding(
@@ -91,8 +77,13 @@ class _BookSavedListState extends State<BookSavedList> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: color == c ? brown : brown.withValues(alpha: 0.2), width: color == c ? 1.6 : 1),
+                          // the chosen one raised white with the app's colour, the others flat, as the app's pills
+                          color: color == c
+                              ? (dark ? Colors.white.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.95))
+                              : (dark ? Colors.white.withValues(alpha: 0.08) : const Color(0x14787880)),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: color == c ? brown.withValues(alpha: 0.35) : Colors.transparent),
+                          boxShadow: color == c && !dark ? const [BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2))] : null,
                         ),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           if (c >= 0) ...[

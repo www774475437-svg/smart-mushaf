@@ -2131,3 +2131,28 @@ class PaneOpen extends StatelessWidget {
     );
   }
 }
+
+/// The tabs under the top of a page, as every place of the app has them: one pane of glass with a lens that
+/// slides to the chosen face (in place of the old line under the chosen word). Follows the page's tab
+/// controller, so swiping the faces moves the lens too.
+class GlassTabs extends StatelessWidget implements PreferredSizeWidget {
+  final List<String> labels;
+  const GlassTabs(this.labels, {super.key});
+  @override
+  Size get preferredSize => const Size.fromHeight(58);
+  @override
+  Widget build(BuildContext context) {
+    final c = DefaultTabController.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: AnimatedBuilder(
+        animation: c,
+        builder: (context, _) => LensTabs(
+          items: [for (final l in labels) (null, l)],
+          selected: c.index,
+          onChanged: (i) => c.animateTo(i),
+        ),
+      ),
+    );
+  }
+}

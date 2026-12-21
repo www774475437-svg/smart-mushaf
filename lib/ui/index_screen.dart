@@ -8,6 +8,7 @@ import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import 'ayah_sheet.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'reader.dart';
 import 'riwaya_reader.dart';
@@ -42,7 +43,7 @@ class _IndexScreenState extends State<IndexScreen> {
       child: Scaffold(
         appBar: GlassAppBar(
           title: Text(tr('الفهرس')),
-          bottom: TabBar(tabs: [Tab(text: tr('السور')), Tab(text: tr('الأجزاء')), Tab(text: tr('العلامات'))]),
+          bottom: GlassTabs([tr('السور'), tr('الأجزاء'), tr('العلامات')]),
         ),
         body: TabBarView(
           children: [
@@ -63,39 +64,27 @@ class _IndexScreenState extends State<IndexScreen> {
                     );
                   },
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: tr('ابحث عن سورة…'),
-                      prefixIcon: const Icon(Sf.search_rounded),
-                      filled: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    onChanged: (v) => setState(() => filter = v.trim()),
-                  ),
-                ),
+                GlassSearch(hint: 'ابحث عن سورة…', onChanged: (v) => setState(() => filter = v.trim())),
                 Expanded(
                   child: ListView.builder(
                     itemCount: surahs.length,
                     itemBuilder: (_, i) {
                       final s = surahs[i];
-                      return ListTile(
+                      return GroupRow(index: i, count: surahs.length, child: ListTile(
                         leading: SurahNumberBadge(s),
                         title: Text('سورة ${surahName(s)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                         subtitle: Text(
                             '${q.surahMeccan[s] ? 'مكية' : 'مدنية'} • آياتها ${ar(q.surahCount[s])} • صفحة ${ar(q.surahPage(s))}'),
                         trailing: IconButton(
                           tooltip: tr('استمع للسورة'),
-                          icon: const Icon(Sf.play_circle_outline_rounded, color: kEmerald),
+                          icon: Icon(Sf.play_circle_outline_rounded, color: brownOf(context)),
                           onPressed: () {
                             AudioCtl.I.playSurah(s);
                             toast(context, 'تشغيل سورة ${surahName(s)}');
                           },
                         ),
                         onTap: () => _openSurah(s),
-                      );
+                      ));
                     },
                   ),
                 ),
@@ -108,18 +97,12 @@ class _IndexScreenState extends State<IndexScreen> {
                 final j = i + 1;
                 final g = q.juzStartG[j];
                 final ay = q.ayahs[g < 0 ? 0 : g];
-                return ListTile(
-                  leading: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: kEmerald.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                    child: Text(ar(j), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  ),
+                return GroupRow(index: i, count: 30, child: ListTile(
+                  leading: SurahNumberBadge(j),
                   title: Text('الجزء ${ar(j)}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('يبدأ من سورة ${surahName(ay.s)} آية ${ar(ay.a)} • صفحة ${ar(ay.page)}'),
                   onTap: () => MushafScreen.open(context, ay.page),
-                );
+                ));
               },
             ),
             ListenableBuilder(

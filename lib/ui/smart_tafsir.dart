@@ -11,6 +11,7 @@ import '../services/store.dart';
 import '../data/reciters.dart';
 import '../services/audio.dart';
 import '../services/tts.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'mushaf_ayah.dart';
 import 'reader.dart';
@@ -334,29 +335,37 @@ class AsbabScreen extends StatelessWidget {
               ),
             )
           : ListView.builder(
-              padding: const EdgeInsets.all(12),
+              padding: barPad(context, const EdgeInsets.fromLTRB(12, 8, 12, 30)),
               itemCount: keys.length,
               itemBuilder: (_, i) {
                 final g = keys[i];
                 final ay = q.ayahs[g];
-                return Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
+                // the app's white cards, set apart; the ayah in the mushaf's own letters with its colours
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: SoftCard(
+                    radius: 24,
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(ay.ref, style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 6),
-                        Text(ay.text, style: TextStyle(fontFamily: quranFont(), fontSize: 18, height: 1.9)),
-                        const Divider(),
+                        Text(ay.ref, style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 8),
+                        MushafAyah(g, size: 21, ink: Theme.of(context).colorScheme.onSurface, dark: isDark(context), align: WrapAlignment.start),
+                        const Divider(height: 24),
                         Text(q.asbab[g]!, style: const TextStyle(height: 1.8)),
+                        const SizedBox(height: 10),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
-                          child: TextButton(
-                            onPressed: () => MushafScreen.open(context, ay.page, flashG: g),
-                            child: Text(tr('افتح في المصحف')),
+                          child: SizedBox(
+                            width: 170,
+                            child: SoftButton(
+                              label: tr('افتح في المصحف'),
+                              icon: Sf.menu_book_rounded,
+                              soft: true,
+                              height: 42,
+                              onTap: () => MushafScreen.open(context, ay.page, flashG: g),
+                            ),
                           ),
                         ),
                       ],

@@ -98,7 +98,7 @@ class _HalaqaScreenState extends State<HalaqaScreen> {
                 ),
               if (teacher) BarIcon(tooltip: tr('إعدادات المحفظة'), icon: const Icon(Sf.tune_rounded), onPressed: _settings),
             ],
-            bottom: TabBar(tabs: [Tab(text: tr('الحلقة')), Tab(text: tr('المنتدى')), Tab(text: tr('الأعضاء')), Tab(text: tr('المواعيد'))]),
+            bottom: GlassTabs([tr('الحلقة'), tr('المنتدى'), tr('الأعضاء'), tr('المواعيد')]),
           ),
           body: TabBarView(children: [_session(), _chat(), _members(), _times()]),
         ),

@@ -759,7 +759,8 @@ class _BookPickerState extends State<_BookPicker> {
     final card = night ? const Color(0xFF2C2C2E) : Colors.white;
     final text = night ? const Color(0xFFF2F2F7) : const Color(0xFF1C1810);
     final brown = labelBrown(th);
-    const green = Color(0xFF2E7D4F);
+    // the chosen ones and the downloads carry the app's own colour
+    final green = brown;
     final svc = TafsirService.I;
 
     Widget circle(IconData i, VoidCallback f, String tip) => Tooltip(
@@ -804,9 +805,9 @@ class _BookPickerState extends State<_BookPicker> {
             padding: const EdgeInsets.all(12),
             child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, value: _loading[id]! < 0.05 ? null : _loading[id])));
       } else if (on) {
-        trail = const Padding(padding: EdgeInsets.all(12), child: Icon(Sf.check_circle_rounded, color: green));
+        trail = Padding(padding: const EdgeInsets.all(12), child: Icon(Sf.check_circle_rounded, color: green));
       } else if (t != null && !_has(t)) {
-        trail = IconButton(tooltip: tr('تحميل'), icon: const Icon(Sf.cloud_download_outlined, color: green), onPressed: () => _download(t));
+        trail = IconButton(tooltip: tr('تحميل'), icon: Icon(Sf.cloud_download_outlined, color: green), onPressed: () => _download(t));
       } else {
         trail = const SizedBox(width: 48);
       }
@@ -850,7 +851,7 @@ class _BookPickerState extends State<_BookPicker> {
                     Text(tr('صفحات المصحف كما هي'), style: TextStyle(fontSize: 13.5, color: brown, height: 1.5)),
                   ]),
                 ),
-                if (sel.isEmpty) const Icon(Sf.check_circle_rounded, color: green, size: 26),
+                if (sel.isEmpty) Icon(Sf.check_circle_rounded, color: green, size: 26),
               ]),
             ),
           ),

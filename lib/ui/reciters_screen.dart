@@ -149,10 +149,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
       child: Scaffold(
         appBar: GlassAppBar(
           title: Text(tr('القرّاء')),
-          bottom: TabBar(tabs: [
-            Tab(text: tr('مع تظليل الآية')),
-            Tab(text: tr('جميع القرّاء')),
-          ]),
+          bottom: GlassTabs([tr('مع تظليل الآية'), tr('جميع القرّاء')]),
         ),
         body: ListenableBuilder(
           listenable: Reciters.I,

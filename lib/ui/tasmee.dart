@@ -1103,58 +1103,46 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   void _options() {
     final a = AppSettings.I;
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
+    // the same pane of glass as the reading options of the mushaf: it opens out of its button at the top,
+    // the same size, the same heads, switches and choices
+    showGlassPanel<void>(
+      context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) {
           Widget head(String t) => Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 2),
-                child: Align(alignment: AlignmentDirectional.centerStart, child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep, fontSize: 13))),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+                child: Align(alignment: AlignmentDirectional.centerStart, child: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w700))),
               );
           Widget chips(List<String> names, int sel, void Function(int) pick) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    for (var i = 0; i < names.length; i++)
-                      ChoiceChip(label: Text(names[i]), selected: sel == i, onSelected: (_) => set(() => pick(i))),
-                  ],
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Pills<int>(
+                    values: [for (var i = 0; i < names.length; i++) i],
+                    selected: sel,
+                    label: (i) => names[i],
+                    onChanged: (i) => set(() => pick(i)),
+                  ),
                 ),
               );
           const hints = [0, 3, 5, 7];
           const voice = [7, 10, 15, 20];
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.5,
-            minChildSize: 0.3,
-            maxChildSize: 0.92,
-            builder: (c, sc) => SafeArea(
-            child: SingleChildScrollView(
-              controller: sc,
+          return SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 6, bottom: 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                    child: Row(children: [
-                      IconButton(tooltip: tr('إغلاق'), icon: const Icon(Sf.close_rounded), onPressed: () => Navigator.pop(c)),
-                      Expanded(child: Text(tr('خيارات التسميع'), textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-                      TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('تم'), style: TextStyle(fontWeight: FontWeight.w800))),
-                    ]),
-                  ),
                   if (widget.rangeName == null && !widget.follow)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
                       child: Material(
-                        color: kEmerald.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
+                        color: Colors.transparent,
                         child: ListTile(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          leading: const Icon(Sf.dashboard_customize_outlined, color: kEmerald),
+                          dense: true,
+                          leading: const Icon(Sf.grid_view_rounded),
                           title: Text(tr('أوضاع الحفظ والتسميع'), style: const TextStyle(fontWeight: FontWeight.w800)),
                           subtitle: Text(tr('طريقة الحفظ، المراجعة الذكية، ربط الصفحات، المتشابهات، اختبار الجزء'), style: const TextStyle(fontSize: 12)),
+                          trailing: const FwdIcon(),
                           onTap: () {
                             Navigator.pop(c);
                             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasmeeModesScreen()));
@@ -1235,7 +1223,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   SwitchListTile(dense: true, title: Text(tr('إبقاء الشاشة مضاءة')), value: a.keepAwake, onChanged: (v) => set(() => a.keepAwake = v)),
                   ListTile(
                     dense: true,
-                    leading: const Icon(Sf.format_list_numbered_rtl_rounded, color: kEmerald),
+                    leading: const Icon(Sf.format_list_numbered_rtl_rounded),
                     title: Text(tr('سمِّع سورة أو مقطعًا محددًا')),
                     trailing: const FwdIcon(),
                     onTap: () {
@@ -1299,8 +1287,6 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   const SizedBox(height: 8),
                 ],
               ),
-            ),
-            ),
           );
         },
       ),

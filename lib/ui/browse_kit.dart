@@ -19,9 +19,8 @@ const Color duaTone = Color(0xFF2F6F5E);
 Color tintOf(BuildContext c, Color tone, [double a = 0.10]) =>
     Color.alphaBlend(tone.withValues(alpha: isDark(c) ? a * 1.6 : a), Theme.of(c).colorScheme.surface);
 
-/// The page background with a breath of [tone].
-Color pageTint(BuildContext c, Color tone) =>
-    Color.alphaBlend(tone.withValues(alpha: isDark(c) ? 0.07 : 0.06), Theme.of(c).scaffoldBackgroundColor);
+/// The page background: the app's own on every page (a section keeps its colour in its icons, not its ground).
+Color pageTint(BuildContext c, Color tone) => Theme.of(c).scaffoldBackgroundColor;
 
 /// A white rounded card with a faint shadow, the body of every page under «تصفح».
 class SoftCard extends StatelessWidget {
@@ -91,8 +90,8 @@ class RowsCard extends StatelessWidget {
     final dark = isDark(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
+      // the app's own white card on every page; the colour of a section is kept for its icons only
       child: SoftCard(
-        color: tone == null ? null : tintOf(context, tone!, 0.10),
         padding: EdgeInsets.zero,
         child: Column(children: [
           for (var i = 0; i < rows.length; i++) ...[
@@ -108,7 +107,7 @@ class RowsCard extends StatelessWidget {
                         Text(tr(rows[i].$2!), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
                     ]),
                   ),
-                  FwdIcon(color: tone ?? softInk(context)),
+                  FwdIcon(color: softInk(context)),
                 ]),
               ),
             ),
@@ -647,4 +646,49 @@ class _ToMushafPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ToMushafPainter old) => old.rtl != rtl;
+}
+
+
+/// One row of a long list laid as the rows of one white card, as the lists of the iPhone: the first row
+/// takes the card's round top, the last its round bottom, with a fine line between rows.
+class GroupRow extends StatelessWidget {
+  final int index, count;
+  final Widget child;
+  const GroupRow({super.key, required this.index, required this.count, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    const r = Radius.circular(22);
+    final first = index == 0, last = index == count - 1;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, first ? 4 : 0, 16, last ? 12 : 0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            child,
+            if (!last) Divider(height: 1, indent: 18, endIndent: 18, color: dark ? Colors.white10 : Colors.black12),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The search of a page: one pane of glass, as on every page of the app.
+class GlassSearch extends StatelessWidget {
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final EdgeInsetsGeometry padding;
+  const GlassSearch({super.key, required this.hint, required this.onChanged, this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 8)});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: padding,
+        child: SizedBox(height: 50, child: Glass(radius: 18, child: Center(child: HeadSearch(hint: hint, onChanged: onChanged)))),
+      );
 }

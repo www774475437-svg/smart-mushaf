@@ -179,7 +179,8 @@ class _TodayCardState extends State<TodayCard> {
                             }
                             ds.setDone(k, !ds.isDone(k));
                           },
-                          icon: Icon(ds.isDone(k) ? Sf.check_box_rounded : Sf.check_box_outline_blank_rounded, color: ds.isDone(k) ? kEmerald : soft, size: 27),
+                          // the round mark of the iPhone's lists, in the app's colour
+                          icon: Icon(ds.isDone(k) ? Sf.check_circle_rounded : Sf.circle_outlined, color: ds.isDone(k) ? brownOf(context) : soft.withValues(alpha: 0.7), size: 27),
                         ),
                       ]),
                     ),
@@ -259,7 +260,14 @@ class TodayEditScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(22, 12, 22, 4),
                 child: Text(tr('في قائمتك • اسحب لترتّبها'), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep, fontSize: 13)),
               ),
-            ReorderableListView(
+            // the list in one white card, as the app's groups
+            if (ds.items.isNotEmpty) Container(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+              color: Colors.transparent,
+              child: ReorderableListView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               onReorder: (a, b) {
@@ -277,7 +285,7 @@ class TodayEditScreen extends StatelessWidget {
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(
                           tooltip: tr('أزِله'),
-                          icon: const Icon(Sf.remove_circle_outline_rounded),
+                          icon: const Icon(Sf.remove_circle_rounded, color: Color(0xFFFF3B30)),
                           onPressed: () {
                             ds.items.remove(k);
                             ds.save();
@@ -287,22 +295,27 @@ class TodayEditScreen extends StatelessWidget {
                   ),
               ],
             ),
+            ),
+            ),
             if (off.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 16, 22, 4),
                 child: Text(tr('أضف إلى قائمتك'), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep, fontSize: 13)),
               ),
-            for (final k in off)
-              ListTile(
-                leading: Icon(_icons[k]),
+            for (var n = 0; n < off.length; n++)
+              GroupRow(index: n, count: off.length, child: Builder(builder: (context) {
+              final k = off[n];
+              return ListTile(
+                leading: Icon(_icons[k], color: kGoldDeep),
                 title: Text(tr(kDayKinds[k]!.$1)),
                 subtitle: Text(tr(kDayKinds[k]!.$2), style: const TextStyle(fontSize: 12.5)),
-                trailing: const Icon(Sf.add_circle_rounded, color: kEmerald),
+                trailing: Icon(Sf.add_circle_rounded, color: brownOf(context)),
                 onTap: () {
                   ds.items.add(k);
                   ds.save();
                 },
-              ),
+              );
+              })),
             if (ds.items.contains('listen'))
               ListenableBuilder(
                 listenable: ListenWird.I,
@@ -325,13 +338,13 @@ class TodayEditScreen extends StatelessWidget {
             if (ds.items.contains('tafsir'))
               GroupCard(title: tr('كتاب التفسير'), children: [
                 for (final t in TafsirService.I.active.where((t) => t.lang == 'ar' && t.group == 'tafsir'))
-                  RadioListTile<String>(
+                  // the chosen one carries the app's round check, as the iPhone's lists
+                  ListTile(
                     dense: true,
-                    value: t.id,
-                    groupValue: ds.tafsirId,
-                    title: Text(t.name),
-                    onChanged: (v) {
-                      ds.tafsirId = v ?? ds.tafsirId;
+                    title: Text(t.name, style: TextStyle(fontSize: 15.5, fontWeight: t.id == ds.tafsirId ? FontWeight.w700 : FontWeight.w500)),
+                    trailing: t.id == ds.tafsirId ? Icon(Sf.check_circle_rounded, color: brownOf(context), size: 24) : null,
+                    onTap: () {
+                      ds.tafsirId = t.id;
                       ds.save();
                     },
                   ),
