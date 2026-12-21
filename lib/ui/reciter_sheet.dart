@@ -14,6 +14,7 @@ import '../data/tafsir.dart';
 import '../services/audio.dart';
 import '../services/tts.dart';
 import 'common.dart';
+import 'watch_kit.dart' show ReciterDots, ReciterDotsKey;
 import 'hajuri.dart';
 import 'mukhtasar_audio.dart';
 import 'settings_screen.dart';
@@ -226,11 +227,14 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       subtitle: r.id == kMukhtasarId
           ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', style: const TextStyle(color: kGoldDeep))
           : Text(tr(_kindOf(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
-      trailing: IconButton(
-        tooltip: tr('السور والتحميل'),
-        icon: Icon(Sf.info_outline_rounded, color: green),
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
-      ),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        ReciterDots(r),
+        IconButton(
+          tooltip: tr('السور والتحميل'),
+          icon: Icon(Sf.info_outline_rounded, color: green),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
+        ),
+      ]),
       onTap: () {
         Reciters.I.select(r.id);
         Navigator.pop(context);
@@ -350,6 +354,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                   ]),
                 ],
                 _section('التلاوات'),
+                const ReciterDotsKey(),
                 if (rs.loadingTimed) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
                 _group([for (final r in shown) _reciter(r)]),
                 const SizedBox(height: 12),

@@ -9,6 +9,7 @@ import '../services/audio.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'watch_kit.dart' show ReciterDots, ReciterDotsKey;
 
 class RecitersScreen extends StatefulWidget {
   final bool pick;
@@ -110,6 +111,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ReciterDots(r),
           if (sel) const Icon(Sf.check_circle_rounded, color: kEmerald),
           IconButton(
             tooltip: tr('الاستماع والتنزيل'),

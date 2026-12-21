@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -939,7 +940,14 @@ class _WatchStageState extends State<WatchStage> {
                   final lines = widget.full || h > w ? 3 : 2;
                   final style = TextStyle(color: watchSubColor(ink), fontSize: (u * 0.034).clamp(10.5, 22.0), height: 1.55);
                   final dir = AppSettings.I.textOf('wSub') == 'en' ? TextDirection.ltr : TextDirection.rtl;
-                  final parts = _split(_sub, style, w * 0.94, lines, dir);
+                  // a long ayah shown in parts: under each part, only the words of the tafsir or the
+                  // translation that belong to it (cut as «القرآن كروما» cuts them)
+                  final nAll = g == null ? 0 : _words(g).where((e) => !e.$2.end).length;
+                  final kAll = nAll <= _per ? 1 : (nAll / _per).ceil();
+                  final shown = g == null ? _sub : SubAlign.I.part(_sub, AppSettings.I.textOf('wSub'), g, _chunkOf(g), kAll, nAll, onReady: () {
+                    if (mounted) setState(() {});
+                  });
+                  final parts = _split(shown, style, w * 0.94, lines, dir);
                   final i = _part.clamp(0, parts.length - 1);
                   return Padding(
                     padding: EdgeInsets.only(bottom: h * 0.02, left: w * 0.03, right: w * 0.03),
@@ -1333,4 +1341,142 @@ const List<(String, int)> kWatchSubColors = [
 Color watchSubColor(Color ink) {
   final v = AppSettings.I.numOf('wSubC').toInt();
   return v == 0 ? ink.withValues(alpha: 0.9) : Color(v);
+}
+
+
+/// Which words of a tafsir or a translation belong to each part of a long ayah. «القرآن كروما» has cut
+/// them, word for word, for the tafsirs and translations it has done (chromaquran.com/align-ai); for an
+/// ayah not cut yet, or a text that is not the same, the words are shared out in the measure of the ayah.
+class SubAlign {
+  SubAlign._();
+  static final SubAlign I = SubAlign._();
+  static const _base = 'https://chromaquran.com/align-ai/';
+  static const Map<String, String> _editions = {'muyassar': 'ar.muyassar', 'en': 'en.sahih', 'jalalayn': 'ar.jalalayn'};
+
+  final Map<String, Map<int, List<int>>> _cut = {};
+  final Map<String, Future<void>> _loading = {};
+  final Set<String> _none = {};
+
+  /// Whether the parts of this tafsir or translation are cut by «القرآن كروما» for surah [s].
+  bool weighed(String id, int s) => _cut.containsKey('${_editions[id]}|$s');
+
+  String part(String text, String id, int g, int chunk, int chunks, int nWords, {VoidCallback? onReady}) {
+    if (chunks <= 1 || nWords <= 1 || text.isEmpty) return text;
+    final words = text.split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+    if (words.length < chunks * 3) return text;
+    final per = (nWords / chunks).ceil();
+    final from = (chunk * per).clamp(0, nWords), to = math.min(nWords, (chunk + 1) * per);
+    final ay = QuranData.I.ayahs[g];
+    final ed = _editions[id];
+    List<int>? cut;
+    if (ed != null) {
+      final key = '$ed|${ay.s}';
+      final m = _cut[key];
+      if (m == null) {
+        _bring(ed, ay.s, onReady);
+      } else {
+        final c = m[ay.a];
+        // the cut is used only when it was made for these very words
+        if (c != null && c.length == nWords && c[0] == words.length) cut = c;
+      }
+    }
+    int at(int k) {
+      if (k <= 0) return 0;
+      if (k >= nWords) return words.length;
+      if (cut != null) return cut[k].clamp(0, words.length);
+      return (words.length * k / nWords).round();
+    }
+
+    final a = at(from), b = at(to);
+    if (b <= a) return text;
+    return words.sublist(a, b).join(' ');
+  }
+
+  void _bring(String ed, int s, VoidCallback? onReady) {
+    final key = '$ed|$s';
+    if (_none.contains(key) || _loading.containsKey(key)) return;
+    _loading[key] = () async {
+      try {
+        Map<String, dynamic>? m;
+        File? f;
+        if (!kIsWeb) {
+          final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/subalign/$ed');
+          await dir.create(recursive: true);
+          f = File('${dir.path}/$s.json');
+          if (await f.exists()) m = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+        }
+        if (m == null) {
+          final r = await http.get(Uri.parse('$_base$ed/$s.json')).timeout(const Duration(seconds: 20));
+          if (r.statusCode != 200) {
+            _none.add(key);
+            return;
+          }
+          m = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+          await f?.writeAsString(jsonEncode(m));
+        }
+        _cut[key] = {for (final e in m.entries) int.parse(e.key): [for (final x in e.value as List) (x as num).toInt()]};
+        onReady?.call();
+      } catch (_) {
+        // tried again later
+        Future.delayed(const Duration(minutes: 2), () => _none.remove(key));
+        _none.add(key);
+      } finally {
+        _loading.remove(key);
+      }
+    }();
+  }
+}
+
+/// Two small dots beside a reciter, as in «القرآن كروما»: on the left, green when each of his words is
+/// timed from his own voice; beside it on the right, gold when the tafsir or translation under the ayah
+/// is cut with him part by part (his words are timed, and the text is one «القرآن كروما» has cut).
+class ReciterDots extends StatelessWidget {
+  final Reciter r;
+  const ReciterDots(this.r, {super.key});
+
+  static bool timed(Reciter r) => WordTiming.I.has(r);
+  static bool weighed(Reciter r) => timed(r) && SubAlign._editions.containsKey(AppSettings.I.textOf('wSub'));
+
+  @override
+  Widget build(BuildContext context) {
+    final off = Theme.of(context).hintColor.withValues(alpha: 0.35);
+    Widget dot(bool on, Color c, String tip) => Tooltip(
+          message: tr(tip),
+          child: Container(
+            width: 9,
+            height: 9,
+            margin: const EdgeInsets.symmetric(horizontal: 2.5),
+            decoration: BoxDecoration(
+              color: on ? c : Colors.transparent,
+              shape: BoxShape.circle,
+              border: on ? null : Border.all(color: off, width: 1.2),
+            ),
+          ),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      dot(weighed(r), const Color(0xFFD4A63A), weighed(r) ? 'التفسير والترجمة موزونان معه' : 'التفسير والترجمة بالتقدير'),
+      dot(timed(r), const Color(0xFF2E9E5B), timed(r) ? 'موزون كلمة كلمة' : 'بلا توقيت للكلمات'),
+    ]);
+  }
+}
+
+/// What the two dots mean, in one line over a list of reciters.
+class ReciterDotsKey extends StatelessWidget {
+  const ReciterDotsKey({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final soft = Theme.of(context).hintColor;
+    Widget one(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 9, height: 9, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Text(tr(t), style: TextStyle(fontSize: 12, color: soft)),
+        ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+      child: Wrap(spacing: 16, runSpacing: 4, children: [
+        one(const Color(0xFF2E9E5B), 'موزون كلمة كلمة'),
+        one(const Color(0xFFD4A63A), 'التفسير والترجمة موزونان'),
+      ]),
+    );
+  }
 }

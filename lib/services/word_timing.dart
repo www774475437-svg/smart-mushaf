@@ -21,7 +21,7 @@ class WordTiming {
   static const Map<int, String> _byRead = {
     102: 'mq102', 92: 'Yasser_Ad-Dussary_128kbps', 81: 'mq81', 137: 'mq137', 20: 'mq20', 76: 'mq76', 243: 'mq243',
     86: 'mq86', 109: 'mq109', 30: 'mq30', 62: 'mq62', 5: 'mq5', 21: 'mq21', 46: 'mq46', 60: 'mq60', 12: 'mq12',
-    107: 'mq107', 152: 'mq152',
+    107: 'mq107', 152: 'mq152', 231: 'mq231', 10906: 'mq10906', 273: 'mq273', 74: 'mq74',
   };
   static const Set<String> _ayahFiles = {'Yasser_Ad-Dussary_128kbps'};
 
