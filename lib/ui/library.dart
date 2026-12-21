@@ -15,6 +15,7 @@ import 'book_saved.dart';
 import 'books.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'mushaf_cover.dart';
 import 'extras.dart';
 import 'fihris.dart';
 import 'fiqh_book.dart';
@@ -262,15 +263,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ),
                       ),
                       child: Row(children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.white24)),
-                          child: const Icon(Sf.auto_stories_rounded, color: Color(0xFFF6E3B8), size: 28),
-                        ),
+                        // the mushaf as it looks: its black cover with the gold frame and medallion
+                        const SizedBox(width: 52, height: 56, child: Center(child: MushafCover(size: 54))),
                         const SizedBox(width: 14),
                         Expanded(
                           child: InkWell(
@@ -297,7 +291,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   const SectionTitle('متابعة القراءة'),
                   ListCard([
                     RowTile(
-                      leading: const BookCover(Color(0xFF2F5D4E)),
+                      leading: const MushafCover(size: 46),
                       title: tr('المصحف'),
                       sub: 'سورة ${surahName(q.surahOfPage(lp))} • صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
                       onTap: () {

@@ -8,8 +8,12 @@ import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
+import '../services/store.dart';
 import 'common.dart';
 import 'mushaf_lines.dart';
+import 'mushaf_cover.dart';
+import '../data/riwaya.dart';
+import 'riwaya_reader.dart';
 
 /// The quiet brown of the small labels around a page.
 Color labelBrown(ReadTheme t) => t == ReadTheme.night
@@ -843,12 +847,24 @@ class _BookPickerState extends State<_BookPicker> {
             child: Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 14, 16),
               child: Row(children: [
-                Icon(Sf.menu_book_rounded, color: brown, size: 30),
-                const SizedBox(width: 12),
+                // the mushaf as it looks, and beside it the way to its readings
+                GestureDetector(
+                  onTap: edit ? null : () => showRiwayaChoice(context),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const MushafCover(size: 40),
+                    const SizedBox(width: 4),
+                    Icon(Sf.expand_more_rounded, color: brown, size: 20),
+                  ]),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(tr('مصحف المدينة النبوية'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: text)),
-                    Text(tr('صفحات المصحف كما هي'), style: TextStyle(fontSize: 13.5, color: brown, height: 1.5)),
+                    InkWell(
+                      onTap: edit ? null : () => showRiwayaChoice(context),
+                      child: Text('${riwayaById(AppSettings.I.riwaya).name}  ·  ${tr('تغيير الرواية')}',
+                          style: TextStyle(fontSize: 13.5, color: brown, height: 1.5, fontWeight: FontWeight.w600)),
+                    ),
                   ]),
                 ),
                 if (sel.isEmpty) Icon(Sf.check_circle_rounded, color: green, size: 26),
@@ -1087,4 +1103,112 @@ Future<void> showLanguagePicker(BuildContext context) {
       ]),
     ),
   );
+}
+
+
+/// The readings of the Quran to choose from (حفص and the seven others), from the mushaf's card: the
+/// mushaf's own pages are in the reading of حفص; another reading is shown by surah in its own text, brought
+/// once and kept on the phone.
+Future<void> showRiwayaChoice(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _RiwayaChoice(),
+    );
+
+class _RiwayaChoice extends StatefulWidget {
+  const _RiwayaChoice();
+  @override
+  State<_RiwayaChoice> createState() => _RiwayaChoiceState();
+}
+
+class _RiwayaChoiceState extends State<_RiwayaChoice> {
+  final Map<String, bool> _have = {};
+  final Set<String> _busy = {};
+
+  @override
+  void initState() {
+    super.initState();
+    for (final r in kRiwayat) {
+      RiwayaService.I.isDownloaded(r.id).then((v) {
+        if (mounted) setState(() => _have[r.id] = v);
+      });
+    }
+  }
+
+  Future<void> _pick(Riwaya r) async {
+    if (_have[r.id] != true) {
+      setState(() => _busy.add(r.id));
+      try {
+        await RiwayaService.I.download(r);
+        _have[r.id] = true;
+      } catch (_) {
+        if (mounted) toast(context, tr('تعذّر تحميل الرواية، تأكد من الإنترنت'));
+        if (mounted) setState(() => _busy.remove(r.id));
+        return;
+      }
+      if (mounted) setState(() => _busy.remove(r.id));
+    }
+    AppSettings.I.riwaya = r.id;
+    if (!mounted) return;
+    final nav = Navigator.of(context);
+    nav.pop();
+    // another reading opens at the surah being read, in its own text
+    if (r.id != 'hafs') {
+      final s = QuranData.I.surahOfPage(UserStore.I.lastPage.clamp(1, 604));
+      nav.push(MaterialPageRoute(builder: (_) => RiwayaReader(riwayaId: r.id, surah: s)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cur = AppSettings.I.riwaya;
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final brown = accentOf(isDark(context));
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(14, 0, 14, 16), children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+            child: Row(children: [
+              const MushafCover(size: 34),
+              const SizedBox(width: 12),
+              Text(tr('الرواية'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+            child: Text(tr('صفحات المصحف برواية حفص عن عاصم، طبعة مجمع الملك فهد. والروايات الأخرى تُعرض بنصّها سورةً سورة، وتُحمَّل مرة واحدة.'),
+                style: TextStyle(fontSize: 12.5, height: 1.7, color: ink.withValues(alpha: 0.6))),
+          ),
+          Container(
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+            clipBehavior: Clip.antiAlias,
+            child: Material(
+              color: Colors.transparent,
+              child: Column(children: [
+                for (var i = 0; i < kRiwayat.length; i++) ...[
+                  if (i > 0) Divider(height: 1, indent: 18, endIndent: 18, color: ink.withValues(alpha: 0.08)),
+                  ListTile(
+                    title: Text(kRiwayat[i].name, style: TextStyle(fontWeight: kRiwayat[i].id == cur ? FontWeight.w800 : FontWeight.w600, color: ink)),
+                    subtitle: Text(
+                        kRiwayat[i].id == 'hafs' ? tr('صفحات المصحف كما هي') : (_have[kRiwayat[i].id] == true ? tr('على جهازك') : tr('تُحمَّل مرة واحدة')),
+                        style: TextStyle(fontSize: 12.5, color: brown)),
+                    trailing: _busy.contains(kRiwayat[i].id)
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
+                        : kRiwayat[i].id == cur
+                            ? Icon(Sf.check_circle_rounded, color: brown, size: 24)
+                            : (_have[kRiwayat[i].id] == true ? null : Icon(Sf.cloud_download_outlined, color: brown)),
+                    onTap: _busy.contains(kRiwayat[i].id) ? null : () => _pick(kRiwayat[i]),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
