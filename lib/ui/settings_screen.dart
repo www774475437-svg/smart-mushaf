@@ -10,7 +10,7 @@ import '../data/tafsir.dart';
 import '../services/settings.dart';
 import 'about_screen.dart';
 import 'account.dart';
-import 'browse_kit.dart' show barRoom;
+import 'browse_kit.dart' show barRoom, softInk;
 import 'notifications_screen.dart';
 import 'app_icon.dart';
 import 'books.dart';
