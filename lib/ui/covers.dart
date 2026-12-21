@@ -307,46 +307,41 @@ class _MushafPainter extends CustomPainter {
     // the thin inner frame and the corner pieces of the field
     final field = inner.deflate(w * 0.03);
     c.drawRect(field, line..strokeWidth = math.max(0.5, w * 0.007));
+    // the corner pieces of the field: a gold quarter-rosette, two arcs and a leaf
+    final thin = Paint()
+      ..shader = goldShader
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(0.5, w * 0.008);
     for (final (cx, cy, sx, sy) in [
       (field.left, field.top, 1.0, 1.0),
       (field.right, field.top, -1.0, 1.0),
       (field.left, field.bottom, 1.0, -1.0),
       (field.right, field.bottom, -1.0, -1.0),
     ]) {
-      final r = w * 0.16;
-      final p = Path()
-        ..moveTo(cx, cy)
-        ..lineTo(cx + sx * r, cy)
-        ..cubicTo(cx + sx * r * 0.7, cy + sy * r * 0.15, cx + sx * r * 0.55, cy + sy * r * 0.3, cx + sx * r * 0.42, cy + sy * r * 0.42)
-        ..cubicTo(cx + sx * r * 0.3, cy + sy * r * 0.55, cx + sx * r * 0.15, cy + sy * r * 0.7, cx, cy + sy * r)
-        ..close();
-      c.drawPath(p, fill);
-      c.drawPath(
-          Path()
-            ..moveTo(cx + sx * r * 0.18, cy + sy * r * 0.18)
-            ..lineTo(cx + sx * r * 0.62, cy + sy * r * 0.1)
-            ..moveTo(cx + sx * r * 0.18, cy + sy * r * 0.18)
-            ..lineTo(cx + sx * r * 0.1, cy + sy * r * 0.62),
-          Paint()
-            ..color = const Color(0xFF111114)
-            ..strokeWidth = math.max(0.4, w * 0.008));
+      final r = w * 0.11;
+      final o = Offset(cx, cy);
+      final start = sx > 0 ? (sy > 0 ? 0.0 : -math.pi / 2) : (sy > 0 ? math.pi / 2 : math.pi);
+      c.drawArc(Rect.fromCircle(center: o, radius: r), start, math.pi / 2, false, thin);
+      c.drawArc(Rect.fromCircle(center: o, radius: r * 0.7), start, math.pi / 2, true, fill);
+      final m = Offset(cx + sx * r * 0.82, cy + sy * r * 0.82);
+      c.drawCircle(m, w * 0.014, fill);
     }
     // the medallion: an almond with a scalloped edge
     final cx = field.center.dx, cy = field.center.dy;
-    final ax = field.width * 0.34, ay = field.height * 0.3;
-    Path almond(double rx, double ry, {double scallop = 0, int lobes = 22}) {
+    final ax = field.width * 0.30, ay = field.height * 0.30;
+    // a pointed almond: wide in the middle, coming to a point at the top and the bottom
+    Path almond(double rx, double ry, {double scallop = 0, int lobes = 26}) {
       final p = Path();
-      const n = 180;
+      const n = 220;
       for (var i = 0; i <= n; i++) {
         final t = i / n * 2 * math.pi;
-        // an almond: a circle pinched at top and bottom
-        final sx = math.sin(t), cy0 = math.cos(t);
-        final pinch = math.pow(sx.abs(), 0.75).toDouble();
-        var x = rx * sx.sign * pinch, y = -ry * cy0;
+        final sn = math.sin(t);
+        var x = rx * sn.sign * math.pow(sn.abs(), 1.7).toDouble();
+        var y = -ry * math.cos(t);
         if (scallop > 0) {
           final k = 1 + scallop * math.cos(t * lobes).abs();
           x *= k;
-          y *= 1 + scallop * 0.5 * math.cos(t * lobes).abs();
+          y *= 1 + scallop * 0.35 * math.cos(t * lobes).abs();
         }
         if (i == 0) {
           p.moveTo(cx + x, cy + y);
@@ -361,18 +356,18 @@ class _MushafPainter extends CustomPainter {
     c.drawPath(almond(ax * 0.84, ay * 0.86), Paint()..color = const Color(0xFF121215));
     if (!small) {
       // a ring of gold dots inside the almond
-      for (var i = 0; i < 28; i++) {
-        final t = i / 28 * 2 * math.pi;
-        final sx = math.sin(t), cy0 = math.cos(t);
-        final pinch = math.pow(sx.abs(), 0.75).toDouble();
-        c.drawCircle(Offset(cx + ax * 0.74 * sx.sign * pinch, cy - ay * 0.77 * cy0), w * 0.011, fill);
+      for (var i = 0; i < 30; i++) {
+        final t = (i + 0.5) / 30 * 2 * math.pi;
+        final sn = math.sin(t);
+        c.drawCircle(Offset(cx + ax * 0.72 * sn.sign * math.pow(sn.abs(), 1.7).toDouble(), cy - ay * 0.74 * math.cos(t)), w * 0.0105, fill);
       }
     }
     // the pendants above and below the medallion
     for (final d in [-1.0, 1.0]) {
-      final py = cy + d * ay * 1.08;
-      final tip = cy + d * ay * 1.42;
-      final pw = w * 0.06;
+      final py = cy + d * ay * 1.06;
+      final tip = cy + d * ay * 1.40;
+      final pw = w * 0.055;
+      c.drawCircle(Offset(cx, tip + d * pw * 0.55), pw * 0.42, fill);
       c.drawPath(
           Path()
             ..moveTo(cx, py)
@@ -382,8 +377,19 @@ class _MushafPainter extends CustomPainter {
           fill);
       c.drawCircle(Offset(cx, (py + tip) / 2), pw * 0.45, Paint()..color = const Color(0xFF121215));
     }
-    // the round seal with the name
-    final rr = ax * 0.62;
+    // the round seal with the name, in a ring of small gold petals
+    final rr = ax * 0.58;
+    if (!small) {
+      for (var i = 0; i < 16; i++) {
+        final t = i / 16 * 2 * math.pi;
+        final o = Offset(cx + math.cos(t) * rr * 1.13, cy + math.sin(t) * rr * 1.13);
+        c.save();
+        c.translate(o.dx, o.dy);
+        c.rotate(t);
+        c.drawOval(Rect.fromCenter(center: Offset.zero, width: rr * 0.2, height: rr * 0.1), fill);
+        c.restore();
+      }
+    }
     c.drawCircle(Offset(cx, cy), rr, Paint()..color = const Color(0xFF0C0C0E));
     c.drawCircle(Offset(cx, cy), rr, line..strokeWidth = math.max(0.5, w * 0.012));
     c.drawCircle(Offset(cx, cy), rr * 0.86, line..strokeWidth = math.max(0.4, w * 0.006));
