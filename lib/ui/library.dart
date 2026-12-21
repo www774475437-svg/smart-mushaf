@@ -237,7 +237,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               padding: EdgeInsets.only(bottom: barRoom(context)),
               head: BigHead('المكتبة', actions: [
                 (Sf.search_rounded, 'البحث في القرآن', () => _go(const SearchScreen())),
-                (Sf.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
+                (Sf.settings_outlined, 'الإعدادات', () => navRequest.value = kTabSettings),
               ]),
               search: HeadSearch(hint: 'ابحث عن كتاب أو مؤلف', onChanged: (v) => setState(() => _q = v)),
               children: [

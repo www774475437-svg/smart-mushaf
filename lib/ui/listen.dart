@@ -126,7 +126,7 @@ class _ListenScreenState extends State<ListenScreen> {
                 padding: EdgeInsets.only(bottom: barRoom(context) + 70),
                 head: BigHead('استمع', actions: [
                   (Sf.search_rounded, 'البحث', () => _go(const SearchScreen())),
-                  (Sf.settings_rounded, 'الإعدادات', () => navRequest.value = kTabSettings),
+                  (Sf.settings_outlined, 'الإعدادات', () => navRequest.value = kTabSettings),
                 ]),
                 search: HeadSearch(hint: 'ابحث عن قارئ', onChanged: (v) => setState(() => _rq = v)),
                 children: [

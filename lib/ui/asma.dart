@@ -44,10 +44,10 @@ class _AsmaScreenState extends State<AsmaScreen> {
           duration: const Duration(milliseconds: 220),
           height: 96,
           decoration: BoxDecoration(
-            color: on ? Color.alphaBlend(kGold.withValues(alpha: dark ? 0.20 : 0.16), cs.surface) : cs.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: on ? kGold.withValues(alpha: 0.75) : (dark ? Colors.white10 : Colors.transparent), width: 1.4),
-            boxShadow: dark ? null : const [BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, 2))],
+            color: on ? Color.alphaBlend(brown.withValues(alpha: dark ? 0.20 : 0.08), cs.surface) : cs.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: on ? brown.withValues(alpha: 0.55) : (dark ? Colors.white10 : Colors.transparent), width: 1.4),
+            boxShadow: dark ? null : const [BoxShadow(color: Color(0x0D000000), blurRadius: 14, offset: Offset(0, 4))],
           ),
           child: Stack(children: [
             PositionedDirectional(
@@ -60,21 +60,12 @@ class _AsmaScreenState extends State<AsmaScreen> {
                 child: Text(ar(i + 1), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: brown)),
               ),
             ),
-            PositionedDirectional(
-              top: 10,
-              end: 10,
-              child: AnimatedRotation(
-                turns: on ? 0.5 : 0,
-                duration: const Duration(milliseconds: 220),
-                child: Icon(Sf.expand_more_rounded, size: 20, color: softInk(context)),
-              ),
-            ),
             Center(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(n.name, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 26, color: brown, height: 1.9)),
+                  child: Text(n.name, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 28, fontWeight: FontWeight.w700, color: brown, height: 1.7)),
                 ),
               ),
             ),
@@ -94,13 +85,14 @@ class _AsmaScreenState extends State<AsmaScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(kGold.withValues(alpha: dark ? 0.12 : 0.09), cs.surface),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: kGold.withValues(alpha: 0.35)),
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: dark ? Colors.white10 : Colors.transparent),
+        boxShadow: dark ? null : const [BoxShadow(color: Color(0x0D000000), blurRadius: 14, offset: Offset(0, 4))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(n.name, style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 23, color: brown, height: 1.8))),
+          Expanded(child: Text(n.name, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 25, fontWeight: FontWeight.w700, color: brown, height: 1.6))),
           CopyShare('${n.name}\n${n.meaning}\n\n[شرح أسماء الله الحسنى، سعيد القحطاني]'),
         ]),
         Text(n.meaning, style: const TextStyle(fontSize: 15.5, height: 1.85, fontWeight: FontWeight.w600)),
@@ -141,18 +133,18 @@ class _AsmaScreenState extends State<AsmaScreen> {
                 itemBuilder: (context, r) {
                   if (r == 0) {
                     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      TextField(
-                        onChanged: (v) => setState(() {
-                          _q = v;
-                          _open = -1;
-                        }),
-                        decoration: InputDecoration(
-                          hintText: tr('بحث عن اسم أو معنى'),
-                          prefixIcon: const Icon(Sf.search_rounded),
-                          filled: true,
-                          fillColor: Theme.of(context).colorScheme.surface,
-                          isDense: true,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                      SizedBox(
+                        height: 50,
+                        child: Glass(
+                          radius: 18,
+                          child: Center(
+                            child: HeadSearch(
+                                hint: 'بحث عن اسم أو معنى',
+                                onChanged: (v) => setState(() {
+                                      _q = v;
+                                      _open = -1;
+                                    })),
+                          ),
                         ),
                       ),
                       Padding(
@@ -280,28 +272,16 @@ class _NameBody extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20),
       children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            // a quiet light gold, as the rest of the app; no dark brown
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: isDark(context) ? const [Color(0xFF2B2619), Color(0xFF1B1914)] : const [Color(0xFFFBF4E1), Color(0xFFF1E6C8)],
-            ),
-            border: Border.all(color: kGold.withValues(alpha: isDark(context) ? 0.30 : 0.45)),
-          ),
+        SoftCard(
+          radius: 26,
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
           child: Column(children: [
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(n.name,
-                  style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 44, color: isDark(context) ? const Color(0xFFE9CF8E) : const Color(0xFF7A5416), height: 2.0)),
+              child: Text(n.name, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 50, fontWeight: FontWeight.w700, color: brown, height: 1.6)),
             ),
-            const SizedBox(height: 4),
-            Text(n.meaning,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: isDark(context) ? Colors.white : const Color(0xFF3A3020), fontSize: 15, fontWeight: FontWeight.w600, height: 1.8)),
+            const SizedBox(height: 6),
+            Text(n.meaning, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, height: 1.8)),
           ]),
         ),
         Padding(

@@ -25,6 +25,7 @@ import '../services/word_timing.dart';
 import 'browse_kit.dart';
 import 'car_mode.dart';
 import 'common.dart';
+import 'mushaf_ayah.dart';
 import 'chroma_page.dart' show ChromaName;
 import 'watch_card.dart' show FloatingWatch;
 import 'reciter_sheet.dart';
@@ -695,12 +696,11 @@ class _Watch extends StatelessWidget {
     }
 
 
-    // the writing on the tiles of the looks: the ayah now recited, else ﴿إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ﴾
-    final cardAyah = () {
-      final t = q.ayahs[g ?? q.gOf(17, 9)].text;
-      final ws = t.split(' ').where((x) => x.isNotEmpty).toList();
-      return ws.length > 9 ? '${ws.take(9).join(' ')} …' : t;
-    }();
+    // the writing on the tiles of the looks: the ayah now recited (the part of it the stage shows), else
+    // ﴿إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ﴾ — in the stage's own letters, colours and sizes, a small stage
+    final cardG = g ?? q.gOf(17, 9);
+    final cardChunk = g != null ? watchChunkNow(g) : 0;
+    final cardFont = st.numOf('wFont', 0).clamp(0, 2).toInt();
 
     // a small wide screen in a look: the tiles of the ready looks and of what comes next
     Widget screen(WatchBg bg, Widget child, {double radius = 12}) => ClipRRect(
@@ -899,17 +899,24 @@ class _Watch extends StatelessWidget {
                                 decoration: BoxDecoration(color: Colors.black.withValues(alpha: b.light ? 0.10 : 0.28)),
                                 child: Stack(fit: StackFit.expand, children: [
                                   // the ayah being recited, so each look is seen with it; else one fixed ayah on all
-                                  Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                                      child: Text(cardAyah,
-                                          textAlign: TextAlign.center,
-                                          textDirection: TextDirection.rtl,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(fontFamily: quranFont(), fontSize: 12.5, color: b.light ? const Color(0xFF1C1810) : Colors.white, height: 1.75)),
-                                    ),
-                                  ),
+                                  LayoutBuilder(builder: (context, c) {
+                                    final w = c.maxWidth, h = c.maxHeight;
+                                    return Center(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: SizedBox(
+                                          width: w * 0.88,
+                                          child: MushafAyah(cardG,
+                                              stageU: math.min(w, h * 1.5) * st.numOf('wSize', 100).clamp(70, 140) / 100.0,
+                                              ink: b.light ? const Color(0xFF1C1810) : Colors.white,
+                                              dark: !b.light,
+                                              tajweed: cardFont == 0,
+                                              plain: cardFont == 2,
+                                              chunk: cardChunk),
+                                        ),
+                                      ),
+                                    );
+                                  }),
                                   if (WatchBgs.I.isPinned(b)) PositionedDirectional(top: 5, start: 5, child: _PinMark()),
                                 ]),
                               ),

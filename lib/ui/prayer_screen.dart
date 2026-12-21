@@ -250,7 +250,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ),
           BarIcon(
             tooltip: tr('إعدادات أوقات الصلاة'),
-            icon: const Icon(Sf.settings_rounded),
+            icon: const Icon(Sf.settings_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerSettingsScreen())),
           ),
         ],

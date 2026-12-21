@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
 
@@ -9,6 +10,7 @@ import '../services/settings.dart';
 import '../services/store.dart';
 import '../services/wird_run.dart';
 import 'adhkar.dart';
+import 'mushaf_ayah.dart';
 import 'asma.dart';
 import 'ayah_day.dart';
 import 'books.dart';
@@ -59,7 +61,7 @@ class HomeScreen extends StatelessWidget {
               padding: EdgeInsets.only(bottom: barRoom(context)),
               head: BigHead('تصفح', actions: [
                 (Sf.search_rounded, tr('البحث'), () => go(const SearchScreen())),
-                (Sf.settings_rounded, tr('الإعدادات'), () => onTab(4)),
+                (Sf.settings_outlined, tr('الإعدادات'), () => onTab(4)),
               ]),
               children: [
                 AppSettings.I.hintSeen('home_mic')
@@ -163,7 +165,7 @@ class HomeScreen extends StatelessWidget {
                   child: Column(children: [
                     _pair(
                       _Tool('أعداد القرآن', Sf.pin_rounded, const Color(0xFF2F6C8A), 'كم وردت كل كلمة ومواضعها', () => go(const QuranCountsScreen())),
-                      _Tool('أسماء الله الحسنى', Sf.auto_stories_rounded, const Color(0xFF6B4FA0), 'الأسماء وشرحها', () => go(const AsmaScreen())),
+                      _Tool('أسماء الله الحسنى', CupertinoIcons.list_number_rtl, const Color(0xFF6B4FA0), 'الأسماء وشرحها', () => go(const AsmaScreen())),
                     ),
                     _pair(
                       _Tool('الفهرس والعلامات', Sf.bookmarks_rounded, const Color(0xFF8A5E24), 'السور والأجزاء وعلاماتك',
@@ -634,7 +636,8 @@ class _AyahOfDay extends StatelessWidget {
             FwdIcon(color: soft),
           ]),
           const SizedBox(height: 6),
-          Text('${ay.text} ${ayahMark(ay.a)}', textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 21, height: 2)),
+          // the mushaf's own letters with the colours of tajweed, as on its page
+          MushafAyah(g, size: 21, ink: Theme.of(context).colorScheme.onSurface, dark: isDark(context)),
           const SizedBox(height: 4),
           Text('سورة ${surahName(ay.s)}', style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w600)),
         ]),

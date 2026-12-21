@@ -14,7 +14,6 @@ import '../data/layout.dart';
 import '../data/quran.dart' show QuranData;
 import 'chroma_page.dart';
 import 'sf.dart';
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 export 'sf.dart';
 import '../services/majlis_store.dart' show majlisVisible;
 import '../services/settings.dart';
@@ -1869,10 +1868,13 @@ class GlassAppBar extends AppBar {
 
   static List<Widget>? _paneOf(List<Widget>? list) {
     if (list == null || list.isEmpty) return list;
-    final marks = <(Widget, VoidCallback?, String?, Color?)>[];
+    final marks = <Object>[];
     final rest = <Widget>[];
     for (final w in list) {
-      if (w is BarIcon) {
+      if (w is PaneMarks) {
+        // buttons that bring their own marks (copy and share, the size of the writing) join the pane
+        marks.add(w);
+      } else if (w is BarIcon) {
         marks.add((w.icon, w.onPressed, w.tooltip, w.color));
       } else if (w is IconButton && w.icon is! CrystalBack) {
         marks.add((w.icon, w.onPressed, w.tooltip, w.color));
@@ -1917,12 +1919,22 @@ class _AutoBack extends StatelessWidget {
 
 Widget _tipped(String? tip, Widget w) => (tip == null || tip.isEmpty) ? w : Tooltip(message: tip, child: w);
 
+/// A button of the top line that is made of marks of its own (copy and share; the size of the writing):
+/// in a page's top line its marks go into the one pane of glass with the page's other marks.
+abstract class PaneMarks {
+  List<(Widget, VoidCallback?, String?, Color?)> marksFor(BuildContext context);
+}
+
 class _ActionPane extends StatelessWidget {
-  final List<(Widget, VoidCallback?, String?, Color?)> marks;
-  const _ActionPane(this.marks);
+  final List<Object> items;
+  const _ActionPane(this.items);
   @override
   Widget build(BuildContext context) {
     final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
+    final marks = <(Widget, VoidCallback?, String?, Color?)>[
+      for (final it in items)
+        if (it is PaneMarks) ...it.marksFor(context) else it as (Widget, VoidCallback?, String?, Color?),
+    ];
     return Center(
       child: TopMorph(
         side: 'trail',
@@ -2086,33 +2098,11 @@ class TopMorph extends StatelessWidget {
 /// and the page under it dims a little and slides back behind it; a pull from the edge takes it back the same way.
 class CardPageTransitions extends PageTransitionsBuilder {
   const CardPageTransitions();
-  static const _ios = CupertinoPageTransitionsBuilder();
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    return _ios.buildTransitions(route, context, animation, secondaryAnimation, _CardFace(primary: animation, secondary: secondaryAnimation, child: child));
-  }
-}
-
-class _CardFace extends StatelessWidget {
-  final Animation<double> primary, secondary;
-  final Widget child;
-  const _CardFace({required this.primary, required this.secondary, required this.child});
-  @override
-  Widget build(BuildContext context) {
     if (MediaQuery.of(context).disableAnimations) return child;
-    return AnimatedBuilder(
-      animation: Listenable.merge([primary, secondary]),
-      child: child,
-      builder: (context, child) {
-        final moving = primary.value > 0 && primary.value < 1;
-        final under = secondary.value;
-        // the same build at every moment, so the page under it never loses its place or what is typed
-        return Stack(fit: StackFit.passthrough, children: [
-          ClipRRect(borderRadius: BorderRadius.circular(moving ? 44 : 0), clipBehavior: moving ? Clip.antiAlias : Clip.none, child: child),
-          Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.14 * under.clamp(0.0, 1.0))))),
-        ]);
-      },
-    );
+    // every page comes in its own place, as the app's own pages do
+    return InPlacePage(primary: animation, secondary: secondaryAnimation, child: child);
   }
 }
 

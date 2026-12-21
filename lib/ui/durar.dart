@@ -654,7 +654,7 @@ class _DurarScreenState extends State<DurarScreen> {
             child: Column(children: [
               // the top line: his own page, the name of the place, the search
               SizedBox(
-                height: 52,
+                height: 56,
                 child: searching
                     ? Row(children: [
                         const SizedBox(width: 12),
@@ -685,21 +685,25 @@ class _DurarScreenState extends State<DurarScreen> {
                     : Row(children: [
                         const SizedBox(width: 14),
                         // his own page: his picture with the word beside it, so that it is known for a door
+                        // the same glass as the buttons at the other end, and of the same height
                         Pulse(
                           low: 0.94,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(30),
+                          child: Glass(
+                            radius: kTopH / 2,
+                            lifted: false,
+                            child: InkWell(
+                            borderRadius: BorderRadius.circular(kTopH / 2),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: s.shownName))),
                             child: Container(
                               height: kTopH,
                               padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 12, 6),
-                              decoration: BoxDecoration(color: _line(context), borderRadius: BorderRadius.circular(30)),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 ListenableBuilder(listenable: Cloud.I, builder: (_, __) => DurarAvatar(s.shownName, size: 30)),
                                 const SizedBox(width: 7),
                                 Text(tr('ملفي'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink)),
                               ]),
                             ),
+                          ),
                           ),
                         ),
                         Expanded(
@@ -731,7 +735,7 @@ class _DurarScreenState extends State<DurarScreen> {
                             onSelected: (v) => setState(() => tab = v),
                           ),
                         ]),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 14),
                       ]),
               ),
               ListenableBuilder(

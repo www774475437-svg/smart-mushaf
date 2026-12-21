@@ -8,6 +8,7 @@ import '../data/tafsir.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'mushaf_ayah.dart';
 import 'reader.dart';
 import 'share_image.dart';
 
@@ -124,7 +125,7 @@ class _AyahDayScreenState extends State<AyahDayScreen> {
               Text('سورة ${surahName(ay.s)}  •  الآية ${ar(ay.a)}', style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w700, fontSize: 14)),
             ]),
             const SizedBox(height: 10),
-            Text('${ay.text} ${ayahMark(ay.a)}', textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 25, height: 2.05)),
+            MushafAyah(ay.g, size: 25, ink: Theme.of(context).colorScheme.onSurface, dark: isDark(context)),
             const Divider(height: 26),
             Align(
               alignment: AlignmentDirectional.centerStart,

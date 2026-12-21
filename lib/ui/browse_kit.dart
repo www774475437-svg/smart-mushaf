@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl, RefreshIndicatorMode;
+import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoSliverRefreshControl, RefreshIndicatorMode;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -123,32 +123,39 @@ class RowsCard extends StatelessWidget {
 /// The size of the reading text in these pages, kept between visits.
 double readSize() => AppSettings.I.numOf('readSize', 22).toDouble();
 
-/// «ع ع»: a touch makes the text one step larger, and after the largest it goes back to the smallest.
-class TextSizeButton extends StatelessWidget {
+/// The size of the writing, as the iPhone marks it: a touch makes the text one step larger, and after the
+/// largest it goes back to the smallest. In a top line it sits in the pane of glass with the other marks.
+class TextSizeButton extends StatelessWidget implements PaneMarks {
   const TextSizeButton({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tr('حجم الخط'),
-      onPressed: () {
-        const steps = [18, 20, 22, 25, 28, 32];
-        final now = AppSettings.I.numOf('readSize', 22);
-        final i = steps.indexOf(now);
-        AppSettings.I.setNum('readSize', steps[(i + 1) % steps.length]);
-      },
-      icon: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text(tr('ع'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: brownOf(context))),
-        const SizedBox(width: 2),
-        Text(tr('ع'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: brownOf(context))),
-      ]),
-    );
+
+  static void _step() {
+    const steps = [18, 20, 22, 25, 28, 32];
+    final now = AppSettings.I.numOf('readSize', 22);
+    final i = steps.indexOf(now);
+    AppSettings.I.setNum('readSize', steps[(i + 1) % steps.length]);
   }
+
+  @override
+  List<(Widget, VoidCallback?, String?, Color?)> marksFor(BuildContext context) => [(const Icon(CupertinoIcons.textformat_size), _step, tr('حجم الخط'), null)];
+
+  @override
+  Widget build(BuildContext context) => IconButton(tooltip: tr('حجم الخط'), onPressed: _step, icon: const Icon(CupertinoIcons.textformat_size));
 }
 
-/// Small quiet buttons under a text: copy and share.
-class CopyShare extends StatelessWidget {
+/// Small quiet buttons under a text: copy and share. In a top line they sit in its pane of glass.
+class CopyShare extends StatelessWidget implements PaneMarks {
   final String text;
   const CopyShare(this.text, {super.key});
+
+  @override
+  List<(Widget, VoidCallback?, String?, Color?)> marksFor(BuildContext context) => [
+        (const Icon(Sf.copy_rounded), () async {
+          await Clipboard.setData(ClipboardData(text: text));
+          if (context.mounted) toast(context, tr('تم النسخ'));
+        }, tr('نسخ'), null),
+        (const Icon(Sf.ios_share_rounded), () => Share.share(text), tr('مشاركة'), null),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final c = softInk(context);
@@ -246,7 +253,9 @@ class BigHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 14, 16, 4),
+      // the buttons sit where the top buttons of every other page sit: 14 from the edge, their
+      // middle 28 below the top; the big name beside them on the same line
+      padding: const EdgeInsets.fromLTRB(14, 6, 16, 4),
       child: Row(children: [
         Expanded(child: Text(tr(title), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.3))),
         if (actions.isNotEmpty) TopMorph(side: 'trail', child: HeadPane(actions)),

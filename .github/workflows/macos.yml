@@ -60,7 +60,7 @@ jobs:
           cache: true
 
       - name: Download Quran data and fonts
-        run: python3 tool/build_data.py && bash tool/get_adhan.sh
+        run: python3 tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && bash tool/get_adhan.sh
 
       - name: Clean the page fonts for Apple's font check
         run: |

@@ -970,7 +970,7 @@ class _MushafScreenState extends State<MushafScreen> {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
               child: ListenableBuilder(
                 listenable: UserStore.I,
                 builder: (context, _) {
