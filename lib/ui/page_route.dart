@@ -141,6 +141,8 @@ class _EdgeSwipeState extends State<_EdgeSwipe> {
 
   @override
   Widget build(BuildContext context) {
+    // the first page and a page that closes with its cross have no way back to draw
+    if (widget.route.isFirst || widget.route.fullscreenDialog) return widget.child;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final w = MediaQuery.sizeOf(context).width;
     final edge = math.max(MediaQuery.paddingOf(context).left, MediaQuery.paddingOf(context).right) + 22;

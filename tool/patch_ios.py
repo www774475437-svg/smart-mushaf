@@ -617,6 +617,33 @@ class StageChannel: NSObject, FlutterPlugin {
 
   struct Over { let url: URL; var from: Double }
 
+  /// The picture of the ayah now showing, read once and kept until the next one.
+  final class OverCache {
+    let lock = NSLock()
+    var at = -1
+    var img: CIImage?
+    func image(_ i: Int, _ url: URL, _ size: CGSize) -> CIImage? {
+      lock.lock()
+      defer { lock.unlock() }
+      if i != at {
+        img = CIImage(contentsOf: url).map { StageChannel.fill($0, size) }
+        at = i
+      }
+      return img
+    }
+  }
+
+  /// A picture laid to fill the frame, cut at its edges as a video fills a screen.
+  static func fill(_ img: CIImage, _ size: CGSize) -> CIImage {
+    let rect = CGRect(origin: .zero, size: size)
+    let e = img.extent
+    if e.width <= 0 || e.height <= 0 || e.width.isInfinite { return img }
+    let s = max(size.width / e.width, size.height / e.height)
+    let sc = img.transformed(by: CGAffineTransform(translationX: -e.origin.x, y: -e.origin.y)).transformed(by: CGAffineTransform(scaleX: s, y: s))
+    let x = sc.extent
+    return sc.transformed(by: CGAffineTransform(translationX: (size.width - x.width) / 2 - x.origin.x, y: (size.height - x.height) / 2 - x.origin.y)).cropped(to: rect)
+  }
+
   func fail(_ s: String) -> NSError { NSError(domain: "stage", code: 1, userInfo: [NSLocalizedDescriptionKey: s]) }
 
   func build(_ m: [String: Any], result: @escaping FlutterResult) throws {
@@ -679,20 +706,13 @@ class StageChannel: NSObject, FlutterPlugin {
     var still: CIImage? = nil
     if let bi = m["bgImage"] as? String, !bi.isEmpty { still = CIImage(contentsOf: URL(fileURLWithPath: bi)) }
 
-    func fill(_ img: CIImage) -> CIImage {
-      let e = img.extent
-      if e.width <= 0 || e.height <= 0 { return img }
-      let s = max(size.width / e.width, size.height / e.height)
-      let sc = img.transformed(by: CGAffineTransform(translationX: -e.origin.x, y: -e.origin.y)).transformed(by: CGAffineTransform(scaleX: s, y: s))
-      let x = sc.extent
-      return sc.transformed(by: CGAffineTransform(translationX: (size.width - x.width) / 2 - x.origin.x, y: (size.height - x.height) / 2 - x.origin.y)).cropped(to: rect)
-    }
-    let stillFilled = still.map { fill($0) }
+    // what the drawing of each frame reads: kept still, so the frames can be drawn side by side
+    let stillFilled = still.map { StageChannel.fill($0, size) }
     let black = CIImage(color: CIColor(red: 0, green: 0, blue: 0)).cropped(to: rect)
-    let lock = NSLock()
-    var shownAt = -1
-    var shown: CIImage? = nil
+    let cache = OverCache()
+    let urls = overs.map { $0.url }
     let starts2 = overs.map { $0.from }
+    let isMoving = moving
 
     let vc = AVMutableVideoComposition(asset: comp) { req in
       let t = req.compositionTime.seconds
@@ -705,18 +725,11 @@ class StageChannel: NSObject, FlutterPlugin {
       var out = black
       if let s = stillFilled {
         out = s.composited(over: out)
-      } else if moving {
-        out = fill(req.sourceImage).composited(over: out)
+      } else if isMoving {
+        out = StageChannel.fill(req.sourceImage, size).composited(over: out)
       }
       if idx >= 0 {
-        lock.lock()
-        if idx != shownAt {
-          shown = CIImage(contentsOf: overs[idx].url).map { fill($0) }
-          shownAt = idx
-        }
-        let o = shown
-        lock.unlock()
-        if let o = o { out = o.composited(over: out) }
+        if let o = cache.image(idx, urls[idx], size) { out = o.composited(over: out) }
       }
       req.finish(with: out.cropped(to: rect), context: nil)
     }
