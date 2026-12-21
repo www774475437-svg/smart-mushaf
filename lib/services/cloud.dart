@@ -808,6 +808,42 @@ class Cloud extends ChangeNotifier {
   }
 
   /// For the developer: a day's totals (one read).
+  /// The developer's numbers, each counted by the server itself (a thousand records cost one read):
+  /// who signed up, and when; the quotes, the forum, the messages waiting, the reports.
+  Future<Map<String, int>> devCounts() async {
+    final now = DateTime.now();
+    final day0 = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    final week0 = now.subtract(const Duration(days: 7)).millisecondsSinceEpoch;
+    final month0 = DateTime(now.year, now.month, 1).millisecondsSinceEpoch;
+    final out = <String, int>{};
+    Future<void> c(String k, Query<Map<String, dynamic>> q) async {
+      try {
+        out[k] = (await q.count().get()).count ?? 0;
+      } catch (_) {}
+    }
+
+    final users = _db.collection('users');
+    await Future.wait([
+      c('users', users),
+      c('uDay', users.where('at', isGreaterThanOrEqualTo: day0)),
+      c('uWeek', users.where('at', isGreaterThanOrEqualTo: week0)),
+      c('uMonth', users.where('at', isGreaterThanOrEqualTo: month0)),
+      c('durar', _db.collection('durar')),
+      c('dDay', _db.collection('durar').where('at', isGreaterThanOrEqualTo: day0)),
+      c('forum', _db.collection('forum')),
+      c('fDay', _db.collection('forum').where('at', isGreaterThanOrEqualTo: day0)),
+      c('inbox', _db.collection('inbox').where('wait', isEqualTo: true)),
+      c('reports', _db.collection('reports')),
+    ]);
+    return out;
+  }
+
+  /// The last [n] days' totals, oldest first, for the developer's chart.
+  Future<List<Map<String, int>>> devDays(int n) async {
+    final d = arenaDay();
+    return Future.wait([for (var i = n - 1; i >= 0; i--) devDay(d - i)]);
+  }
+
   Future<Map<String, int>> devDay(int d) async {
     try {
       final m = (await _dayRef(d).get()).data() ?? {};

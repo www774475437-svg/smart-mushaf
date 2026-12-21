@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
@@ -777,6 +778,8 @@ class DevBoxScreen extends StatelessWidget {
         body: !c.isDev
             ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
             : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+                const _DevNumbers(),
+                const SizedBox(height: 8),
                 _row(context, Sf.mark_email_unread_outlined, 'الرسائل', 'رسائل القرّاء واقتراحاتهم', () => go(const InboxScreen())),
                 _row(context, Sf.campaign_outlined, 'إعلان للجميع', c.notice.isEmpty ? 'سطر فوق «درر»، تفتحه وتغلقه' : c.notice, () async {
                   final v = await _ask(context, 'إعلان للجميع', initial: c.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
@@ -788,7 +791,6 @@ class DevBoxScreen extends StatelessWidget {
                 _row(context, Sf.admin_panel_settings_outlined, 'المشرفون', '${c.mods.length} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => go(const ModsScreen())),
                 _row(context, Sf.forum_outlined, 'إشراف المنتدى', 'من يكتب، والفاصل، والحدّ اليومي، والقواعد', () => go(const ForumAdminScreen())),
                 const Divider(height: 28),
-                const _DevNumbers(),
                 _row(context, Sf.local_fire_department_outlined, 'استهلاك Firebase', 'القراءات والكتابات اليوم', () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication)),
                 _row(context, Sf.shop_outlined, 'Google Play', 'التنزيلات والتقييمات', () => launchUrl(Uri.parse('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/app-dashboard'), mode: LaunchMode.externalApplication)),
                 _row(context, Sf.apple, 'App Store Connect', 'التنزيلات و TestFlight', () => launchUrl(Uri.parse('https://appstoreconnect.apple.com/apps'), mode: LaunchMode.externalApplication)),
@@ -819,7 +821,8 @@ class DevBoxScreen extends StatelessWidget {
   }
 }
 
-/// Today's and yesterday's totals for the developer: who was active, and how long all of them read and listened.
+/// The developer's numbers, as tiles: who signed up and when, who was active, how long they read and
+/// listened, the quotes and the forum, and what waits for him; then the last fourteen days as bars.
 class _DevNumbers extends StatefulWidget {
   const _DevNumbers();
   @override
@@ -827,40 +830,138 @@ class _DevNumbers extends StatefulWidget {
 }
 
 class _DevNumbersState extends State<_DevNumbers> {
-  Map<String, int> a = {}, b = {};
+  Map<String, int> n = {};
+  List<Map<String, int>> days = [];
+  bool busy = true;
+
   @override
   void initState() {
     super.initState();
-    final d = arenaDay();
-    Cloud.I.devDay(d).then((v) => mounted ? setState(() => a = v) : null);
-    Cloud.I.devDay(d - 1).then((v) => mounted ? setState(() => b = v) : null);
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => busy = true);
+    final r = await Future.wait([Cloud.I.devCounts(), Cloud.I.devDays(14)]);
+    if (!mounted) return;
+    setState(() {
+      n = r[0] as Map<String, int>;
+      days = r[1] as List<Map<String, int>>;
+      busy = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    String h(int m) => m < 60 ? '$m د' : '${m ~/ 60} س';
-    Widget line(String t, Map<String, int> m) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(children: [
-            SizedBox(width: 54, child: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w800))),
-            for (final e in [('${m['act'] ?? 0}', 'نشِط'), (h(m['rd'] ?? 0), 'قراءة'), (h(m['ls'] ?? 0), 'استماع'), ('${m['ts'] ?? 0}', 'تسميع'), ('${m['c'] ?? 0}', 'أتقن')])
-              Expanded(
-                child: Column(children: [
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(e.$1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
-                  Text(tr(e.$2), style: TextStyle(fontSize: 11, color: softInk(context))),
-                ]),
-              ),
-          ]),
+    final dark = isDark(context);
+    final soft = softInk(context);
+    final today = days.isEmpty ? const <String, int>{} : days.last;
+    final yest = days.length < 2 ? const <String, int>{} : days[days.length - 2];
+    String h(int m) => m < 60 ? '${ar(m)} د' : '${ar(m ~/ 60)} س ${m % 60 == 0 ? '' : '${ar(m % 60)} د'}'.trim();
+    String v(String k) => busy && !n.containsKey(k) ? '…' : ar(n[k] ?? 0);
+    const green = Color(0xFF2E7D5B), red = Color(0xFFC0453A), blue = Color(0xFF2F6C8A), gold = Color(0xFFA5803A);
+
+    Widget tile(IconData i, String num, String label, {Color? tone, String? sub}) {
+      final c = tone ?? (dark ? Colors.white : const Color(0xFF1C1810));
+      return Container(
+        padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(i, size: 24, color: tone ?? soft),
+          const SizedBox(height: 6),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(num, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: c, height: 1.2))),
+          const SizedBox(height: 2),
+          Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
+          if (sub != null) Text(sub, maxLines: 1, style: TextStyle(fontSize: 11, color: soft.withValues(alpha: 0.8))),
+        ]),
+      );
+    }
+
+    Widget grid(List<Widget> l, {int cols = 3}) => LayoutBuilder(builder: (context, box) {
+          final w = (box.maxWidth - 10 * (cols - 1)) / cols;
+          return Wrap(spacing: 10, runSpacing: 10, children: [for (final t in l) SizedBox(width: w, child: t)]);
+        });
+
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(6, 18, 6, 10),
+          child: Text(tr(t), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: brownOf(context))),
         );
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+
+    // the last fourteen days, as bars of who was active, with the day's number over the highest
+    final maxAct = days.fold<int>(1, (a, d) => math.max(a, d['act'] ?? 0));
+    final chart = Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
       decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        line('اليوم', a),
-        line('أمس', b),
-        Text(tr('من دخل بحسابه فقط، ويُرسَل عدّ اليوم مرة واحدة. اليوم يكتمل غدًا.'), style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.6)),
+        Text(tr('النشطون في 14 يومًا'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 120,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < days.length; i++)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text(ar(days[i]['act'] ?? 0), style: TextStyle(fontSize: 9.5, color: soft)),
+                    const SizedBox(height: 2),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 400),
+                      height: 4 + 86 * (days[i]['act'] ?? 0) / maxAct,
+                      decoration: BoxDecoration(
+                        color: i == days.length - 1 ? brownOf(context) : brownOf(context).withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          Text(tr('قبل 13 يومًا'), style: TextStyle(fontSize: 11, color: soft)),
+          const Spacer(),
+          Text(tr('اليوم'), style: TextStyle(fontSize: 11, color: soft)),
+        ]),
       ]),
     );
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: head('الإحصائيات')),
+        IconButton(onPressed: busy ? null : _load, icon: Icon(Sf.refresh_rounded, color: soft)),
+      ]),
+      grid([
+        tile(Sf.groups_rounded, v('users'), 'المسجَّلون'),
+        tile(Sf.person_add_alt_1_rounded, v('uDay'), 'جدد اليوم', tone: green),
+        tile(Sf.event_rounded, v('uWeek'), 'هذا الأسبوع', tone: blue),
+        tile(Sf.calendar_month_rounded, v('uMonth'), 'هذا الشهر'),
+        tile(Sf.local_fire_department_outlined, days.isEmpty ? '…' : ar(today['act'] ?? 0), 'نشطون اليوم', tone: gold, sub: 'أمس ${ar(yest['act'] ?? 0)}'),
+        tile(Sf.workspace_premium_rounded, days.isEmpty ? '…' : ar(today['c'] ?? 0), 'أتقنوا اليوم', tone: green, sub: 'أمس ${ar(yest['c'] ?? 0)}'),
+      ]),
+      head('القراءة والاستماع'),
+      grid([
+        tile(Sf.menu_book_rounded, h(today['rd'] ?? 0), 'قراءة اليوم', sub: 'أمس ${h(yest['rd'] ?? 0)}'),
+        tile(Sf.headphones_rounded, h(today['ls'] ?? 0), 'استماع اليوم', sub: 'أمس ${h(yest['ls'] ?? 0)}'),
+        tile(Sf.record_voice_over_rounded, ar(today['ts'] ?? 0), 'تسميع اليوم', sub: 'أمس ${ar(yest['ts'] ?? 0)}'),
+      ]),
+      const SizedBox(height: 10),
+      chart,
+      head('درر والمنتدى'),
+      grid([
+        tile(Sf.format_quote_rounded, v('durar'), 'الدرر', sub: 'اليوم ${v('dDay')}'),
+        tile(Sf.forum_outlined, v('forum'), 'رسائل المنتدى', sub: 'اليوم ${v('fDay')}'),
+        tile(Sf.mark_email_unread_outlined, v('inbox'), 'رسائل تنتظر', tone: (n['inbox'] ?? 0) > 0 ? red : null),
+        tile(Sf.flag_rounded, v('reports'), 'البلاغات', tone: (n['reports'] ?? 0) > 0 ? red : null),
+        tile(Sf.gpp_bad_outlined, ar(Cloud.I.bans.length), 'الموقوفون', tone: Cloud.I.bans.isNotEmpty ? red : null),
+        tile(Sf.admin_panel_settings_outlined, ar(Cloud.I.mods.length), 'المشرفون'),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 14),
+        child: Text(tr('النشاط ممن دخل بحسابه، ويُرسَل عدّ اليوم مرة واحدة فيكتمل غدًا. والأعداد يحسبها الخادم نفسه فلا تكلّف إلا قراءات قليلة.'),
+            style: TextStyle(fontSize: 11.5, color: soft, height: 1.6)),
+      ),
+    ]);
   }
 }
