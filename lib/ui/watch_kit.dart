@@ -378,37 +378,29 @@ class _VideoBg extends StatefulWidget {
 }
 
 class _VideoBgState extends State<_VideoBg> {
-  VideoPlayerController? _c;
-  bool _ok = false;
+  late final _SharedVideo _v = _SharedVideo.take(widget.bg);
+
   @override
   void initState() {
     super.initState();
-    _start();
+    _v.addListener(_on);
   }
 
-  Future<void> _start() async {
-    try {
-      final c = widget.bg.path != null ? VideoPlayerController.file(File(widget.bg.path!)) : VideoPlayerController.networkUrl(Uri.parse(widget.bg.url!));
-      _c = c;
-      await c.setVolume(0);
-      await c.initialize();
-      await c.setVolume(0);
-      await c.setLooping(true);
-      await c.play();
-      if (mounted) setState(() => _ok = true);
-    } catch (_) {}
+  void _on() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _c?.dispose();
+    _v.removeListener(_on);
+    _SharedVideo.give(widget.bg);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = _c;
-    if (!_ok || c == null) return const _Scene(5, still: true);
+    final c = _v.c;
+    if (!_v.ok || c == null) return const _Scene(5, still: true);
     final s = c.value.size;
     return ClipRect(
       child: FittedBox(
@@ -416,6 +408,60 @@ class _VideoBgState extends State<_VideoBg> {
         child: SizedBox(width: s.width <= 0 ? 16 : s.width, height: s.height <= 0 ? 9 : s.height, child: VideoPlayer(c)),
       ),
     );
+  }
+}
+
+/// One player for a moving background, shared by every stage that shows it at the same moment (the
+/// page's stage and the whole screen growing out of it): the new one shows the very same moving picture at
+/// once, with no dark moment while a player starts. It is let go a little after the last stage leaves it.
+class _SharedVideo extends ChangeNotifier {
+  final WatchBg bg;
+  VideoPlayerController? c;
+  bool ok = false;
+  int _users = 0;
+  Timer? _drop;
+  _SharedVideo(this.bg) {
+    _start();
+  }
+
+  static final Map<String, _SharedVideo> _all = {};
+
+  static _SharedVideo take(WatchBg bg) {
+    final v = _all.putIfAbsent(bg.id, () => _SharedVideo(bg));
+    v._users++;
+    v._drop?.cancel();
+    return v;
+  }
+
+  static void give(WatchBg bg) {
+    final v = _all[bg.id];
+    if (v == null) return;
+    v._users--;
+    if (v._users > 0) return;
+    v._drop?.cancel();
+    v._drop = Timer(const Duration(seconds: 4), () {
+      if (v._users > 0) return;
+      _all.remove(bg.id);
+      v.c?.dispose();
+      v.c = null;
+      v.dispose();
+    });
+  }
+
+  Future<void> _start() async {
+    try {
+      final p = bg.path != null ? VideoPlayerController.file(File(bg.path!)) : VideoPlayerController.networkUrl(Uri.parse(bg.url!));
+      c = p;
+      await p.setVolume(0);
+      await p.initialize();
+      await p.setVolume(0);
+      await p.setLooping(true);
+      await p.play();
+      if (c == p) {
+        ok = true;
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 }
 
@@ -433,7 +479,8 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     if (!widget.still && widget.kind != 5) {
-      _c = AnimationController(vsync: this, duration: const Duration(seconds: 48))..repeat();
+      // the scene goes by the clock, so a second stage shows the very same moment of it
+      _c = AnimationController(vsync: this, duration: const Duration(seconds: 48), value: (DateTime.now().millisecondsSinceEpoch % 48000) / 48000)..repeat();
     }
   }
 
@@ -719,12 +766,22 @@ class _WatchStageState extends State<WatchStage> {
       _sub = '';
       return;
     }
+    // already fetched for another stage (the page's, the card's): shown at once, nothing blinks
+    final kept = _subMem[key];
+    if (kept != null) {
+      _sub = kept;
+      return;
+    }
     _sub = '';
     try {
       final t = id == 'en' ? (await QuranData.I.translation())[g] : await TafsirService.I.get(id, g);
+      _subMem[key] = t;
+      if (_subMem.length > 80) _subMem.remove(_subMem.keys.first);
       if (_subFor == key && mounted) setState(() => _sub = t);
     } catch (_) {}
   }
+
+  static final Map<String, String> _subMem = {};
 
   int _wFor = -1;
   List<(int, LWord)> _wCache = const [];
@@ -776,7 +833,24 @@ class _WatchStageState extends State<WatchStage> {
     _parts = out.isEmpty ? [text] : out;
     _part = 0;
     _partAt = DateTime.now();
+    // the same writing shown by another stage a moment ago (the page's, before the whole screen opened):
+    // go on from where it was, so nothing starts over
+    if (_shownText == text && _parts.length > 1) {
+      _part = (_shownFrac * _parts.length).floor().clamp(0, _parts.length - 1);
+      _partAt = _shownAt;
+    }
+    _keepShown(text);
     return _parts;
+  }
+
+  // what the last stage was showing of a long tafsir, shared by every stage
+  static String _shownText = '';
+  static double _shownFrac = 0;
+  static DateTime _shownAt = DateTime.now();
+  void _keepShown(String text) {
+    _shownText = text;
+    _shownFrac = _parts.isEmpty ? 0 : _part / _parts.length;
+    _shownAt = _partAt;
   }
 
   void _step() {
@@ -786,6 +860,7 @@ class _WatchStageState extends State<WatchStage> {
         setState(() {
           _part++;
           _partAt = DateTime.now();
+          if (_parts.isNotEmpty) _keepShown(_shownText);
         });
       }
     }

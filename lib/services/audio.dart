@@ -248,6 +248,9 @@ class AudioCtl extends ChangeNotifier {
     }
   }
 
+  /// Where each ayah of a surah starts and ends in this reciter's whole-surah recording ([ayah, startMs, endMs]).
+  Future<List<List<int>>?> timingFor(Reciter r, int s) => _loadTiming(r, s);
+
   Future<List<List<int>>?> _loadTiming(Reciter r, int s) async {
     final key = '${r.id}|$s';
     if (_timingCache.containsKey(key)) return _timingCache[key];

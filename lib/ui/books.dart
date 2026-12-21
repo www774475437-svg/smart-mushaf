@@ -558,13 +558,13 @@ class _BookPageState extends State<BookPage> {
             right: 0,
             child: IgnorePointer(
               child: Container(
-                padding: EdgeInsets.fromLTRB(14, mq.padding.top + 4, 14, 12),
+                padding: EdgeInsets.fromLTRB(14, mq.padding.top + 4, 14, 24),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [col.bg.withValues(alpha: 0.92), col.bg.withValues(alpha: 0.75), col.bg.withValues(alpha: 0)],
-                    stops: const [0, 0.6, 1],
+                    colors: [col.bg, col.bg.withValues(alpha: 0.97), col.bg.withValues(alpha: 0)],
+                    stops: const [0, 0.62, 1],
                   ),
                 ),
                 child: SizedBox(
@@ -755,9 +755,9 @@ class _BookPickerState extends State<_BookPicker> {
   Widget build(BuildContext context) {
     final th = AppSettings.I.theme;
     final night = th == ReadTheme.night;
-    final sheet = night ? const Color(0xFF08080A) : const Color(0xFFF3EFE9);
-    final card = night ? const Color(0xFF121214) : const Color(0xFFFEFBF6);
-    final text = night ? const Color(0xFFE9E3D2) : const Color(0xFF1C1810);
+    // the app's own sheet: a pane of frosted glass with white cards on it, as every sheet of the app
+    final card = night ? const Color(0xFF2C2C2E) : Colors.white;
+    final text = night ? const Color(0xFFF2F2F7) : const Color(0xFF1C1810);
     final brown = labelBrown(th);
     const green = Color(0xFF2E7D4F);
     final svc = TafsirService.I;
@@ -832,9 +832,9 @@ class _BookPickerState extends State<_BookPicker> {
     Widget mushafCard() => Container(
           margin: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: night ? const Color(0xFF232325) : const Color(0xFFEBDDC6),
+            color: Color.alphaBlend(brown.withValues(alpha: night ? 0.18 : 0.10), card),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: brown.withValues(alpha: 0.45)),
+            border: Border.all(color: brown.withValues(alpha: 0.30)),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -869,8 +869,8 @@ class _BookPickerState extends State<_BookPicker> {
       initialChildSize: 0.92,
       minChildSize: 0.5,
       maxChildSize: 0.96,
-      builder: (c, sc) => Container(
-        decoration: BoxDecoration(color: sheet, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (c, sc) => GlassSheet(
+        handle: true,
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
@@ -961,7 +961,7 @@ class _BookPickerState extends State<_BookPicker> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                    child: FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('اعرضها في الصفحة'))),
+                    child: SoftButton(label: tr('اعرضها في الصفحة'), icon: Sf.check_rounded, onTap: () => Navigator.pop(context)),
                   ),
                 ],
                 if (pins.any((id) => id.isNotEmpty)) ...[

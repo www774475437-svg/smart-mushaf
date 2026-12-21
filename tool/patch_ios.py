@@ -17,7 +17,7 @@ d['NSLocationWhenInUseUsageDescription'] = 'يُستخدم موقعك لحساب
 d['NSLocationAlwaysAndWhenInUseUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSLocationAlwaysUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSPhotoLibraryUsageDescription'] = 'تُستخدم صورك حين تختار صورة لحسابك في «درر».'
-d['NSPhotoLibraryAddUsageDescription'] = 'يُحفظ في صورك المقطع القرآني الذي تصنعه في «القرآن كروما».'
+d['NSPhotoLibraryAddUsageDescription'] = 'يُحفظ في صورك المقطع القرآني الذي تصنعه في التطبيق.'
 d['io.flutter.embedded_views_preview'] = True
 # Google sign-in: the app's own client, and the address Google returns to
 IOS_CLIENT = '1081919849981-bgjho9b8jor9eqdvbsiv6ii0pc7uttjj'
@@ -548,3 +548,263 @@ class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate,
 '''
     ad.write_text(a)
 print('picture in picture ready')
+
+# ---------------- the video of a surah as «المشاهدة» shows it, kept in the photos; and AirPlay ----------------
+# The app draws the pictures of the ayahs (the stage's own drawing) and gives them with the times they show;
+# here the phone lays them over the background (the moving video looped, or the picture), puts the
+# reciter's voice under them, writes the video and keeps it in the photos.
+a = ad.read_text()
+if 'StageChannel' not in a:
+    m = re.search(r'GeneratedPluginRegistrant\.register\(with: ([^)]+)\)', a)
+    reg = m.group(1)
+    a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "StageChannel") { StageChannel.register(with: r) }' % reg, 1)
+    for imp in ('import AVKit', 'import AVFoundation', 'import Photos', 'import CoreImage'):
+        if imp not in a:
+            a = imp + '\n' + a
+    a += r'''
+
+class StageChannel: NSObject, FlutterPlugin {
+  static let me = StageChannel()
+  static var ch: FlutterMethodChannel?
+  var picker: AVRoutePickerView?
+  var session: AVAssetExportSession?
+  var timer: Timer?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let c = FlutterMethodChannel(name: "tibyan/stage", binaryMessenger: registrar.messenger())
+    ch = c
+    registrar.addMethodCallDelegate(me, channel: c)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "route":
+      DispatchQueue.main.async {
+        self.showRoutes()
+        result(true)
+      }
+    case "export":
+      let m = call.arguments as? [String: Any] ?? [:]
+      DispatchQueue.global(qos: .userInitiated).async {
+        do {
+          try self.build(m, result: result)
+        } catch {
+          DispatchQueue.main.async { result(FlutterError(code: "fail", message: error.localizedDescription, details: nil)) }
+        }
+      }
+    case "cancel":
+      session?.cancelExport()
+      result(true)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  // the phone's own list of screens and speakers (AirPlay), opened from the app's button
+  func showRoutes() {
+    guard let win = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first { $0.isKeyWindow } }).first
+            ?? UIApplication.shared.windows.first, let root = win.rootViewController?.view else { return }
+    let p = picker ?? AVRoutePickerView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+    p.alpha = 0.02
+    p.isUserInteractionEnabled = false
+    if #available(iOS 13.0, *) { p.prioritizesVideoDevices = true }
+    if p.superview == nil { root.addSubview(p) }
+    picker = p
+    for v in p.subviews {
+      if let b = v as? UIButton { b.sendActions(for: .touchUpInside) }
+    }
+  }
+
+  struct Over { let url: URL; var from: Double }
+
+  func fail(_ s: String) -> NSError { NSError(domain: "stage", code: 1, userInfo: [NSLocalizedDescriptionKey: s]) }
+
+  func build(_ m: [String: Any], result: @escaping FlutterResult) throws {
+    let W = (m["w"] as? Int) ?? 1920, H = (m["h"] as? Int) ?? 1080
+    let size = CGSize(width: W, height: H)
+    let rect = CGRect(origin: .zero, size: size)
+    let comp = AVMutableComposition()
+    guard let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw fail("audio") }
+    var starts: [Double] = [], durs: [Double] = []
+    var cursor = CMTime.zero
+    for p in (m["audio"] as? [String]) ?? [] {
+      let a = AVURLAsset(url: URL(fileURLWithPath: p))
+      guard let tr = a.tracks(withMediaType: .audio).first else { continue }
+      let d = a.duration
+      try at.insertTimeRange(CMTimeRange(start: .zero, duration: d), of: tr, at: cursor)
+      starts.append(cursor.seconds)
+      durs.append(d.seconds)
+      cursor = cursor + d
+    }
+    let total = cursor
+    if total.seconds <= 0 { throw fail("no voice") }
+
+    var overs: [Over] = []
+    for o in (m["overlays"] as? [[String: Any]]) ?? [] {
+      guard let p = o["img"] as? String else { continue }
+      var from = ((o["from"] as? Double) ?? 0) / 1000
+      if let pi = o["piece"] as? Int, pi >= 0, pi < starts.count {
+        let parts = Double((o["parts"] as? Int) ?? 1), part = Double((o["part"] as? Int) ?? 0)
+        from = starts[pi] + durs[pi] * part / max(parts, 1)
+      }
+      overs.append(Over(url: URL(fileURLWithPath: p), from: from))
+    }
+    overs.sort { $0.from < $1.from }
+
+    // the picture moves: the background video over and over; else one short clip stretched under all
+    guard let vt = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw fail("video") }
+    let bgVideo = (m["bgVideo"] as? String) ?? ""
+    var moving = false
+    if !bgVideo.isEmpty {
+      let a = AVURLAsset(url: URL(fileURLWithPath: bgVideo))
+      if let tr = a.tracks(withMediaType: .video).first, a.duration.seconds > 0.2 {
+        let d = a.duration
+        var c = CMTime.zero
+        while c < total {
+          let len = CMTimeMinimum(d, total - c)
+          try vt.insertTimeRange(CMTimeRange(start: .zero, duration: len), of: tr, at: c)
+          c = c + len
+        }
+        moving = true
+      }
+    }
+    if !moving {
+      let blank = try makeBlank()
+      let a = AVURLAsset(url: blank)
+      guard let tr = a.tracks(withMediaType: .video).first else { throw fail("blank") }
+      let r = CMTimeRange(start: .zero, duration: a.duration)
+      try vt.insertTimeRange(r, of: tr, at: .zero)
+      vt.scaleTimeRange(r, toDuration: total)
+    }
+    var still: CIImage? = nil
+    if let bi = m["bgImage"] as? String, !bi.isEmpty { still = CIImage(contentsOf: URL(fileURLWithPath: bi)) }
+
+    func fill(_ img: CIImage) -> CIImage {
+      let e = img.extent
+      if e.width <= 0 || e.height <= 0 { return img }
+      let s = max(size.width / e.width, size.height / e.height)
+      let sc = img.transformed(by: CGAffineTransform(translationX: -e.origin.x, y: -e.origin.y)).transformed(by: CGAffineTransform(scaleX: s, y: s))
+      let x = sc.extent
+      return sc.transformed(by: CGAffineTransform(translationX: (size.width - x.width) / 2 - x.origin.x, y: (size.height - x.height) / 2 - x.origin.y)).cropped(to: rect)
+    }
+    let stillFilled = still.map { fill($0) }
+    let black = CIImage(color: CIColor(red: 0, green: 0, blue: 0)).cropped(to: rect)
+    let lock = NSLock()
+    var shownAt = -1
+    var shown: CIImage? = nil
+    let starts2 = overs.map { $0.from }
+
+    let vc = AVMutableVideoComposition(asset: comp) { req in
+      let t = req.compositionTime.seconds
+      var lo = 0, hi = starts2.count - 1, idx = -1
+      while lo <= hi {
+        let mid = (lo + hi) / 2
+        if starts2[mid] <= t { idx = mid; lo = mid + 1 } else { hi = mid - 1 }
+      }
+      if idx < 0 && !starts2.isEmpty { idx = 0 }
+      var out = black
+      if let s = stillFilled {
+        out = s.composited(over: out)
+      } else if moving {
+        out = fill(req.sourceImage).composited(over: out)
+      }
+      if idx >= 0 {
+        lock.lock()
+        if idx != shownAt {
+          shown = CIImage(contentsOf: overs[idx].url).map { fill($0) }
+          shownAt = idx
+        }
+        let o = shown
+        lock.unlock()
+        if let o = o { out = o.composited(over: out) }
+      }
+      req.finish(with: out.cropped(to: rect), context: nil)
+    }
+    vc.renderSize = size
+    vc.frameDuration = CMTime(value: 1, timescale: moving ? 30 : 15)
+
+    let out = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tibyan_\(Int(Date().timeIntervalSince1970)).mp4")
+    try? FileManager.default.removeItem(at: out)
+    guard let ex = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetHighestQuality) else { throw fail("session") }
+    ex.outputURL = out
+    ex.outputFileType = .mp4
+    ex.videoComposition = vc
+    ex.shouldOptimizeForNetworkUse = true
+    session = ex
+    DispatchQueue.main.async {
+      self.timer?.invalidate()
+      self.timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { _ in
+        StageChannel.ch?.invokeMethod("progress", arguments: Double(ex.progress))
+      }
+    }
+    ex.exportAsynchronously {
+      DispatchQueue.main.async {
+        self.timer?.invalidate()
+        self.timer = nil
+      }
+      if ex.status == .completed {
+        self.save(out, result)
+      } else {
+        DispatchQueue.main.async { result(FlutterError(code: "fail", message: ex.error?.localizedDescription ?? "", details: nil)) }
+      }
+    }
+  }
+
+  func save(_ url: URL, _ result: @escaping FlutterResult) {
+    let put = {
+      PHPhotoLibrary.shared().performChanges({
+        PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+      }) { ok, e in
+        try? FileManager.default.removeItem(at: url)
+        DispatchQueue.main.async {
+          if ok { result(true) } else { result(FlutterError(code: "save", message: e?.localizedDescription ?? "", details: nil)) }
+        }
+      }
+    }
+    let denied = { DispatchQueue.main.async { result(FlutterError(code: "denied", message: "", details: nil)) } }
+    if #available(iOS 14, *) {
+      PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
+        if s == .authorized || s == .limited { put() } else { denied() }
+      }
+    } else {
+      PHPhotoLibrary.requestAuthorization { s in
+        if s == .authorized { put() } else { denied() }
+      }
+    }
+  }
+
+  // a short dark clip, stretched under the whole voice when the background does not move
+  func makeBlank() throws -> URL {
+    let u = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tibyan_blank.mp4")
+    if FileManager.default.fileExists(atPath: u.path) { return u }
+    let w = try AVAssetWriter(outputURL: u, fileType: .mp4)
+    let inp = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 36])
+    let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: inp, sourcePixelBufferAttributes: [
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 36,
+    ])
+    w.add(inp)
+    w.startWriting()
+    w.startSession(atSourceTime: .zero)
+    for i in 0..<2 {
+      var pb: CVPixelBuffer?
+      CVPixelBufferCreate(nil, 64, 36, kCVPixelFormatType_32BGRA, nil, &pb)
+      guard let b = pb else { continue }
+      CVPixelBufferLockBaseAddress(b, [])
+      if let base = CVPixelBufferGetBaseAddress(b) { memset(base, 0, CVPixelBufferGetDataSize(b)) }
+      CVPixelBufferUnlockBaseAddress(b, [])
+      var tries = 0
+      while !inp.isReadyForMoreMediaData && tries < 2000 { usleep(1000); tries += 1 }
+      ad.append(b, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 1))
+    }
+    inp.markAsFinished()
+    w.endSession(atSourceTime: CMTime(value: 2, timescale: 1))
+    let sem = DispatchSemaphore(value: 0)
+    w.finishWriting { sem.signal() }
+    sem.wait()
+    if w.status != .completed { throw fail("blank") }
+    return u
+  }
+}
+'''
+    ad.write_text(a)
+print('stage video ready')

@@ -219,6 +219,8 @@ class NativePip {
   }
 
   /// Draws a widget away from the screen and gives its picture.
+  static Future<Uint8List?> shot(Widget w, Size size, double ratio) => _shot(w, size, ratio);
+
   static Future<Uint8List?> _shot(Widget w, Size size, double ratio) async {
     try {
       final view = WidgetsBinding.instance.platformDispatcher.views.first;

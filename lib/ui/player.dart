@@ -26,6 +26,7 @@ import 'browse_kit.dart';
 import 'car_mode.dart';
 import 'common.dart';
 import 'mushaf_ayah.dart';
+import 'stage_controls.dart';
 import 'chroma_page.dart' show ChromaName;
 import 'watch_card.dart' show FloatingWatch;
 import 'reciter_sheet.dart';
@@ -1186,93 +1187,23 @@ class _StageBox extends StatefulWidget {
 }
 
 class _StageBoxState extends State<_StageBox> {
-  bool _over = false;
-  Timer? _hide;
-
-  @override
-  void dispose() {
-    _hide?.cancel();
-    super.dispose();
-  }
-
-  void _arm() {
-    _hide?.cancel();
-    _hide = Timer(const Duration(milliseconds: 2600), () {
-      if (mounted) setState(() => _over = false);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final a = AudioCtl.I;
-    void skip(int secs) {
-      final d = a.player.duration;
-      var to = a.player.position + Duration(seconds: secs);
-      if (to < Duration.zero) to = Duration.zero;
-      if (d != null && to > d) to = d;
-      a.player.seek(to);
-      _arm();
-    }
-
-    Widget b(IconData i, VoidCallback f, {double size = 26}) => InkResponse(
-          radius: 30,
-          onTap: f,
-          child: Container(
-            width: size * 2,
-            height: size * 2,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: 0.38)),
-            child: Icon(i, color: Colors.white, size: size),
-          ),
-        );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        setState(() => _over = !_over);
-        if (_over) _arm();
+    // the buttons over the video, as the phone's video players have them
+    return StageOverlay(
+      full: false,
+      locked: stageLocked,
+      stage: RepaintBoundary(key: widget.stageKey, child: const WatchStage()),
+      onDown: () => Navigator.of(context).maybePop(),
+      onExpand: () => openWatchFull(context, from: widget.stageKey),
+      onSettings: () => showStageSettings(context, onLock: () => stageLocked.value = true),
+      onTafsir: () {
+        // the tafsir comes up under the video, which stays above it showing
+        final box = context.findRenderObject();
+        var top = MediaQuery.sizeOf(context).height * 0.35;
+        if (box is RenderBox && box.attached) top = box.localToGlobal(Offset(0, box.size.height)).dy;
+        showStageTafsir(context, top: top);
       },
-      onDoubleTap: () => openWatchFull(context, from: widget.stageKey),
-      child: Stack(fit: StackFit.expand, children: [
-        RepaintBoundary(key: widget.stageKey, child: const WatchStage()),
-        IgnorePointer(
-          ignoring: !_over,
-          child: AnimatedOpacity(
-            opacity: _over ? 1 : 0,
-            duration: const Duration(milliseconds: 180),
-            child: Material(
-              color: Colors.black.withValues(alpha: 0.22),
-              child: Stack(children: [
-                Center(
-                  child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
-                    b(CupertinoIcons.gobackward_10, () => skip(-10), size: 20),
-                    const SizedBox(width: 26),
-                    b(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, () {
-                      a.toggle();
-                      _arm();
-                    }, size: 30),
-                    const SizedBox(width: 26),
-                    b(CupertinoIcons.goforward_10, () => skip(10), size: 20),
-                  ]),
-                ),
-                PositionedDirectional(
-                  top: 8,
-                  end: 8,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      _cycleSpeed();
-                      _arm();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      child: Text(_speedLabel(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ]),
     );
   }
 }
@@ -1338,91 +1269,68 @@ class _WatchFull extends StatefulWidget {
 }
 
 class _WatchFullState extends State<_WatchFull> {
-  bool _bars = true;
-  Timer? _hide;
+  /// The pane at the side of the whole screen: 'tafsir' or 'settings'.
+  String? _side;
 
   @override
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    AudioCtl.I.addListener(_on);
-    _arm();
   }
 
   @override
   void dispose() {
-    _hide?.cancel();
-    AudioCtl.I.removeListener(_on);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
-  }
-
-  void _on() {
-    if (mounted) setState(() {});
-  }
-
-  void _arm() {
-    _hide?.cancel();
-    _hide = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _bars = false);
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     keepBarAway(context);
-    final a = AudioCtl.I;
     final size = MediaQuery.sizeOf(context);
     final turn = size.height > size.width;
-    Widget ctl(IconData i, VoidCallback f, {double s = 22}) => InkResponse(
-          radius: 26,
-          onTap: () {
-            f();
-            _arm();
-          },
-          child: SizedBox(width: 48, height: 44, child: Icon(i, color: Colors.white, size: s)),
-        );
-    final body = Stack(fit: StackFit.expand, children: [
-      const WatchStage(full: true),
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 14,
-        child: IgnorePointer(
-          ignoring: !_bars,
-          child: AnimatedOpacity(
-            opacity: _bars ? 1 : 0,
-            duration: const Duration(milliseconds: 220),
-            child: Center(
-              child: Glass(
-                dark: true,
-                radius: 26,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
-                    ctl(CupertinoIcons.forward_fill, a.previous),
-                    ctl(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, a.toggle, s: 26),
-                    ctl(CupertinoIcons.backward_fill, a.next),
-                    Container(width: 0.6, height: 22, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 4)),
-                    ctl(CupertinoIcons.fullscreen_exit, () => Navigator.of(context).maybePop(), s: 20),
-                  ]),
-                ),
-              ),
-            ),
-          ),
+    final body = LayoutBuilder(builder: (context, c) {
+      final paneW = (c.maxWidth * 0.42).clamp(300.0, 460.0);
+      return Stack(fit: StackFit.expand, children: [
+        StageOverlay(
+          full: true,
+          locked: stageLocked,
+          stage: const WatchStage(full: true),
+          onDown: () => Navigator.of(context).maybePop(),
+          onExpand: () => Navigator.of(context).maybePop(),
+          onSettings: () => setState(() => _side = 'settings'),
+          onTafsir: () => setState(() => _side = 'tafsir'),
         ),
-      ),
-    ]);
+        // the settings or the tafsir, in a pane of glass at the side, the video going on beside it
+        AnimatedPositionedDirectional(
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          top: 10,
+          bottom: 2,
+          end: _side == null ? -paneW - 20 : 6,
+          width: paneW,
+          child: _side == null
+              ? const SizedBox.shrink()
+              : Theme(
+                  data: Theme.of(context),
+                  child: GlassSheet(
+                    child: _side == 'settings'
+                        ? SingleChildScrollView(
+                            child: StageSettingsList(
+                              inPlace: true,
+                              onLock: () => stageLocked.value = true,
+                              onClose: () => setState(() => _side = null),
+                            ),
+                          )
+                        : StageTafsirPanel(onClose: () => setState(() => _side = null)),
+                  ),
+                ),
+        ),
+      ]);
+    });
     return Scaffold(
       backgroundColor: Colors.black,
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          setState(() => _bars = !_bars);
-          if (_bars) _arm();
-        },
-        child: turn ? RotatedBox(quarterTurns: 1, child: body) : body,
-      ),
+      body: turn ? RotatedBox(quarterTurns: 1, child: body) : body,
     );
   }
 }
