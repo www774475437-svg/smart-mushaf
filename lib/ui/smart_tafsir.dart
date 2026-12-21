@@ -12,6 +12,7 @@ import '../data/reciters.dart';
 import '../services/audio.dart';
 import '../services/tts.dart';
 import 'common.dart';
+import 'mushaf_ayah.dart';
 import 'reader.dart';
 
 /// «التفسير الذكي»: browse a page's tafsir, listen to it, search inside tafsir.
@@ -293,8 +294,7 @@ class _AyahTafsirState extends State<_AyahTafsir> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('${ay.text} ${ayahMark(ay.a)}',
-              textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 19, height: 1.9)),
+          MushafAyah(ay.g, size: 19, ink: widget.cs.onSurface, dark: isDark(context)),
           const Divider(),
           FutureBuilder<String>(
             future: f,

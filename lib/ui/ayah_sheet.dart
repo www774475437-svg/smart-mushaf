@@ -13,6 +13,7 @@ import '../services/settings.dart';
 import '../services/store.dart';
 import '../services/tts.dart';
 import 'common.dart';
+import 'mushaf_ayah.dart';
 import 'durar.dart' show publishDurra;
 import 'settings_screen.dart';
 import 'tasmee.dart';
@@ -814,8 +815,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text('${ay.text} ${ayahMark(ay.a)}',
-                textAlign: TextAlign.center, style: TextStyle(fontFamily: quranFont(), fontSize: 23, height: 2.1)),
+            // the mushaf's own letters with the colours of tajweed, as everywhere an ayah is shown
+            child: MushafAyah(g, size: 23, ink: Theme.of(context).colorScheme.onSurface, dark: isDark(context)),
           ),
           if (q.asbab[g] != null) ...[
             Padding(
