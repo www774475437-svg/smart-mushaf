@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide Icon;
 
 import 'sf.dart';
-import 'common.dart' show GlassAppBar, keepBarSolo, accentOf, isDark, Pulse, SoftButton;
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'common.dart' show GlassAppBar, keepBarAway, accentOf, isDark, Pulse, SoftButton, Glass, TopMorph, kTopH;
 import '../services/settings.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:gal/gal.dart';
@@ -170,8 +171,9 @@ class _ChromaPageState extends State<ChromaPage> {
   void initState() {
     super.initState();
     getApplicationDocumentsDirectory().then((d) => _docs = d.path).catchError((_) => '');
-    // the bar folds to one circle with the app's mark, so the editor's own tools show whole
-    keepBarSolo(context);
+    // the app's bar stands aside, so every tab of the editor shows whole, its own «القرآن» tab too; the way
+    // back to the app is at the top, with the app's own icon
+    keepBarAway(context);
     final st = AppSettings.I;
     if (st.numOf('chromaFirst', 0) <= 0) st.setNum('chromaFirst', _nowSec());
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAsk());
@@ -326,7 +328,9 @@ class _ChromaPageState extends State<ChromaPage> {
     final left = chromaDaysLeft();
     return Scaffold(
       appBar: GlassAppBar(
-        toolbarHeight: 52,
+        toolbarHeight: 56,
+        leadingWidth: 118,
+        leading: const _BackToApp(),
         title: const ChromaName(),
         centerTitle: true,
         actions: [if (store) const Padding(padding: EdgeInsetsDirectional.only(end: 14), child: Center(child: _StorePill()))],
@@ -398,6 +402,56 @@ class _ChromaPageState extends State<ChromaPage> {
                   ),
                 ),
             ]),
+    );
+  }
+}
+
+
+/// The way back to «تبيان القرآن» from the editor: the app's own icon with the arrow beside it, in one pane of
+/// glass at the top, a little larger than the other top buttons.
+class _BackToApp extends StatelessWidget {
+  const _BackToApp();
+  @override
+  Widget build(BuildContext context) {
+    final ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 12),
+        child: Tooltip(
+          message: 'تبيان القرآن',
+          child: Pulse(
+            low: 0.92,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).maybePop();
+              },
+              child: TopMorph(
+                side: 'lead',
+                child: Glass(
+                  radius: (kTopH + 4) / 2,
+                  child: SizedBox(
+                    height: kTopH + 4,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(5, 5, 8, 5),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset('assets/images/logo.png', width: kTopH - 6, height: kTopH - 6, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Directionality.of(context) == TextDirection.rtl ? Sf.chevron_right_rounded : Sf.chevron_left_rounded, size: 24, color: ink),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

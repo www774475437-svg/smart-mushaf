@@ -1859,6 +1859,7 @@ class GlassAppBar extends AppBar {
     super.centerTitle,
     super.titleSpacing,
     super.toolbarHeight,
+    super.leadingWidth,
   }) : super(
           actions: _paneOf(actions),
           automaticallyImplyLeading: automaticallyImplyLeading,
