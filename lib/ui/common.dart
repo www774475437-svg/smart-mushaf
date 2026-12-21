@@ -5,7 +5,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kIsWeb;
 import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'page_route.dart';
 import 'package:flutter/material.dart' as mat show Icon;
 import 'package:flutter/services.dart';
 
@@ -397,7 +398,7 @@ class GlassCircle extends StatelessWidget {
   final double size;
   final Color? color;
   final String? tip;
-  const GlassCircle(this.icon, {super.key, this.onTap, this.size = 46, this.color, this.tip});
+  const GlassCircle(this.icon, {super.key, this.onTap, this.size = kTopH, this.color, this.tip});
   @override
   Widget build(BuildContext context) {
     final w = Glass(
@@ -2039,11 +2040,12 @@ class TopMorph extends StatelessWidget {
       builder: (context, _) {
         // how far from the old marks to the new, whichever way the page goes
         final p = (dir == HeroFlightDirection.push ? animation.value : 1 - animation.value).clamp(0.0, 1.0);
-        // the old marks shrink, soften and fade; the new ones grow out of the glass sharp and whole
-        final out = (1 - p / 0.5).clamp(0.0, 1.0);
-        final inn = ((p - 0.35) / 0.65).clamp(0.0, 1.0);
-        // the glass swells a little in the middle of the way, like a drop of liquid
-        final swell = 1 + 0.07 * math.sin(math.pi * p);
+        // in order: first the old marks go back into the glass, then the glass takes its new shape, and the
+        // new marks come out of it; never the two sets at once
+        final out = 1 - Curves.easeInCubic.transform((p / 0.42).clamp(0.0, 1.0));
+        final inn = Curves.easeOutCubic.transform(((p - 0.5) / 0.5).clamp(0.0, 1.0));
+        // the glass breathes a little while it changes shape, as a drop does
+        final swell = 1 + 0.035 * math.sin(math.pi * p);
         return LayoutBuilder(builder: (context, box) {
           final r = math.min(box.maxWidth, box.maxHeight) / 2;
           Widget face(Widget w, double o, double sc, double blur) => o <= 0.01
@@ -2067,8 +2069,8 @@ class TopMorph extends StatelessWidget {
                 child: Stack(fit: StackFit.expand, children: [
                   // one glass that stretches and narrows on the way
                   Glass(radius: r, lifted: false, child: const SizedBox.expand()),
-                  face(from, out, 0.75 + 0.25 * out, 5 * (1 - out)),
-                  face(to, inn, 0.75 + 0.25 * Curves.easeOutBack.transform(inn), 5 * (1 - inn)),
+                  face(from, out, 0.55 + 0.45 * out, 6 * (1 - out)),
+                  face(to, inn, 0.55 + 0.45 * inn, 6 * (1 - inn)),
                 ]),
               ),
             ),

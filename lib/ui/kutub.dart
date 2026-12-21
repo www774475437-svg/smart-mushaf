@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'page_route.dart';
 
 import '../data/kutub.dart';
 import '../data/tafsir.dart';

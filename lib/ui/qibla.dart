@@ -4,7 +4,8 @@ import 'dart:math' as math;
 
 import 'package:apple_maps_flutter/apple_maps_flutter.dart' as am;
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
-import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'page_route.dart';
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
@@ -363,6 +364,66 @@ class _QiblaMapState extends State<_QiblaMap> {
   }
 }
 
+/// The map is made only once its page has finished coming in, then shows softly: the page slides in light
+/// and smooth, and the map does not hold it back.
+class _AfterArrive extends StatefulWidget {
+  final Widget child;
+  final Widget placeholder;
+  const _AfterArrive({required this.child, required this.placeholder});
+  @override
+  State<_AfterArrive> createState() => _AfterArriveState();
+}
+
+class _AfterArriveState extends State<_AfterArrive> {
+  bool _ready = false;
+  Animation<double>? _a;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    final a = ModalRoute.of(context)?.animation;
+    if (a == null || a.status == AnimationStatus.completed) {
+      _go();
+      return;
+    }
+    if (_a != a) {
+      _a?.removeStatusListener(_on);
+      _a = a..addStatusListener(_on);
+    }
+  }
+
+  void _on(AnimationStatus s) {
+    if (s == AnimationStatus.completed) _go();
+  }
+
+  void _go() {
+    // one more frame, so the page is still before the map is made
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_ready) setState(() => _ready = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _a?.removeStatusListener(_on);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        widget.placeholder,
+        if (_ready)
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOut,
+            child: widget.child,
+            builder: (context, t, child) => Opacity(opacity: t, child: child),
+          ),
+      ]);
+}
+
 /// The map and the dial together, turning smoothly with the phone.
 class _QiblaView extends StatelessWidget {
   final LatLng me;
@@ -387,7 +448,17 @@ class _QiblaView extends StatelessWidget {
             final h = (v % 360 + 360) % 360;
             final ok = live && _turn(compass.heading!, qibla).abs() < _okDeg;
             return Stack(fit: StackFit.expand, children: [
-              IgnorePointer(ignoring: !names, child: _QiblaMap(me: me, zoom: zoom, heading: v, mosques: mosques, names: names)),
+              IgnorePointer(
+                ignoring: !names,
+                child: _AfterArrive(
+                  placeholder: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3B4A3E), Color(0xFF2A332C)]),
+                    ),
+                  ),
+                  child: _QiblaMap(me: me, zoom: zoom, heading: v, mosques: mosques, names: names),
+                ),
+              ),
               IgnorePointer(
                 child: Padding(
                   padding: EdgeInsets.all(dialPad),
@@ -596,21 +667,6 @@ class _QiblaScreenState extends State<QiblaScreen> {
     );
   }
 
-  Widget _round(IconData icon, VoidCallback onTap, {String? tip}) => Pulse(
-        low: 0.9,
-        child: Tooltip(
-          message: tip ?? '',
-          child: GestureDetector(
-            onTap: onTap,
-            child: SizedBox(
-              width: 50,
-              height: 50,
-              child: Glass(radius: 25, child: Center(child: Icon(icon, color: brownOf(context), size: 24))),
-            ),
-          ),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final q = _q;
@@ -645,9 +701,32 @@ class _QiblaScreenState extends State<QiblaScreen> {
           bottom: bottom + 14,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              _round(Sf.remove_rounded, () => setState(() => _zoom = math.max(12, _zoom - 1)), tip: tr('تصغير')),
-              const SizedBox(width: 10),
-              _round(Sf.add_rounded, () => setState(() => _zoom = math.min(18.5, _zoom + 1)), tip: tr('تكبير')),
+              // nearer and farther in one pane of glass, as the iPhone's maps have them
+              Pulse(
+                low: 0.94,
+                child: Glass(
+                  radius: kTopH / 2,
+                  child: SizedBox(
+                    height: kTopH + 4,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const SizedBox(width: 4),
+                      for (final z in [(Sf.add_rounded, 'تكبير', 1.0), (Sf.remove_rounded, 'تصغير', -1.0)])
+                        Tooltip(
+                          message: tr(z.$2),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _zoom = (_zoom + z.$3).clamp(12.0, 18.5));
+                            },
+                            child: SizedBox(width: 46, height: kTopH + 4, child: Icon(z.$1, size: 22, color: isDark(context) ? Colors.white : const Color(0xFF1F1B14))),
+                          ),
+                        ),
+                      const SizedBox(width: 4),
+                    ]),
+                  ),
+                ),
+              ),
               const Spacer(),
               Pulse(
                 low: 0.94,

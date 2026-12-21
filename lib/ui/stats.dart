@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'page_route.dart';
 
 import '../services/day_store.dart';
 import '../services/settings.dart';

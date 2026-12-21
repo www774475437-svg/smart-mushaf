@@ -1,5 +1,6 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide MaterialPageRoute;
+import 'page_route.dart';
 
 import '../services/settings.dart';
 

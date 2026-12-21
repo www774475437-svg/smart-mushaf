@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature, ImageFilter;
 
-import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
+import 'package:flutter/services.dart';
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'page_route.dart';
 import 'glass_sheet.dart';
 
 import '../data/prayer.dart';
@@ -440,14 +442,37 @@ class _PrayerScreenState extends State<PrayerScreen> {
                             if (i == 1)
                               const SizedBox(height: 40)
                             else
+                              // the bell as a small round button of the app: full in the app's colour when the
+                              // alert is on, a quiet ring when it is off
                               SizedBox(
                                 height: 40,
-                                child: IconButton(
-                                  padding: EdgeInsets.zero,
-                                  tooltip: c.alert[i] ? 'التنبيه مفعّل' : 'التنبيه متوقف',
-                                  onPressed: () => c.setAlert(i, !c.alert[i]),
-                                  icon: Icon(c.alert[i] ? Sf.notifications_active_rounded : Sf.notifications_off_outlined,
-                                      color: c.alert[i] ? brown : softInk(context).withValues(alpha: 0.6), size: 19),
+                                child: Center(
+                                  child: Tooltip(
+                                    message: c.alert[i] ? 'التنبيه مفعّل' : 'التنبيه متوقف',
+                                    child: Pulse(
+                                      low: 0.88,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          c.setAlert(i, !c.alert[i]);
+                                        },
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 220),
+                                          curve: Curves.easeOutCubic,
+                                          width: 32,
+                                          height: 32,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: c.alert[i] ? brown : (isDark(context) ? Colors.white : Colors.black).withValues(alpha: 0.06),
+                                            boxShadow: c.alert[i] ? [BoxShadow(color: brown.withValues(alpha: 0.28), blurRadius: 8, offset: const Offset(0, 3))] : null,
+                                          ),
+                                          child: Icon(c.alert[i] ? Sf.notifications_active_rounded : Sf.notifications_off_outlined,
+                                              color: c.alert[i] ? (isDark(context) ? Colors.black : Colors.white) : softInk(context), size: 16),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                           ]),

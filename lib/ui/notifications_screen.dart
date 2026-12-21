@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide MaterialPageRoute;
+import 'page_route.dart';
 
 import '../services/day_store.dart';
 import '../services/notify.dart';

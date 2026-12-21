@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'page_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';

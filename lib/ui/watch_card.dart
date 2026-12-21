@@ -197,7 +197,7 @@ class _WatchCardState extends State<_WatchCard> {
                         ),
                       ),
                     ),
-                    GlassCircle(Sf.close_rounded, size: 38, tip: 'إغلاق', onTap: () => Navigator.of(context).maybePop()),
+                    GlassCircle(Sf.close_rounded, size: kTopH, tip: 'إغلاق', onTap: () => Navigator.of(context).maybePop()),
                   ]),
                   const SizedBox(height: 10),
                   // the ayahs on their background; a sideways swipe moves to the next or the previous ayah

@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'page_route.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/layout.dart';

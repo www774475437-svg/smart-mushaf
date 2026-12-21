@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'page_route.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../data/quran.dart';

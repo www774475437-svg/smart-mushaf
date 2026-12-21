@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'page_route.dart';
 
 import '../services/settings.dart';
 import 'package:http/http.dart' as http;
