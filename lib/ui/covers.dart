@@ -1,0 +1,413 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+/// The gold of the covers' tooling, and its deeper shade.
+const Color kCoverGold = Color(0xFFD9BC70);
+const Color kCoverGoldDeep = Color(0xFFA9883E);
+
+/// The cloth colours of the old printed books: each book keeps one of them.
+const List<Color> kClothColors = [
+  Color(0xFF1F4A3A), // green
+  Color(0xFF5E1F24), // maroon
+  Color(0xFF1F2D4A), // navy
+  Color(0xFF4E3420), // brown
+  Color(0xFF3E4A2A), // olive
+  Color(0xFF1E4A4E), // teal
+  Color(0xFF4A1F33), // burgundy
+  Color(0xFF26231F), // black
+  Color(0xFF2E2A4F), // indigo
+  Color(0xFF6A3A1E), // rust
+];
+
+/// The colours some books are known by; any other takes one of the cloths by its name.
+const Map<String, Color> _known = {
+  'bukhari': Color(0xFF1F4A3A),
+  'muslim': Color(0xFF5E1F24),
+  'riyad': Color(0xFF1F2D4A),
+  'fadail_abuubayd': Color(0xFF4E3420),
+  'akhlaq': Color(0xFF3E4A2A),
+  'tibyan': Color(0xFF1E4A4E),
+  'tuhfa': Color(0xFF4A1F33),
+  'jazariyya': Color(0xFF2E2A4F),
+  'fiqh': Color(0xFF6A3A1E),
+  'hisn': Color(0xFF1F4A3A),
+  'dua': Color(0xFF1E4A4E),
+  'asma': Color(0xFF4E3420),
+  'muyassar': Color(0xFF1F4A3A),
+};
+
+Color clothOf(String id) {
+  final k = _known[id];
+  if (k != null) return k;
+  var h = 0;
+  for (final c in id.codeUnits) {
+    h = (h * 31 + c) & 0x7fffffff;
+  }
+  return kClothColors[h % kClothColors.length];
+}
+
+/// A book as it stands on a shelf: a cloth-bound cover tooled in gold, its spine with the raised bands
+/// on the right (an Arabic book opens from the right), a double frame, corner pieces, and its name in a
+/// gold cartouche with the edition and the author under it. Drawn, so it costs nothing and is sharp at
+/// every size; below a small size only the tooling is drawn.
+class ClassicCover extends StatelessWidget {
+  final String title;
+  final String? edition, author;
+  final Color color;
+  final double width;
+  const ClassicCover({super.key, required this.title, this.edition, this.author, required this.color, this.width = 96});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: width,
+        height: width * 1.42,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.horizontal(left: Radius.circular(width * 0.05), right: Radius.circular(width * 0.02)),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: width * 0.1, offset: Offset(0, width * 0.05)),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 2, offset: const Offset(0, 1)),
+          ],
+        ),
+        child: CustomPaint(painter: _ClothPainter(title, edition, author, color)),
+      );
+}
+
+class _ClothPainter extends CustomPainter {
+  final String title;
+  final String? edition, author;
+  final Color color;
+  _ClothPainter(this.title, this.edition, this.author, this.color);
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final mini = w < 64;
+    final body = RRect.fromRectAndCorners(Offset.zero & s,
+        topLeft: Radius.circular(w * 0.05), bottomLeft: Radius.circular(w * 0.05), topRight: Radius.circular(w * 0.02), bottomRight: Radius.circular(w * 0.02));
+    c.save();
+    c.clipRRect(body);
+    // the cloth, lit from the top left
+    c.drawRect(
+        Offset.zero & s,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color.lerp(color, Colors.white, 0.12)!, color, Color.lerp(color, Colors.black, 0.32)!],
+            stops: const [0, 0.45, 1],
+          ).createShader(Offset.zero & s));
+    // the grain of the cloth: fine diagonal threads
+    final grain = Paint()
+      ..color = Colors.white.withValues(alpha: 0.035)
+      ..strokeWidth = 0.6;
+    for (var x = -h; x < w; x += mini ? 3.0 : 2.4) {
+      c.drawLine(Offset(x, h), Offset(x + h, 0), grain);
+    }
+    // the spine on the right, darker, with its hinge and raised bands
+    final sw = w * 0.13;
+    final spine = Rect.fromLTWH(w - sw, 0, sw, h);
+    c.drawRect(
+        spine,
+        Paint()
+          ..shader = LinearGradient(colors: [Color.lerp(color, Colors.black, 0.45)!, Color.lerp(color, Colors.black, 0.25)!, Color.lerp(color, Colors.black, 0.5)!])
+              .createShader(spine));
+    c.drawLine(Offset(w - sw, 0), Offset(w - sw, h), Paint()
+      ..color = Colors.black.withValues(alpha: 0.45)
+      ..strokeWidth = math.max(0.8, w * 0.012));
+    c.drawLine(Offset(w - sw + w * 0.014, 0), Offset(w - sw + w * 0.014, h), Paint()
+      ..color = Colors.white.withValues(alpha: 0.10)
+      ..strokeWidth = math.max(0.5, w * 0.006));
+    final gold = Paint()
+      ..color = kCoverGold
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(0.6, w * 0.012);
+    for (final y in [0.12, 0.34, 0.66, 0.88]) {
+      c.drawLine(Offset(w - sw + w * 0.02, h * y - w * 0.012), Offset(w - w * 0.015, h * y - w * 0.012), gold);
+      c.drawLine(Offset(w - sw + w * 0.02, h * y + w * 0.012), Offset(w - w * 0.015, h * y + w * 0.012), gold);
+    }
+    // the double frame
+    final fr = Rect.fromLTRB(w * 0.08, w * 0.08, w - sw - w * 0.05, h - w * 0.08);
+    c.drawRect(fr, gold..strokeWidth = math.max(0.8, w * 0.016));
+    final fr2 = fr.deflate(w * 0.035);
+    c.drawRect(fr2, gold..strokeWidth = math.max(0.5, w * 0.008));
+    // the corner pieces: a gold quarter-flower in each corner of the inner frame
+    final fill = Paint()..color = kCoverGold;
+    for (final (cx, cy, sx, sy) in [
+      (fr2.left, fr2.top, 1.0, 1.0),
+      (fr2.right, fr2.top, -1.0, 1.0),
+      (fr2.left, fr2.bottom, 1.0, -1.0),
+      (fr2.right, fr2.bottom, -1.0, -1.0),
+    ]) {
+      final r = w * 0.09;
+      final p = Path()
+        ..moveTo(cx, cy)
+        ..lineTo(cx + sx * r, cy)
+        ..quadraticBezierTo(cx + sx * r * 0.55, cy + sy * r * 0.2, cx + sx * r * 0.45, cy + sy * r * 0.45)
+        ..quadraticBezierTo(cx + sx * r * 0.2, cy + sy * r * 0.55, cx, cy + sy * r)
+        ..close();
+      c.drawPath(p, fill);
+      c.drawCircle(Offset(cx + sx * r * 0.62, cy + sy * r * 0.62), w * 0.012, fill);
+    }
+    final midX = (fr2.left + fr2.right) / 2;
+    // the cartouche that carries the name
+    final cart = Rect.fromCenter(center: Offset(midX, h * 0.42), width: fr2.width * 0.84, height: h * (mini ? 0.26 : 0.34));
+    final lobe = cart.height * 0.18;
+    final cp = Path()
+      ..moveTo(cart.left + lobe, cart.top)
+      ..lineTo(cart.right - lobe, cart.top)
+      ..arcToPoint(Offset(cart.right, cart.top + lobe), radius: Radius.circular(lobe), clockwise: false)
+      ..lineTo(cart.right, cart.bottom - lobe)
+      ..arcToPoint(Offset(cart.right - lobe, cart.bottom), radius: Radius.circular(lobe), clockwise: false)
+      ..lineTo(cart.left + lobe, cart.bottom)
+      ..arcToPoint(Offset(cart.left, cart.bottom - lobe), radius: Radius.circular(lobe), clockwise: false)
+      ..lineTo(cart.left, cart.top + lobe)
+      ..arcToPoint(Offset(cart.left + lobe, cart.top), radius: Radius.circular(lobe), clockwise: false)
+      ..close();
+    c.drawPath(cp, Paint()..color = Color.lerp(color, Colors.black, 0.28)!);
+    c.drawPath(cp, gold..strokeWidth = math.max(0.6, w * 0.012));
+    // small diamonds above and under the cartouche
+    for (final y in [cart.top - w * 0.07, cart.bottom + w * 0.07]) {
+      final d = w * 0.03;
+      c.drawPath(
+          Path()
+            ..moveTo(midX, y - d)
+            ..lineTo(midX + d, y)
+            ..lineTo(midX, y + d)
+            ..lineTo(midX - d, y)
+            ..close(),
+          fill);
+      c.drawLine(Offset(midX - w * 0.14, y), Offset(midX - d * 1.6, y), gold..strokeWidth = math.max(0.5, w * 0.006));
+      c.drawLine(Offset(midX + d * 1.6, y), Offset(midX + w * 0.14, y), gold);
+    }
+    if (mini) {
+      // too small for letters: two gold lines stand for the name
+      final l = Paint()
+        ..color = kCoverGold
+        ..strokeWidth = math.max(1, w * 0.035)
+        ..strokeCap = StrokeCap.round;
+      c.drawLine(Offset(cart.left + cart.width * 0.18, cart.center.dy - cart.height * 0.16), Offset(cart.right - cart.width * 0.18, cart.center.dy - cart.height * 0.16), l);
+      c.drawLine(Offset(cart.left + cart.width * 0.3, cart.center.dy + cart.height * 0.18), Offset(cart.right - cart.width * 0.3, cart.center.dy + cart.height * 0.18), l);
+    } else {
+      // the name, as large as fits in three lines
+      var fs = w * 0.14;
+      late TextPainter tp;
+      while (true) {
+        tp = TextPainter(
+          text: TextSpan(text: title, style: TextStyle(fontFamily: 'NotoNaskh', fontWeight: FontWeight.w700, fontSize: fs, height: 1.25, color: kCoverGold)),
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+        )..layout(maxWidth: cart.width * 0.86);
+        if ((!tp.didExceedMaxLines && tp.height <= cart.height * 0.9) || fs < w * 0.07) break;
+        fs *= 0.92;
+      }
+      tp.paint(c, Offset(cart.center.dx - tp.width / 2, cart.center.dy - tp.height / 2));
+      void small(String? t, double y, double size) {
+        if (t == null || t.isEmpty) return;
+        final p = TextPainter(
+          text: TextSpan(text: t, style: TextStyle(fontFamily: 'NotoNaskh', fontWeight: FontWeight.w600, fontSize: size, height: 1.2, color: kCoverGold.withValues(alpha: 0.88))),
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          ellipsis: '…',
+        )..layout(maxWidth: fr2.width * 0.9);
+        p.paint(c, Offset(midX - p.width / 2, y - p.height / 2));
+      }
+
+      small(edition, cart.bottom + w * 0.16, w * 0.068);
+      small(author, fr2.bottom - w * 0.1, w * 0.072);
+    }
+    // a soft light across the top of the cover
+    c.drawRect(
+        Offset.zero & s,
+        Paint()
+          ..shader = RadialGradient(center: const Alignment(-0.6, -0.9), radius: 1.1, colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0)])
+              .createShader(Offset.zero & s));
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _ClothPainter o) => o.title != title || o.color != color || o.edition != edition || o.author != author;
+}
+
+/// The mushaf as it lies on the table: a black board, a wide gold border of knotwork between two lines,
+/// a thin inner frame, gold corner pieces, and in the middle the gold medallion — an almond with a
+/// scalloped edge, its pendants above and below, and the round seal with «القرآن الكريم» in it.
+class MushafCover extends StatelessWidget {
+  final double size;
+  const MushafCover({super.key, this.size = 40});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size * 0.72,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.035),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.38), blurRadius: size * 0.09, offset: Offset(0, size * 0.04)),
+          ],
+        ),
+        child: CustomPaint(painter: _MushafPainter()),
+      );
+}
+
+class _MushafPainter extends CustomPainter {
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final small = h < 60;
+    final board = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(h * 0.035));
+    c.save();
+    c.clipRRect(board);
+    c.drawRect(
+        Offset.zero & s,
+        Paint()
+          ..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF26262B), Color(0xFF111114), Color(0xFF070708)])
+              .createShader(Offset.zero & s));
+    // the spine edge on the right
+    final sw = w * 0.05;
+    c.drawRect(Rect.fromLTWH(w - sw, 0, sw, h), Paint()..color = const Color(0xFF050506));
+    c.drawLine(Offset(w - sw, 0), Offset(w - sw, h), Paint()
+      ..color = Colors.white.withValues(alpha: 0.08)
+      ..strokeWidth = math.max(0.5, w * 0.008));
+    final goldShader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF0D88E), kCoverGold, Color(0xFFB8933F), Color(0xFFE6CB7C)])
+        .createShader(Offset.zero & s);
+    final line = Paint()
+      ..shader = goldShader
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(0.6, w * 0.012);
+    final fill = Paint()..shader = goldShader;
+    // the wide border: two lines and the knotwork between them
+    final outer = Rect.fromLTRB(w * 0.06, w * 0.06, w - sw - w * 0.05, h - w * 0.06);
+    final band = w * 0.085;
+    final inner = outer.deflate(band);
+    c.drawRect(outer, line);
+    c.drawRect(inner, line);
+    // knots: a small gold ring at every step around the band, a dot between rings
+    final step = band * 0.9;
+    final mid = outer.deflate(band / 2);
+    final ring = Paint()
+      ..shader = goldShader
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(0.5, band * 0.13);
+    void knotsAlong(Offset a, Offset b) {
+      final len = (b - a).distance;
+      final n = math.max(1, (len / step).floor());
+      for (var i = 0; i <= n; i++) {
+        final p = Offset.lerp(a, b, i / n)!;
+        c.drawCircle(p, band * 0.27, ring);
+        if (i < n) c.drawCircle(Offset.lerp(a, b, (i + 0.5) / n)!, band * 0.1, fill);
+      }
+    }
+
+    knotsAlong(mid.topLeft, mid.topRight);
+    knotsAlong(mid.bottomLeft, mid.bottomRight);
+    knotsAlong(mid.topLeft, mid.bottomLeft);
+    knotsAlong(mid.topRight, mid.bottomRight);
+    // the thin inner frame and the corner pieces of the field
+    final field = inner.deflate(w * 0.03);
+    c.drawRect(field, line..strokeWidth = math.max(0.5, w * 0.007));
+    for (final (cx, cy, sx, sy) in [
+      (field.left, field.top, 1.0, 1.0),
+      (field.right, field.top, -1.0, 1.0),
+      (field.left, field.bottom, 1.0, -1.0),
+      (field.right, field.bottom, -1.0, -1.0),
+    ]) {
+      final r = w * 0.16;
+      final p = Path()
+        ..moveTo(cx, cy)
+        ..lineTo(cx + sx * r, cy)
+        ..cubicTo(cx + sx * r * 0.7, cy + sy * r * 0.15, cx + sx * r * 0.55, cy + sy * r * 0.3, cx + sx * r * 0.42, cy + sy * r * 0.42)
+        ..cubicTo(cx + sx * r * 0.3, cy + sy * r * 0.55, cx + sx * r * 0.15, cy + sy * r * 0.7, cx, cy + sy * r)
+        ..close();
+      c.drawPath(p, fill);
+      c.drawPath(
+          Path()
+            ..moveTo(cx + sx * r * 0.18, cy + sy * r * 0.18)
+            ..lineTo(cx + sx * r * 0.62, cy + sy * r * 0.1)
+            ..moveTo(cx + sx * r * 0.18, cy + sy * r * 0.18)
+            ..lineTo(cx + sx * r * 0.1, cy + sy * r * 0.62),
+          Paint()
+            ..color = const Color(0xFF111114)
+            ..strokeWidth = math.max(0.4, w * 0.008));
+    }
+    // the medallion: an almond with a scalloped edge
+    final cx = field.center.dx, cy = field.center.dy;
+    final ax = field.width * 0.34, ay = field.height * 0.3;
+    Path almond(double rx, double ry, {double scallop = 0, int lobes = 22}) {
+      final p = Path();
+      const n = 180;
+      for (var i = 0; i <= n; i++) {
+        final t = i / n * 2 * math.pi;
+        // an almond: a circle pinched at top and bottom
+        final sx = math.sin(t), cy0 = math.cos(t);
+        final pinch = math.pow(sx.abs(), 0.75).toDouble();
+        var x = rx * sx.sign * pinch, y = -ry * cy0;
+        if (scallop > 0) {
+          final k = 1 + scallop * math.cos(t * lobes).abs();
+          x *= k;
+          y *= 1 + scallop * 0.5 * math.cos(t * lobes).abs();
+        }
+        if (i == 0) {
+          p.moveTo(cx + x, cy + y);
+        } else {
+          p.lineTo(cx + x, cy + y);
+        }
+      }
+      return p..close();
+    }
+
+    c.drawPath(almond(ax, ay, scallop: small ? 0.04 : 0.06), fill);
+    c.drawPath(almond(ax * 0.84, ay * 0.86), Paint()..color = const Color(0xFF121215));
+    if (!small) {
+      // a ring of gold dots inside the almond
+      for (var i = 0; i < 28; i++) {
+        final t = i / 28 * 2 * math.pi;
+        final sx = math.sin(t), cy0 = math.cos(t);
+        final pinch = math.pow(sx.abs(), 0.75).toDouble();
+        c.drawCircle(Offset(cx + ax * 0.74 * sx.sign * pinch, cy - ay * 0.77 * cy0), w * 0.011, fill);
+      }
+    }
+    // the pendants above and below the medallion
+    for (final d in [-1.0, 1.0]) {
+      final py = cy + d * ay * 1.08;
+      final tip = cy + d * ay * 1.42;
+      final pw = w * 0.06;
+      c.drawPath(
+          Path()
+            ..moveTo(cx, py)
+            ..quadraticBezierTo(cx + pw * 1.6, (py + tip) / 2, cx, tip)
+            ..quadraticBezierTo(cx - pw * 1.6, (py + tip) / 2, cx, py)
+            ..close(),
+          fill);
+      c.drawCircle(Offset(cx, (py + tip) / 2), pw * 0.45, Paint()..color = const Color(0xFF121215));
+    }
+    // the round seal with the name
+    final rr = ax * 0.62;
+    c.drawCircle(Offset(cx, cy), rr, Paint()..color = const Color(0xFF0C0C0E));
+    c.drawCircle(Offset(cx, cy), rr, line..strokeWidth = math.max(0.5, w * 0.012));
+    c.drawCircle(Offset(cx, cy), rr * 0.86, line..strokeWidth = math.max(0.4, w * 0.006));
+    if (small) {
+      c.drawCircle(Offset(cx, cy), rr * 0.4, fill);
+    } else {
+      final tp = TextPainter(
+        text: TextSpan(
+            text: 'القرآن\nالكريم',
+            style: TextStyle(fontFamily: 'Ruqaa', fontWeight: FontWeight.w700, fontSize: rr * 0.56, height: 1.05, foreground: Paint()..shader = goldShader)),
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: rr * 1.8);
+      tp.paint(c, Offset(cx - tp.width / 2, cy - tp.height / 2));
+    }
+    // the gloss of the board
+    c.drawRect(
+        Offset.zero & s,
+        Paint()
+          ..shader = RadialGradient(center: const Alignment(-0.7, -0.85), radius: 1.0, colors: [Colors.white.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0)])
+              .createShader(Offset.zero & s));
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
