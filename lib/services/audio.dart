@@ -15,6 +15,7 @@ import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart' show kLibraryUrl;
 import 'settings.dart';
+import '../ui/app_icon.dart' show AppIconSwitch, kAppIcons;
 
 class AudioCtl extends ChangeNotifier {
   AudioCtl._();
@@ -44,10 +45,31 @@ class AudioCtl extends ChangeNotifier {
 
   bool get playing => player.playing;
 
+  /// The app's icon, as the picture of what plays on the lock screen and in the control centre, like every
+  /// other app that plays; the icon the reader chose for his home screen, if he chose one.
+  Uri? _art;
+  Future<void> prepArt() async {
+    if (kIsWeb || _docs.isEmpty) return;
+    try {
+      final cur = await AppIconSwitch.current();
+      var key = 'goldbook';
+      for (final i in kAppIcons) {
+        if (i.$1 == cur) key = i.$2;
+      }
+      final f = File('$_docs/now_art_$key.png');
+      if (!f.existsSync()) {
+        final data = await rootBundle.load('assets/images/icon_$key.png');
+        await f.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      }
+      _art = Uri.file(f.path);
+    } catch (_) {}
+  }
+
   Future<void> init() async {
     try {
       _docs = (await getApplicationDocumentsDirectory()).path;
     } catch (_) {}
+    await prepArt();
     player.currentIndexStream.listen((i) {
       if (i != null && i >= 0 && i < _queue.length) {
         currentG = _queue[i];
@@ -102,7 +124,7 @@ class AudioCtl extends ChangeNotifier {
 
   /// Every source carries a title so it shows on the lock screen and in the notification.
   AudioSource _src(String local, String url, String title, String artist) {
-    final tag = MediaItem(id: '${_tagN++}:$url', title: title, artist: artist, album: 'تبيان القرآن');
+    final tag = MediaItem(id: '${_tagN++}:$url', title: title, artist: artist, album: 'تبيان القرآن', artUri: _art);
     if (_docs.isNotEmpty && File(local).existsSync()) return AudioSource.file(local, tag: tag);
     return AudioSource.uri(Uri.parse(url), tag: tag);
   }
@@ -391,7 +413,7 @@ class AudioCtl extends ChangeNotifier {
       await player.setLoopMode(LoopMode.off);
       await player.setSpeed(1.0);
       await player.setAudioSource(AudioSource.uri(Uri.parse('$kLibraryUrl/adhan/$id.mp3'),
-          tag: MediaItem(id: 'adhan:$id:${_tagN++}', title: 'الأذان', artist: name, album: 'تبيان القرآن')));
+          tag: MediaItem(id: 'adhan:$id:${_tagN++}', title: 'الأذان', artist: name, album: 'تبيان القرآن', artUri: _art)));
       player.play();
       notifyListeners();
       return true;
@@ -480,7 +502,7 @@ class AudioCtl extends ChangeNotifier {
       await player.setSpeed(AppSettings.I.speed);
       Future<void> open(String u) => player
           .setAudioSource(AudioSource.uri(Uri.parse(u.replaceFirst('http://', 'https://')),
-              tag: MediaItem(id: '${_tagN++}:$u', title: sub, artist: title, album: 'تبيان القرآن')))
+              tag: MediaItem(id: '${_tagN++}:$u', title: sub, artist: title, album: 'تبيان القرآن', artUri: _art)))
           .timeout(const Duration(seconds: 25));
       try {
         await open(url);

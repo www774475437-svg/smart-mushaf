@@ -230,6 +230,9 @@ class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate,
   var quranFont = "KFGQPC HAFS Uthmanic Script"
   var pipOn = false
   var idle = 0
+  // the stage's own picture of the ayah, drawn by the app: when there is one, it is shown as it is
+  var overPath = ""
+  var overImg: CGImage?
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let c = FlutterMethodChannel(name: "tibyan/pip", binaryMessenger: registrar.messenger())
@@ -327,7 +330,13 @@ class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate,
     let bg = m["bg"] as? String ?? ""
     let url = m["url"] as? String ?? ""
     let cols = m["grad"] as? [Int] ?? []
+    let over = m["over"] as? String ?? ""
     q.async {
+      if over != self.overPath {
+        self.overPath = over
+        // decoded once into a plain picture, so each frame only lays it on
+        self.overImg = over.isEmpty ? nil : self.scaled(UIImage(contentsOfFile: over)?.cgImage)
+      }
       self.paused = p
       self.light = isLight
       if cols.count == 2 { self.grad = cols.map { PipChannel.color($0) } }
@@ -472,11 +481,17 @@ class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate,
         let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: grad.map { $0.cgColor } as CFArray, locations: [0, 1])!
         ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: CGFloat(H)), end: CGPoint(x: CGFloat(W), y: 0), options: [])
       }
-      if frames.isEmpty == false || still != nil {
-        ctx.setFillColor((light ? UIColor.white : UIColor.black).withAlphaComponent(0.36).cgColor)
-        ctx.fill(full)
+      if let o = overImg {
+        // the app's own drawing of the stage: its shade, letters and colours, over the moving background
+        ctx.interpolationQuality = .high
+        ctx.draw(o, in: full)
+      } else {
+        if frames.isEmpty == false || still != nil {
+          ctx.setFillColor((light ? UIColor.white : UIColor.black).withAlphaComponent(0.36).cgColor)
+          ctx.fill(full)
+        }
+        if let t = textImg { ctx.draw(t, in: full) }
       }
-      if let t = textImg { ctx.draw(t, in: full) }
     }
     CVPixelBufferUnlockBaseAddress(buf, [])
 

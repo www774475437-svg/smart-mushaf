@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 
+import '../services/audio.dart';
 import '../services/cloud.dart';
 import '../services/settings.dart';
 import 'common.dart';
@@ -105,6 +106,8 @@ Future<void> showAppIconPicker(BuildContext context, {VoidCallback? onChanged}) 
                         final ok = await AppIconSwitch.set(i.$1);
                         if (ok) {
                           cur = i.$1;
+                          // the lock screen shows the new icon from the next recitation on
+                          AudioCtl.I.prepArt();
                           setS(() {});
                           onChanged?.call();
                         }

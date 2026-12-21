@@ -621,7 +621,15 @@ enum WordSource { precise, reckoned, none }
 class WatchStage extends StatefulWidget {
   /// The whole screen, turned on its side on a phone.
   final bool full;
-  const WatchStage({super.key, this.full = false});
+
+  /// One ayah held still (and which part of it, for a long one), drawn once as a picture: the phone's own
+  /// floating window shows these pictures, so it looks exactly as the stage does. [bare] leaves out the
+  /// background, which the floating window draws itself (moving, if it is a moving scene).
+  final int? frozenG;
+  final int? frozenChunk;
+  final String? frozenSub;
+  final bool bare;
+  const WatchStage({super.key, this.full = false, this.frozenG, this.frozenChunk, this.frozenSub, this.bare = false});
   @override
   State<WatchStage> createState() => _WatchStageState();
 }
@@ -640,9 +648,17 @@ class _WatchStageState extends State<WatchStage> {
   int _part = 0;
   DateTime _partAt = DateTime.now();
 
+  bool get _frozen => widget.frozenG != null;
+
   @override
   void initState() {
     super.initState();
+    if (_frozen) {
+      _g = widget.frozenG;
+      _sub = widget.frozenSub ?? '';
+      _subFor = '${AppSettings.I.textOf('wSub')}|$_g';
+      return;
+    }
     WatchBgs.I.load();
     AudioCtl.I.addListener(_on);
     AppSettings.I.addListener(_on);
@@ -816,7 +832,7 @@ class _WatchStageState extends State<WatchStage> {
       final chunkKey = _page ? (_flow ? 'flow' : 'p${g == null ? 0 : q.ayahs[g].page}') : '$g:${_chunkOf(g)}';
       return ClipRect(
         child: Stack(fit: StackFit.expand, children: [
-          BgView(bg),
+          if (!widget.bare) BgView(bg),
           if (dim > 0) ColoredBox(color: (bg.light ? Colors.white : Colors.black).withValues(alpha: dim)),
           // a soft shade behind the lines alone, so the letters read over any picture
           if (bg.kind != 'scene')
@@ -884,6 +900,7 @@ class _WatchStageState extends State<WatchStage> {
   /// Which part of a long ayah is shown: the one that holds the word now said.
   int _chunkOf(int? g) {
     if (g == null) return 0;
+    if (_frozen) return widget.frozenChunk ?? 0;
     final n = _words(g).where((e) => !e.$2.end).length;
     if (n <= _per) return 0;
     final k = (n / _per).ceil();
@@ -1201,6 +1218,32 @@ class _WatchStageState extends State<WatchStage> {
   }
 }
 
+
+/// How many parts a long ayah is shown in on the stage, and which part the voice is in now (the same
+/// cutting as the stage's own, so the floating window shows the same part).
+int watchChunks(int g) {
+  final lay = MushafLayout.I;
+  if (!lay.ready) return 1;
+  var n = 0;
+  final p0 = QuranData.I.ayahs[g].page;
+  for (final p in [p0, p0 + 1]) {
+    if (p < 1 || p > lay.pages.length) continue;
+    for (final l in lay.pages[p - 1]) {
+      if (l.kind != 'w') continue;
+      for (final w in l.words) {
+        if (w.g == g && !w.end) n++;
+      }
+    }
+  }
+  const per = 11;
+  return n <= per ? 1 : (n / per).ceil();
+}
+
+int watchChunkNow(int g) {
+  final k = watchChunks(g);
+  if (k <= 1) return 0;
+  return math.min(k - 1, (AudioCtl.I.ayahProgress() * k).floor());
+}
 
 /// The colours the reader may give the writing under the ayah (tafsir or translation).
 const List<(String, int)> kWatchSubColors = [
