@@ -6,6 +6,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_mushaf/ui/covers.dart';
+import 'package:smart_mushaf/ui/library.dart';
+import 'package:smart_mushaf/ui/sf.dart';
 
 /// Draws the covers to pictures, to be looked at before they go into the app.
 Future<void> _font(String family, List<String> files) async {
@@ -79,5 +81,36 @@ void main() {
         ),
         'books',
         const Size(520, 600));
+    await _shot(
+        t,
+        Builder(builder: (context) {
+          final w = shelfCoverWidth(context);
+          return Container(
+            color: const Color(0xFFF2F2F7),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Shelf(title: 'كتب أهل العلم', count: '9', onAll: () {}, items: [
+                for (final b in books.take(5))
+                  ShelfBook(
+                    cover: ClassicCover(title: b.$1, edition: b.$2, author: b.$3, color: clothOf(b.$4), width: w),
+                    title: b.$1,
+                    sub: b.$3,
+                    state: b.$4 == 'muslim' ? 0 : 1,
+                  ),
+              ]),
+              Shelf(title: 'أبواب أخرى', height: 150, items: [
+                ShelfDoor(title: 'غريب القرآن والإعراب', sub: '2 كتب', colors: [clothOf('a'), clothOf('b'), clothOf('c')], onTap: () {}),
+                ShelfDoor(title: 'الترجمات', sub: '41 ترجمة', colors: [clothOf('d'), clothOf('e'), clothOf('f')], mark: Sf.translate_rounded, onTap: () {}),
+                ShelfDoor(title: 'التفاسير الصوتية', sub: 'في خانة استمع', colors: [clothOf('g'), clothOf('h'), clothOf('i')], onTap: () {}),
+              ]),
+              Shelf(title: 'الحفظ والمراجعة', height: 128, items: [
+                ToolCard(icon: Sf.record_voice_over_rounded, tone: 7, title: 'الحفظ والتسميع', sub: 'التسميع بالصوت، واختبار الإخفاء', onTap: () {}),
+                ToolCard(icon: Sf.flag_rounded, tone: 9, title: 'خطة الحفظ اليومية', sub: 'ورد كل يوم مع تذكير', onTap: () {}),
+                ToolCard(icon: Sf.rule_rounded, tone: 8, title: 'أخطائي', sub: '6 آية تحتاج مراجعة', onTap: () {}),
+              ]),
+            ]),
+          );
+        }),
+        'library',
+        const Size(390, 760));
   });
 }
