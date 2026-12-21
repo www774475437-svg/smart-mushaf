@@ -3,6 +3,11 @@ name: Code check
 # A quick check that the app's code compiles, before the long builds.
 on:
   workflow_dispatch:
+    inputs:
+      peek:
+        description: 'Also draw parts of the look (covers, library) to pictures'
+        type: boolean
+        default: false
 
 jobs:
   analyze:
@@ -20,3 +25,30 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings lib 2>&1 | tee an.txt | grep -E "error •|error -" | head -60 || true
           grep -cE "^\s*error" an.txt || true
           ! grep -qE "^\s*error" an.txt
+
+  peek:
+    if: ${{ inputs.peek }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Cache Quran data and fonts
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/data
+            assets/fonts
+            assets/qcf
+          key: quran-data-${{ hashFiles('tool/build_data.py', 'tool/asbab.json') }}
+      - name: Download fonts
+        run: test -f assets/fonts/NotoNaskh-Regular.ttf || python3 tool/build_data.py
+      - run: flutter pub add --dev flutter_test --sdk=flutter && flutter pub get
+      - run: flutter test test/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: peek
+          path: peek/
