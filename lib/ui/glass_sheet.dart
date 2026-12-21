@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart' as m;
 import 'package:flutter/material.dart' hide showModalBottomSheet;
+import 'common.dart' show MoreBelow;
 
 /// Every sheet that rises from the bottom of the app, as on the iPhone now: a pane of frosted glass that
 /// floats a little inside the screen's edges with round corners all about it, its handle drawn in the glass.
@@ -91,7 +92,7 @@ class GlassSheet extends StatelessWidget {
                         decoration: BoxDecoration(color: (dark ? Colors.white : Colors.black).withValues(alpha: 0.22), borderRadius: BorderRadius.circular(3)),
                       ),
                     ),
-                  Flexible(child: child),
+                  Flexible(child: MoreBelow(child: child)),
                 ]),
               ),
             ),

@@ -707,7 +707,7 @@ Future<T?> showGlassPanel<T>(BuildContext context, {required WidgetBuilder build
               child: Glass(
                 radius: 30,
                 tint: 1.12,
-                child: Directionality(textDirection: dir, child: Builder(builder: builder)),
+                child: Directionality(textDirection: dir, child: MoreBelow(child: Builder(builder: builder))),
               ),
             ),
           ),
@@ -2151,3 +2151,80 @@ class GlassTabs extends StatelessWidget implements PreferredSizeWidget {
 /// The height of the clock and the island at the top of the screen, even inside a sheet
 /// (a bottom sheet takes that space out of its own MediaQuery).
 double screenTopInset(BuildContext c) => MediaQueryData.fromView(View.of(c)).viewPadding.top;
+
+
+/// Over the bottom of a pane whose list goes on below what shows: a small round arrow of clear glass,
+/// pointing down, so it is plain that there is more. It goes when the list reaches its end, and a touch
+/// on it carries the list down by most of a screen.
+class MoreBelow extends StatefulWidget {
+  final Widget child;
+  const MoreBelow({super.key, required this.child});
+  @override
+  State<MoreBelow> createState() => _MoreBelowState();
+}
+
+class _MoreBelowState extends State<MoreBelow> {
+  bool _more = false;
+  BuildContext? _list;
+
+  bool _on(Notification n) {
+    ScrollMetrics? m;
+    BuildContext? c;
+    if (n is ScrollMetricsNotification) {
+      m = n.metrics;
+      c = n.context;
+    } else if (n is ScrollNotification) {
+      m = n.metrics;
+      c = n.context;
+    }
+    if (m != null && m.axis == Axis.vertical) {
+      final more = m.extentAfter > 12;
+      _list = c;
+      if (more != _more) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _more = more);
+        });
+      }
+    }
+    return false;
+  }
+
+  void _down() {
+    final c = _list;
+    if (c == null) return;
+    final p = Scrollable.maybeOf(c)?.position;
+    if (p == null) return;
+    p.animateTo(math.min(p.maxScrollExtent, p.pixels + p.viewportDimension * 0.75),
+        duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<Notification>(
+      onNotification: _on,
+      child: Stack(children: [
+        widget.child,
+        PositionedDirectional(
+          bottom: 12,
+          start: 0,
+          end: 0,
+          child: Center(
+            child: IgnorePointer(
+              ignoring: !_more,
+              child: AnimatedOpacity(
+                opacity: _more ? 1 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: AnimatedSlide(
+                  offset: _more ? Offset.zero : const Offset(0, 0.4),
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  child: GlassCircle(Sf.arrow_downward_rounded, size: 40, onTap: _down),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
