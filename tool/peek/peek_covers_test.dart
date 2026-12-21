@@ -27,7 +27,7 @@ Future<void> _shot(WidgetTester t, Widget w, String name, Size size) async {
   await t.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(fontFamily: 'Tajawal'),
-    home: Directionality(textDirection: TextDirection.rtl, child: RepaintBoundary(key: key, child: w)),
+    home: Material(child: Directionality(textDirection: TextDirection.rtl, child: RepaintBoundary(key: key, child: w))),
   ));
   await t.pumpAndSettle();
   await t.runAsync(() async {
