@@ -375,7 +375,6 @@ class _MushafPainter extends CustomPainter {
             ..quadraticBezierTo(cx - pw * 1.6, (py + tip) / 2, cx, py)
             ..close(),
           fill);
-      c.drawCircle(Offset(cx, (py + tip) / 2), pw * 0.45, Paint()..color = const Color(0xFF121215));
     }
     // the round seal with the name, in a ring of small gold petals
     final rr = ax * 0.58;

@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_mushaf/ui/covers.dart';
 import 'package:smart_mushaf/ui/library.dart';
 import 'package:smart_mushaf/ui/sf.dart';
+import 'package:smart_mushaf/services/settings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Draws the covers to pictures, to be looked at before they go into the app.
 Future<void> _font(String family, List<String> files) async {
@@ -39,7 +41,9 @@ Future<void> _shot(WidgetTester t, Widget w, String name, Size size) async {
 
 void main() {
   testWidgets('covers', (t) async {
+    SharedPreferences.setMockInitialValues({});
     await t.runAsync(() async {
+      await AppSettings.I.init();
       await _font('NotoNaskh', ['assets/fonts/NotoNaskh-Regular.ttf']);
       await _font('Ruqaa', ['assets/ruqaa/ArefRuqaa-Regular.ttf', 'assets/ruqaa/ArefRuqaa-Bold.ttf']);
       await _font('Tajawal', ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Bold.ttf']);
