@@ -607,14 +607,14 @@ class _MushafScreenState extends State<MushafScreen> {
                           const SizedBox(width: 10),
                           Glass(
                             dark: st_night,
-                            radius: 21,
+                            radius: kTopH / 2,
                             child: InkWell(
                               customBorder: const CircleBorder(),
                               onTap: () {
                                 AudioCtl.I.stop();
                                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
                               },
-                              child: SizedBox(width: 42, height: 42, child: Icon(Sf.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
+                              child: SizedBox(width: kTopH, height: kTopH, child: Icon(Sf.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
                             ),
                           ),
                           const SizedBox(width: 60),
