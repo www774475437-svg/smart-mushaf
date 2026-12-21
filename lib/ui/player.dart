@@ -1310,7 +1310,11 @@ Future<void> openWatchFull(BuildContext context, {GlobalKey? from}) {
               height: sz.height,
               child: Transform.rotate(
                 angle: turn ? t * math.pi / 2 : 0,
-                child: ClipRRect(borderRadius: BorderRadius.circular(14 * (1 - t)), child: const WatchStage(full: true)),
+                // inside the app's own text style, as on the page, so the writing looks the same all the way
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ClipRRect(borderRadius: BorderRadius.circular(14 * (1 - t)), child: const WatchStage(full: true)),
+                ),
               ),
             ),
           ]);
