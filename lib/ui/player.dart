@@ -396,13 +396,38 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             ]),
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
-              child: tab == 0 ? _Listen(key: const ValueKey('l'), onWatch: () {
-                setState(() => tab = 1);
-                _armPip();
-              }) : _Watch(key: const ValueKey('w'), stageKey: _stageKey, onSnap: _snap),
-            ),
+            child: Stack(children: [
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  child: tab == 0 ? _Listen(key: const ValueKey('l'), onWatch: () {
+                    setState(() => tab = 1);
+                    _armPip();
+                  }) : _Watch(key: const ValueKey('w'), stageKey: _stageKey, onSnap: _snap),
+                ),
+              ),
+              // what scrolls up fades softly into the buttons above it, with no line between
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 26,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Theme.of(context).scaffoldBackgroundColor,
+                          Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
           ),
         ]),
       ),
@@ -1034,8 +1059,10 @@ class _Watch extends StatelessWidget {
       ],
     ];
 
+    // the list of surahs goes on to the very bottom of the screen, with no edge cutting it
+    final railLast = next.isNotEmpty || (s != null && a.customTitle == null);
     return ListView(
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 28),
+      padding: EdgeInsets.only(bottom: railLast ? 0 : MediaQuery.paddingOf(context).bottom + 28),
       children: [stage, for (final w in rest) Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: w)],
     );
   }
@@ -1089,7 +1116,10 @@ class _SurahRailState extends State<_SurahRail> {
     final acc = brownOf(context);
     final all = _all;
     final nextN = all.firstWhere((n) => n > widget.now, orElse: () => -1);
-    final h = math.min(MediaQuery.sizeOf(context).height * 0.72, all.length * _row);
+    // as tall as the screen under the player's buttons: scrolled to its end, the page shows only the list,
+    // reaching the bottom edge of the screen
+    final mq = MediaQuery.of(context);
+    final h = math.min(mq.size.height - mq.padding.top - 76, all.length * _row + mq.padding.bottom + 24);
     return ListenableBuilder(
       listenable: WatchBgs.I,
       builder: (context, _) {
@@ -1109,7 +1139,7 @@ class _SurahRailState extends State<_SurahRail> {
               controller: _c,
               physics: const ClampingScrollPhysics(),
               itemExtent: _row,
-              padding: EdgeInsets.zero,
+              padding: EdgeInsets.only(bottom: mq.padding.bottom + 24),
               itemCount: all.length,
               itemBuilder: (context, i) {
                 final n = all[i];

@@ -158,7 +158,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final plain = widget.showInfo && widget.recite == null && widget.marks == null;
     final z = plain ? st.numOf('zoom', 100).clamp(100, 240) / 100.0 : 1.0;
     final zoomed = z > 1.04;
-    final tajMode = st.numOf('tajweed', 0);
+    final tajMode = st.numOf('tajweed', 1);
     final wantTaj = plain && glyphs && (tajMode == 2 || (tajMode == 1 && zoomed));
     final taj = wantTaj && lay.tajReady(page, night);
     if (wantTaj && !taj) {

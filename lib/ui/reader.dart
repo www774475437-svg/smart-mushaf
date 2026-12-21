@@ -1870,11 +1870,11 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                   const SizedBox(height: 8),
                   Seg<int>(
                     values: const [0, 1, 2],
-                    selected: st.numOf('tajweed', 0).clamp(0, 2),
+                    selected: st.numOf('tajweed', 1).clamp(0, 2),
                     label: (v) => const ['بلا ألوان', 'عند التقريب', 'دائمًا'][v],
                     onChanged: (v) => st.setNum('tajweed', v),
                   ),
-                  if (st.numOf('tajweed', 0) > 0)
+                  if (st.numOf('tajweed', 1) > 0)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(tr('تُجلب صفحات التجويد الملوّنة من الشبكة أول مرة، ثم تبقى في جهازك.'),

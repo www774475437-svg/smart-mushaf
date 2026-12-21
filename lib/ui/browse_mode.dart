@@ -94,7 +94,7 @@ class _BrowseState extends State<_Browse> {
     }
 
     return Padding(
-      padding: EdgeInsets.only(top: mq.viewPadding.top + 16),
+      padding: EdgeInsets.only(top: screenTopInset(context) + 16),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         child: BackdropFilter(

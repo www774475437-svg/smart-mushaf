@@ -30,8 +30,11 @@ Future<T?> showModalBottomSheet<T>({
       useSafeArea: useSafeArea,
     );
   }
+  // a glass sheet never rises under the clock and the island at the top of the screen
+  final screen = MediaQueryData.fromView(View.of(context));
   return m.showModalBottomSheet<T>(
     context: context,
+    constraints: BoxConstraints(maxHeight: screen.size.height - screen.viewPadding.top - 10),
     backgroundColor: Colors.transparent,
     elevation: 0,
     shape: const RoundedRectangleBorder(),

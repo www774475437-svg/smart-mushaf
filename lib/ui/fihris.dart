@@ -73,10 +73,9 @@ class _FihrisState extends State<_Fihris> {
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
     return Padding(
       // the sheet stops under the clock and the island, leaving a strip of the page above it
-      padding: EdgeInsets.only(top: mq.viewPadding.top + 16),
+      padding: EdgeInsets.only(top: screenTopInset(context) + 16),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         child: BackdropFilter(

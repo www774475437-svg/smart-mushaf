@@ -2147,3 +2147,7 @@ class GlassTabs extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 }
+
+/// The height of the clock and the island at the top of the screen, even inside a sheet
+/// (a bottom sheet takes that space out of its own MediaQuery).
+double screenTopInset(BuildContext c) => MediaQueryData.fromView(View.of(c)).viewPadding.top;
