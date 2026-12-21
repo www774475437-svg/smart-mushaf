@@ -442,7 +442,7 @@ class BarIcon extends StatelessWidget {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: onPressed,
-                child: SizedBox(width: kTopH, height: kTopH, child: IconTheme.merge(data: IconThemeData(size: 20, color: ink), child: Center(child: icon))),
+                child: SizedBox(width: kTopH, height: kTopH, child: IconTheme.merge(data: IconThemeData(size: kTopIcon, color: ink), child: Center(child: icon))),
               ),
             ),
           ),
@@ -495,6 +495,9 @@ class _PulseState extends State<Pulse> {
 /// The round way-back button: white and a little see-through, like the phone's.
 /// The height of every button at the top of every page, as on the iPhone: 44.
 const double kTopH = 44;
+
+/// The size of every mark in the buttons at the top of every page.
+const double kTopIcon = 22;
 
 class CrystalBack extends StatelessWidget {
   /// In place of the arrow back (a cross for a page that closes).
@@ -1940,10 +1943,10 @@ class _ActionPane extends StatelessWidget {
         side: 'trail',
         child: Pulse(
         low: 0.94,
+        // one look for every pane of buttons at the top of every page: the same glass, the same marks
         child: _BarShade(
           child: Glass(
           radius: kTopH / 2,
-          lifted: false,
           child: SizedBox(
             height: kTopH,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1959,7 +1962,7 @@ class _ActionPane extends StatelessWidget {
                       SizedBox(
                         width: marks.length > 1 ? 42 : kTopH,
                         height: kTopH,
-                        child: IconTheme.merge(data: IconThemeData(size: 21, color: m.$4 ?? ink), child: Center(child: m.$1)),
+                        child: IconTheme.merge(data: IconThemeData(size: kTopIcon, color: m.$4 ?? ink), child: Center(child: m.$1)),
                       ),
                     ),
                   ),
@@ -1981,21 +1984,10 @@ class _BarShade extends StatelessWidget {
   final Widget child;
   final bool round;
   const _BarShade({required this.child, this.round = false});
+  // the glass of the pane carries its own soft shadow, as the panes of the main pages: nothing more is added,
+  // so every pane at the top looks the same
   @override
-  Widget build(BuildContext context) {
-    final dark = isDark(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: round ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: round ? null : BorderRadius.circular(kTopH / 2),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.07), blurRadius: 6, offset: const Offset(0, 1.5)),
-          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.18 : 0.04), blurRadius: 1.5, offset: const Offset(0, 0.5)),
-        ],
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
 
 /// Buttons of a page that draws its own top line, gathered in the same glass pane and at the
@@ -2009,11 +2001,10 @@ class TopPane extends StatelessWidget {
     return TopMorph(side: 'trail', child: _BarShade(
       child: Glass(
         radius: kTopH / 2,
-        lifted: false,
         child: SizedBox(
           height: kTopH,
           child: IconTheme.merge(
-            data: IconThemeData(size: 21, color: ink),
+            data: IconThemeData(size: kTopIcon, color: ink),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const SizedBox(width: 4),
               for (final c in children) SizedBox(width: 42, height: kTopH, child: Center(child: c)),

@@ -716,7 +716,7 @@ class _DurarScreenState extends State<DurarScreen> {
                         IconButton(
                               tooltip: tr('المنتدى'),
                               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
-                              icon: Icon(Sf.forum_outlined, size: 21, color: ink)),
+                              icon: Icon(Sf.forum_outlined, size: kTopIcon, color: ink)),
                           ListenableBuilder(
                             listenable: Cloud.I,
                             builder: (context, _) => IconButton(
@@ -726,11 +726,11 @@ class _DurarScreenState extends State<DurarScreen> {
                                     isLabelVisible: Cloud.I.inbox.any((e) => e['k'] == 'ch'),
                                     backgroundColor: const Color(0xFFB3352E),
                                     smallSize: 9,
-                                    child: Icon(Sf.notifications_none_rounded, size: 21, color: ink))),
+                                    child: Icon(Sf.notifications_none_rounded, size: kTopIcon, color: ink))),
                           ),
-                          IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Sf.search_rounded, size: 21, color: ink)),
+                          IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Sf.search_rounded, size: kTopIcon, color: ink)),
                           GlassMenuButton<int>(
-                            icon: Icon(Sf.tune_rounded, size: 21, color: ink),
+                            icon: Icon(Sf.tune_rounded, size: kTopIcon, color: ink),
                             items: const [(0, 'كل الدرر', Sf.auto_stories_outlined), (1, 'من تتابعهم', Sf.people_outline_rounded), (2, 'الشيوخ', Sf.school_outlined)],
                             onSelected: (v) => setState(() => tab = v),
                           ),

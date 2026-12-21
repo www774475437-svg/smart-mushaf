@@ -288,7 +288,7 @@ class HeadPane extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     a.$3();
                   },
-                  child: SizedBox(width: 42, height: kTopH, child: Icon(a.$1, size: 21, color: ink)),
+                  child: SizedBox(width: 42, height: kTopH, child: Icon(a.$1, size: kTopIcon, color: ink)),
                 ),
               ),
             const SizedBox(width: 4),

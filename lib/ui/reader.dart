@@ -942,7 +942,7 @@ class _MushafScreenState extends State<MushafScreen> {
               HapticFeedback.selectionClick();
               onTap();
             },
-            child: SizedBox(width: cs - 2, height: cs, child: Center(child: child ?? Icon(icon, color: color ?? ic, size: cs * 0.5))),
+            child: SizedBox(width: cs - 2, height: cs, child: Center(child: child ?? Icon(icon, color: color ?? ic, size: cs < kTopH ? cs * 0.5 : kTopIcon))),
           ),
         );
     // marks that do alike share one pane, as Apple groups the items of a toolbar
@@ -951,7 +951,7 @@ class _MushafScreenState extends State<MushafScreen> {
           child: Glass(
             dark: night,
             radius: cs / 2,
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Row(mainAxisSize: MainAxisSize.min, children: marks)),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: marks)),
           ),
         );
     return Positioned(
