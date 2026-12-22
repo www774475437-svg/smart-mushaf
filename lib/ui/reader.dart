@@ -671,7 +671,7 @@ class _MushafScreenState extends State<MushafScreen> {
                           // the little dial of the automatic turning sits beside the reciting button
                           SizedBox(width: 50, child: autoOn ? _autoDial(col) : null),
                           const SizedBox(width: 10),
-                          Glass(
+                          if (AppSettings.I.numOf('micShown', 1) == 1) Glass(
                             dark: st_night,
                             radius: kTopH / 2,
                             child: InkWell(
@@ -683,6 +683,7 @@ class _MushafScreenState extends State<MushafScreen> {
                               child: SizedBox(width: kTopH, height: kTopH, child: Icon(Sf.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
                             ),
                           ),
+                          if (AppSettings.I.numOf('micShown', 1) != 1) const SizedBox(width: kTopH),
                           const SizedBox(width: 60),
                           ]),
                         ]),
@@ -2008,6 +2009,27 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                   title: Text(tr('تقليب الصفحات مع التلاوة')),
                   value: st.followAudio,
                   onChanged: (v) => st.followAudio = v,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('زر التسميع (المايكروفون)')),
+                  subtitle: Text(tr('الزر الذي في أسفل الصفحة'), style: const TextStyle(fontSize: 11.5)),
+                  value: st.numOf('micShown', 1) == 1,
+                  onChanged: (v) async {
+                    if (v) return st.setNum('micShown', 1);
+                    final ok = await showDialog<bool>(
+                      context: ctx,
+                      builder: (d) => AlertDialog(
+                        title: Text(tr('إخفاء زر التسميع؟')),
+                        content: Text(tr('يختفي المايكروفون من أسفل الصفحة، وتستطيع إعادته متى شئت من هنا: خيارات المصحف ثم «زر التسميع».')),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('إبقاؤه'))),
+                          TextButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('إخفاء'), style: const TextStyle(color: Color(0xFFFF3B30)))),
+                        ],
+                      ),
+                    );
+                    if (ok == true) st.setNum('micShown', 0);
+                  },
                 ),
               ],
             ),
