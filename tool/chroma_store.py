@@ -91,7 +91,8 @@ if busy:
     print('A version is already with Apple:', [(v['attributes']['versionString'], v['attributes'].get('appStoreState')) for v in busy], '— nothing changed')
     raise SystemExit(0)
 # أحدث نسخة مقبولة: رقم الإصدار في المتجر يجب أن يطابق رقمها (1.0.N)
-bl = api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=8&include=preReleaseVersion')
+# نسخ الآيفون والآيباد فقط (نسخة الماك تُرفع تحت التطبيق نفسه برقم 5xx، فلا تُحسب هنا)
+bl = api('GET', f'/v1/builds?filter[app]={aid}&filter[preReleaseVersion.platform]=IOS&sort=-uploadedDate&limit=8&include=preReleaseVersion')
 trains = {i['id']: i['attributes'].get('version') for i in bl.get('included', []) if i['type'] == 'preReleaseVersions'}
 valid = [b for b in bl.get('data', []) if b['attributes'].get('processingState') == 'VALID' and not b['attributes'].get('expired')]
 print('builds', [(trains.get(((b.get('relationships', {}).get('preReleaseVersion') or {}).get('data') or {}).get('id')), b['attributes']['version'], b['attributes'].get('processingState')) for b in bl.get('data', [])])
