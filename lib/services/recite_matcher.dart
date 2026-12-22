@@ -610,7 +610,7 @@ class QuranLocator {
     }
     for (var a = 0; a < parts; a++) {
       final len = n - a;
-      if (best[a] < 0) continue;
+      if (bestN[a] == 0) continue;
       var letters = 0;
       for (var k = a; k < n; k++) {
         letters += h[k].length;

@@ -17,6 +17,7 @@ import '../services/use_time.dart';
 import 'arena.dart';
 import 'account.dart' show AccountScreen;
 import 'durar_account.dart';
+import 'support_badge.dart';
 import 'durar_forum.dart';
 import 'durar_more.dart';
 import 'kutub.dart';
@@ -361,6 +362,8 @@ class DurraRow extends StatelessWidget {
                   child: Text(d.by, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
                 ),
               ),
+              // the mark of one who supports the sheikhs of «المجلس», beside his name
+              if (d.uid.isNotEmpty) SupportBadge(uid: d.uid, size: 16),
               Text('  ·  ${_ago(d.at)}', style: TextStyle(fontSize: 12.5, color: soft)),
               const Spacer(),
               InkWell(
@@ -1069,6 +1072,11 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                     const SizedBox(width: 6),
                     Icon(Sf.verified_rounded, size: 20, color: brownOf(context)),
                   ],
+                  // his mark as a supporter, seen by whoever opens his page
+                  Builder(builder: (_) {
+                    final uid = me ? Cloud.I.uid : (s.all.where((d) => d.by == name && d.uid.isNotEmpty).firstOrNull?.uid ?? '');
+                    return uid.isEmpty ? const SizedBox.shrink() : SupportBadge(uid: uid, size: 21);
+                  }),
                 ]),
                 if (me)
                   ListenableBuilder(

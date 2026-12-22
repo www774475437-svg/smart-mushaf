@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import 'cloud.dart';
+import 'supporters.dart';
 import 'durar_store.dart';
 
 /// One sheikh (or teacher) of «المجلس», as the developer added him and as he keeps his own page.
@@ -70,8 +71,20 @@ class MajlisCloud extends ChangeNotifier {
 
   /// The month's price in dollars, and the Al-Kuraimi account to pay to (empty: «قريبًا»), both set by
   /// the developer from his box.
-  int price = 6;
+  /// In cents, so a price like 5.99 is kept whole.
+  int priceCents = 600;
+  String get priceText => money(priceCents);
   String kuraimi = '';
+
+  /// The months of support offered above the plain subscription, in cents.
+  List<int> tiers = kSupportTiers;
+
+  /// What is set aside of every payment before the rest reaches the sheikh, in hundredths: for
+  /// tax, and for running the app. Shown to the sheikh as they are.
+  double taxPct = 6, appPct = 0;
+
+  /// The supporters who paid by Al-Kuraimi: uid → {c: cents a month, u: until, s: sheikh, n: name}.
+  Map<String, Map<String, dynamic>> sup = {};
   StreamSubscription? _a, _b;
 
   Future<void> start() async {
@@ -90,7 +103,18 @@ class MajlisCloud extends ChangeNotifier {
         final m = d.data() ?? const {};
         open = m['open'] == true;
         seatsCap = (m['seats'] as num?)?.toInt() ?? 0;
-        price = (m['price'] as num?)?.toInt() ?? 6;
+        priceCents = (((m['price'] as num?)?.toDouble() ?? 6) * 100).round();
+        final ts = [
+          for (final x in (m['tiers'] as List? ?? const []))
+            if (x is num && x * 100 > priceCents) (x * 100).round()
+        ]..sort();
+        tiers = ts.isEmpty ? [for (final x in kSupportTiers) if (x > priceCents) x] : ts;
+        taxPct = ((m['tax'] as num?)?.toDouble() ?? 6).clamp(0, 60).toDouble();
+        appPct = ((m['app'] as num?)?.toDouble() ?? 0).clamp(0, 90).toDouble();
+        sup = {
+          for (final e in (m['sup'] as Map? ?? const {}).entries)
+            if (e.value is Map) '${e.key}': Map<String, dynamic>.from(e.value as Map)
+        };
         kuraimi = '${m['kuraimi'] ?? ''}'.trim();
         notifyListeners();
       }, onError: (_) {});
@@ -130,7 +154,19 @@ class MajlisCloud extends ChangeNotifier {
 
   Future<void> setOpen(bool v) => _db.collection('config').doc('majlis').set({'open': v}, SetOptions(merge: true));
   Future<void> setShown(bool v) => _db.collection('config').doc('majlis').set({'shown': v}, SetOptions(merge: true));
-  Future<void> setPrice(int v) => _db.collection('config').doc('majlis').set({'price': v}, SetOptions(merge: true));
+  Future<void> setPrice(double v) => _db.collection('config').doc('majlis').set({'price': v == v.roundToDouble() ? v.round() : v}, SetOptions(merge: true));
+  Future<void> setTiers(List<double> v) => _db.collection('config').doc('majlis').set({'tiers': v}, SetOptions(merge: true));
+  Future<void> setCuts({double? tax, double? app}) =>
+      _db.collection('config').doc('majlis').set({if (tax != null) 'tax': tax, if (app != null) 'app': app}, SetOptions(merge: true));
+
+  /// A supporter who paid by Al-Kuraimi, written when his receipt is accepted (the developer's account).
+  Future<void> setSupporter(String uid, Map<String, dynamic> v) async {
+    try {
+      await _db.collection('config').doc('majlis').set({
+        'sup': {uid: v}
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
   Future<void> setKuraimi(String v) => _db.collection('config').doc('majlis').set({'kuraimi': v.trim()}, SetOptions(merge: true));
   Future<void> setSeats(int v) => _db.collection('config').doc('majlis').set({'seats': v}, SetOptions(merge: true));
   Future<void> remove(Sheikh s) => _sh.doc(s.id).delete();

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/quran.dart';
 import '../data/reciters.dart';
@@ -79,6 +80,7 @@ class AudioCtl extends ChangeNotifier {
     try {
       _docs = (await getApplicationDocumentsDirectory()).path;
     } catch (_) {}
+    await _dropSwappedHajuri();
     await prepArt();
     player.currentIndexStream.listen((i) {
       if (i != null && i >= 0 && i < _queue.length) {
@@ -127,6 +129,24 @@ class AudioCtl extends ChangeNotifier {
       }
       notifyListeners();
     });
+  }
+
+  /// The first store held الأعراف and الأنفال of الشيخ يحيى الحجوري under each other's numbers.
+  /// What a phone brought of the two then is removed, once, and comes again from the right files;
+  /// their remembered lengths go with them.
+  Future<void> _dropSwappedHajuri() async {
+    if (kIsWeb || _docs.isEmpty) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (p.getBool('hajuri78') == true) return;
+      final r = Reciters.I.hajuri;
+      for (final s in const [7, 8]) {
+        final f = File(localSurah(r, s));
+        if (await f.exists()) await f.delete();
+      }
+      await p.remove('sd:${r.id}');
+      await p.setBool('hajuri78', true);
+    } catch (_) {}
   }
 
   String _safe(String id) => id.replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');

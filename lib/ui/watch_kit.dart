@@ -1366,7 +1366,10 @@ class SubAlign {
   SubAlign._();
   static final SubAlign I = SubAlign._();
   static const _base = 'https://chromaquran.com/align-ai/';
-  static const Map<String, String> _editions = {'muyassar': 'ar.muyassar', 'en': 'en.sahih', 'jalalayn': 'ar.jalalayn'};
+
+  /// Where every surah of الميسّر and of the English translation is cut; asked when the first has no file.
+  static const _alt = 'https://quran-align.www774475437.workers.dev/align-ai/';
+  static const Map<String, String> _editions = {'muyassar': 'ar.muyassar', 'en': 'en.sahih'};
 
   final Map<String, Map<int, List<int>>> _cut = {};
   final Map<String, Future<void>> _loading = {};
@@ -1421,15 +1424,26 @@ class SubAlign {
           if (await f.exists()) m = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
         }
         if (m == null) {
-          final r = await http.get(Uri.parse('$_base$ed/$s.json')).timeout(const Duration(seconds: 20));
-          if (r.statusCode != 200) {
+          for (final base in const [_base, _alt]) {
+            final r = await http.get(Uri.parse('$base$ed/$s.json')).timeout(const Duration(seconds: 20));
+            if (r.statusCode != 200) continue;
+            final j = jsonDecode(utf8.decode(r.bodyBytes));
+            if (j is Map<String, dynamic>) {
+              m = j;
+              break;
+            }
+          }
+          if (m == null) {
             _none.add(key);
             return;
           }
-          m = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
           await f?.writeAsString(jsonEncode(m));
         }
-        _cut[key] = {for (final e in m.entries) int.parse(e.key): [for (final x in e.value as List) (x as num).toInt()]};
+        // each ayah by its number; a file may carry other notes beside them, which are passed over
+        _cut[key] = {
+          for (final e in m.entries)
+            if (int.tryParse(e.key) != null && e.value is List) int.parse(e.key): [for (final x in e.value as List) (x as num).toInt()]
+        };
         onReady?.call();
       } catch (_) {
         // tried again later

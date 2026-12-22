@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/cloud.dart';
 import '../services/majlis_cloud.dart';
+import '../services/supporters.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -362,6 +363,18 @@ class _SheikhPageState extends State<SheikhPage> with AutomaticKeepAliveClientMi
           ),
         ]),
       ),
+      // for the sheikh himself (and the developer): his subscribers, and what reaches him of each
+      if (Cloud.I.isDev || (Cloud.I.signedIn && s.email.isNotEmpty && s.email == Cloud.I.email.toLowerCase()))
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: SoftButton(
+            label: tr('مشتركو حلقتي ودعمهم'),
+            icon: Sf.workspace_premium_rounded,
+            soft: true,
+            height: 48,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SheikhIncomeScreen(s))),
+          ),
+        ),
       if (s.bio.isNotEmpty) section('عن الشيخ', Sf.person_outline_rounded, Text(s.bio, style: const TextStyle(fontSize: 14.5, height: 1.8))),
       if (s.ijaza.isNotEmpty) section('الإجازة والسند', Sf.workspace_premium_rounded, Text(s.ijaza, style: const TextStyle(fontSize: 14.5, height: 1.8))),
       if (s.times.isNotEmpty)
@@ -750,12 +763,37 @@ class MajlisDevSwitches extends StatelessWidget {
             ),
             ListTile(
               title: Text(tr('سعر الشهر'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
-              subtitle: Text('\$${mc.price}', style: const TextStyle(fontSize: 12.5)),
+              subtitle: Text(mc.priceText, style: const TextStyle(fontSize: 12.5)),
               trailing: const Icon(Sf.edit_rounded, size: 20),
               onTap: () async {
-                final v = await ask('سعر الشهر بالدولار', '${mc.price}', type: TextInputType.number);
-                final n = int.tryParse(v ?? '');
-                if (n != null && n > 0) mc.setPrice(n);
+                final v = await ask('سعر الشهر بالدولار (مثل 5.99)', (mc.priceCents / 100).toStringAsFixed(mc.priceCents % 100 == 0 ? 0 : 2), type: const TextInputType.numberWithOptions(decimal: true));
+                final n = double.tryParse((v ?? '').trim().replaceAll(',', '.').replaceAll('٫', '.'));
+                if (n != null && n >= 1 && n < 1000) mc.setPrice((n * 100).round() / 100);
+              },
+            ),
+            ListTile(
+              title: Text(tr('شهور دعم الشيخ'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text([for (final t in mc.tiers) money(t)].join(' • '), style: const TextStyle(fontSize: 12.5)),
+              trailing: const Icon(Sf.edit_rounded, size: 20),
+              onTap: () async {
+                final v = await ask('شهور الدعم بالدولار، بينها مسافة', [for (final t in mc.tiers) (t / 100).toStringAsFixed(2)].join(' '), hint: '10.99 20.99 49.99 99.99');
+                if (v == null) return;
+                final l = [
+                  for (final x in v.replaceAll(',', ' ').replaceAll('٫', '.').split(RegExp(r'\s+')))
+                    if ((double.tryParse(x) ?? 0) >= 1) (double.parse(x) * 100).round() / 100
+                ];
+                if (l.isNotEmpty) mc.setTiers(l);
+              },
+            ),
+            ListTile(
+              title: Text(tr('ما يُخصم قبل أن يصل الشيخ'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text('${tr('الضريبة')} ${mc.taxPct}% • ${tr('تشغيل التطبيق')} ${mc.appPct}% • ${tr('ورسوم Stripe كما هي')}', style: const TextStyle(fontSize: 12.5)),
+              trailing: const Icon(Sf.edit_rounded, size: 20),
+              onTap: () async {
+                final v = await ask('نسبة الضريبة ثم نسبة تشغيل التطبيق، بينهما مسافة', '${mc.taxPct} ${mc.appPct}', hint: '6 0');
+                if (v == null) return;
+                final l = [for (final x in v.replaceAll(',', ' ').replaceAll('%', ' ').trim().split(RegExp(r'\s+'))) double.tryParse(x)];
+                if (l.isNotEmpty && l[0] != null) mc.setCuts(tax: l[0], app: l.length > 1 ? l[1] : null);
               },
             ),
             ListTile(

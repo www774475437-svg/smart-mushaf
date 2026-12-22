@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'cloud.dart';
+import 'majlis_cloud.dart';
 
 /// The subscriptions of «المجلس».
 ///
@@ -48,9 +49,10 @@ class Pay extends ChangeNotifier {
   }
 
   /// The address of Stripe's payment page for a month with this sheikh, or an error to show.
-  Future<(String?, String?)> checkout({required String sheikhId, required String sheikhName, required String name}) async {
+  /// [amount]: the month he chose, in cents (the plain subscription, or one of the months of support).
+  Future<(String?, String?)> checkout({required String sheikhId, required String sheikhName, required String name, int amount = 0}) async {
     if (!Cloud.I.signedIn) return (null, 'سجّل الدخول أولًا');
-    final j = await _post('checkout', {'sheikh': sheikhId, 'sheikhName': sheikhName, 'name': name, 'email': Cloud.I.email});
+    final j = await _post('checkout', {'sheikh': sheikhId, 'sheikhName': sheikhName, 'name': name, 'email': Cloud.I.email, if (amount > 0) 'amount': amount});
     final u = j?['url'];
     if (u is String && u.startsWith('https://')) return (u, null);
     return (null, '${j?['error'] ?? 'تعذّر فتح صفحة الدفع. تأكد من الاتصال ثم أعد المحاولة.'}');
@@ -65,7 +67,7 @@ class Pay extends ChangeNotifier {
     // a payment Stripe confirmed and not yet counted here: he joins the sheikh now, and his days start now
     final c = card;
     if (c != null && c['active'] == true && (mine['via'] != 'stripe' || mine['sub'] != c['id'])) {
-      await join(sheikhId: '${c['sheikh']}', via: 'stripe', sub: '${c['id']}');
+      await join(sheikhId: '${c['sheikh']}', via: 'stripe', sub: '${c['id']}', amount: (c['amount'] as num?)?.toInt() ?? 0);
     }
     notifyListeners();
     return card;
@@ -89,9 +91,9 @@ class Pay extends ChangeNotifier {
   }
 
   /// He joins the sheikh: from now his month runs.
-  Future<void> join({required String sheikhId, required String via, String sub = ''}) async {
+  Future<void> join({required String sheikhId, required String via, String sub = '', int amount = 0}) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    mine = {'sheikh': sheikhId, 'via': via, 'sub': sub, 'at': now, 'until': now + const Duration(days: 30).inMilliseconds, 'state': 'on'};
+    mine = {'sheikh': sheikhId, 'via': via, 'sub': sub, 'at': now, 'until': now + const Duration(days: 30).inMilliseconds, 'state': 'on', if (amount > 0) 'amt': amount};
     try {
       await _state(Cloud.I.uid).set(mine);
     } catch (_) {}
@@ -99,6 +101,18 @@ class Pay extends ChangeNotifier {
   }
 
   bool get subscribed => mine['state'] == 'on' && ((mine['until'] as num?)?.toInt() ?? 0) > DateTime.now().millisecondsSinceEpoch;
+
+  /// What he pays a month now, in cents: as Stripe says, or as his accepted receipt says.
+  int get myCents {
+    final c = card;
+    if (c != null && c['active'] == true) {
+      final a = (c['amount'] as num?)?.toInt() ?? 0;
+      if (a > 0) return a;
+    }
+    final until = (mine['until'] as num?)?.toInt() ?? 0;
+    if (until > DateTime.now().millisecondsSinceEpoch && mine['state'] != null) return (mine['amt'] as num?)?.toInt() ?? 0;
+    return 0;
+  }
 
   /// Stops the renewal at the end of the month he paid, with the reason he chose.
   Future<bool> cancel(String reason) async {
@@ -120,7 +134,7 @@ class Pay extends ChangeNotifier {
   // ------------------------------------------------------------ Al-Kuraimi receipts
 
   /// Sends the photo of his receipt (made small) to the supervisors of payments.
-  Future<bool> sendReceipt({required Uint8List jpeg, required String sheikhId, required String sheikhName, required String name, String note = ''}) async {
+  Future<bool> sendReceipt({required Uint8List jpeg, required String sheikhId, required String sheikhName, required String name, String note = '', int amount = 0}) async {
     try {
       await _db.collection('receipts').add({
         'uid': Cloud.I.uid,
@@ -129,6 +143,7 @@ class Pay extends ChangeNotifier {
         'sheikh': sheikhId,
         'sheikhName': sheikhName,
         'note': note,
+        if (amount > 0) 'amt': amount,
         'img': base64Encode(jpeg),
         'at': DateTime.now().millisecondsSinceEpoch,
         'state': 'new',
@@ -146,8 +161,21 @@ class Pay extends ChangeNotifier {
     final now = DateTime.now().millisecondsSinceEpoch;
     await _db.collection('receipts').doc(id).set({'state': ok ? 'ok' : 'no', 'by': Cloud.I.uid, 'done': now}, SetOptions(merge: true));
     if (ok) {
-      await _state('${r['uid']}').set({'sheikh': r['sheikh'], 'via': 'kuraimi', 'at': now, 'until': now + const Duration(days: 30).inMilliseconds, 'state': 'on'});
+      final until = now + const Duration(days: 30).inMilliseconds;
+      final amt = (r['amt'] as num?)?.toInt() ?? 0;
+      await _state('${r['uid']}').set({'sheikh': r['sheikh'], 'via': 'kuraimi', 'at': now, 'until': until, 'state': 'on', if (amt > 0) 'amt': amt});
+      // his month among the sheikh's subscribers, and his mark if he supports
+      await MajlisCloud.I.setSupporter('${r['uid']}', {'c': amt > 0 ? amt : MajlisCloud.I.priceCents, 'u': until, 's': '${r['sheikh'] ?? ''}', 'n': '${r['name'] ?? ''}'});
     }
+  }
+
+  /// For a sheikh: who is subscribed to him by card and what each pays a month, as the server
+  /// (Stripe) says. Null when it could not be asked.
+  Future<List<Map<String, dynamic>>?> sheikhSubs(String sheikhId) async {
+    final j = await _post('sheikh', {'sheikh': sheikhId});
+    final l = j?['subs'];
+    if (l is! List) return null;
+    return [for (final x in l) Map<String, dynamic>.from(x as Map)];
   }
 
   // ------------------------------------------------------------ for the developer

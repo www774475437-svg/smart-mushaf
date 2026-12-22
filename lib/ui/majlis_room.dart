@@ -11,6 +11,7 @@ import '../data/layout.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
+import '../services/cloud.dart';
 import '../services/majlis_store.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
@@ -19,6 +20,7 @@ import 'majlis.dart';
 import 'majlis_more.dart';
 import 'majlis_plus.dart';
 import 'mushaf_lines.dart';
+import 'support_badge.dart';
 
 const _red = Color(0xFFC62828);
 const _blue = Color(0xFF1565C0);
@@ -1252,6 +1254,16 @@ class _LiveScreenState extends State<LiveScreen> {
 
   String _nameOf(String n) => n == st.myNumber ? st.displayName(h) : (h.member(n)?.name ?? n);
 
+  /// A name with the mark of a supporter beside it: his own account's here, and each member's
+  /// once the members are tied to their accounts.
+  Widget _named(String n) {
+    final uid = n == st.myNumber ? Cloud.I.uid : '${h.member(n)?.d['uid'] ?? ''}';
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Text(_nameOf(n), maxLines: 1, overflow: TextOverflow.ellipsis)),
+      if (uid.isNotEmpty) SupportBadge(uid: uid, size: 17),
+    ]);
+  }
+
   void _people() {
     showModalBottomSheet(
       context: context,
@@ -1272,7 +1284,7 @@ class _LiveScreenState extends State<LiveScreen> {
             for (final n in [...h.hands])
               ListTile(
                 leading: const Icon(Sf.back_hand_rounded, color: kGoldDeep),
-                title: Text(_nameOf(n)),
+                title: _named(n),
                 trailing: teacher
                     ? Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(tooltip: tr('رفض'), icon: const Icon(Sf.close_rounded, color: _red), onPressed: () => up(() => h.hands.remove(n))),
@@ -1291,7 +1303,7 @@ class _LiveScreenState extends State<LiveScreen> {
             for (final e in h.present.entries)
               ListTile(
                 leading: Icon(h.speaker == e.key ? Sf.mic_rounded : Sf.headphones_rounded, color: h.speaker == e.key ? _red : kEmerald),
-                title: Text(_nameOf(e.key)),
+                title: _named(e.key),
                 subtitle: Text('${tr('منضم منذ')} ${ar(((_now() - (e.value as num).toInt()) / 60000).floor())} ${tr('د')}${h.speaker == e.key ? ' • ${tr('يتكلم الآن')}' : ''}',
                     style: const TextStyle(fontSize: 12.5)),
                 trailing: teacher && h.speaker == e.key ? TextButton(onPressed: () => up(() => h.speaker = ''), child: Text(tr('أسكته'))) : null,

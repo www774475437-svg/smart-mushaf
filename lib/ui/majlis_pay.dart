@@ -11,14 +11,16 @@ import '../services/cloud.dart';
 import '../services/majlis_cloud.dart';
 import '../services/pay.dart';
 import '../services/settings.dart';
+import '../services/supporters.dart';
 import 'browse_kit.dart' show softInk, barRoom;
 import 'common.dart';
 import 'majlis.dart' show dateText;
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
 import 'page_route.dart';
+import 'support_badge.dart';
 
-String _price() => '\$${MajlisCloud.I.price}';
+String _price([int cents = 0]) => money(cents > 0 ? cents : MajlisCloud.I.priceCents);
 
 /// «اشترك» at a sheikh: the two ways to pay, and what the month means.
 Future<void> showSubscribe(BuildContext context, Sheikh s) async {
@@ -42,6 +44,9 @@ class _Subscribe extends StatefulWidget {
 
 class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
   bool _busy = false, _away = false;
+
+  /// The month he chose, in cents: the plain subscription, or one of the months of support.
+  int _amt = MajlisCloud.I.priceCents;
 
   @override
   void initState() {
@@ -78,7 +83,7 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
   Future<void> _card() async {
     HapticFeedback.selectionClick();
     setState(() => _busy = true);
-    final (url, err) = await Pay.I.checkout(sheikhId: widget.s.id, sheikhName: widget.s.name, name: Cloud.I.user?.displayName ?? '');
+    final (url, err) = await Pay.I.checkout(sheikhId: widget.s.id, sheikhName: widget.s.name, name: Cloud.I.user?.displayName ?? '', amount: _amt);
     if (!mounted) return;
     setState(() => _busy = false);
     if (url == null) {
@@ -123,18 +128,78 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
             ),
           ),
         );
+    final base = mc.priceCents;
+    final all = [base, ...mc.tiers.take(4)];
+    if (!all.contains(_amt)) _amt = base;
+    final level = _amt == base ? 0 : supportLevel(_amt);
+    Widget tier(int c) {
+      final on = _amt == c;
+      final l = c == base ? 0 : supportLevel(c);
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _busy
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                setState(() => _amt = c);
+              },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 78,
+          decoration: BoxDecoration(
+            color: on ? kGoldDeep.withValues(alpha: dark ? 0.22 : 0.12) : ink.withValues(alpha: dark ? 0.08 : 0.04),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: on ? kGoldDeep : Colors.transparent, width: 1.6),
+          ),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            SizedBox(
+              height: 22,
+              child: l == 0 ? Icon(Sf.workspace_premium_rounded, size: 20, color: soft) : SupportSeal(level: l, size: 21),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(_price(c), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink))),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(l == 0 ? tr('الأساسي') : tr(kSupportNames[l].substring(2)), style: TextStyle(fontSize: 11, color: soft, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      );
+    }
+
     return SafeArea(
       top: false,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
         SheetHeader(title: tr('الاشتراك في المجلس'), sub: widget.s.name),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('${_price()} ${tr('في الشهر')}', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: ink)),
-            const SizedBox(height: 6),
+            Text('${_price(_amt)} ${tr('في الشهر')}', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: ink)),
+            const SizedBox(height: 2),
+            Text(level == 0 ? tr('الاشتراك الأساسي') : '${tr('دعم الشيخ')} • ${tr('الشارة')} ${tr(kSupportNames[level])}',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: level == 0 ? soft : kGoldDeep)),
+            const SizedBox(height: 12),
+            // the plain month, and the months of support above it: each with the mark its giver carries
+            Row(children: [
+              for (final (i, c) in all.indexed) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(child: tier(c)),
+              ],
+            ]),
+            const SizedBox(height: 12),
             Text(tr('لا يبدأ شهرك إلا حين تنضمّ إلى الشيخ، فلا يضيع عليك يوم. ويتجدّد وحده كل شهر، وتلغيه متى شئت.'),
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, height: 1.7)),
-            const SizedBox(height: 18),
+            const SizedBox(height: 10),
+            // where the money goes, said plainly before anything is paid
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
+              decoration: BoxDecoration(color: kGoldDeep.withValues(alpha: dark ? 0.16 : 0.09), borderRadius: BorderRadius.circular(16)),
+              child: Text(
+                  tr('اشتراكك يشغّل التطبيق: التخزين السحابي والخوادم ورسوم الدفع، ويدعم الشيخ الذي يفرّغ وقته لتعليمكم. وما زاد على الاشتراك الأساسي فهو دعم للشيخ، ولصاحبه شارة تظهر بجانب اسمه.'),
+                  style: TextStyle(fontSize: 12.5, color: ink.withValues(alpha: 0.78), height: 1.75)),
+            ),
+            const SizedBox(height: 14),
             way(
               icon: CupertinoIcons.creditcard,
               title: 'البطاقة أو Apple Pay أو Google Pay',
@@ -149,7 +214,7 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
               sub: mc.kuraimi.isEmpty ? 'قريبًا بإذن الله' : 'تحويل إلى حسابنا ثم ترسل صورة الإيصال',
               onTap: mc.kuraimi.isEmpty
                   ? null
-                  : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => KuraimiScreen(widget.s))),
+                  : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => KuraimiScreen(widget.s, amount: _amt))),
               trail: mc.kuraimi.isEmpty
                   ? Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -164,7 +229,7 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
             ],
           ]),
         ),
-      ]),
+      ])),
     );
   }
 }
@@ -172,7 +237,10 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
 /// Al-Kuraimi: the account to send to, then the photo of the receipt.
 class KuraimiScreen extends StatefulWidget {
   final Sheikh s;
-  const KuraimiScreen(this.s, {super.key});
+
+  /// The month he chose, in cents (0: the plain subscription).
+  final int amount;
+  const KuraimiScreen(this.s, {super.key, this.amount = 0});
   @override
   State<KuraimiScreen> createState() => _KuraimiScreenState();
 }
@@ -204,7 +272,7 @@ class _KuraimiScreenState extends State<KuraimiScreen> {
     final b = _img;
     if (b == null) return;
     setState(() => _sending = true);
-    final ok = await Pay.I.sendReceipt(jpeg: b, sheikhId: widget.s.id, sheikhName: widget.s.name, name: Cloud.I.user?.displayName ?? '', note: _note.text.trim());
+    final ok = await Pay.I.sendReceipt(jpeg: b, sheikhId: widget.s.id, sheikhName: widget.s.name, name: Cloud.I.user?.displayName ?? '', note: _note.text.trim(), amount: widget.amount > 0 ? widget.amount : MajlisCloud.I.priceCents);
     if (!mounted) return;
     setState(() => _sending = false);
     if (ok) {
@@ -225,7 +293,7 @@ class _KuraimiScreenState extends State<KuraimiScreen> {
         GroupCard(title: tr('حوّل إلى هذا الحساب'), children: [
           ListTile(
             title: Text(mc.kuraimi, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, height: 1.6)),
-            subtitle: Text('${_price()} ${tr('عن شهر واحد')}'),
+            subtitle: Text('${_price(widget.amount)} ${tr('عن شهر واحد')}'),
             trailing: IconButton(
               icon: const Icon(Sf.copy_rounded),
               onPressed: () {
@@ -284,8 +352,10 @@ class MySubscriptionTile extends StatelessWidget {
               icon: Sf.workspace_premium_rounded,
               color: kGoldDeep,
               title: on ? tr(m['state'] == 'cancelled' ? 'ملغى، ينتهي في آخر الشهر' : 'مشترك') : tr('لا اشتراك'),
-              subtitle: on ? '${tr('عبر')} ${m['via'] == 'kuraimi' ? tr('الكريمي') : 'Stripe'} • ${tr('حتى')} ${dateText(until)}' : tr('اشترك من صفحة الشيخ'),
-              trailing: const SizedBox.shrink(),
+              subtitle: on
+                  ? '${p.myCents > 0 ? '${money(p.myCents)} ${tr('في الشهر')} • ' : ''}${tr('عبر')} ${m['via'] == 'kuraimi' ? tr('الكريمي') : 'Stripe'} • ${tr('حتى')} ${dateText(until)}'
+                  : tr('اشترك من صفحة الشيخ'),
+              trailing: on && supportLevel(p.myCents) > 0 ? SupportSeal(level: supportLevel(p.myCents), size: 24) : const SizedBox.shrink(),
             ),
             if (on && m['state'] != 'cancelled')
               GroupTile(
@@ -374,7 +444,15 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Row(children: [
+                        Flexible(child: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                        if (((r['amt'] as num?)?.toInt() ?? 0) > 0) ...[
+                          const SizedBox(width: 8),
+                          Text(money((r['amt'] as num).toInt()), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
+                          if (supportLevel((r['amt'] as num).toInt()) > 0)
+                            Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: SupportSeal(level: supportLevel((r['amt'] as num).toInt()), size: 18)),
+                        ],
+                      ]),
                       Text('${r['sheikhName']} • ${dateText((r['at'] as num).toInt())}${'${r['note'] ?? ''}'.isEmpty ? '' : ' • ${r['note']}'}', style: const TextStyle(fontSize: 12.5)),
                       const SizedBox(height: 8),
                       GestureDetector(
@@ -418,12 +496,118 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       ]),
       GroupCard(title: '${tr('المشتركون')} (${ar(l.length)})', children: [
         for (final s in l)
-          ListTile(
-            title: Text('${s['name'] ?? s['email'] ?? ''}'),
-            subtitle: Text('${s['sheikhName'] ?? ''} • ${s['status']}'),
-            trailing: Text('\$${(((s['total'] as num?) ?? 0) / 100).toStringAsFixed(2)}'),
-          ),
+          Builder(builder: (context) {
+            // what he pays a month: as the server says, or his last payment
+            final paid = (s['paid'] as List? ?? const []);
+            final month = (s['amount'] as num?)?.toInt() ?? (paid.isEmpty ? 0 : ((paid.first as Map)['amount'] as num?)?.toInt() ?? 0);
+            final lv = supportLevel(month);
+            return ListTile(
+              title: Row(children: [
+                Flexible(child: Text('${s['name'] ?? s['email'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                if (lv > 0) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: SupportSeal(level: lv, size: 18)),
+              ]),
+              subtitle: Text('${s['sheikhName'] ?? ''} • ${s['status']}${month > 0 ? ' • ${money(month)} ${tr('في الشهر')}' : ''}'),
+              trailing: Text('\$${(((s['total'] as num?) ?? 0) / 100).toStringAsFixed(2)}'),
+            );
+          }),
       ]),
     ]);
+  }
+}
+
+/// For a sheikh (and the developer): who is subscribed to him, what each pays a month, and what
+/// reaches him of it after Stripe's fee, the tax set aside and the running of the app, each shown.
+class SheikhIncomeScreen extends StatefulWidget {
+  final Sheikh s;
+  const SheikhIncomeScreen(this.s, {super.key});
+  @override
+  State<SheikhIncomeScreen> createState() => _SheikhIncomeScreenState();
+}
+
+class _SheikhIncomeScreenState extends State<SheikhIncomeScreen> {
+  List<Map<String, dynamic>>? _card;
+  bool _asked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Pay.I.sheikhSubs(widget.s.id).then((v) {
+      if (mounted) {
+        setState(() {
+          _card = v;
+          _asked = true;
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('مشتركو الحلقة ودعمهم'))),
+      body: ListenableBuilder(
+        listenable: MajlisCloud.I,
+        builder: (context, _) {
+          final mc = MajlisCloud.I;
+          final now = DateTime.now().millisecondsSinceEpoch;
+          // (name, cents a month, by card?)
+          final rows = <(String, int, bool)>[
+            for (final x in _card ?? const <Map<String, dynamic>>[])
+              if (x['active'] == true) ('${x['name'] ?? ''}', (x['amount'] as num?)?.toInt() ?? 0, true),
+            for (final e in mc.sup.entries)
+              if ('${e.value['s']}' == widget.s.id && ((e.value['u'] as num?)?.toInt() ?? 0) > now)
+                ('${e.value['n'] ?? ''}', (e.value['c'] as num?)?.toInt() ?? 0, false),
+          ]..sort((a, b) => b.$2.compareTo(a.$2));
+          var sum = const Cut(0, 0, 0, 0);
+          for (final r in rows) {
+            sum = sum + Cut.of(r.$2, card: r.$3, taxPct: mc.taxPct, appPct: mc.appPct);
+          }
+          String pct(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+          Widget line(String t, int cents, {bool minus = false, bool strong = false}) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                child: Row(children: [
+                  Expanded(child: Text(t, style: TextStyle(fontSize: 14.5, fontWeight: strong ? FontWeight.w800 : FontWeight.w500))),
+                  Text('${minus && cents > 0 ? '−' : ''}\$${(cents / 100).toStringAsFixed(2)}',
+                      style: TextStyle(fontSize: strong ? 17 : 14.5, fontWeight: strong ? FontWeight.w800 : FontWeight.w600, color: strong ? kEmerald : (minus ? soft : null))),
+                ]),
+              );
+          return ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 24), children: [
+            GroupCard(title: tr('هذا الشهر'), children: [
+              line(tr('ما دفعه المشتركون'), sum.paid),
+              line(tr('رسوم Stripe (2.9% و30 سنتًا من كل دفعة بالبطاقة)'), sum.stripe, minus: true),
+              if (mc.taxPct > 0) line('${tr('مخصّص الضريبة')} (${pct(mc.taxPct)}%)', sum.tax, minus: true),
+              if (mc.appPct > 0) line('${tr('تشغيل التطبيق: التخزين السحابي والخوادم')} (${pct(mc.appPct)}%)', sum.app, minus: true),
+              line(tr('الصافي الذي يصلك'), sum.net, strong: true),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
+              child: Text(tr('البطاقات الصادرة خارج الولايات المتحدة تزيد رسومها عند Stripe 1.5%، فقد ينقص الصافي قليلًا عمّا هنا. والتحويل إلى الكريمي لا رسوم عليه من Stripe.'),
+                  style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+            ),
+            GroupCard(title: '${tr('المشتركون')} (${ar(rows.length)})', children: [
+              if (rows.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Text(tr(_asked ? 'لا مشتركين بعد. يظهرون هنا مع أول اشتراك.' : '…'), textAlign: TextAlign.center, style: TextStyle(color: soft)),
+                ),
+              for (final r in rows)
+                Builder(builder: (context) {
+                  final cut = Cut.of(r.$2, card: r.$3, taxPct: mc.taxPct, appPct: mc.appPct);
+                  final lv = supportLevel(r.$2);
+                  return ListTile(
+                    title: Row(children: [
+                      Flexible(child: Text(r.$1.isEmpty ? tr('مشترك') : r.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
+                      if (lv > 0) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: SupportSeal(level: lv, size: 18)),
+                    ]),
+                    subtitle: Text('${tr(r.$3 ? 'بالبطاقة' : 'الكريمي')} • ${tr('يصلك منه')} ${money(cut.net)}', style: const TextStyle(fontSize: 12.5)),
+                    trailing: Text('${money(r.$2)} ${tr('في الشهر')}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  );
+                }),
+            ]),
+          ]);
+        },
+      ),
+    );
   }
 }
