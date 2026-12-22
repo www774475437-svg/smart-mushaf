@@ -1359,8 +1359,8 @@ Color watchSubColor(Color ink) {
 }
 
 
-/// Which words of a tafsir or a translation belong to each part of a long ayah. «القرآن كروما» has cut
-/// them, word for word, for the tafsirs and translations it has done (chromaquran.com/align-ai); for an
+/// Which words of a tafsir or a translation belong to each part of a long ayah. One source with
+/// «القرآن كروما»: the server of the cutting, which cuts them word for word, text after text; for an
 /// ayah not cut yet, or a text that is not the same, the words are shared out in the measure of the ayah.
 class SubAlign {
   SubAlign._();
@@ -1371,8 +1371,66 @@ class SubAlign {
   /// The older store (some surahs only): asked when the server cannot be reached.
   static const _chroma = 'https://chromaquran.com/align-ai/';
 
-  /// What is cut so far: الميسّر and the English translation (others are added as their cutting is made).
-  static const Map<String, String> _editions = {'muyassar': 'ar.muyassar', 'en': 'en.sahih'};
+  /// The names the server of the cutting knows the texts by, against the app's own ids. Its texts are
+  /// taken from this app's own library, so the words count the same.
+  static const Map<String, String> _names = {
+    'muyassar': 'ar.muyassar',
+    'en': 'en.sahih',
+    'jalalayn': 'ar.jalalayn',
+    'mukhtasar': 'ar.mukhtasar',
+    'saadi': 'ar.saadi',
+    'zamanin': 'ar.zamanin',
+    'samani': 'ar.samani',
+    'baghawi': 'ar.baghawi',
+    'ik_tr': 'tr.ibnkathir',
+  };
+
+  /// [id] as the server names it; «المختصر» in another tongue goes by its tongue (mk_en → en.mukhtasar).
+  /// Null: a text the server does not cut.
+  static String? nameOf(String id) {
+    final n = _names[id];
+    if (n != null) return n;
+    final m = RegExp(r'^mk_([a-z]{2,3})$').firstMatch(id);
+    return m == null ? null : '${m[1]}.mukhtasar';
+  }
+
+  /// The texts whose cutting has begun, as the server's own list says (index.json). The first two are
+  /// known before the list is read; every other joins by itself the day the server begins it.
+  static Set<String> _live = {'ar.muyassar', 'en.sahih'};
+  static bool _listAsked = false;
+
+  /// Whether the server cuts [id] now.
+  static bool has(String id) {
+    _list();
+    final n = nameOf(id);
+    return n != null && _live.contains(n);
+  }
+
+  /// The list is kept on the phone and asked for again after six hours.
+  static void _list() {
+    if (_listAsked) return;
+    _listAsked = true;
+    final st = AppSettings.I;
+    final kept = st.textOf('alignLive');
+    if (kept.isNotEmpty) _live = {..._live, ...kept.split(',')};
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (now - st.numOf('alignLiveAt') < 6 * 3600) return;
+    () async {
+      try {
+        final r = await http.get(Uri.parse('${_server}index.json')).timeout(const Duration(seconds: 20));
+        final j = r.statusCode == 200 ? jsonDecode(utf8.decode(r.bodyBytes)) : null;
+        final e = j is Map ? j['editions'] : null;
+        if (e is Map && e.isNotEmpty) {
+          _live = {for (final k in e.keys) '$k'};
+          st.putNum('alignLiveAt', now);
+          st.setText('alignLive', _live.join(','));
+          return;
+        }
+      } catch (_) {}
+      // not reached: asked again in a while
+      Future.delayed(const Duration(minutes: 10), () => _listAsked = false);
+    }();
+  }
 
   /// A file kept on the phone is asked for again after these days, for the server goes on bettering it.
   static const _freshDays = 3;
@@ -1382,7 +1440,7 @@ class SubAlign {
   final Set<String> _none = {};
 
   /// Whether the parts of this tafsir or translation are cut by «القرآن كروما» for surah [s].
-  bool weighed(String id, int s) => _cut.containsKey('${_editions[id]}|$s');
+  bool weighed(String id, int s) => _cut.containsKey('${nameOf(id)}|$s');
 
   String part(String text, String id, int g, int chunk, int chunks, int nWords, {VoidCallback? onReady}) {
     if (chunks <= 1 || nWords <= 1 || text.isEmpty) return text;
@@ -1391,7 +1449,7 @@ class SubAlign {
     final per = (nWords / chunks).ceil();
     final from = (chunk * per).clamp(0, nWords), to = math.min(nWords, (chunk + 1) * per);
     final ay = QuranData.I.ayahs[g];
-    final ed = _editions[id];
+    final ed = has(id) ? nameOf(id) : null;
     List<int>? cut;
     if (ed != null) {
       final key = '$ed|${ay.s}';
@@ -1487,7 +1545,7 @@ class ReciterDots extends StatelessWidget {
   const ReciterDots(this.r, {super.key});
 
   static bool timed(Reciter r) => WordTiming.I.has(r);
-  static bool weighed(Reciter r) => timed(r) && SubAlign._editions.containsKey(AppSettings.I.textOf('wSub'));
+  static bool weighed(Reciter r) => timed(r) && SubAlign.has(AppSettings.I.textOf('wSub'));
 
   @override
   Widget build(BuildContext context) {
