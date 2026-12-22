@@ -17,6 +17,9 @@ concurrency:
 env:
   BUNDLE_ID: com.abualathari.quranChroma
   PROFILE_NAME: Chroma App Store
+  # تطبيق ساعة أبل (2026-12-22): يُضمّ ما دام الملف ios/Watch/ON موجوداً في quran-chroma؛ احذفه ليُبنى التطبيق بلا ساعة
+  WATCH_ID: com.abualathari.quranChroma.watchkitapp
+  WATCH_PROFILE: Chroma Watch Store
 
 jobs:
   ios:
@@ -55,6 +58,10 @@ jobs:
           # نموذج التعرّف على التلاوة وكاشف الموسيقى داخل التطبيق، فيعملان بلا إنترنت
           mkdir -p chroma/web/asr && cp chroma/asr/model.int8.onnx chroma/asr/yamnet.tflite chroma/web/asr/
           cd chroma/ios && xcodegen generate
+          if [ -f Watch/ON ]; then
+            echo "WATCH=1" >> "$GITHUB_ENV"; echo "with the Apple Watch app"
+            gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
+          fi
 
       - name: Register the app identifier and check the app record
         id: asc
@@ -62,14 +69,24 @@ jobs:
           if [ -z "$ASC_KEY_P8" ]; then echo "ready=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
           python3 tool/chroma_asc.py
+          # the watch app's own identifier
+          if [ "$WATCH" = "1" ]; then BUNDLE_ID=$WATCH_ID BUNDLE_NAME="Quran Chroma Watch" APPLE_SIGNIN=0 GITHUB_OUTPUT=/dev/null python3 tool/chroma_asc.py || true; fi
 
       - name: Build (unsigned archive)
         if: steps.asc.outputs.ready != '1'
         run: |
           cd chroma/ios
+          if [ "$WATCH" = "1" ]; then
+            # with the watch inside, each part is built for its own platform (no -sdk)
+            APPLE_TEAM_ID= ruby add_watch.rb
+            xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=$QC_VER CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40
+          else
           xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
             CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=$QC_VER CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40
+          fi
           ls "$RUNNER_TEMP/QC.xcarchive/Products/Applications"
 
       - name: Sign and upload to App Store Connect
@@ -96,10 +113,18 @@ jobs:
           PY
           fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID" \
             --provisioning_name "$PROFILE_NAME" --force --output_path "$RUNNER_TEMP/pp" --filename appstore.mobileprovision
+          PP="<key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string>"
+          if [ "$WATCH" = "1" ]; then
+            fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$WATCH_ID" \
+              --provisioning_name "$WATCH_PROFILE" --force --output_path "$RUNNER_TEMP/pp" --filename watch.mobileprovision
+            PP="$PP<key>${WATCH_ID}</key><string>${WATCH_PROFILE}</string>"
+          fi
           rm -f "$RUNNER_TEMP/asc.json"
-          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/appstore.mobileprovision")")
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$RUNNER_TEMP/pp/appstore.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          for F in "$RUNNER_TEMP"/pp/*.mobileprovision; do
+            UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$F")")
+            cp "$F" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          done
           cat > eo.plist <<EOF2
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -108,15 +133,25 @@ jobs:
           <key>teamID</key><string>${APPLE_TEAM_ID}</string>
           <key>signingStyle</key><string>manual</string>
           <key>signingCertificate</key><string>Apple Distribution</string>
-          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string></dict>
+          <key>provisioningProfiles</key><dict>${PP}</dict>
           <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF2
+          if [ "$WATCH" = "1" ]; then
+            # the watch app goes inside the iPhone app; add_watch.rb gives each part its own profile,
+            # so nothing about profiles is passed on this line, and no -sdk (each part builds for its own platform)
+            ( cd chroma/ios && ruby add_watch.rb && set -o pipefail && xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
+              OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ci.keychain-db" \
+              MARKETING_VERSION=$QC_VER CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40 )
+            ls "$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app/Watch"
+          else
           ( cd chroma/ios && set -o pipefail && xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
             CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
             OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ci.keychain-db" \
             MARKETING_VERSION=$QC_VER CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40 )
+          fi
           codesign -d --entitlements - "$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app" 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QC.xcarchive" -exportOptionsPlist eo.plist -exportPath "$RUNNER_TEMP/ipa"
           ls -la "$RUNNER_TEMP/ipa"

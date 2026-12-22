@@ -117,7 +117,9 @@ r = api('PATCH', f"/v1/appStoreVersions/{ver['id']}", {'data': {'type': 'appStor
 print('version', target, 'ok' if 'data' in r else 'NOT set')
 
 SETS = [('APP_IPHONE_67', sorted(glob.glob('chroma/docs/store/shot*.jpg'))),
-        ('APP_IPAD_PRO_3GEN_129', sorted(glob.glob('chroma/docs/store/ipad*.jpg')))]   # أبل تطلب صور الآيباد 13 بوصة لأن التطبيق يعمل عليه
+        ('APP_IPAD_PRO_3GEN_129', sorted(glob.glob('chroma/docs/store/ipad*.jpg'))),   # أبل تطلب صور الآيباد 13 بوصة لأن التطبيق يعمل عليه
+        # صور تطبيق الساعة (416×496، ساعة 46مم): تطلبها أبل ما دام البناء يحمل تطبيق الساعة (ios/Watch/ON في quran-chroma)
+        ('APP_WATCH_SERIES_10', sorted(glob.glob('chroma/docs/store/watch*.png')))]
 for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations").get('data', []):
     lid = loc['id']
     attrs = {'description': DESC, 'keywords': KEYS, 'supportUrl': SITE, 'marketingUrl': SITE, 'promotionalText': PROMO}
