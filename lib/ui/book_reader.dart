@@ -210,7 +210,10 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
           expand: false,
           initialChildSize: size,
           maxChildSize: 1.0,
-          minChildSize: 0.4,
+          minChildSize: 0.2,
+          snap: true,
+          snapSizes: const [0.5],
+          snapAnimationDuration: const Duration(milliseconds: 260),
           builder: (ctx, sc) => body(sc),
         ),
       );

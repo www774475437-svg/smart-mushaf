@@ -247,9 +247,12 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     final green = Theme.of(context).colorScheme.primary;
     return DraggableScrollableSheet(
       initialChildSize: 1.0,
-      minChildSize: 0.5,
       maxChildSize: 1.0,
       expand: false,
+      minChildSize: 0.2,
+      snap: true,
+      snapSizes: const [0.5],
+      snapAnimationDuration: const Duration(milliseconds: 260),
       builder: (ctx, sc) => Container(
         decoration: BoxDecoration(color: _bg(context), borderRadius: const BorderRadius.vertical(top: Radius.circular(26))),
         child: ListenableBuilder(

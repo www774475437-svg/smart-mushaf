@@ -352,10 +352,13 @@ class _AyahSheetState extends State<AyahSheet> {
   Widget build(BuildContext context) {
     final green = Theme.of(context).colorScheme.primary;
     return DraggableScrollableSheet(
-      initialChildSize: 0.62,
-      minChildSize: 0.35,
+      initialChildSize: 0.5,
       maxChildSize: 1.0,
       expand: false,
+      minChildSize: 0.2,
+      snap: true,
+      snapSizes: const [0.5],
+      snapAnimationDuration: const Duration(milliseconds: 260),
       builder: (ctx, sc) => Container(
         decoration: BoxDecoration(
           color: _sheetBg(context),

@@ -898,8 +898,11 @@ class _BookPickerState extends State<_BookPicker> {
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 1.0,
-      minChildSize: 0.5,
       maxChildSize: 1.0,
+      minChildSize: 0.2,
+      snap: true,
+      snapSizes: const [0.5],
+      snapAnimationDuration: const Duration(milliseconds: 260),
       builder: (c, sc) => GlassSheet(
         handle: true,
         child: Column(children: [
@@ -1094,8 +1097,12 @@ Future<void> showLanguagePicker(BuildContext context) {
     isScrollControlled: true,
     builder: (c) => DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.6,
+      initialChildSize: 0.5,
       maxChildSize: 1.0,
+      minChildSize: 0.2,
+      snap: true,
+      snapSizes: const [0.5],
+      snapAnimationDuration: const Duration(milliseconds: 260),
       builder: (c, sc) => ListView(controller: sc, children: [
         Center(child: Text(tr('اللغة'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
         Padding(
@@ -1134,11 +1141,23 @@ Future<void> showRiwayaChoice(BuildContext context) => showModalBottomSheet<void
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const _RiwayaChoice(),
+      // like every long sheet: it opens to the one line at the top, a pull down rests it in the middle,
+      // and a quick one, or another from the middle, closes it
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 1.0,
+        maxChildSize: 1.0,
+        minChildSize: 0.2,
+        snap: true,
+        snapSizes: const [0.5],
+        snapAnimationDuration: const Duration(milliseconds: 260),
+        builder: (_, sc) => _RiwayaChoice(sc: sc),
+      ),
     );
 
 class _RiwayaChoice extends StatefulWidget {
-  const _RiwayaChoice();
+  final ScrollController sc;
+  const _RiwayaChoice({required this.sc});
   @override
   State<_RiwayaChoice> createState() => _RiwayaChoiceState();
 }
@@ -1303,11 +1322,11 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
 
     return SafeArea(
       top: false,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: Column(children: [
         // the head stays put above the list: the sheet is dragged down by it, as by its handle
         SheetHeader(title: tr('الرواية والطبعة'), sub: mushafEditionLabel()),
-        Flexible(
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(14, 0, 14, 16), children: [
+        Expanded(
+          child: ListView(controller: widget.sc, padding: const EdgeInsets.fromLTRB(14, 0, 14, 16), children: [
         head(tr('رواية حفص عن عاصم'), sub: tr('مصحف المدينة بصفحاته')),
         card([
           printRow(2, tr('طبعة 1421هـ'), tr('طبعة مجمع الملك فهد المعتمدة اليوم • في التطبيق، وبألوان التجويد')),
