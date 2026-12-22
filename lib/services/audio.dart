@@ -54,6 +54,9 @@ class AudioCtl extends ChangeNotifier {
   /// The app's icon, as the picture of what plays on the lock screen and in the control centre, like every
   /// other app that plays; the icon the reader chose for his home screen, if he chose one.
   Uri? _art;
+
+  /// The name of the app's icon now on his home screen, to show it small where the app signs its work.
+  String artKey = 'goldbook';
   Future<void> prepArt() async {
     if (kIsWeb || _docs.isEmpty) return;
     try {
@@ -62,6 +65,7 @@ class AudioCtl extends ChangeNotifier {
       for (final i in kAppIcons) {
         if (i.$1 == cur) key = i.$2;
       }
+      artKey = key;
       final f = File('$_docs/now_art_$key.png');
       if (!f.existsSync()) {
         final data = await rootBundle.load('assets/images/icon_$key.png');

@@ -964,6 +964,18 @@ class _WatchStageState extends State<WatchStage> {
                   );
                 }),
               Row(children: [
+                // the app's own icon, small, before the reciter's name: the stage is signed by the app
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular((u * 0.03).clamp(10.0, 16.0) * 0.32),
+                    child: Image.asset('assets/images/icon_${a.artKey}.png',
+                        width: (u * 0.03).clamp(10.0, 16.0) * 1.45,
+                        height: (u * 0.03).clamp(10.0, 16.0) * 1.45,
+                        cacheWidth: 96,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  ),
+                ),
                 Flexible(
                   child: Text(a.customTitle == null ? r.name : (a.customSub ?? ''),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: (u * 0.03).clamp(10.0, 16.0), fontWeight: FontWeight.w600)),

@@ -216,6 +216,15 @@ class _ReciterSheetState extends State<_ReciterSheet> {
   }
 
   /// What sets this recitation apart from his others: its style or riwaya, or how it plays.
+  static String _bare(String n) => normalizeAr(n.split('(').first.trim()).replaceAll(' ', '');
+
+  /// The kind in brackets after his name: مرتل, مجود, معلم, آية بآية, or his riwaya when not حفص.
+  static String _style(Reciter r) {
+    if (r.perAyah && !r.id.startsWith('tr:')) return 'آية بآية';
+    final st = Reciters.styleOf(r);
+    return Reciters.isHafs(r) ? st : '$st، ${Reciters.riwayaOf(r).split(' ').first}';
+  }
+
   static String _kindOf(Reciter r) => r.sub.isNotEmpty ? r.sub : (r.perAyah ? 'آية بآية' : 'سورة كاملة');
 
   Widget _reciter(Reciter r) {
@@ -223,7 +232,18 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     final green = Theme.of(context).colorScheme.primary;
     return ListTile(
       leading: _mark(sel),
-      title: Text(r.name, style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, fontSize: 16.5, color: sel ? green : null)),
+      // the name, and after it, a little smaller, what kind of recitation it is: (مرتل) (مجود)…
+      title: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: r.name.split('(').first.trim()),
+          if (r.id != kMukhtasarId)
+            TextSpan(
+              text: ' (${_style(r)})',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: (sel ? green : Theme.of(context).hintColor)),
+            ),
+        ]),
+        style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, fontSize: 16.5, color: sel ? green : null),
+      ),
       subtitle: r.id == kMukhtasarId
           ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', style: const TextStyle(color: kGoldDeep))
           : Text(tr(_kindOf(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
@@ -263,7 +283,23 @@ class _ReciterSheetState extends State<_ReciterSheet> {
             final seen = <String>{};
             final list = <Reciter>[];
             // a search looks through every reciter the app knows, each of his recitations on its own row
+            // the same voice is listed once: a recitation the app times word by word stands for the same
+            // reciter's plain copy of it (the same files on mp3quran), for his ayah-by-ayah copy, and for
+            // his teaching mushaf; his other kinds (the mujawwad) keep their rows
+            final timedBase = {for (final t in rs.timed) t.base};
+            final timedHafs = {for (final t in rs.timed) if (Reciters.isHafs(t)) _bare(t.name)};
+            bool twin(Reciter r) {
+              if (r.custom || r.timed || r.id == rs.hajuri.id) return false;
+              if (timedBase.contains(r.base)) return true;
+              final k = _bare(r.name);
+              if (!timedHafs.contains(k)) return false;
+              if (r.perAyah) return true;
+              final st = Reciters.styleOf(r);
+              return Reciters.isHafs(r) && (st == 'مرتل' || st == 'معلم');
+            }
+
             for (final r in [rs.hajuri, ...rs.timed, ...rs.perAyah, ...rs.custom, if (q.isNotEmpty) ...rs.all]) {
+              if (twin(r)) continue;
               // in a search each of his recitations has its own row, told apart by its kind; the same
               // recitation from two sources shows once
               final key = q.isNotEmpty ? '${normalizeAr(r.name)}|${_kindOf(r)}' : normalizeAr(r.name.split('(').first.trim());

@@ -395,9 +395,9 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   // ---------- auto scroll ----------
-  Future<void> _startAuto() async {
+  Future<void> _startAuto({bool ask = false}) async {
     // the mushaf itself: sideways or upward is asked first, unless the reader fixed his choice
-    if (AppSettings.I.books.isEmpty && !readWayFixed()) {
+    if (AppSettings.I.books.isEmpty && (ask || !readWayFixed())) {
       final v = await askReadWay(context);
       if (v == null || !mounted) return;
     }
@@ -1112,8 +1112,9 @@ class _MushafScreenState extends State<MushafScreen> {
                                 Icon(Sf.auto_stories_rounded, color: ic, size: cs * 0.36),
                               ])),
                         // the same buttons whatever is open: the mushaf, a tafsir or another book
+                          // pressed long, the choice of the way comes back, even when he fixed it
                           mark(autoOn ? Sf.pause_circle_outline_rounded : Sf.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
-                              color: autoOn ? col.accent : null),
+                              color: autoOn ? col.accent : null, onLong: autoOn ? null : () => _startAuto(ask: true)),
                         mark(Sf.settings_outlined, 'خيارات القراءة', () => showReadingOptions(context, onAutoChanged: () {
                               if (autoOn) _schedule();
                             })),

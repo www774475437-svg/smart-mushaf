@@ -363,6 +363,16 @@ class _StageSettingsListState extends State<StageSettingsList> {
   /// A list of choices open in place: 'q' quality, 's' speed.
   String? _sub;
 
+  static Color _tint(String title) => switch (title) {
+        'سرعة التشغيل' => const Color(0xFFFF3B30),
+        'الجودة' => const Color(0xFF8E8E93),
+        'تحت الآية' => const Color(0xFFFF9500),
+        'إعادة التشغيل' => const Color(0xFF34C759),
+        'التشغيل التلقائي' => const Color(0xFF5856D6),
+        'قفل الشاشة' => const Color(0xFF636366),
+        _ => const Color(0xFF007AFF),
+      };
+
   Widget _row(IconData i, String title, String value, VoidCallback onTap, {bool chevron = true, Widget? trailing}) {
     final ink = Theme.of(context).colorScheme.onSurface;
     final soft = softInk(context);
@@ -374,8 +384,14 @@ class _StageSettingsListState extends State<StageSettingsList> {
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(20, 13, 14, 13),
         child: Row(children: [
-          Icon(i, size: 23, color: ink),
-          const SizedBox(width: 16),
+          // as the iPhone's own Settings: each row's sign in white on its own coloured tile
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: _tint(title), borderRadius: BorderRadius.circular(8)),
+            child: Icon(i, size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: 14),
           Expanded(child: Text(tr(title), style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: ink))),
           if (value.isNotEmpty) Text(tr(value), style: TextStyle(fontSize: 14, color: soft, fontWeight: FontWeight.w600)),
           if (trailing != null) trailing,
@@ -458,11 +474,17 @@ class _StageSettingsListState extends State<StageSettingsList> {
 }
 
 /// The settings of the video in a sheet of glass.
-Future<void> showStageSettings(BuildContext context, {required VoidCallback onLock}) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (c) => SafeArea(top: false, child: StageSettingsList(onLock: onLock, onClose: () => Navigator.of(c).maybePop())),
+/// It opens out of its button at the side, as the reading options of the mushaf do.
+Future<void> showStageSettings(BuildContext context, {required VoidCallback onLock}) => showGlassPanel<void>(
+      context,
+      builder: (c) => SafeArea(
+        top: false,
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: StageSettingsList(onLock: onLock, onClose: () => Navigator.of(c).maybePop()),
+        ),
+      ),
     );
 
 /// Makes the video of the surah being recited, as the stage shows it, and keeps it in the photos; a sheet
