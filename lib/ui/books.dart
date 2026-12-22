@@ -1130,7 +1130,7 @@ Future<void> showLanguagePicker(BuildContext context) {
 /// What the mushaf shows now, in words: the reading and the printing.
 String mushafEditionLabel() {
   final rw = AppSettings.I.riwaya;
-  if (rw != 'hafs') return 'رواية ${riwayaById(rw).name} • نصّها سورةً سورة';
+  if (rw != 'hafs') return 'رواية ${riwayaById(rw).name} • طبعة مجمع الملك فهد';
   return 'رواية حفص عن عاصم • ${AppSettings.I.numOf('mushafEd', 2) == 1 ? 'الطبعة الأولى 1405هـ' : 'طبعة 1421هـ'}';
 }
 
@@ -1232,9 +1232,11 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
     if (!mounted) return;
     final nav = Navigator.of(context);
     nav.pop();
-    // another reading opens at the surah being read, in its own text
-    final s = QuranData.I.surahOfPage(UserStore.I.lastPage.clamp(1, 604));
-    nav.push(MaterialPageRoute(builder: (_) => RiwayaReader(riwayaId: r.id, surah: s)));
+    // another reading opens as its own mushaf, at the place being read
+    final q = QuranData.I;
+    final ids = q.pageAyahs[UserStore.I.lastPage.clamp(1, 604)];
+    final ay = ids.isEmpty ? null : q.ayahs[ids.first];
+    nav.push(MaterialPageRoute(builder: (_) => RiwayaReader(riwayaId: r.id, surah: ay?.s ?? 1, ayah: ay?.a ?? 1)));
   }
 
   @override
@@ -1332,7 +1334,7 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
           printRow(2, tr('طبعة 1421هـ'), tr('طبعة مجمع الملك فهد المعتمدة اليوم • في التطبيق، وبألوان التجويد')),
           printRow(1, tr('الطبعة الأولى 1405هـ'), tr('أول طبعات مجمع الملك فهد • بخطها وترتيب أسطرها'), extra: oldLine),
         ]),
-        head(tr('الروايات الأخرى'), sub: tr('نصّها سورةً سورة')),
+        head(tr('الروايات الأخرى'), sub: tr('مصاحف مجمع الملك فهد بصفحاتها')),
         card([
           for (final r in kRiwayat.where((r) => r.id != 'hafs'))
             ListTile(
@@ -1349,7 +1351,7 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-          child: Text(tr('صفحات المصحف برواية حفص. والروايات الأخرى تُعرض بنصّها الصحيح سورةً سورة، وتُقرأ بلا إنترنت بعد تحميلها.'),
+          child: Text(tr('كل رواية تُعرض مصحفاً بصفحاتها وأسطرها كما طبعها مجمع الملك فهد، وبخطها الخاص، وتُقرأ بلا إنترنت بعد تحميلها.'),
               style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
         ),
           ]),
