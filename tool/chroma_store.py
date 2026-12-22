@@ -120,8 +120,10 @@ SETS = [('APP_IPHONE_67', sorted(glob.glob('chroma/docs/store/shot*.jpg'))),
         ('APP_IPAD_PRO_3GEN_129', sorted(glob.glob('chroma/docs/store/ipad*.jpg'))),   # أبل تطلب صور الآيباد 13 بوصة لأن التطبيق يعمل عليه
         # صور تطبيق الساعة (416×496، ساعة 46مم): تطلبها أبل ما دام البناء يحمل تطبيق الساعة (ios/Watch/ON في quran-chroma)
         ('APP_WATCH_SERIES_10', sorted(glob.glob('chroma/docs/store/watch*.png')))]
-for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations").get('data', []):
+for loc in api('GET', f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations?limit=200").get('data', []):
     lid = loc['id']
+    if loc['attributes']['locale'] != 'ar-SA':   # بقية اللغات يملؤها chroma-world.yml (نصوص وصور بلغتها)، فلا تُكتب فوقها العربية
+        print('kept as it is:', loc['attributes']['locale']); continue
     attrs = {'description': DESC, 'keywords': KEYS, 'supportUrl': SITE, 'marketingUrl': SITE, 'promotionalText': PROMO}
     if live:
         attrs['whatsNew'] = NEWS

@@ -1,0 +1,136 @@
+name: Chroma store pages in all languages
+
+# «القرآن كروما» وحده: صفحته في المتاجر بكل اللغات. النصوص من محرّك الترجمة، والصور نفسها بعنوان كل لغة.
+# الأدوات كلها في quran-chroma (docs/store/tools)، وهذا الملف يشغّلها فقط لأن مفاتيح المتاجر هنا.
+#   do=texts  تقرير فقط: أي اللغات اكتملت نصوصها (لا يرفع شيئاً)
+#   do=pics   يصنع الصور ويحفظها مرفقاً للمعاينة (لا يرفع شيئاً)
+#   do=apple | mac | play | all   يرفع إلى المتجر. pics_run = رقم تشغيل سابق صُنعت فيه الصور وروجعت، فتُرفع هي نفسها
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        default: 'texts'
+      langs:
+        description: 'رموز لغات مختارة بينها فاصلة (فارغ = الكل)'
+        default: ''
+      pics_run:
+        description: 'رقم تشغيل سابق فيه الصور (اختياري)'
+        default: ''
+      names:
+        description: 'اسم التطبيق وسطره بكل لغة في أبل (1)'
+        default: '1'
+      primary:
+        description: 'اللغة الأساسية للصفحة (مثل en-US)، فارغ = لا تغيير'
+        default: ''
+      submit:
+        description: 'إرسال نسخة الماك للمراجعة بعد الرفع (1)'
+        default: '0'
+      min_build:
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      DO: ${{ inputs.do }}
+      LANGS: ${{ inputs.langs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: www774475437-svg/quran-chroma
+          path: chroma
+          sparse-checkout: |
+            docs/store
+            web/icon-512.png
+      - name: Texts
+        run: python3 chroma/docs/store/tools/texts.py "$RUNNER_TEMP/texts.json" $(echo "$LANGS" | tr ',' ' ')
+      - name: Pictures from an earlier run
+        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: chroma-store-pictures
+          path: ${{ runner.temp }}/out
+          run-id: ${{ inputs.pics_run }}
+          github-token: ${{ github.token }}
+      - name: Make the pictures
+        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        run: |
+          set -e
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q fonts-noto-core fonts-noto-cjk fonts-noto-extra fonts-noto-ui-core >/dev/null
+          python3 -m pip install -q playwright pillow
+          python3 -m playwright install chromium >/dev/null
+          cd chroma/docs/store/tools
+          export UI=en OUT="$RUNNER_TEMP/raw/en/" CHROME=1
+          shot() { python3 shoot.py > "$RUNNER_TEMP/$TAG.log" 2>&1 || { echo "capture $TAG failed"; tail -5 "$RUNNER_TEMP/$TAG.log"; }; tail -1 "$RUNNER_TEMP/$TAG.log"; }
+          ( THEME=dark  TAG=pd BGS='[1,2,3]' shot ) & ( THEME=light TAG=pl BGS='[3,1,2]' shot ) & wait
+          ( THEME=dark  TAG=td VW=1180 VH=820 DSF=2 ASPECT=16:9 shot ) & ( THEME=light TAG=tl VW=1180 VH=820 DSF=2 ASPECT=16:9 shot ) & wait
+          ( THEME=dark  TAG=md VW=1440 VH=900 DSF=2 ASPECT=16:9 BGS='[2,1,3]' shot ) & ( THEME=light TAG=ml VW=1440 VH=900 DSF=2 ASPECT=16:9 BGS='[1,3,2]' shot ) & wait
+          ls "$RUNNER_TEMP/raw/en" | wc -l
+          test "$(ls "$RUNNER_TEMP/raw/en" | wc -l)" -ge 84
+          # العربية لا تُصنع هنا: صورها في docs/store كما راجعها صاحب التطبيق
+          CODES=$(python3 -c "import json,sys; print(' '.join(c for c in json.load(open(sys.argv[1], encoding='utf-8')) if c != 'ar'))" "$RUNNER_TEMP/texts.json")
+          A=$(echo $CODES | tr ' ' '\n' | awk 'NR%2==1' | tr '\n' ' '); B=$(echo $CODES | tr ' ' '\n' | awk 'NR%2==0' | tr '\n' ' ')
+          ( python3 world.py "$RUNNER_TEMP/raw" "$RUNNER_TEMP/out" "$RUNNER_TEMP/texts.json" $A | tail -3 ) &
+          ( [ -z "$B" ] || python3 world.py "$RUNNER_TEMP/raw" "$RUNNER_TEMP/out2" "$RUNNER_TEMP/texts.json" $B | tail -3 ) &
+          wait
+          [ -d "$RUNNER_TEMP/out2" ] && cp -r "$RUNNER_TEMP/out2/." "$RUNNER_TEMP/out/" && rm -rf "$RUNNER_TEMP/out2"
+          python3 sheets.py "$RUNNER_TEMP/out" "$RUNNER_TEMP/sheets"
+          ls "$RUNNER_TEMP/out" | wc -l; du -sh "$RUNNER_TEMP/out" | cut -f1
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        with:
+          name: chroma-store-pictures
+          path: ${{ runner.temp }}/out
+          retention-days: 5
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        with:
+          name: chroma-store-sheets
+          path: |
+            ${{ runner.temp }}/sheets
+            ${{ runner.temp }}/texts.json
+          retention-days: 5
+      - name: App Store (iPhone and iPad)
+        if: ${{ inputs.do == 'apple' || inputs.do == 'all' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAT: IOS
+          NAMES: ${{ inputs.names }}
+          PRIMARY: ${{ inputs.primary }}
+        run: |
+          python3 -m pip install -q pyjwt cryptography
+          TEXTS="$RUNNER_TEMP/texts.json" PICS="$RUNNER_TEMP/out" python3 chroma/docs/store/tools/apple_world.py
+      - name: App Store (Mac)
+        if: ${{ always() && (inputs.do == 'mac' || inputs.do == 'all') }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAT: MAC_OS
+          SUBMIT: ${{ inputs.submit }}
+          MIN_BUILD: ${{ inputs.min_build }}
+        run: |
+          python3 -m pip install -q pyjwt cryptography
+          TEXTS="$RUNNER_TEMP/texts.json" PICS="$RUNNER_TEMP/out" python3 chroma/docs/store/tools/apple_world.py
+      - uses: google-github-actions/auth@v2
+        if: ${{ always() && (inputs.do == 'play' || inputs.do == 'all') }}
+        with:
+          workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Google Play
+        if: ${{ always() && (inputs.do == 'play' || inputs.do == 'all') }}
+        env:
+          DEFAULT: ${{ inputs.primary }}
+        run: |
+          python3 -m pip install -q google-auth requests
+          TEXTS="$RUNNER_TEMP/texts.json" PICS="$RUNNER_TEMP/out" python3 chroma/docs/store/tools/play_world.py
