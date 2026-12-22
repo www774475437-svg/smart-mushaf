@@ -86,8 +86,21 @@ jobs:
           flutter pub get
           dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
 
+      - name: The version, the same as the iPhone's (year.month.release of that month)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          M=$(date -u +%Y-%m)
+          FROM="${M}-01T00:00:00Z"
+          [ "$M" = "2026-12" ] && FROM="2026-12-22T09:30:00Z"
+          N=$(gh api "repos/${{ github.repository }}/actions/workflows/ios.yml/runs?status=success&created=%3E%3D${FROM}&per_page=100" --jq '.workflow_runs | length' 2>/dev/null || echo 0)
+          case "$N" in ''|*[!0-9]*) N=0;; esac
+          [ "$N" -lt 1 ] && N=1
+          echo "MAC_VER=$(date -u +%Y).$(date -u +%-m).$N" >> "$GITHUB_ENV"
+          echo "version $(date -u +%Y).$(date -u +%-m).$N"
+
       - name: Build (Intel and Apple chips together)
-        run: flutter build macos --release --build-name=$MAC_VER --build-number=$MAC_BUILD --dart-define=BUILD=$MAC_BUILD ${{ inputs.store && '--dart-define=STORE=1' || '' }}
+        run: flutter build macos --release --build-name=$MAC_VER --build-number=$MAC_BUILD --dart-define=BUILD=$MAC_BUILD --dart-define=VER=$MAC_VER ${{ inputs.store && '--dart-define=STORE=1' || '' }}
 
       - name: Try the app on this Mac and take pictures
         run: |
