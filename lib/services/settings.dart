@@ -190,6 +190,9 @@ class AppSettings extends ChangeNotifier {
   String get lang => _p.getString('lang') ?? 'ar';
   set lang(String v) => _set('lang', v);
 
+  /// Whether a language was ever set (by him, or from his phone's language on the first opening).
+  bool get langSet => _p.containsKey('lang');
+
   bool get bookMulti => _p.getBool('bookMulti') ?? false;
   set bookMulti(bool v) => _set('bookMulti', v);
 

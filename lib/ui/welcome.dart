@@ -112,7 +112,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               OutlinedButton.icon(
                 onPressed: _language,
                 icon: const Icon(Sf.language_rounded, size: 18),
-                label: Text(tr('العربية')),
+                label: Text(langName(AppSettings.I.lang)),
                 style: OutlinedButton.styleFrom(foregroundColor: kEmeraldDark, padding: const EdgeInsets.symmetric(horizontal: 12)),
               ),
             ]),
@@ -145,7 +145,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(tr('لغة التطبيق'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-                            Text(tr('العربية'), style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                            Text(langName(AppSettings.I.lang), style: const TextStyle(fontSize: 13, color: Colors.black54)),
                           ]),
                         ),
                         Text(tr('تغيير'), style: const TextStyle(fontWeight: FontWeight.w700, color: kEmeraldDark)),

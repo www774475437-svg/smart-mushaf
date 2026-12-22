@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'lang_pack.dart';
 import 'settings.dart';
 import 'tr_en.dart';
 
@@ -7,15 +8,21 @@ import 'tr_en.dart';
 const _rtl = {'ar', 'ur', 'ku', 'fa', 'ps'};
 
 /// Whether the interface runs from right to left in the chosen language.
-bool get uiRtl => _rtl.contains(AppSettings.I.lang);
+bool get uiRtl => _rtl.contains(AppSettings.I.lang) || LangPack.rtl(AppSettings.I.lang);
 TextDirection get uiDir => uiRtl ? TextDirection.rtl : TextDirection.ltr;
 
-/// A text of the interface in the chosen language. The Arabic text is the key; a text
-/// with no translation yet is shown in English, and failing that as it is.
+/// A text of the interface in the chosen language. The Arabic text is the key. Arabic and
+/// English are inside the app; another language comes from its pack ([LangPack]), with the
+/// few names written by hand below before it. A text with no translation yet is shown in
+/// English, and failing that as it is.
 String tr(String s) {
   final l = AppSettings.I.lang;
   if (l == 'ar') return s;
-  return _core[l]?[s] ?? _en[s] ?? kEnMore[s] ?? s;
+  if (l != 'en') {
+    final own = _core[l]?[s] ?? LangPack.I.of(l, s);
+    if (own != null) return own;
+  }
+  return _en[s] ?? kEnMore[s] ?? LangPack.I.of('en', s) ?? s;
 }
 
 /// The names seen first (the bar and the main headings) in the other languages.

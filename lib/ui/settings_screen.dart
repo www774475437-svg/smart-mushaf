@@ -8,6 +8,7 @@ import '../data/reciters.dart';
 import '../data/layout.dart';
 import '../data/riwaya.dart';
 import '../data/tafsir.dart';
+import '../services/lang_pack.dart';
 import '../services/settings.dart';
 import 'about_screen.dart';
 import 'help_screen.dart';
@@ -780,7 +781,13 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
     for (final t in lib.where((t) => t.group == 'lang')) {
       (langs[t.langName] ??= []).add(t);
     }
+    // English first, then the phone's own language, then the rest as they come
     final names = langs.keys.toList();
+    final at = {for (var i = 0; i < names.length; i++) names[i]: i};
+    names.sort((a, b) {
+      final ra = LangPack.rank(langs[a]!.first.lang), rb = LangPack.rank(langs[b]!.first.lang);
+      return ra != rb ? ra.compareTo(rb) : at[a]!.compareTo(at[b]!);
+    });
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('المكتبة والتفاسير'))),
       body: ListView(

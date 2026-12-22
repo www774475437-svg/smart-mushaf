@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/lang_pack.dart';
+
 String pad3(int n) => n.toString().padLeft(3, '0');
 
 /// «المختصر الصوتي»: the recorded tafsir (each ayah is recited, then explained).
@@ -121,12 +123,12 @@ const List<List<String>> _everyAyah = [
   ['Sahl_Yassin_128kbps', 'سهل ياسين'],
 ];
 
-/// Spoken translations of the meanings, ayah by ayah (EveryAyah): folder, language, reader.
+/// Spoken translations of the meanings, ayah by ayah (EveryAyah): folder, language, reader, language code.
 const List<List<String>> _spoken = [
-  ['English/Sahih_Intnl_Ibrahim_Walk_192kbps', 'الإنجليزية', 'إبراهيم ووك'],
-  ['translations/urdu_shamshad_ali_khan_46kbps', 'الأردية', 'شمشاد علي خان'],
-  ['translations/besim_korkut_ajet_po_ajet', 'البوسنية', 'بسيم كوركوت'],
-  ['translations/azerbaijani/balayev', 'الأذرية', 'بالاييف'],
+  ['English/Sahih_Intnl_Ibrahim_Walk_192kbps', 'الإنجليزية', 'إبراهيم ووك', 'en'],
+  ['translations/urdu_shamshad_ali_khan_46kbps', 'الأردية', 'شمشاد علي خان', 'ur'],
+  ['translations/besim_korkut_ajet_po_ajet', 'البوسنية', 'بسيم كوركوت', 'bs'],
+  ['translations/azerbaijani/balayev', 'الأذرية', 'بالاييف', 'az'],
 ];
 
 dynamic _decode(String s) => jsonDecode(s);
@@ -152,9 +154,12 @@ class Reciters extends ChangeNotifier {
       'https://quran-align.www774475437.workers.dev/a/hajuri/',
       sub: 'مصحف مرتل • تلاوة متصلة', readId: 90001);
 
-  /// The meanings read aloud in other languages.
+  /// The meanings read aloud in other languages: English first, then the phone's own language, then the rest.
   final List<Reciter> spoken = [
-    for (final r in _spoken)
+    for (final r in [..._spoken]..sort((a, b) {
+        final ra = LangPack.rank(a[3]), rb = LangPack.rank(b[3]);
+        return ra != rb ? ra.compareTo(rb) : _spoken.indexOf(a).compareTo(_spoken.indexOf(b));
+      }))
       Reciter('tr:${r[0]}', 'معاني القرآن ب${r[1]}', RecKind.ayah, 'https://everyayah.com/data/${r[0]}/', sub: r[2]),
   ];
   /// Kept inside the app so the first listening works before the list of reciters arrives.

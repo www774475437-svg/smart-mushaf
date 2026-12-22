@@ -8,6 +8,8 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import '../services/audio.dart';
+import '../services/lang_list.dart';
+import '../services/lang_pack.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import 'common.dart';
@@ -889,7 +891,12 @@ class _BookPickerState extends State<_BookPicker> {
     for (final t in svc.library.where((t) => t.group == 'lang')) {
       langs.putIfAbsent(t.langName, () => []).add(t);
     }
-    final langNames = langs.keys.toList()..sort();
+    // English first, then the phone's own language, then the rest by name
+    final langNames = langs.keys.toList()
+      ..sort((a, b) {
+        final ra = LangPack.rank(langs[a]!.first.lang), rb = LangPack.rank(langs[b]!.first.lang);
+        return ra != rb ? ra.compareTo(rb) : a.compareTo(b);
+      });
 
     return DraggableScrollableSheet(
       expand: false,
@@ -1071,6 +1078,9 @@ const Map<String, String> kLangNative = {
   'tl': 'Filipino',
 };
 
+/// The name of a language as its people write it.
+String langName(String code) => kLangNative[code] ?? LangPack.nativeName(code) ?? code;
+
 /// Choosing a language: the meanings under every ayah turn to it at once, and so does the
 /// voice that reads them. Arabic brings the mushaf back alone.
 Future<void> applyLanguage(BuildContext context, String code) async {
@@ -1084,8 +1094,17 @@ Future<void> applyLanguage(BuildContext context, String code) async {
   }
   final svc = TafsirService.I;
   final mine = svc.library.where((t) => t.group == 'lang' && t.lang == code).toList();
+  // the interface's own pack for this language: a short wait for it, so the pages turn at once
+  final pack = LangPack.I.use(code).timeout(const Duration(seconds: 4), onTimeout: () {});
   if (mine.isEmpty) {
-    toast(context, tr('لا ترجمة لهذه اللغة بعد'));
+    if (!LangPack.has(code)) {
+      toast(context, tr('لا ترجمة لهذه اللغة بعد'));
+      return;
+    }
+    // no translation of the meanings in this language yet: the interface alone turns to it
+    await pack;
+    st.lang = code;
+    if (context.mounted) toast(context, langName(code));
     return;
   }
   final t = mine.firstWhere((t) => svc.downloaded.contains(t.id), orElse: () => mine.first);
@@ -1098,10 +1117,11 @@ Future<void> applyLanguage(BuildContext context, String code) async {
       return;
     }
   }
+  await pack;
   st.lang = code;
   st.books = [...[for (final b in st.books) if (svc.byId(b).lang == 'ar') b], t.id];
   if (st.books.length > 1) st.bookMulti = true;
-  if (context.mounted) toast(context, '${kLangNative[code] ?? t.langName}: ${t.name}');
+  if (context.mounted) toast(context, '${kLangNative[code] ?? LangPack.nativeName(code) ?? t.langName}: ${t.name}');
 }
 
 Future<void> showLanguagePicker(BuildContext context) {
@@ -1110,8 +1130,20 @@ Future<void> showLanguagePicker(BuildContext context) {
   for (final t in svc.library.where((t) => t.group == 'lang')) {
     codes.putIfAbsent(t.lang, () => t.langName);
   }
-  // the languages with a native name first, in the order of the list above
-  final order = [...kLangNative.keys.where(codes.containsKey), ...codes.keys.where((k) => !kLangNative.containsKey(k))];
+  // the languages the interface has a pack for, even with no translation of the meanings yet
+  final packOnly = <String>{};
+  for (final c in kPackLangs.keys) {
+    final k = LangPack.appCode(c);
+    if (!codes.containsKey(k)) {
+      codes[k] = '';
+      packOnly.add(k);
+    }
+  }
+  // Arabic, English and the phone's own language first; then those with a native name in the
+  // order of the list above; then the rest
+  final dev = LangPack.device();
+  final rest = [...kLangNative.keys.where(codes.containsKey), ...codes.keys.where((k) => !kLangNative.containsKey(k))];
+  final order = <String>{'ar', if (codes.containsKey('en')) 'en', if (dev != null && codes.containsKey(dev)) dev, ...rest}.toList();
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -1133,8 +1165,10 @@ Future<void> showLanguagePicker(BuildContext context) {
         ),
         for (final k in order)
           ListTile(
-            title: Text(kLangNative[k] ?? codes[k]!, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: kLangNative.containsKey(k) && k != 'ar' ? Text(codes[k]!, style: const TextStyle(fontSize: 12)) : null,
+            title: Text(kLangNative[k] ?? LangPack.nativeName(k) ?? codes[k]!, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: k != 'ar' && !packOnly.contains(k) && (kLangNative.containsKey(k) || LangPack.nativeName(k) != null)
+                ? Text(codes[k]!, style: const TextStyle(fontSize: 12))
+                : null,
             trailing: AppSettings.I.lang == k ? const Icon(Sf.check_rounded, color: kEmerald) : null,
             onTap: () {
               Navigator.pop(c);

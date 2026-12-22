@@ -17,6 +17,7 @@ import 'data/reciters.dart';
 import 'data/tafsir.dart';
 import 'services/audio.dart';
 import 'services/majlis_store.dart';
+import 'services/lang_pack.dart';
 import 'services/settings.dart';
 import 'services/rate_ask.dart';
 import 'services/word_timing.dart';
@@ -53,6 +54,17 @@ import 'ui/settings_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppSettings.I.init();
+  // The interface's language. On the very first opening it is the phone's own language (Arabic
+  // and English are inside the app; another language waits a moment for its pack); he changes
+  // it from the top of the welcome page. Store pictures are taken in Arabic unless UILANG says otherwise.
+  const forced = String.fromEnvironment('UILANG');
+  final firstOpen = !AppSettings.I.langSet && !AppSettings.I.seenWelcome;
+  if (forced.isNotEmpty) {
+    if (LangPack.has(forced)) AppSettings.I.lang = forced;
+  } else if (firstOpen && !Demo.on && !AppSettings.shots) {
+    AppSettings.I.lang = LangPack.device() ?? 'en';
+  }
+  final pack = LangPack.I.use(AppSettings.I.lang);
   WidgetsBinding.instance.addObserver(_Bright());
   await UserStore.I.init();
   await Reciters.I.init();
@@ -74,6 +86,8 @@ Future<void> main() async {
   } catch (_) {}
   CarWatch.start();
   WirdRun.I.load();
+  // the language kept on the device is read by now; a new one is given a moment to arrive
+  await pack.timeout(Duration(milliseconds: forced.isNotEmpty ? 9000 : firstOpen ? 3500 : 400), onTimeout: () {});
   UseTime.I.start().then((_) {
     if (kDurarOn) Cloud.I.init().then((_) => Cloud.I.flushActivity());
   });
