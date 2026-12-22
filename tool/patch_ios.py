@@ -179,6 +179,65 @@ class WatchChannel: NSObject, FlutterPlugin, WCSessionDelegate {
     ad.write_text(a)
 print('watch channel ready')
 
+# ---------------- mosques near the reader, from Apple's own maps (MapKit local search) ----------------
+a = ad.read_text()
+if 'MosqueSearchChannel' not in a:
+    m = re.search(r'GeneratedPluginRegistrant\.register\(with: ([^)]+)\)', a)
+    reg = m.group(1)
+    a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "MosqueSearchChannel") { MosqueSearchChannel.register(with: r) }' % reg, 1)
+    if 'import MapKit' not in a:
+        a = 'import MapKit\n' + a
+    a += """
+
+class MosqueSearchChannel: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let c = FlutterMethodChannel(name: "tibyan/mosques", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(MosqueSearchChannel(), channel: c)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "near", let m = call.arguments as? [String: Any],
+          let lat = m["lat"] as? Double, let lng = m["lng"] as? Double else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let radius = (m["radius"] as? Double) ?? 8000
+    let center = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+    let region = MKCoordinateRegion(center: center, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
+    var found: [String: [String: Any]] = [:]
+    let group = DispatchGroup()
+    func take(_ items: [MKMapItem]) {
+      for it in items {
+        let c = it.placemark.coordinate
+        let key = String(format: "%.4f,%.4f", c.latitude, c.longitude)
+        found[key] = ["name": it.name ?? "", "lat": c.latitude, "lng": c.longitude]
+      }
+    }
+    // by the kind of place, and by the word, so none is missed
+    if #available(iOS 14.0, *) {
+      let r = MKLocalPointsOfInterestRequest(center: center, radius: radius)
+      r.pointOfInterestFilter = MKPointOfInterestFilter(including: [.mosque])
+      group.enter()
+      MKLocalSearch(request: r).start { resp, _ in
+        DispatchQueue.main.async { take(resp?.mapItems ?? []); group.leave() }
+      }
+    }
+    for q in ["mosque", "مسجد", "masjid", "islamic center"] {
+      let r = MKLocalSearch.Request()
+      r.naturalLanguageQuery = q
+      r.region = region
+      group.enter()
+      MKLocalSearch(request: r).start { resp, _ in
+        DispatchQueue.main.async { take(resp?.mapItems ?? []); group.leave() }
+      }
+    }
+    group.notify(queue: .main) { result(Array(found.values)) }
+  }
+}
+"""
+    ad.write_text(a)
+print('mosque search ready')
+
 # the first thing seen when the app opens, and its card among the open apps: the app's gold mushaf in
 # the middle of the white page (the same mark and size the app then shows itself)
 try:

@@ -46,34 +46,98 @@ class _Mosque {
   const _Mosque(this.name, this.at, this.km);
 }
 
-/// The mosques near a place, from the open map of the world; kept for the session.
+/// The mosques near a place: on the iPhone from Apple's own maps; elsewhere from the open map of the
+/// world, asking its servers one after another (one is often busy), and further out when none is near.
+/// Kept for the session. Throws only when the phone is not on the net at all.
 class _Mosques {
   static final Map<String, List<_Mosque>> _kept = {};
+  static const _ch = MethodChannel('tibyan/mosques');
+  static const _servers = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+  ];
 
   static Future<List<_Mosque>> near(LatLng me) async {
     final key = '${me.latitude.toStringAsFixed(2)},${me.longitude.toStringAsFixed(2)}';
     final had = _kept[key];
     if (had != null) return had;
-    final la = me.latitude, lo = me.longitude;
-    final q = '[out:json][timeout:15];(node["amenity"="place_of_worship"]["religion"="muslim"](around:8000,$la,$lo);'
-        'way["amenity"="place_of_worship"]["religion"="muslim"](around:8000,$la,$lo););out center 30;';
-    final r = await http
-        .post(Uri.parse('https://overpass-api.de/api/interpreter'), body: {'data': q}, headers: {'User-Agent': 'TibyanQuran/1.0'}).timeout(
-            const Duration(seconds: 18));
-    if (r.statusCode != 200) throw Exception('overpass ${r.statusCode}');
-    final list = <_Mosque>[];
-    for (final e in (jsonDecode(utf8.decode(r.bodyBytes))['elements'] as List? ?? const [])) {
-      final m = e as Map<String, dynamic>;
-      final c = m['center'] as Map<String, dynamic>?;
-      final lat = (m['lat'] ?? c?['lat']) as num?, lon = (m['lon'] ?? c?['lon']) as num?;
-      if (lat == null || lon == null) continue;
-      final tags = m['tags'] as Map<String, dynamic>? ?? const {};
-      final name = '${tags['name:ar'] ?? tags['name'] ?? ''}'.trim();
-      final at = LatLng(lat.toDouble(), lon.toDouble());
-      list.add(_Mosque(name.isEmpty ? 'مسجد' : name, at, _km(me, at)));
+    var list = <_Mosque>[];
+    if (_apple) {
+      for (final r in const [8000.0, 25000.0]) {
+        try {
+          final got = await _ch.invokeMethod<List>('near', {'lat': me.latitude, 'lng': me.longitude, 'radius': r}).timeout(const Duration(seconds: 15));
+          list = [
+            for (final e in got ?? const [])
+              () {
+                final m = Map<String, dynamic>.from(e as Map);
+                final at = LatLng((m['lat'] as num).toDouble(), (m['lng'] as num).toDouble());
+                final n = '${m['name'] ?? ''}'.trim();
+                return _Mosque(n.isEmpty ? 'مسجد' : n, at, _km(me, at));
+              }(),
+          ];
+        } catch (_) {}
+        if (list.isNotEmpty) break;
+      }
+    }
+    if (list.isEmpty) {
+      Object? fail;
+      var asked = false;
+      for (final r in const [8000, 25000]) {
+        try {
+          list = await _osm(me, r);
+          asked = true;
+        } catch (e) {
+          fail = e;
+        }
+        if (list.isNotEmpty) break;
+      }
+      if (!asked && list.isEmpty && fail != null) throw fail;
     }
     list.sort((a, b) => a.km.compareTo(b.km));
     return _kept[key] = list;
+  }
+
+  static Future<List<_Mosque>> _osm(LatLng me, int radius) async {
+    final la = me.latitude, lo = me.longitude;
+    final q = '[out:json][timeout:15];(node["amenity"="place_of_worship"]["religion"="muslim"](around:$radius,$la,$lo);'
+        'way["amenity"="place_of_worship"]["religion"="muslim"](around:$radius,$la,$lo););out center 40;';
+    Object? last;
+    for (final u in _servers) {
+      try {
+        final r = await http.post(Uri.parse(u), body: {'data': q}, headers: {'User-Agent': 'TibyanQuran/1.0'}).timeout(const Duration(seconds: 14));
+        if (r.statusCode != 200) {
+          last = 'http ${r.statusCode}';
+          continue;
+        }
+        final list = <_Mosque>[];
+        for (final e in (jsonDecode(utf8.decode(r.bodyBytes))['elements'] as List? ?? const [])) {
+          final m = e as Map<String, dynamic>;
+          final c = m['center'] as Map<String, dynamic>?;
+          final lat = (m['lat'] ?? c?['lat']) as num?, lon = (m['lon'] ?? c?['lon']) as num?;
+          if (lat == null || lon == null) continue;
+          final tags = m['tags'] as Map<String, dynamic>? ?? const {};
+          final name = '${tags['name:ar'] ?? tags['name'] ?? ''}'.trim();
+          final at = LatLng(lat.toDouble(), lon.toDouble());
+          list.add(_Mosque(name.isEmpty ? 'مسجد' : name, at, _km(me, at)));
+        }
+        return list;
+      } catch (e) {
+        last = e;
+      }
+    }
+    throw Exception('no server: $last');
+  }
+}
+
+/// Whether the phone reaches the net at all: a server that is only busy is not the phone being off it.
+Future<bool> _online() async {
+  try {
+    final r = await http.head(Uri.parse('https://www.apple.com')).timeout(const Duration(seconds: 6));
+    return r.statusCode < 500;
+  } catch (_) {
+    return false;
   }
 }
 
@@ -178,8 +242,10 @@ class _DialPainter extends CustomPainter {
     if (ok) {
       canvas.drawLine(c, tip, Paint()..strokeWidth = 16..strokeCap = StrokeCap.round..color = _okGold.withValues(alpha: 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
     }
-    canvas.drawLine(c, tip, Paint()..strokeWidth = 8..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: 0.8));
-    canvas.drawLine(c, tip, Paint()..strokeWidth = 4.5..strokeCap = StrokeCap.round..color = col);
+    // a strong line of gold to Makkah, edged in white so it stands out over any map
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 12..strokeCap = StrokeCap.round..color = Colors.black.withValues(alpha: 0.18)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 11..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: 0.9));
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 6.5..strokeCap = StrokeCap.round..color = ok ? _okGold : const Color(0xFFC9A24A));
 
     // the four directions on the ring
     for (var i = 0; i < 4; i++) {
@@ -486,7 +552,7 @@ class _TurnLine extends StatelessWidget {
       listenable: compass,
       builder: (context, _) {
         final h = compass.heading;
-        final fs = big ? 19.0 : 13.5;
+        final fs = big ? 22.0 : 13.5;
         if (h == null) {
           return Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Sf.screen_rotation_alt_rounded, size: fs + 2, color: softInk(context)),
@@ -615,19 +681,24 @@ class _QiblaScreenState extends State<QiblaScreen> {
     super.initState();
     _compass.start();
     _compass.addListener(_onTurn);
-    _Mosques.near(me).then((l) {
+    _loadMosques();
+  }
+
+  Future<void> _loadMosques() async {
+    try {
+      final l = await _Mosques.near(me);
       if (mounted) {
         setState(() {
           _m = l;
           _loading = false;
         });
       }
-    }).catchError((_) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showNetNotice(context);
-      }
-    });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      // the notice of the network only when the phone is truly off it
+      if (!await _online() && mounted) showNetNotice(context);
+    }
   }
 
   void _onTurn() => _buzz.check(_compass, _q);
@@ -756,10 +827,10 @@ class _QiblaScreenState extends State<QiblaScreen> {
                   _TurnLine(qibla: q, compass: _compass, big: true),
                   const SizedBox(height: 6),
                   Text('${tr('القبلة')} ${ar(q.round())}°  •  ${tr('مكة')} ${ar(km.round())} كم',
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: softInk(context))),
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: softInk(context))),
                   const SizedBox(height: 2),
                   Text(tr('أمسك الجوال مستويًا، واستدر حتى يقف الخط مستقيمًا إلى الأعلى.'),
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.6)),
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: softInk(context), height: 1.6)),
                 ]),
               ),
             ),
