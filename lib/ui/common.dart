@@ -116,6 +116,17 @@ ThemeData buildTheme(bool dark) {
     }),
     // every box the reader writes in: the same soft white pill, on every page
     textSelectionTheme: TextSelectionThemeData(cursorColor: accentOf(dark), selectionHandleColor: accentOf(dark)),
+    // the little names that show on a long press of a button: written in the Ruqaa hand, bold,
+    // the same in every page
+    tooltipTheme: TooltipThemeData(
+      textStyle: const TextStyle(fontFamily: 'Ruqaa', fontWeight: FontWeight.w700, fontSize: 19, height: 1.25, color: Colors.white),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 9),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xF0303033) : const Color(0xF02A2118),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: dark ? Colors.white.withValues(alpha: 0.07) : Colors.white,

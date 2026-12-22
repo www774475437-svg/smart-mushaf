@@ -683,7 +683,16 @@ class _MushafScreenState extends State<MushafScreen> {
                               child: SizedBox(width: kTopH, height: kTopH, child: Icon(Sf.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
                             ),
                           ),
-                          if (AppSettings.I.numOf('micShown', 1) != 1) const SizedBox(width: kTopH),
+                          // the button hidden: a long press on its very place brings it back
+                          if (AppSettings.I.numOf('micShown', 1) != 1)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onLongPress: () {
+                                HapticFeedback.mediumImpact();
+                                AppSettings.I.setNum('micShown', 1);
+                              },
+                              child: const SizedBox(width: kTopH, height: kTopH),
+                            ),
                           const SizedBox(width: 60),
                           ]),
                         ]),
@@ -2013,7 +2022,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('زر التسميع (المايكروفون)')),
-                  subtitle: Text(tr('الزر الذي في أسفل الصفحة'), style: const TextStyle(fontSize: 11.5)),
+                  subtitle: Text(tr('إن أخفيته فاضغط مطوّلًا على مكانه في أسفل الصفحة ليعود، أو شغّله من هنا'), style: const TextStyle(fontSize: 11.5)),
                   value: st.numOf('micShown', 1) == 1,
                   onChanged: (v) async {
                     if (v) return st.setNum('micShown', 1);
@@ -2021,7 +2030,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                       context: ctx,
                       builder: (d) => AlertDialog(
                         title: Text(tr('إخفاء زر التسميع؟')),
-                        content: Text(tr('يختفي المايكروفون من أسفل الصفحة، وتستطيع إعادته متى شئت من هنا: خيارات المصحف ثم «زر التسميع».')),
+                        content: Text(tr('يختفي المايكروفون من أسفل الصفحة. ولإعادته اضغط مطوّلًا على مكانه نفسه، أو شغّله من هنا: خيارات المصحف ثم «زر التسميع».')),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('إبقاؤه'))),
                           TextButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('إخفاء'), style: const TextStyle(color: Color(0xFFFF3B30)))),
