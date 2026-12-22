@@ -305,7 +305,12 @@ class _ReciterSheetState extends State<_ReciterSheet> {
               final key = q.isNotEmpty ? '${normalizeAr(r.name)}|${_kindOf(r)}' : normalizeAr(r.name.split('(').first.trim());
               if (r.custom || seen.add(key)) list.add(r);
             }
-            list.sort((a, b) => normalizeAr(a.name).compareTo(normalizeAr(b.name)));
+            // the recitations timed word by word come first, then the rest, each part by name
+            int timedFirst(Reciter r) => (r.timed || r.id == rs.hajuri.id) ? 0 : 1;
+            list.sort((a, b) {
+              final t = timedFirst(a).compareTo(timedFirst(b));
+              return t != 0 ? t : normalizeAr(a.name).compareTo(normalizeAr(b.name));
+            });
             final shown = list.where((r) => _m(r.name)).toList();
             return ListView(
               controller: sc,
