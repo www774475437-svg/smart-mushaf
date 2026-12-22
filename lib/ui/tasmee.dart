@@ -71,6 +71,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   final Map<String, int> _seen = {}; // how many guesses heard each word well
   bool _jumped = false; // what he is reciting now belongs to another place on the page
   final List<String> _stray = []; // the words said lately that landed nowhere on the page
+  int _leapTried = -1; // the length of the transcript last looked for in the whole Quran
   final Map<String, int> _wpos = {}; // word key -> its place inside its ayah
   int _wordAt = -1; // where the first word was last shown by itself after a silence
   static QuranLocator? _loc;
@@ -434,6 +435,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       if (fresh) {
         // he may begin at any ayah of the page: what is above it is not asked for
         final p = findStart(words, heardWords.sublist(_from), idx, minLetters: settle ? 8 : 14);
+        if (p == null && heardWords.length - _from >= 4 && heardWords.length != _leapTried) {
+          // nothing of this page: after his first four words or so, the place in the whole Quran
+          // that they belong to opens, without waiting for him to pause
+          _leapTried = heardWords.length;
+          final said = heardWords.sublist(_from);
+          _stray
+            ..clear()
+            ..addAll(said.length > 10 ? said.sublist(said.length - 10) : said);
+          if (_leap(heardWords.length)) return;
+          _stray.clear();
+        }
         if (p != null) {
           for (var k = idx; k < p; k++) {
             state[words[k].key] = 5;

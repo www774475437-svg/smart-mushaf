@@ -572,14 +572,20 @@ class QuranLocator {
     if (order.isEmpty) return null;
     order.sort((a, b) => _at[_key(h[a])]!.length.compareTo(_at[_key(h[b])]!.length));
     final tried = <int>{};
-    var best = -1, bestN = 0, second = 0;
+    var best = -1;
+    double bestN = 0, second = 0;
     for (final j in order.take(3)) {
       for (final p in _at[_key(h[j])]!) {
         final s = p - j;
         if (s < 0 || s + n > _flat.length || !tried.add(s)) continue;
-        var m = 0;
+        // a word heard right counts whole; one the engine garbled but near counts a little
+        double m = 0;
         for (var k = 0; k < n; k++) {
-          if (sameWord(h[k], _flat[s + k])) m++;
+          if (sameWord(h[k], _flat[s + k])) {
+            m += 1;
+          } else if (nearWord(h[k], _flat[s + k])) {
+            m += 0.6;
+          }
           // too many misses already: this place cannot win
           if (k + 1 - m > n - bestN + 1 && k + 1 - m > 2) break;
         }
@@ -593,8 +599,12 @@ class QuranLocator {
       }
     }
     if (best < 0) return null;
-    if (bestN / n < 0.8) return null; // not clearly from the Quran's words in a row
-    if ((bestN - second) / n < 0.2) return null; // two places fit: wait for more words
+    final share = bestN / n, lead = (bestN - second) / n;
+    // clearly the Quran's words in a row, at one place; or, the engine having garbled some, a place
+    // that stands far above every other
+    final clear = share >= 0.8 && lead >= 0.2;
+    final alone = share >= 0.6 && lead >= 0.3 && n >= 4;
+    if (!clear && !alone) return null;
     final e = best + n;
     if (e >= _flat.length) return LocHit(_g[best], _pos[best], _g[best], _pos[best], n);
     return LocHit(_g[best], _pos[best], _g[e], _pos[e], n);
