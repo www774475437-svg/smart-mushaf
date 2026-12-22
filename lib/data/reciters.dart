@@ -287,6 +287,36 @@ class Reciters extends ChangeNotifier {
     return null;
   }
 
+  List<Reciter>? _twinsOf;
+  Set<String> _twinBases = const {}, _twinNames = const {};
+  static String _bare(String n) => _key(n.split('(').first.trim());
+
+  /// The same voice is listed once. A recitation is a twin when the continuous, timed list already
+  /// holds it: the very same files (MP3Quran's plain copy of a timed recitation), the same reciter's
+  /// ayah-by-ayah copy, or his plain murattal or teaching copy. His other kinds (the mujawwad, another
+  /// riwaya) are not twins. Nothing is removed: a twin still plays, stays downloaded and stays chosen.
+  bool isTwin(Reciter r) {
+    if (r.custom || r.timed || r.id == hajuri.id || r.id == kMukhtasarId || r.id.startsWith('tr:')) return false;
+    if (!identical(_twinsOf, timed)) {
+      _twinsOf = timed;
+      _twinBases = {for (final t in timed) t.base};
+      _twinNames = {for (final t in timed) if (isHafs(t)) _bare(t.name)};
+    }
+    if (_twinBases.contains(r.base)) return true;
+    if (r.perAyah) {
+      if (_twinNames.contains(_bare(r.name))) return true;
+      // the name is written a little differently in the two sources (عبد الله الجهني / عبدالله عواد الجهني)
+      final t = timedFor(r);
+      return t != null && isHafs(t);
+    }
+    if (!_twinNames.contains(_bare(r.name))) return false;
+    final st = styleOf(r);
+    return isHafs(r) && (st == 'مرتل' || st == 'معلم');
+  }
+
+  /// [list] with each voice once: the twins left out, the recitation chosen now always kept.
+  Iterable<Reciter> once(Iterable<Reciter> list) => list.where((r) => r.id == _currentId || !isTwin(r));
+
   Reciter get current => byId(_currentId) ?? perAyah.first;
   String get currentId => current.id;
 

@@ -161,6 +161,10 @@ class _RecitersScreenState extends State<RecitersScreen> {
             final front = rs.front;
             final frontIds = {for (final r in front) r.id};
             final rest = rs.timed.where((r) => !frontIds.contains(r.id)).toList();
+            // a search shows each voice once: no second row for the same files or for the reciter's
+            // ayah-by-ayah copy (those stay under their own heading when nothing is searched)
+            final ayahOnce = rs.once(rs.perAyah).toList();
+            final allOnce = rs.once(rs.all).toList();
             return Column(
               children: [
                 Padding(
@@ -187,9 +191,9 @@ class _RecitersScreenState extends State<RecitersScreen> {
                         padding: const EdgeInsets.only(bottom: 30),
                         children: q.isNotEmpty
                             ? [
-                                ...[...front, ...rest.where(Reciters.isHafs), ...rs.perAyah, ...rest.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
-                                if (rs.all.where(_match).isNotEmpty) _head('من جميع القرّاء (سورة كاملة)'),
-                                ...[...rs.all.where(Reciters.isHafs), ...rs.all.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
+                                ...[...front, ...rest.where(Reciters.isHafs), ...ayahOnce, ...rest.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
+                                if (allOnce.where(_match).isNotEmpty) _head('من جميع القرّاء (سورة كاملة)'),
+                                ...[...allOnce.where(Reciters.isHafs), ...allOnce.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
                                 if (rs.loadingAll) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
                               ]
                             : [
@@ -213,9 +217,9 @@ class _RecitersScreenState extends State<RecitersScreen> {
                       // while searching, both pages show the same: every reciter that matches
                       if (q.isNotEmpty)
                         ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-                          ...[...front, ...rest.where(Reciters.isHafs), ...rs.perAyah, ...rest.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
-                          if (rs.all.where(_match).isNotEmpty) _head('من جميع القرّاء (سورة كاملة)'),
-                          ...[...rs.all.where(Reciters.isHafs), ...rs.all.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
+                          ...[...front, ...rest.where(Reciters.isHafs), ...ayahOnce, ...rest.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
+                          if (allOnce.where(_match).isNotEmpty) _head('من جميع القرّاء (سورة كاملة)'),
+                          ...[...allOnce.where(Reciters.isHafs), ...allOnce.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
                           if (rs.loadingAll) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
                         ])
                       else

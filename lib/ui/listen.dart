@@ -120,7 +120,8 @@ class _ListenScreenState extends State<ListenScreen> {
               List<Reciter>? found;
               if (rq.isNotEmpty) {
                 final ids = <String>{};
-                found = [for (final r in rs.everything) if (normalizeAr('${r.name} ${r.sub}').contains(rq) && ids.add(r.id)) r];
+                // each voice once: no second row for the same files or for the reciter's ayah-by-ayah copy
+                found = [for (final r in rs.once(rs.everything)) if (normalizeAr('${r.name} ${r.sub}').contains(rq) && ids.add(r.id)) r];
               }
               return HeadedList(
                 padding: EdgeInsets.only(bottom: barRoom(context) + 70),

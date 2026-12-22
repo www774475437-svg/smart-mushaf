@@ -216,8 +216,6 @@ class _ReciterSheetState extends State<_ReciterSheet> {
   }
 
   /// What sets this recitation apart from his others: its style or riwaya, or how it plays.
-  static String _bare(String n) => normalizeAr(n.split('(').first.trim()).replaceAll(' ', '');
-
   /// The kind in brackets after his name: مرتل, مجود, معلم, آية بآية, or his riwaya when not حفص.
   static String _style(Reciter r) {
     if (r.perAyah && !r.id.startsWith('tr:')) return 'آية بآية';
@@ -286,17 +284,8 @@ class _ReciterSheetState extends State<_ReciterSheet> {
             // the same voice is listed once: a recitation the app times word by word stands for the same
             // reciter's plain copy of it (the same files on mp3quran), for his ayah-by-ayah copy, and for
             // his teaching mushaf; his other kinds (the mujawwad) keep their rows
-            final timedBase = {for (final t in rs.timed) t.base};
-            final timedHafs = {for (final t in rs.timed) if (Reciters.isHafs(t)) _bare(t.name)};
-            bool twin(Reciter r) {
-              if (r.custom || r.timed || r.id == rs.hajuri.id) return false;
-              if (timedBase.contains(r.base)) return true;
-              final k = _bare(r.name);
-              if (!timedHafs.contains(k)) return false;
-              if (r.perAyah) return true;
-              final st = Reciters.styleOf(r);
-              return Reciters.isHafs(r) && (st == 'مرتل' || st == 'معلم');
-            }
+            // (the rule itself is Reciters.isTwin, shared with the reciters page and the listen page's search)
+            bool twin(Reciter r) => rs.isTwin(r);
 
             for (final r in [rs.hajuri, ...rs.timed, ...rs.perAyah, ...rs.custom, if (q.isNotEmpty) ...rs.all]) {
               if (twin(r)) continue;
