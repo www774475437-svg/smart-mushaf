@@ -1,14 +1,21 @@
 name: Store stills
 
 # The still pictures of the store page: the tour's «shots» part on an iPhone and an iPad, then the tilted store art (phone, iPad, Google Play and its wide banner).
+# uilang: the interface's language for the pictures (empty = Arabic, the store art as always).
+# With a language, only the bare stills are kept, on the branch store-art-<language>; the store pictures
+# of every language are then made from them by world.yml.
 on:
   workflow_dispatch:
+    inputs:
+      uilang:
+        description: 'Interface language of the stills (empty = Arabic)'
+        default: ''
 
 permissions:
   contents: write
 
 concurrency:
-  group: stills-${{ github.ref }}
+  group: stills-${{ github.ref }}-${{ inputs.uilang }}
   cancel-in-progress: true
 
 jobs:
@@ -51,7 +58,7 @@ jobs:
           flutter pub get
           dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
       - name: Build for the simulator (store look, tour on)
-        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=PART=shots --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build ios --simulator --dart-define=STORE=1 --dart-define=SHOTS=1 --dart-define=DEMO=1 --dart-define=PART=shots --dart-define=UILANG=${{ inputs.uilang }} --dart-define=BUILD=${{ github.run_number }}
       - name: Take the pictures on an iPhone and an iPad
         run: |
           mkdir -p out
@@ -82,7 +89,7 @@ jobs:
           stills "iPad Pro 13" ipad_
           ls -la out
       - name: Make the store art
-        if: always()
+        if: ${{ always() && inputs.uilang == '' }}
         run: |
           brew install fribidi harfbuzz libraqm >/dev/null 2>&1 || true
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
@@ -97,8 +104,22 @@ jobs:
           for f in play/phone_*.png; do mv "$f" "art/play_$(basename "$f" | sed 's/phone_//')"; done
           python3 tool/play_banner.py src art/play_banner.png
           ls -la art
+      - name: Keep the bare stills of this language
+        if: ${{ always() && inputs.uilang != '' }}
+        run: |
+          set +e
+          mkdir -p src art
+          for f in out/*.png; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2],quality=95)" "$f" "src/$(basename "${f%.png}").jpg" 2>/dev/null || { python3 -m pip install pillow --break-system-packages -q; python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2],quality=95)" "$f" "src/$(basename "${f%.png}").jpg"; }; done
+          cp src/*.jpg art/ 2>/dev/null; cp out/log.txt art/ 2>/dev/null
+          cd art && ls | head -40
+          test "$(ls *.jpg 2>/dev/null | wc -l)" -ge 16 || { echo "too few stills"; exit 1; }
+          git init -q -b "store-art-${{ inputs.uilang }}"
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add -A && git commit -q -m "صور الواجهة بلغة ${{ inputs.uilang }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "store-art-${{ inputs.uilang }}"
       - name: Keep them
-        if: always()
+        if: ${{ always() && inputs.uilang == '' }}
         run: |
           set +e
           git fetch -q origin +refs/heads/store-art:refs/remotes/origin/store-art && for m in $(git ls-tree --name-only origin/store-art | grep '\.mp4$'); do git show origin/store-art:$m > art/$m; done

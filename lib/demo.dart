@@ -137,7 +137,8 @@ class Demo {
   }
 
   static Future<bool> tapText(String s, {bool contains = false}) async {
-    final p = findText(s, contains: contains);
+    // the pages may be shown in another language (store pictures per language): its words are looked for too
+    final p = findText(s, contains: contains) ?? (tr(s) != s ? findText(tr(s), contains: contains) : null);
     // ignore: avoid_print
     print('DEMO tap "$s" ${p == null ? 'NOT FOUND' : 'at ${p.dx.round()},${p.dy.round()}'}');
     if (p == null) return false;
@@ -519,7 +520,7 @@ class Demo {
       await still('02_tasmee', () async {
         await open(const TasmeeScreen(page: 3));
         await wait(3000);
-        await tapText('تخط', contains: true);
+        if (!await tapText('تخط', contains: true)) await tapText(tr('تخطٍّ'));
         await wait(1500);
       });
       home();
