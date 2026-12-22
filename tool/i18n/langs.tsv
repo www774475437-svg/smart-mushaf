@@ -1,0 +1,103 @@
+# لغات واجهة «تبيان القرآن» غير العربية والإنجليزية المضمَّنتين. يترجمها محرّك الترجمة (quran-align: /i18n/tibyan/…) وتُنزَّل لغة الشخص وحدها.
+# الأعمدة: الرمز	الاسم بلغة أهلها	الاتجاه	الأرقام	الاسم بالإنجليزية (يُعطى للمحرّك)	a = تُكتب بالحرف العربي
+# الترتيب هو ترتيب الترجمة في المحرّك: الأشهر والأكثر مسلمين أولاً. لا تُحذف لغة ولا يُغيَّر رمزها بعد النشر.
+fr	Français	ltr	en	French
+ur	اردو	rtl	en	Urdu	a
+id	Indonesia	ltr	en	Indonesian
+tr	Türkçe	ltr	en	Turkish
+bn	বাংলা	ltr	en	Bengali
+ms	Melayu	ltr	en	Malay
+fa	فارسی	rtl	en	Persian	a
+hi	हिन्दी	ltr	en	Hindi
+es	Español	ltr	en	Spanish
+zh	简体中文	ltr	en	Chinese (Simplified)
+ru	Русский	ltr	en	Russian
+pt	Português	ltr	en	Portuguese
+de	Deutsch	ltr	en	German
+ja	日本語	ltr	en	Japanese
+ko	한국어	ltr	en	Korean
+it	Italiano	ltr	en	Italian
+ckb	کوردی	rtl	en	Central Kurdish (Sorani, Arabic script)	a
+ha	Hausa	ltr	en	Hausa (Latin script)
+sw	Kiswahili	ltr	en	Swahili
+ps	پښتو	rtl	en	Pashto	a
+so	Soomaali	ltr	en	Somali
+uz	Oʻzbekcha	ltr	en	Uzbek (Latin script)
+az	Azərbaycanca	ltr	en	Azerbaijani
+kk	Қазақша	ltr	en	Kazakh
+pa	ਪੰਜਾਬੀ	ltr	en	Punjabi (Gurmukhi script)
+jv	Basa Jawa	ltr	en	Javanese
+su	Basa Sunda	ltr	en	Sundanese
+sd	سنڌي	rtl	en	Sindhi (Arabic script)	a
+ta	தமிழ்	ltr	en	Tamil
+te	తెలుగు	ltr	en	Telugu
+ml	മലയാളം	ltr	en	Malayalam
+mr	मराठी	ltr	en	Marathi
+gu	ગુજરાતી	ltr	en	Gujarati
+nl	Nederlands	ltr	en	Dutch
+th	ไทย	ltr	en	Thai
+vi	Tiếng Việt	ltr	en	Vietnamese
+fil	Filipino	ltr	en	Filipino (Tagalog)
+tg	Тоҷикӣ	ltr	en	Tajik
+ky	Кыргызча	ltr	en	Kyrgyz
+tk	Türkmençe	ltr	en	Turkmen
+ug	ئۇيغۇرچە	rtl	en	Uyghur (Arabic script)	a
+sq	Shqip	ltr	en	Albanian
+bs	Bosanski	ltr	en	Bosnian
+zht	繁體中文	ltr	en	Chinese (Traditional)
+pl	Polski	ltr	en	Polish
+uk	Українська	ltr	en	Ukrainian
+ro	Română	ltr	en	Romanian
+kn	ಕನ್ನಡ	ltr	en	Kannada
+or	ଓଡ଼ିଆ	ltr	en	Odia
+as	অসমীয়া	ltr	en	Assamese
+ne	नेपाली	ltr	en	Nepali
+si	සිංහල	ltr	en	Sinhala
+dv	ދިވެހި	rtl	en	Dhivehi (Maldivian)
+am	አማርኛ	ltr	en	Amharic
+om	Afaan Oromoo	ltr	en	Oromo
+yo	Yorùbá	ltr	en	Yoruba
+kmr	Kurdî (Kurmancî)	ltr	en	Kurdish (Kurmanji, Latin script)
+tt	Татарча	ltr	en	Tatar
+el	Ελληνικά	ltr	en	Greek
+cs	Čeština	ltr	en	Czech
+hu	Magyar	ltr	en	Hungarian
+sv	Svenska	ltr	en	Swedish
+no	Norsk	ltr	en	Norwegian (Bokmål)
+da	Dansk	ltr	en	Danish
+fi	Suomi	ltr	en	Finnish
+bg	Български	ltr	en	Bulgarian
+sr	Српски	ltr	en	Serbian (Cyrillic script)
+hr	Hrvatski	ltr	en	Croatian
+mk	Македонски	ltr	en	Macedonian
+sk	Slovenčina	ltr	en	Slovak
+sl	Slovenščina	ltr	en	Slovenian
+my	မြန်မာ	ltr	en	Burmese
+km	ខ្មែរ	ltr	en	Khmer
+lo	ລາວ	ltr	en	Lao
+mn	Монгол	ltr	en	Mongolian (Cyrillic script)
+hy	Հայերեն	ltr	en	Armenian
+ka	ქართული	ltr	en	Georgian
+ca	Català	ltr	en	Catalan
+lt	Lietuvių	ltr	en	Lithuanian
+lv	Latviešu	ltr	en	Latvian
+et	Eesti	ltr	en	Estonian
+is	Íslenska	ltr	en	Icelandic
+be	Беларуская	ltr	en	Belarusian
+af	Afrikaans	ltr	en	Afrikaans
+zu	isiZulu	ltr	en	Zulu
+xh	isiXhosa	ltr	en	Xhosa
+ig	Igbo	ltr	en	Igbo
+ti	ትግርኛ	ltr	en	Tigrinya
+rw	Ikinyarwanda	ltr	en	Kinyarwanda
+mg	Malagasy	ltr	en	Malagasy
+sn	chiShona	ltr	en	Shona
+ny	Chichewa	ltr	en	Chichewa (Nyanja)
+wo	Wolof	ltr	en	Wolof
+ff	Fulfulde	ltr	en	Fula (Fulfulde, Latin script)
+bm	Bamanankan	ltr	en	Bambara
+ce	Нохчийн	ltr	en	Chechen
+ba	Башҡортса	ltr	en	Bashkir
+eu	Euskara	ltr	en	Basque
+gl	Galego	ltr	en	Galician
+mt	Malti	ltr	en	Maltese
