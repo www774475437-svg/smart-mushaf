@@ -58,6 +58,20 @@ jobs:
           path: ${{ runner.temp }}/out
           run-id: ${{ inputs.pics_run }}
           github-token: ${{ github.token }}
+      - name: Texts of that earlier run
+        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: chroma-store-sheets
+          path: ${{ runner.temp }}/old
+          run-id: ${{ inputs.pics_run }}
+          github-token: ${{ github.token }}
+      - name: Use the texts the pictures were made with
+        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        run: |
+          # الصور كُتبت عناوينها بنصوص ذلك التشغيل: تُرفع معها النصوص نفسها، فلا تختلف صورة عن وصفها
+          cp "$(find "$RUNNER_TEMP/old" -name texts.json | head -1)" "$RUNNER_TEMP/texts.json"
+          ls "$RUNNER_TEMP/out" | wc -l
       - name: Make the pictures
         if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
         run: |

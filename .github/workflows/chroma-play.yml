@@ -99,7 +99,7 @@ jobs:
               if st.status_code>=300: print('FAILED start upload',st.status_code,st.text[:1500]); sys.exit(1)
               r=s.put(st.headers['Location'],data=open(aab,'rb'),headers={'Content-Type':'application/octet-stream','Content-Length':str(size)},timeout=3600)
               vc=ok(r,'upload bundle')['versionCode']
-              notes=[{'language':'ar','text':'مظهر جديد للتطبيق كله بأزرار بلورية، والصفحات تفتح في مكانها. «مشاهدة» للسورة كاملة، واسم السورة والقارئ في الفيديو، وخلفيات جاهزة، وتذكيرات على الجوال. توقيت كل كلمة بأصوات قرّاء جدد، وإصلاحات كثيرة.'},{'language':'en-US','text':'A new look across the app with glass buttons, and pages that open in place. Watch a whole surah, surah and reciter names in the video, ready backgrounds, phone reminders, word-by-word timing for more reciters, and many fixes.'}]
+              notes=[{'language':'ar','text':'مقاطع مختارة جاهزة بأصوات القرّاء تفتحها بضغطة، وزر «عودة» يرجع تصميمك. التطبيق بنحو مئة لغة. ترى من استعمل قالبك. مشاركة مباشرة إلى واتساب وإنستغرام. توقيت كل كلمة بأصوات قرّاء جدد، وإصلاحات كثيرة.'},{'language':'en-US','text':'Ready passages in the reciters' voices that open in one tap, with a Go back button. The app in about a hundred languages. See who used your template. Share straight to WhatsApp and Instagram. Word-by-word timing for more reciters, and many fixes.'}]
               for status in (os.environ.get('STATUS') or 'draft',):  # التطبيق الجديد في Play «مسودة» حتى تكتمل نماذج المتجر، فلا يقبل إلا إصداراً مسودة
                   r=s.put(f'{E}/tracks/{track}',json={'track':track,'releases':[{'versionCodes':[str(vc)],'status':status,'releaseNotes':notes}]})
                   if ok(r,f'release {vc} on {track} as {status}',False) is not None: break
