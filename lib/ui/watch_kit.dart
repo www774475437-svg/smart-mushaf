@@ -677,7 +677,9 @@ class WatchStage extends StatefulWidget {
   final int? frozenChunk;
   final String? frozenSub;
   final bool bare;
-  const WatchStage({super.key, this.full = false, this.frozenG, this.frozenChunk, this.frozenSub, this.bare = false});
+  /// For a video saved to the photos: the line of the page and the juz is left out.
+  final bool saved;
+  const WatchStage({super.key, this.full = false, this.frozenG, this.frozenChunk, this.frozenSub, this.bare = false, this.saved = false});
   @override
   State<WatchStage> createState() => _WatchStageState();
 }
@@ -982,7 +984,7 @@ class _WatchStageState extends State<WatchStage> {
                 ),
                 const Spacer(),
                 // the page and the juz only while watching; a saved video goes out without them
-                if (g != null && !_frozen)
+                if (g != null && !widget.saved)
                   Text('${tr('ص')} ${ar(q.ayahs[g].page)} · ${tr('الجزء')} ${ar(q.ayahs[g].juz)}',
                       style: TextStyle(color: soft, fontSize: (u * 0.03).clamp(10.0, 16.0), fontWeight: FontWeight.w600)),
               ]),

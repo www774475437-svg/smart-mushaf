@@ -305,8 +305,8 @@ class _ReciterSheetState extends State<_ReciterSheet> {
               final key = q.isNotEmpty ? '${normalizeAr(r.name)}|${_kindOf(r)}' : normalizeAr(r.name.split('(').first.trim());
               if (r.custom || seen.add(key)) list.add(r);
             }
-            // the recitations timed word by word come first, then the rest, each part by name
-            int timedFirst(Reciter r) => (r.timed || r.id == rs.hajuri.id) ? 0 : 1;
+            // the recitations timed word by word (the green dot) come first, then the rest, each part by name
+            int timedFirst(Reciter r) => ReciterDots.weighed(r) ? 0 : (ReciterDots.timed(r) ? 1 : 2);
             list.sort((a, b) {
               final t = timedFirst(a).compareTo(timedFirst(b));
               return t != 0 ? t : normalizeAr(a.name).compareTo(normalizeAr(b.name));

@@ -196,7 +196,7 @@ class StageExport extends ChangeNotifier {
             sub = subId == 'en' ? (await q.translation())[g] : await TafsirService.I.get(subId, g);
           } catch (_) {}
         }
-        final png = await NativePip.shot(WatchStage(frozenG: g, frozenChunk: c, frozenSub: sub, bare: bare), size, 2);
+        final png = await NativePip.shot(WatchStage(frozenG: g, frozenChunk: c, frozenSub: sub, bare: bare, saved: true), size, 2);
         if (png == null) return 'تعذّر رسم الآيات.';
         final f = File('${dir.path}/o_$key.png'.replaceAll(':', '_'));
         await f.writeAsBytes(png, flush: true);

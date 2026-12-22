@@ -1317,6 +1317,1001 @@ class _WatchFullState extends State<_WatchFull> {
   /// picture alone is turned as before.
   bool _turnsScreen = false;
 
+  /// As the app was before this page: free to follow the phone wherever its settings allow.
+  static void _release() => SystemChrome.setPreferredOrientations(const []);
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    // this page comes into being when its way in has ended (the picture grows and turns first),
+    // so the screen turns only after that, and nothing jumps on the way
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final v = View.of(context);
+      final shortest = (v.physicalSize / v.devicePixelRatio).shortestSide;
+      if (shortest >= 600) return;
+      _turnsScreen = true;
+      SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeRight, DeviceOrientation.landscapeLeft]);
+      // upright again as soon as the way back begins, so the page returns standing
+      ModalRoute.of(context)?.animation?.addStatusListener((st) {
+        if (st == AnimationStatus.reverse && _turnsScreen) _release();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_turnsScreen) _release();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    keepBarAway(context);
+    final a = AudioCtl.I;
+    final dark = isDark(context);
+    final ink = dark ? Colors.white : const Color(0xFF1C1810);
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          // the grip, and under it the way down, the two faces of the player, and the stop
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragEnd: (d) {
+              if ((d.primaryVelocity ?? 0) > 250) Navigator.of(context).maybePop();
+            },
+            child: Column(children: [
+              Container(
+                width: 38,
+                height: 5,
+                margin: const EdgeInsets.only(top: 6, bottom: 8),
+                decoration: BoxDecoration(color: ink.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(3)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Row(children: [
+                  GlassCircle(CupertinoIcons.chevron_down, size: kTopH, tip: tr('إغلاق'), onTap: () => Navigator.of(context).maybePop()),
+                  Expanded(
+                    child: Center(
+                      child: SizedBox(
+                        width: 230,
+                        child: LensTabs(
+                          items: [(null, tr('استماع')), (null, tr('مشاهدة'))],
+                          selected: tab,
+                          onChanged: (i) {
+                            setState(() => tab = i);
+                            _armPip();
+                            if (i == 1) _firstTime();
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  GlassCircle(CupertinoIcons.stop_fill, size: kTopH, color: const Color(0xFFFF3B30), tip: tr('إيقاف'), onTap: () {
+                    a.stop();
+                    Navigator.of(context).maybePop();
+                  }),
+                ]),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: Stack(children: [
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  child: tab == 0 ? _Listen(key: const ValueKey('l'), onWatch: () {
+                    setState(() => tab = 1);
+                    _armPip();
+                  }) : _Watch(key: const ValueKey('w'), stageKey: _stageKey, onSnap: _snap),
+                ),
+              ),
+              // what scrolls up fades softly into the buttons above it, with no line between
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 26,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Theme.of(context).scaffoldBackgroundColor,
+                          Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Scrub extends StatelessWidget {
+  final bool slim;
+  const _Scrub({this.slim = false});
+  @override
+  Widget build(BuildContext context) {
+    final a = AudioCtl.I;
+    final acc = brownOf(context);
+    final soft = softInk(context);
+    return StreamBuilder<Duration>(
+      stream: a.player.positionStream,
+      builder: (context, snap) {
+        final pos = snap.data ?? Duration.zero;
+        final dur = a.player.duration ?? Duration.zero;
+        final max = dur.inMilliseconds <= 0 ? 1.0 : dur.inMilliseconds.toDouble();
+        final v = pos.inMilliseconds.toDouble().clamp(0.0, max).toDouble();
+        final bar = SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: slim ? 4 : 6,
+            activeTrackColor: acc,
+            inactiveTrackColor: acc.withValues(alpha: 0.16),
+            thumbColor: Colors.white,
+            thumbShape: RoundSliderThumbShape(enabledThumbRadius: slim ? 7 : 9, elevation: 2),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+          ),
+          child: Slider(min: 0, max: max, value: v, onChanged: (x) => a.player.seek(Duration(milliseconds: x.round()))),
+        );
+        final t = TextStyle(fontSize: 12, color: soft, fontFeatures: const [ui.FontFeature.tabularFigures()]);
+        if (slim) {
+          return Row(children: [
+            SizedBox(width: 40, child: Text(_mmss(pos), style: t)),
+            Expanded(child: bar),
+            SizedBox(width: 48, child: Text(dur == Duration.zero ? '' : '-${_mmss(dur - pos)}', textAlign: TextAlign.end, style: t)),
+          ]);
+        }
+        return Column(children: [
+          bar,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(children: [
+              Text(_mmss(pos), style: t),
+              const Spacer(),
+              Text(dur == Duration.zero ? '' : '-${_mmss(dur - pos)}', style: t),
+            ]),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+class _Listen extends StatelessWidget {
+  final VoidCallback onWatch;
+  const _Listen({super.key, required this.onWatch});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AudioCtl.I;
+    final q = QuranData.I;
+    final st = AppSettings.I;
+    final dark = isDark(context);
+    final ink = dark ? Colors.white : const Color(0xFF1C1810);
+    final soft = softInk(context);
+    final acc = brownOf(context);
+    final r = a.playingReciter ?? Reciters.I.current;
+    final s = _nowSurah();
+    final g = a.currentG;
+    final big = a.customTitle ?? (s != null ? surahName(s) : r.name);
+    final line = a.customTitle != null
+        ? (a.customSub ?? '')
+        : [if (g != null) '${tr('الآية')} ${ar(q.ayahs[g].a)}', if (g != null) '${tr('الصفحة')} ${ar(q.ayahs[g].page)}'].join('  ·  ');
+    final repeating = a.looping || st.repeatAyah > 1 || st.repeatRange > 1;
+    final dl = s == null ? null : a.downloads['${r.id}|$s'];
+    final have = s != null && a.customTitle == null && a.isSurahDownloaded(r, s);
+
+    Widget round(IconData i, VoidCallback f, {double size = 26, String? tip}) => Tooltip(
+          message: tr(tip ?? ''),
+          child: InkResponse(
+            radius: 28,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              f();
+            },
+            child: SizedBox(width: 44, height: 56, child: Icon(i, size: size, color: ink)),
+          ),
+        );
+
+    void skip(int secs) {
+      final d = a.player.duration;
+      var to = a.player.position + Duration(seconds: secs);
+      if (to < Duration.zero) to = Duration.zero;
+      if (d != null && to > d) to = d;
+      a.player.seek(to);
+    }
+
+    Widget cell(IconData i, String label, VoidCallback f, {bool on = false, String? big}) => Expanded(
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              f();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                  height: 26,
+                  child: Center(
+                    child: big != null
+                        ? Text(big, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: on ? acc : ink))
+                        : Icon(i, size: 22, color: on ? acc : ink),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: on ? acc : soft, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ),
+        );
+    final hair = Container(height: 0.6, margin: const EdgeInsets.symmetric(horizontal: 14), color: ink.withValues(alpha: 0.09));
+    final vhair = Container(width: 0.6, height: 34, color: ink.withValues(alpha: 0.09));
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.paddingOf(context).bottom + 28),
+      children: [
+        const SizedBox(height: 10),
+        Text(big, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: ink, height: 1.35)),
+        const SizedBox(height: 4),
+        // the reciter's name opens the reciters, as it does wherever it is shown
+        Center(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: a.customTitle != null ? null : () => showReciterSheet(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(a.customTitle != null ? '' : r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: acc, fontWeight: FontWeight.w700))),
+                if (a.customTitle == null) ...[const SizedBox(width: 3), Icon(CupertinoIcons.chevron_down, size: 12, color: acc)],
+              ]),
+            ),
+          ),
+        ),
+        if (line.isNotEmpty) Text(line, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: soft)),
+        const SizedBox(height: 22),
+        const _Scrub(),
+        const SizedBox(height: 10),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          round(CupertinoIcons.goforward_10, () => skip(-10), size: 23, tip: 'ارجع 10 ثوان'),
+          round(CupertinoIcons.forward_end_fill, () => _stepSurah(-1), size: 21, tip: 'السورة السابقة'),
+          round(CupertinoIcons.forward_fill, a.previous, size: 27, tip: 'الآية السابقة'),
+          Pulse(
+            low: 0.92,
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                a.toggle();
+              },
+              child: Container(
+                width: 70,
+                height: 70,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: acc,
+                  boxShadow: [BoxShadow(color: acc.withValues(alpha: 0.30), blurRadius: 18, offset: const Offset(0, 6))],
+                ),
+                child: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 32, color: dark ? const Color(0xFF1B1408) : Colors.white),
+              ),
+            ),
+          ),
+          round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية'),
+          round(CupertinoIcons.backward_end_fill, () => _stepSurah(1), size: 21, tip: 'السورة التالية'),
+          round(CupertinoIcons.gobackward_10, () => skip(10), size: 23, tip: 'تقدّم 10 ثوان'),
+        ]),
+        const SizedBox(height: 22),
+        // the controls: one pane of glass, not a box for each
+        Glass(
+          radius: 26,
+          lifted: false,
+          child: Column(children: [
+            Row(children: [
+              cell(CupertinoIcons.repeat, 'تكرار', () => showRepeatSheet(context), on: repeating),
+              vhair,
+              cell(CupertinoIcons.speedometer, 'السرعة', _cycleSpeed, big: _speedLabel(), on: st.speed != 1.0),
+              vhair,
+              cell(a.sleepAt != null ? CupertinoIcons.moon_zzz_fill : CupertinoIcons.moon_zzz, 'مؤقت النوم', () => _sleepSheet(context), on: a.sleepAt != null),
+              vhair,
+              cell(have ? CupertinoIcons.checkmark_alt_circle_fill : CupertinoIcons.arrow_down_circle, dl != null ? '${(dl * 100).round()}٪' : (have ? 'في جهازك' : 'تنزيل'), () {
+                if (s == null || a.customTitle != null) return;
+                if (have) {
+                  toast(context, tr('هذه السورة محفوظة في جهازك'));
+                } else if (dl == null) {
+                  a.downloadSurah(r, s);
+                }
+              }, on: have || dl != null),
+            ]),
+            hair,
+            Row(children: [
+              cell(Icons.smart_display_rounded, 'المشاهدة', onWatch),
+              vhair,
+              cell(Icons.chrome_reader_mode_rounded, 'متابعة الصفحة', () => st.followAudio = !st.followAudio, on: st.followAudio),
+              vhair,
+              cell(CupertinoIcons.car_detailed, 'وضع السيارة', () => openCarMode(context)),
+              vhair,
+              cell(Icons.mic_external_on_rounded, 'القارئ', () => showReciterSheet(context)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        GroupCard(title: tr('خيارات التلاوة'), children: [
+          if (a.customTitle == null)
+            GroupTile(icon: Sf.record_voice_over_rounded, color: acc, title: tr('القارئ'), subtitle: r.name, onTap: () => showReciterSheet(context)),
+          GroupTile(
+            icon: Sf.playlist_play_rounded,
+            color: acc,
+            title: tr('عند الانتهاء أكمل التلاوة'),
+            subtitle: tr('ينتقل إلى السورة التالية بالقارئ نفسه'),
+            trailing: Switch(value: st.continueNext, onChanged: (v) => st.continueNext = v),
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
+Future<void> _sleepSheet(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(12, 0, 12, MediaQuery.paddingOf(ctx).bottom + 12),
+        child: Glass(
+          radius: 28,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            child: ListenableBuilder(
+              listenable: AudioCtl.I,
+              builder: (c, _) {
+                final at = AudioCtl.I.sleepAt;
+                final left = at == null ? 0 : at.difference(DateTime.now()).inMinutes + 1;
+                return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('مؤقّت النوم'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(at == null ? tr('تتوقف التلاوة وحدها بعد المدة التي تختارها.') : 'تتوقف التلاوة بعد ${ar(left)} دقيقة', style: TextStyle(color: softInk(c), fontSize: 13.5)),
+                  const SizedBox(height: 12),
+                  Pills<int>(
+                    values: const [0, 10, 15, 30, 45, 60],
+                    selected: at == null ? 0 : -1,
+                    label: (m) => m == 0 ? 'بلا مؤقّت' : '${ar(m)} دقيقة',
+                    onChanged: (m) {
+                      AudioCtl.I.setSleep(m);
+                      Navigator.of(ctx).maybePop();
+                    },
+                  ),
+                ]);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+class _Watch extends StatelessWidget {
+  final GlobalKey stageKey;
+  final VoidCallback onSnap;
+  const _Watch({super.key, required this.stageKey, required this.onSnap});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AudioCtl.I;
+    final q = QuranData.I;
+    final st = AppSettings.I;
+    final dark = isDark(context);
+    final ink = dark ? Colors.white : const Color(0xFF1C1810);
+    final soft = softInk(context);
+    final acc = brownOf(context);
+    final r = a.playingReciter ?? Reciters.I.current;
+    final s = _nowSurah();
+    final g = a.currentG;
+    final wide = MediaQuery.sizeOf(context).width > 700;
+    final precise = WordTiming.I.has(r);
+    final pageMode = st.numOf('wMode') == 1;
+
+    final next = <int>[];
+    if (s != null && a.customTitle == null) {
+      for (var n = s + 1; n <= 114 && next.isEmpty; n++) {
+        if (r.hasSurah(n)) next.add(n);
+      }
+    }
+
+
+    // the writing on the tiles of the looks: the ayah now recited (the part of it the stage shows), else
+    // ﴿إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ﴾ — in the stage's own letters, colours and sizes, a small stage
+    final cardG = g ?? q.gOf(17, 9);
+    final cardChunk = g != null ? watchChunkNow(g) : 0;
+    final cardFont = st.numOf('wFont', 0).clamp(0, 2).toInt();
+
+    // a small wide screen in a look: the tiles of the ready looks and of what comes next
+    Widget screen(WatchBg bg, Widget child, {double radius = 12}) => ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: AspectRatio(aspectRatio: 16 / 9, child: Stack(fit: StackFit.expand, children: [BgView(bg, still: true), child])),
+        );
+    Widget surahMark(int n, double size, Color tint) => AppFonts.surahNames
+        ? Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
+            Text(String.fromCharCode(0xE000), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'SurahNames', fontSize: size, color: tint, height: 1.1)),
+            Text(String.fromCharCode(0xE000 + int.parse(n.toString(), radix: 16)),
+                textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'SurahNames', fontSize: size, color: tint, height: 1.1)),
+          ])
+        : Text('سورة ${surahName(n)}', style: TextStyle(color: tint, fontSize: size * 0.6, fontWeight: FontWeight.w700));
+
+    final stage = Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: wide ? 900 : double.infinity),
+        // wide like a video, edge to edge; the page of the mushaf keeps its own tall shape
+        // one size always, like a video: changing how the ayahs are shown never makes the page jump
+        child: AspectRatio(aspectRatio: 16 / 9, child: _StageBox(stageKey: stageKey)),
+      ),
+    );
+
+    final rest = <Widget>[
+      const SizedBox(height: 2),
+      const _Scrub(slim: true),
+      const SizedBox(height: 4),
+      // what is playing, as a video's title, with its two actions beside it
+      Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(a.customTitle ?? (s != null ? '${tr('سورة')} ${surahName(s)}' : r.name),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: ink, height: 1.3)),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: a.customTitle != null ? null : () => showReciterSheet(context),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                  child: Text([if (a.customTitle == null) r.name, if (g != null) '${tr('الآية')} ${ar(q.ayahs[g].a)}'].join('  ·  '),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: acc, fontWeight: FontWeight.w700)),
+                ),
+                if (a.customTitle == null) ...[const SizedBox(width: 3), Icon(CupertinoIcons.chevron_down, size: 11, color: acc)],
+              ]),
+            ),
+          ]),
+        ),
+        GlassCircle(CupertinoIcons.square_arrow_up, size: 40, tip: tr('شارك الآية صورة'), onTap: onSnap),
+        const SizedBox(width: 8),
+        // a small window that stays showing the ayahs over the rest of the app
+        GlassCircle(CupertinoIcons.rectangle_on_rectangle, size: 40, tip: tr('نافذة عائمة'), onTap: () {
+          final nav = Navigator.of(context);
+          nav.maybePop();
+          FloatingWatch.show(nav.context);
+        }),
+        const SizedBox(width: 8),
+        GlassCircle(CupertinoIcons.fullscreen, size: 40, tip: tr('الشاشة الكاملة'), onTap: () => openWatchFull(context, from: stageKey)),
+      ]),
+      const SizedBox(height: 6),
+      // the same row of controls as on «استماع», button for button, so the two faces of the player match
+      Builder(builder: (context) {
+        void skip(int secs) {
+          final d = a.player.duration;
+          var to = a.player.position + Duration(seconds: secs);
+          if (to < Duration.zero) to = Duration.zero;
+          if (d != null && to > d) to = d;
+          a.player.seek(to);
+        }
+
+        Widget round(IconData i, VoidCallback f, {double size = 26, String? tip}) => Tooltip(
+              message: tr(tip ?? ''),
+              child: InkResponse(
+                radius: 28,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  f();
+                },
+                child: SizedBox(width: 44, height: 56, child: Icon(i, size: size, color: ink)),
+              ),
+            );
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            round(CupertinoIcons.goforward_10, () => skip(-10), size: 23, tip: 'ارجع 10 ثوان'),
+            round(CupertinoIcons.forward_end_fill, () => _stepSurah(-1), size: 21, tip: 'السورة السابقة'),
+            round(CupertinoIcons.forward_fill, a.previous, size: 27, tip: 'الآية السابقة'),
+            Pulse(
+              low: 0.92,
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  a.toggle();
+                },
+                child: Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: acc,
+                    boxShadow: [BoxShadow(color: acc.withValues(alpha: 0.30), blurRadius: 18, offset: const Offset(0, 6))],
+                  ),
+                  child: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 32, color: dark ? const Color(0xFF1B1408) : Colors.white),
+                ),
+              ),
+            ),
+            round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية'),
+            round(CupertinoIcons.backward_end_fill, () => _stepSurah(1), size: 21, tip: 'السورة التالية'),
+            round(CupertinoIcons.gobackward_10, () => skip(10), size: 23, tip: 'تقدّم 10 ثوان'),
+          ]),
+        );
+      }),
+      const SizedBox(height: 16),
+      // «القرآن كروما» in the middle of the page: its own mark and its own two-coloured name; it opens
+      // on the surah and ayah being shown, as a thing of its own (the background here is not carried over)
+      if (a.customTitle == null && (g != null || s != null))
+        Center(
+          child: Pulse(
+            low: 0.95,
+            child: Glass(
+              radius: 26,
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  openChroma(context, surah: g != null ? q.ayahs[g].s : s, ayah: g != null ? q.ayahs[g].a : null);
+                },
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 20, 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Stack(alignment: Alignment.center, children: [
+                        Image.asset('assets/images/chroma_frame.png', height: 40, filterQuality: FilterQuality.medium),
+                        Image.asset('assets/images/chroma_play.png', height: 40, color: acc, filterQuality: FilterQuality.medium),
+                      ]),
+                    ),
+                    const SizedBox(width: 10),
+                    const ChromaName(size: 19),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      const SizedBox(height: 18),
+      // the backgrounds in one row that slides sideways: the next one shows half at the edge, so it is
+      // plain there are more; the three lines open all of them
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
+        child: Row(children: [
+          Expanded(child: Text(tr('النماذج'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
+          Pulse(
+            low: 0.9,
+            child: GlassCircle(CupertinoIcons.line_horizontal_3, size: 38, tip: 'كل الخلفيات', onTap: () => showWatchSetup(context, only: 2)),
+          ),
+        ]),
+      ),
+      ListenableBuilder(
+        listenable: WatchBgs.I,
+        builder: (context, _) {
+          final bgs = WatchBgs.I.all;
+          final chosen = WatchBgs.I.current.id;
+          return SizedBox(
+            height: 112,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              itemCount: bgs.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) {
+                final b = bgs[i];
+                final on = b.id == chosen;
+                return Pulse(
+                  low: 0.95,
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      WatchBgs.I.choose(b);
+                    },
+                    onLongPress: () {
+                      HapticFeedback.mediumImpact();
+                      WatchBgs.I.togglePin(b);
+                    },
+                    child: SizedBox(
+                      width: 150,
+                      child: Column(children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: on ? acc : Colors.transparent, width: 2.5)),
+                          child: screen(
+                              b,
+                              // a soft dark veil, so every picture sits quietly behind the writing
+                              DecoratedBox(
+                                decoration: BoxDecoration(color: Colors.black.withValues(alpha: b.light ? 0.10 : 0.28)),
+                                child: Stack(fit: StackFit.expand, children: [
+                                  // the ayah being recited, so each look is seen with it; else one fixed ayah on all
+                                  LayoutBuilder(builder: (context, c) {
+                                    final w = c.maxWidth, h = c.maxHeight;
+                                    return Center(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: SizedBox(
+                                          width: w * 0.88,
+                                          child: MushafAyah(cardG,
+                                              stageU: math.min(w, h * 1.5) * st.numOf('wSize', 100).clamp(70, 140) / 100.0,
+                                              ink: b.light ? const Color(0xFF1C1810) : Colors.white,
+                                              dark: !b.light,
+                                              tajweed: cardFont == 0,
+                                              plain: cardFont == 2,
+                                              chunk: cardChunk),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                  if (WatchBgs.I.isPinned(b)) PositionedDirectional(top: 5, start: 5, child: _PinMark()),
+                                ]),
+                              ),
+                              radius: 11),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(tr(b.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? acc : soft)),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      ),
+      const SizedBox(height: 14),
+      GroupCard(title: tr('شكل العرض'), children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Seg<int>(
+            values: const [0, 1],
+            selected: st.numOf('wMode').clamp(0, 1).toInt(),
+            label: (v) => v == 0 ? 'آية آية' : 'صفحة المصحف',
+            onChanged: (v) => st.setNum('wMode', v),
+          ),
+        ),
+        // the page of the mushaf: rising with the voice (the default) or standing and turning
+        AnimatedSize(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          child: !pageMode
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                  child: Seg<int>(
+                    values: const [1, 0],
+                    selected: st.numOf('wFlow', 1) == 1 ? 1 : 0,
+                    label: (v) => v == 1 ? 'متحرّكة مع الصوت' : 'ثابتة تتقلّب',
+                    onChanged: (v) => st.setNum('wFlow', v),
+                  ),
+                ),
+        ),
+        // the three choices side by side, each showing what is chosen now; one touch opens its sheet
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+          child: Row(children: [
+            for (final t in [
+              (CupertinoIcons.photo, accentOf(false), 'الخلفية', tr(WatchBgs.I.current.name), 2),
+              (CupertinoIcons.text_quote, const Color(0xFF007AFF), 'تحت الآية', watchSubTitle(st.textOf('wSub')), 0),
+              (CupertinoIcons.textformat, const Color(0xFFFF9500), 'الخط', tr(kWatchFontsShort[st.numOf('wFont').clamp(0, 2).toInt()]), 1),
+            ]) ...[
+              if (t.$5 != 2) const SizedBox(width: 8),
+              Expanded(
+                child: Pulse(
+                  low: 0.95,
+                  child: Material(
+                    color: ink.withValues(alpha: dark ? 0.08 : 0.04),
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => showWatchSetup(context, only: t.$5),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+                        child: Column(children: [
+                          IconSquare(t.$1, t.$2),
+                          const SizedBox(height: 7),
+                          Text(tr(t.$3), maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
+                          const SizedBox(height: 1),
+                          Text(t.$4, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+          child: Row(children: [
+            const IconSquare(CupertinoIcons.textformat_size, Color(0xFFAF52DE)),
+            const SizedBox(width: 14),
+            Text(tr('حجم الكتابة'), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500)),
+            Expanded(
+              child: Slider(min: 70, max: 140, divisions: 14, value: st.numOf('wSize', 100).clamp(70, 140).toDouble(), onChanged: (v) => st.setNum('wSize', v.round())),
+            ),
+          ]),
+        ),
+        GroupTile(
+          icon: CupertinoIcons.waveform,
+          color: const Color(0xFFFF2D55),
+          title: tr('إضاءة الكلمة مع القارئ'),
+          subtitle: tr(precise ? 'بتوقيت «القرآن كروما» الدقيق لهذا القارئ' : 'تقريبية لهذا القارئ؛ الدقيقة لقرّاء «القرآن كروما»'),
+          trailing: Switch(value: st.numOf('wGlow', 1) == 1, onChanged: (v) => st.setNum('wGlow', v ? 1 : 0)),
+        ),
+      ]),
+      if (a.customTitle == null && s != null && g == null)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(tr('هذه التلاوة متصلة بلا توقيت للآيات، فتُعرض السورة باسمها. اختر قارئًا بتلاوة مرتبة بالآيات لتُعرض الآية مع صوته.'),
+              textAlign: TextAlign.center, style: TextStyle(color: soft, fontSize: 12.5, height: 1.6)),
+        ),
+      if (next.isNotEmpty || (s != null && a.customTitle == null)) ...[
+        const SizedBox(height: 22),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
+          child: Text(tr('التالي'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
+        ),
+      ],
+    ];
+
+    // the surahs are rows of this one list, not a list inside it: the page scrolls as one, light and
+    // smooth. First those after the one playing, then, from the start of the mushaf, those before it.
+    final railOn = next.isNotEmpty || (s != null && a.customTitle == null);
+    final now = s ?? 0;
+    final after = railOn ? [for (var n = now + 1; n <= 114; n++) n] : const <int>[];
+    final before = railOn ? [for (var n = 1; n < now; n++) n] : const <int>[];
+    final nextN = after.firstWhere((n) => r.hasSurah(n), orElse: () => -1);
+    final head = [stage, for (final w in rest) Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: w)];
+    final fromStart = after.isNotEmpty && before.isNotEmpty;
+    final count = head.length + after.length + (fromStart ? 1 : 0) + before.length;
+    return ListenableBuilder(
+      listenable: Listenable.merge([WatchBgs.I, SurahDur.I]),
+      builder: (context, _) {
+        final real = WatchBgs.I.library;
+        return ListView.builder(
+          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 28),
+          itemCount: count,
+          itemBuilder: (context, i) {
+            if (i < head.length) return head[i];
+            var j = i - head.length;
+            int n;
+            if (j < after.length) {
+              n = after[j];
+            } else {
+              j -= after.length;
+              if (fromStart && j == 0) {
+                return Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 22, 14, 6),
+                  child: Text(tr('من أول المصحف'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
+                );
+              }
+              n = before[j - (fromStart ? 1 : 0)];
+            }
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: RepaintBoundary(
+                child: _RailRow(
+                  n: n,
+                  reciter: r,
+                  isNext: n == nextN,
+                  first: n == after.firstOrNull || n == before.firstOrNull,
+                  real: real,
+                  screen: screen,
+                  surahMark: surahMark,
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// One surah of the reciter on the watch page: its own picture or moving scene with the surah's name
+/// written on it, its length in the corner as a video's, and the number of its ayahs above that.
+/// A surah the reciter has not recorded shows faint; a touch on it says so.
+class _RailRow extends StatelessWidget {
+  final int n;
+  final Reciter reciter;
+  final bool isNext, first;
+  final List<WatchBg> real;
+  final Widget Function(WatchBg bg, Widget child, {double radius}) screen;
+  final Widget Function(int n, double size, Color tint) surahMark;
+  const _RailRow({required this.n, required this.reciter, required this.isNext, required this.first, required this.real, required this.screen, required this.surahMark});
+
+  /// A real picture or moving scene for each surah, never the same one twice in a row.
+  WatchBg _bgFor(int n) {
+    if (real.isEmpty) return kScenes[n % kScenes.length];
+    return real[(n * 5) % real.length];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = AudioCtl.I;
+    final q = QuranData.I;
+    final dark = isDark(context);
+    final ink = dark ? Colors.white : const Color(0xFF1C1810);
+    final soft = softInk(context);
+    final acc = brownOf(context);
+    final has = reciter.hasSurah(n);
+    final bg = isNext ? WatchBgs.I.current : _bgFor(n);
+    final tint = bg.light ? const Color(0xFF1C1810) : Colors.white;
+    final secs = has ? SurahDur.I.of(reciter, n) : null;
+    Widget chip(String t) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+          decoration: BoxDecoration(color: acc, borderRadius: BorderRadius.circular(7)),
+          child: Text(tr(t), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: dark ? const Color(0xFF1B1408) : Colors.white)),
+        );
+    Widget badge(String t) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.62), borderRadius: BorderRadius.circular(6)),
+          child: Text(t, style: const TextStyle(fontSize: 10.5, color: Colors.white, fontWeight: FontWeight.w700, height: 1.35)),
+        );
+    return SizedBox(
+      height: 112,
+      child: Opacity(
+        opacity: has ? 1 : 0.45,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            if (!has) {
+              showNoSurahNotice(context);
+              return;
+            }
+            HapticFeedback.selectionClick();
+            if (!isNext) WatchBgs.I.choose(bg);
+            a.playSurah(n, reciter: a.playingReciter);
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: ink.withValues(alpha: 0.07)))),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: 164,
+                child: screen(
+                    bg,
+                    Stack(fit: StackFit.expand, children: [
+                      ColoredBox(color: Colors.black.withValues(alpha: bg.light ? 0.06 : 0.22)),
+                      Center(child: FittedBox(child: Padding(padding: const EdgeInsets.all(10), child: surahMark(n, 30, tint)))),
+                      if (isNext) PositionedDirectional(top: 6, start: 6, child: chip('التالي')),
+                      // the length of the recitation, where a video shows its own, and the ayahs above it
+                      PositionedDirectional(
+                        bottom: 6,
+                        end: 6,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                          badge('${ar(q.surahCount[n])} ${tr('آية')}'),
+                          if (secs != null) ...[const SizedBox(height: 3), badge(durLabel(secs))],
+                        ]),
+                      ),
+                      if (!has)
+                        const Center(child: Icon(Sf.volume_off_rounded, color: Colors.white, size: 26)),
+                    ]),
+                    radius: 12),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(surahName(n), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ink, height: 1.4)),
+                  Text(reciter.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: soft, height: 1.5)),
+                  const SizedBox(height: 3),
+                  Text(!has ? tr('غير متوفرة بصوت هذا القارئ') : isNext ? tr('السورة التالية · القارئ نفسه') : tr(bg.name),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: has ? acc : soft, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The stage on the page: one touch shows the controls over it for a moment, two open the whole screen.
+class _StageBox extends StatefulWidget {
+  final GlobalKey stageKey;
+  const _StageBox({required this.stageKey});
+  @override
+  State<_StageBox> createState() => _StageBoxState();
+}
+
+class _StageBoxState extends State<_StageBox> {
+  @override
+  Widget build(BuildContext context) {
+    // the buttons over the video, as the phone's video players have them
+    return StageOverlay(
+      full: false,
+      locked: stageLocked,
+      stage: RepaintBoundary(key: widget.stageKey, child: const WatchStage()),
+      onDown: () => Navigator.of(context).maybePop(),
+      onExpand: () => openWatchFull(context, from: widget.stageKey),
+      onSettings: () => showStageSettings(context, onLock: () => stageLocked.value = true),
+      onTafsir: () {
+        // the tafsir comes up under the video, which stays above it showing
+        final box = context.findRenderObject();
+        var top = MediaQuery.sizeOf(context).height * 0.35;
+        if (box is RenderBox && box.attached) top = box.localToGlobal(Offset(0, box.size.height)).dy;
+        showStageTafsir(context, top: top);
+      },
+    );
+  }
+}
+
+/// «المشاهدة» on the whole screen. A phone held upright shows it turned, to be laid on its side.
+/// Given the stage it was opened from, the picture grows out of it and turns, still moving all the
+/// while, and goes back into it the same way when closed.
+Future<void> openWatchFull(BuildContext context, {GlobalKey? from}) {
+  HapticFeedback.selectionClick();
+  Rect? src() {
+    final box = from?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  final start = src();
+  return Navigator.of(context).push(PageRouteBuilder<void>(
+    opaque: false,
+    transitionDuration: Duration(milliseconds: start == null ? 280 : 520),
+    reverseTransitionDuration: Duration(milliseconds: start == null ? 240 : 460),
+    pageBuilder: (_, __, ___) => const _WatchFull(),
+    transitionsBuilder: (context, anim, __, child) {
+      if (start == null) return FadeTransition(opacity: anim, child: child);
+      return AnimatedBuilder(
+        animation: anim,
+        builder: (context, _) {
+          if (anim.status == AnimationStatus.completed) return child;
+          final t = Curves.easeInOutCubic.transform(anim.value);
+          final scr = MediaQuery.sizeOf(context);
+          final turn = scr.height > scr.width;
+          final from = src() ?? start;
+          // the size the picture has at the end, before it is turned
+          final end = turn ? Size(scr.height, scr.width) : scr;
+          final sz = Size.lerp(from.size, end, t)!;
+          final ctr = Offset.lerp(from.center, Offset(scr.width / 2, scr.height / 2), t)!;
+          return Stack(children: [
+            Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: t))),
+            Positioned(
+              left: ctr.dx - sz.width / 2,
+              top: ctr.dy - sz.height / 2,
+              width: sz.width,
+              height: sz.height,
+              child: Transform.rotate(
+                angle: turn ? t * math.pi / 2 : 0,
+                // inside the app's own text style, as on the page, so the writing looks the same all the way
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ClipRRect(borderRadius: BorderRadius.circular(14 * (1 - t)), child: const WatchStage(full: true)),
+                ),
+              ),
+            ),
+          ]);
+        },
+      );
+    },
+  ));
+}
+
+class _WatchFull extends StatefulWidget {
+  const _WatchFull();
+  @override
+  State<_WatchFull> createState() => _WatchFullState();
+}
+
+class _WatchFullState extends State<_WatchFull> {
+  /// The pane at the side of the whole screen: 'tafsir' or 'settings'.
+  String? _side;
+
+  /// On a phone the whole screen really turns on its side, as in YouTube, so the phone itself knows
+  /// it is sideways: the notices come down from the top of the turned screen and the line at its bottom
+  /// leaves the app. The iPad stays upright (it is kept upright for the whole app), and there the
+  /// picture alone is turned as before.
+  bool _turnsScreen = false;
+
   @override
   void initState() {
     super.initState();
