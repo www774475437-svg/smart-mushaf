@@ -213,15 +213,7 @@ class MosqueSearchChannel: NSObject, FlutterPlugin {
         found[key] = ["name": it.name ?? "", "lat": c.latitude, "lng": c.longitude]
       }
     }
-    // by the kind of place, and by the word, so none is missed
-    if #available(iOS 14.0, *) {
-      let r = MKLocalPointsOfInterestRequest(center: center, radius: radius)
-      r.pointOfInterestFilter = MKPointOfInterestFilter(including: [.mosque])
-      group.enter()
-      MKLocalSearch(request: r).start { resp, _ in
-        DispatchQueue.main.async { take(resp?.mapItems ?? []); group.leave() }
-      }
-    }
+    // by the word, in Arabic and English, so none is missed
     for q in ["mosque", "مسجد", "masjid", "islamic center"] {
       let r = MKLocalSearch.Request()
       r.naturalLanguageQuery = q
