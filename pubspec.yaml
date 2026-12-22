@@ -58,6 +58,7 @@ flutter:
     - assets/images/
     - assets/images/covers/
     - assets/images/riwaya/
+    - assets/images/frame/
     - assets/qcf/
     - assets/gharib/
     - assets/asr/

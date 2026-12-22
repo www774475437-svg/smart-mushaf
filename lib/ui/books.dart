@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
 import 'glass_sheet.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -48,79 +49,41 @@ class PageNumberBadge extends StatelessWidget {
   const PageNumberBadge({super.key, required this.page, required this.col, this.extra});
   @override
   Widget build(BuildContext context) {
-    final night = AppSettings.I.theme == ReadTheme.night;
-    final ink = night ? const Color(0xFFE2CFA6) : const Color(0xFF3A2C14);
+    // his own drawing: an oval with a green ornament and a pointed head at each side and a crown on
+    // top; the oval grows from its two straight runs when a quarter's name is written beside the number
+    return LayoutBuilder(builder: (context, c) => _plate(c.maxHeight.isFinite ? math.min(40.0, c.maxHeight) : 40.0));
+  }
+
+  Widget _plate(double h) {
+    const ink = Color(0xFF3A2C14);
     final e = extra ?? '';
+    final k = h / 150;
+    final words = TextSpan(children: [
+      if (e.isNotEmpty) TextSpan(text: e, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+      if (e.isNotEmpty) TextSpan(text: '   |   ', style: TextStyle(fontSize: 12, color: ink.withValues(alpha: 0.35))),
+      TextSpan(text: ar(page), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+    ], style: const TextStyle(color: ink, height: 1.1, fontFamily: 'Tajawal'));
+    final tp = TextPainter(text: words, textDirection: TextDirection.rtl, textScaler: TextScaler.noScaling)..layout();
+    final inside = (313 - 111) * k - 14;
+    final grow = math.max(0.0, tp.width - inside);
+    Widget part(String n, double w) => Image.asset('assets/images/frame/$n.png', width: w, height: h, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
     return SizedBox(
-      height: 34,
-      child: CustomPaint(
-        painter: _BadgePainter(col, AppSettings.I.theme),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (e.isNotEmpty) ...[
-              Text(e, style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w500, height: 1.15)),
-              Container(width: 1, height: 12, margin: const EdgeInsets.symmetric(horizontal: 9), color: ink.withValues(alpha: 0.28)),
-            ],
-            Text(ar(page), style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w600, height: 1.15)),
-          ]),
+      height: h,
+      child: Stack(alignment: Alignment.center, children: [
+        Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+          part('left', 153 * k),
+          part('mid', 16.3 * k + grow / 2),
+          part('crown', 85 * k),
+          part('mid', 16.3 * k + grow / 2),
+          part('right', 149 * k),
+        ]),
+        Positioned.fill(
+          top: h * 0.2,
+          child: Center(child: Text.rich(words, textDirection: TextDirection.rtl, textScaler: TextScaler.noScaling)),
         ),
-      ),
+      ]),
     );
   }
-}
-
-/// The plate of the page's number: the ayah mark drawn long. A slim double-ruled band with a small
-/// leaf and two curls closing each end, in the same fine gold line as the marks between the ayahs.
-class _BadgePainter extends CustomPainter {
-  final PageColors col;
-  final ReadTheme theme;
-  _BadgePainter(this.col, this.theme);
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height, cy = h / 2;
-    final night = theme == ReadTheme.night;
-    final tone = night ? const Color(0xFFBFA06A) : const Color(0xFFA5803A);
-    final fill = Paint()..color = night ? const Color(0xFF1B1915) : const Color(0xFFF4ECDD);
-    Paint line(double sw) => Paint()
-      ..color = tone
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = sw
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    const ix = 11.0, iy = 5.0;
-    final body = RRect.fromRectAndRadius(Rect.fromLTRB(ix, iy, w - ix, h - iy), Radius.circular(cy - iy));
-
-    // the closing of one end: [x] is the end of the band, [u] points outward
-    void end(double x, double u) {
-      final leaf = Path()
-        ..moveTo(x - u * 1.5, cy - 4.6)
-        ..quadraticBezierTo(x + u * 5.5, cy - 4.2, x + u * 9.5, cy)
-        ..quadraticBezierTo(x + u * 5.5, cy + 4.2, x - u * 1.5, cy + 4.6)
-        ..close();
-      canvas.drawPath(leaf, fill);
-      canvas.drawPath(leaf, line(0.9));
-      canvas.drawLine(Offset(x + u * 1.5, cy), Offset(x + u * 6.2, cy), line(0.6));
-      for (final v in [-1.0, 1.0]) {
-        // a curl that leaves the band, rises and turns back on itself
-        final curl = Path()
-          ..moveTo(x - u * 5, cy + v * (cy - iy))
-          ..quadraticBezierTo(x + u * 3.5, cy + v * (cy - iy + 1.5), x + u * 5.2, cy + v * 7.6)
-          ..quadraticBezierTo(x + u * 6.2, cy + v * 5.2, x + u * 3.6, cy + v * 5.6)
-          ..quadraticBezierTo(x + u * 2.4, cy + v * 6.6, x + u * 3.6, cy + v * 7.4);
-        canvas.drawPath(curl, line(0.8));
-      }
-    }
-
-    end(ix, -1);
-    end(w - ix, 1);
-    canvas.drawRRect(body, fill);
-    canvas.drawRRect(body, line(1.0));
-    canvas.drawRRect(body.deflate(2.4), line(0.5));
-  }
-
-  @override
-  bool shouldRepaint(covariant _BadgePainter old) => old.col != col || old.theme != theme;
 }
 
 /// A tip shown once. It leaves for good when its ✕ is pressed.
