@@ -189,11 +189,11 @@ class _KuraimiScreenState extends State<KuraimiScreen> {
   }
 
   Future<void> _pick(ImageSource src) async {
-    final x = await ImagePicker().pickImage(source: src, maxWidth: 1100, maxHeight: 1100, imageQuality: 62);
+    final x = await ImagePicker().pickImage(source: src, maxWidth: 1000, maxHeight: 1000, imageQuality: 55);
     if (x == null) return;
     final b = await x.readAsBytes();
     if (!mounted) return;
-    if (b.length > 700 * 1024) {
+    if (b.length > 600 * 1024) {
       toast(context, tr('الصورة كبيرة جدًّا، صوّرها أقرب'));
       return;
     }

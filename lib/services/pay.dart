@@ -30,6 +30,8 @@ class Pay extends ChangeNotifier {
   /// His own record in the Majlis: {sheikh, via, at, until, state}.
   Map<String, dynamic> mine = {};
 
+  DocumentReference<Map<String, dynamic>> _state(String uid) => _db.collection('users').doc(uid).collection('majlis').doc('state');
+
   Future<Map<String, String>> _auth() async {
     final t = await FirebaseAuth.instance.currentUser?.getIdToken();
     return {'content-type': 'application/json', if (t != null) 'authorization': 'Bearer $t'};
@@ -81,8 +83,8 @@ class Pay extends ChangeNotifier {
   Future<void> loadMine() async {
     if (!Cloud.I.signedIn) return;
     try {
-      final d = await _db.collection('users').doc(Cloud.I.uid).get();
-      mine = Map<String, dynamic>.from((d.data()?['majlis'] as Map?) ?? const {});
+      final d = await _state(Cloud.I.uid).get();
+      mine = Map<String, dynamic>.from(d.data() ?? const {});
     } catch (_) {}
   }
 
@@ -91,7 +93,7 @@ class Pay extends ChangeNotifier {
     final now = DateTime.now().millisecondsSinceEpoch;
     mine = {'sheikh': sheikhId, 'via': via, 'sub': sub, 'at': now, 'until': now + const Duration(days: 30).inMilliseconds, 'state': 'on'};
     try {
-      await _db.collection('users').doc(Cloud.I.uid).set({'majlis': mine}, SetOptions(merge: true));
+      await _state(Cloud.I.uid).set(mine);
     } catch (_) {}
     notifyListeners();
   }
@@ -106,7 +108,7 @@ class Pay extends ChangeNotifier {
       mine['state'] = 'cancelled';
       mine['reason'] = reason;
       try {
-        await _db.collection('users').doc(Cloud.I.uid).set({'majlis': mine}, SetOptions(merge: true));
+        await _state(Cloud.I.uid).set(mine);
         await _db.collection('cancels').add({'uid': Cloud.I.uid, 'reason': reason, 'via': mine['via'], 'at': DateTime.now().millisecondsSinceEpoch});
       } catch (_) {}
       notifyListeners();
@@ -144,9 +146,7 @@ class Pay extends ChangeNotifier {
     final now = DateTime.now().millisecondsSinceEpoch;
     await _db.collection('receipts').doc(id).set({'state': ok ? 'ok' : 'no', 'by': Cloud.I.uid, 'done': now}, SetOptions(merge: true));
     if (ok) {
-      await _db.collection('users').doc('${r['uid']}').set({
-        'majlis': {'sheikh': r['sheikh'], 'via': 'kuraimi', 'at': now, 'until': now + const Duration(days: 30).inMilliseconds, 'state': 'on'}
-      }, SetOptions(merge: true));
+      await _state('${r['uid']}').set({'sheikh': r['sheikh'], 'via': 'kuraimi', 'at': now, 'until': now + const Duration(days: 30).inMilliseconds, 'state': 'on'});
     }
   }
 
