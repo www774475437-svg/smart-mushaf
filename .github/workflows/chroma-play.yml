@@ -99,7 +99,7 @@ jobs:
               if st.status_code>=300: print('FAILED start upload',st.status_code,st.text[:1500]); sys.exit(1)
               r=s.put(st.headers['Location'],data=open(aab,'rb'),headers={'Content-Type':'application/octet-stream','Content-Length':str(size)},timeout=3600)
               vc=ok(r,'upload bundle')['versionCode']
-              notes=[{'language':'ar','text':'أول نسخة للاختبار: صناعة مقاطع قرآنية بصوت القارئ أو بصوتك، بأربع عشرة لغة.'},{'language':'en-US','text':'First test version: make Quran clips in a reciter\'s voice or your own, in fourteen languages.'}]
+              notes=[{'language':'ar','text':'مظهر جديد للتطبيق كله بأزرار بلورية، والصفحات تفتح في مكانها. «مشاهدة» للسورة كاملة، واسم السورة والقارئ في الفيديو، وخلفيات جاهزة، وتذكيرات على الجوال، وإصلاحات كثيرة.'},{'language':'en-US','text':'A new look across the app with glass buttons, and pages that open in place. Watch a whole surah, surah and reciter names in the video, ready backgrounds, phone reminders, and many fixes.'}]
               for status in (os.environ.get('STATUS') or 'draft',):  # التطبيق الجديد في Play «مسودة» حتى تكتمل نماذج المتجر، فلا يقبل إلا إصداراً مسودة
                   r=s.put(f'{E}/tracks/{track}',json={'track':track,'releases':[{'versionCodes':[str(vc)],'status':status,'releaseNotes':notes}]})
                   if ok(r,f'release {vc} on {track} as {status}',False) is not None: break
