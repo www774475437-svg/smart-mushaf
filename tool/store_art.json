@@ -5,14 +5,20 @@
   "back": "03_browse"
  },
  {
+  "shot": "12_watch",
+  "title": "شاهد الآية وتفسيرها والقارئ يتلو",
+  "back": "05_listen",
+  "dark": true
+ },
+ {
   "shot": "02_tasmee",
   "title": "سمّع حفظك بصوتك والتطبيق يتابعك",
   "back": "01_mushaf"
  },
  {
-  "shot": "03_browse",
-  "title": "أذكارك وختمتك وصلاتك في صفحة واحدة",
-  "back": "05_listen"
+  "shot": "13_tafsir",
+  "title": "كل آية وتحتها تفسيرها أو ترجمتها",
+  "back": "06_library"
  },
  {
   "shot": "04_ayah",
@@ -23,6 +29,27 @@
   "shot": "05_listen",
   "title": "استمع إلى كبار القرّاء بتلاوة متصلة",
   "back": "06_library"
+ },
+ {
+  "shot": "14_riwaya",
+  "title": "سبع روايات أخرى: ورش وقالون وغيرهما",
+  "back": "01_mushaf"
+ },
+ {
+  "shot": "03_browse",
+  "title": "أذكارك وختمتك وصلاتك في صفحة واحدة",
+  "back": "05_listen"
+ },
+ {
+  "shot": "09_durar",
+  "title": "«درر»: فوائد القرّاء من القرآن وكتب العلم",
+  "back": "03_browse"
+ },
+ {
+  "shot": "10_night",
+  "title": "تصميم ليلي مريح للعين",
+  "back": "11_night_browse",
+  "dark": true
  },
  {
   "shot": "06_library",
@@ -38,16 +65,5 @@
   "shot": "08_adhkar",
   "title": "أذكار الصباح والمساء من القرآن والسنة",
   "back": "03_browse"
- },
- {
-  "shot": "09_durar",
-  "title": "«درر»: فوائد القرّاء من القرآن وكتب العلم",
-  "back": "03_browse"
- },
- {
-  "shot": "10_night",
-  "title": "تصميم ليلي مريح للعين",
-  "back": "11_night_browse",
-  "dark": true
  }
 ]

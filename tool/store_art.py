@@ -17,7 +17,7 @@ def font(size):
 
 
 def ground(dark):
-    """A calm ground with a faint lattice of crossing arcs."""
+    """A calm ground with a lattice of crossing arcs, fine and clear as a printed ornament."""
     top, bot = ((28, 22, 16), (12, 10, 8)) if dark else ((250, 246, 238), (240, 232, 216))
     g = Image.new('RGB', (W, H))
     d = ImageDraw.Draw(g)
@@ -27,11 +27,11 @@ def ground(dark):
     lay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     ld = ImageDraw.Draw(lay)
     r = W // 5
-    ink = (214, 170, 90, 26) if dark else (150, 110, 50, 22)
+    ink = (214, 170, 90, 52) if dark else (150, 110, 50, 46)
     for row in range(-1, H // r + 2):
         for col in range(-1, W // r + 2):
             cx, cy = col * r + (r // 2 if row % 2 else 0), int(row * r * 0.866)
-            ld.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ink, width=max(2, W // 600))
+            ld.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ink, width=max(2, W // 520))
     g.paste(lay, (0, 0), lay)
     return g
 
@@ -100,8 +100,12 @@ def words(d, text, top, color):
     return y
 
 
+# the stores keep ten pictures at most: the first ten of the list that were taken
+MAX = int(os.environ.get('MAX', '10'))
 n = 0
 for it in items:
+    if n >= MAX:
+        break
     f = os.path.join(SRC, PRE + it['shot'] + '.jpg')
     if not os.path.exists(f):
         print('missing', f)

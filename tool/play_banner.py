@@ -1,5 +1,5 @@
-"""The wide picture at the head of the Google Play page (1024x500): the name, a line under it,
-and three tilted phones with the strongest pages.
+"""The wide picture at the head of the Google Play page (1024x500): a deep ground with a gold
+lattice, the name in light and gold, and three tilted phones with the strongest pages.
 usage: play_banner.py <shots dir> <out file>"""
 import os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -14,12 +14,25 @@ def font(size):
     return ImageFont.truetype(BOLD, size * S, layout_engine=ImageFont.Layout.RAQM)
 
 
+# the ground: the warm dark of the app's own cards, lighter where the phones stand
 c = Image.new('RGBA', (W * S, H * S))
 d = ImageDraw.Draw(c)
-top, bot = (250, 246, 238), (238, 229, 211)
+top, bot = (46, 38, 28), (16, 13, 10)
 for y in range(H * S):
     t = y / (H * S)
     d.line([(0, y), (W * S, y)], fill=tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3)))
+glow = Image.new('RGBA', c.size, (0, 0, 0, 0))
+ImageDraw.Draw(glow).ellipse([-80 * S, 60 * S, 620 * S, 640 * S], fill=(214, 170, 90, 58))
+c.alpha_composite(glow.filter(ImageFilter.GaussianBlur(90 * S)))
+# the same lattice of crossing arcs as the other pictures, in gold
+lay = Image.new('RGBA', c.size, (0, 0, 0, 0))
+ld = ImageDraw.Draw(lay)
+r = 96 * S
+for row in range(-1, H * S // r + 3):
+    for col in range(-1, W * S // r + 2):
+        cx, cy = col * r + (r // 2 if row % 2 else 0), int(row * r * 0.866)
+        ld.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(214, 170, 90, 40), width=2)
+c.alpha_composite(lay)
 
 
 def phone(path, width):
@@ -31,7 +44,7 @@ def phone(path, width):
     fw, fh = sw + 2 * b, sh + 2 * b
     body = Image.new('RGBA', (fw, fh), (0, 0, 0, 0))
     bd = ImageDraw.Draw(body)
-    bd.rounded_rectangle([0, 0, fw - 1, fh - 1], rad + b, fill=(196, 152, 78, 255))
+    bd.rounded_rectangle([0, 0, fw - 1, fh - 1], rad + b, fill=(214, 170, 90, 255))
     e = max(3, int(sw * 0.006))
     bd.rounded_rectangle([e, e, fw - 1 - e, fh - 1 - e], rad + b - e, fill=(22, 18, 14, 255))
     m = Image.new('L', (sw, sh), 0)
@@ -44,33 +57,45 @@ def put(img, cx, cy, angle):
     r = img.rotate(angle, resample=Image.BICUBIC, expand=True)
     x, y = int(cx - r.width / 2), int(cy - r.height / 2)
     sh = Image.new('RGBA', c.size, (0, 0, 0, 0))
-    sh.paste((30, 20, 8, 255), (x + 14 * S, y + 22 * S), r.split()[3].point(lambda v: int(v * 0.40)))
+    sh.paste((0, 0, 0, 255), (x + 14 * S, y + 22 * S), r.split()[3].point(lambda v: int(v * 0.55)))
     c.alpha_composite(sh.filter(ImageFilter.GaussianBlur(18 * S)))
     c.paste(r, (x, y), r)
 
 
-# three phones on the left: the middle one in front
-shots = [os.path.join(SRC, f'phone_{n}.jpg') for n in ('03_browse', '01_mushaf', '02_tasmee')]
-shots = [p for p in shots if os.path.exists(p)]
-pw = 190 * S
-if len(shots) == 3:
-    put(phone(shots[0], int(pw * 0.86)), 120 * S, 330 * S, 10)
-    put(phone(shots[2], int(pw * 0.86)), 420 * S, 330 * S, -10)
-    put(phone(shots[1], pw), 270 * S, 300 * S, 0)
-elif shots:
-    put(phone(shots[0], pw), 270 * S, 300 * S, -6)
+def first(*names):
+    for n in names:
+        p = os.path.join(SRC, f'phone_{n}.jpg')
+        if os.path.exists(p):
+            return p
+    return None
 
-# the name and the line under it on the right
-isz = 92 * S
+
+# three phones on the left: the mushaf in front, the watch page and the tasmee beside it
+mid, left, right = first('01_mushaf'), first('12_watch', '03_browse'), first('02_tasmee', '13_tafsir', '05_listen')
+pw = 190 * S
+if mid and left and right:
+    put(phone(left, int(pw * 0.86)), 120 * S, 335 * S, 10)
+    put(phone(right, int(pw * 0.86)), 420 * S, 335 * S, -10)
+    put(phone(mid, pw), 270 * S, 305 * S, 0)
+elif mid:
+    put(phone(mid, pw), 270 * S, 305 * S, -6)
+
+# the name and the lines under it on the right
+isz = 96 * S
 ic = Image.open(ICON).convert('RGBA').resize((isz, isz), Image.LANCZOS)
 m = Image.new('L', (isz, isz), 0)
 ImageDraw.Draw(m).rounded_rectangle([0, 0, isz - 1, isz - 1], int(isz * 0.23), fill=255)
-cx = 770 * S
-c.paste(ic, (cx - isz // 2, 70 * S), m)
+cx = 772 * S
+ring = Image.new('RGBA', c.size, (0, 0, 0, 0))
+ImageDraw.Draw(ring).rounded_rectangle([cx - isz // 2 - 3 * S, 58 * S - 3 * S, cx + isz // 2 + 3 * S, 58 * S + isz + 3 * S], int(isz * 0.25), fill=(214, 170, 90, 255))
+c.alpha_composite(ring)
+c.paste(ic, (cx - isz // 2, 58 * S), m)
 d = ImageDraw.Draw(c)
-d.text((cx, 182 * S), 'تبيان القرآن', font=font(58), fill=(52, 36, 16), anchor='ma', direction='rtl', language='ar')
-d.text((cx, 268 * S), 'القرآن الكريم', font=font(34), fill=(150, 108, 44), anchor='ma', direction='rtl', language='ar')
-d.text((cx, 322 * S), 'مصحف · تسميع · تفسير · تلاوات', font=font(24), fill=(110, 96, 74), anchor='ma', direction='rtl', language='ar')
-d.text((cx, 370 * S), 'Quran Kareem', font=font(22), fill=(150, 130, 100), anchor='ma')
+d.text((cx, 176 * S), 'تبيان القرآن', font=font(62), fill=(250, 244, 230), anchor='ma', direction='rtl', language='ar')
+d.text((cx, 268 * S), 'القرآن الكريم', font=font(36), fill=(226, 186, 104), anchor='ma', direction='rtl', language='ar')
+# a thin gold rule, as under a printed heading
+d.line([(cx - 120 * S, 330 * S), (cx + 120 * S, 330 * S)], fill=(214, 170, 90, 170), width=2 * S // 2)
+d.text((cx, 346 * S), 'مصحف · تسميع · تفسير · تلاوات · روايات', font=font(22), fill=(214, 200, 176), anchor='ma', direction='rtl', language='ar')
+d.text((cx, 392 * S), 'Quran Kareem', font=font(21), fill=(170, 150, 118), anchor='ma')
 c.convert('RGB').resize((W, H), Image.LANCZOS).save(OUT)
 print('made', OUT)

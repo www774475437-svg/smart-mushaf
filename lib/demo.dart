@@ -12,6 +12,9 @@ import 'data/browse_data.dart';
 import 'data/kutub.dart';
 import 'data/quran.dart';
 import 'data/reciters.dart';
+import 'data/layout.dart';
+import 'data/riwaya.dart';
+import 'data/tafsir.dart';
 import 'services/audio.dart';
 import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
@@ -21,7 +24,9 @@ import 'ui/book_saved.dart';
 import 'ui/fiqh_book.dart';
 import 'ui/kutub.dart';
 import 'ui/common.dart';
+import 'ui/books.dart' show showRiwayaChoice;
 import 'ui/hifz_method.dart';
+import 'ui/library.dart' show BookReadScreen;
 import 'ui/more_screen.dart';
 import 'ui/player.dart';
 import 'ui/reader.dart' show showReadingOptions;
@@ -552,6 +557,64 @@ class Demo {
         show(kTabDurar);
         await wait(5000);
       });
+      // ---- the pages that set the app apart ----
+      await still('13_tafsir', () async {
+        AppSettings.I.setNum('bkAt_muyassar', 1);
+        await open(BookReadScreen(t: TafsirService.I.byId('muyassar')));
+        await wait(5000);
+      });
+      home();
+      await still('14_riwaya', () async {
+        show(kTabMushaf);
+        await wait(1200);
+        final c = BarRoutes.navKey.currentContext;
+        if (c != null) showRiwayaChoice(c);
+        await wait(3000);
+      });
+      home();
+      await wait(600);
+      // another reading in the mushaf's own place: its files are brought first, and the picture is
+      // taken only if they came
+      try {
+        await RiwayaService.I.download(riwayaById('warsh')).timeout(const Duration(seconds: 60));
+        if (await MushafLayout.I.setRiwaya('warsh')) {
+          AppSettings.I.riwaya = 'warsh';
+          await still('15_riwaya_page', () async {
+            show(kTabMushaf);
+            mushafRequest.value = (3, null);
+            await wait(3000);
+            await tapAt(at(0.5, 0.62));
+            await wait(1200);
+          });
+          await MushafLayout.I.setRiwaya('hafs');
+          AppSettings.I.riwaya = 'hafs';
+          await wait(800);
+        }
+      } catch (e) {
+        // ignore: avoid_print
+        print('DEMO riwaya page skipped: $e');
+      }
+      await still('12_watch', () async {
+        show(kTabMushaf);
+        mushafRequest.value = (3, null);
+        await wait(1500);
+        AppSettings.I.setText('wbg', 's6');
+        AppSettings.I.setText('wSub', 'muyassar');
+        final q = QuranData.I;
+        AudioCtl.I.playRange(q.gOf(2, 6), q.gOf(2, 16));
+        await wait(6000);
+        final c = BarRoutes.navKey.currentContext;
+        if (c != null) openNowPlaying(c);
+        await wait(3000);
+        await tapText('مشاهدة');
+        await wait(9000);
+      });
+      try {
+        await AudioCtl.I.stop();
+      } catch (_) {}
+      home();
+      mushafRequest.value = (1, null);
+      await wait(1200);
       await still('10_night', () async {
         AppSettings.I.theme = ReadTheme.night;
         await wait(600);
