@@ -9,6 +9,7 @@ import '../data/riwaya.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
 import 'about_screen.dart';
+import 'help_screen.dart';
 import 'account.dart';
 import 'browse_kit.dart' show barRoom, softInk;
 import 'notifications_screen.dart';
@@ -286,6 +287,13 @@ class SettingsScreen extends StatelessWidget {
               Hints.reset();
               toast(context, tr('ستظهر التلميحات من جديد'));
             },
+          ),
+          GroupTile(
+            icon: Sf.help_outline_rounded,
+            color: const Color(0xFF34C759),
+            title: tr('المساعدة'),
+            subtitle: tr('أسئلة وأجوبة، وتواصل معنا داخل التطبيق'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
           ),
           GroupTile(
             icon: Sf.info_outline_rounded,

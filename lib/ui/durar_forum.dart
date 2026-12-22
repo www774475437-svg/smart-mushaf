@@ -645,14 +645,17 @@ class ModsScreen extends StatelessWidget {
 /// A reader's talk with the developer.
 class DmScreen extends StatelessWidget {
   final String who, name;
-  const DmScreen({super.key, required this.who, required this.name});
+
+  /// From «المساعدة»: «اقتراح» or «مشكلة», written before each message so the developer sees which it is.
+  final String? kind;
+  const DmScreen({super.key, required this.who, required this.name, this.kind});
   @override
   Widget build(BuildContext context) {
     final c = Cloud.I;
     final asDev = who != c.uid;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: GlassAppBar(title: Text(asDev ? name : tr('راسل المطوّر'))),
+      appBar: GlassAppBar(title: Text(asDev ? name : tr(kind == 'مشكلة' ? 'إبلاغ عن مشكلة' : (kind == 'اقتراح' ? 'تقديم اقتراح' : 'راسل المطوّر')))),
       body: Column(children: [
         Expanded(
           child: StreamBuilder(
@@ -691,7 +694,9 @@ class DmScreen extends StatelessWidget {
             },
           ),
         ),
-        _Composer(hint: asDev ? 'اكتب رسالتك له' : 'اكتب رسالتك', onSend: (t) => c.dmSend(who, t, name: name)),
+        _Composer(
+            hint: asDev ? 'اكتب رسالتك له' : (kind == 'مشكلة' ? 'صف المشكلة وأين وقعت' : (kind == 'اقتراح' ? 'اكتب اقتراحك' : 'اكتب رسالتك')),
+            onSend: (t) => c.dmSend(who, kind == null ? t : '«$kind» $t', name: name)),
       ]),
     );
   }

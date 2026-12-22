@@ -524,7 +524,15 @@ Future<void> saveStageVideo(BuildContext context) async {
             ),
             const SizedBox(height: 10),
             Text('${tr(ex.what.isEmpty ? 'يبدأ' : ex.what)}  ${ar(((ex.progress ?? 0) * 100).round())}%', textAlign: TextAlign.center, style: TextStyle(color: softInk(c), fontWeight: FontWeight.w700)),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            // a word in a quiet gold: leaving now would undo what has been made
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(color: const Color(0xFFB8862B).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+              child: Text(tr('لا تخرج من التطبيق ولا تُغلق هذه النافذة حتى يكتمل الحفظ، وإلا أُلغي ما نزل.'),
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF9A6E1E), fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 14),
             SoftButton(label: tr('إيقاف'), icon: CupertinoIcons.stop_fill, soft: true, height: 48, onTap: ex.cancel),
           ]),
         ),

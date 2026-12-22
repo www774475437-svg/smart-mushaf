@@ -18,6 +18,7 @@ import 'data/tafsir.dart';
 import 'services/audio.dart';
 import 'services/majlis_store.dart';
 import 'services/settings.dart';
+import 'services/rate_ask.dart';
 import 'services/word_timing.dart';
 import 'services/store.dart';
 import 'ui/durar.dart';
@@ -242,6 +243,10 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
           if (mounted) maybeAskFirstPermissions(context);
         });
         Hints.followTabs(context);
+        // the phone's own rating card, on its days only, a while after the app has opened
+        Future.delayed(const Duration(seconds: 40), () {
+          if (mounted) RateAsk.maybe();
+        });
       }
     });
     if (WidgetBridge.supported) {

@@ -981,7 +981,8 @@ class _WatchStageState extends State<WatchStage> {
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: (u * 0.03).clamp(10.0, 16.0), fontWeight: FontWeight.w600)),
                 ),
                 const Spacer(),
-                if (g != null)
+                // the page and the juz only while watching; a saved video goes out without them
+                if (g != null && !_frozen)
                   Text('${tr('ص')} ${ar(q.ayahs[g].page)} · ${tr('الجزء')} ${ar(q.ayahs[g].juz)}',
                       style: TextStyle(color: soft, fontSize: (u * 0.03).clamp(10.0, 16.0), fontWeight: FontWeight.w600)),
               ]),
