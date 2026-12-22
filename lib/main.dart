@@ -230,8 +230,6 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         Demo.run(_show);
       } else if (AppSettings.shots) {
         _shots();
-      } else if (mounted) {
-        maybeShowNews(context);
       }
     });
     if (WidgetBridge.supported) {

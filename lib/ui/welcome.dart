@@ -1,76 +1,8 @@
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
-import 'glass_sheet.dart';
 
 import '../services/settings.dart';
 import 'books.dart';
 import 'common.dart';
-
-/// What came with the latest update. Raise [kNewsId] whenever the list changes, and it shows once.
-const int kNewsId = 1;
-
-List<(IconData, Color, String, String)> newsItems() => [
-      (Sf.menu_book_rounded, const Color(0xFF8A5E24), 'كتب أهل العلم', 'كتب الحديث وفضائل القرآن والتجويد في المكتبة: تُحمَّل عند الحاجة، وتُقرأ بلا إنترنت، مع النسخ والملاحظات.'),
-      (Sf.swipe_vertical_rounded, const Color(0xFF1565C0), 'المتابعة التلقائية', 'في الوضع العمودي تمشي الصفحة مع القارئ آية آية بسلاسة.'),
-      (Sf.today_rounded, kEmerald, 'اليوم', 'وردك وما أنجزته اليوم في بطاقة واحدة أعلى «تصفح».'),
-      (Sf.school_rounded, const Color(0xFF00796B), 'طريقة الحفظ', 'حفظ الصفحة خطوة بخطوة: تكرار وربط وتسميع.'),
-      (Sf.mic_rounded, kGoldDeep, 'أوضاع التسميع', 'المراجعة الذكية، وربط الصفحات، والمتشابهات، واختبار الجزء.'),
-      if (kDurarOn) (Sf.auto_stories_outlined, const Color(0xFF8A5E24), 'درر', 'اقتبس من الكتب ما أعجبك واحفظه في صفحتك.'),
-      (Sf.playlist_play_rounded, const Color(0xFF607D8B), 'ترتيب السور عند الاستماع', 'بعد كل سورة تأتي التي تليها بلا تخطٍّ.'),
-    ];
-
-Future<void> showNews(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 34, height: 4, decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 10),
-              Text(tr('ما الجديد'), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView(shrinkWrap: true, children: [
-                  for (final n in newsItems())
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        IconSquare(n.$1, n.$2, size: 38),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(tr(n.$3), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                            Text(tr(n.$4), style: TextStyle(fontSize: 13, height: 1.6, color: Theme.of(ctx).hintColor)),
-                          ]),
-                        ),
-                      ]),
-                    ),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(tr('حسنًا')),
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-
-/// Shown once after an update, to someone who already knew the app.
-void maybeShowNews(BuildContext context) {
-  if (AppSettings.I.seenNew >= kNewsId) return;
-  AppSettings.I.seenNew = kNewsId;
-  showNews(context);
-}
 
 /// The first thing a new user sees: his language, then what is in the app, section by section, then in.
 class WelcomeScreen extends StatefulWidget {

@@ -209,7 +209,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         builder: (ctx) => DraggableScrollableSheet(
           expand: false,
           initialChildSize: size,
-          maxChildSize: 0.94,
+          maxChildSize: 1.0,
           minChildSize: 0.4,
           builder: (ctx, sc) => body(sc),
         ),

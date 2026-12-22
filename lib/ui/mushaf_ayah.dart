@@ -102,7 +102,7 @@ class _MushafAyahState extends State<MushafAyah> {
       for (final p in {for (final e in part) e.$1}) {
         if (!lay.fontReady(p)) {
           glyphs = false;
-          _ask('f$p', () => lay.ensureFont(p));
+          _ask('f${lay.fam(p)}', () => lay.ensureFont(p));
         }
       }
     }

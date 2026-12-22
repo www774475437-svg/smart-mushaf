@@ -42,15 +42,6 @@ class AboutScreen extends StatelessWidget {
               onTap: () => launchUrl(Uri.parse('https://t.me/alhsaar4'), mode: LaunchMode.externalApplication),
             ),
           ]),
-          GroupCard(title: tr('التحديثات'), children: [
-            GroupTile(
-              icon: Sf.new_releases_outlined,
-              color: kGoldDeep,
-              title: tr('ما الجديد'),
-              subtitle: tr('ما أضيف في آخر تحديث'),
-              onTap: () => showNews(context),
-            ),
-          ]),
           GroupCard(title: tr('المصادر والتراخيص'), children: [
             GroupTile(
               icon: Sf.info_outline_rounded,

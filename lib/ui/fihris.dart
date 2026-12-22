@@ -74,8 +74,8 @@ class _FihrisState extends State<_Fihris> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      // the sheet stops under the clock and the island, leaving a strip of the page above it
-      padding: EdgeInsets.only(top: screenTopInset(context) + 16),
+      // the sheet stops at the one line of every sheet, under the clock and the island
+      padding: EdgeInsets.zero,
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         child: BackdropFilter(

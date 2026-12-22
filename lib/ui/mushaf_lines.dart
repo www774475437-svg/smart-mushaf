@@ -89,13 +89,21 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     if (old.page != widget.page) _loadFont();
   }
 
+  /// The font family asked for last: a page asks again when the print changes, not only its number.
+  String? _asked;
+
   void _loadFont() {
     final l = MushafLayout.I;
-    if (l.qcf && !l.fontReady(widget.page)) {
-      l.ensureFont(widget.page).then((ok) {
-        if (ok && mounted) setState(() {});
-      });
-    }
+    if (!l.qcf || l.fontReady(widget.page)) return;
+    final f = l.fam(widget.page);
+    if (_asked == f) return;
+    _asked = f;
+    l.ensureFont(widget.page).then((ok) {
+      if (mounted) {
+        if (!ok && _asked == f) _asked = null;
+        setState(() {});
+      }
+    });
   }
 
   /// Natural width of each line at font size 100.
@@ -151,6 +159,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final col = pageColors(st.theme);
     final lay = MushafLayout.I;
     final lines = lay.pages[page - 1];
+    if (lay.qcf && !lay.fontReady(page)) _loadFont();
     final glyphs = lay.qcf && lay.fontReady(page);
     final night = st.theme == ReadTheme.night;
     // two fingers bring the page closer: its words flow again, larger, and the page scrolls down.

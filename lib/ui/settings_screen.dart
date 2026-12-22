@@ -279,7 +279,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Sf.info_outline_rounded,
             color: const Color(0xFF607D8B),
             title: tr('عن التطبيق'),
-            subtitle: tr('المطوّر، ما الجديد، المصادر والتراخيص'),
+            subtitle: tr('المطوّر، المصادر والتراخيص'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
           ),
         ];

@@ -853,17 +853,23 @@ class _BookPickerState extends State<_BookPicker> {
             child: InkWell(
               onTap: edit ? null : () => _pick(null),
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 14),
+                padding: const EdgeInsetsDirectional.fromSTEB(0, 0, 14, 0),
                 child: Row(children: [
+                  // the mushaf and its arrow are one button, over the whole height of the card: any
+                  // touch on the cover, the arrow or between them opens the readings and printings.
                   GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: edit ? null : () => showRiwayaChoice(context),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const MushafCover(size: 66),
-                      const SizedBox(width: 2),
-                      const Icon(Sf.expand_more_rounded, color: Color(0xFFF6E3B8), size: 22),
-                    ]),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 6, 14),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const MushafCover(size: 66),
+                        const SizedBox(width: 2),
+                        const Icon(Sf.expand_more_rounded, color: Color(0xFFF6E3B8), size: 22),
+                      ]),
+                    ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(tr('مصحف المدينة النبوية'), style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: Colors.white, height: 1.4)),
@@ -891,9 +897,9 @@ class _BookPickerState extends State<_BookPicker> {
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.92,
+      initialChildSize: 1.0,
       minChildSize: 0.5,
-      maxChildSize: 0.96,
+      maxChildSize: 1.0,
       builder: (c, sc) => GlassSheet(
         handle: true,
         child: Column(children: [
@@ -1089,7 +1095,7 @@ Future<void> showLanguagePicker(BuildContext context) {
     builder: (c) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
-      maxChildSize: 0.92,
+      maxChildSize: 1.0,
       builder: (c, sc) => ListView(controller: sc, children: [
         Center(child: Text(tr('اللغة'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
         Padding(
@@ -1142,6 +1148,7 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
   final Set<String> _busy = {};
   int _oldHere = 0;
   int? _oldDone;
+  int? _switching;
   bool _stop = false;
 
   @override
@@ -1165,7 +1172,9 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
 
   /// One of the two printings of مصحف المدينة, in the reading of حفص.
   Future<void> _print(int ed) async {
-    final ok = await MushafLayout.I.setEdition(ed);
+    setState(() => _switching = ed);
+    final ok = await MushafLayout.I.setEdition(ed, around: UserStore.I.lastPage.clamp(1, 604));
+    if (mounted) setState(() => _switching = null);
     if (!ok) {
       if (mounted) toast(context, tr('تعذّر فتح هذه الطبعة'));
       return;
@@ -1247,8 +1256,10 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
           Text(sub, style: TextStyle(fontSize: 12.5, color: soft, height: 1.5)),
           if (extra != null) extra,
         ]),
-        trailing: on ? Icon(Sf.check_circle_rounded, color: brown, size: 26) : null,
-        onTap: () => _print(e),
+        trailing: _switching == e
+            ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: brown))
+            : (on ? Icon(Sf.check_circle_rounded, color: brown, size: 26) : null),
+        onTap: _switching != null ? null : () => _print(e),
       );
     }
 
@@ -1292,20 +1303,11 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
 
     return SafeArea(
       top: false,
-      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(14, 0, 14, 16), children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
-          child: Row(children: [
-            const MushafCover(size: 40),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('الرواية والطبعة'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
-                Text(mushafEditionLabel(), style: TextStyle(fontSize: 12.5, color: soft)),
-              ]),
-            ),
-          ]),
-        ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        // the head stays put above the list: the sheet is dragged down by it, as by its handle
+        SheetHeader(title: tr('الرواية والطبعة'), sub: mushafEditionLabel()),
+        Flexible(
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(14, 0, 14, 16), children: [
         head(tr('رواية حفص عن عاصم'), sub: tr('مصحف المدينة بصفحاته')),
         card([
           printRow(2, tr('طبعة 1421هـ'), tr('طبعة مجمع الملك فهد المعتمدة اليوم • في التطبيق، وبألوان التجويد')),
@@ -1330,6 +1332,8 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
           child: Text(tr('صفحات المصحف برواية حفص. والروايات الأخرى تُعرض بنصّها الصحيح سورةً سورة، وتُقرأ بلا إنترنت بعد تحميلها.'),
               style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+        ),
+          ]),
         ),
       ]),
     );

@@ -2152,6 +2152,11 @@ class GlassTabs extends StatelessWidget implements PreferredSizeWidget {
 /// (a bottom sheet takes that space out of its own MediaQuery).
 double screenTopInset(BuildContext c) => MediaQueryData.fromView(View.of(c)).viewPadding.top;
 
+/// The one line every sheet of the app rises to: a little below the clock and the island, so a strip of
+/// the page shows above it. Each sheet is at most this tall, the long ones open to it, the short ones
+/// stand lower by what they hold.
+double sheetTop(BuildContext c) => screenTopInset(c) + 70;
+
 
 /// Over the bottom of a pane whose list goes on below what shows: a small round arrow of clear glass,
 /// pointing down, so it is plain that there is more. It goes when the list reaches its end, and a touch

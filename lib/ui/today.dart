@@ -208,7 +208,7 @@ void showTafsirOfDay(BuildContext context) {
       return DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.8,
-        maxChildSize: 0.95,
+        maxChildSize: 1.0,
         builder: (c, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
           Text('${src.name} • ${q.ayahs[g].ref}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
           const SizedBox(height: 10),

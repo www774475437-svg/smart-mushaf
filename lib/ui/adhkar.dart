@@ -358,7 +358,7 @@ class _DhikrCard extends StatelessWidget {
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.7,
-        maxChildSize: 0.94,
+        maxChildSize: 1.0,
         builder: (ctx, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(18, 0, 18, 30), children: [
           Text(tr('الشرح'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           Text(tr('من التفسير الميسر'), style: TextStyle(fontSize: 12.5, color: softInk(ctx))),

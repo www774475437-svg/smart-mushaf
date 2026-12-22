@@ -65,16 +65,19 @@ class MushafLayout {
   int edition = 2;
 
   /// The font family of a page in the print shown now.
-  String fam(int page) => edition == 1 ? 'QCFo$page' : 'QCF$page';
+  String fam(int page) => famOf(page, edition);
+  static String famOf(int page, int ed) => ed == 1 ? 'QCFo$page' : 'QCF$page';
 
   bool fontReady(int page) => _fontLoaded.contains(fam(page));
 
-  /// Loads the printed-mushaf font of one page (each page has its own font).
-  Future<bool> ensureFont(int page) {
+  /// Loads the printed-mushaf font of one page (each page has its own font), of the print shown
+  /// now, or of [ed] when given (to have it ready before that print is shown).
+  Future<bool> ensureFont(int page, {int? ed}) {
     if (!qcf || page < 1 || page > 604) return Future.value(false);
-    final f = fam(page);
+    final e = ed ?? edition;
+    final f = famOf(page, e);
     if (_fontLoaded.contains(f)) return Future.value(true);
-    final old = edition == 1;
+    final old = e == 1;
     return _fontLoading.putIfAbsent(f, () async {
       try {
         final Future<ByteData> data;
@@ -309,7 +312,7 @@ class MushafLayout {
 
   /// Shows the pages of [e] (1 the 1405 print, 2 the 1421 print): its layout is read the first time,
   /// and each ayah takes the page it is on in that print.
-  Future<bool> setEdition(int e) async {
+  Future<bool> setEdition(int e, {int? around}) async {
     if (e == 1 && _pages1.length != 604) {
       try {
         final data = await rootBundle.load('assets/data/layout1.json.gz');
@@ -324,9 +327,21 @@ class MushafLayout {
       }
       if (_pages1.length != 604) return false;
     }
-    edition = e == 1 ? 1 : 2;
+    final ne = e == 1 ? 1 : 2;
+    // the fonts of the page being read and those beside it are made ready first, so the page shows
+    // in the font of the new print at once, never in the plain font while it loads.
+    if (qcf && around != null) {
+      final ps = [for (final p in [around, around + 1, around - 1, 1]) if (p >= 1 && p <= 604) p];
+      try {
+        await Future.wait([for (final p in ps) ensureFont(p, ed: ne)]).timeout(const Duration(seconds: 12));
+      } catch (_) {}
+    }
+    edition = ne;
     _placeAyahs();
-    if (qcf) ensureFont(1);
+    if (qcf) {
+      ensureFont(1);
+      if (around != null) preload(around);
+    }
     return true;
   }
 

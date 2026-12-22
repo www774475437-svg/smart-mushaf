@@ -17,7 +17,7 @@ Future<void> showGharibSheet(BuildContext context, LWord w, List<GharibRef> refs
     builder: (ctx) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.62,
-      maxChildSize: 0.94,
+      maxChildSize: 1.0,
       minChildSize: 0.3,
       builder: (ctx, sc) => ListView(
         controller: sc,

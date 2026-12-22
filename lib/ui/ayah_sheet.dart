@@ -354,7 +354,7 @@ class _AyahSheetState extends State<AyahSheet> {
     return DraggableScrollableSheet(
       initialChildSize: 0.62,
       minChildSize: 0.35,
-      maxChildSize: 0.96,
+      maxChildSize: 1.0,
       expand: false,
       builder: (ctx, sc) => Container(
         decoration: BoxDecoration(

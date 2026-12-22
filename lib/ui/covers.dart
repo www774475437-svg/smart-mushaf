@@ -247,7 +247,13 @@ class MushafCover extends StatelessWidget {
             BoxShadow(color: Colors.black.withValues(alpha: 0.38), blurRadius: size * 0.09, offset: Offset(0, size * 0.04)),
           ],
         ),
-        child: CustomPaint(painter: _MushafPainter()),
+        clipBehavior: Clip.antiAlias,
+        // the photo of the printed mushaf; the drawn one stays beneath if the photo cannot be read.
+        child: Image.asset('assets/images/mushaf_cover.jpg',
+            fit: BoxFit.cover,
+            cacheWidth: (size * 0.72 * 3).round(),
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => CustomPaint(painter: _MushafPainter())),
       );
 }
 

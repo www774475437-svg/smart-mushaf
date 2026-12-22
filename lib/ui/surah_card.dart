@@ -66,7 +66,7 @@ class _SurahCard extends StatelessWidget {
     return DraggableScrollableSheet(
       initialChildSize: 0.62,
       minChildSize: 0.4,
-      maxChildSize: 0.92,
+      maxChildSize: 1.0,
       expand: false,
       builder: (_, ctl) => Container(
         decoration: BoxDecoration(

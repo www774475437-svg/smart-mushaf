@@ -843,6 +843,7 @@ class _NowReading extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // the mushaf, and beside it the arrow to its readings
           GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => showRiwayaChoice(context),
             child: Column(children: [
               const MushafCover(size: 132),
