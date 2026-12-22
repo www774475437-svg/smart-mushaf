@@ -19,6 +19,24 @@ const kKutubSections = <String, String>{
   'lugha': 'غريب القرآن',
 };
 
+/// Books moved to an edition that belongs to no one today (صحيح مسلم to the old Istanbul print,
+/// رياض الصالحين to Dr. Maher al-Fahl's edition, which he gave freely): what was kept from the old copy
+/// opens in the new one.
+const Map<String, String> kKitabMoved = {'muslim': 'muslim2', 'riyad': 'riyad2'};
+
+/// Where words stand in a book: the page that holds them, found by their letters alone
+/// (no marks, no spaces), so a quotation from another edition still finds its page.
+int? kitabPageOf(Kitab k, String words) {
+  String bare(String s) => s.replaceAll(RegExp(r'[^\u0621-\u063A\u0641-\u064A]'), '');
+  final w = bare(words);
+  if (w.length < 12) return null;
+  final key = w.substring(0, w.length.clamp(0, 40));
+  for (var i = 0; i < k.pages.length; i++) {
+    if (bare(k.pages[i]).contains(key)) return i;
+  }
+  return null;
+}
+
 class KitabInfo {
   final String id, sec, title, author;
   final int pages, kb;
@@ -163,6 +181,8 @@ class Kutub extends ChangeNotifier {
   }
 
   Future<Kitab?> open(String id) async {
+    final moved = kKitabMoved[id];
+    if (moved != null && !have.contains(id)) return open(moved);
     final hit = _open[id];
     if (hit != null) return hit;
     Uint8List? b;

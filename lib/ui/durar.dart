@@ -3,6 +3,7 @@ import 'page_route.dart';
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/kutub.dart';
@@ -202,6 +203,33 @@ class DurraScreen extends StatelessWidget {
   }
 }
 
+/// The address of a quote on the app's site: shared, it shows the quote as a card, and opens it in the
+/// app for whoever has it.
+String durraLink(Durra d) => 'https://tibyanalquran.com/d/${d.cid.isNotEmpty ? d.cid : d.id}';
+
+/// Opens a quote that came by its link (its cloud number or its own); unknown here, «درر» opens.
+void openDurraById(BuildContext context, String id, VoidCallback orElse) {
+  Durra? hit;
+  for (final d in DurarStore.I.all) {
+    if (d.cid == id || d.id == id) {
+      hit = d;
+      break;
+    }
+  }
+  if (hit == null) {
+    orElse();
+    return;
+  }
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurraScreen(hit!)));
+}
+
+/// Shares a quote as its link, with its words and source above it.
+Future<void> shareDurra(BuildContext context, Durra d) async {
+  final box = context.findRenderObject() as RenderBox?;
+  await Share.share('${d.copyText}\n\n${durraLink(d)}',
+      subject: 'دُرَّة من تبيان القرآن', sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size);
+}
+
 /// Opens the page of the book a quote was taken from, downloading the book when it is not on the phone.
 Future<void> openDurraSource(BuildContext context, Durra d) async {
   // a quote from a tafsir leads to its ayah in the mushaf
@@ -210,10 +238,13 @@ Future<void> openDurraSource(BuildContext context, Durra d) async {
     return;
   }
   final k = Kutub.I;
-  var b = await k.open(d.book);
+  // a book since moved to a free edition: the quote finds its page there by its words
+  final moved = kKitabMoved[d.book];
+  final id = moved != null && !k.have.contains(d.book) ? moved : d.book;
+  var b = await k.open(id);
   if (b == null) {
     if (k.list.isEmpty) await k.load();
-    final info = k.info(d.book);
+    final info = k.info(id);
     if (!context.mounted) return;
     if (info == null) {
       toast(context, 'تعذّر فتح الكتاب. تأكد من الاتصال.');
@@ -226,10 +257,11 @@ Future<void> openDurraSource(BuildContext context, Durra d) async {
       toast(context, 'تعذّر التحميل. تأكد من الاتصال ثم أعد المحاولة');
       return;
     }
-    b = await k.open(d.book);
+    b = await k.open(id);
   }
   if (b == null || !context.mounted) return;
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: d.book, book: b!, start: d.page)));
+  final at = id != d.book ? (kitabPageOf(b, d.text) ?? 0) : d.page;
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: id, book: b!, start: at.clamp(0, b.pages.length - 1))));
 }
 
 /// One quote in the list.
@@ -407,6 +439,7 @@ class DurraRow extends StatelessWidget {
                   on: d.liked ? const Color(0xFF1565C0) : null, n: d.likes > 0 ? ar(d.likes) : (d.liked ? ar(1) : null)),
               act(Sf.bar_chart_rounded, 'المشاهدات', () {}, n: ar(d.views)),
               act(d.saved ? Sf.bookmark_rounded : Sf.bookmark_border_rounded, 'حفظ', () => s.save(d), on: d.saved ? kGoldDeep : null),
+              act(Sf.ios_share_rounded, 'مشاركة', () => shareDurra(context, d)),
             ]),
           ]),
         ),

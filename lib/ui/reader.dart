@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'page_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/physics.dart' show SpringDescription;
@@ -25,6 +25,7 @@ import 'books.dart';
 import 'khatma.dart';
 import 'watch_card.dart';
 import 'common.dart';
+import 'glass_sheet.dart';
 import 'fihris.dart';
 import 'topics_screen.dart';
 import 'mushaf_lines.dart';
@@ -472,10 +473,68 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   // ---------- actions ----------
+  /// The ayah he last touched, for the colours of the long-pressed mark.
+  int? _touchedG;
+
   Future<void> _openAyah(int g) async {
+    _touchedG = g;
     setState(() => selectedG = g);
     await showAyahSheet(context, g);
     if (mounted) setState(() => selectedG = null);
+  }
+
+  /// «التمييز» from the page's mark: the colours for the ayah he last touched on this page, or the one
+  /// being recited here, or else the page's first ayah.
+  void _ayahColours(int page) {
+    final here = QuranData.I.pageAyahs[page];
+    if (here.isEmpty) return;
+    final playing = AudioCtl.I.active ? AudioCtl.I.currentG : null;
+    final g = (_touchedG != null && here.contains(_touchedG)) ? _touchedG! : (playing != null && here.contains(playing) ? playing : here.first);
+    final ay = QuranData.I.ayahs[g];
+    showModalBottomSheet(
+      context: context,
+      builder: (c) => ListenableBuilder(
+        listenable: UserStore.I,
+        builder: (c, _) {
+          final cur = UserStore.I.highlights[g];
+          final sel = Theme.of(c).colorScheme.primary;
+          Widget dot({Color? fill, required bool on, required VoidCallback tap, Widget? child}) => GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  tap();
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: fill,
+                    border: Border.all(color: on ? sel : (fill == null ? Colors.grey.withValues(alpha: 0.5) : Colors.transparent), width: on ? 3 : 1.2),
+                  ),
+                  child: child,
+                ),
+              );
+          return SafeArea(
+            top: false,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SheetHeader(title: tr('التمييز'), sub: '${surahName(ay.s)} • ${tr('الآية')} ${ar(ay.a)}'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 22),
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+                  dot(on: cur == null, tap: () => UserStore.I.setHighlight(g, null), child: Icon(Sf.block_rounded, size: 22, color: Colors.grey.withValues(alpha: 0.7))),
+                  for (var i = 0; i < kHighlightColors.length; i++)
+                    dot(fill: kHighlightColors[i], on: cur == i, tap: () {
+                      UserStore.I.setHighlight(g, i);
+                      Navigator.of(c).maybePop();
+                    }),
+                ]),
+              ),
+            ]),
+          );
+        },
+      ),
+    );
   }
 
   void _playPage() {
@@ -941,7 +1000,7 @@ class _MushafScreenState extends State<MushafScreen> {
     // the same size as the top buttons of every other page: 44 high, each mark 42 wide
     final cs = MediaQuery.of(context).size.width < 380 ? 40.0 : kTopH;
     // one mark inside a group of glass: no face of its own, the group is the glass
-    Widget mark(IconData icon, String tip, VoidCallback onTap, {Color? color, Widget? child}) => Tooltip(
+    Widget mark(IconData icon, String tip, VoidCallback onTap, {Color? color, Widget? child, VoidCallback? onLong}) => Tooltip(
           message: tip,
           child: InkWell(
             customBorder: const CircleBorder(),
@@ -949,6 +1008,12 @@ class _MushafScreenState extends State<MushafScreen> {
               HapticFeedback.selectionClick();
               onTap();
             },
+            onLongPress: onLong == null
+                ? null
+                : () {
+                    HapticFeedback.mediumImpact();
+                    onLong();
+                  },
             child: SizedBox(width: cs - 2, height: cs, child: Center(child: child ?? Icon(icon, color: color ?? ic, size: cs < kTopH ? cs * 0.5 : kTopIcon))),
           ),
         );
@@ -989,10 +1054,12 @@ class _MushafScreenState extends State<MushafScreen> {
                     children: [
                       TopMorph(side: 'lead', child: group([
                         mark(Sf.menu_rounded, 'الفهرس', () => showFihris(context, page: page, onGo: _fromIndex)),
-                        mark(marked ? Sf.bookmark_rounded : Sf.bookmark_border_rounded, 'علامة الصفحة', () {
+                        // the mark keeps the place of the page, so it stays an empty outline; pressed
+                        // long, it gives the colours, and they go on the ayah
+                        mark(Sf.bookmark_border_rounded, 'علامة الصفحة', () {
                           UserStore.I.togglePageBookmark(page);
                           toast(context, marked ? 'أُزيلت العلامة' : 'حُفظت علامة على الصفحة ${ar(page)}');
-                        }, color: marked ? col.accent : null),
+                        }, color: marked ? col.accent : null, onLong: () => _ayahColours(page)),
                       ])),
                       const SizedBox(width: 8),
                       // the name of what is being read: the mushaf, a tafsir or a translation

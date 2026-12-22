@@ -321,6 +321,17 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     if (u == null || !mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     final lp = UserStore.I.lastPage.clamp(1, 604);
+    // a quote shared by its link (tibyanalquran.com/d/…, then smartmushaf://d/…)
+    if (u.host == 'd' && u.pathSegments.isNotEmpty) {
+      final id = u.pathSegments.first;
+      if (kDurarOn) {
+        _show(kTabDurar);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) openDurraById(context, id, () {});
+        });
+      }
+      return;
+    }
     if (u.host == 'page') {
       final n = int.tryParse(u.queryParameters['n'] ?? '') ?? lp;
       final g = int.tryParse(u.queryParameters['g'] ?? '');

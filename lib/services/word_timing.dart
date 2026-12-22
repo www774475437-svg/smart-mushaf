@@ -128,7 +128,11 @@ class WordTiming {
       final w = a.words[i];
       if (t >= w[0] && t < w[1]) return i;
     }
-    if (a.words.isNotEmpty && t >= a.words.last[1]) return a.words.length - 1;
+    // a pause between two words (a breath, a stop): the light stays on the word just said, until the
+    // next one begins — it never wanders back to an earlier word
+    for (var i = a.words.length - 1; i >= 0; i--) {
+      if (t >= a.words[i][0]) return i;
+    }
     return null;
   }
 

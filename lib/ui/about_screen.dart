@@ -31,7 +31,7 @@ class AboutScreen extends StatelessWidget {
               icon: Sf.person_rounded,
               color: const Color(0xFF8A5E24),
               title: tr('أبو عبد الرحمن الأثري'),
-              subtitle: tr('المطوّر'),
+              subtitle: tr('عفا الله عنه'),
               trailing: const SizedBox.shrink(),
             ),
             GroupTile(
@@ -43,6 +43,13 @@ class AboutScreen extends StatelessWidget {
             ),
           ]),
           GroupCard(title: tr('المصادر والتراخيص'), children: [
+            GroupTile(
+              icon: Sf.mail_outline_rounded,
+              color: const Color(0xFF8A5E24),
+              title: tr('لأصحاب الحقوق'),
+              subtitle: tr('نصوص الكتب من طبعات قديمة أو مأذون بنشرها، بكلام مؤلفيها وحده بلا حواشي المحققين. وإن رأيتَ في التطبيق ما تملك حقه فراسلنا على rights@tibyanalquran.com ونحذفه فورًا.'),
+              onTap: () => launchUrl(Uri.parse('mailto:rights@tibyanalquran.com?subject=${Uri.encodeComponent('بشأن حقوق في تبيان القرآن')}')),
+            ),
             GroupTile(
               icon: Sf.info_outline_rounded,
               color: const Color(0xFF607D8B),
@@ -64,7 +71,7 @@ class AboutScreen extends StatelessWidget {
             onTap: () => versionTap(context),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text('${tr('تبيان القرآن')} • ${tr('الإصدار')} 1.0.${const String.fromEnvironment('BUILD', defaultValue: '0')}',
+              child: Text('${tr('تبيان القرآن')} • ${tr('الإصدار')} ${const String.fromEnvironment('VER', defaultValue: '') == '' ? '1.0.${const String.fromEnvironment('BUILD', defaultValue: '0')}' : const String.fromEnvironment('VER')}',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w600)),
             ),
           ),

@@ -14,6 +14,7 @@ import '../services/majlis_store.dart';
 import '../services/settings.dart';
 import 'common.dart';
 import 'majlis.dart';
+import 'cert_scan.dart';
 
 /// The certificate designs are not inside the app: they stay with the project's files and are
 /// fetched the first time one is needed, then kept on the phone.
@@ -397,7 +398,7 @@ class _CertScreenState extends State<CertScreen> {
 
 /// Anyone may check a certificate by the number written on it.
 Future<void> verifyCert(BuildContext context) async {
-  final no = await askText(context, 'تحقق من شهادة', hint: 'TQ00000000', ok: 'تحقق');
+  final no = await askCertNo(context);
   if (no == null || no.isEmpty || !context.mounted) return;
   final hit = MajlisStore.I.findCert(no);
   if (hit == null) {

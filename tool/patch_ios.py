@@ -12,6 +12,7 @@ d['CFBundleLocalizations'] = ['ar', 'en']
 d['ITSAppUsesNonExemptEncryption'] = False
 d['UIBackgroundModes'] = ['audio']
 d['NSMicrophoneUsageDescription'] = 'يُستخدم الميكروفون لتسميع حفظك من القرآن وتصحيح الأخطاء.'
+d['NSCameraUsageDescription'] = 'تُستخدم الكاميرا لقراءة الرمز المطبوع على شهادات «المجلس» للتحقق منها.'
 d['NSSpeechRecognitionUsageDescription'] = 'يُستخدم التعرّف على الصوت لمتابعة تلاوتك أثناء التسميع.'
 d['NSLocationWhenInUseUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSLocationAlwaysAndWhenInUseUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'

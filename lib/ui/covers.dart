@@ -24,7 +24,9 @@ const List<Color> kClothColors = [
 const Map<String, Color> _known = {
   'bukhari': Color(0xFF1F4A3A),
   'muslim': Color(0xFF5E1F24),
+  'muslim2': Color(0xFF5E1F24),
   'riyad': Color(0xFF1F2D4A),
+  'riyad2': Color(0xFF1F2D4A),
   'fadail_abuubayd': Color(0xFF4E3420),
   'akhlaq': Color(0xFF3E4A2A),
   'tibyan': Color(0xFF1E4A4E),
@@ -35,6 +37,13 @@ const Map<String, Color> _known = {
   'dua': Color(0xFF1E4A4E),
   'asma': Color(0xFF4E3420),
   'muyassar': Color(0xFF1F4A3A),
+};
+
+/// The books shown by their own old printed title page (editions too old to belong to anyone today):
+/// صحيح البخاري from the Sultaniyya print (Bulaq 1311 AH), صحيح مسلم from the Istanbul print (1329 AH).
+const Map<String, String> kOldTitlePages = {
+  'bukhari': 'assets/images/covers/bukhari.jpg',
+  'muslim2': 'assets/images/covers/muslim2.jpg',
 };
 
 Color clothOf(String id) {
@@ -56,7 +65,10 @@ class ClassicCover extends StatelessWidget {
   final String? edition, author;
   final Color color;
   final double width;
-  const ClassicCover({super.key, required this.title, this.edition, this.author, required this.color, this.width = 96});
+
+  /// The book's old printed title page: shown as the cover, bound in the book's cloth.
+  final String? image;
+  const ClassicCover({super.key, required this.title, this.edition, this.author, required this.color, this.width = 96, this.image});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -69,7 +81,29 @@ class ClassicCover extends StatelessWidget {
             BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 2, offset: const Offset(0, 1)),
           ],
         ),
-        child: CustomPaint(painter: _ClothPainter(title, edition, author, color)),
+        clipBehavior: image == null ? Clip.none : Clip.antiAlias,
+        child: image == null
+            ? CustomPaint(painter: _ClothPainter(title, edition, author, color))
+            : Row(children: [
+                // the printed page, then the cloth spine on the right with its raised bands
+                Expanded(
+                  child: Image.asset(image!,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      cacheWidth: (width * 3).round(),
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, __, ___) => CustomPaint(painter: _ClothPainter(title, edition, author, color))),
+                ),
+                Container(
+                  width: width * 0.075,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [Color.lerp(color, Colors.black, 0.35)!, color, Color.lerp(color, Colors.black, 0.25)!]),
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                    for (var i = 0; i < 4; i++) Container(height: 1.4, color: kCoverGold.withValues(alpha: 0.75)),
+                  ]),
+                ),
+              ]),
       );
 }
 
@@ -236,7 +270,10 @@ class _ClothPainter extends CustomPainter {
 /// scalloped edge, its pendants above and below, and the round seal with «القرآن الكريم» in it.
 class MushafCover extends StatelessWidget {
   final double size;
-  const MushafCover({super.key, this.size = 40});
+
+  /// A riwaya other than حفص: its own printed mushaf, from the photos he chose.
+  final String? riwaya;
+  const MushafCover({super.key, this.size = 40, this.riwaya});
   @override
   Widget build(BuildContext context) => Container(
         width: size * 0.72,
@@ -249,7 +286,7 @@ class MushafCover extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         // the photo of the printed mushaf; the drawn one stays beneath if the photo cannot be read.
-        child: Image.asset('assets/images/mushaf_cover.jpg',
+        child: Image.asset(riwaya == null || riwaya == 'hafs' ? 'assets/images/mushaf_cover.jpg' : 'assets/images/riwaya/$riwaya.jpg',
             fit: BoxFit.cover,
             cacheWidth: (size * 0.72 * 3).round(),
             filterQuality: FilterQuality.medium,

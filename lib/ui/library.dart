@@ -567,7 +567,11 @@ Future<void> openSavedMark(BuildContext context, BookMark m) async {
     toast(context, tr('الكتاب غير محمَّل. حمّله من «كتب أهل العلم» أولًا.'));
     return;
   }
-  nav.push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: m.book, book: k, start: m.page.clamp(0, k.pages.length - 1))));
+  // kept from an edition the book has since moved from: its words find their page in the new one
+  final moved = kKitabMoved[m.book];
+  final id = moved != null && !Kutub.I.have.contains(m.book) ? moved : m.book;
+  final at = id != m.book ? (kitabPageOf(k, m.text) ?? 0) : m.page;
+  nav.push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: id, book: k, start: at.clamp(0, k.pages.length - 1))));
 }
 
 /// How wide a cover stands on a shelf: three and a bit fit across, the next peeking at the edge.
@@ -790,7 +794,7 @@ class KitabBook extends StatelessWidget {
     return ListenableBuilder(
       listenable: k,
       builder: (context, _) => ShelfBook(
-        cover: ClassicCover(title: name, edition: edition, author: shortAuthor(b.author), color: clothOf(b.id), width: shelfCoverWidth(context)),
+        cover: ClassicCover(title: name, edition: edition, author: shortAuthor(b.author), color: clothOf(b.id), width: shelfCoverWidth(context), image: kOldTitlePages[b.id]),
         title: name,
         sub: shortAuthor(b.author),
         state: k.busy.containsKey(b.id) ? (k.busy[b.id] ?? 0.05).clamp(0.05, 0.99) : (k.have.contains(b.id) ? 1.0 : 0.0),
@@ -846,7 +850,7 @@ class _NowReading extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: () => showRiwayaChoice(context),
             child: Column(children: [
-              const MushafCover(size: 132),
+              MushafCover(size: 132, riwaya: AppSettings.I.riwaya),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

@@ -16,6 +16,7 @@ import '../data/surah_names.dart';
 import '../data/tafsir.dart' show kLibraryUrl;
 import 'settings.dart';
 import 'surah_dur.dart';
+import 'word_timing.dart';
 import '../ui/app_icon.dart' show AppIconSwitch, kAppIcons;
 
 /// What is shown runs this many ms ahead of the file, as the sound reaches the ear a little after the
@@ -132,9 +133,25 @@ class AudioCtl extends ChangeNotifier {
   int _tagN = 0;
 
   /// Every source carries a title so it shows on the lock screen and in the notification.
-  AudioSource _src(String local, String url, String title, String artist) {
+  ///
+  /// [precise]: a whole surah whose words are lit by their times. Such files are of variable bitrate, and
+  /// a phone that jumps into the middle of one only guesses where it landed (seconds off, deep in a long
+  /// surah), so the lit word ran behind the voice. Here the phone reads the file's real timing instead:
+  /// the iPhone always, Android when the file is on the phone (from the network it would read the file
+  /// from its start before playing).
+  AudioSource _src(String local, String url, String title, String artist, {bool precise = false}) {
     final tag = MediaItem(id: '${_tagN++}:$url', title: title, artist: artist, album: 'تبيان القرآن', artUri: _art);
-    if (_docs.isNotEmpty && File(local).existsSync()) return AudioSource.file(local, tag: tag);
+    final here = _docs.isNotEmpty && File(local).existsSync();
+    if (precise) {
+      return ProgressiveAudioSource(here ? Uri.file(local) : Uri.parse(url),
+          tag: tag,
+          options: ProgressiveAudioSourceOptions(
+            darwinAssetOptions: const DarwinAssetOptions(preferPreciseDurationAndTiming: true),
+            // 4: the extractor's index seeking (a time-to-byte map built as the file is read)
+            androidExtractorOptions: here ? const AndroidExtractorOptions(mp3Flags: 4) : null,
+          ));
+    }
+    if (here) return AudioSource.file(local, tag: tag);
     return AudioSource.uri(Uri.parse(url), tag: tag);
   }
 
@@ -247,7 +264,7 @@ class AudioCtl extends ChangeNotifier {
       await player.stop();
       await player.setLoopMode(AppSettings.I.repeatRange == 0 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(AppSettings.I.speed);
-      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name));
+      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: WordTiming.I.has(r)));
       if (len != null) SurahDur.I.record(r, s, len);
       player.play();
     } catch (e) {
@@ -371,7 +388,7 @@ class AudioCtl extends ChangeNotifier {
       _timing = null;
       await player.setLoopMode(st.repeatRange == 0 && whole && a1 <= 1 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(st.speed);
-      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name),
+      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: true),
           initialPosition: Duration(milliseconds: from));
       if (len != null) SurahDur.I.record(r, s, len);
       _timedSurah = s;

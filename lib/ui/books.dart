@@ -864,7 +864,7 @@ class _BookPickerState extends State<_BookPicker> {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 6, 14),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const MushafCover(size: 66),
+                        MushafCover(size: 66, riwaya: AppSettings.I.riwaya),
                         const SizedBox(width: 2),
                         const Icon(Sf.expand_more_rounded, color: Color(0xFFF6E3B8), size: 22),
                       ]),
@@ -1340,7 +1340,8 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
         card([
           for (final r in kRiwayat.where((r) => r.id != 'hafs'))
             ListTile(
-              contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 2, 16, 2),
+              contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 4, 16, 4),
+              leading: MushafCover(size: 46, riwaya: r.id),
               title: Text('رواية ${r.name}', style: TextStyle(fontWeight: r.id == cur ? FontWeight.w800 : FontWeight.w600, color: ink)),
               subtitle: Text(_have[r.id] == true ? tr('على جوالك') : tr('تُحمَّل مرة واحدة'), style: TextStyle(fontSize: 12.5, color: soft)),
               trailing: _busy.contains(r.id)
