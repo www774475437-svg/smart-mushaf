@@ -32,9 +32,53 @@ class WordTiming {
     'Abdul_Basit_Murattal_192kbps', 'Husary_128kbps',
   };
 
+  /// The reciters Chroma has timed, as its own list says (chromaquran.com/timings/list.json): read at
+  /// start, kept on the phone, and brought again each day, so a reciter timed in Chroma later shows here
+  /// by itself, with the very same file — nothing is copied twice.
+  final Map<int, String> _live = {};
+  bool _listAsked = false;
+
+  Future<void> init() async {
+    if (_listAsked) return;
+    _listAsked = true;
+    try {
+      final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/wordtiming');
+      await dir.create(recursive: true);
+      final f = File('${dir.path}/list.json');
+      void take(String body) {
+        final m = jsonDecode(body) as Map<String, dynamic>;
+        m.forEach((k, v) {
+          final id = int.tryParse(k);
+          if (id != null && v is String && v.isNotEmpty) _live[id] = v;
+        });
+      }
+
+      var fresh = false;
+      if (await f.exists()) {
+        try {
+          take(await f.readAsString());
+          fresh = DateTime.now().difference(await f.lastModified()).inHours < 20;
+        } catch (_) {}
+      }
+      if (!fresh) {
+        final res = await http.get(Uri.parse('${_base}list.json')).timeout(const Duration(seconds: 20));
+        if (res.statusCode == 200) {
+          final body = utf8.decode(res.bodyBytes);
+          take(body);
+          await f.writeAsString(body, flush: true);
+        }
+      }
+    } catch (_) {}
+  }
+
+  /// The reading number the Chroma site gives a recitation of its own (الشيخ يحيى الحجوري: 90001).
+  static int? _ownRead(Reciter r) => r.id == 'st:hajuri' ? 90001 : null;
+
   /// For a reciter, where its word times come from; null when it has none.
   String? sourceOf(Reciter r) {
-    if (r.timed && r.readId != null) return _byRead[r.readId];
+    final own = _ownRead(r);
+    if (own != null) return _live[own] ?? 'mq$own';
+    if (r.timed && r.readId != null) return _live[r.readId] ?? _byRead[r.readId];
     if (r.perAyah && r.id.startsWith('ea:')) {
       final f = r.id.substring(3);
       if (_alignFolders.contains(f)) return 'align:$f';
@@ -99,13 +143,25 @@ class WordTiming {
         final name = align ? '${src.substring(6)}_$surah.json' : '$src.bin';
         final f = File('${dir.path}/$name');
         Uint8List? bytes;
-        if (await f.exists() && await f.length() > 2) bytes = await f.readAsBytes();
-        if (bytes == null) {
+        var old = true;
+        if (await f.exists() && await f.length() > 2) {
+          bytes = await f.readAsBytes();
+          // Chroma's times are mended now and then: a copy older than three days is asked for again
+          old = DateTime.now().difference(await f.lastModified()).inDays >= 3;
+        }
+        if (bytes == null || old) {
           final url = align ? '$_base${src.substring(6)}/$surah.json' : '$_base$src.bin';
-          final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
-          if (res.statusCode != 200 || res.bodyBytes.length < 3) throw Exception('http ${res.statusCode}');
-          bytes = res.bodyBytes;
-          await f.writeAsBytes(bytes, flush: true);
+          try {
+            final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
+            if (res.statusCode == 200 && res.bodyBytes.length > 2) {
+              bytes = res.bodyBytes;
+              await f.writeAsBytes(bytes, flush: true);
+            } else if (bytes == null) {
+              throw Exception('http ${res.statusCode}');
+            }
+          } catch (e) {
+            if (bytes == null) rethrow;
+          }
         }
         if (align) {
           _cache['$src|$surah'] = _fromAlign(jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);

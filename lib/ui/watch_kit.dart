@@ -644,7 +644,7 @@ enum WordSource { precise, reckoned, none }
   if (!a.active || a.currentG != g || words.isEmpty) return (null, WordSource.none);
   final ay = QuranData.I.ayahs[g];
   final r = a.playingReciter ?? Reciters.I.current;
-  final ms = a.player.position.inMilliseconds;
+  final ms = a.player.position.inMilliseconds + kSoundLead;
   final whole = a.wholeFile;
   if (WordTiming.I.has(r)) {
     final w = WordTiming.I.wordAt(r, ay.s, ay.a, ms, whole: whole);
@@ -711,7 +711,7 @@ class _WatchStageState extends State<WatchStage> {
     AudioCtl.I.addListener(_on);
     AppSettings.I.addListener(_on);
     WatchBgs.I.addListener(_on);
-    _tick = Timer.periodic(const Duration(milliseconds: 90), (_) => _step());
+    _tick = Timer.periodic(const Duration(milliseconds: 40), (_) => _step());
     _g = AudioCtl.I.currentG;
     if (_g != null) _prep(_g!);
     _loadSub();

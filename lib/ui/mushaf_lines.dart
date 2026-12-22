@@ -134,7 +134,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   }
 
   /// A word of the page's top line; in the open mushaf it has a small arrow and opens the index.
-  Widget _headWord(String t, TextStyle st, int page) {
+  Widget _headWord(String t, TextStyle st, int page, {bool arrow = true}) {
     final f = mushafHeadTap;
     if (!widget.headLink || f == null) return Text(t, style: st);
     return GestureDetector(
@@ -144,8 +144,10 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(t, style: st),
-          const SizedBox(width: 3),
-          Icon(Sf.keyboard_arrow_down_rounded, size: 13, color: st.color),
+          if (arrow) ...[
+            const SizedBox(width: 3),
+            Icon(Sf.keyboard_arrow_down_rounded, size: 13, color: st.color),
+          ],
         ]),
       ),
     );
@@ -481,7 +483,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                     padding: const EdgeInsetsDirectional.only(end: 6),
                     child: Icon(Sf.bookmark_rounded, size: 26, color: night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14)),
                   ),
-                _headWord('الجزء ${first.juz}', small, page),
+                _headWord('الجزء ${first.juz}', small, page, arrow: false),
                 const Spacer(),
                 _headWord(surahName(first.s), small, page),
               ],

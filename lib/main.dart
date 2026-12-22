@@ -18,6 +18,7 @@ import 'data/tafsir.dart';
 import 'services/audio.dart';
 import 'services/majlis_store.dart';
 import 'services/settings.dart';
+import 'services/word_timing.dart';
 import 'services/store.dart';
 import 'ui/durar.dart';
 import 'ui/common.dart';
@@ -59,6 +60,7 @@ Future<void> main() async {
     );
   } catch (_) {}
   await AudioCtl.I.init();
+  WordTiming.I.init();
   await TafsirService.I.init();
   await AppFonts.init();
   // the real Apple symbols on iPhone: drawn once, before the first page shows

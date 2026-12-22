@@ -18,6 +18,10 @@ import 'settings.dart';
 import 'surah_dur.dart';
 import '../ui/app_icon.dart' show AppIconSwitch, kAppIcons;
 
+/// What is shown runs this many ms ahead of the file, as the sound reaches the ear a little after the
+/// player says it is there (as the Chroma site shows it).
+const int kSoundLead = 70;
+
 class AudioCtl extends ChangeNotifier {
   AudioCtl._();
   static final AudioCtl I = AudioCtl._();
@@ -78,11 +82,15 @@ class AudioCtl extends ChangeNotifier {
       }
     });
     Reciters.I.addListener(_onReciterChanged);
-    player.positionStream.listen((pos) {
+    // the place in the file every few hundredths of a second, so the next ayah lights the moment it begins
+    // (the default stream of the player may wait a fifth of a second on a long surah)
+    player
+        .createPositionStream(steps: 1 << 20, minPeriod: const Duration(milliseconds: 30), maxPeriod: const Duration(milliseconds: 50))
+        .listen((pos) {
       final t = _timing;
       if (t == null || !active) return;
-      final ms = pos.inMilliseconds;
-      if (_stopAtMs != null && ms >= _stopAtMs!) {
+      final ms = pos.inMilliseconds + kSoundLead;
+      if (_stopAtMs != null && ms - kSoundLead >= _stopAtMs!) {
         if (_loopFromMs != null) {
           player.seek(Duration(milliseconds: _loopFromMs!));
         } else {
@@ -282,7 +290,10 @@ class AudioCtl extends ChangeNotifier {
     if (body == null) {
       try {
         final res = await http
-            .get(Uri.parse('https://mp3quran.net/api/v3/ayat_timing?surah=$s&read=${r.readId}'))
+            .get(Uri.parse((r.readId ?? 0) >= 90000
+                // a recitation the Chroma site keeps itself: its ayah times are there
+                ? 'https://chromaquran.com/rt/${r.id.split(':').last}/${pad3(s)}.json'
+                : 'https://mp3quran.net/api/v3/ayat_timing?surah=$s&read=${r.readId}'))
             .timeout(const Duration(seconds: 25));
         if (res.statusCode == 200) {
           body = utf8.decode(res.bodyBytes);

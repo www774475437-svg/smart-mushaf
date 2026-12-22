@@ -145,9 +145,11 @@ class Reciters extends ChangeNotifier {
       sub: 'عبدالله الأسمري وصابر عبدالحكم');
 
   /// The murattal mushaf of الشيخ يحيى الحجوري, kept surah by surah in the app's own store.
-  final Reciter hajuri = const Reciter('st:hajuri', 'الشيخ يحيى الحجوري', RecKind.surah,
+  /// Its ayahs and words are timed by «القرآن كروما» (its reading 90001) on these very files, so it is
+  /// shown ayah by ayah and word by word like the other timed reciters.
+  final Reciter hajuri = const Reciter('st:hajuri', 'الشيخ يحيى الحجوري', RecKind.timed,
       'https://www774475437-svg.github.io/smart-mushaf/hajuri/',
-      sub: 'مصحف مرتل • سورة كاملة');
+      sub: 'مصحف مرتل • تلاوة متصلة', readId: 90001);
 
   /// The meanings read aloud in other languages.
   final List<Reciter> spoken = [
