@@ -10,26 +10,38 @@
   "turath": 1681
  },
  {
-  "id": "muslim",
+  "id": "muslim2",
   "sec": "hadith",
-  "t": "صحيح مسلم - ت عبد الباقي",
-  "a": "أبو الحسين مسلم بن الحجاج القشيري النيسابوري (٢٠٦ - ٢٦١ هـ)",
-  "pages": 7495,
-  "heads": 1392,
-  "kb": 1849,
-  "turath": 1727
+  "t": "صحيح مسلم - ط التركية",
+  "a": "أبو الحسين مسلم بن الحجاج بن مسلم القشيري النيسابوري",
+  "pages": 9037,
+  "heads": 1390,
+  "kb": 1424,
+  "turath": 711,
+  "pdf": [
+   "https://files.turath.io/pdf/shmslmtawq/00_133864.pdf",
+   "https://files.turath.io/pdf/shmslmtawq/01_133864p.pdf%7C%D8%A7%D9%84%D9%85%D9%82%D8%AF%D9%85%D8%A9%7C%232",
+   "https://files.turath.io/pdf/shmslmtawq/01_133864.pdf",
+   "https://files.turath.io/pdf/shmslmtawq/02_133864.pdf",
+   "https://files.turath.io/pdf/shmslmtawq/03_133864.pdf",
+   "https://files.turath.io/pdf/shmslmtawq/04_133864.pdf",
+   "https://files.turath.io/pdf/shmslmtawq/05_133864.pdf",
+   "https://files.turath.io/pdf/shmslmtawq/06_133864.pdf",
+   "https://files.turath.io/pdf/shmslmtawq/07_133864.pdf",
+   "https://files.turath.io/pdf/shmslmtawq/08_133864.pdf"
+  ]
  },
  {
-  "id": "riyad",
+  "id": "riyad2",
   "sec": "hadith",
-  "t": "رياض الصالحين - ت الرسالة الثاني",
-  "a": "أبو زكريا محيي الدين يحيى بن شرف النووي (ت ٦٧٦ هـ)",
-  "pages": 810,
-  "heads": 390,
-  "kb": 392,
-  "turath": 12014,
+  "t": "رياض الصالحين - ت الفحل",
+  "a": "أبو زكريا محيي الدين يحيى بن شرف النووي (ت ٦٧٦هـ)",
+  "pages": 2107,
+  "heads": 487,
+  "kb": 380,
+  "turath": 2348,
   "pdf": [
-   "https://files.turath.io/pdf/%D8%A7%D9%84%D8%B1%D9%82%D8%A7%D9%82%20%D9%88%D8%A7%D9%84%D8%A2%D8%AF%D8%A7%D8%A8%20%D9%88%D8%A7%D9%84%D8%A3%D8%B0%D9%83%D8%A7%D8%B1/%D8%B1%D9%8A%D8%A7%D8%B6%20%D8%A7%D9%84%D8%B5%D8%A7%D9%84%D8%AD%D9%8A%D9%86%20-%20%D8%A7%D9%84%D9%86%D9%88%D9%88%D9%8A%20-%20%D8%AA%20%D8%A7%D9%84%D8%A3%D8%B1%D9%86%D8%A7%D8%A4%D9%88%D8%B7%20%D8%B73/154724.pdf"
+   "https://files.turath.io/pdf/%D8%A7%D9%84%D8%B1%D9%82%D8%A7%D9%82%20%D9%88%D8%A7%D9%84%D8%A2%D8%AF%D8%A7%D8%A8%20%D9%88%D8%A7%D9%84%D8%A3%D8%B0%D9%83%D8%A7%D8%B1/%D8%B1%D9%8A%D8%A7%D8%B6%20%D8%A7%D9%84%D8%B5%D8%A7%D9%84%D8%AD%D9%8A%D9%86%20-%20%D8%AA%20%D8%A7%D9%84%D9%81%D8%AD%D9%84%20-%20%D8%B7%20%D8%AF%D8%A7%D8%B1%20%D8%A7%D8%A8%D9%86%20%D9%83%D8%AB%D9%8A%D8%B1/85745.pdf"
   ]
  },
  {
