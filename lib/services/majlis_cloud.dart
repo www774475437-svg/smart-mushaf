@@ -40,7 +40,7 @@ class Sheikh {
 
   /// His number in the app (the one on his own «مجلس الحفاظ» page), when the page was tied to him by
   /// it, and the invitation code still waiting to be used.
-  String get num => _s('num');
+  String get number => _s('num');
   String get inv => _s('inv');
 
   /// An example shown so the page can be seen full before the sheikhs join: nothing is kept for it.
@@ -49,7 +49,7 @@ class Sheikh {
   bool get mine =>
       !demo &&
       Cloud.I.signedIn &&
-      (((Cloud.I.user?.email ?? '').toLowerCase() == email && email.isNotEmpty) || (num.isNotEmpty && num == MajlisStore.I.myNumber));
+      (((Cloud.I.user?.email ?? '').toLowerCase() == email && email.isNotEmpty) || (number.isNotEmpty && number == MajlisStore.I.myNumber));
 }
 
 /// The examples: how a sheikh's card and page look. They are told apart by their words («مثال للعرض»),
@@ -198,12 +198,12 @@ class MajlisCloud extends ChangeNotifier {
 
   /// A new sheikh, tied to him by his email, by his number in the app, or by an invitation code he
   /// enters himself (any of the three is enough).
-  Future<String?> addSheikh(String name, String email, int branch, {String num = '', String inv = ''}) async {
+  Future<String?> addSheikh(String name, String email, int branch, {String number = '', String inv = ''}) async {
     try {
       await _sh.add({
         'name': name.trim(),
         'email': email.trim().toLowerCase(),
-        if (num.trim().isNotEmpty) 'num': num.trim(),
+        if (number.trim().isNotEmpty) 'num': number.trim(),
         if (inv.trim().isNotEmpty) 'inv': inv.trim(),
         'branch': branch,
         'cap': 30,
@@ -227,7 +227,7 @@ class MajlisCloud extends ChangeNotifier {
     if (!Cloud.I.signedIn || mail.isEmpty) return 'سجّل الدخول أولًا';
     final c = code.trim();
     final s = sheikhs
-        .where((x) => x.email.isEmpty && ((c.isNotEmpty && x.inv == c) || (c.isEmpty && x.num.isNotEmpty && x.num == MajlisStore.I.myNumber)))
+        .where((x) => x.email.isEmpty && ((c.isNotEmpty && x.inv == c) || (c.isEmpty && x.number.isNotEmpty && x.number == MajlisStore.I.myNumber)))
         .firstOrNull;
     if (s == null) return c.isEmpty ? null : 'الرمز غير صحيح أو استُعمل من قبل';
     try {

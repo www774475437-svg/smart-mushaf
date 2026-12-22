@@ -1010,7 +1010,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                                       padding: const EdgeInsets.only(top: 6, bottom: 5),
                                       child: Text('الآية كلها (${ar(by[g]!.length)} كلمات)', style: TextStyle(fontSize: 13, color: Colors.red.shade700, fontWeight: FontWeight.w700)),
                                     )
-                                  : Text(by[g]!.join('  '), style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 17, height: 1.7, color: Colors.red.shade700)),
+                                  : Text(by[g]!.join('  '), style: TextStyle(fontFamily: MushafLayout.I.textFamily, fontSize: 17, height: 1.7, color: Colors.red.shade700)),
                             ),
                             // a place he has slipped at before: it needs more than one look
                             if ((again[g] ?? 0) >= 2)

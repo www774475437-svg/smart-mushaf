@@ -105,7 +105,7 @@ class _SheikhsSectionState extends State<SheikhsSection> {
         final mc = MajlisCloud.I;
         final list = mc.visible(widget.branch);
         // a page tied to this phone's number becomes its owner's the first time he is signed in
-        if (!_claimed && mc.loaded && Cloud.I.signedIn && mc.sheikhs.any((x) => x.email.isEmpty && x.num.isNotEmpty && x.num == MajlisStore.I.myNumber)) {
+        if (!_claimed && mc.loaded && Cloud.I.signedIn && mc.sheikhs.any((x) => x.email.isEmpty && x.number.isNotEmpty && x.number == MajlisStore.I.myNumber)) {
           _claimed = true;
           mc.claim();
         }
@@ -644,7 +644,7 @@ Future<void> _compose(BuildContext context, Sheikh s) async {
 Future<void> _addSheikh(BuildContext context, int branch) async {
   final n = TextEditingController(text: branch == 1 ? 'المعلّمة ' : 'الشيخ ');
   final e = TextEditingController();
-  final num = TextEditingController();
+  final numCtl = TextEditingController();
   // how the page reaches its owner: 0 his email, 1 his number in the app, 2 an invitation he opens himself
   var way = 0;
   final women = branch == 1;
@@ -703,7 +703,7 @@ Future<void> _addSheikh(BuildContext context, int branch) async {
                       helperText: tr('حين يسجّل الدخول بهذا البريد تصير الصفحة له يعدّلها')))
             else if (way == 1)
               TextField(
-                  controller: num,
+                  controller: numCtl,
                   keyboardType: TextInputType.number,
                   textDirection: TextDirection.ltr,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -725,12 +725,12 @@ Future<void> _addSheikh(BuildContext context, int branch) async {
     if (context.mounted) toast(context, tr('اكتب البريد كاملًا'));
     return;
   }
-  if (way == 1 && num.text.trim().length < 5) {
+  if (way == 1 && numCtl.text.trim().length < 5) {
     if (context.mounted) toast(context, tr('اكتب الرقم كما يظهر عنده'));
     return;
   }
   final code = way == 2 ? '${100000 + math.Random.secure().nextInt(900000)}' : '';
-  final err = await MajlisCloud.I.addSheikh(n.text, way == 0 ? e.text : '', branch, num: way == 1 ? num.text : '', inv: code);
+  final err = await MajlisCloud.I.addSheikh(n.text, way == 0 ? e.text : '', branch, number: way == 1 ? numCtl.text : '', inv: code);
   if (!context.mounted) return;
   toast(context, err ?? tr('أُضيف، وهو مخفي حتى تُظهره'));
   if (err == null && way == 2) {
