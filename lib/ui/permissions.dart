@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import '../services/notify.dart';
 import '../services/prayer_ctl.dart';
 import '../services/settings.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'glass_sheet.dart';
 
