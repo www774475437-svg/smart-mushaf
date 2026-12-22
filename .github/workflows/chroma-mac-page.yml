@@ -13,6 +13,14 @@ on:
         description: 'minutes to wait for the Mac build to be ready'
         type: string
         default: '20'
+      min_build:
+        description: 'the lowest Mac build number to send (optional)'
+        type: string
+        default: ''
+      cancel:
+        description: '1 = first take the waiting Mac submission out of review (to send a newer build)'
+        type: string
+        default: '0'
 
 jobs:
   page:
@@ -40,6 +48,33 @@ jobs:
           PICS: chroma/docs/store/mac/*.png
           DO: ${{ inputs.do }}
           WAIT_MIN: ${{ inputs.wait }}
+          MIN_BUILD: ${{ inputs.min_build }}
+          CANCEL: ${{ inputs.cancel }}
         run: |
           python3 -m pip install pyjwt cryptography -q --break-system-packages || python3 -m pip install pyjwt cryptography -q
+          if [ "$CANCEL" = "1" ]; then python3 - <<'PY'
+          # «القرآن كروما» وحده: يسحب إرسال الماك الذي ينتظر المراجعة (لم تبدأ) ليُرسل بناء أحدث
+          import json, os, time, urllib.request, jwt
+          e = os.environ
+          tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'}, e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID'], 'typ': 'JWT'})
+          def api(m, p, body=None):
+              r = urllib.request.Request('https://api.appstoreconnect.apple.com' + p, method=m, data=json.dumps(body).encode() if body else None, headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+              try:
+                  with urllib.request.urlopen(r, timeout=60) as x:
+                      t = x.read(); return json.loads(t) if t else {}
+              except urllib.error.HTTPError as x:
+                  print('HTTP', x.code, m, p, x.read().decode()[:400]); return {}
+          apps = [a for a in api('GET', '/v1/apps?filter[bundleId]=' + e['BID']).get('data', []) if a['attributes']['bundleId'] == e['BID']]
+          assert len(apps) == 1 and e['BID'] == 'com.abualathari.quranChroma', 'wrong app'
+          aid = apps[0]['id']
+          for s in api('GET', f'/v1/reviewSubmissions?filter[app]={aid}&filter[platform]=MAC_OS&filter[state]=WAITING_FOR_REVIEW&limit=10').get('data', []):
+              r = api('PATCH', f"/v1/reviewSubmissions/{s['id']}", {'data': {'type': 'reviewSubmissions', 'id': s['id'], 'attributes': {'canceled': True}}})
+              print('mac submission canceled', 'ok' if 'data' in r else 'FAILED')
+          for _ in range(24):
+              time.sleep(10)
+              st = [(v['attributes']['versionString'], v['attributes'].get('appStoreState')) for v in api('GET', f'/v1/apps/{aid}/appStoreVersions?filter[platform]=MAC_OS&limit=3').get('data', [])]
+              print('mac versions', st)
+              if not any(x in ('WAITING_FOR_REVIEW', 'IN_REVIEW') for _v, x in st): break
+          PY
+          fi
           python3 tool/mac_page.py
