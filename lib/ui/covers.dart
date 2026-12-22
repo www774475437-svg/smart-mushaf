@@ -81,30 +81,120 @@ class ClassicCover extends StatelessWidget {
             BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 2, offset: const Offset(0, 1)),
           ],
         ),
-        clipBehavior: image == null ? Clip.none : Clip.antiAlias,
-        child: image == null
-            ? CustomPaint(painter: _ClothPainter(title, edition, author, color))
-            : Row(children: [
-                // the printed page, then the cloth spine on the right with its raised bands
-                Expanded(
-                  child: Image.asset(image!,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
-                      cacheWidth: (width * 3).round(),
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (_, __, ___) => CustomPaint(painter: _ClothPainter(title, edition, author, color))),
-                ),
-                Container(
-                  width: width * 0.075,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [Color.lerp(color, Colors.black, 0.35)!, color, Color.lerp(color, Colors.black, 0.25)!]),
-                  ),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                    for (var i = 0; i < 4; i++) Container(height: 1.4, color: kCoverGold.withValues(alpha: 0.75)),
-                  ]),
-                ),
-              ]),
+        clipBehavior: Clip.antiAlias,
+        child: Row(children: [
+          // the printed title page (the book's own old one, or one set in type as the old presses
+          // set theirs), then the cloth spine on the right with its raised bands
+          Expanded(
+            child: image == null
+                ? _TitlePage(title, edition, author, width)
+                : Image.asset(image!,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    cacheWidth: (width * 3).round(),
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, __, ___) => _TitlePage(title, edition, author, width)),
+          ),
+          Container(
+            width: width * 0.075,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [Color.lerp(color, Colors.black, 0.35)!, color, Color.lerp(color, Colors.black, 0.25)!]),
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              for (var i = 0; i < 4; i++) Container(height: 1.4, color: kCoverGold.withValues(alpha: 0.75)),
+            ]),
+          ),
+        ]),
       );
+}
+
+/// A title page as the old presses set theirs: cream paper, a double-ruled frame, the name of the
+/// book in a penned hand, in red ink or black, a small rule, the author, and the print at the foot.
+class _TitlePage extends StatelessWidget {
+  final String title;
+  final String? edition, author;
+  final double width;
+  const _TitlePage(this.title, this.edition, this.author, this.width);
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF2A2017), red = Color(0xFF8A2A1C);
+    final mini = width < 64;
+    final u = width / 100;
+    // the pages differ a little, as real ones do: the ink of the title, and the tone of the paper
+    final k = title.runes.fold<int>(0, (a, b) => a + b) % 3;
+    final hair = math.max(0.5, 0.55 * u);
+    Widget orn() => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(width: 13 * u, height: hair, color: ink.withValues(alpha: 0.6)),
+          Container(
+            width: 3.2 * u,
+            height: 3.2 * u,
+            margin: EdgeInsets.symmetric(horizontal: 2 * u),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ink.withValues(alpha: 0.7), width: hair)),
+          ),
+          Container(width: 13 * u, height: hair, color: ink.withValues(alpha: 0.6)),
+        ]);
+    final n = title.length;
+    final ts = (n <= 12 ? 15.5 : (n <= 24 ? 12.6 : 10.4)) * u * (mini ? 1.12 : 1);
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: k == 0 ? const [Color(0xFFF7EFDC), Color(0xFFE8DBBB)] : (k == 1 ? const [Color(0xFFF4EEE0), Color(0xFFE3D9C3)] : const [Color(0xFFF8F0D9), Color(0xFFEBDDB6)]),
+        ),
+      ),
+      padding: EdgeInsets.all(5.2 * u),
+      child: Container(
+        decoration: BoxDecoration(border: Border.all(color: ink.withValues(alpha: 0.82), width: math.max(0.8, 1.05 * u))),
+        padding: EdgeInsets.all(1.7 * u),
+        child: Container(
+          decoration: BoxDecoration(border: Border.all(color: ink.withValues(alpha: 0.5), width: hair)),
+          padding: EdgeInsets.fromLTRB(3.5 * u, 5 * u, 3.5 * u, 4 * u),
+          child: Column(children: [
+            if (!mini) orn(),
+            Expanded(
+              flex: 6,
+              child: Center(
+                child: Text(title,
+                    textAlign: TextAlign.center,
+                    textDirection: TextDirection.rtl,
+                    maxLines: mini ? 3 : 4,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(fontFamily: 'Ruqaa', fontWeight: FontWeight.w700, fontSize: ts, height: 1.4, color: k == 1 ? ink : red)),
+              ),
+            ),
+            if (!mini && author != null && author!.isNotEmpty) ...[
+              orn(),
+              SizedBox(height: 3 * u),
+              Text('تأليف',
+                  textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: 'NotoNaskh', fontSize: 6 * u, height: 1.3, color: ink.withValues(alpha: 0.65))),
+              Text(author!,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontFamily: 'NotoNaskh', fontWeight: FontWeight.w700, fontSize: 7.3 * u, height: 1.5, color: ink)),
+            ],
+            if (!mini) const Spacer(flex: 2),
+            if (!mini && edition != null && edition!.isNotEmpty) ...[
+              Container(height: hair, color: ink.withValues(alpha: 0.45)),
+              SizedBox(height: 2 * u),
+              Text(edition!,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontFamily: 'NotoNaskh', fontSize: 5.6 * u, height: 1.3, color: ink.withValues(alpha: 0.75))),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class _ClothPainter extends CustomPainter {

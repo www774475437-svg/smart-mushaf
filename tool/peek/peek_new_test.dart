@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/ui/books.dart';
 import 'package:smart_mushaf/ui/common.dart';
+import 'package:smart_mushaf/ui/support_badge.dart';
 
 /// Draws the new pieces of this update, to be looked at before they go out.
 Future<void> _font(String family, List<String> files) async {
@@ -61,15 +62,34 @@ void main() {
     Widget row(Color bg) => Container(
           color: bg,
           padding: const EdgeInsets.all(14),
-          child: Row(children: [
+          child: Wrap(spacing: 14, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
             SizedBox(height: 48, child: PageNumberBadge(page: 144, col: col, extra: '1/4 الحزب 15')),
-            const Spacer(),
             SizedBox(height: 48, child: PageNumberBadge(page: 2, col: col)),
-            const SizedBox(width: 14),
             SizedBox(height: 34, child: PageNumberBadge(page: 604, col: col)),
           ]),
         );
-    await shot(t, Column(mainAxisSize: MainAxisSize.min, children: [row(const Color(0xFFFDFBF6)), row(const Color(0xFF16150F))]), 'frame', const Size(393, 160),
+    await shot(t, Column(mainAxisSize: MainAxisSize.min, children: [row(const Color(0xFFFDFBF6)), row(const Color(0xFF16150F))]), 'frame', const Size(393, 260),
         images: frameImages);
+    // the marks of the supporters, small as beside a name and large
+    await shot(
+        t,
+        Container(
+          color: const Color(0xFFFDFBF6),
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [for (var l = 1; l <= 4; l++) SupportSeal(level: l, size: 56)]),
+            const SizedBox(height: 16),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var l = 1; l <= 4; l++) ...[
+                const Text('أبو عبد الرحمن', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                const SizedBox(width: 5),
+                SupportSeal(level: l, size: 16),
+                const SizedBox(width: 14),
+              ],
+            ]),
+          ]),
+        ),
+        'seals',
+        const Size(520, 140));
   });
 }
