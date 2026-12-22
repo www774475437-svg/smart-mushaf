@@ -43,6 +43,9 @@ void main() {
       await MushafLayout.I.load();
       await _font('Tajawal', ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Bold.ttf']);
       await _font('UthmanicHafs', ['assets/fonts/UthmanicHafs.ttf']);
+      for (final f in Directory('assets/fonts').listSync().whereType<File>()) {
+        if (f.path.toLowerCase().contains('surah')) await _font('SurahNames', [f.path]);
+      }
       for (final id in ['warsh', 'qaloon', 'shouba']) {
         await _font('RW_$id', ['tool/riwaya/$id.ttf']);
         final b = parseRiwayaBook(<Object>[

@@ -108,6 +108,21 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   /// Natural width of each line at font size 100.
   List<double> _measure(List<LLine> lines, String font, bool glyphs) => _measureFor(widget.page, lines, font, glyphs);
 
+  static final Map<String, double> _spaces = {};
+  static final RegExp _letter = RegExp('[\u0621-\u064A\u0671]');
+
+  /// The width of a space at font size 100, in [font].
+  static double _space(String font) => _spaces.putIfAbsent(font, () {
+        final tp = TextPainter(
+          text: TextSpan(text: ' ', style: TextStyle(fontFamily: font, fontSize: 100)),
+          textDirection: TextDirection.rtl,
+          maxLines: 1,
+        )..layout();
+        final w = tp.width;
+        tp.dispose();
+        return w;
+      });
+
   static List<double> _measureFor(int page, List<LLine> lines, String font, bool glyphs) {
     return _widths.putIfAbsent('$font:$page', () {
       final out = <double>[];
@@ -126,6 +141,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           sum += tp.width;
           tp.dispose();
         }
+        // written as text (another reading, or حفص without its page fonts), words need the room of a
+        // space between them: the glyphs of the page fonts carry theirs
+        if (!glyphs) sum += _space(font) * math.max(0, l.words.where((x) => !x.end).length - 1);
         out.add(sum);
       }
       return out;
@@ -274,7 +292,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           // the first print sets one line of يس a little narrower, spread by its kashidas
           final centered = !full || natural < w * (lay.edition == 1 ? 0.66 : 0.72);
           final n = l.words.length;
-          final gap = (centered || zoomed) ? fs * (glyphs ? 0.04 : 0.11) : math.max(0.0, (w - natural) / (2 * n));
+          // the words alone, without the spaces counted between them when they are written as text
+          final wordsOnly = glyphs ? natural : natural - _space(font) * fs / 100 * math.max(0, l.words.where((x) => !x.end).length - 1);
+          final gap = (centered || zoomed) ? fs * (glyphs ? 0.04 : 0.11) : math.max(0.0, (w - wordsOnly) / (2 * n));
           final kids = <Widget>[];
           // background of each word, so neighbouring words of one ayah join into one rounded shape
           final topicOn = st.topicColors && widget.recite == null && widget.showInfo && Topics.I.ready;
@@ -283,7 +303,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           for (var k = 0; k < n; k++) {
             final wd = l.words[k];
             // a reading's ayah numbers are gold, as the printed ones are
-            if (lay.riwayaOn && wd.end) fgs[k] = info;
+            if (lay.riwayaOn && wd.end && !_letter.hasMatch(wd.t)) fgs[k] = info;
             if (widget.marks != null && widget.marks!.contains('$i:$k')) {
               bgs[k] = Colors.red.withValues(alpha: 0.16);
               fgs[k] = Colors.red.shade700;
