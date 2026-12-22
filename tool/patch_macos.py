@@ -12,6 +12,7 @@ cfg.write_text(s)
 p = m / 'Runner/Info.plist'
 d = plistlib.loads(p.read_bytes())
 d['CFBundleDisplayName'] = 'تبيان القرآن'
+d['NSCameraUsageDescription'] = 'تُستخدم الكاميرا لقراءة الرمز المطبوع على شهادات «المجلس» للتحقق منها.'
 d['NSMicrophoneUsageDescription'] = 'يستعمل التطبيق الميكروفون للتسميع ومتابعة تلاوتك.'
 d['NSLocationUsageDescription'] = 'يستعمل التطبيق موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSLocationWhenInUseUsageDescription'] = d['NSLocationUsageDescription']
@@ -25,6 +26,7 @@ ent = {
     'com.apple.security.app-sandbox': True,
     'com.apple.security.network.client': True,
     'com.apple.security.device.audio-input': True,
+    'com.apple.security.device.camera': True,
     'com.apple.security.personal-information.location': True,
     'com.apple.security.files.user-selected.read-write': True,
     'com.apple.security.files.downloads.read-write': True,

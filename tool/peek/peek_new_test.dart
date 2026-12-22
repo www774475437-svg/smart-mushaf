@@ -79,17 +79,17 @@ void main() {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [for (var l = 1; l <= 4; l++) SupportSeal(level: l, size: 56)]),
             const SizedBox(height: 16),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (var l = 1; l <= 4; l++) ...[
-                const Text('أبو عبد الرحمن', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                const SizedBox(width: 5),
-                SupportSeal(level: l, size: 16),
-                const SizedBox(width: 14),
-              ],
+            Wrap(spacing: 14, runSpacing: 8, children: [
+              for (var l = 1; l <= 4; l++)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('أبو عبد الرحمن', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 5),
+                  SupportSeal(level: l, size: 16),
+                ]),
             ]),
           ]),
         ),
         'seals',
-        const Size(520, 140));
+        const Size(520, 180));
   });
 }
