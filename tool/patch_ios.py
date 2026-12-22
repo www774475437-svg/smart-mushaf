@@ -27,6 +27,8 @@ d['CFBundleURLTypes'] = [{'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['
                        {'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['smartmushaf']}]
 # on the iPad the app fills the screen and stays upright, like on the phone
 d['UIRequiresFullScreen'] = True
+# the phone: upright, and on its side for the whole screen of «المشاهدة» (the same as Flutter's own list)
+d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight']
 d['UISupportedInterfaceOrientations~ipad'] = ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown']
 # a long press on the icon: four quick doors, with the phone's own symbols
 d['UIApplicationShortcutItems'] = [

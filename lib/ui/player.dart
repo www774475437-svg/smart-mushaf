@@ -1311,14 +1311,33 @@ class _WatchFullState extends State<_WatchFull> {
   /// The pane at the side of the whole screen: 'tafsir' or 'settings'.
   String? _side;
 
+  /// On a phone the whole screen really turns on its side, as in YouTube, so the phone itself knows
+  /// it is sideways: the notices come down from the top of the turned screen and the line at its bottom
+  /// leaves the app. The iPad stays upright (it is kept upright for the whole app), and there the
+  /// picture alone is turned as before.
+  bool _turnsScreen = false;
+
   @override
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final v = View.of(context);
+      final shortest = (v.physicalSize / v.devicePixelRatio).shortestSide;
+      if (shortest >= 600) return;
+      _turnsScreen = true;
+      SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeRight, DeviceOrientation.landscapeLeft]);
+      // upright again as soon as the way back begins, so the page returns standing
+      ModalRoute.of(context)?.animation?.addStatusListener((st) {
+        if (st == AnimationStatus.reverse) SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+      });
+    });
   }
 
   @override
   void dispose() {
+    if (_turnsScreen) SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
