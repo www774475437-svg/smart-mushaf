@@ -64,7 +64,7 @@ class RiwayaBook {
   }
 }
 
-RiwayaBook? _parseBook(List<Object> args) {
+RiwayaBook? parseRiwayaBook(List<Object> args) {
   final id = args[0] as String;
   final bytes = args[1] as Uint8List;
   final m = jsonDecode(utf8.decode(gzip.decode(bytes))) as Map<String, dynamic>;
@@ -148,7 +148,7 @@ class RiwayaService {
     if (have != null) return have;
     final d = await _dir();
     final raw = await File('${d.path}/$id.json.gz').readAsBytes();
-    final b = await compute(_parseBook, <Object>[id, raw]);
+    final b = await compute(parseRiwayaBook, <Object>[id, raw]);
     if (b == null) throw Exception('bad book');
     if (_fonts.add(b.family)) {
       final font = await File('${d.path}/$id.ttf').readAsBytes();

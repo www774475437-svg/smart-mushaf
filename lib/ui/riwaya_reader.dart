@@ -70,7 +70,7 @@ class _RiwayaReaderState extends State<RiwayaReader> {
         controller: _pc,
         itemCount: 604,
         onPageChanged: (i) => setState(() => _page = i + 1),
-        itemBuilder: (_, i) => RepaintBoundary(child: _RiwayaPage(book: b, page: i + 1, col: col)),
+        itemBuilder: (_, i) => RepaintBoundary(child: RiwayaPage(book: b, page: i + 1, col: col)),
       );
     }
     return Scaffold(
@@ -117,11 +117,11 @@ class _RiwayaReaderState extends State<RiwayaReader> {
   }
 }
 
-class _RiwayaPage extends StatelessWidget {
+class RiwayaPage extends StatelessWidget {
   final RiwayaBook book;
   final int page;
   final PageColors col;
-  const _RiwayaPage({required this.book, required this.page, required this.col});
+  const RiwayaPage({required this.book, required this.page, required this.col});
 
   static final Map<String, List<double>> _natural = {};
 

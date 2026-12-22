@@ -47,6 +47,13 @@ jobs:
       - name: Download fonts
         run: test -f assets/fonts/NotoNaskh-Regular.ttf || python3 tool/build_data.py
       - run: flutter pub add --dev flutter_test --sdk=flutter && flutter pub get
+      - name: Bring two readings to draw
+        run: |
+          mkdir -p rw
+          for r in warsh shouba; do
+            curl -sfL https://www774475437-svg.github.io/smart-mushaf/riwaya/v1/$r.json.gz -o rw/$r.json.gz || true
+            curl -sfL https://www774475437-svg.github.io/smart-mushaf/riwaya/v1/$r.ttf -o rw/$r.ttf || true
+          done
       - run: mkdir -p test && cp tool/peek/*_test.dart test/ && flutter test test/
       - uses: actions/upload-artifact@v4
         with:
