@@ -10,6 +10,7 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
+import 'majlis_pay.dart';
 import 'page_route.dart';
 
 /// The marks a sheikh may take for his page (no picture of a person: a mark of the Quran and its people).
@@ -466,7 +467,7 @@ class _JoinButton extends StatelessWidget {
           toast(context, tr('الاشتراك يُفتح قريبًا بإذن الله'));
           return;
         }
-        toast(context, tr('الاشتراك يُفتح قريبًا بإذن الله'));
+        showSubscribe(context, s);
       },
     );
   }
@@ -724,7 +725,48 @@ class MajlisDevSwitches extends StatelessWidget {
         listenable: MajlisCloud.I,
         builder: (context, _) {
           final mc = MajlisCloud.I;
+          Future<String?> ask(String title, String now, {TextInputType? type, String hint = ''}) {
+            final c = TextEditingController(text: now);
+            return showDialog<String>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(tr(title)),
+                content: TextField(controller: c, keyboardType: type, maxLines: type == null ? 3 : 1, minLines: 1, decoration: InputDecoration(hintText: tr(hint))),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('حفظ'))),
+                ],
+              ),
+            );
+          }
+
           return Column(children: [
+            ListTile(
+              leading: const Icon(Sf.payments_rounded),
+              title: Text(tr('الدفعات'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(tr('إيصالات الكريمي للقبول، ومدفوعات Stripe لكل شخص ولكل شهر'), style: const TextStyle(fontSize: 12.5)),
+              trailing: const Icon(Sf.chevron_left_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaymentsScreen())),
+            ),
+            ListTile(
+              title: Text(tr('سعر الشهر'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text('\$${mc.price}', style: const TextStyle(fontSize: 12.5)),
+              trailing: const Icon(Sf.edit_rounded, size: 20),
+              onTap: () async {
+                final v = await ask('سعر الشهر بالدولار', '${mc.price}', type: TextInputType.number);
+                final n = int.tryParse(v ?? '');
+                if (n != null && n > 0) mc.setPrice(n);
+              },
+            ),
+            ListTile(
+              title: Text(tr('حساب الكريمي'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(mc.kuraimi.isEmpty ? tr('لم يُكتب، فيظهر للناس «قريبًا»') : mc.kuraimi, style: const TextStyle(fontSize: 12.5)),
+              trailing: const Icon(Sf.edit_rounded, size: 20),
+              onTap: () async {
+                final v = await ask('حساب الكريمي', mc.kuraimi, hint: 'الاسم ورقم الحساب كما يظهر للناس');
+                if (v != null) mc.setKuraimi(v);
+              },
+            ),
             SwitchListTile(
               value: mc.open,
               title: Text(tr('الاشتراك مفتوح للجميع'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),

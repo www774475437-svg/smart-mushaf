@@ -306,6 +306,19 @@ class _BookPageState extends State<BookPage> {
     super.dispose();
   }
 
+  /// How each ayah was first written on the strip: the page's own glyphs, or the plain King Fahd text
+  /// while those were not ready. Kept once chosen: an ayah that changed its writing (and so its height)
+  /// when its font arrived pushed everything under it, and the strip jumped back while he scrolled.
+  final Map<int, bool> _glyphs = {};
+
+  List<InlineSpan>? _stableSpans(Ayah ay, PageColors col) {
+    final was = _glyphs[ay.g];
+    if (was == false) return null;
+    final s = _mushafSpans(ay, col);
+    _glyphs[ay.g] ??= s != null;
+    return s;
+  }
+
   /// The ayah written exactly as the printed mushaf writes it: the glyphs of the page fonts.
   /// Null (so the plain King Fahd text is used) while those fonts are not ready or not bundled.
   List<InlineSpan>? _mushafSpans(Ayah ay, PageColors col) {
@@ -320,9 +333,8 @@ class _BookPageState extends State<BookPage> {
         for (final wd in l.words) {
           if (wd.g != ay.g || wd.c.isEmpty) continue;
           if (!lay.fontReady(pg)) {
-            lay.ensureFont(pg).then((ok) {
-              if (ok && mounted) setState(() {});
-            });
+            // the font is fetched for the ayahs still to come; the ones already written keep their writing
+            lay.ensureFont(pg);
             return null;
           }
           any = true;
@@ -645,7 +657,7 @@ class _BookPageState extends State<BookPage> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: bg == null ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
               child: Text.rich(
-                TextSpan(children: _mushafSpans(ay, col) ?? [
+                TextSpan(children: _stableSpans(ay, col) ?? [
                   TextSpan(text: '${ay.text} '),
                   if (ay.sajda) TextSpan(text: tr('۩ '), style: TextStyle(color: col.accent)),
                   TextSpan(text: ayahMark(ay.a), style: TextStyle(color: col.accent)),

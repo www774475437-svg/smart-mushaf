@@ -67,6 +67,11 @@ class MajlisCloud extends ChangeNotifier {
 
   /// The seats of all the sheikhs together, so the circles grow step by step.
   int seatsCap = 0;
+
+  /// The month's price in dollars, and the Al-Kuraimi account to pay to (empty: «قريبًا»), both set by
+  /// the developer from his box.
+  int price = 6;
+  String kuraimi = '';
   StreamSubscription? _a, _b;
 
   Future<void> start() async {
@@ -85,6 +90,8 @@ class MajlisCloud extends ChangeNotifier {
         final m = d.data() ?? const {};
         open = m['open'] == true;
         seatsCap = (m['seats'] as num?)?.toInt() ?? 0;
+        price = (m['price'] as num?)?.toInt() ?? 6;
+        kuraimi = '${m['kuraimi'] ?? ''}'.trim();
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {
@@ -122,6 +129,8 @@ class MajlisCloud extends ChangeNotifier {
   }
 
   Future<void> setOpen(bool v) => _db.collection('config').doc('majlis').set({'open': v}, SetOptions(merge: true));
+  Future<void> setPrice(int v) => _db.collection('config').doc('majlis').set({'price': v}, SetOptions(merge: true));
+  Future<void> setKuraimi(String v) => _db.collection('config').doc('majlis').set({'kuraimi': v.trim()}, SetOptions(merge: true));
   Future<void> setSeats(int v) => _db.collection('config').doc('majlis').set({'seats': v}, SetOptions(merge: true));
   Future<void> remove(Sheikh s) => _sh.doc(s.id).delete();
 

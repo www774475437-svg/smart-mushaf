@@ -2,10 +2,12 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, Material
 import 'page_route.dart';
 import 'glass_sheet.dart';
 
+import '../services/majlis_cloud.dart';
 import '../services/majlis_store.dart';
 import '../services/settings.dart';
 import 'common.dart';
 import 'majlis_cert.dart';
+import 'majlis_pay.dart';
 import 'majlis_plus.dart';
 import 'majlis_room.dart';
 import 'majlis_sheikhs.dart';
@@ -353,7 +355,7 @@ void showJoin(BuildContext context, Halaqa h) {
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: kGoldDeep)),
         const SizedBox(height: 8),
         step(1, Sf.login_rounded, 'سجّل الدخول', 'بحسابك في أبل أو جوجل، ويصير لك رقم خاص بك.'),
-        step(2, Sf.workspace_premium_rounded, 'اشترك 6 دولارات شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت.'),
+        step(2, Sf.workspace_premium_rounded, 'اشترك ${MajlisCloud.I.price} دولارات شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت.'),
         if (h.women) step(3, Sf.verified_user_rounded, 'التحقق', 'تتواصل معك المشرفة ثم تقبل دخولك إلى المحفظة.'),
         const SizedBox(height: 8),
         sign(Sf.apple, 'المتابعة بحساب أبل'),
@@ -393,6 +395,7 @@ class MyMajlisScreen extends StatelessWidget {
                 }),
             GroupTile(icon: Sf.tag_rounded, color: kGoldDeep, title: tr('رقمي'), subtitle: st.myNumber),
           ]),
+          const MySubscriptionTile(),
           GroupCard(title: 'قائمة الحظر', children: [
             if (st.blocks.isEmpty)
               Padding(padding: const EdgeInsets.all(18), child: Text(tr('لم تحظر أحدًا.'), textAlign: TextAlign.center)),
