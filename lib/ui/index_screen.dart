@@ -11,7 +11,6 @@ import 'ayah_sheet.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'reader.dart';
-import 'riwaya_reader.dart';
 
 class IndexScreen extends StatefulWidget {
   const IndexScreen({super.key});
@@ -22,14 +21,8 @@ class IndexScreen extends StatefulWidget {
 class _IndexScreenState extends State<IndexScreen> {
   String filter = '';
 
-  void _openSurah(int s) {
-    final rw = AppSettings.I.riwaya;
-    if (rw != 'hafs') {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => RiwayaReader(riwayaId: rw, surah: s)));
-    } else {
-      MushafScreen.open(context, QuranData.I.surahPage(s));
-    }
-  }
+  /// The surah opens in the mushaf itself, which shows the reading chosen in its own place.
+  void _openSurah(int s) => MushafScreen.open(context, QuranData.I.surahPage(s));
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +52,7 @@ class _IndexScreenState extends State<IndexScreen> {
                       margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(color: kGold.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
-                      child: Text('الرواية المختارة: ${riwayaById(rw).name} — تغييرها من الإعدادات',
+                      child: Text('الرواية المختارة: ${riwayaById(rw).name} — تغييرها من اسم المصحف أعلى صفحته',
                           textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
                     );
                   },

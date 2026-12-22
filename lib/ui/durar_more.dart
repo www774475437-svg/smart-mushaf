@@ -503,8 +503,8 @@ int _wordsIn(int a, int b) {
   final lay = MushafLayout.I, q = QuranData.I;
   if (!lay.ready) return 0;
   var n = 0;
-  for (var p = q.ayahs[a].page; p <= q.ayahs[b].page && p <= lay.pages.length; p++) {
-    for (final l in lay.pages[p - 1]) {
+  for (var p = q.ayahs[a].page; p <= q.ayahs[b].page && p <= lay.hafsPages.length; p++) {
+    for (final l in lay.hafsPages[p - 1]) {
       if (l.kind != 'w') continue;
       for (final w in l.words) {
         if (!w.end && w.g >= a && w.g <= b) n++;

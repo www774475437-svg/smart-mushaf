@@ -798,8 +798,8 @@ class _WatchStageState extends State<WatchStage> {
     _wCache = out;
     final p0 = QuranData.I.ayahs[g].page;
     for (final p in [p0, p0 + 1]) {
-      if (p < 1 || p > lay.pages.length) continue;
-      for (final l in lay.pages[p - 1]) {
+      if (p < 1 || p > lay.hafsPages.length) continue;
+      for (final l in lay.hafsPages[p - 1]) {
         if (l.kind != 'w') continue;
         for (final w in l.words) {
           if (w.g == g) out.add((p, w));
@@ -1131,7 +1131,7 @@ class _WatchStageState extends State<WatchStage> {
     final light = WatchBgs.I.current.light;
     final p = q.ayahs[g].page;
     if (!lay.ready || !lay.qcf || !lay.fontReady(p)) return _ayah(g, w, math.min(w, h * 1.5), ink);
-    final all = lay.pages[p - 1];
+    final all = lay.hafsPages[p - 1];
     if (_flow && w > h * 1.3) return _flowPage(g, w, h, ink);
     // on a wide screen (the phone turned, or the wide stage) the whole page would come out small: there the
     // lines round the ayah being read are shown, larger, and they move on with the reading
@@ -1176,9 +1176,9 @@ class _WatchStageState extends State<WatchStage> {
 
   double _startOf(int p) {
     final lay = MushafLayout.I;
-    if (_starts == null || _starts!.length != lay.pages.length + 1) {
+    if (_starts == null || _starts!.length != lay.hafsPages.length + 1) {
       final s = <double>[0];
-      for (final pg in lay.pages) {
+      for (final pg in lay.hafsPages) {
         s.add(s.last + pg.length + _gap);
       }
       _starts = s;
@@ -1203,8 +1203,8 @@ class _WatchStageState extends State<WatchStage> {
     double? at;
     final word = _word;
     for (final pg in [p, p + 1]) {
-      if (pg > lay.pages.length) continue;
-      final ls = lay.pages[pg - 1];
+      if (pg > lay.hafsPages.length) continue;
+      final ls = lay.hafsPages[pg - 1];
       for (var i = 0; i < ls.length; i++) {
         final l = ls[i];
         if (l.kind != 'w') continue;
@@ -1221,8 +1221,8 @@ class _WatchStageState extends State<WatchStage> {
       // no word timing: from the first line of the ayah to its last, as far through it as the voice is
       double? first, last;
       for (final pg in [p, p + 1]) {
-        if (pg > lay.pages.length) continue;
-        final ls = lay.pages[pg - 1];
+        if (pg > lay.hafsPages.length) continue;
+        final ls = lay.hafsPages[pg - 1];
         for (var i = 0; i < ls.length; i++) {
           if (ls[i].kind == 'w' && ls[i].words.any((wd) => wd.g == g)) {
             final row = _startOf(pg) + i;
@@ -1237,8 +1237,8 @@ class _WatchStageState extends State<WatchStage> {
     }
 
     Widget pageRows(int pg) {
-      if (pg < 1 || pg > lay.pages.length) return const SizedBox.shrink();
-      final ls = lay.pages[pg - 1];
+      if (pg < 1 || pg > lay.hafsPages.length) return const SizedBox.shrink();
+      final ls = lay.hafsPages[pg - 1];
       final ready = lay.fontReady(pg);
       return Column(mainAxisSize: MainAxisSize.min, children: [
         for (final l in ls)
@@ -1325,8 +1325,8 @@ int watchChunks(int g) {
   var n = 0;
   final p0 = QuranData.I.ayahs[g].page;
   for (final p in [p0, p0 + 1]) {
-    if (p < 1 || p > lay.pages.length) continue;
-    for (final l in lay.pages[p - 1]) {
+    if (p < 1 || p > lay.hafsPages.length) continue;
+    for (final l in lay.hafsPages[p - 1]) {
       if (l.kind != 'w') continue;
       for (final w in l.words) {
         if (w.g == g && !w.end) n++;

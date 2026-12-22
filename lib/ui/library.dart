@@ -12,7 +12,12 @@ import 'asma.dart';
 import '../data/book_marks.dart';
 import '../data/kutub.dart';
 import 'book_saved.dart';
+import '../data/layout.dart';
+import '../services/audio.dart';
+import '../services/tts.dart';
+import 'ayah_sheet.dart';
 import 'books.dart';
+import 'reciter_sheet.dart' show AudioTafsir, AudioTafsirService;
 import 'browse_kit.dart';
 import 'common.dart';
 import 'covers.dart';
@@ -67,10 +72,257 @@ const Color _cDhikr = Color(0xFF7A5A2E);
 
 Color _colorOf(TafsirSource t) => clothOf(t.id);
 
-/// Opens the mushaf with [t] under every ayah.
+/// Opens [t] on a page of its own, over the library: every ayah with the book under it. The mushaf
+/// itself is left as it is (its khatma, its place, and what is chosen under its ayahs), so the book is
+/// read here and the mushaf there, and going back simply returns to the library.
 void openBook(BuildContext context, TafsirSource t) {
-  AppSettings.I.books = [t.id];
-  MushafScreen.open(context, UserStore.I.lastPage.clamp(1, 604));
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => BookReadScreen(t: t)));
+}
+
+class BookReadScreen extends StatefulWidget {
+  final TafsirSource t;
+  const BookReadScreen({super.key, required this.t});
+  @override
+  State<BookReadScreen> createState() => _BookReadScreenState();
+}
+
+class _BookReadScreenState extends State<BookReadScreen> {
+  late int _page;
+  int? _sel;
+  Widget? _body;
+  String _bodyKey = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // the book keeps a place of its own; the first time, it opens where the mushaf is being read
+    _page = AppSettings.I.numOf('bkAt_${widget.t.id}', UserStore.I.lastPage).clamp(1, 604);
+  }
+
+  Future<void> _openAyah(int g) async {
+    setState(() => _sel = g);
+    await showAyahSheet(context, g);
+    if (mounted) setState(() => _sel = null);
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: ListenableBuilder(
+          listenable: AppSettings.I,
+          builder: (context, _) {
+            final th = AppSettings.I.theme;
+            final col = pageColors(th);
+            final night = th == ReadTheme.night;
+            final ic = night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810);
+            final mq = MediaQuery.of(context);
+            final top = mq.padding.top;
+            final key = '$_sel|${th.index}|${MushafLayout.I.rwId}';
+            if (_body == null || key != _bodyKey) {
+              _bodyKey = key;
+              _body = BookPage(
+                key: ValueKey('lib-${widget.t.id}'),
+                page: _page,
+                books: [widget.t.id],
+                selectedG: _sel,
+                onLongPress: _openAyah,
+                continuous: true,
+                onPage: (p) {
+                  if (p == _page) return;
+                  _page = p;
+                  final id = widget.t.id;
+                  Future.microtask(() => AppSettings.I.setNum('bkAt_$id', p));
+                },
+              );
+            }
+            return Scaffold(
+              backgroundColor: col.bg,
+              body: Stack(children: [
+                // the page begins under the bar, which stays: it is the way back
+                Positioned.fill(
+                  child: MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: top + 52)), child: _body!),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: top + 70,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [col.bg, col.bg, col.bg.withValues(alpha: 0)],
+                          stops: const [0, 0.8, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: top + 6,
+                  left: 14,
+                  right: 14,
+                  child: Row(children: [
+                    GlassCircle(Sf.chevron_left_rounded, tip: tr('رجوع'), onTap: () => Navigator.of(context).maybePop()),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Center(
+                        child: Glass(
+                          dark: night,
+                          radius: kTopH / 2,
+                          child: Container(
+                            height: kTopH,
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(widget.t.name, maxLines: 1, style: TextStyle(color: ic, fontWeight: FontWeight.w600, fontSize: 15)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8 + kTopH),
+                  ]),
+                ),
+              ]),
+            );
+          },
+        ),
+      );
+}
+
+/// The recorded tafsirs, opened inside the library: a surah is chosen, then a tafsir, then one of its
+/// lessons, which plays in the app's own player without leaving this place.
+class AudioTafsirScreen extends StatefulWidget {
+  const AudioTafsirScreen({super.key});
+  @override
+  State<AudioTafsirScreen> createState() => _AudioTafsirScreenState();
+}
+
+class _AudioTafsirScreenState extends State<AudioTafsirScreen> {
+  late int _surah = QuranData.I.surahOfPage(UserStore.I.lastPage.clamp(1, 604));
+  late Future<List<AudioTafsir>> _list = AudioTafsirService.list();
+  int? _busy;
+
+  Future<void> _pickSurah() async {
+    final s = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.7,
+          child: ListView(children: [
+            for (var i = 1; i <= 114; i++)
+              ListTile(
+                dense: true,
+                title: Text('${ar(i)}. ${surahName(i)}', style: TextStyle(fontWeight: i == _surah ? FontWeight.w800 : FontWeight.w500)),
+                trailing: i == _surah ? const Icon(Sf.check_circle_rounded) : null,
+                onTap: () => Navigator.pop(ctx, i),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (s != null && mounted) setState(() => _surah = s);
+  }
+
+  Future<void> _open(AudioTafsir t) async {
+    if (_busy != null) return;
+    setState(() => _busy = t.id);
+    var ls = <Map<String, dynamic>>[];
+    try {
+      ls = await AudioTafsirService.lessons(t.id, _surah);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _busy = null);
+    if (ls.isEmpty) {
+      toast(context, 'لا توجد تسجيلات لسورة ${surahName(_surah)} في هذا التفسير');
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+          Center(child: Text('${t.name} • سورة ${surahName(_surah)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+          const SizedBox(height: 10),
+          for (final l in ls)
+            ListTile(
+              leading: const Icon(Sf.play_arrow_rounded),
+              title: Text('${l['name'] ?? 'درس'}'),
+              onTap: () {
+                Tts.I.stop();
+                AudioCtl.I.playUrl('${l['url']}', t.name, '${l['name'] ?? surahName(_surah)}');
+                Navigator.pop(ctx);
+              },
+            ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    Widget card(Widget child) => Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(20)),
+          clipBehavior: Clip.antiAlias,
+          child: Material(color: Colors.transparent, child: child),
+        );
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('التفاسير الصوتية'))),
+      body: FutureBuilder<List<AudioTafsir>>(
+        future: _list,
+        builder: (context, snap) {
+          final l = snap.data ?? const <AudioTafsir>[];
+          return ListView(
+            padding: barPad(context, const EdgeInsets.only(bottom: 40, top: 8)),
+            children: [
+              card(ListTile(
+                leading: const Icon(Sf.menu_book_rounded),
+                title: Text('سورة ${surahName(_surah)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(tr('اضغط لتختار سورة أخرى')),
+                trailing: const Icon(Sf.expand_more_rounded),
+                onTap: _pickSurah,
+              )),
+              card(ListTile(
+                leading: const Icon(Sf.headphones_rounded),
+                title: const Text('تفسير الشيخ يحيى الحجوري', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('دروس مسجَّلة • سورة ${surahName(_surah)}'),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HajuriTafsirScreen(surah: _surah))),
+              )),
+              if (snap.connectionState != ConnectionState.done)
+                const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
+              else if (l.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(children: [
+                    Text(tr('تعذّر جلب قائمة التفاسير. تحقق من الإنترنت.'), textAlign: TextAlign.center),
+                    const SizedBox(height: 8),
+                    TextButton(onPressed: () => setState(() => _list = AudioTafsirService.list()), child: Text(tr('أعد المحاولة'))),
+                  ]),
+                )
+              else
+                for (final t in l)
+                  card(ListTile(
+                    leading: const Icon(Sf.headphones_rounded),
+                    title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    trailing: _busy == t.id
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
+                        : const Icon(Sf.chevron_left_rounded),
+                    onTap: () => _open(t),
+                  )),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// One book of the Quran's library: its cover, its name and author, and whether it is on the phone.
@@ -357,10 +609,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                       ShelfDoor(
                         title: 'التفاسير الصوتية',
-                        sub: tr('في خانة «استمع»'),
+                        sub: tr('دروس مسجَّلة لكل سورة'),
                         colors: [clothOf('a1'), clothOf('a2'), clothOf('a3')],
                         mark: Sf.headphones_rounded,
-                        onTap: () => navRequest.value = kTabListen,
+                        onTap: () => _go(const AudioTafsirScreen()),
                       ),
                     ],
                   ),

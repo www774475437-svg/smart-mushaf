@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'cloud.dart';
 import 'supporters.dart';
 import 'durar_store.dart';
+import 'majlis_store.dart';
 
 /// One sheikh (or teacher) of «المجلس», as the developer added him and as he keeps his own page.
 class Sheikh {
@@ -37,8 +38,61 @@ class Sheikh {
   bool get shown => d['shown'] == true;
   int get order => _i('order', 999);
 
-  bool get mine => Cloud.I.signedIn && (Cloud.I.user?.email ?? '').toLowerCase() == email && email.isNotEmpty;
+  /// His number in the app (the one on his own «مجلس الحفاظ» page), when the page was tied to him by
+  /// it, and the invitation code still waiting to be used.
+  String get num => _s('num');
+  String get inv => _s('inv');
+
+  /// An example shown so the page can be seen full before the sheikhs join: nothing is kept for it.
+  bool get demo => id.startsWith('demo');
+
+  bool get mine =>
+      !demo &&
+      Cloud.I.signedIn &&
+      (((Cloud.I.user?.email ?? '').toLowerCase() == email && email.isNotEmpty) || (num.isNotEmpty && num == MajlisStore.I.myNumber));
 }
+
+/// The examples: how a sheikh's card and page look. They are told apart by their words («مثال للعرض»),
+/// and no one can subscribe to them, follow them or rate them.
+const List<Sheikh> kDemoSheikhs = [
+  Sheikh('demo1', {
+    'name': 'الشيخ ياسر السدي',
+    'branch': 0,
+    'bio': 'مثال للعرض فقط: هكذا تظهر صفحة الشيخ ونبذته ومواعيد حلقته حين ينضمّ إلى المجلس.',
+    'icon': 'mosque',
+    'cap': 30,
+    'used': 0,
+    'shown': true,
+    'order': 9001,
+  }),
+  Sheikh('demo2', {
+    'name': 'الشيخ عبد الله المقرئ',
+    'branch': 0,
+    'bio': 'مثال للعرض فقط: مقرئ يُقرئ القرآن ويصحّح التلاوة، ويتابع طلابه واحدًا واحدًا.',
+    'ijaza': 'مثال: مجاز بالسند المتصل',
+    'riwaya': 'حفص عن عاصم',
+    'times': ['السبت والاثنين بعد العشاء', 'الأربعاء بعد الفجر'],
+    'icon': 'mosque',
+    'cap': 30,
+    'used': 12,
+    'grads': 4,
+    'shown': true,
+    'order': 9002,
+  }),
+  Sheikh('demo3', {
+    'name': 'المعلّمة أم عبد الرحمن',
+    'branch': 1,
+    'bio': 'مثال للعرض فقط: هكذا تظهر صفحة المعلّمة ونبذتها ومواعيد حلقتها حين تنضمّ إلى المجلس.',
+    'ijaza': 'مثال: مجازة بالسند المتصل',
+    'riwaya': 'حفص عن عاصم',
+    'times': ['الأحد والثلاثاء بعد العصر'],
+    'icon': 'mosque',
+    'cap': 25,
+    'used': 7,
+    'shown': true,
+    'order': 9003,
+  }),
+];
 
 /// A post on a sheikh's page: a word, a benefit, a recitation's link.
 class SheikhPost {
@@ -65,6 +119,9 @@ class MajlisCloud extends ChangeNotifier {
 
   /// Whether a reader may subscribe now (the developer opens it when the sheikhs are ready).
   bool open = false;
+
+  /// Whether everyone sees the example sheikhs (the developer always sees them).
+  bool demoAll = false;
 
   /// The seats of all the sheikhs together, so the circles grow step by step.
   int seatsCap = 0;
@@ -102,6 +159,7 @@ class MajlisCloud extends ChangeNotifier {
       _b = _db.collection('config').doc('majlis').snapshots().listen((d) {
         final m = d.data() ?? const {};
         open = m['open'] == true;
+        demoAll = m['demo'] == true;
         seatsCap = (m['seats'] as num?)?.toInt() ?? 0;
         priceCents = (((m['price'] as num?)?.toDouble() ?? 6) * 100).round();
         final ts = [
@@ -128,17 +186,25 @@ class MajlisCloud extends ChangeNotifier {
   List<Sheikh> visible(int branch) => [
         for (final s in sheikhs)
           if (s.branch == branch && (s.shown || Cloud.I.isDev || s.mine)) s,
+        // the examples come last, for the developer, or for everyone when he shows them
+        if (Cloud.I.isDev || demoAll)
+          for (final s in kDemoSheikhs)
+            if (s.branch == branch) s,
       ];
 
   Sheikh? get me => sheikhs.where((s) => s.mine).firstOrNull;
 
   // ---------------- the developer ----------------
 
-  Future<String?> addSheikh(String name, String email, int branch) async {
+  /// A new sheikh, tied to him by his email, by his number in the app, or by an invitation code he
+  /// enters himself (any of the three is enough).
+  Future<String?> addSheikh(String name, String email, int branch, {String num = '', String inv = ''}) async {
     try {
       await _sh.add({
         'name': name.trim(),
         'email': email.trim().toLowerCase(),
+        if (num.trim().isNotEmpty) 'num': num.trim(),
+        if (inv.trim().isNotEmpty) 'inv': inv.trim(),
         'branch': branch,
         'cap': 30,
         'used': 0,
@@ -149,6 +215,26 @@ class MajlisCloud extends ChangeNotifier {
       return null;
     } catch (_) {
       return 'تعذّر الحفظ، تأكد من الإنترنت';
+    }
+  }
+
+  Future<void> setDemo(bool v) => _db.collection('config').doc('majlis').set({'demo': v}, SetOptions(merge: true));
+
+  /// The sheikh takes the page made for him: by the invitation code he was sent, or by his number.
+  /// His email is written on it, so his account is its owner from then on. Null when it worked.
+  Future<String?> claim({String code = ''}) async {
+    final mail = (Cloud.I.user?.email ?? '').toLowerCase();
+    if (!Cloud.I.signedIn || mail.isEmpty) return 'سجّل الدخول أولًا';
+    final c = code.trim();
+    final s = sheikhs
+        .where((x) => x.email.isEmpty && ((c.isNotEmpty && x.inv == c) || (c.isEmpty && x.num.isNotEmpty && x.num == MajlisStore.I.myNumber)))
+        .firstOrNull;
+    if (s == null) return c.isEmpty ? null : 'الرمز غير صحيح أو استُعمل من قبل';
+    try {
+      await _sh.doc(s.id).set({'email': mail, 'num': MajlisStore.I.myNumber, 'inv': FieldValue.delete()}, SetOptions(merge: true));
+      return null;
+    } catch (_) {
+      return 'تعذّر الربط الآن، أرسل بريدك للمطوّر ليربط الصفحة بك';
     }
   }
 
@@ -186,15 +272,17 @@ class MajlisCloud extends ChangeNotifier {
   String get _uid => Cloud.I.uid;
 
   Stream<bool> following(Sheikh s) =>
-      _uid.isEmpty ? Stream.value(false) : _sh.doc(s.id).collection('followers').doc(_uid).snapshots().map((d) => d.exists);
+      _uid.isEmpty || s.demo ? Stream.value(false) : _sh.doc(s.id).collection('followers').doc(_uid).snapshots().map((d) => d.exists);
 
   Future<void> follow(Sheikh s, bool on) async {
+    if (s.demo) return;
     if (_uid.isEmpty) return;
     final r = _sh.doc(s.id).collection('followers').doc(_uid);
     on ? await r.set({'at': DateTime.now().millisecondsSinceEpoch, 'm': DurarStore.I.shownName}) : await r.delete();
   }
 
   Future<int> followers(Sheikh s) async {
+    if (s.demo) return 0;
     try {
       return (await _sh.doc(s.id).collection('followers').count().get()).count ?? 0;
     } catch (_) {
@@ -202,7 +290,9 @@ class MajlisCloud extends ChangeNotifier {
     }
   }
 
-  Stream<List<SheikhPost>> posts(Sheikh s) => _sh
+  Stream<List<SheikhPost>> posts(Sheikh s) => s.demo
+      ? Stream.value(const <SheikhPost>[])
+      : _sh
       .doc(s.id)
       .collection('posts')
       .orderBy('at', descending: true)
@@ -211,6 +301,7 @@ class MajlisCloud extends ChangeNotifier {
       .map((q) => [for (final x in q.docs) SheikhPost(x.id, x.data())]);
 
   Future<String?> post(Sheikh s, String text, String link) async {
+    if (s.demo) return 'هذا مثال للعرض';
     try {
       await _sh.doc(s.id).collection('posts').add({'x': text.trim(), 'u': link.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
       return null;
@@ -227,11 +318,13 @@ class MajlisCloud extends ChangeNotifier {
   Stream<bool> liked(Sheikh s, SheikhPost p) => _uid.isEmpty ? Stream.value(false) : _like(s, p).snapshots().map((d) => d.exists);
 
   Future<void> like(Sheikh s, SheikhPost p, bool on) async {
+    if (s.demo) return;
     if (_uid.isEmpty) return;
     on ? await _like(s, p).set({'at': DateTime.now().millisecondsSinceEpoch}) : await _like(s, p).delete();
   }
 
   Future<int> likes(Sheikh s, SheikhPost p) async {
+    if (s.demo) return 0;
     try {
       return (await _sh.doc(s.id).collection('posts').doc(p.id).collection('likes').count().get()).count ?? 0;
     } catch (_) {
@@ -241,6 +334,7 @@ class MajlisCloud extends ChangeNotifier {
 
   /// The stars, as the App Store shows them: the mean of all, and how many gave them.
   Future<(double, int)> stars(Sheikh s) async {
+    if (s.demo) return (0.0, 0);
     try {
       final r = await _sh.doc(s.id).collection('ratings').aggregate(average('s'), count()).get();
       return (r.getAverage('s') ?? 0.0, r.count ?? 0);
@@ -250,21 +344,24 @@ class MajlisCloud extends ChangeNotifier {
   }
 
   Future<void> rate(Sheikh s, int stars, String text) async {
+    if (s.demo) return;
     if (_uid.isEmpty) return;
     await _sh.doc(s.id).collection('ratings').doc(_uid).set({'s': stars.clamp(1, 5), 'x': text.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
   }
 
   /// «أعلمني إذا توفّر مقعد»: kept on the sheikh's waiting list until a seat opens.
   Stream<bool> waiting(Sheikh s) =>
-      _uid.isEmpty ? Stream.value(false) : _sh.doc(s.id).collection('waiting').doc(_uid).snapshots().map((d) => d.exists);
+      _uid.isEmpty || s.demo ? Stream.value(false) : _sh.doc(s.id).collection('waiting').doc(_uid).snapshots().map((d) => d.exists);
 
   Future<void> wait(Sheikh s, bool on) async {
+    if (s.demo) return;
     if (_uid.isEmpty) return;
     final r = _sh.doc(s.id).collection('waiting').doc(_uid);
     on ? await r.set({'at': DateTime.now().millisecondsSinceEpoch, 'm': DurarStore.I.shownName}) : await r.delete();
   }
 
   Future<int> waitingCount(Sheikh s) async {
+    if (s.demo) return 0;
     try {
       return (await _sh.doc(s.id).collection('waiting').count().get()).count ?? 0;
     } catch (_) {

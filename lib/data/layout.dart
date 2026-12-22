@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'quran.dart';
+import 'riwaya.dart';
 import '../services/settings.dart';
 
 class LWord {
@@ -308,7 +309,62 @@ class MushafLayout {
   final List<List<LLine>> _pages2 = [], _pages1 = [];
 
   /// The pages of the print shown now.
-  List<List<LLine>> get pages => edition == 1 && _pages1.length == 604 ? _pages1 : _pages2;
+  /// The pages the open mushaf shows: those of the reading chosen, or of حفص in the print chosen.
+  List<List<LLine>> get pages => _pagesRw.length == 604 ? _pagesRw : hafsPages;
+
+  /// The pages of حفص whatever the reading shown: what is recited, filmed and quoted is written from them.
+  List<List<LLine>> get hafsPages => edition == 1 && _pages1.length == 604 ? _pages1 : _pages2;
+
+  // ---- another reading in the mushaf's own place ----
+  List<List<LLine>> _pagesRw = const [];
+  String rwId = 'hafs', rwFamily = '', rwBasmala = '';
+
+  /// True while the mushaf shows a reading other than حفص.
+  bool get riwayaOn => _pagesRw.length == 604;
+
+  /// The page fonts of مصحف المدينة write حفص alone: another reading is written in its own font.
+  bool get glyphsShown => qcf && !riwayaOn;
+
+  /// The font the page's words are written in when they are not the glyphs of the page fonts.
+  String get textFamily => riwayaOn ? rwFamily : 'UthmanicHafs';
+
+  /// Puts the reading [id] in the mushaf's place (حفص takes it back). The reading has to be on the
+  /// phone already; false when it could not be opened, and the mushaf stays as it was.
+  Future<bool> setRiwaya(String id) async {
+    if (id == 'hafs') {
+      if (_pagesRw.isEmpty) return true;
+      _pagesRw = const [];
+      rwId = 'hafs';
+      if (qcf) ensureFont(1);
+      return true;
+    }
+    if (!ready) return false;
+    try {
+      return showBook(await RiwayaService.I.book(id));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The pages of a reading already read from its files take the mushaf's place.
+  bool showBook(RiwayaBook b) {
+    final out = <List<LLine>>[];
+    for (var p = 0; p < b.pages.length; p++) {
+      final ls = <LLine>[];
+      for (final l in b.pages[p]) {
+        // the two opening pages keep only their own lines, set as the printed opening is
+        if (l.kind.isEmpty && p < 2) continue;
+        ls.add(LLine(l.kind, surah: l.surah, words: [for (final w in l.words) LWord(w.$4, w.$2, w.$3, '')]));
+      }
+      out.add(ls);
+    }
+    if (out.length != 604) return false;
+    _pagesRw = out;
+    rwId = b.id;
+    rwFamily = b.family;
+    rwBasmala = b.basmala;
+    return true;
+  }
 
   /// Shows the pages of [e] (1 the 1405 print, 2 the 1421 print): its layout is read the first time,
   /// and each ayah takes the page it is on in that print.
@@ -345,11 +401,13 @@ class MushafLayout {
     return true;
   }
 
-  /// Every ayah takes the page its first word is on, in the print shown now.
+  /// Every ayah takes the page its first word is on, in the print shown now (the other readings are
+  /// printed on the very same pages, so they change nothing here).
   void _placeAyahs() {
     final q = QuranData.I;
     if (q.ayahs.isEmpty) return;
     final at = List<int>.filled(q.ayahs.length, 0);
+    final pages = hafsPages;
     for (var p = 0; p < pages.length; p++) {
       for (final l in pages[p]) {
         for (final w in l.words) {
@@ -439,6 +497,21 @@ class MushafLayout {
         _placeAyahs();
         if (qcfVersion == 2 && AppSettings.I.numOf('mushafEd', 2) == 1) await setEdition(1);
         if (qcf) ensureFont(1);
+        // the reading he chose opens in the mushaf's own place, when it is on the phone
+        final rw = AppSettings.I.riwaya;
+        if (rw != 'hafs' && !kIsWeb) {
+          try {
+            if (await RiwayaService.I.isDownloaded(rw)) {
+              await setRiwaya(rw).timeout(const Duration(seconds: 8));
+            } else {
+              // chosen before but not whole on the phone: it is brought behind the scenes, and the
+              // mushaf shows it as soon as it is ready
+              RiwayaService.I.download(riwayaById(rw)).then((_) async {
+                if (await setRiwaya(rw)) AppSettings.I.riwaya = rw;
+              }).catchError((_) {});
+            }
+          } catch (_) {}
+        }
       }
     } catch (_) {
       ready = false;

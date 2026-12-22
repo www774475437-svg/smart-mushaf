@@ -32,8 +32,9 @@ class RLine {
   final String kind; // 's', 'b', 'w', ''
   final int surah;
 
-  /// (the ayah's place in [RiwayaBook.ayahs], the word, whether it is the ayah's number)
-  final List<(int, String, bool)> words;
+  /// (the ayah's place in [RiwayaBook.ayahs], the word, whether it is the ayah's number, and the
+  /// ayah the word belongs to in the app's own counting, that of حفص)
+  final List<(int, String, bool, int)> words;
   const RLine(this.kind, {this.surah = 0, this.words = const []});
 }
 
@@ -71,7 +72,11 @@ RiwayaBook? parseRiwayaBook(List<Object> args) {
   final ayahs = [for (final a in (m['a'] as List)) [for (final v in (a as List)) (v as num).toInt()]];
   final pageOf = List<int>.filled(ayahs.length, 0);
   final pages = <List<RLine>>[];
+  // every word is tied to its ayah in the app's own counting by a short file beside the pages:
+  // [g, n, g, n, ...], each ayah and how many words (and numbers) of the reading belong to it, in order
+  final runs = [for (final v in (jsonDecode(utf8.decode(gzip.decode(args[2] as Uint8List))) as List)) (v as num).toInt()];
   var p = 0;
+  var g = 0, ri = 0, left = 0;
   for (final pg in (m['p'] as List)) {
     p++;
     final lines = <RLine>[];
@@ -87,19 +92,26 @@ RiwayaBook? parseRiwayaBook(List<Object> args) {
       } else if (k == 'b') {
         lines.add(const RLine('b'));
       } else {
-        final ws = <(int, String, bool)>[];
+        final ws = <(int, String, bool, int)>[];
         for (final w in (ll[1] as List)) {
           final wl = w as List;
           final i = (wl[0] as num).toInt();
           if (pageOf[i] == 0) pageOf[i] = p;
-          ws.add((i, wl[1] as String, (wl[2] as num) == 1));
+          while (left == 0) {
+            if (ri + 1 >= runs.length) return null;
+            g = runs[ri];
+            left = runs[ri + 1];
+            ri += 2;
+          }
+          left--;
+          ws.add((i, wl[1] as String, (wl[2] as num) == 1, g));
         }
         lines.add(RLine('w', words: ws));
       }
     }
     pages.add(lines);
   }
-  if (pages.length != 604) return null;
+  if (pages.length != 604 || left != 0 || ri != runs.length) return null;
   return RiwayaBook(id, m['b'] as String? ?? '', 'RW_$id', pages, ayahs, pageOf);
 }
 
@@ -109,6 +121,9 @@ class RiwayaService {
   RiwayaService._();
   static final RiwayaService I = RiwayaService._();
   static const _base = 'https://www774475437-svg.github.io/smart-mushaf/riwaya/v1/';
+
+  /// What a reading is made of: its pages, its font, and the tie of its words to the app's ayahs.
+  static const _files = ['json.gz', 'ttf', 'g.gz'];
   final Map<String, RiwayaBook> _books = {};
   final Map<String, Map<int, List<String>>> _cache = {};
   final Set<String> _fonts = {};
@@ -124,21 +139,32 @@ class RiwayaService {
     if (id == 'hafs' || _books.containsKey(id)) return true;
     try {
       final d = await _dir();
-      return await File('${d.path}/$id.json.gz').exists() && await File('${d.path}/$id.ttf').exists();
+      for (final x in _files) {
+        if (!await File('${d.path}/$id.$x').exists()) return false;
+      }
+      return true;
     } catch (_) {
       return false;
     }
   }
 
-  Future<void> download(Riwaya r) async {
+  /// Brings what is not yet on the phone of a reading: its pages and its font. Nothing is opened
+  /// until both are whole, so the reading is entered ready.
+  Future<void> download(Riwaya r, {void Function(double done)? onProgress}) async {
     if (r.id == 'hafs') return;
     final d = await _dir();
-    for (final ext in ['json.gz', 'ttf']) {
-      final res = await http.get(Uri.parse('$_base${r.id}.$ext')).timeout(const Duration(minutes: 2));
-      if (res.statusCode != 200 || res.bodyBytes.length < 1000) throw Exception('http ${res.statusCode}');
-      final f = File('${d.path}/${r.id}.$ext.part');
-      await f.writeAsBytes(res.bodyBytes, flush: true);
-      await f.rename('${d.path}/${r.id}.$ext');
+    var k = 0;
+    for (final x in _files) {
+      final keep = File('${d.path}/${r.id}.$x');
+      if (!(await keep.exists() && await keep.length() > 1000)) {
+        final res = await http.get(Uri.parse('$_base${r.id}.$x')).timeout(const Duration(minutes: 2));
+        if (res.statusCode != 200 || res.bodyBytes.length < 1000) throw Exception('http ${res.statusCode}');
+        final f = File('${keep.path}.part');
+        await f.writeAsBytes(res.bodyBytes, flush: true);
+        await f.rename(keep.path);
+      }
+      k++;
+      onProgress?.call(k / _files.length);
     }
   }
 
@@ -148,7 +174,8 @@ class RiwayaService {
     if (have != null) return have;
     final d = await _dir();
     final raw = await File('${d.path}/$id.json.gz').readAsBytes();
-    final b = await compute(parseRiwayaBook, <Object>[id, raw]);
+    final tie = await File('${d.path}/$id.g.gz').readAsBytes();
+    final b = await compute(parseRiwayaBook, <Object>[id, raw, tie]);
     if (b == null) throw Exception('bad book');
     if (_fonts.add(b.family)) {
       final font = await File('${d.path}/$id.ttf').readAsBytes();

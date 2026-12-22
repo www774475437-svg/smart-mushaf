@@ -14,7 +14,6 @@ import 'common.dart';
 import 'mushaf_lines.dart';
 import 'mushaf_cover.dart';
 import '../data/riwaya.dart';
-import 'riwaya_reader.dart';
 
 /// The quiet brown of the small labels around a page.
 Color labelBrown(ReadTheme t) => t == ReadTheme.night
@@ -51,7 +50,8 @@ class PageNumberBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     // his own drawing: an oval with a green ornament and a pointed head at each side and a crown on
     // top; the oval grows from its two straight runs when a quarter's name is written beside the number
-    return LayoutBuilder(builder: (context, c) => _plate(c.maxHeight.isFinite ? math.min(40.0, c.maxHeight) : 40.0));
+    // a quiet mark at the page's foot: smaller than a line of the mushaf
+    return LayoutBuilder(builder: (context, c) => _plate(c.maxHeight.isFinite ? math.min(33.0, c.maxHeight) : 33.0));
   }
 
   Widget _plate(double h) {
@@ -286,6 +286,26 @@ class _BookPageState extends State<BookPage> {
   /// Null (so the plain King Fahd text is used) while those fonts are not ready or not bundled.
   List<InlineSpan>? _mushafSpans(Ayah ay, PageColors col) {
     final lay = MushafLayout.I;
+    if (lay.ready && lay.riwayaOn) {
+      // another reading: the ayah's own words in it, in its font, its numbers in the accent colour
+      final out = <InlineSpan>[];
+      var found = 0;
+      for (var pg = math.max(1, ay.page - 1); pg <= ay.page + 2 && pg <= 604; pg++) {
+        var any = false;
+        for (final l in lay.pages[pg - 1]) {
+          if (l.kind != 'w') continue;
+          for (final wd in l.words) {
+            if (wd.g != ay.g) continue;
+            any = true;
+            found++;
+            if (out.isNotEmpty && !wd.end) out.add(const TextSpan(text: ' '));
+            out.add(TextSpan(text: wd.t, style: TextStyle(fontFamily: lay.textFamily, color: wd.end ? col.accent : null)));
+          }
+        }
+        if (!any && found > 0) break;
+      }
+      return found == 0 ? null : out;
+    }
     if (!lay.ready || !lay.qcf) return null;
     final out = <InlineSpan>[];
     var found = 0;
@@ -915,6 +935,31 @@ class _BookPickerState extends State<_BookPicker> {
               padding: const EdgeInsets.only(bottom: 30),
               children: [
                 mushafCard(),
+                // a book is open under the ayahs: one touch gives the mushaf back as it is, in the
+                // reading chosen, so no one is left in a tafsir he opened by mistake
+                if (sel.isNotEmpty && !edit)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Center(
+                      child: Glass(
+                        dark: night,
+                        radius: 21,
+                        child: InkWell(
+                          customBorder: const StadiumBorder(),
+                          onTap: () => _pick(null),
+                          child: Container(
+                            height: 42,
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Sf.undo_rounded, size: 18, color: brown),
+                              const SizedBox(width: 8),
+                              Text(tr('العودة إلى المصحف'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: text)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 if (!edit)
                   group([
@@ -1174,6 +1219,7 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
       if (mounted) toast(context, tr('تعذّر فتح هذه الطبعة'));
       return;
     }
+    await MushafLayout.I.setRiwaya('hafs');
     AppSettings.I.riwaya = 'hafs';
     AppSettings.I.setNum('mushafEd', ed);
     if (mounted) Navigator.of(context).pop();
@@ -1191,28 +1237,27 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
     toast(context, ok ? tr('صارت الطبعة الأولى كلها على جوالك') : tr('لم تكتمل، تأكد من الإنترنت ثم أعد'));
   }
 
+  /// Another reading takes the mushaf's own place: it is brought whole first (its pages and its
+  /// font), made ready, and only then shown, on the page being read, with all the mushaf does.
   Future<void> _pick(Riwaya r) async {
-    if (_have[r.id] != true) {
-      setState(() => _busy.add(r.id));
-      try {
-        await RiwayaService.I.download(r);
-        _have[r.id] = true;
-      } catch (_) {
-        if (mounted) toast(context, tr('تعذّر تحميل الرواية الآن، أعد المحاولة بعد قليل'));
-        if (mounted) setState(() => _busy.remove(r.id));
-        return;
-      }
+    if (_busy.isNotEmpty) return;
+    setState(() => _busy.add(r.id));
+    try {
+      await RiwayaService.I.download(r);
+      _have[r.id] = true;
+    } catch (_) {
+      if (mounted) toast(context, tr('تعذّر تحميل الرواية الآن، أعد المحاولة بعد قليل'));
       if (mounted) setState(() => _busy.remove(r.id));
+      return;
+    }
+    final ok = await MushafLayout.I.setRiwaya(r.id);
+    if (mounted) setState(() => _busy.remove(r.id));
+    if (!ok) {
+      if (mounted) toast(context, tr('تعذّر فتح هذه الرواية الآن، أعد المحاولة بعد قليل'));
+      return;
     }
     AppSettings.I.riwaya = r.id;
-    if (!mounted) return;
-    final nav = Navigator.of(context);
-    nav.pop();
-    // another reading opens as its own mushaf, at the place being read
-    final q = QuranData.I;
-    final ids = q.pageAyahs[UserStore.I.lastPage.clamp(1, 604)];
-    final ay = ids.isEmpty ? null : q.ayahs[ids.first];
-    nav.push(MaterialPageRoute(builder: (_) => RiwayaReader(riwayaId: r.id, surah: ay?.s ?? 1, ayah: ay?.a ?? 1)));
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -1337,4 +1382,16 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
       ]),
     );
   }
+}
+
+
+/// Two taps on the mushaf's icon in the bar below: مصحف المدينة itself again, in حفص, with no book
+/// under its ayahs. True when there was something to leave.
+Future<bool> backToMadinah() async {
+  final st = AppSettings.I;
+  if (st.books.isEmpty && st.riwaya == 'hafs' && !MushafLayout.I.riwayaOn) return false;
+  await MushafLayout.I.setRiwaya('hafs');
+  if (st.riwaya != 'hafs') st.riwaya = 'hafs';
+  if (st.books.isNotEmpty) st.books = const [];
+  return true;
 }

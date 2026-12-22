@@ -11,8 +11,8 @@ List<(int, LWord)> mushafWordsOf(int g) {
   if (!lay.ready || g < 0 || g >= QuranData.I.ayahs.length) return out;
   final p0 = QuranData.I.ayahs[g].page;
   for (final p in [p0, p0 + 1]) {
-    if (p < 1 || p > lay.pages.length) continue;
-    for (final l in lay.pages[p - 1]) {
+    if (p < 1 || p > lay.hafsPages.length) continue;
+    for (final l in lay.hafsPages[p - 1]) {
       if (l.kind != 'w') continue;
       for (final w in l.words) {
         if (w.g == g) out.add((p, w));

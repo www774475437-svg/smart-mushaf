@@ -41,7 +41,7 @@ class QCount {
     });
     final lay = MushafLayout.I;
     if (lay.ready) {
-      for (final p in lay.pages) {
+      for (final p in lay.hafsPages) {
         for (final l in p) {
           for (final w in l.words) {
             if (w.end) continue;

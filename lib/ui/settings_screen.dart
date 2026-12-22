@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/quran.dart' show normalizeAr;
 import '../data/reciters.dart';
+import '../data/layout.dart';
 import '../data/riwaya.dart';
 import '../data/tafsir.dart';
 import '../services/settings.dart';
@@ -641,18 +642,20 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     if (mounted) setState(() {});
   }
 
+  /// The reading is brought whole, made ready in the mushaf's own place, and only then chosen.
   Future<void> _tap(Riwaya r) async {
-    if (have[r.id] == true) {
-      AppSettings.I.riwaya = r.id;
-      setState(() {});
-      return;
-    }
+    if (busy.isNotEmpty) return;
     setState(() => busy.add(r.id));
     try {
+      final had = have[r.id] == true;
       await RiwayaService.I.download(r);
       have[r.id] = true;
-      AppSettings.I.riwaya = r.id;
-      if (mounted) toast(context, 'حُمّلت رواية ${r.name}');
+      if (await MushafLayout.I.setRiwaya(r.id)) {
+        AppSettings.I.riwaya = r.id;
+        if (mounted && !had && r.id != 'hafs') toast(context, 'حُمّلت رواية ${r.name}');
+      } else if (mounted) {
+        toast(context, tr('تعذّر فتح هذه الرواية الآن، أعد المحاولة بعد قليل'));
+      }
     } catch (_) {
       if (mounted) toast(context, tr('تعذّر تحميل الرواية الآن، أعد المحاولة بعد قليل'));
     }

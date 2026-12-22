@@ -6,12 +6,16 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smart_mushaf/data/layout.dart';
+import 'package:smart_mushaf/data/quran.dart';
 import 'package:smart_mushaf/data/riwaya.dart';
 import 'package:smart_mushaf/services/settings.dart';
+import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
-import 'package:smart_mushaf/ui/riwaya_reader.dart';
+import 'package:smart_mushaf/ui/mushaf_lines.dart';
 
-/// Draws pages of the other readings as the app shows them.
+/// Draws pages of the other readings in the mushaf's own place, as the app shows them, and checks
+/// that every word of a reading is tied to an ayah of the app's counting.
 Future<void> _font(String family, List<String> files) async {
   final l = FontLoader(family);
   for (final f in files) {
@@ -21,51 +25,117 @@ Future<void> _font(String family, List<String> files) async {
 }
 
 void main() {
-  testWidgets('riwaya pages', (t) async {
+  testWidgets('a reading in the mushaf page', (t) async {
     SharedPreferences.setMockInitialValues({});
-    RiwayaBook? w, s;
+    // the players and the like have no phone under them here: their calls are answered with nothing
+    final bm = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    bm.allMessagesHandler = (channel, handler, message) {
+      if (channel.startsWith('flutter/')) return handler != null ? handler(message) : bm.delegate.send(channel, message);
+      return Future<ByteData?>.value(const StandardMethodCodec().encodeSuccessEnvelope(null));
+    };
+    final books = <String, RiwayaBook>{};
     await t.runAsync(() async {
       await AppSettings.I.init();
+      try {
+        await UserStore.I.init();
+      } catch (_) {}
+      await QuranData.I.load();
+      await MushafLayout.I.load();
       await _font('Tajawal', ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Bold.ttf']);
-      for (final id in ['warsh', 'shouba']) {
-        if (!File('rw/$id.ttf').existsSync()) continue;
-        await _font('RW_$id', ['rw/$id.ttf']);
-        final b = parseRiwayaBook(<Object>[id, File('rw/$id.json.gz').readAsBytesSync()]);
-        if (id == 'warsh') w = b; else s = b;
+      await _font('UthmanicHafs', ['assets/fonts/UthmanicHafs.ttf']);
+      for (final id in ['warsh', 'qaloon', 'shouba']) {
+        await _font('RW_$id', ['tool/riwaya/$id.ttf']);
+        final b = parseRiwayaBook(<Object>[
+          id,
+          File('tool/riwaya/$id.json.gz').readAsBytesSync(),
+          File('tool/riwaya/$id.g.gz').readAsBytesSync(),
+        ]);
+        expect(b, isNotNull, reason: id);
+        books[id] = b!;
       }
     });
-    final col = pageColors(AppSettings.I.theme);
-    for (final (b, pages) in [(w, [1, 3, 106, 604]), (s, [3, 293])]) {
-      if (b == null) continue;
-      for (final p in pages) {
-        final key = GlobalKey();
-        t.view.physicalSize = const Size(393, 790) * 3;
-        t.view.devicePixelRatio = 3;
-        await t.pumpWidget(MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData(fontFamily: 'Tajawal'),
-          home: Material(
-            color: col.bg,
-            child: Directionality(
-              textDirection: TextDirection.rtl,
-              child: RepaintBoundary(key: key, child: RiwayaPage(book: b, page: p, col: col)),
-            ),
-          ),
-        ));
-        await t.runAsync(() async {
-          for (final n in ['left', 'mid', 'crown', 'right']) {
-            await precacheImage(AssetImage('assets/images/frame/$n.png'), key.currentContext!);
-          }
-        });
-        await t.pumpAndSettle();
-        await t.runAsync(() async {
-          final r = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-          final img = await r.toImage(pixelRatio: 2);
-          final d = await img.toByteData(format: ui.ImageByteFormat.png);
-          Directory('peek').createSync();
-          File('peek/rw_${b.id}_$p.png').writeAsBytesSync(d!.buffer.asUint8List());
-        });
+    expect(MushafLayout.I.ready, isTrue);
+    final q = QuranData.I;
+
+    // شعبة counts its ayahs as حفص does: the tie must give every ayah its own number
+    final sh = books['shouba']!;
+    var off = 0, all = 0;
+    for (final pg in sh.pages) {
+      for (final l in pg) {
+        for (final w in l.words) {
+          all++;
+          final a = sh.ayahs[w.$1];
+          if (q.ayahs[w.$4].s != a[0] || q.ayahs[w.$4].a != a[1]) off++;
+        }
       }
     }
+    expect(all, greaterThan(80000));
+    expect(off, lessThan(5), reason: 'words of شعبة tied to another ayah');
+    // in every reading a word stays in its surah, and the ayahs only go forward
+    for (final b in books.values) {
+      var last = -1, back = 0, astray = 0;
+      for (final pg in b.pages) {
+        for (final l in pg) {
+          for (final w in l.words) {
+            if (w.$4 < last) back++;
+            last = w.$4;
+            if (q.ayahs[w.$4].s != b.ayahs[w.$1][0]) astray++;
+          }
+        }
+      }
+      expect(back, 0, reason: b.id);
+      expect(astray, 0, reason: b.id);
+    }
+
+    final col = pageColors(AppSettings.I.theme);
+    Future<void> shot(String name, int page) async {
+      final key = GlobalKey();
+      t.view.physicalSize = const Size(393, 760) * 3;
+      t.view.devicePixelRatio = 3;
+      await t.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: 'Tajawal'),
+        home: Material(
+          color: col.bg,
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: RepaintBoundary(
+              key: key,
+              child: ColoredBox(
+                color: col.bg,
+                child: SafeArea(child: MushafLinesPage(key: ValueKey(name), page: page, onLongPress: (_) {})),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.runAsync(() async {
+        for (final n in ['left', 'mid', 'crown', 'right']) {
+          await precacheImage(AssetImage('assets/images/frame/$n.png'), key.currentContext!);
+        }
+        if (!MushafLayout.I.riwayaOn) await MushafLayout.I.ensureFont(page);
+      });
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.runAsync(() async {
+        final r = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        final img = await r.toImage(pixelRatio: 2);
+        final d = await img.toByteData(format: ui.ImageByteFormat.png);
+        Directory('peek').createSync();
+        File('peek/$name.png').writeAsBytesSync(d!.buffer.asUint8List());
+      });
+    }
+
+    await shot('mushaf_hafs_3', 3);
+    for (final e in books.entries) {
+      expect(MushafLayout.I.showBook(e.value), isTrue);
+      expect(MushafLayout.I.riwayaOn, isTrue);
+      for (final p in e.key == 'warsh' ? [1, 2, 3, 106, 604] : [3, 50]) {
+        await shot('mushaf_${e.key}_$p', p);
+      }
+    }
+    await t.runAsync(() => MushafLayout.I.setRiwaya('hafs'));
+    expect(MushafLayout.I.riwayaOn, isFalse);
+    await t.pumpWidget(const SizedBox());
   });
 }

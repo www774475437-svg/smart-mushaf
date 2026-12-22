@@ -22,6 +22,7 @@ import 'services/rate_ask.dart';
 import 'services/word_timing.dart';
 import 'services/store.dart';
 import 'ui/durar.dart';
+import 'ui/books.dart' show backToMadinah;
 import 'ui/common.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -525,6 +526,19 @@ class _WithBar extends StatelessWidget {
                                       }
                                     },
                                     onTap: (i) {
+                                      // two quick taps on the mushaf's icon: مصحف المدينة itself again,
+                                      // whatever book or reading was open in its place
+                                      if (i == kTabMushaf) {
+                                        final now = DateTime.now().millisecondsSinceEpoch;
+                                        final twice = now - _mushafTapMs < 450;
+                                        _mushafTapMs = twice ? 0 : now;
+                                        if (twice) {
+                                          backToMadinah().then((did) {
+                                            if (did && context.mounted) toast(context, tr('عدت إلى مصحف المدينة'));
+                                          });
+                                          return;
+                                        }
+                                      }
                                       if (i == tab && small) {
                                         b.small.value = false;
                                         return;
@@ -588,3 +602,6 @@ Future<void> _saveShot(String name, {double ratio = 3.0}) async {
     print('SHOT FAILED $e');
   }
 }
+
+/// When the mushaf's icon in the bar was last tapped (two quick taps go back to مصحف المدينة).
+int _mushafTapMs = 0;

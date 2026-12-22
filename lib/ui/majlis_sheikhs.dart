@@ -1,10 +1,14 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/cloud.dart';
 import '../services/majlis_cloud.dart';
+import '../services/majlis_store.dart';
 import '../services/supporters.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
@@ -85,6 +89,8 @@ class SheikhsSection extends StatefulWidget {
 }
 
 class _SheikhsSectionState extends State<SheikhsSection> {
+  static bool _claimed = false;
+
   @override
   void initState() {
     super.initState();
@@ -98,6 +104,11 @@ class _SheikhsSectionState extends State<SheikhsSection> {
       builder: (context, _) {
         final mc = MajlisCloud.I;
         final list = mc.visible(widget.branch);
+        // a page tied to this phone's number becomes its owner's the first time he is signed in
+        if (!_claimed && mc.loaded && Cloud.I.signedIn && mc.sheikhs.any((x) => x.email.isEmpty && x.num.isNotEmpty && x.num == MajlisStore.I.myNumber)) {
+          _claimed = true;
+          mc.claim();
+        }
         final dark = isDark(context);
         final ink = dark ? Colors.white : _ink;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -127,6 +138,15 @@ class _SheikhsSectionState extends State<SheikhsSection> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SheikhsPager(branch: widget.branch, start: i))),
                 ),
               ),
+          // one who was sent an invitation enters its code here, and the page made for him becomes his
+          if (mc.loaded && mc.me == null && mc.sheikhs.any((x) => x.inv.isNotEmpty && x.branch == widget.branch))
+            Center(
+              child: TextButton.icon(
+                onPressed: () => _enterInvite(context),
+                icon: const Icon(Sf.link_rounded, size: 17),
+                label: Text(tr('معي رمز دعوة'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
         ]);
       },
     );
@@ -476,6 +496,10 @@ class _JoinButton extends StatelessWidget {
       icon: Sf.workspace_premium_rounded,
       filled: true,
       onTap: () {
+        if (s.demo) {
+          toast(context, tr('هذا مثال للعرض، والاشتراك يُفتح حين ينضمّ الشيوخ بإذن الله'));
+          return;
+        }
         if (!mc.open) {
           toast(context, tr('الاشتراك يُفتح قريبًا بإذن الله'));
           return;
@@ -620,6 +644,115 @@ Future<void> _compose(BuildContext context, Sheikh s) async {
 Future<void> _addSheikh(BuildContext context, int branch) async {
   final n = TextEditingController(text: branch == 1 ? 'المعلّمة ' : 'الشيخ ');
   final e = TextEditingController();
+  final num = TextEditingController();
+  // how the page reaches its owner: 0 his email, 1 his number in the app, 2 an invitation he opens himself
+  var way = 0;
+  final women = branch == 1;
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) {
+        final brown = brownOf(ctx);
+        Widget chip(int i, IconData ic, String t) {
+          final on = way == i;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => setS(() => way = i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                height: 62,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: on ? brown.withValues(alpha: 0.14) : Theme.of(ctx).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: on ? brown : Colors.transparent, width: 1.4),
+                ),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(ic, size: 20, color: on ? brown : softInk(ctx)),
+                  const SizedBox(height: 4),
+                  Text(t, style: TextStyle(fontSize: 12.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600)),
+                ]),
+              ),
+            ),
+          );
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.viewInsetsOf(ctx).bottom + 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SheetHeader(title: tr(women ? 'أضف معلّمة' : 'أضف شيخًا'), onClose: () => Navigator.pop(ctx, false)),
+            TextField(controller: n, decoration: InputDecoration(labelText: tr('الاسم كما يظهر'))),
+            const SizedBox(height: 12),
+            Text(tr(women ? 'كيف تصل الصفحة إليها؟' : 'كيف تصل الصفحة إليه؟'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            const SizedBox(height: 8),
+            Row(children: [
+              chip(0, Sf.mail_outline_rounded, tr('بالبريد')),
+              chip(1, Sf.tag_rounded, tr('برقمه في التطبيق')),
+              chip(2, Sf.link_rounded, tr('بدعوة أرسلها')),
+            ]),
+            const SizedBox(height: 10),
+            if (way == 0)
+              TextField(
+                  controller: e,
+                  keyboardType: TextInputType.emailAddress,
+                  textDirection: TextDirection.ltr,
+                  decoration: InputDecoration(
+                      labelText: tr(women ? 'بريدها في جوجل أو آبل' : 'بريده في جوجل أو آبل'),
+                      helperText: tr('حين يسجّل الدخول بهذا البريد تصير الصفحة له يعدّلها')))
+            else if (way == 1)
+              TextField(
+                  controller: num,
+                  keyboardType: TextInputType.number,
+                  textDirection: TextDirection.ltr,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                      labelText: tr('الرقم الظاهر في صفحة «مجلس الحفاظ» عنده'),
+                      helperText: tr('هو «رقمك» في أعلى المجلس على جواله. حين يسجّل الدخول تُربط الصفحة به')))
+            else
+              Text(tr('تُنشأ الصفحة برمز دعوة، وتُفتح لك المشاركة لترسل له الدعوة: رابط التطبيق ومعه الرمز. حين يدخل الرمز من «معي رمز دعوة» في المجلس تصير الصفحة له.'),
+                  style: TextStyle(fontSize: 13, height: 1.7, color: softInk(ctx))),
+            const SizedBox(height: 16),
+            SoftButton(label: tr(way == 2 ? 'أضف وأرسل الدعوة' : 'أضف'), icon: Sf.person_add_alt_1_rounded, onTap: () => Navigator.pop(ctx, true)),
+          ]),
+        );
+      },
+    ),
+  );
+  if (ok != true || n.text.trim().isEmpty) return;
+  if (way == 0 && !e.text.contains('@')) {
+    if (context.mounted) toast(context, tr('اكتب البريد كاملًا'));
+    return;
+  }
+  if (way == 1 && num.text.trim().length < 5) {
+    if (context.mounted) toast(context, tr('اكتب الرقم كما يظهر عنده'));
+    return;
+  }
+  final code = way == 2 ? '${100000 + math.Random.secure().nextInt(900000)}' : '';
+  final err = await MajlisCloud.I.addSheikh(n.text, way == 0 ? e.text : '', branch, num: way == 1 ? num.text : '', inv: code);
+  if (!context.mounted) return;
+  toast(context, err ?? tr('أُضيف، وهو مخفي حتى تُظهره'));
+  if (err == null && way == 2) {
+    await Share.share(sheikhInvite(n.text.trim(), code));
+  }
+}
+
+/// The words of an invitation: where the app is, and the code that makes the page his.
+String sheikhInvite(String name, String code) => 'السلام عليكم ورحمة الله وبركاته\n'
+    '$name، هذه دعوة للانضمام إلى «مجلس الحفاظ» في تطبيق تبيان القرآن.\n\n'
+    '1. نزّل التطبيق: https://tibyanalquran.com\n'
+    '2. افتح «المجلس» وسجّل الدخول بحسابك.\n'
+    '3. اضغط «معي رمز دعوة» أسفل قائمة الشيوخ، وأدخل هذا الرمز: $code\n\n'
+    'بعدها تصير صفحتك لك: تكتب نبذتك ومواعيد حلقتك وتعدّلها متى شئت.';
+
+/// The one who was sent an invitation enters its code, and the page made for him becomes his.
+Future<void> _enterInvite(BuildContext context) async {
+  if (!Cloud.I.signedIn) {
+    await durarSignIn(context);
+    if (!context.mounted || !Cloud.I.signedIn) return;
+  }
+  final c = TextEditingController();
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -627,22 +760,24 @@ Future<void> _addSheikh(BuildContext context, int branch) async {
     builder: (ctx) => Padding(
       padding: EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.viewInsetsOf(ctx).bottom + 18),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SheetHeader(title: tr(branch == 1 ? 'أضف معلّمة' : 'أضف شيخًا'), onClose: () => Navigator.pop(ctx, false)),
-        TextField(controller: n, decoration: InputDecoration(labelText: tr('الاسم كما يظهر'))),
-        const SizedBox(height: 8),
+        SheetHeader(title: tr('رمز الدعوة'), onClose: () => Navigator.pop(ctx, false)),
         TextField(
-            controller: e,
-            keyboardType: TextInputType.emailAddress,
+            controller: c,
+            autofocus: true,
+            keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
-            decoration: InputDecoration(labelText: tr('بريده في جوجل أو آبل'), helperText: tr('حين يسجّل الدخول بهذا البريد تصير الصفحة له يعدّلها'))),
+            textAlign: TextAlign.center,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 3),
+            decoration: InputDecoration(hintText: tr('الرمز الذي وصلك في الدعوة'))),
         const SizedBox(height: 16),
-        SoftButton(label: tr('أضف'), icon: Sf.person_add_alt_1_rounded, onTap: () => Navigator.pop(ctx, true)),
+        SoftButton(label: tr('اربط صفحتي'), icon: Sf.link_rounded, onTap: () => Navigator.pop(ctx, true)),
       ]),
     ),
   );
-  if (ok != true || n.text.trim().isEmpty || !e.text.contains('@')) return;
-  final err = await MajlisCloud.I.addSheikh(n.text, e.text, branch);
-  if (context.mounted) toast(context, err ?? tr('أُضيف، وهو مخفي حتى تُظهره'));
+  if (ok != true || c.text.trim().isEmpty) return;
+  final err = await MajlisCloud.I.claim(code: c.text);
+  if (context.mounted) toast(context, err ?? tr('صارت الصفحة لك، تجدها في قائمة الشيوخ'));
 }
 
 Future<void> _edit(BuildContext context, Sheikh s) async {
@@ -804,6 +939,12 @@ class MajlisDevSwitches extends StatelessWidget {
                 final v = await ask('حساب الكريمي', mc.kuraimi, hint: 'الاسم ورقم الحساب كما يظهر للناس');
                 if (v != null) mc.setKuraimi(v);
               },
+            ),
+            SwitchListTile(
+              value: mc.demoAll,
+              title: Text(tr('الشيوخ الأمثلة ظاهرون للجميع'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(tr('أنت تراهم دائمًا لترى شكل الصفحة. إذا فتحته رآهم الناس أيضًا، ولا يستطيع أحد الاشتراك عندهم'), style: const TextStyle(fontSize: 12.5)),
+              onChanged: (v) => mc.setDemo(v),
             ),
             SwitchListTile(
               value: mc.open,

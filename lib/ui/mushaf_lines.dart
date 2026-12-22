@@ -75,7 +75,6 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   final GlobalKey _khKey = GlobalKey();
   Offset? _khDown;
   static final Map<String, List<double>> _widths = {};
-  static const _hafs = 'UthmanicHafs';
 
   @override
   void initState() {
@@ -94,7 +93,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
 
   void _loadFont() {
     final l = MushafLayout.I;
-    if (!l.qcf || l.fontReady(widget.page)) return;
+    if (!l.glyphsShown || l.fontReady(widget.page)) return;
     final f = l.fam(widget.page);
     if (_asked == f) return;
     _asked = f;
@@ -161,8 +160,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final col = pageColors(st.theme);
     final lay = MushafLayout.I;
     final lines = lay.pages[page - 1];
-    if (lay.qcf && !lay.fontReady(page)) _loadFont();
-    final glyphs = lay.qcf && lay.fontReady(page);
+    if (lay.glyphsShown && !lay.fontReady(page)) _loadFont();
+    final glyphs = lay.glyphsShown && lay.fontReady(page);
     final night = st.theme == ReadTheme.night;
     // two fingers bring the page closer: its words flow again, larger, and the page scrolls down.
     // The tajweed colours come with it, or always, as chosen in the reading options.
@@ -177,7 +176,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         if (ok && mounted) setState(() {});
       });
     }
-    final font = taj ? lay.tajFamily(page, night) : (glyphs ? lay.fam(page) : _hafs);
+    // another reading is written in its own font of the Complex, on the very same page
+    final font = taj ? lay.tajFamily(page, night) : (glyphs ? lay.fam(page) : lay.textFamily);
     final first = q.pageAyahs[page].isEmpty ? q.ayahs[0] : q.ayahs[q.pageAyahs[page].first];
     final audioG = AudioCtl.I.active ? AudioCtl.I.currentG : null;
     final hl = UserStore.I.highlights;
@@ -251,7 +251,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           child = Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: (bg.isNotEmpty && lay.fontReady(1))
+              child: (!lay.riwayaOn && bg.isNotEmpty && lay.fontReady(1))
                   // each glyph is a word, set apart from the next: the meem of «بسم» must not
                   // run into the name of Allah
                   ? Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
@@ -263,9 +263,10 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                         if (k < bg.length - 1) SizedBox(width: bfs * (k == 0 ? 0.30 : 0.14)),
                       ],
                     ])
-                  : Text(lay.basmala,
+                  : Text(lay.riwayaOn ? lay.rwBasmala : lay.basmala,
                       textDirection: TextDirection.rtl,
-                      style: TextStyle(fontFamily: _hafs, fontSize: lineH * 0.5, color: col.text, height: 1.5, wordSpacing: lineH * 0.12)),
+                      style: TextStyle(
+                          fontFamily: lay.textFamily, fontSize: lineH * (lay.riwayaOn ? 0.56 : 0.5), color: col.text, height: 1.5, wordSpacing: lineH * 0.12)),
             ),
           );
         } else if (l.kind == 'w') {
@@ -281,6 +282,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           final fgs = List<Color>.filled(n, col.text);
           for (var k = 0; k < n; k++) {
             final wd = l.words[k];
+            // a reading's ayah numbers are gold, as the printed ones are
+            if (lay.riwayaOn && wd.end) fgs[k] = info;
             if (widget.marks != null && widget.marks!.contains('$i:$k')) {
               bgs[k] = Colors.red.withValues(alpha: 0.16);
               fgs[k] = Colors.red.shade700;
@@ -629,9 +632,9 @@ class SurahFrame extends StatelessWidget {
 Future<void> warmMushafPage(int page) async {
   final lay = MushafLayout.I;
   if (!lay.ready || page < 1 || page > lay.pages.length) return;
-  if (lay.qcf) await lay.ensureFont(page);
-  final glyphs = lay.qcf && lay.fontReady(page);
-  final font = glyphs ? lay.fam(page) : 'UthmanicHafs';
+  if (lay.glyphsShown) await lay.ensureFont(page);
+  final glyphs = lay.glyphsShown && lay.fontReady(page);
+  final font = glyphs ? lay.fam(page) : lay.textFamily;
   if (_MushafLinesPageState._widths.containsKey('$font:$page')) return;
   _MushafLinesPageState._measureFor(page, lay.pages[page - 1], font, glyphs);
 }

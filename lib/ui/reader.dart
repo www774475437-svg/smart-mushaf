@@ -109,6 +109,7 @@ class _MushafScreenState extends State<MushafScreen> {
     'reader_books': 'اضغط على الاسم في أعلى الصفحة لتقرأ كل آية وتحتها تفسيرها أو ترجمتها.',
     'reader_mic': 'الزر المستدير أسفل الصفحة يبدأ تسميع هذه الصفحة من حفظك.',
     'book_pinch': 'باعد أو قارب بين إصبعين لتكبير أو تصغير حجم النص.',
+    'book_back': 'للعودة: اضغط على الاسم في الأعلى ثم «العودة إلى المصحف»، أو اضغط مرتين على أيقونة «المصحف» في الأسفل لتعود إلى مصحف المدينة.',
     'reader_tap': 'اضغط على الصفحة مرة لتخفي الأزرار وتقرأ بلا شيء فوقها، واضغط مرة أخرى لتعود.',
     'reader_name': 'اضغط على اسم المصحف في الأعلى لتختار الرواية والطبعة، أو لتقرأ مع التفسير والترجمة.',
     'reader_menu': 'زر الخطوط الثلاثة في الأعلى يفتح الفهرس: السور والأجزاء وعلاماتك وملاحظاتك. وبجانبه زر علامة الصفحة.',
@@ -119,7 +120,7 @@ class _MushafScreenState extends State<MushafScreen> {
   void _pickHint() {
     final st = AppSettings.I;
     final order = st.books.isNotEmpty
-        ? ['book_pinch']
+        ? ['book_back', 'book_pinch']
         : ['reader_long', 'reader_tap', 'reader_name', 'reader_menu', 'reader_double', 'reader_head', 'reader_auto', 'reader_books', 'reader_mic'];
     _hint = null;
     for (final h in order) {
@@ -622,20 +623,28 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ),
               _topBar(col),
+              // the tip leaves with the buttons and comes back with them: it never sits alone over the page
               if (_hint != null)
                 Positioned(
                   top: MediaQuery.of(context).padding.top + 62,
                   left: 14,
                   right: 14,
-                  child: HintCard(
-                    id: _hint!,
-                    text: _hints[_hint!]!,
-                    icon: _hint == 'book_pinch' ? Sf.pinch_rounded : Sf.touch_app_rounded,
-                    onClose: () => setState(() => _hint = null),
+                  child: IgnorePointer(
+                    ignoring: !bars,
+                    child: AnimatedOpacity(
+                      opacity: bars ? 1 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      child: HintCard(
+                        id: _hint!,
+                        text: _hints[_hint!]!,
+                        icon: _hint == 'book_pinch' ? Sf.pinch_rounded : Sf.touch_app_rounded,
+                        onClose: () => setState(() => _hint = null),
+                      ),
+                    ),
                   ),
                 ),
               Positioned(
-                top: MediaQuery.of(context).padding.top + (_hint != null ? 168 : (bars ? 60 : 30)),
+                top: MediaQuery.of(context).padding.top + (_hint != null && bars ? 168 : (bars ? 60 : 30)),
                 left: 0,
                 right: 0,
                 child: _khatmaDone(),
