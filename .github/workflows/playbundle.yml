@@ -7,6 +7,10 @@ on:
         description: 'Store build: without Majlis'
         type: boolean
         default: true
+      ver:
+        description: 'the version name people see (as on the iPhone, e.g. 2026.12.5); empty: 1.0.N'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -83,7 +87,7 @@ jobs:
           dart run pdfrx:remove_wasm_modules || true  # the web-only part of the PDF reader is not needed here
 
       - name: Build the Google Play bundle (AAB)
-        run: flutter build appbundle --release --split-debug-info=build/dbg --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}0 --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
+        run: flutter build appbundle --release --split-debug-info=build/dbg --build-name=${{ inputs.ver || format('1.0.{0}', github.run_number) }} --build-number=${{ github.run_number }}0 --dart-define=VER=${{ inputs.ver || format('1.0.{0}', github.run_number) }} --dart-define=BUILD=${{ github.run_number }} ${{ inputs.store && '--dart-define=STORE=1' || '' }}
 
       - name: Name the bundle and show its size
         run: |
