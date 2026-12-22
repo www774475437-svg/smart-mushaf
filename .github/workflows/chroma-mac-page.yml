@@ -1,7 +1,7 @@
 name: Quran Chroma Mac store page
 
 # The macOS page of «القرآن كروما» in App Store Connect: texts (copied from the iPhone page), the Mac pictures
-# (quran-chroma repo, docs/store/mac), the newest ready Mac build and the review notes; prepare, or submit for review.
+# (quran-chroma repo, docs/store/mac/*.jpg), the newest ready Mac build and the review notes; prepare, or submit for review.
 on:
   workflow_dispatch:
     inputs:
@@ -21,6 +21,10 @@ on:
         description: '1 = first take the waiting Mac submission out of review (to send a newer build)'
         type: string
         default: '0'
+      ver:
+        description: 'the store version number to give the Mac page (as the build was made with, e.g. 2026.12.3); empty keeps it'
+        type: string
+        default: ''
 
 jobs:
   page:
@@ -45,7 +49,8 @@ jobs:
           BID: com.abualathari.quranChroma
           SITE: https://chromaquran.com/
           STORE_DIR: tool/store/chroma/
-          PICS: chroma/docs/store/mac/*.png
+          PICS: chroma/docs/store/mac/*.jpg
+          MAC_VER: ${{ inputs.ver }}
           DO: ${{ inputs.do }}
           WAIT_MIN: ${{ inputs.wait }}
           MIN_BUILD: ${{ inputs.min_build }}
