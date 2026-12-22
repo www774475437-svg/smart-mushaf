@@ -851,7 +851,8 @@ class _BookPickerState extends State<_BookPicker> {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: edit ? null : () => _pick(null),
+              // the mushaf already chosen: a touch anywhere on its dark card opens its readings and printings
+              onTap: edit ? null : () => sel.isEmpty ? showRiwayaChoice(context) : _pick(null),
               child: Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(0, 0, 14, 0),
                 child: Row(children: [
