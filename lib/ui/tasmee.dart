@@ -201,6 +201,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     _fix.reset();
     _buzz?.cancel();
     _stray.clear();
+    _leapTried = -1;
     _wpos.clear();
     _wordAt = -1;
     _startKey = null;
@@ -435,17 +436,6 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       if (fresh) {
         // he may begin at any ayah of the page: what is above it is not asked for
         final p = findStart(words, heardWords.sublist(_from), idx, minLetters: settle ? 8 : 14);
-        if (p == null && heardWords.length - _from >= 4 && heardWords.length != _leapTried) {
-          // nothing of this page: after his first four words or so, the place in the whole Quran
-          // that they belong to opens, without waiting for him to pause
-          _leapTried = heardWords.length;
-          final said = heardWords.sublist(_from);
-          _stray
-            ..clear()
-            ..addAll(said.length > 10 ? said.sublist(said.length - 10) : said);
-          if (_leap(heardWords.length)) return;
-          _stray.clear();
-        }
         if (p != null) {
           for (var k = idx; k < p; k++) {
             state[words[k].key] = 5;
@@ -535,6 +525,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         if (v == 1) _seen[k] = (_seen[k] ?? 0) + 1;
       });
     }
+    // what he says lands nowhere on this page: is it another place of the Quran? Looked for as
+    // the words come, without waiting for him to pause: after his first three or four words when
+    // he has only just begun here; later, only when nothing has fitted for some seconds.
+    // Only another page is opened this way.
+    final early = idx - _first <= 3;
+    final stuck = DateTime.now().difference(_lastProg).inSeconds >= 5;
+    final least = early ? 3 : 5;
+    if (!settle && i <= idx && idx < words.length && (early || stuck) && heardWords.length - _from >= least && heardWords.length != _leapTried) {
+      _leapTried = heardWords.length;
+      if (_leap(heardWords.length, said: [..._stray, ...heardWords.sublist(_from)], least: least, otherPage: true)) return;
+    }
     if (settle && heardWords.length > _from) {
       if (i > idx) {
         _stray.clear();
@@ -599,15 +600,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   /// He is reciting from another place of the Quran: when the words he said lately fit one
   /// place alone, the page moves there and the following goes on from it. True when it moved.
-  bool _leap(int heardLen) {
+  bool _leap(int heardLen, {List<String>? said, int least = 4, bool otherPage = false}) {
     if (!AppSettings.I.tasLeap || widget.toG != null || widget.fromG != null || _prompting) return false;
-    if (_stray.length < 4 || idx >= words.length) return false;
+    final sd = said ?? _stray;
+    if (sd.length < least || idx >= words.length) return false;
     final q = QuranData.I;
     final loc = _loc ??= QuranLocator([for (var g = 0; g < q.ayahs.length; g++) q.cleanWords(g)]);
-    final hit = loc.find(_stray);
+    final hit = loc.find(sd, minWords: least);
     if (hit == null) return false;
+    if (otherPage && q.ayahs[hit.g].page == page && q.ayahs[hit.endG].page == page) return false;
     // his own place explains the words as well: he repeated, or the engine garbled them
-    final tail = _stray.length > 10 ? _stray.sublist(_stray.length - 10) : _stray;
+    final tail = sd.sublist(sd.length - (hit.n < sd.length ? hit.n : sd.length));
     for (var off = idx - tail.length - 2; off <= idx + 3; off++) {
       var m = 0;
       for (var k = 0; k < tail.length; k++) {

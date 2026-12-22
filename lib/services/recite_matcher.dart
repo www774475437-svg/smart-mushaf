@@ -545,6 +545,10 @@ class QuranLocator {
   }
 
   /// [heard]: the last words said that landed nowhere on the open page.
+  ///
+  /// The whole run is tried first, then its later parts one word shorter each time: what came
+  /// before them may be of the place he left, or words the engine garbled. A part counts only when
+  /// nearly all its words are the Quran's words in a row at one place, and no other place comes near.
   LocHit? find(List<String> heard, {int minWords = 4, int minLetters = 12, int window = 10}) {
     var h = heard;
     // what comes before the last isti'adha or basmala belongs to the place he left
@@ -558,55 +562,67 @@ class QuranLocator {
     if (h.length > window) h = h.sublist(h.length - window);
     final n = h.length;
     if (n < minWords) return null;
-    var letters = 0;
-    for (final w in h) {
-      letters += w.length;
-    }
-    if (letters < minLetters) return null;
-    // the rarest words of the run point to the fewest places to look at
-    final order = <int>[];
+    // the places to look at: wherever one of the words stands in the Quran. A word that comes
+    // in hundreds of places points nowhere, so it is left out unless nothing rarer was said
+    final keys = <int, List<int>>{};
     for (var j = 0; j < n; j++) {
       final k = _key(h[j]);
-      if (k.length >= 2 && _at.containsKey(k)) order.add(j);
+      final at = k.length >= 2 ? _at[k] : null;
+      if (at != null) keys[j] = at;
     }
-    if (order.isEmpty) return null;
-    order.sort((a, b) => _at[_key(h[a])]!.length.compareTo(_at[_key(h[b])]!.length));
+    if (keys.isEmpty) return null;
+    final order = keys.keys.toList()..sort((x, y) => keys[x]!.length.compareTo(keys[y]!.length));
+    final use = [
+      for (var i = 0; i < order.length; i++)
+        if (keys[order[i]]!.length <= (i < 3 ? 1200 : 300)) order[i]
+    ];
+    // for every part (from its first word [a] to the end): the best place, how many of its
+    // words fit there, and how many fit at the next best place
+    if (use.isEmpty) return null;
+    final parts = n - minWords + 1;
+    final best = List<int>.filled(parts, -1);
+    final bestN = List<int>.filled(parts, 0), second = List<int>.filled(parts, 0);
     final tried = <int>{};
-    var best = -1;
-    double bestN = 0, second = 0;
-    for (final j in order.take(3)) {
-      for (final p in _at[_key(h[j])]!) {
+    final hit = List<bool>.filled(n, false);
+    for (final j in use) {
+      for (final p in keys[j]!) {
         final s = p - j;
-        if (s < 0 || s + n > _flat.length || !tried.add(s)) continue;
-        // a word heard right counts whole; one the engine garbled but near counts a little
-        double m = 0;
+        if (!tried.add(s)) continue;
+        // a run that begins before the first word of the Quran, or ends after its last: the
+        // words that fall outside fit nothing
         for (var k = 0; k < n; k++) {
-          if (sameWord(h[k], _flat[s + k])) {
-            m += 1;
-          } else if (nearWord(h[k], _flat[s + k])) {
-            m += 0.6;
-          }
-          // too many misses already: this place cannot win
-          if (k + 1 - m > n - bestN + 1 && k + 1 - m > 2) break;
+          final x = s + k;
+          hit[k] = x >= 0 && x < _flat.length && sameWord(h[k], _flat[x]);
         }
-        if (m > bestN) {
-          second = bestN;
-          bestN = m;
-          best = s;
-        } else if (m > second) {
-          second = m;
+        var m = 0;
+        for (var a = n - 1; a >= 0; a--) {
+          if (hit[a]) m++;
+          if (a >= parts) continue;
+          if (m > bestN[a]) {
+            second[a] = bestN[a];
+            bestN[a] = m;
+            best[a] = s;
+          } else if (m > second[a]) {
+            second[a] = m;
+          }
         }
       }
     }
-    if (best < 0) return null;
-    final share = bestN / n, lead = (bestN - second) / n;
-    // clearly the Quran's words in a row, at one place; or, the engine having garbled some, a place
-    // that stands far above every other
-    final clear = share >= 0.8 && lead >= 0.2;
-    final alone = share >= 0.6 && lead >= 0.3 && n >= 4;
-    if (!clear && !alone) return null;
-    final e = best + n;
-    if (e >= _flat.length) return LocHit(_g[best], _pos[best], _g[best], _pos[best], n);
-    return LocHit(_g[best], _pos[best], _g[e], _pos[e], n);
+    for (var a = 0; a < parts; a++) {
+      final len = n - a;
+      if (best[a] < 0) continue;
+      var letters = 0;
+      for (var k = a; k < n; k++) {
+        letters += h[k].length;
+      }
+      if (letters < minLetters) continue;
+      if (bestN[a] / len < 0.8) continue; // not clearly the Quran's words in a row
+      if ((bestN[a] - second[a]) / len < 0.2) continue; // two places fit: wait for more words
+      final s = best[a] + a, e = best[a] + n;
+      if (s < 0 || s >= _flat.length) continue;
+      if (e >= _flat.length) return LocHit(_g[s], _pos[s], _g[s], _pos[s], len);
+      return LocHit(_g[s], _pos[s], _g[e], _pos[e], len);
+    }
+    return null;
   }
 }

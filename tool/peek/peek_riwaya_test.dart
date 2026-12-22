@@ -52,6 +52,11 @@ void main() {
             ),
           ),
         ));
+        await t.runAsync(() async {
+          for (final n in ['left', 'mid', 'crown', 'right']) {
+            await precacheImage(AssetImage('assets/images/frame/$n.png'), key.currentContext!);
+          }
+        });
         await t.pumpAndSettle();
         await t.runAsync(() async {
           final r = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
