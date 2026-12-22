@@ -245,7 +245,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         if (l.kind == 's') {
           child = SurahFrame(s: l.surah, col: col, height: full ? lineH * 0.94 : w / SurahFrame.ratio);
         } else if (l.kind == 'b') {
-          final bfs = full ? lineH * 0.6 : fs * 0.92;
+          // the basmala keeps its own size, the page closer or not
+          final bfs = full ? lineH * 0.6 : fs0 * 0.92;
           final bg = lay.basmalaGlyphs.runes.toList();
           child = Center(
             child: FittedBox(
@@ -408,6 +409,21 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             }
           }
           if (zoomed) {
+            // the basmala of «الفاتحة» (its first ayah) stays as it is, on one line, at its own size,
+            // like the basmala at the head of every other surah
+            if (l.words.isNotEmpty && l.words.every((wd) => q.ayahs[wd.g].s == 1 && q.ayahs[wd.g].a == 1)) {
+              flush();
+              blocks.add(SizedBox(
+                height: lineH0 * 1.25,
+                child: Center(
+                  child: SizedBox(
+                    width: math.min(w, ws[i] * fs0 / 100),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Row(textDirection: TextDirection.rtl, mainAxisSize: MainAxisSize.min, children: kids)),
+                  ),
+                ),
+              ));
+              continue;
+            }
             // each word keeps to its own width, so the words of a line sit side by side
             flow.addAll([for (final kid in kids) IntrinsicWidth(child: kid)]);
             continue;
