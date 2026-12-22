@@ -255,10 +255,15 @@ class MajlisCloud extends ChangeNotifier {
   }
   Future<void> setKuraimi(String v) => _db.collection('config').doc('majlis').set({'kuraimi': v.trim()}, SetOptions(merge: true));
   Future<void> setSeats(int v) => _db.collection('config').doc('majlis').set({'seats': v}, SetOptions(merge: true));
-  Future<void> remove(Sheikh s) => _sh.doc(s.id).delete();
+  Future<void> remove(Sheikh s) async {
+    if (s.demo) return;
+    await _sh.doc(s.id).delete();
+  }
 
   /// The developer changes anything; the sheikh changes his own page (not who he is, nor his seats taken).
   Future<String?> save(Sheikh s, Map<String, dynamic> m) async {
+    // an example is only shown: nothing of it is kept
+    if (s.demo) return 'هذا مثال للعرض، لا يُعدَّل';
     try {
       await _sh.doc(s.id).set(m, SetOptions(merge: true));
       return null;
