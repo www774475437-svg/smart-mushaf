@@ -25,6 +25,7 @@ import 'ui/common.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'ui/welcome.dart';
+import 'ui/permissions.dart';
 import 'ui/home.dart';
 import 'ui/listen.dart';
 import 'ui/library.dart';
@@ -234,6 +235,11 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         Demo.run(_show);
       } else if (AppSettings.shots) {
         _shots();
+      } else {
+        // the place and the alerts, each explained in the app's own words before the phone asks
+        Future.delayed(const Duration(milliseconds: 1200), () {
+          if (mounted) maybeAskFirstPermissions(context);
+        });
       }
     });
     if (WidgetBridge.supported) {

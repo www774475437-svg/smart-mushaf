@@ -14,6 +14,7 @@ import '../services/prayer_ctl.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'permissions.dart';
 import 'qibla.dart';
 import 'tools.dart';
 
@@ -218,9 +219,40 @@ class PrayerScreen extends StatefulWidget {
   State<PrayerScreen> createState() => _PrayerScreenState();
 }
 
-class _PrayerScreenState extends State<PrayerScreen> {
+class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver {
   bool _busy = false;
   String? _err;
+
+  /// The phone has said no to the place for good: only its settings can allow it now.
+  bool _refused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // back from the phone's settings: if the place is allowed now, it is found at once
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed && _refused) {
+      _check().then((_) {
+        if (!_refused && !PrayerCtl.I.ready && mounted) _locate();
+      });
+    }
+  }
+
+  Future<void> _check() async {
+    final r = await locationRefused();
+    if (mounted && r != _refused) setState(() => _refused = r);
+  }
 
   Future<void> _locate() async {
     setState(() {
@@ -228,10 +260,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
       _err = null;
     });
     final e = await PrayerCtl.I.locate();
+    await _check();
     if (mounted) {
       setState(() {
         _busy = false;
-        _err = e;
+        _err = _refused ? null : e;
       });
     }
   }
@@ -267,7 +300,25 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   borderRadius: BorderRadius.circular(26),
                   color: Theme.of(context).colorScheme.surface,
                 ),
-                child: Column(children: [
+                child: _refused
+                    // the place refused: said plainly, with the way to allow it, or a city instead
+                    ? Column(children: [
+                        Icon(Sf.wrong_location_outlined, color: brown, size: 50),
+                        const SizedBox(height: 10),
+                        Text(tr('الموقع غير مسموح'),
+                            textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.6)),
+                        const SizedBox(height: 6),
+                        Text(tr('منعتَ التطبيق من معرفة موقعك، فلا تُحسب أوقات صلاتك ولا اتجاه القبلة. افتح إعدادات الجوال، ثم «الموقع»، واختر «أثناء استخدام التطبيق».'),
+                            textAlign: TextAlign.center, style: TextStyle(color: softInk(context), fontSize: 13.5, height: 1.8)),
+                        const SizedBox(height: 18),
+                        SoftButton(label: tr('فعّل الموقع'), icon: Sf.settings_outlined, onTap: openPhoneSettings),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () => showCitySearch(context),
+                          child: Text(tr('أو اختر مدينتك'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ])
+                    : Column(children: [
                   Icon(Sf.location_on_rounded, color: brown, size: 46),
                   const SizedBox(height: 10),
                   Text(tr('حدّد موقعك لحساب أوقات الصلاة'),
@@ -331,7 +382,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
                           await Notify.syncPrayers();
                           if (context.mounted) toast(context, tr('فُعّلت تنبيهات الصلوات الخمس'));
                         } else if (context.mounted) {
-                          toast(context, tr('لم يُسمح بالإشعارات. اسمح بها من إعدادات الجوال ثم عد.'));
+                          // the phone has said no: only its settings can allow the alerts now
+                          final go = await explainPermission(context,
+                              icon: Sf.notifications_off_outlined,
+                              title: tr('التنبيهات غير مسموحة'),
+                              body: tr('منعتَ التطبيق من التنبيهات، فلا يصلك الأذان عند دخول الوقت. افتح إعدادات الجوال، ثم «الإشعارات»، وفعّلها لتبيان القرآن.'),
+                              go: tr('افتح الإعدادات'));
+                          if (go) await openPhoneSettings();
                         }
                         if (mounted) setState(() {});
                       },
