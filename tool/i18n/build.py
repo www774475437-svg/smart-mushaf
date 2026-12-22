@@ -226,10 +226,11 @@ def main():
                  'Islamic books.',
         'rule1': 'Write what a native speaker expects on a button, a title or a short hint in a well-made mobile app: natural, short, '
                  'correct. Not word for word. Keep the respectful tone of a Quran app.',
-        'streams': {'keys': len(key_items), 'app': len(app_items)},
+        # APP=0 في البيئة: نصوص المتجر وحدها أولاً لكل اللغات (دقائق)، ثم يُعاد البناء بلا APP فيكمل المحرّك نصوص الواجهة
+        'streams': {'keys': len(key_items), 'app': 0 if os.environ.get('APP') == '0' else len(app_items)},
         # الإنجليزية أولاً: يُترجم لها ما ينقصها فقط (miss-app-en.json)، والباقي مضمَّن في التطبيق
         'langs': [['en', 'English']] + [[m[0], m[4]] for m in langs],
-        'todo': {'en': {'app': len(en_miss), 'keys': 0}}})
+        'todo': {'en': {'app': 0 if os.environ.get('APP') == '0' else len(en_miss), 'keys': 0}}})
     dump('miss-app-en.json', en_miss)
     dump('miss-keys-en.json', [])
 
