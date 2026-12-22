@@ -1,0 +1,169 @@
+name: Quran Chroma Watch
+
+# The Apple Watch app of «القرآن كروما» (its code lives in the quran-chroma repository: ios/Watch, ios/add_watch.rb).
+# A checking workflow: it uploads nothing to Apple. The real builds are made by chroma-ios.yml.
+#   mode=shot : builds the watch app alone, runs it on the watch simulator and keeps its pictures (artifact "watch-shots").
+#   mode=check: also builds the iPhone app with the watch app inside, unsigned.
+#   mode=sign : also builds it signed and exports the .ipa, to prove the signing of both parts; not uploaded.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'shot, check or sign'
+        type: string
+        default: 'check'
+      ref:
+        description: 'the quran-chroma branch to build'
+        type: string
+        default: 'main'
+
+env:
+  BUNDLE_ID: com.abualathari.quranChroma
+  WATCH_ID: com.abualathari.quranChroma.watchkitapp
+  PROFILE_NAME: Chroma App Store
+  WATCH_PROFILE: Chroma Watch Store
+
+jobs:
+  watch:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            signing
+            tool/chroma_asc.py
+      - uses: actions/checkout@v4
+        with:
+          repository: www774475437-svg/quran-chroma
+          ref: ${{ inputs.ref }}
+          path: chroma
+
+      - name: The watch app alone, for the watch simulator
+        run: |
+          cd chroma/ios
+          gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
+          ruby watch_shots.rb
+          xcodebuild -project WatchShots.xcodeproj -scheme QuranChromaWatch -sdk watchsimulator -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/w" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/watch.log" 2>&1 || { grep -E "error|BUILD" "$RUNNER_TEMP/watch.log" | head -60; exit 1; }
+          grep -E "warning: .*ChromaWatch|BUILD" "$RUNNER_TEMP/watch.log" | sort -u | head -30
+
+      - name: Its pictures
+        run: |
+          mkdir -p out
+          APP=$(ls -d "$RUNNER_TEMP"/w/Build/Products/Release-watchsimulator/*.app | head -1)
+          /usr/libexec/PlistBuddy -c "Print" "$APP/Info.plist" | grep -E "WK|CFBundle(DisplayName|Identifier|ShortVersion)" || true
+          xcrun simctl list devices available | grep -i "watch" || true
+          ID=$(xcrun simctl list devices available | grep -E "Apple Watch (Series 1[01]|Series 10) \(46mm\)" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          [ -z "$ID" ] && ID=$(xcrun simctl list devices available | grep -E "Apple Watch" | grep -v -i "SE\|Ultra" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          echo "device $ID"
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time "9:41" || true
+          xcrun simctl install "$ID" "$APP"
+          for p in 0 1 2 3; do
+            SIMCTL_CHILD_DEMO=1 SIMCTL_CHILD_PAGE=$p xcrun simctl launch "$ID" $WATCH_ID; sleep 8
+            xcrun simctl io "$ID" screenshot out/watch_$p.png
+            xcrun simctl terminate "$ID" $WATCH_ID; sleep 2
+          done
+          sips -g pixelWidth -g pixelHeight out/watch_0.png
+          xcrun simctl shutdown "$ID" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watch-shots
+          path: out
+          if-no-files-found: ignore
+
+      - name: The version number, from the app itself
+        if: inputs.mode != 'shot'
+        run: |
+          V=$(sed -n 's/^QC2\.VERSION = "\([0-9.]*\)".*/\1/p' chroma/web/qc2.js | head -1)
+          echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || V="1.0.0"
+          echo "QC_VER=$V" >> "$GITHUB_ENV"
+
+      - name: Create the Xcode project
+        if: inputs.mode != 'shot'
+        run: |
+          brew install xcodegen
+          rm -rf chroma/web/timings chroma/web/intro-bg.m4a
+          mkdir -p chroma/web/asr && cp chroma/asr/model.int8.onnx chroma/asr/yamnet.tflite chroma/web/asr/
+          cd chroma/ios && xcodegen generate
+
+      - name: Build with the watch app inside (unsigned)
+        if: inputs.mode == 'check'
+        run: |
+          cd chroma/ios
+          ruby add_watch.rb
+          xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=$QC_VER CURRENT_PROJECT_VERSION=1 > "$RUNNER_TEMP/app.log" 2>&1 || { grep -E "error|ARCHIVE|BUILD" "$RUNNER_TEMP/app.log" | head -80; exit 1; }
+          grep -E "warning: .*(WatchLink|ChromaWatch)|ARCHIVE" "$RUNNER_TEMP/app.log" | sort -u | head -30
+          A="$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app"
+          ls "$RUNNER_TEMP/QC.xcarchive/Products/Applications"
+          ls "$A/Watch"
+          /usr/libexec/PlistBuddy -c "Print" "$A/Watch/QuranChromaWatch.app/Info.plist" | grep -E "WK|CFBundle(DisplayName|Identifier|ShortVersion|Version)|MinimumOSVersion" || true
+          du -sh "$A/Watch"/*
+
+      - name: Build with the watch app inside, signed, and export (not uploaded)
+        if: inputs.mode == 'sign'
+        run: |
+          python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
+          # the watch app's own identifier (the iPhone app's is already there)
+          BUNDLE_ID=$WATCH_ID BUNDLE_NAME="Quran Chroma Watch" APPLE_SIGNIN=0 GITHUB_OUTPUT=/dev/null python3 tool/chroma_asc.py || true
+          mkdir -p ~/.appstoreconnect/private_keys
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/ios_dist.key.enc -out "$RUNNER_TEMP/dist.key" -pass env:KEY_PASSWORD
+          openssl x509 -inform DER -in signing/ios_dist.cer -out "$RUNNER_TEMP/dist.pem"
+          openssl pkcs12 -export -legacy -inkey "$RUNNER_TEMP/dist.key" -in "$RUNNER_TEMP/dist.pem" -out "$RUNNER_TEMP/dist.p12" -passout pass:ci || \
+            openssl pkcs12 -export -inkey "$RUNNER_TEMP/dist.key" -in "$RUNNER_TEMP/dist.pem" -out "$RUNNER_TEMP/dist.p12" -passout pass:ci
+          security create-keychain -p ci "$RUNNER_TEMP/ci.keychain-db"
+          security set-keychain-settings -lut 21600 "$RUNNER_TEMP/ci.keychain-db"
+          security unlock-keychain -p ci "$RUNNER_TEMP/ci.keychain-db"
+          security import "$RUNNER_TEMP/dist.p12" -P ci -A -t cert -f pkcs12 -k "$RUNNER_TEMP/ci.keychain-db"
+          security set-key-partition-list -S apple-tool:,apple: -k ci "$RUNNER_TEMP/ci.keychain-db" > /dev/null
+          security list-keychains -d user -s "$RUNNER_TEMP/ci.keychain-db" login.keychain-db
+          python3 - <<'PY'
+          import json, os
+          e = os.environ
+          json.dump({"key_id": e["ASC_KEY_ID"], "issuer_id": e["ASC_ISSUER_ID"], "key": e["ASC_KEY_P8"], "in_house": False},
+                    open(os.path.join(e["RUNNER_TEMP"], "asc.json"), "w"))
+          PY
+          fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$BUNDLE_ID" \
+            --provisioning_name "$PROFILE_NAME" --force --output_path "$RUNNER_TEMP/pp" --filename appstore.mobileprovision
+          fastlane sigh --api_key_path "$RUNNER_TEMP/asc.json" --app_identifier "$WATCH_ID" \
+            --provisioning_name "$WATCH_PROFILE" --force --output_path "$RUNNER_TEMP/pp" --filename watch.mobileprovision
+          rm -f "$RUNNER_TEMP/asc.json"
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          for F in appstore watch; do
+            UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/pp/$F.mobileprovision")")
+            cp "$RUNNER_TEMP/pp/$F.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          done
+          cat > eo.plist <<EOF2
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>signingCertificate</key><string>Apple Distribution</string>
+          <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string><key>${WATCH_ID}</key><string>${WATCH_PROFILE}</string></dict>
+          <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF2
+          ( cd chroma/ios && ruby add_watch.rb && \
+            xcodebuild -project QuranChroma.xcodeproj -scheme QuranChroma -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QC.xcarchive" archive \
+            OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ci.keychain-db" \
+            MARKETING_VERSION=$QC_VER CURRENT_PROJECT_VERSION=1 > "$RUNNER_TEMP/app.log" 2>&1 || { grep -E "error|ARCHIVE|BUILD" "$RUNNER_TEMP/app.log" | head -80; exit 1; } )
+          A="$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app"
+          ls "$A/Watch"
+          codesign -d --entitlements - "$A" 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
+          codesign -dv "$A/Watch/QuranChromaWatch.app" 2>&1 | grep -E "Identifier|TeamIdentifier|Authority" | head -5
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QC.xcarchive" -exportOptionsPlist eo.plist -exportPath "$RUNNER_TEMP/ipa"
+          ls -la "$RUNNER_TEMP/ipa"
+          xcrun altool --validate-app -f "$RUNNER_TEMP"/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" || echo "::warning::validation reported a problem (see above)"

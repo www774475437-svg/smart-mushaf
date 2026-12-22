@@ -36,10 +36,10 @@ if e.get('TESTERS') != '1':
         print('identifier already registered')
         bid_res = ids[0]['id']
     else:
-        r = api('POST', '/v1/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {'identifier': BID, 'name': 'Quran Chroma', 'platform': 'IOS'}}})
+        r = api('POST', '/v1/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {'identifier': BID, 'name': e.get('BUNDLE_NAME', 'Quran Chroma'), 'platform': 'IOS'}}})
         print('identifier registered' if 'data' in r else 'identifier NOT registered')
         bid_res = r.get('data', {}).get('id')
-    if bid_res:
+    if bid_res and e.get('APPLE_SIGNIN', '1') == '1':   # the watch app's identifier is registered with APPLE_SIGNIN=0
         caps = api('GET', f'/v1/bundleIds/{bid_res}/bundleIdCapabilities').get('data', [])
         if any(c['attributes'].get('capabilityType') == 'APPLE_ID_AUTH' for c in caps):
             print('Sign in with Apple already enabled')
