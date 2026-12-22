@@ -1365,11 +1365,17 @@ Color watchSubColor(Color ink) {
 class SubAlign {
   SubAlign._();
   static final SubAlign I = SubAlign._();
-  static const _base = 'https://chromaquran.com/align-ai/';
+  /// The server of the cutting, as in «القرآن كروما»: every surah, bettered day by day. Asked first.
+  static const _server = 'https://quran-align.www774475437.workers.dev/align-ai/';
 
-  /// Where every surah of الميسّر and of the English translation is cut; asked when the first has no file.
-  static const _alt = 'https://quran-align.www774475437.workers.dev/align-ai/';
+  /// The older store (some surahs only): asked when the server cannot be reached.
+  static const _chroma = 'https://chromaquran.com/align-ai/';
+
+  /// What is cut so far: الميسّر and the English translation (others are added as their cutting is made).
   static const Map<String, String> _editions = {'muyassar': 'ar.muyassar', 'en': 'en.sahih'};
+
+  /// A file kept on the phone is asked for again after these days, for the server goes on bettering it.
+  static const _freshDays = 3;
 
   final Map<String, Map<int, List<int>>> _cut = {};
   final Map<String, Future<void>> _loading = {};
@@ -1415,34 +1421,51 @@ class SubAlign {
     if (_none.contains(key) || _loading.containsKey(key)) return;
     _loading[key] = () async {
       try {
-        Map<String, dynamic>? m;
+        Map<String, dynamic>? m, kept;
         File? f;
         if (!kIsWeb) {
           final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/subalign/$ed');
           await dir.create(recursive: true);
           f = File('${dir.path}/$s.json');
-          if (await f.exists()) m = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+          if (await f.exists()) {
+            try {
+              kept = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+              if (DateTime.now().difference(await f.lastModified()).inDays < _freshDays) m = kept;
+            } catch (_) {}
+          }
         }
         if (m == null) {
-          for (final base in const [_base, _alt]) {
-            final r = await http.get(Uri.parse('$base$ed/$s.json')).timeout(const Duration(seconds: 20));
-            if (r.statusCode != 200) continue;
-            final j = jsonDecode(utf8.decode(r.bodyBytes));
-            if (j is Map<String, dynamic>) {
-              m = j;
-              break;
+          var failed = false;
+          for (final base in const [_server, _chroma]) {
+            try {
+              final r = await http.get(Uri.parse('$base$ed/$s.json')).timeout(const Duration(seconds: 20));
+              if (r.statusCode != 200) continue;
+              final j = jsonDecode(utf8.decode(r.bodyBytes));
+              if (j is Map<String, dynamic>) {
+                m = j;
+                break;
+              }
+            } catch (_) {
+              failed = true;
             }
           }
-          if (m == null) {
+          if (m != null) {
+            await f?.writeAsString(jsonEncode(m));
+          } else if (kept != null) {
+            // nothing newer could be brought: what is on the phone still serves
+            m = kept;
+          } else {
             _none.add(key);
+            // the net failed (not «no such file»): tried again later
+            if (failed) Future.delayed(const Duration(minutes: 2), () => _none.remove(key));
             return;
           }
-          await f?.writeAsString(jsonEncode(m));
         }
-        // each ayah by its number; a file may carry other notes beside them, which are passed over
+        // each ayah by its number; the server's notes beside them (_weak, _best, _l3, _b3) are passed over
         _cut[key] = {
           for (final e in m.entries)
-            if (int.tryParse(e.key) != null && e.value is List) int.parse(e.key): [for (final x in e.value as List) (x as num).toInt()]
+            if (int.tryParse(e.key) != null && e.value is List && (e.value as List).every((x) => x is num))
+              int.parse(e.key): [for (final x in e.value as List) (x as num).toInt()]
         };
         onReady?.call();
       } catch (_) {
