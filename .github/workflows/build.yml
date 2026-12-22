@@ -148,6 +148,12 @@ jobs:
           ls build/web/hajuri | wc -l
           du -sh build/web
 
+      - name: Add the pages and fonts of the other readings (مجمع الملك فهد)
+        run: |
+          mkdir -p build/web/riwaya/v1
+          cp tool/riwaya/* build/web/riwaya/v1/
+          ls build/web/riwaya/v1 | wc -l
+
       - name: Add the privacy and support pages
         run: cp tool/site/*.html tool/site/*.json build/web/
 

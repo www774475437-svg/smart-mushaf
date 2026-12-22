@@ -1222,7 +1222,7 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
         await RiwayaService.I.download(r);
         _have[r.id] = true;
       } catch (_) {
-        if (mounted) toast(context, tr('تعذّر تحميل الرواية، تأكد من الإنترنت'));
+        if (mounted) toast(context, tr('تعذّر تحميل الرواية الآن، أعد المحاولة بعد قليل'));
         if (mounted) setState(() => _busy.remove(r.id));
         return;
       }
@@ -1322,13 +1322,14 @@ class _RiwayaChoiceState extends State<_RiwayaChoice> {
             ]),
           );
 
-    return SafeArea(
-      top: false,
+    // the list runs to the very bottom of the sheet, under the phone's bar, with no band cutting it
+    return Material(
+      type: MaterialType.transparency,
       child: Column(children: [
         // the head stays put above the list: the sheet is dragged down by it, as by its handle
         SheetHeader(title: tr('الرواية والطبعة'), sub: mushafEditionLabel()),
         Expanded(
-          child: ListView(controller: widget.sc, padding: const EdgeInsets.fromLTRB(14, 0, 14, 16), children: [
+          child: ListView(controller: widget.sc, padding: EdgeInsets.fromLTRB(14, 0, 14, MediaQuery.paddingOf(context).bottom + 24), children: [
         head(tr('رواية حفص عن عاصم'), sub: tr('مصحف المدينة بصفحاته')),
         card([
           printRow(2, tr('طبعة 1421هـ'), tr('طبعة مجمع الملك فهد المعتمدة اليوم • في التطبيق، وبألوان التجويد')),

@@ -646,7 +646,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
       AppSettings.I.riwaya = r.id;
       if (mounted) toast(context, 'حُمّلت رواية ${r.name}');
     } catch (_) {
-      if (mounted) toast(context, tr('تعذّر تحميل الرواية، تأكد من الإنترنت'));
+      if (mounted) toast(context, tr('تعذّر تحميل الرواية الآن، أعد المحاولة بعد قليل'));
     }
     if (mounted) setState(() => busy.remove(r.id));
   }
