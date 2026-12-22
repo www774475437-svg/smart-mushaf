@@ -1850,6 +1850,36 @@ Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
 /// name in the middle, and at the other end one pane of glass holding the page's small buttons
 /// together (not loose marks, each in its own place). Buttons that are not plain marks (a menu,
 /// a word) stay beside the pane as they were.
+/// Under every top bar: a short fade of the bar's own colour over the page, so what scrolls under it
+/// goes softly instead of being cut by a line. A bar's own lower part (its tabs) stays above it.
+class _BarFade extends StatelessWidget implements PreferredSizeWidget {
+  final PreferredSizeWidget? child;
+  final Color? color;
+  const _BarFade(this.child, this.color);
+
+  @override
+  Size get preferredSize => child?.preferredSize ?? Size.zero;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Theme.of(context).appBarTheme.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor;
+    final fade = c.a < 0.05
+        ? const SizedBox.shrink()
+        : IgnorePointer(
+            child: Container(
+              height: 18,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c, c.withValues(alpha: 0)]),
+              ),
+            ),
+          );
+    return Stack(clipBehavior: Clip.none, children: [
+      if (child != null) child! else const SizedBox(width: double.infinity, height: 0),
+      Positioned(left: 0, right: 0, top: preferredSize.height, child: fade),
+    ]);
+  }
+}
+
 class GlassAppBar extends AppBar {
   GlassAppBar({
     super.key,
@@ -1857,7 +1887,7 @@ class GlassAppBar extends AppBar {
     bool automaticallyImplyLeading = true,
     super.title,
     List<Widget>? actions,
-    super.bottom,
+    PreferredSizeWidget? bottom,
     super.elevation,
     super.backgroundColor,
     super.foregroundColor,
@@ -1868,6 +1898,8 @@ class GlassAppBar extends AppBar {
     super.leadingWidth,
   }) : super(
           actions: _paneOf(actions),
+          // no hard edge under the bar: it fades into the page, as everywhere in the app
+          bottom: _BarFade(bottom, backgroundColor),
           automaticallyImplyLeading: automaticallyImplyLeading,
           // the way back: one glass circle of the same size as every top button, at the page's edge
           leading: leading ?? (automaticallyImplyLeading ? const _AutoBack() : null),
