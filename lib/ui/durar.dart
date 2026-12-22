@@ -362,13 +362,6 @@ class DurraRow extends StatelessWidget {
                 ),
               ),
               Text('  ·  ${_ago(d.at)}', style: TextStyle(fontSize: 12.5, color: soft)),
-              if (d.sample)
-                Container(
-                  margin: const EdgeInsetsDirectional.only(start: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(border: Border.all(color: _line(context)), borderRadius: BorderRadius.circular(5)),
-                  child: Text(tr('مثال'), style: TextStyle(fontSize: 10.5, color: soft)),
-                ),
               const Spacer(),
               InkWell(
                 customBorder: const CircleBorder(),

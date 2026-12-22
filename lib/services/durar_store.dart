@@ -16,7 +16,8 @@ class Durra {
 
   /// The question of the week this quote answers (empty: an ordinary quote).
   final String qw;
-  final int page, at;
+  final int page;
+  int at;
   final bool mine;
 
   /// Its place with everyone (empty while it is on this phone only), and who published it.
@@ -106,6 +107,9 @@ class Durra {
 
 /// «درر»: what the readers quote from the books. Kept on the phone until the accounts are linked;
 /// then the same quotes go to everyone.
+/// When the [i]th example was sent: set days in December 2026, a few hours apart, the same on every phone.
+int kDurarExampleAt(int i) => DateTime(2026, 12, 20, 21, 10).subtract(Duration(hours: i * 7 + (i * 13) % 5, minutes: (i * 23) % 50)).millisecondsSinceEpoch;
+
 class DurarStore extends ChangeNotifier {
   DurarStore._();
   static final DurarStore I = DurarStore._();
@@ -220,9 +224,13 @@ class DurarStore extends ChangeNotifier {
       final m = jsonDecode(p.getString('durarCols') ?? '{}') as Map;
       cols = {for (final e in m.entries) '${e.key}': [for (final x in (e.value as List)) '$x']};
     } catch (_) {}
+    // the examples carry a set day of sending, as a person's post would, not a time counted from now
+    for (final d in all) {
+      final i = d.sample ? int.tryParse(d.id.substring(2)) : null;
+      if (i != null) d.at = kDurarExampleAt(i);
+    }
     if (p.getBool('durarSeed1') != true) {
       // examples, so the page can be seen and tried before anyone else is there
-      final now = DateTime.now().millisecondsSinceEpoch;
       var i = 0;
       for (final m in kDurarExamples) {
         all.add(Durra(
@@ -234,7 +242,7 @@ class DurarStore extends ChangeNotifier {
             cite: '${m['c']}',
             by: '${m['by']}',
             page: m['p'] as int,
-            at: now - (i * 7 + 2) * 3600000,
+            at: kDurarExampleAt(i),
             mine: false));
         i++;
       }
