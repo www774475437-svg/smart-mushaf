@@ -8,6 +8,7 @@ import 'common.dart';
 import 'majlis_cert.dart';
 import 'majlis_plus.dart';
 import 'majlis_room.dart';
+import 'majlis_sheikhs.dart';
 
 /// A small coloured word beside a name: who he is in the circle.
 class RoleBadge extends StatelessWidget {
@@ -188,10 +189,15 @@ class _MajlisScreenState extends State<MajlisScreen> {
                     label: (v) => v == 0 ? tr('فرع الرجال') : tr('فرع النساء'),
                     onChanged: (v) => setState(() => branch = v)),
               ),
-              const SizedBox(height: 12),
-              if (items.isEmpty)
-                Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا توجد محافظ في هذا الفرع بعد.'), textAlign: TextAlign.center)),
-              for (final m in items) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: _card(m)),
+              // the sheikhs between the phones: each his page, followers, posts, stars and seats
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: SheikhsSection(branch: branch)),
+              // the circles kept on this phone (the developer's trials, and those already in one)
+              if (st.dev || st.member) ...[
+                const SizedBox(height: 12),
+                if (items.isEmpty)
+                  Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا توجد محافظ في هذا الفرع بعد.'), textAlign: TextAlign.center)),
+                for (final m in items) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: _card(m)),
+              ],
             ],
           ),
         );
@@ -250,6 +256,8 @@ class _MajlisScreenState extends State<MajlisScreen> {
           title: Text(tr('قفل الخاص على جميع الشيوخ'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
           subtitle: Text(tr('لا يراسل شيخٌ طلابه إلا في المنتدى • ولكل شيخ مفتاحه في إعدادات محفظته'), style: const TextStyle(fontSize: 12.5)),
           onChanged: st.setPmLocked),
+      // the switches every phone obeys: subscribing open or closed, and the seats of all
+      const MajlisDevSwitches(),
       GroupTile(
           icon: Sf.lock_outline_rounded,
           color: kGoldDeep,

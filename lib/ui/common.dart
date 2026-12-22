@@ -1077,7 +1077,8 @@ String hizbLabel(int hq) {
 /// A build made for the stores carries no «المجلس» at all; it is only in the builds he tries himself.
 /// --dart-define=STORE=1 (or =true) makes the store build.
 const bool kStoreBuild = String.fromEnvironment('STORE') == '1' || bool.fromEnvironment('STORE');
-bool get kMajlisOn => !kStoreBuild && majlisVisible.value;
+/// «المجلس» shows in every build now (the store's too); its subscribing stays closed until opened.
+bool get kMajlisOn => majlisVisible.value;
 
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
 bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;

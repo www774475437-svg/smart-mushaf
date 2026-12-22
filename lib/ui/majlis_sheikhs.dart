@@ -1,0 +1,757 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/cloud.dart';
+import '../services/majlis_cloud.dart';
+import '../services/settings.dart';
+import 'browse_kit.dart';
+import 'common.dart';
+import 'durar_account.dart' show durarSignIn;
+import 'glass_sheet.dart';
+import 'page_route.dart';
+
+/// The marks a sheikh may take for his page (no picture of a person: a mark of the Quran and its people).
+const Map<String, IconData> kSheikhIcons = {
+  'mosque': Sf.mosque_rounded,
+  'book': Sf.menu_book_rounded,
+  'quran': Sf.auto_stories_rounded,
+  'library': Sf.local_library_rounded,
+  'school': Sf.school_rounded,
+  'award': Sf.workspace_premium_rounded,
+  'verified': Sf.verified_rounded,
+  'mic': Sf.mic_rounded,
+};
+
+const _ink = Color(0xFF1F1B14);
+
+/// The sheikh's mark in its round plate of gold on the dark of the app's cards.
+class SheikhMark extends StatelessWidget {
+  final Sheikh s;
+  final double size;
+  const SheikhMark(this.s, {super.key, this.size = 56});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFFE9CF8E), Color(0xFFB98A2E)]),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: size * 0.16, offset: Offset(0, size * 0.06))],
+        ),
+        child: Icon(kSheikhIcons[s.icon] ?? Sf.mosque_rounded, color: const Color(0xFF2A2318), size: size * 0.5),
+      );
+}
+
+/// Stars as the App Store shows them: the number, the five stars filled by it, and how many gave them.
+class StarsRow extends StatelessWidget {
+  final double value;
+  final int count;
+  final Color color;
+  final double size;
+  const StarsRow(this.value, this.count, {super.key, this.color = kGold, this.size = 14});
+  @override
+  Widget build(BuildContext context) {
+    if (count == 0) {
+      return Text(tr('لا تقييمات بعد'), style: TextStyle(fontSize: size - 1.5, color: color.withValues(alpha: 0.8), fontWeight: FontWeight.w600));
+    }
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(value.toStringAsFixed(1), style: TextStyle(fontSize: size + 1, fontWeight: FontWeight.w800, color: color)),
+      const SizedBox(width: 5),
+      for (var i = 1; i <= 5; i++)
+        Icon(value >= i - 0.25 ? Sf.star_rounded : (value >= i - 0.75 ? CupertinoIcons.star_lefthalf_fill : Sf.star_border_rounded), size: size, color: color),
+      const SizedBox(width: 5),
+      Text('(${ar(count)})', style: TextStyle(fontSize: size - 2, color: color.withValues(alpha: 0.8))),
+    ]);
+  }
+}
+
+Future<bool> _signed(BuildContext context) async {
+  if (Cloud.I.signedIn) return true;
+  await durarSignIn(context);
+  return Cloud.I.signedIn;
+}
+
+/// «الشيوخ» on the page of «المجلس»: the sheikhs of the branch, each a card; one touch opens his page,
+/// where the reader moves from one sheikh to the next by a swipe.
+class SheikhsSection extends StatefulWidget {
+  final int branch;
+  const SheikhsSection({super.key, required this.branch});
+  @override
+  State<SheikhsSection> createState() => _SheikhsSectionState();
+}
+
+class _SheikhsSectionState extends State<SheikhsSection> {
+  @override
+  void initState() {
+    super.initState();
+    MajlisCloud.I.start();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([MajlisCloud.I, Cloud.I]),
+      builder: (context, _) {
+        final mc = MajlisCloud.I;
+        final list = mc.visible(widget.branch);
+        final dark = isDark(context);
+        final ink = dark ? Colors.white : _ink;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(6, 18, 6, 8),
+            child: Row(children: [
+              Text(tr(widget.branch == 1 ? 'المعلّمات' : 'الشيوخ'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink)),
+              const Spacer(),
+              if (Cloud.I.isDev)
+                TextButton.icon(
+                  onPressed: () => _addSheikh(context, widget.branch),
+                  icon: const Icon(Sf.add_rounded, size: 18),
+                  label: Text(tr(widget.branch == 1 ? 'أضف معلّمة' : 'أضف شيخًا'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+            ]),
+          ),
+          if (!mc.loaded)
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+          else if (list.isEmpty)
+            _Soon(women: widget.branch == 1)
+          else
+            for (var i = 0; i < list.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _SheikhCard(
+                  s: list[i],
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SheikhsPager(branch: widget.branch, start: i))),
+                ),
+              ),
+        ]);
+      },
+    );
+  }
+}
+
+class _Soon extends StatelessWidget {
+  final bool women;
+  const _Soon({required this.women});
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+      child: Column(children: [
+        Icon(CupertinoIcons.hourglass, color: brown, size: 34),
+        const SizedBox(height: 8),
+        Text(tr(women ? 'تنضمّ المعلّمات قريبًا بإذن الله' : 'ينضمّ الشيوخ قريبًا بإذن الله'),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(tr('نختار الشيوخ المتقنين بعناية، وتُفتح الحلقات حين يكتمل ذلك.'),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: softInk(context), height: 1.7)),
+      ]),
+    );
+  }
+}
+
+class _SheikhCard extends StatelessWidget {
+  final Sheikh s;
+  final VoidCallback onTap;
+  const _SheikhCard({required this.s, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    return Pulse(
+      low: 0.98,
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+            child: Row(children: [
+              SheikhMark(s, size: 54),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800))),
+                    if (!s.shown) ...[const SizedBox(width: 6), _Chip(tr('مخفي'), softInk(context))],
+                  ]),
+                  const SizedBox(height: 3),
+                  FutureBuilder<(double, int)>(
+                    future: MajlisCloud.I.stars(s),
+                    builder: (_, v) => StarsRow(v.data?.$1 ?? 0, v.data?.$2 ?? 0, color: brown, size: 13),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(s.full ? tr('المقاعد ممتلئة • قائمة الانتظار مفتوحة') : '${tr('مقاعد متاحة')}: ${ar(s.left)}',
+                      style: TextStyle(fontSize: 12.5, color: s.full ? const Color(0xFFC62828) : softInk(context), fontWeight: FontWeight.w600)),
+                ]),
+              ),
+              Icon(Sf.chevron_left_rounded, color: softInk(context), size: 20),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String t;
+  final Color c;
+  const _Chip(this.t, this.c);
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: c.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
+        child: Text(t, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: c)),
+      );
+}
+
+/// The pages of the sheikhs of one branch, side by side: a swipe goes to the next one.
+class SheikhsPager extends StatefulWidget {
+  final int branch, start;
+  const SheikhsPager({super.key, required this.branch, required this.start});
+  @override
+  State<SheikhsPager> createState() => _SheikhsPagerState();
+}
+
+class _SheikhsPagerState extends State<SheikhsPager> {
+  late final PageController _pc = PageController(initialPage: widget.start);
+  int _i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _i = widget.start;
+  }
+
+  @override
+  void dispose() {
+    _pc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: MajlisCloud.I,
+      builder: (context, _) {
+        final list = MajlisCloud.I.visible(widget.branch);
+        if (list.isEmpty) return Scaffold(appBar: GlassAppBar(), body: const _Soon(women: false));
+        final cur = list[_i.clamp(0, list.length - 1)];
+        return Scaffold(
+          appBar: GlassAppBar(
+            title: Text(list.length > 1 ? '${ar(_i + 1)} ${tr('من')} ${ar(list.length)}' : tr(widget.branch == 1 ? 'المعلّمة' : 'الشيخ')),
+            actions: [
+              if (cur.mine || Cloud.I.isDev)
+                BarIcon(tooltip: tr('عدّل الصفحة'), icon: const Icon(Sf.edit_rounded), onPressed: () => _edit(context, cur)),
+            ],
+          ),
+          body: PageView.builder(
+            controller: _pc,
+            itemCount: list.length,
+            onPageChanged: (i) {
+              HapticFeedback.selectionClick();
+              setState(() => _i = i);
+            },
+            itemBuilder: (_, i) => SheikhPage(s: list[i]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// One sheikh's page: who he is, his stars and numbers, his seats, the way to subscribe or to wait for
+/// a seat, his reading and his ijaza, his times, and what he posts, with its likes.
+class SheikhPage extends StatefulWidget {
+  final Sheikh s;
+  const SheikhPage({super.key, required this.s});
+  @override
+  State<SheikhPage> createState() => _SheikhPageState();
+}
+
+class _SheikhPageState extends State<SheikhPage> with AutomaticKeepAliveClientMixin {
+  late Future<(double, int)> _stars = MajlisCloud.I.stars(widget.s);
+  late Future<int> _fol = MajlisCloud.I.followers(widget.s);
+
+  @override
+  bool get wantKeepAlive => true;
+
+  void _refresh() => setState(() {
+        _stars = MajlisCloud.I.stars(widget.s);
+        _fol = MajlisCloud.I.followers(widget.s);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final s = widget.s;
+    final mc = MajlisCloud.I;
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    Widget stat(String n, String t) => Expanded(
+          child: Column(children: [
+            Text(n, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 1),
+            Text(t, style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ]),
+        );
+    Widget section(String title, IconData icon, Widget child) => Container(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(icon, size: 19, color: brown),
+              const SizedBox(width: 8),
+              Text(tr(title), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 8),
+            child,
+          ]),
+        );
+    return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, bottom + 40), children: [
+      // the head: dark like the app's own cards, his mark of gold, his name, his stars and his numbers
+      Container(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF16130F)]),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: const Color(0x40D9BC70)),
+        ),
+        child: Column(children: [
+          SheikhMark(s, size: 84),
+          const SizedBox(height: 12),
+          Text(s.name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.4)),
+          if (s.riwaya.isNotEmpty)
+            Text(s.riwaya, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          FutureBuilder<(double, int)>(future: _stars, builder: (_, v) => StarsRow(v.data?.$1 ?? 0, v.data?.$2 ?? 0, size: 15)),
+          const SizedBox(height: 16),
+          Row(children: [
+            FutureBuilder<int>(future: _fol, builder: (_, v) => stat(ar(v.data ?? 0), tr('متابع'))),
+            stat(ar(s.used), tr('طالب')),
+            stat(ar(s.grads), tr('ختموا')),
+            stat(ar(s.left), tr('مقعد متاح')),
+          ]),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: _FollowButton(s: s, onChange: _refresh)),
+            const SizedBox(width: 10),
+            Expanded(child: _JoinButton(s: s)),
+          ]),
+        ]),
+      ),
+      // the days of the subscription: said plainly before anything is paid
+      Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: brown.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Sf.event_available_rounded, color: brown, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(tr('أيام اشتراكك لا تبدأ يوم الدفع، بل يوم تدخل الحلقة عند الشيخ فعلًا، فلا يضيع منك يوم. وتلغي متى شئت.'),
+                style: TextStyle(fontSize: 13, height: 1.7, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8))),
+          ),
+        ]),
+      ),
+      if (s.bio.isNotEmpty) section('عن الشيخ', Sf.person_outline_rounded, Text(s.bio, style: const TextStyle(fontSize: 14.5, height: 1.8))),
+      if (s.ijaza.isNotEmpty) section('الإجازة والسند', Sf.workspace_premium_rounded, Text(s.ijaza, style: const TextStyle(fontSize: 14.5, height: 1.8))),
+      if (s.times.isNotEmpty)
+        section(
+          'مواعيد الحلقات',
+          Sf.schedule_rounded,
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final t in s.times)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  Container(width: 6, height: 6, decoration: BoxDecoration(color: brown, shape: BoxShape.circle)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(t, style: const TextStyle(fontSize: 14.5))),
+                ]),
+              ),
+          ]),
+        ),
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(4, 20, 4, 6),
+        child: Row(children: [
+          Text(tr('المنشورات'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const Spacer(),
+          if (s.mine || Cloud.I.isDev)
+            TextButton.icon(
+              onPressed: () => _compose(context, s),
+              icon: const Icon(Sf.add_rounded, size: 18),
+              label: Text(tr('انشر'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+        ]),
+      ),
+      StreamBuilder<List<SheikhPost>>(
+        stream: mc.posts(s),
+        builder: (context, snap) {
+          final ps = snap.data ?? const <SheikhPost>[];
+          if (ps.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.all(18),
+              child: Text(tr('لم ينشر شيئًا بعد.'), textAlign: TextAlign.center, style: TextStyle(color: soft, fontSize: 13.5)),
+            );
+          }
+          return Column(children: [for (final p in ps) _PostCard(s: s, p: p)]);
+        },
+      ),
+    ]);
+  }
+}
+
+class _FollowButton extends StatelessWidget {
+  final Sheikh s;
+  final VoidCallback onChange;
+  const _FollowButton({required this.s, required this.onChange});
+  @override
+  Widget build(BuildContext context) => StreamBuilder<bool>(
+        stream: MajlisCloud.I.following(s),
+        builder: (context, v) {
+          final on = v.data == true;
+          return _GlowButton(
+            label: tr(on ? 'تتابعه' : 'تابِع'),
+            icon: on ? Sf.check_rounded : Sf.add_rounded,
+            filled: !on,
+            onTap: () async {
+              if (!await _signed(context)) return;
+              HapticFeedback.selectionClick();
+              await MajlisCloud.I.follow(s, !on);
+              onChange();
+            },
+          );
+        },
+      );
+}
+
+class _JoinButton extends StatelessWidget {
+  final Sheikh s;
+  const _JoinButton({required this.s});
+  @override
+  Widget build(BuildContext context) {
+    final mc = MajlisCloud.I;
+    if (s.full) {
+      return StreamBuilder<bool>(
+        stream: mc.waiting(s),
+        builder: (context, v) {
+          final on = v.data == true;
+          return _GlowButton(
+            label: tr(on ? 'سنُعلمك بالمقعد' : 'أعلمني بمقعد'),
+            icon: on ? Sf.notifications_active_rounded : Sf.notifications_none_rounded,
+            filled: !on,
+            onTap: () async {
+              if (!await _signed(context)) return;
+              await mc.wait(s, !on);
+              if (context.mounted && !on) toast(context, tr('سيصلك إشعار حين يتوفّر مقعد عند الشيخ'));
+            },
+          );
+        },
+      );
+    }
+    return _GlowButton(
+      label: tr('اشترك'),
+      icon: Sf.workspace_premium_rounded,
+      filled: true,
+      onTap: () {
+        if (!mc.open) {
+          toast(context, tr('الاشتراك يُفتح قريبًا بإذن الله'));
+          return;
+        }
+        toast(context, tr('الاشتراك يُفتح قريبًا بإذن الله'));
+      },
+    );
+  }
+}
+
+/// The two buttons under the sheikh's name: light gold on the dark card, or clear glass once chosen.
+class _GlowButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool filled;
+  final VoidCallback onTap;
+  const _GlowButton({required this.label, required this.icon, required this.filled, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Pulse(
+        low: 0.95,
+        child: Material(
+          color: filled ? const Color(0xFFE9CF8E) : Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(24),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: onTap,
+            child: SizedBox(
+              height: 46,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 19, color: filled ? const Color(0xFF2A2318) : Colors.white),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: filled ? const Color(0xFF2A2318) : Colors.white)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class _PostCard extends StatefulWidget {
+  final Sheikh s;
+  final SheikhPost p;
+  const _PostCard({required this.s, required this.p});
+  @override
+  State<_PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<_PostCard> {
+  late Future<int> _n = MajlisCloud.I.likes(widget.s, widget.p);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s, p = widget.p;
+    final soft = softInk(context);
+    final d = DateTime.fromMillisecondsSinceEpoch(p.at);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          SheikhMark(s, size: 34),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              Text('${ar(d.year)}/${ar(d.month)}/${ar(d.day)}', style: TextStyle(fontSize: 11.5, color: soft)),
+            ]),
+          ),
+          if (s.mine || Cloud.I.isDev)
+            IconButton(
+              tooltip: tr('احذف'),
+              icon: Icon(Sf.delete_outline_rounded, color: soft, size: 20),
+              onPressed: () => MajlisCloud.I.dropPost(s, p),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        if (p.text.isNotEmpty) Text(p.text, style: const TextStyle(fontSize: 15, height: 1.8)),
+        if (p.link.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: InkWell(
+              onTap: () => launchUrl(Uri.parse(p.link), mode: LaunchMode.externalApplication),
+              child: Row(children: [
+                Icon(Sf.play_circle_outline_rounded, color: brownOf(context), size: 20),
+                const SizedBox(width: 6),
+                Text(tr('استمع إلى التلاوة'), style: TextStyle(color: brownOf(context), fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          ),
+        StreamBuilder<bool>(
+          stream: MajlisCloud.I.liked(s, p),
+          builder: (context, v) {
+            final on = v.data == true;
+            return Row(children: [
+              IconButton(
+                icon: Icon(on ? CupertinoIcons.heart_fill : CupertinoIcons.heart, color: on ? const Color(0xFFE5484D) : soft, size: 22),
+                onPressed: () async {
+                  if (!await _signed(context)) return;
+                  HapticFeedback.lightImpact();
+                  await MajlisCloud.I.like(s, p, !on);
+                  if (mounted) setState(() => _n = MajlisCloud.I.likes(s, p));
+                },
+              ),
+              FutureBuilder<int>(future: _n, builder: (_, c) => Text(ar(c.data ?? 0), style: TextStyle(color: soft, fontWeight: FontWeight.w700))),
+            ]);
+          },
+        ),
+      ]),
+    );
+  }
+}
+
+Future<void> _compose(BuildContext context, Sheikh s) async {
+  final t = TextEditingController(), u = TextEditingController();
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.viewInsetsOf(ctx).bottom + 18),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetHeader(title: tr('منشور جديد'), onClose: () => Navigator.pop(ctx, false)),
+        TextField(controller: t, maxLines: 6, minLines: 3, decoration: InputDecoration(hintText: tr('اكتب فائدة أو كلمة لطلابك ومتابعيك'))),
+        const SizedBox(height: 8),
+        TextField(controller: u, keyboardType: TextInputType.url, decoration: InputDecoration(hintText: tr('رابط تلاوة (اختياري)'))),
+        const SizedBox(height: 14),
+        SoftButton(label: tr('انشر'), icon: Sf.send_rounded, onTap: () => Navigator.pop(ctx, true)),
+      ]),
+    ),
+  );
+  if (ok != true || (t.text.trim().isEmpty && u.text.trim().isEmpty)) return;
+  final e = await MajlisCloud.I.post(s, t.text, u.text);
+  if (context.mounted) toast(context, e ?? tr('نُشر'));
+}
+
+Future<void> _addSheikh(BuildContext context, int branch) async {
+  final n = TextEditingController(text: branch == 1 ? 'المعلّمة ' : 'الشيخ ');
+  final e = TextEditingController();
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.viewInsetsOf(ctx).bottom + 18),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetHeader(title: tr(branch == 1 ? 'أضف معلّمة' : 'أضف شيخًا'), onClose: () => Navigator.pop(ctx, false)),
+        TextField(controller: n, decoration: InputDecoration(labelText: tr('الاسم كما يظهر'))),
+        const SizedBox(height: 8),
+        TextField(
+            controller: e,
+            keyboardType: TextInputType.emailAddress,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: tr('بريده في جوجل أو آبل'), helperText: tr('حين يسجّل الدخول بهذا البريد تصير الصفحة له يعدّلها'))),
+        const SizedBox(height: 16),
+        SoftButton(label: tr('أضف'), icon: Sf.person_add_alt_1_rounded, onTap: () => Navigator.pop(ctx, true)),
+      ]),
+    ),
+  );
+  if (ok != true || n.text.trim().isEmpty || !e.text.contains('@')) return;
+  final err = await MajlisCloud.I.addSheikh(n.text, e.text, branch);
+  if (context.mounted) toast(context, err ?? tr('أُضيف، وهو مخفي حتى تُظهره'));
+}
+
+Future<void> _edit(BuildContext context, Sheikh s) async {
+  final dev = Cloud.I.isDev;
+  final name = TextEditingController(text: s.name);
+  final bio = TextEditingController(text: s.bio);
+  final ij = TextEditingController(text: s.ijaza);
+  final rw = TextEditingController(text: s.riwaya);
+  final times = TextEditingController(text: s.times.join('\n'));
+  var cap = s.cap;
+  var icon = s.icon;
+  var shown = s.shown;
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 22), children: [
+          SheetHeader(title: tr('صفحة الشيخ'), onClose: () => Navigator.pop(ctx, false)),
+          Text(tr('العلامة'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final e in kSheikhIcons.entries)
+              GestureDetector(
+                onTap: () => setS(() => icon = e.key),
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: icon == e.key ? const Color(0xFFE9CF8E) : Theme.of(ctx).colorScheme.surface,
+                    border: Border.all(color: icon == e.key ? const Color(0xFFB98A2E) : Colors.transparent, width: 2),
+                  ),
+                  child: Icon(e.value, color: const Color(0xFF2A2318), size: 24),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          if (dev) TextField(controller: name, decoration: InputDecoration(labelText: tr('الاسم'))),
+          TextField(controller: rw, decoration: InputDecoration(labelText: tr('الرواية التي يُقرئ بها (مثل: حفص عن عاصم)'))),
+          TextField(controller: bio, maxLines: 5, minLines: 2, decoration: InputDecoration(labelText: tr('نبذة عنه'))),
+          TextField(controller: ij, maxLines: 5, minLines: 2, decoration: InputDecoration(labelText: tr('الإجازة والسند'))),
+          TextField(controller: times, maxLines: 5, minLines: 2, decoration: InputDecoration(labelText: tr('مواعيد الحلقات (كل موعد في سطر)'))),
+          const SizedBox(height: 14),
+          if (dev) ...[
+            Row(children: [
+              Expanded(child: Text('${tr('أقصى عدد للطلاب')}: ${ar(cap)}', style: const TextStyle(fontWeight: FontWeight.w700))),
+              IconButton(onPressed: () => setS(() => cap = (cap - 5).clamp(5, 500)), icon: const Icon(Sf.remove_circle_outline_rounded)),
+              IconButton(onPressed: () => setS(() => cap = (cap + 5).clamp(5, 500)), icon: const Icon(Sf.add_circle_outline_rounded)),
+            ]),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: shown,
+              onChanged: (v) => setS(() => shown = v),
+              title: Text(tr('ظاهر للجميع'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(ctx, false);
+                await MajlisCloud.I.remove(s);
+              },
+              child: Text(tr('احذف الشيخ من المجلس'), style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w700)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          SoftButton(label: tr('احفظ'), icon: Sf.check_rounded, onTap: () => Navigator.pop(ctx, true)),
+        ]),
+      ),
+    ),
+  );
+  if (ok != true) return;
+  final m = <String, dynamic>{
+    'icon': icon,
+    'riwaya': rw.text.trim(),
+    'bio': bio.text.trim(),
+    'ijaza': ij.text.trim(),
+    'times': [for (final l in times.text.split('\n')) if (l.trim().isNotEmpty) l.trim()],
+    if (dev) 'name': name.text.trim(),
+    if (dev) 'cap': cap,
+    if (dev) 'shown': shown,
+  };
+  final e = await MajlisCloud.I.save(s, m);
+  if (context.mounted) toast(context, e ?? tr('حُفظت الصفحة'));
+}
+
+/// The developer's switches of «المجلس» between the phones: subscribing open or closed, and the seats.
+class MajlisDevSwitches extends StatelessWidget {
+  const MajlisDevSwitches({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: MajlisCloud.I,
+        builder: (context, _) {
+          final mc = MajlisCloud.I;
+          return Column(children: [
+            SwitchListTile(
+              value: mc.open,
+              title: Text(tr('الاشتراك مفتوح للجميع'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(tr('إذا أغلقته ظهر للناس «الاشتراك يُفتح قريبًا»'), style: const TextStyle(fontSize: 12.5)),
+              onChanged: (v) => mc.setOpen(v),
+            ),
+            ListTile(
+              title: Text(tr('حدّ المقاعد في المجلس كله'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(mc.seatsCap == 0 ? tr('بلا حدّ: حدّ كل شيخ وحده') : '${ar(mc.seatsCap)} ${tr('مقعدًا، ثم يُغلق ويُفتح الانتظار')}', style: const TextStyle(fontSize: 12.5)),
+              trailing: const Icon(Sf.edit_rounded, size: 20),
+              onTap: () async {
+                final c = TextEditingController(text: mc.seatsCap == 0 ? '' : '${mc.seatsCap}');
+                final v = await showDialog<String>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(tr('حدّ المقاعد')),
+                    content: TextField(controller: c, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: tr('اتركه فارغًا لبلا حدّ'))),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('حفظ'))),
+                    ],
+                  ),
+                );
+                if (v != null) mc.setSeats(int.tryParse(v) ?? 0);
+              },
+            ),
+          ]);
+        },
+      );
+}

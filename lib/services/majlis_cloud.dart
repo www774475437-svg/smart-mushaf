@@ -1,0 +1,228 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+
+import 'cloud.dart';
+import 'durar_store.dart';
+
+/// One sheikh (or teacher) of «المجلس», as the developer added him and as he keeps his own page.
+class Sheikh {
+  final String id;
+  final Map<String, dynamic> d;
+  const Sheikh(this.id, this.d);
+
+  String _s(String k) => '${d[k] ?? ''}';
+  int _i(String k, [int def = 0]) => (d[k] as num?)?.toInt() ?? def;
+
+  String get name => _s('name');
+  String get email => _s('email').toLowerCase();
+  int get branch => _i('branch');
+  bool get women => branch == 1;
+  String get bio => _s('bio');
+  String get ijaza => _s('ijaza');
+  String get riwaya => _s('riwaya');
+  String get icon => _s('icon').isEmpty ? 'mosque' : _s('icon');
+  List<String> get times => List<String>.from(d['times'] as List? ?? const []);
+
+  /// How many students he takes at most, and how many are with him now.
+  int get cap => _i('cap', 30);
+  int get used => _i('used');
+  int get left => (cap - used).clamp(0, cap);
+  bool get full => left <= 0;
+  int get grads => _i('grads');
+
+  /// Shown to the readers only once the developer opens it.
+  bool get shown => d['shown'] == true;
+  int get order => _i('order', 999);
+
+  bool get mine => Cloud.I.signedIn && (Cloud.I.user?.email ?? '').toLowerCase() == email && email.isNotEmpty;
+}
+
+/// A post on a sheikh's page: a word, a benefit, a recitation's link.
+class SheikhPost {
+  final String id;
+  final Map<String, dynamic> d;
+  const SheikhPost(this.id, this.d);
+  String get text => '${d['x'] ?? ''}';
+  String get link => '${d['u'] ?? ''}';
+  int get at => (d['at'] as num?)?.toInt() ?? 0;
+}
+
+/// «المجلس» between the phones: the sheikhs and their pages, who follows them, the posts and their
+/// likes, the stars, the waiting list, and the developer's switches. Kept in the app's Firebase,
+/// beside the accounts of «درر» (the same account signs in to both).
+class MajlisCloud extends ChangeNotifier {
+  MajlisCloud._();
+  static final MajlisCloud I = MajlisCloud._();
+
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  CollectionReference<Map<String, dynamic>> get _sh => _db.collection('msheikhs');
+
+  List<Sheikh> sheikhs = [];
+  bool loaded = false;
+
+  /// Whether a reader may subscribe now (the developer opens it when the sheikhs are ready).
+  bool open = false;
+
+  /// The seats of all the sheikhs together, so the circles grow step by step.
+  int seatsCap = 0;
+  StreamSubscription? _a, _b;
+
+  Future<void> start() async {
+    if (_a != null) return;
+    await Cloud.I.init();
+    try {
+      _a = _sh.orderBy('order').snapshots().listen((q) {
+        sheikhs = [for (final x in q.docs) Sheikh(x.id, x.data())];
+        loaded = true;
+        notifyListeners();
+      }, onError: (_) {
+        loaded = true;
+        notifyListeners();
+      });
+      _b = _db.collection('config').doc('majlis').snapshots().listen((d) {
+        final m = d.data() ?? const {};
+        open = m['open'] == true;
+        seatsCap = (m['seats'] as num?)?.toInt() ?? 0;
+        notifyListeners();
+      }, onError: (_) {});
+    } catch (_) {
+      loaded = true;
+      notifyListeners();
+    }
+  }
+
+  /// The sheikhs a reader sees: those the developer showed, of one branch; the developer sees all.
+  List<Sheikh> visible(int branch) => [
+        for (final s in sheikhs)
+          if (s.branch == branch && (s.shown || Cloud.I.isDev || s.mine)) s,
+      ];
+
+  Sheikh? get me => sheikhs.where((s) => s.mine).firstOrNull;
+
+  // ---------------- the developer ----------------
+
+  Future<String?> addSheikh(String name, String email, int branch) async {
+    try {
+      await _sh.add({
+        'name': name.trim(),
+        'email': email.trim().toLowerCase(),
+        'branch': branch,
+        'cap': 30,
+        'used': 0,
+        'shown': false,
+        'order': sheikhs.length + 1,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      });
+      return null;
+    } catch (_) {
+      return 'تعذّر الحفظ، تأكد من الإنترنت';
+    }
+  }
+
+  Future<void> setOpen(bool v) => _db.collection('config').doc('majlis').set({'open': v}, SetOptions(merge: true));
+  Future<void> setSeats(int v) => _db.collection('config').doc('majlis').set({'seats': v}, SetOptions(merge: true));
+  Future<void> remove(Sheikh s) => _sh.doc(s.id).delete();
+
+  /// The developer changes anything; the sheikh changes his own page (not who he is, nor his seats taken).
+  Future<String?> save(Sheikh s, Map<String, dynamic> m) async {
+    try {
+      await _sh.doc(s.id).set(m, SetOptions(merge: true));
+      return null;
+    } catch (_) {
+      return 'تعذّر الحفظ، تأكد من الإنترنت';
+    }
+  }
+
+  // ---------------- following, posts, likes, stars, waiting ----------------
+
+  String get _uid => Cloud.I.uid;
+
+  Stream<bool> following(Sheikh s) =>
+      _uid.isEmpty ? Stream.value(false) : _sh.doc(s.id).collection('followers').doc(_uid).snapshots().map((d) => d.exists);
+
+  Future<void> follow(Sheikh s, bool on) async {
+    if (_uid.isEmpty) return;
+    final r = _sh.doc(s.id).collection('followers').doc(_uid);
+    on ? await r.set({'at': DateTime.now().millisecondsSinceEpoch, 'm': DurarStore.I.shownName}) : await r.delete();
+  }
+
+  Future<int> followers(Sheikh s) async {
+    try {
+      return (await _sh.doc(s.id).collection('followers').count().get()).count ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Stream<List<SheikhPost>> posts(Sheikh s) => _sh
+      .doc(s.id)
+      .collection('posts')
+      .orderBy('at', descending: true)
+      .limit(60)
+      .snapshots()
+      .map((q) => [for (final x in q.docs) SheikhPost(x.id, x.data())]);
+
+  Future<String?> post(Sheikh s, String text, String link) async {
+    try {
+      await _sh.doc(s.id).collection('posts').add({'x': text.trim(), 'u': link.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
+      return null;
+    } catch (_) {
+      return 'تعذّر النشر، تأكد من الإنترنت';
+    }
+  }
+
+  Future<void> dropPost(Sheikh s, SheikhPost p) => _sh.doc(s.id).collection('posts').doc(p.id).delete();
+
+  DocumentReference<Map<String, dynamic>> _like(Sheikh s, SheikhPost p) =>
+      _sh.doc(s.id).collection('posts').doc(p.id).collection('likes').doc(_uid);
+
+  Stream<bool> liked(Sheikh s, SheikhPost p) => _uid.isEmpty ? Stream.value(false) : _like(s, p).snapshots().map((d) => d.exists);
+
+  Future<void> like(Sheikh s, SheikhPost p, bool on) async {
+    if (_uid.isEmpty) return;
+    on ? await _like(s, p).set({'at': DateTime.now().millisecondsSinceEpoch}) : await _like(s, p).delete();
+  }
+
+  Future<int> likes(Sheikh s, SheikhPost p) async {
+    try {
+      return (await _sh.doc(s.id).collection('posts').doc(p.id).collection('likes').count().get()).count ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// The stars, as the App Store shows them: the mean of all, and how many gave them.
+  Future<(double, int)> stars(Sheikh s) async {
+    try {
+      final r = await _sh.doc(s.id).collection('ratings').aggregate(average('s'), count()).get();
+      return (r.getAverage('s') ?? 0.0, r.count ?? 0);
+    } catch (_) {
+      return (0.0, 0);
+    }
+  }
+
+  Future<void> rate(Sheikh s, int stars, String text) async {
+    if (_uid.isEmpty) return;
+    await _sh.doc(s.id).collection('ratings').doc(_uid).set({'s': stars.clamp(1, 5), 'x': text.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
+  }
+
+  /// «أعلمني إذا توفّر مقعد»: kept on the sheikh's waiting list until a seat opens.
+  Stream<bool> waiting(Sheikh s) =>
+      _uid.isEmpty ? Stream.value(false) : _sh.doc(s.id).collection('waiting').doc(_uid).snapshots().map((d) => d.exists);
+
+  Future<void> wait(Sheikh s, bool on) async {
+    if (_uid.isEmpty) return;
+    final r = _sh.doc(s.id).collection('waiting').doc(_uid);
+    on ? await r.set({'at': DateTime.now().millisecondsSinceEpoch, 'm': DurarStore.I.shownName}) : await r.delete();
+  }
+
+  Future<int> waitingCount(Sheikh s) async {
+    try {
+      return (await _sh.doc(s.id).collection('waiting').count().get()).count ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+}
