@@ -20,6 +20,27 @@ def get(p):
 
 aid = [a for a in get(f'/v1/apps?filter[bundleId]={BID}')['data'] if a['attributes']['bundleId'] == BID][0]['id']
 
+# صفحة المتجر: كل نسخة وحالها عند أبل، والبناء المرفق بها، وعدد صورها (قراءة فقط)
+print('== store versions')
+for v in get(f'/v1/apps/{aid}/appStoreVersions?limit=12').get('data', []):
+    va = v['attributes']
+    st = va.get('appStoreState')
+    print('STORE', va.get('platform'), va.get('versionString'), st)
+    if st in ('READY_FOR_SALE', 'REPLACED_WITH_NEW_VERSION'):
+        continue
+    b = (get(f"/v1/appStoreVersions/{v['id']}/build").get('data') or {}).get('attributes', {})
+    print('   build', b.get('version'), b.get('processingState'))
+    for l in get(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations").get('data', []):
+        la = l['attributes']
+        print('   texts', la.get('locale'), 'description=', len(la.get('description') or ''), 'whatsNew=', len(la.get('whatsNew') or ''))
+        for ss in get(f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets").get('data', []):
+            sh = get(f"/v1/appScreenshotSets/{ss['id']}/appScreenshots").get('data', [])
+            print('   pictures', ss['attributes'].get('screenshotDisplayType'), len(sh),
+                  sorted({(x['attributes'].get('assetDeliveryState') or {}).get('state') or '?' for x in sh}),
+                  [x['attributes'].get('fileName') for x in sh][:3])
+for sub in get(f'/v1/apps/{aid}/reviewSubmissions?limit=6').get('data', []):
+    print('REVIEW', sub['attributes'].get('platform'), sub['attributes'].get('state'), sub['attributes'].get('submittedDate'))
+
 print('== builds')
 bs = get(f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=10&include=buildBetaDetail,preReleaseVersion')
 inc = {(i['type'], i['id']): i['attributes'] for i in bs.get('included', [])}
