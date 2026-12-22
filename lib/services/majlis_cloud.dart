@@ -129,6 +129,7 @@ class MajlisCloud extends ChangeNotifier {
   }
 
   Future<void> setOpen(bool v) => _db.collection('config').doc('majlis').set({'open': v}, SetOptions(merge: true));
+  Future<void> setShown(bool v) => _db.collection('config').doc('majlis').set({'shown': v}, SetOptions(merge: true));
   Future<void> setPrice(int v) => _db.collection('config').doc('majlis').set({'price': v}, SetOptions(merge: true));
   Future<void> setKuraimi(String v) => _db.collection('config').doc('majlis').set({'kuraimi': v.trim()}, SetOptions(merge: true));
   Future<void> setSeats(int v) => _db.collection('config').doc('majlis').set({'seats': v}, SetOptions(merge: true));

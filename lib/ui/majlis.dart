@@ -249,10 +249,13 @@ class _MajlisScreenState extends State<MajlisScreen> {
           subtitle: tr('المشتركون والقنوات والدخل والإحصاءات'),
           onTap: () => _go(const DevDashboard())),
       SwitchListTile(
-          value: !st.hidden,
-          title: Text(tr('إظهار «المجلس» للمتابعين'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
-          subtitle: Text(tr('إذا أخفيته بقي ظاهرًا للمشترك ولك'), style: const TextStyle(fontSize: 12.5)),
-          onChanged: (v) => st.setHidden(!v)),
+          value: st.remoteOn,
+          title: Text(tr('إظهار «المجلس» للجميع'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+          subtitle: Text(tr('يظهر في التطبيق عند كل الناس، وإذا أخفيته بقي ظاهرًا لك وللمشتركين'), style: const TextStyle(fontSize: 12.5)),
+          onChanged: (v) {
+            st.setShownForAll(v);
+            MajlisCloud.I.setShown(v);
+          }),
       SwitchListTile(
           value: st.pmLocked,
           title: Text(tr('قفل الخاص على جميع الشيوخ'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),

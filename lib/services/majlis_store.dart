@@ -391,15 +391,28 @@ class MajlisStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether «المجلس» shows for everyone: the developer's switch, kept in config/majlis (one read when
+  /// the app opens, without the database library).
   Future<void> _fetchFlags() async {
     try {
-      final r = await http.get(Uri.parse('${kSite}flags.json')).timeout(const Duration(seconds: 12));
+      final r = await http
+          .get(Uri.parse('https://firestore.googleapis.com/v1/projects/tibyan-quran/databases/(default)/documents/config/majlis'))
+          .timeout(const Duration(seconds: 12));
       if (r.statusCode != 200) return;
-      final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
-      remoteOn = j['majlis'] != false;
+      final f = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['fields'] as Map? ?? const {};
+      remoteOn = (f['shown'] as Map?)?['booleanValue'] != false;
       _p?.setBool('majlisRemote', remoteOn);
       _syncVisible();
+      notifyListeners();
     } catch (_) {}
+  }
+
+  /// The developer shows or hides «المجلس» for everyone (he and the subscribers always see it).
+  void setShownForAll(bool v) {
+    remoteOn = v;
+    _p?.setBool('majlisRemote', v);
+    _syncVisible();
+    notifyListeners();
   }
 
   /// A certificate by its number, in any circle.
