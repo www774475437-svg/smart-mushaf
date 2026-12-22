@@ -20,6 +20,7 @@ import '../services/audio.dart';
 import '../services/pip.dart';
 import '../services/cloud.dart';
 import '../services/settings.dart';
+import '../services/surah_dur.dart';
 import '../services/tr.dart';
 import '../services/word_timing.dart';
 import 'browse_kit.dart';
@@ -1053,55 +1054,77 @@ class _Watch extends StatelessWidget {
           padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
           child: Text(tr('التالي'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
         ),
-        // every surah, from الفاتحة to الناس, in one list that opens at the next one: up for those before,
-        // down for those after; a touch plays it here, on this page
-        _SurahRail(now: s!, reciter: r, screen: screen, surahMark: surahMark),
       ],
     ];
 
-    // the list of surahs goes on to the very bottom of the screen, with no edge cutting it
-    final railLast = next.isNotEmpty || (s != null && a.customTitle == null);
-    return ListView(
-      padding: EdgeInsets.only(bottom: railLast ? 0 : MediaQuery.paddingOf(context).bottom + 28),
-      children: [stage, for (final w in rest) Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: w)],
+    // the surahs are rows of this one list, not a list inside it: the page scrolls as one, light and
+    // smooth. First those after the one playing, then, from the start of the mushaf, those before it.
+    final railOn = next.isNotEmpty || (s != null && a.customTitle == null);
+    final now = s ?? 0;
+    final after = railOn ? [for (var n = now + 1; n <= 114; n++) n] : const <int>[];
+    final before = railOn ? [for (var n = 1; n < now; n++) n] : const <int>[];
+    final nextN = after.firstWhere((n) => r.hasSurah(n), orElse: () => -1);
+    final head = [stage, for (final w in rest) Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: w)];
+    final fromStart = after.isNotEmpty && before.isNotEmpty;
+    final count = head.length + after.length + (fromStart ? 1 : 0) + before.length;
+    return ListenableBuilder(
+      listenable: Listenable.merge([WatchBgs.I, SurahDur.I]),
+      builder: (context, _) {
+        final real = WatchBgs.I.library;
+        return ListView.builder(
+          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 28),
+          itemCount: count,
+          itemBuilder: (context, i) {
+            if (i < head.length) return head[i];
+            var j = i - head.length;
+            int n;
+            if (j < after.length) {
+              n = after[j];
+            } else {
+              j -= after.length;
+              if (fromStart && j == 0) {
+                return Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 22, 14, 6),
+                  child: Text(tr('من أول المصحف'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
+                );
+              }
+              n = before[j - (fromStart ? 1 : 0)];
+            }
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: RepaintBoundary(
+                child: _RailRow(
+                  n: n,
+                  reciter: r,
+                  isNext: n == nextN,
+                  first: n == after.firstOrNull || n == before.firstOrNull,
+                  real: real,
+                  screen: screen,
+                  surahMark: surahMark,
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
 
-/// Every surah of the reciter in one list, each on a real picture or a moving scene of its own.
-/// It opens at the surah after the one playing; when it reaches its top or bottom the page goes on moving.
-class _SurahRail extends StatefulWidget {
-  final int now;
+/// One surah of the reciter on the watch page: its own picture or moving scene with the surah's name
+/// written on it, its length in the corner as a video's, and the number of its ayahs above that.
+/// A surah the reciter has not recorded shows faint; a touch on it says so.
+class _RailRow extends StatelessWidget {
+  final int n;
   final Reciter reciter;
+  final bool isNext, first;
+  final List<WatchBg> real;
   final Widget Function(WatchBg bg, Widget child, {double radius}) screen;
   final Widget Function(int n, double size, Color tint) surahMark;
-  const _SurahRail({required this.now, required this.reciter, required this.screen, required this.surahMark});
-  @override
-  State<_SurahRail> createState() => _SurahRailState();
-}
-
-class _SurahRailState extends State<_SurahRail> {
-  static const double _row = 112;
-  late final ScrollController _c;
-
-  List<int> get _all => [for (var n = 1; n <= 114; n++) if (widget.reciter.hasSurah(n)) n];
-
-  @override
-  void initState() {
-    super.initState();
-    final all = _all;
-    final i = all.indexWhere((n) => n > widget.now);
-    _c = ScrollController(initialScrollOffset: math.max(0, i) * _row);
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  const _RailRow({required this.n, required this.reciter, required this.isNext, required this.first, required this.real, required this.screen, required this.surahMark});
 
   /// A real picture or moving scene for each surah, never the same one twice in a row.
-  WatchBg _bgFor(int n, List<WatchBg> real) {
+  WatchBg _bgFor(int n) {
     if (real.isEmpty) return kScenes[n % kScenes.length];
     return real[(n * 5) % real.length];
   }
@@ -1114,96 +1137,75 @@ class _SurahRailState extends State<_SurahRail> {
     final ink = dark ? Colors.white : const Color(0xFF1C1810);
     final soft = softInk(context);
     final acc = brownOf(context);
-    final all = _all;
-    final nextN = all.firstWhere((n) => n > widget.now, orElse: () => -1);
-    // as tall as the screen under the player's buttons: scrolled to its end, the page shows only the list,
-    // reaching the bottom edge of the screen
-    final mq = MediaQuery.of(context);
-    final h = math.min(mq.size.height - mq.padding.top - 76, all.length * _row + mq.padding.bottom + 24);
-    return ListenableBuilder(
-      listenable: WatchBgs.I,
-      builder: (context, _) {
-        final real = WatchBgs.I.library;
-        return SizedBox(
-          height: h,
-          child: NotificationListener<OverscrollNotification>(
-            // at the list's own top or bottom, the drag carries on into the page around it
-            onNotification: (n) {
-              final outer = Scrollable.maybeOf(context)?.position;
-              if (outer != null && n.dragDetails != null) {
-                outer.jumpTo((outer.pixels + n.overscroll).clamp(outer.minScrollExtent, outer.maxScrollExtent));
-              }
-              return true;
-            },
-            child: ListView.builder(
-              controller: _c,
-              physics: const ClampingScrollPhysics(),
-              itemExtent: _row,
-              padding: EdgeInsets.only(bottom: mq.padding.bottom + 24),
-              itemCount: all.length,
-              itemBuilder: (context, i) {
-                final n = all[i];
-                final isNow = n == widget.now;
-                final isNext = n == nextN;
-                final bg = isNow || isNext ? WatchBgs.I.current : _bgFor(n, real);
-                final tint = bg.light ? const Color(0xFF1C1810) : Colors.white;
-                Widget chip(String t) => Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                      decoration: BoxDecoration(color: acc, borderRadius: BorderRadius.circular(7)),
-                      child: Text(tr(t), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: dark ? const Color(0xFF1B1408) : Colors.white)),
-                    );
-                return InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: isNow
-                      ? null
-                      : () {
-                          HapticFeedback.selectionClick();
-                          if (!isNext) WatchBgs.I.choose(bg);
-                          a.playSurah(n, reciter: a.playingReciter);
-                        },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: ink.withValues(alpha: 0.07)))),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(
-                        width: 164,
-                        child: widget.screen(
-                            bg,
-                            Stack(fit: StackFit.expand, children: [
-                              ColoredBox(color: Colors.black.withValues(alpha: bg.light ? 0.06 : 0.22)),
-                              Center(child: FittedBox(child: Padding(padding: const EdgeInsets.all(10), child: widget.surahMark(n, 30, tint)))),
-                              if (isNow || isNext) PositionedDirectional(top: 6, start: 6, child: chip(isNow ? 'تُتلى الآن' : 'التالي')),
-                              PositionedDirectional(
-                                bottom: 6,
-                                end: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(6)),
-                                  child: Text('${ar(q.surahCount[n])} ${tr('آية')}', style: const TextStyle(fontSize: 10.5, color: Colors.white, fontWeight: FontWeight.w600)),
-                                ),
-                              ),
-                            ]),
-                            radius: 12),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(surahName(n),
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: isNow ? acc : ink, height: 1.4)),
-                          Text(widget.reciter.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: soft, height: 1.5)),
-                          const SizedBox(height: 3),
-                          Text(isNow ? tr('تُتلى الآن') : isNext ? tr('السورة التالية · القارئ نفسه') : tr(bg.name),
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: acc, fontWeight: FontWeight.w700)),
+    final has = reciter.hasSurah(n);
+    final bg = isNext ? WatchBgs.I.current : _bgFor(n);
+    final tint = bg.light ? const Color(0xFF1C1810) : Colors.white;
+    final secs = has ? SurahDur.I.of(reciter, n) : null;
+    Widget chip(String t) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+          decoration: BoxDecoration(color: acc, borderRadius: BorderRadius.circular(7)),
+          child: Text(tr(t), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: dark ? const Color(0xFF1B1408) : Colors.white)),
+        );
+    Widget badge(String t) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.62), borderRadius: BorderRadius.circular(6)),
+          child: Text(t, style: const TextStyle(fontSize: 10.5, color: Colors.white, fontWeight: FontWeight.w700, height: 1.35)),
+        );
+    return SizedBox(
+      height: 112,
+      child: Opacity(
+        opacity: has ? 1 : 0.45,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            if (!has) {
+              showNoSurahNotice(context);
+              return;
+            }
+            HapticFeedback.selectionClick();
+            if (!isNext) WatchBgs.I.choose(bg);
+            a.playSurah(n, reciter: a.playingReciter);
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: ink.withValues(alpha: 0.07)))),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: 164,
+                child: screen(
+                    bg,
+                    Stack(fit: StackFit.expand, children: [
+                      ColoredBox(color: Colors.black.withValues(alpha: bg.light ? 0.06 : 0.22)),
+                      Center(child: FittedBox(child: Padding(padding: const EdgeInsets.all(10), child: surahMark(n, 30, tint)))),
+                      if (isNext) PositionedDirectional(top: 6, start: 6, child: chip('التالي')),
+                      // the length of the recitation, where a video shows its own, and the ayahs above it
+                      PositionedDirectional(
+                        bottom: 6,
+                        end: 6,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                          badge('${ar(q.surahCount[n])} ${tr('آية')}'),
+                          if (secs != null) ...[const SizedBox(height: 3), badge(durLabel(secs))],
                         ]),
                       ),
+                      if (!has)
+                        const Center(child: Icon(Sf.volume_off_rounded, color: Colors.white, size: 26)),
                     ]),
-                  ),
-                );
-              },
-            ),
+                    radius: 12),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(surahName(n), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ink, height: 1.4)),
+                  Text(reciter.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: soft, height: 1.5)),
+                  const SizedBox(height: 3),
+                  Text(!has ? tr('غير متوفرة بصوت هذا القارئ') : isNext ? tr('السورة التالية · القارئ نفسه') : tr(bg.name),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: has ? acc : soft, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ]),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

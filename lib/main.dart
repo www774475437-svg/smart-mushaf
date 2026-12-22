@@ -213,6 +213,8 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     if (e == _lastErr) return;
     _lastErr = e;
     if (e != null && mounted && (e.contains('الإنترنت') || e.contains('الاتصال'))) showNetNotice(context);
+    // a surah the reciter has not recorded: the same notice in the middle, with a muted voice
+    if (e != null && mounted && e.contains('غير متوفرة')) showNoSurahNotice(context);
   }
 
   @override

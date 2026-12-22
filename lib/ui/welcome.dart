@@ -19,7 +19,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   void _done() {
     AppSettings.I.seenWelcome = true;
-    AppSettings.I.seenNew = kNewsId;
     widget.onDone();
   }
 

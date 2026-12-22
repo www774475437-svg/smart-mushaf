@@ -145,7 +145,7 @@ class Reciters extends ChangeNotifier {
       sub: 'عبدالله الأسمري وصابر عبدالحكم');
 
   /// The murattal mushaf of الشيخ يحيى الحجوري, kept surah by surah in the app's own store.
-  final Reciter hajuri = const Reciter('st:hajuri', 'يحيى الحجوري', RecKind.surah,
+  final Reciter hajuri = const Reciter('st:hajuri', 'الشيخ يحيى الحجوري', RecKind.surah,
       'https://www774475437-svg.github.io/smart-mushaf/hajuri/',
       sub: 'مصحف مرتل • سورة كاملة');
 

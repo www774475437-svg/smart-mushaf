@@ -1540,7 +1540,7 @@ Timer? _netTimer;
 
 /// Wherever something in the app needs the network and does not find it: a crossed network mark
 /// in a pane of glass in the middle of the page, «تأكد من اتصال الشبكة» under it, gone after a few seconds.
-void showNetNotice(BuildContext c) {
+void showNetNotice(BuildContext c, {IconData? icon, String? text}) {
   final overlay = Overlay.maybeOf(c, rootOverlay: true);
   if (overlay == null) return;
   _netTimer?.cancel();
@@ -1563,9 +1563,9 @@ void showNetNotice(BuildContext c) {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Sf.wifi_off_rounded, size: 54, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+                    Icon(icon ?? Sf.wifi_off_rounded, size: 54, color: dark ? Colors.white : const Color(0xFF1F1B14)),
                     const SizedBox(height: 12),
-                    Text(tr('تأكد من اتصال الشبكة'),
+                    Text(text ?? tr('تأكد من اتصال الشبكة'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontFamily: 'Tajawal',
@@ -1592,6 +1592,10 @@ void showNetNotice(BuildContext c) {
     }
   });
 }
+
+/// A surah the chosen reciter has not recorded.
+void showNoSurahNotice(BuildContext c) =>
+    showNetNotice(c, icon: Sf.volume_off_rounded, text: '${tr('هذه السورة غير متوفرة بصوت هذا القارئ')}\n${tr('جرّب سورة أخرى')}');
 
 /// A ring of progress that is alive: a point of light travels along what is done, and the ring breathes.
 class ProgressRing extends StatefulWidget {

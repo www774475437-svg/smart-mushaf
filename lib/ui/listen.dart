@@ -217,7 +217,7 @@ class _ListenScreenState extends State<ListenScreen> {
                               label: Text(surahName(s)),
                               onPressed: () {
                                 AudioCtl.I.playSurah(s);
-                                toast(context, 'تشغيل سورة ${surahName(s)}');
+                                if (Reciters.I.current.hasSurah(s)) toast(context, 'تشغيل سورة ${surahName(s)}');
                               },
                             ),
                           ),

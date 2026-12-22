@@ -15,6 +15,7 @@ import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart' show kLibraryUrl;
 import 'settings.dart';
+import 'surah_dur.dart';
 import '../ui/app_icon.dart' show AppIconSwitch, kAppIcons;
 
 class AudioCtl extends ChangeNotifier {
@@ -216,17 +217,17 @@ class AudioCtl extends ChangeNotifier {
     _selId = r.id;
     final q = QuranData.I;
     error = null;
+    if (!r.hasSurah(s)) {
+      error = 'هذه السورة غير متوفرة بصوت هذا القارئ';
+      notifyListeners();
+      return;
+    }
     if (r.perAyah || r.timed) {
       if (reciter != null && Reciters.I.currentId != r.id) Reciters.I.select(r.id);
       await playRange(q.surahStart[s], q.surahEndG(s), continueAfter: true);
       return;
     }
     _timing = null;
-    if (!r.hasSurah(s)) {
-      error = 'هذه السورة غير متوفرة بصوت هذا القارئ';
-      notifyListeners();
-      return;
-    }
     _queue = [];
     currentG = null;
     surahPlaying = s;
@@ -238,7 +239,8 @@ class AudioCtl extends ChangeNotifier {
       await player.stop();
       await player.setLoopMode(AppSettings.I.repeatRange == 0 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(AppSettings.I.speed);
-      await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name));
+      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name));
+      if (len != null) SurahDur.I.record(r, s, len);
       player.play();
     } catch (e) {
       error = 'تعذّر تشغيل السورة، تأكد من الاتصال بالإنترنت';
@@ -358,8 +360,9 @@ class AudioCtl extends ChangeNotifier {
       _timing = null;
       await player.setLoopMode(st.repeatRange == 0 && whole && a1 <= 1 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(st.speed);
-      await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name),
+      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name),
           initialPosition: Duration(milliseconds: from));
+      if (len != null) SurahDur.I.record(r, s, len);
       _timedSurah = s;
       _stopAtMs = whole ? null : endOf(a2);
       _loopFromMs = st.repeatRange == 0 && !whole ? from : null;

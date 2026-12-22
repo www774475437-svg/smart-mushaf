@@ -442,7 +442,7 @@ class ReciterSurahsScreen extends StatelessWidget {
                       borderRadius: BorderRadius.vertical(top: Radius.circular(first ? 26 : 0), bottom: Radius.circular(last ? 26 : 0))),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    onTap: has ? () => play(s) : null,
+                    onTap: has ? () => play(s) : () => showNoSurahNotice(context),
                     child: Column(children: [
                       Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 8, 6),
@@ -457,6 +457,11 @@ class ReciterSurahsScreen extends StatelessWidget {
                                 Text(tr('محمّلة • تعمل بدون إنترنت'), style: TextStyle(fontSize: 12, color: soft)),
                             ]),
                           ),
+                          if (!has)
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Icon(Sf.volume_off_rounded, size: 22, color: soft),
+                            ),
                           if (has) ...[
                             // the download, or its progress, or its removal once it is on the phone
                             if (prog != null)
