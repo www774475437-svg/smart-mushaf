@@ -19,6 +19,7 @@ import '../services/recite_matcher.dart';
 import '../services/store.dart';
 import 'browse_kit.dart' show brownOf, softInk;
 import 'common.dart';
+import 'hints.dart';
 import 'hifz_extras.dart';
 import 'memorize.dart';
 import 'mushaf_lines.dart';
@@ -119,6 +120,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Hints.show(context, 'tasmee_modes', tr('زر «أوضاع الحفظ والتسميع» في الأعلى يختار طريقة التسميع، وزر الخيارات بجانبه يضبطها كما تحب.'),
+          icon: Sf.tune_rounded);
+    });
     keepBarAway(context);
     page = widget.page.clamp(1, 604);
     _build();
@@ -168,6 +174,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   @override
   void dispose() {
+    Hints.drop('tasmee_modes');
     on = false;
     _tick?.cancel();
     _buzz?.cancel();

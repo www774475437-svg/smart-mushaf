@@ -26,6 +26,7 @@ import 'package:quick_actions/quick_actions.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'ui/welcome.dart';
 import 'ui/permissions.dart';
+import 'ui/hints.dart';
 import 'ui/home.dart';
 import 'ui/listen.dart';
 import 'ui/library.dart';
@@ -240,6 +241,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         Future.delayed(const Duration(milliseconds: 1200), () {
           if (mounted) maybeAskFirstPermissions(context);
         });
+        Hints.followTabs(context);
       }
     });
     if (WidgetBridge.supported) {

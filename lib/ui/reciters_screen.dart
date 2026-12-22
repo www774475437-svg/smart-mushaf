@@ -9,6 +9,7 @@ import '../services/audio.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'hints.dart';
 import 'watch_kit.dart' show ReciterDots, ReciterDotsKey;
 
 class RecitersScreen extends StatefulWidget {
@@ -244,7 +245,18 @@ class _AllTabState extends State<_AllTab> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Hints.show(context, 'reciter_dots', tr('النقطة الخضراء بجانب القارئ تعني أن كلماته موزونة فتضيء الكلمة مع صوته، والذهبية أن التفسير والترجمة موزونان معه.'),
+          icon: Sf.graphic_eq_rounded);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => Reciters.I.loadAll());
+  }
+
+  @override
+  void dispose() {
+    Hints.drop('reciter_dots');
+    super.dispose();
   }
 
   @override

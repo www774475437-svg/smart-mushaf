@@ -208,6 +208,11 @@ class AppSettings extends ChangeNotifier {
   /// For the store pictures (--dart-define=SHOTS=1): no hints over the pages.
   static const bool shots = String.fromEnvironment('SHOTS') == '1';
   bool hintSeen(String id) => shots || (_p.getStringList('hintsSeen') ?? const []).contains(id);
+  void resetHints() {
+    _p.remove('hintsSeen');
+    notifyListeners();
+  }
+
   void closeHint(String id) {
     final l = [...(_p.getStringList('hintsSeen') ?? const <String>[])];
     if (!l.contains(id)) l.add(id);

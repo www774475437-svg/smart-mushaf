@@ -26,6 +26,7 @@ import '../services/word_timing.dart';
 import 'browse_kit.dart';
 import 'car_mode.dart';
 import 'common.dart';
+import 'hints.dart';
 import 'mushaf_ayah.dart';
 import 'stage_controls.dart';
 import 'chroma_page.dart' show ChromaName;
@@ -292,10 +293,16 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     AppSettings.I.addListener(_on);
     if (widget.watch) WidgetsBinding.instance.addPostFrameCallback((_) => _firstTime());
     _armPip();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Hints.show(context, 'watch_tap', tr('اضغط على المقطع مرة لتظهر أزراره، ومرتين ليملأ الشاشة. واختر أي سورة من القائمة تحته لتُتلى هنا.'),
+          icon: Sf.touch_app_rounded);
+    });
   }
 
   @override
   void dispose() {
+    Hints.drop('watch_tap');
     AudioCtl.I.removeListener(_on);
     Reciters.I.removeListener(_on);
     AppSettings.I.removeListener(_on);

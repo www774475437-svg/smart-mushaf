@@ -24,6 +24,7 @@ import 'reciters_screen.dart';
 import '../services/majlis_store.dart';
 import 'topics_screen.dart';
 import 'welcome.dart';
+import 'hints.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -274,6 +275,17 @@ class SettingsScreen extends StatelessWidget {
             title: tr('الأجر بالنشر'),
             subtitle: tr('ادعُ غيرك إلى التطبيق'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareAppScreen())),
+          ),
+          // every tip of the app shows again, one at a time, where it belongs
+          GroupTile(
+            icon: Sf.lightbulb_outline_rounded,
+            color: const Color(0xFFE0A400),
+            title: tr('أعد التلميحات'),
+            subtitle: tr('تظهر لك تلميحات التطبيق من جديد، كل واحدة في مكانها'),
+            onTap: () {
+              Hints.reset();
+              toast(context, tr('ستظهر التلميحات من جديد'));
+            },
           ),
           GroupTile(
             icon: Sf.info_outline_rounded,

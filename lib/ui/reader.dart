@@ -108,11 +108,18 @@ class _MushafScreenState extends State<MushafScreen> {
     'reader_books': 'اضغط على الاسم في أعلى الصفحة لتقرأ كل آية وتحتها تفسيرها أو ترجمتها.',
     'reader_mic': 'الزر المستدير أسفل الصفحة يبدأ تسميع هذه الصفحة من حفظك.',
     'book_pinch': 'باعد أو قارب بين إصبعين لتكبير أو تصغير حجم النص.',
+    'reader_tap': 'اضغط على الصفحة مرة لتخفي الأزرار وتقرأ بلا شيء فوقها، واضغط مرة أخرى لتعود.',
+    'reader_name': 'اضغط على اسم المصحف في الأعلى لتختار الرواية والطبعة، أو لتقرأ مع التفسير والترجمة.',
+    'reader_menu': 'زر الخطوط الثلاثة في الأعلى يفتح الفهرس: السور والأجزاء وعلاماتك وملاحظاتك. وبجانبه زر علامة الصفحة.',
+    'reader_auto': 'زر السهمين في الأعلى يمرّر الصفحة وحدها ببطء وأنت تقرأ، وتضبط سرعته من خيارات القراءة.',
+    'reader_head': 'اضغط على اسم السورة في أعلى الصفحة ليفتح لك الفهرس على مكانك.',
   };
 
   void _pickHint() {
     final st = AppSettings.I;
-    final order = st.books.isNotEmpty ? ['book_pinch'] : ['reader_long', 'reader_double', 'reader_books', 'reader_mic'];
+    final order = st.books.isNotEmpty
+        ? ['book_pinch']
+        : ['reader_long', 'reader_tap', 'reader_name', 'reader_menu', 'reader_double', 'reader_head', 'reader_auto', 'reader_books', 'reader_mic'];
     _hint = null;
     for (final h in order) {
       if (!st.hintSeen(h)) {
