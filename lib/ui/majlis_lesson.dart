@@ -19,6 +19,7 @@ import 'common.dart';
 import 'glass_sheet.dart';
 import 'majlis.dart' show askText, dateText;
 import 'majlis_book.dart' show bookingState, trialText;
+import 'majlis_family.dart';
 import 'majlis_live.dart';
 import 'majlis_sheikhs.dart' show SheikhMark;
 import 'mushaf_lines.dart';
@@ -691,7 +692,7 @@ class StudentFileScreen extends StatelessWidget {
     return Scaffold(
       appBar: GlassAppBar(title: Text(sheikh ? b.name : tr('دروسي عند الشيخ'))),
       body: StreamBuilder<List<Lesson>>(
-        stream: LessonCloud.I.lessons(s, b.uid),
+        stream: LessonCloud.I.lessons(s, b.uid, sheikh: sheikh),
         builder: (context, snap) {
           final raw = snap.data ?? const <Lesson>[];
           final all = [for (final l in raw) if (l.kind != 'private') l];
@@ -729,6 +730,8 @@ class StudentFileScreen extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             TrackCard(s: s, b: b, sheikh: sheikh),
+            const SizedBox(height: 12),
+            FamilyDoors(s: s, b: b, sheikh: sheikh),
             const SizedBox(height: 12),
             SoftCard(
               radius: 22,
@@ -836,7 +839,10 @@ class _TrackCardState extends State<TrackCard> {
             ]),
           ),
         );
-    return SoftCard(
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      IjazaRoad(t),
+      const SizedBox(height: 12),
+      SoftCard(
       radius: 22,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -858,7 +864,8 @@ class _TrackCardState extends State<TrackCard> {
               }),
         ],
       ]),
-    );
+      ),
+    ]);
   }
 }
 

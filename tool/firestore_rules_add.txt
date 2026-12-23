@@ -114,3 +114,7 @@ match /mcodes/{code} {
           && (isDev() || isSheikh(s) || exists(/databases/$(database)/documents/msheikhs/$(s)/bookings/$(request.auth.uid)));
         allow delete: if isDev() || isSheikh(s);
       }
+
+// 2026-12-23 (5): the guardian and the words. bookings read also: signedIn() && email_verified && resource.data.get('wali','') == email;
+// bookings update also: isMe(u) && affectedKeys hasOnly ['wali']; dev/sheikh keys also 'wali'; lessons read also isWali(s, u) when sent;
+// bookings/{u}/msgs/{m} read+create by dev/sheikh/student/guardian; mwali/{e}/kids/{u} read+delete by that email, write by the student or the sheikh it names.

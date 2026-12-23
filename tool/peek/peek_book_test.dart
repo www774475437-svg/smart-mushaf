@@ -15,6 +15,7 @@ import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/services/lesson_cloud.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
+import 'package:smart_mushaf/ui/majlis_family.dart';
 import 'package:smart_mushaf/ui/majlis_intro.dart';
 import 'package:smart_mushaf/ui/majlis_lesson.dart';
 import 'package:smart_mushaf/ui/majlis_live.dart';
@@ -168,6 +169,9 @@ void main() {
     expect((trackAyahs(t0), trackAyahs(t0.next!)), ((0, 3), (4, 6)));
     await open(Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: ListView(children: [TrackCard(s: s, b: Booking('u4', {'track': const Track(kind: 1, pos: 1054, amt: 1).map}), sheikh: true)]))));
     await save('ls_track');
+    expect((juzDone(const Track()), juzDone(const Track(pos: 1206, amt: 2)), juzDone(const Track(pos: 1207, dir: -1))), (0, 30, 0));
+    await open(Scaffold(body: WordsList([{'uid': 'a', 'name': 'الشيخ ياسر', 'x': 'أحسن اليوم، وليراجع صفحة 12', 'at': now}, {'uid': '', 'name': '', 'x': 'السلام عليكم، كيف ابني؟', 'at': now}])));
+    await save('ls_words');
     await open(const CorrectScreen(s: s, uid: 'u4', name: 'يوسف'));
     await save('ls_correct');
     await open(Scaffold(

@@ -17,6 +17,7 @@ import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
 import 'majlis_book.dart';
+import 'majlis_family.dart';
 import 'majlis_codes.dart';
 import 'majlis_pay.dart';
 import 'page_route.dart';
@@ -123,6 +124,7 @@ class _SheikhsSectionState extends State<SheikhsSection> {
         final dark = isDark(context);
         final ink = dark ? Colors.white : _ink;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (Cloud.I.signedIn && Cloud.I.email.isNotEmpty && mc.loaded) KidsCard(key: ValueKey(Cloud.I.email)),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(6, 18, 6, 8),
             child: Row(children: [

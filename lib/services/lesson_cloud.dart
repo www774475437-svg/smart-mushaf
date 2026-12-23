@@ -94,8 +94,9 @@ class LessonCloud {
   CollectionReference<Map<String, dynamic>> _l(Sheikh s, String uid) => _s(s).collection('bookings').doc(uid).collection('lessons');
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
-  Stream<List<Lesson>> lessons(Sheikh s, String uid) {
-    final own = uid == Cloud.I.uid && !Cloud.I.isDev;
+  /// [sheikh]: he reads all of them; the student and his guardian only those sent.
+  Stream<List<Lesson>> lessons(Sheikh s, String uid, {required bool sheikh}) {
+    final own = !sheikh;
     final q = own ? _l(s, uid).where('state', isEqualTo: 'done') : _l(s, uid);
     return q.limit(200).snapshots().map((r) => [for (final x in r.docs) Lesson(x.id, x.data())]..sort((a, b) => b.at.compareTo(a.at)));
   }

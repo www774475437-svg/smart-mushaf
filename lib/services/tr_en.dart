@@ -2238,4 +2238,11 @@ const Map<String, String> kEnMore = {
   'اللقاء الأول: حدّد خطته': 'First meeting: set his plan',
   'يُسمِّع': 'Recites',
   'تلقين': 'New part',
+  'أبنائي في المقرأة': 'My children',
+  'الرسائل مع الشيخ': 'Messages with the shaykh',
+  'أضف وليّ الأمر': 'Add a guardian',
+  'وليّ الأمر': 'Guardian',
+  'لا رسائل بعد': 'No messages yet',
+  'طريق الإجازة': 'Road to the ijazah',
+  'طريق الختمة': 'Road to the khatmah',
 };
