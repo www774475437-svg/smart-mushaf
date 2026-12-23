@@ -18,7 +18,8 @@ int supportLevel(int cents) => cents >= 9900 ? 4 : (cents >= 4900 ? 3 : (cents >
 const List<String> kSupportNames = ['', 'الفضية', 'الذهبية', 'الماسية', 'الأسطورية'];
 
 /// Dollars written plainly: $6, $5.99.
-String money(int cents) => '\$${(cents / 100).toStringAsFixed(cents % 100 == 0 ? 0 : 2)}';
+// the unseen left-to-right mark keeps the sign before its number when the price comes after Arabic words
+String money(int cents) => '\u200E\$${(cents / 100).toStringAsFixed(cents % 100 == 0 ? 0 : 2)}';
 
 /// What reaches the sheikh of one month's payment, and what is taken on the way; shown to him as it is.
 class Cut {
