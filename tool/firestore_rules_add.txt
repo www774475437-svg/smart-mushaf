@@ -29,7 +29,7 @@ match /faceReq/{uid} {
 }
 // the accepted pictures live in  durarPack/faces  (covered by the durarPack rule above)
 
-// 2026-12-23: the students' invitations of «المقرأة» (mcodes). The code is the document's own name: one who
+// 2026-12-23 (published 10:14 with the console's own helpers signedIn()/isDev()): the students' invitations of «المقرأة» (mcodes). The code is the document's own name: one who
 // knows it reads it and marks it used once, by his own account; only the developer writes, lists and deletes.
 match /mcodes/{code} {
   allow get: if request.auth != null;
