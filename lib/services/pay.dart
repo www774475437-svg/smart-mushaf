@@ -68,8 +68,20 @@ class Pay extends ChangeNotifier {
     final j = await _post('book', {'sheikh': sheikhId, 'sheikhName': sheikhName, 'name': name, 'kind': kind, 'email': Cloud.I.email, if (amount > 0) 'amount': amount});
     final u = j?['url'];
     if (u is String && u.startsWith('https://')) return (u, null);
-    return (null, '${j?['error'] ?? 'تعذّر فتح صفحة البطاقة. تأكد من الاتصال ثم أعد المحاولة.'}');
+    return (null, _say(j?['error'], 'تعذّر فتح صفحة البطاقة. تأكد من الاتصال ثم أعد المحاولة.'));
   }
+
+  /// The server answers the booking calls with short words; this is what each says to the reader.
+  static String _say(Object? code, String other) => switch ('${code ?? ''}') {
+        'closed' => 'الحجز يُفتح قريبًا بإذن الله',
+        'nocard' => 'الطالب لم يحفظ بطاقته بعد، فلا يبدأ اشتراكه حتى يحفظها',
+        'other' => 'بطاقة الطالب محفوظة لحجز عند شيخ آخر، فليُعد الحجز عندك',
+        'amount' => 'مبلغ الحجز غير معروف، فليُعد الطالب الحجز',
+        'card' => 'لم تُقبل بطاقة الطالب، فليحدّثها ثم أعد المحاولة',
+        'no' => 'هذا للشيخ صاحب الصفحة وحده',
+        'fail' || '?' || '' => other,
+        final x => x,
+      };
 
   /// What is kept for him at Stripe: {card: bool, last4, sheikh, kind, amount}; null when it could not be asked.
   Future<Map<String, dynamic>?> held() async {
@@ -82,7 +94,15 @@ class Pay extends ChangeNotifier {
   Future<String?> start({required String sheikhId, required String uid}) async {
     final j = await _post('start', {'sheikh': sheikhId, 'uid': uid});
     if (j?['ok'] == true) return null;
-    return '${j?['error'] ?? 'تعذّر بدء الاشتراك الآن، تأكد من الاتصال ثم أعد المحاولة'}';
+    return _say(j?['error'], 'تعذّر بدء الاشتراك الآن، تأكد من الاتصال ثم أعد المحاولة');
+  }
+
+  /// The sheikh (or the developer) ends with a student who pays by card: his subscription is not
+  /// renewed after the month he already paid. Null when it worked.
+  Future<String?> end({required String sheikhId, required String uid}) async {
+    final j = await _post('end', {'sheikh': sheikhId, 'uid': uid});
+    if (j?['ok'] == true) return null;
+    return _say(j?['error'], 'تعذّر إيقاف تجديد اشتراك الطالب الآن، تأكد من الاتصال ثم أعد المحاولة');
   }
 
   /// He withdrew his booking before it started: his card is let go at Stripe.

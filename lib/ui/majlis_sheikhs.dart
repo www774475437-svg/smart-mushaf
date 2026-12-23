@@ -1011,15 +1011,15 @@ Future<void> enterInvite(BuildContext context, {Sheikh? at}) async {
     return;
   }
   final mc = MajlisCloud.I;
+  final m = await mc.peekCode(code);
+  if (!context.mounted) return;
   // a sheikh's own invitation: the page made for him becomes his
-  if (mc.sheikhs.any((x) => x.email.isEmpty && x.inv == code)) {
+  if ((m != null && m['kind'] == 'sheikh') || mc.sheikhs.any((x) => x.email.isEmpty && x.inv == code)) {
     final err = await mc.claim(code: code);
-    if (context.mounted) toast(context, err ?? tr('صارت الصفحة لك، تجدها في قائمة الشيوخ'));
+    if (context.mounted) toast(context, err != null ? tr(err) : tr('صارت الصفحة لك، تجدها في قائمة الشيوخ'));
     return;
   }
   // a student's invitation: his days with a sheikh, without a payment here
-  final m = await mc.peekCode(code);
-  if (!context.mounted) return;
   if (m == null) {
     toast(context, tr('الرمز غير صحيح أو استُعمل من قبل'));
     return;

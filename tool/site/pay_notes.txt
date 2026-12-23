@@ -1,0 +1,20 @@
+The site's worker (Cloudflare «tibyan-site», tibyanalquran.com) is edited in the Cloudflare dashboard's own editor; its source is kept there, not in this repo.
+
+/pay/* as the app calls it (lib/services/pay.dart), every call with the reader's Firebase ID token:
+  checkout  Stripe's page for a month paid at once (the first way; still there, untouched).
+  status    his subscription as Stripe knows it.      cancel  stops the renewal at the month's end.
+  sheikh    a sheikh's subscribers (the sheikh or the owner).      list  all, for the owner.      tiers  (GET) the supporters.
+
+2026-12-23, added without changing the above (one line in pay() sends these to a new function pay2 at the end of the file;
+its text is 5750 letters, fingerprint 268194919 by  [...src].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)):
+  book    keeps the reader's card for a booking: a Stripe Customer carrying {uid, sheikh, kind s|g, amount}, and a Checkout
+          Session in «setup» mode. Nothing is charged. Needs config/majlis.open. The amount is the circle's month (price), the
+          month alone (price1) or one of the tiers; anything else falls back to the plain month.
+  hold    {card, last4, sheikh, kind, amount}: what is kept for him.
+  unhold  lets the card go and clears the booking kept on the Customer.
+  start   the sheikh of that page (his verified email on msheikhs/{id}) or the owner starts with a student: a Product and
+          a Subscription are made now, charged to the kept card (off_session, error_if_incomplete), monthly, with the same
+          metadata the first way writes, so «status» finds it. Answers ok, or one of: nocard, other, amount, card, no, fail.
+  end     the same sheikh or the owner ends with a student: his live subscription at that sheikh is set to stop at the
+          end of the month he paid (cancel_at_period_end), so he is not charged again. Answers ok and how many were stopped.
+Deployed as version 82190523, then with «end» as version 6ce38a79 (pay2 is then 6241 letters, fingerprint 1814813833). Not tried with a real card yet: the first booking should be the owner's own, then refunded in Stripe.

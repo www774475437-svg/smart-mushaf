@@ -42,3 +42,44 @@ match /mcodes/{code} {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'uid', 'usedAt'])));
 }
+
+// 2026-12-23 (2) (published 11:44, Detroit): booking at a sheikh, and a sheikh taking his page by his invitation.
+// Inside  match /msheikhs/{s} { ... } : the update rule became (the console's own helpers are used as they are):
+      allow update: if isDev() || (isSheikh(s)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['icon', 'riwaya', 'bio', 'ijaza', 'times', 'cap', 'solo', 'slots']))
+        // 2026-12-23: the page made for a sheikh becomes his by the invitation the developer sent him
+        // (mcodes, kind 'sheikh'): his own verified email is written on it, and the code is spent in the same write.
+        || (signedIn() && request.auth.token.email_verified == true
+          && resource.data.get('email', '') == ''
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'claim', 'num'])
+          && request.resource.data.claim is string
+          && get(/databases/$(database)/documents/mcodes/$(request.resource.data.claim)).data.kind == 'sheikh'
+          && get(/databases/$(database)/documents/mcodes/$(request.resource.data.claim)).data.sheikh == s
+          && get(/databases/$(database)/documents/mcodes/$(request.resource.data.claim)).data.used == false
+          && getAfter(/databases/$(database)/documents/mcodes/$(request.resource.data.claim)).data.used == true);
+// and after  match /waiting/{u} { ... }  these two were added:
+      // 2026-12-23: booking at the sheikh. «taken» holds one small document per time alone (s_...) or per
+      // seat of the circle (g_<uid>): creating it is what takes the time, so two never take the same one.
+      match /taken/{k} {
+        allow read: if true;
+        allow create: if signedIn() && !banned() && request.resource.data.uid == request.auth.uid
+          && (k.matches('s_[0-9a-f]+') || k == 'g_' + request.auth.uid);
+        allow update: if signedIn() && resource.data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid;
+        allow delete: if isDev() || isSheikh(s) || (signedIn() && resource.data.uid == request.auth.uid
+          && !(exists(/databases/$(database)/documents/msheikhs/$(s)/bookings/$(request.auth.uid))
+            && get(/databases/$(database)/documents/msheikhs/$(s)/bookings/$(request.auth.uid)).data.state == 'on'));
+      }
+      // the booking itself, named by the student's uid: he writes it waiting; the sheikh (or the developer)
+      // marks it started or ended, or removes it. Once started, the student no longer changes or removes it.
+      match /bookings/{u} {
+        allow read: if isDev() || isSheikh(s) || isMe(u);
+        allow create: if isMe(u) && !banned() && request.resource.data.uid == u
+          && request.resource.data.state == 'wait';
+        allow update: if (isMe(u) && resource.data.state != 'on'
+            && request.resource.data.uid == u && request.resource.data.state == 'wait')
+          || ((isDev() || isSheikh(s))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'startAt']));
+        allow delete: if isDev() || isSheikh(s) || (isMe(u) && resource.data.state != 'on');
+      }

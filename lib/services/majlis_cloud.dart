@@ -192,6 +192,7 @@ class MajlisCloud extends ChangeNotifier {
         sheikhs = [for (final x in q.docs) Sheikh(x.id, x.data())];
         loaded = true;
         notifyListeners();
+        if (Cloud.I.isDev && sheikhs.any((x) => x.email.isEmpty && x.inv.isNotEmpty)) moveOldInvites();
       }, onError: (_) {
         loaded = true;
         notifyListeners();
@@ -241,21 +242,59 @@ class MajlisCloud extends ChangeNotifier {
   /// enters himself (any of the three is enough).
   Future<String?> addSheikh(String name, String email, int branch, {String number = '', String inv = ''}) async {
     try {
-      await _sh.add({
+      final code = inv.trim();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final ref = _sh.doc();
+      // His invitation is kept apart from the page everyone reads (mcodes, found only by one who
+      // knows the digits), never on the page itself. Digits already taken by another invitation
+      // are not written over.
+      if (code.isNotEmpty && (await _codes.doc(code).get()).exists) return 'تعذّر إنشاء رمز الدعوة، أعد المحاولة';
+      final w = _db.batch();
+      w.set(ref, {
         'name': name.trim(),
         'email': email.trim().toLowerCase(),
         if (number.trim().isNotEmpty) 'num': number.trim(),
-        if (inv.trim().isNotEmpty) 'inv': inv.trim(),
         'branch': branch,
         'cap': 30,
         'used': 0,
         'shown': false,
         'order': sheikhs.length + 1,
-        'at': DateTime.now().millisecondsSinceEpoch,
+        'at': now,
       });
+      if (code.isNotEmpty) {
+        w.set(_codes.doc(code), {'kind': 'sheikh', 'sheikh': ref.id, 'sn': name.trim(), 'used': false, 'at': now});
+      }
+      await w.commit();
       return null;
     } catch (_) {
       return 'تعذّر الحفظ، تأكد من الإنترنت';
+    }
+  }
+
+  /// The developer alone: an invitation written in the old way (on the page itself, where everyone
+  /// could read it) is moved to where only its holder finds it. The digits he sent stay the same.
+  bool _moving = false;
+  Future<void> moveOldInvites() async {
+    if (!Cloud.I.isDev || _moving) return;
+    _moving = true;
+    try {
+      await _moveOldInvites();
+    } finally {
+      _moving = false;
+    }
+  }
+
+  Future<void> _moveOldInvites() async {
+    for (final x in sheikhs.where((x) => x.email.isEmpty && x.inv.isNotEmpty).toList()) {
+      try {
+        final c = _codes.doc(x.inv);
+        final w = _db.batch();
+        if (!(await c.get()).exists) {
+          w.set(c, {'kind': 'sheikh', 'sheikh': x.id, 'sn': x.name, 'used': false, 'at': DateTime.now().millisecondsSinceEpoch});
+        }
+        w.update(_sh.doc(x.id), {'inv': FieldValue.delete()});
+        await w.commit();
+      } catch (_) {}
     }
   }
 
@@ -267,6 +306,24 @@ class MajlisCloud extends ChangeNotifier {
     final mail = (Cloud.I.user?.email ?? '').toLowerCase();
     if (!Cloud.I.signedIn || mail.isEmpty) return 'سجّل الدخول أولًا';
     final c = code.trim();
+    // His invitation (mcodes, kind 'sheikh'): the page it names becomes his and the digits are spent,
+    // both at once or neither.
+    if (c.isNotEmpty) {
+      final m = await peekCode(c);
+      if (m != null && m['kind'] == 'sheikh') {
+        final id = '${m['sheikh'] ?? ''}';
+        if (id.isEmpty) return 'الرمز غير صحيح أو استُعمل من قبل';
+        try {
+          final w = _db.batch();
+          w.update(_sh.doc(id), {'email': mail, 'claim': c, if (MajlisStore.I.myNumber.isNotEmpty) 'num': MajlisStore.I.myNumber});
+          w.update(_codes.doc(c), {'used': true, 'uid': Cloud.I.uid, 'usedAt': DateTime.now().millisecondsSinceEpoch});
+          await w.commit();
+          return null;
+        } catch (_) {
+          return 'تعذّر الربط الآن. تأكد أن بريد حسابك موثّق، أو أرسل بريدك للمطوّر ليربط الصفحة بك';
+        }
+      }
+    }
     final s = sheikhs
         .where((x) => x.email.isEmpty && ((c.isNotEmpty && x.inv == c) || (c.isEmpty && x.number.isNotEmpty && x.number == MajlisStore.I.myNumber)))
         .firstOrNull;
@@ -389,7 +446,9 @@ class MajlisCloud extends ChangeNotifier {
     var h = 0x811c9dc5;
     for (final c in slot.trim().codeUnits) {
       h ^= c;
-      h = (h * 0x01000193) & 0xffffffff;
+      // h × 0x01000193 within 32 bits, written so the site (where numbers are doubles) gets the same
+      // key as the phones: the prime is 2^24 + 0x193
+      h = (((h & 0xff) << 24) + h * 0x193) & 0xffffffff;
     }
     return 's_${h.toRadixString(16)}';
   }
@@ -399,14 +458,19 @@ class MajlisCloud extends ChangeNotifier {
       ? Stream.value(null)
       : _bk(s).doc(_uid).snapshots().map((d) => d.exists ? Booking(d.id, d.data() ?? const {}) : null).handleError((_) {});
 
+  /// What an example sheikh shows as booked: empty in the app; filled only where the pages are drawn
+  /// to be looked at before a release (tool/peek).
+  static List<Booking> demoBookings = const <Booking>[];
+  static (Set<String>, int) demoTaken = (const <String>{}, 0);
+
   /// For the sheikh and the developer: who booked, the newest first.
   Stream<List<Booking>> bookings(Sheikh s) => s.demo
-      ? Stream.value(const <Booking>[])
+      ? Stream.value(demoBookings)
       : _bk(s).orderBy('at', descending: true).limit(300).snapshots().map((q) => [for (final x in q.docs) Booking(x.id, x.data())]);
 
   /// The times alone already taken, and how many seats of the circle are booked.
   Stream<(Set<String>, int)> taken(Sheikh s) => s.demo
-      ? Stream.value((<String>{}, 0))
+      ? Stream.value(demoTaken)
       : _tk(s).snapshots().map((q) {
           final ids = [for (final x in q.docs) x.id];
           return ({for (final i in ids) if (i.startsWith('s_')) i}, ids.where((i) => i.startsWith('g_')).length);

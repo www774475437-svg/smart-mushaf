@@ -36,6 +36,9 @@ Future<void> showBooking(BuildContext context, Sheikh s) async {
   await showSubscribe(context, s, book: ask);
 }
 
+/// The booking sheet itself, for where the pages are drawn to be looked at (tool/peek).
+Widget bookSheetOf(Sheikh s) => _BookSheet(s);
+
 class _BookSheet extends StatefulWidget {
   final Sheikh s;
   const _BookSheet(this.s);
@@ -355,6 +358,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(ask),
+        content: state == 'ended' && b.on && b.via == 'stripe' ? Text(tr('يتوقّف تجديد اشتراكه، فلا يُسحب منه بعد الشهر الذي دفعه.')) : null,
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('تراجع'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('نعم'))),
@@ -362,6 +366,15 @@ class _BookingsScreenState extends State<BookingsScreen> {
       ),
     );
     if (sure != true || !mounted) return;
+    // ending with one who pays by card: his renewal is stopped first, so he is not charged for a
+    // month the sheikh is no longer with him
+    if (state == 'ended' && b.on && b.via == 'stripe') {
+      final err = await Pay.I.end(sheikhId: widget.s.id, uid: b.uid);
+      if (err != null) {
+        if (mounted) toast(context, tr(err));
+        return;
+      }
+    }
     final ok = await MajlisCloud.I.setBooking(widget.s, b, state);
     if (mounted) toast(context, ok ? done : tr('تعذّر الحفظ، تأكد من الإنترنت'));
   }

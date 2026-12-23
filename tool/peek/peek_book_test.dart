@@ -1,0 +1,129 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smart_mushaf/services/majlis_cloud.dart';
+import 'package:smart_mushaf/services/settings.dart';
+import 'package:smart_mushaf/services/store.dart';
+import 'package:smart_mushaf/ui/common.dart';
+import 'package:smart_mushaf/ui/majlis_book.dart';
+
+/// Draws the booking sheet (the circle, and a time alone) and the sheikh's bookings page, with example
+/// bookings, to be looked at before they go out.
+Future<void> _font(String family, List<String> files) async {
+  final l = FontLoader(family);
+  for (final f in files) {
+    l.addFont(Future.value(ByteData.view(File(f).readAsBytesSync().buffer)));
+  }
+  await l.load();
+}
+
+void main() {
+  testWidgets('booking at a sheikh', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final bm = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    bm.allMessagesHandler = (channel, handler, message) {
+      if (channel.startsWith('flutter/')) return handler != null ? handler(message) : bm.delegate.send(channel, message);
+      return Future<ByteData?>.value(const StandardMethodCodec().encodeSuccessEnvelope(null));
+    };
+    await t.runAsync(() async {
+      await AppSettings.I.init();
+      try {
+        await UserStore.I.init();
+      } catch (_) {}
+      await _font('Tajawal', ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Medium.ttf', 'assets/fonts/Tajawal-Bold.ttf']);
+      try {
+        final cfg = jsonDecode(File('.dart_tool/package_config.json').readAsStringSync()) as Map;
+        for (final p in cfg['packages'] as List) {
+          if ((p as Map)['name'] == 'cupertino_icons') {
+            final root = Uri.parse(p['rootUri'] as String).toFilePath();
+            await _font('packages/cupertino_icons/CupertinoIcons', ['$root/assets/CupertinoIcons.ttf']);
+          }
+        }
+      } catch (_) {}
+    });
+    final key = GlobalKey();
+    Future<void> open(Widget page, {bool dark = false}) async {
+      t.view.physicalSize = const Size(393, 852) * 3;
+      t.view.devicePixelRatio = 3;
+      await t.pumpWidget(RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          key: UniqueKey(),
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(dark),
+          home: Directionality(textDirection: TextDirection.rtl, child: page),
+        ),
+      ));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+    }
+
+    Future<void> save(String name) async {
+      final e = t.takeException();
+      if (e != null) debugPrint('PEEK $name: ${e.toString().split('\n').take(6).join(' | ')}');
+      await t.runAsync(() async {
+        final b = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        final img = await b.toImage(pixelRatio: 2);
+        final d = await img.toByteData(format: ui.ImageByteFormat.png);
+        Directory('peek').createSync();
+        File('peek/$name.png').writeAsBytesSync(d!.buffer.asUint8List());
+      });
+    }
+
+    final now = DateTime(2026, 12, 23, 11).millisecondsSinceEpoch;
+    const s = Sheikh('demoBook', {
+      'name': 'الشيخ ياسر السدي',
+      'branch': 0,
+      'cap': 30,
+      'used': 0,
+      'solo': true,
+      'slots': ['السبت 8:00 مساءً', 'الأحد 6:30 صباحًا', 'الثلاثاء 9:00 مساءً', 'الخميس بعد الفجر'],
+      'times': ['السبت والاثنين والأربعاء بعد العشاء', 'الجمعة بعد الفجر'],
+    });
+    MajlisCloud.demoTaken = ({MajlisCloud.slotKey('الأحد 6:30 صباحًا')}, 12);
+    MajlisCloud.demoBookings = [
+      Booking('u1', {'name': 'عبد الله بن سالم', 'kind': 's', 'slot': 'السبت 8:00 مساءً', 'key': 's_1', 'via': 'stripe', 'amt': 1499, 'at': now, 'state': 'wait'}),
+      Booking('u2', {'name': 'محمد', 'kind': 'g', 'key': 'g_u2', 'via': 'stripe', 'amt': 600, 'at': now, 'state': 'wait'}),
+      Booking('u3', {'name': 'أنس', 'kind': 'g', 'key': 'g_u3', 'via': 'invite', 'at': now, 'startAt': now, 'state': 'on'}),
+      Booking('u4', {'name': 'يوسف', 'kind': 's', 'slot': 'الثلاثاء 9:00 مساءً', 'key': 's_2', 'via': 'stripe', 'amt': 1499, 'at': now, 'startAt': now, 'state': 'on'}),
+    ];
+    Widget sheet() => Scaffold(
+          backgroundColor: Colors.black45,
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Material(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              clipBehavior: Clip.antiAlias,
+              child: bookSheetOf(s),
+            ),
+          ),
+        );
+    for (final dark in [false, true]) {
+      final tag = dark ? '_dark' : '';
+      await open(sheet(), dark: dark);
+      await save('bk_sheet_group$tag');
+      try {
+        await t.tap(find.text('فردي').first);
+        await t.pump(const Duration(milliseconds: 400));
+        await t.tap(find.text('السبت 8:00 مساءً').first);
+        await t.pump(const Duration(milliseconds: 400));
+      } catch (e) {
+        debugPrint('PEEK tap: $e');
+      }
+      await save('bk_sheet_solo$tag');
+      await open(const BookingsScreen(s), dark: dark);
+      await save('bk_list$tag');
+    }
+
+    t.takeException();
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(seconds: 2));
+    t.takeException();
+  });
+}

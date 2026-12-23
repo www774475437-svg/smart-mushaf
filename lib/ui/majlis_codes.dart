@@ -8,7 +8,7 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'glass_sheet.dart';
 import 'majlis.dart' show dateText;
-import 'majlis_sheikhs.dart' show studentInvite, daysText;
+import 'majlis_sheikhs.dart' show studentInvite, sheikhInvite, daysText;
 import 'sf.dart';
 
 /// For the developer: the invitations of the students. Each is six digits that open a number of days with
@@ -75,6 +75,8 @@ class _CodeCard extends StatelessWidget {
     final used = d['used'] == true;
     final days = (d['days'] as num?)?.toInt() ?? 30;
     final sn = '${d['sn'] ?? ''}';
+    // a sheikh's own invitation (the page made for him becomes his) is listed with the students' ones
+    final forSheikh = d['kind'] == 'sheikh';
     final note = '${d['note'] ?? ''}';
     final at = (d['at'] as num?)?.toInt() ?? 0;
     final usedAt = (d['usedAt'] as num?)?.toInt() ?? 0;
@@ -105,8 +107,13 @@ class _CodeCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
               [
-                sn.isEmpty ? tr('أي شيخ يختاره') : sn,
-                tr(daysText(days)),
+                if (forSheikh) ...[
+                  tr('دعوة الشيخ إلى صفحته'),
+                  if (sn.isNotEmpty) sn,
+                ] else ...[
+                  sn.isEmpty ? tr('أي شيخ يختاره') : sn,
+                  tr(daysText(days)),
+                ],
                 if (note.isNotEmpty) note,
               ].join(' • '),
               style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
@@ -119,7 +126,8 @@ class _CodeCard extends StatelessWidget {
           const SizedBox(height: 8),
           Row(children: [
             if (!used) ...[
-              _act(context, Sf.ios_share_rounded, tr('أرسل'), brown, () => Share.share(studentInvite(code, sheikh: sn, days: days))),
+              _act(context, Sf.ios_share_rounded, tr('أرسل'), brown,
+                  () => Share.share(forSheikh ? sheikhInvite(sn, code) : studentInvite(code, sheikh: sn, days: days))),
               const SizedBox(width: 8),
               _act(context, Sf.copy_rounded, tr('انسخ'), brown, () {
                 Clipboard.setData(ClipboardData(text: code));
