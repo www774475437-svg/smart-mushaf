@@ -413,7 +413,7 @@ class _TasmeeCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Row(children: [
-              TintSquare(Sf.mic_rounded, const Color(0xFFFF2D55), size: 46),
+              TintSquare(Sf.mic_rounded, const Color(0xFFFF2D55), size: 46, full: true),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

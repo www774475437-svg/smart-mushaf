@@ -89,7 +89,7 @@ class PrayerCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  TintSquare(Sf.access_time_filled_rounded, const Color(0xFF5856D6), size: 46),
+                  TintSquare(Sf.access_time_filled_rounded, const Color(0xFF5856D6), size: 46, full: true),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -140,7 +140,7 @@ class PrayerCard extends StatelessWidget {
               final today = t.nextIndex(now) >= 0;
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  TintSquare(ni >= 0 ? kPrayerIcons[ni] : Sf.access_time_filled_rounded, const Color(0xFF5856D6), size: 46),
+                  TintSquare(ni >= 0 ? kPrayerIcons[ni] : Sf.access_time_filled_rounded, const Color(0xFF5856D6), size: 46, full: true),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -45,7 +45,7 @@ class TestsCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Row(children: [
-              TintSquare(Sf.school_rounded, const Color(0xFF007AFF), size: 46),
+              TintSquare(Sf.school_rounded, const Color(0xFF007AFF), size: 46, full: true),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

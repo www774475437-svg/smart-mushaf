@@ -332,13 +332,16 @@ class TintSquare extends StatelessWidget {
   final IconData icon;
   final Color color;
   final double size;
-  const TintSquare(this.icon, this.color, {super.key, this.size = 42});
+
+  /// Full colour with a white mark at any size: the cards of «تصفح» keep it, as he asked.
+  final bool full;
+  const TintSquare(this.icon, this.color, {super.key, this.size = 42, this.full = false});
   @override
   Widget build(BuildContext context) {
     // the large marks (at the head of a card) are drawn quietly: a pale wash of the colour with the mark
     // in the colour itself, flat, with no gradient and no white mark on a full colour. The small ones in
-    // the rows stay full, as in the system's own settings.
-    if (size >= 44) {
+    // the rows stay full, as in the system's own settings, and so do the cards of «تصفح».
+    if (size >= 44 && !full) {
       final dark = isDark(context);
       final ink = dark ? Color.lerp(color, Colors.white, 0.30)! : Color.lerp(color, Colors.black, 0.10)!;
       return Container(
