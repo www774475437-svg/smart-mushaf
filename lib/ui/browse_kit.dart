@@ -326,7 +326,8 @@ class CopyShare extends StatelessWidget implements PaneMarks {
   }
 }
 
-/// A coloured rounded square with a white icon, for the cards of «استكشف».
+/// A rounded square with a mark, for the cards of «استكشف»: full colour with a white mark when small,
+/// a pale wash with the mark in the colour when large.
 class TintSquare extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -334,6 +335,23 @@ class TintSquare extends StatelessWidget {
   const TintSquare(this.icon, this.color, {super.key, this.size = 42});
   @override
   Widget build(BuildContext context) {
+    // the large marks (at the head of a card) are drawn quietly: a pale wash of the colour with the mark
+    // in the colour itself, flat, with no gradient and no white mark on a full colour. The small ones in
+    // the rows stay full, as in the system's own settings.
+    if (size >= 44) {
+      final dark = isDark(context);
+      final ink = dark ? Color.lerp(color, Colors.white, 0.30)! : Color.lerp(color, Colors.black, 0.10)!;
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: dark ? 0.24 : 0.12),
+          borderRadius: BorderRadius.circular(size * 0.30),
+          border: Border.all(color: color.withValues(alpha: dark ? 0.34 : 0.18)),
+        ),
+        child: Icon(icon, color: ink, size: size * 0.50),
+      );
+    }
     return Container(
       width: size,
       height: size,
