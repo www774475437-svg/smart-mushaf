@@ -1,0 +1,84 @@
+"""نصوص صفحة «تبيان القرآن» في المتاجر بكل لغة (طلبه 2026-12-22: نحو خمسين لغة أو أكثر، تبدأ بالأشهر).
+
+المصدر tool/i18n/keys.tsv: المعرّف، الإنجليزية، العربية، أقصى الطول. والترجمة من محرّك الترجمة:
+  https://quran-align.www774475437.workers.dev/i18n/tibyan/<lang>.json   (القطع التي مجراها keys)
+الحقل الذي لم يُترجم بعد يبقى بالإنجليزية. اسم التطبيق بكل اللغات غير العربية «Tibyan Al-Quran»، وتحته subtitle بلغة أهلها.
+
+  python3 tool/world/texts.py <out.json> [رموز…]
+يكتب {code: {dir, ready, done, total, title, subtitle, promo, keywords, short, full, news, play_news, banner_tag, holy_quran, caps: {shot: words}}}
+"""
+import json, os, re, sys, time, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(HERE + '/../..')
+L = json.load(open(HERE + '/locales.json', encoding='utf-8'))
+API = 'https://quran-align.www774475437.workers.dev/i18n/tibyan/'
+RTL = {'ar', 'ur', 'fa', 'ps', 'ckb', 'sd', 'ug', 'dv'}
+NAME = 'Tibyan Al-Quran'
+
+KEYS = []
+for l in open(ROOT + '/tool/i18n/keys.tsv', encoding='utf-8'):
+    l = l.rstrip('\n')
+    if l and not l.startswith('#'):
+        r = [x.replace('\\n', '\n') for x in l.split('\t')]
+        KEYS.append((r[0], r[1], r[2], int(r[3])))
+last = lambda pre: max((k for k, *_ in KEYS if re.fullmatch(pre + r'_\d+', k)), key=lambda k: int(k.rsplit('_', 1)[1]))
+NEWS, PLAY_NEWS = last('news'), last('play_news')
+SHOTS = [a['shot'] for a in json.load(open(ROOT + '/tool/store_art.json', encoding='utf-8'))]
+FIELDS = ['subtitle', 'promo', 'keywords', 'short', 'full', NEWS, PLAY_NEWS, 'banner_tag', 'holy_quran'] + ['cap_' + s for s in SHOTS]
+
+
+def pack(code):
+    err = None
+    for k in range(4):
+        try:
+            rq = urllib.request.Request(API + code + '.json', headers={'User-Agent': 'Mozilla/5.0 tibyan-store'})
+            t = {}
+            for piece in json.load(urllib.request.urlopen(rq, timeout=40)):
+                if piece.get('s') == 'keys':
+                    t.update(piece.get('t') or {})
+            return t
+        except Exception as x:
+            err = x
+            time.sleep(3 + 3 * k)
+    print('pack NOT read', code, str(err)[:80])
+    return {}
+
+
+def main():
+    out, want = sys.argv[1], sys.argv[2:]
+    codes = sorted(set(L['apple'].values()) | set(L['play'].values()))
+    if want:
+        codes = [c for c in codes if c in want]
+    en = {k: e for k, e, a, m in KEYS}
+    ar = {k: a for k, e, a, m in KEYS}
+    mx = {k: m for k, e, a, m in KEYS}
+    T = {}
+    for c in codes:
+        if c == 'ar':
+            src, n = ar, len(FIELDS)
+        elif c == 'en':
+            src, n = en, len(FIELDS)
+        else:
+            p, src, n = pack(c), dict(en), 0
+            for f in FIELDS:
+                v = (p.get(f) or '').strip()
+                if v and len(v) <= mx[f]:
+                    src[f] = v
+                    n += 1
+        caps = {s: src['cap_' + s] for s in SHOTS}
+        ncap = len(SHOTS) if c in ('ar', 'en') else sum(1 for s in SHOTS[:10] if (p.get('cap_' + s) or '').strip())
+        T[c] = {'dir': 'rtl' if c in RTL else 'ltr', 'done': n, 'total': len(FIELDS),
+                # صفحة اللغة تُفتح حين تكتمل نصوصها كلها إلا واحداً أو اثنين، وعناوين صورها العشر الأولى كلها
+                'ready': n >= len(FIELDS) - 2 and ncap >= 10,
+                'title': 'تبيان القرآن' if c == 'ar' else NAME, 'subtitle': src['subtitle'], 'promo': src['promo'],
+                'keywords': src['keywords'], 'short': src['short'], 'full': src['full'], 'news': src[NEWS], 'play_news': src[PLAY_NEWS],
+                'banner_tag': src['banner_tag'], 'holy_quran': src['holy_quran'], 'caps': caps}
+        print('%-4s %2d/%d %s | %s' % (c, n, len(FIELDS), 'ready' if T[c]['ready'] else '-----', T[c]['subtitle']))
+    json.dump(T, open(out, 'w', encoding='utf-8'), ensure_ascii=False)
+    ok = [c for c in T if T[c]['ready']]
+    print('languages', len(T), '| ready', len(ok))
+    print('not ready yet:', ' '.join(c for c in T if c not in ok) or '-')
+
+
+main()

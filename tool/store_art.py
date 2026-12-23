@@ -1,6 +1,8 @@
 """The store pictures: each page of the app inside a tilted phone on a patterned ground, with the app's mark and a line of words.
 usage: store_art.py <shots dir> <out dir> <prefix phone_|ipad_> <width> <height>
-The list of pictures and their words is in tool/store_art.json."""
+The list of pictures and their words is in tool/store_art.json.
+For another language (tool/world): TITLES=<json {shot: words}> DIRN=ltr|rtl LNG=<language> BOLD=<font> FIDX=<index in a
+font collection> EXT=jpg. A picture whose words are missing in that language is left out."""
 import json, math, os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -10,10 +12,13 @@ ICON = os.environ.get('ICON', 'assets/images/logo.png')
 PAD = PRE.startswith('ipad')
 items = json.load(open('tool/store_art.json', encoding='utf-8'))
 os.makedirs(OUT, exist_ok=True)
+TITLES = json.load(open(os.environ['TITLES'], encoding='utf-8')) if os.environ.get('TITLES') else None
+DIRN, LNG = os.environ.get('DIRN', 'rtl'), os.environ.get('LNG', 'ar')
+FIDX, EXT = int(os.environ.get('FIDX', '0')), os.environ.get('EXT', 'png')
 
 
 def font(size):
-    return ImageFont.truetype(BOLD, size, layout_engine=ImageFont.Layout.RAQM)
+    return ImageFont.truetype(BOLD, size, index=FIDX, layout_engine=ImageFont.Layout.RAQM)
 
 
 def ground(dark):
@@ -76,26 +81,37 @@ def words(d, text, top, color):
     maxw = W * 0.86
     size = int(W * 0.074)
     lines = [text]
+    wide = lambda t, f: d.textlength(t, font=f, direction=DIRN, language=LNG)
     while True:
         f = font(size)
-        if d.textlength(text, font=f, direction='rtl', language='ar') <= maxw:
+        if wide(text, f) <= maxw:
             lines = [text]
             break
         ws = text.split()
+        if len(ws) < 2 and size <= int(W * 0.05):
+            # a script written without spaces (Chinese, Japanese, Thai…): cut near the middle
+            k = len(text) // 2
+            ws = [text[:k], text[k:]]
+            join = ''
+        else:
+            join = ' '
         best = None
         for k in range(1, len(ws)):
-            a, b = ' '.join(ws[:k]), ' '.join(ws[k:])
-            m = max(d.textlength(a, font=f, direction='rtl', language='ar'), d.textlength(b, font=f, direction='rtl', language='ar'))
+            a, b = join.join(ws[:k]), join.join(ws[k:])
+            m = max(wide(a, f), wide(b, f))
             if best is None or m < best[0]:
                 best = (m, a, b)
         if best and best[0] <= maxw and size <= int(W * 0.066):
             lines = [best[1], best[2]]
             break
+        if size < int(W * 0.03):
+            lines = [best[1], best[2]] if best else [text]
+            break
         size -= 3
     f = font(size)
     y = top
     for ln in lines:
-        d.text((W // 2, y), ln, font=f, fill=color, anchor='ma', direction='rtl', language='ar')
+        d.text((W // 2, y), ln, font=f, fill=color, anchor='ma', direction=DIRN, language=LNG)
         y += int(size * 1.45)
     return y
 
@@ -110,6 +126,10 @@ for it in items:
     if not os.path.exists(f):
         print('missing', f)
         continue
+    title = it['title'] if TITLES is None else (TITLES.get(it['shot']) or '').strip()
+    if not title:
+        print('no words for', it['shot'])
+        continue
     dark = bool(it.get('dark'))
     shot = Image.open(f).convert('RGB')
     c = ground(dark).convert('RGBA')
@@ -121,7 +141,7 @@ for it in items:
     ImageDraw.Draw(m).rounded_rectangle([0, 0, isz - 1, isz - 1], int(isz * 0.23), fill=255)
     iy = int(H * 0.035)
     c.paste(ic, ((W - isz) // 2, iy), m)
-    ty = words(d, it['title'], iy + isz + int(H * 0.018), (232, 196, 120) if dark else (52, 36, 16))
+    ty = words(d, title, iy + isz + int(H * 0.018), (232, 196, 120) if dark else (52, 36, 16))
     # the phones: one behind, leaning the other way, and the main one in front
     room = H - ty
     pw = int(W * (0.60 if PAD else 0.74))
@@ -134,7 +154,7 @@ for it in items:
         put(c, b, W // 2 + side * int(W * 0.40), ty + int(room * 0.62), tilt * 2.2)
     put(c, main, W // 2, ty + int(H * 0.03) + main.height // 2 + (int(H * 0.012) if abs(tilt) > 0 else 0), tilt)
     n += 1
-    c.convert('RGB').save(os.path.join(OUT, f'{PRE}{n:02d}.png'))
+    c.convert('RGB').save(os.path.join(OUT, f'{PRE}{n:02d}.{EXT}'), **({'quality': 90, 'subsampling': 0} if EXT == 'jpg' else {}))
     print('made', PRE, n, it['shot'])
 if n == 0:
     sys.exit('no pictures made')

@@ -1,0 +1,176 @@
+name: Store pages in all languages
+
+# «تبيان القرآن»: صفحته في المتاجر بكل اللغات (نحو خمسين لغة في أبل وأكثر في جوجل)، على طريقة «القرآن كروما».
+# النصوص من محرّك الترجمة (tool/i18n/keys.tsv مصدرها)، والصور بتصميم الصور العربية نفسه وكلامها بلغة أهلها.
+# العربية لا تُمسّ هنا: نصوصها وصورها كما يضعها appstore.yml و play-upload.yml.
+#   do=texts  تقرير فقط: أي اللغات اكتملت نصوصها (لا يرفع شيئاً)
+#   do=pics   يصنع الصور ويحفظها مرفقاً للمعاينة (لا يرفع شيئاً)
+#   do=apple | mac | play | all   يرفع إلى المتجر. pics_run = رقم تشغيل سابق صُنعت فيه الصور وروجعت، فتُرفع هي نفسها
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        default: 'texts'
+      langs:
+        description: 'رموز لغات مختارة بينها فاصلة (فارغ = الكل)'
+        default: ''
+      pics_run:
+        description: 'رقم تشغيل سابق فيه الصور (اختياري)'
+        default: ''
+      shots:
+        description: 'رفع الصور مع النصوص (1) أو النصوص وحدها (0)'
+        default: '1'
+      names:
+        description: 'اسم التطبيق وسطره بكل لغة في أبل (1)'
+        default: '1'
+      primary:
+        description: 'اللغة الأساسية للصفحة (مثل en-US)، فارغ = لا تغيير'
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      DO: ${{ inputs.do }}
+      LANGS: ${{ inputs.langs }}
+      SHOTS: ${{ inputs.shots }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Texts
+        run: python3 tool/world/texts.py "$RUNNER_TEMP/texts.json" $(echo "$LANGS" | tr ',' ' ')
+      - name: Pictures from an earlier run
+        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: tibyan-store-pictures
+          path: ${{ runner.temp }}/out
+          run-id: ${{ inputs.pics_run }}
+          github-token: ${{ github.token }}
+      - name: Texts of that earlier run
+        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: tibyan-store-texts
+          path: ${{ runner.temp }}/old
+          run-id: ${{ inputs.pics_run }}
+          github-token: ${{ github.token }}
+      - name: Use the texts the pictures were made with
+        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        run: |
+          # الصور كُتبت عناوينها بنصوص ذلك التشغيل: تُرفع معها النصوص نفسها، فلا تختلف صورة عن وصفها
+          cp "$(find "$RUNNER_TEMP/old" -name texts.json | head -1)" "$RUNNER_TEMP/texts.json"
+          ls "$RUNNER_TEMP/out" | wc -l
+      - name: Stills with the Arabic interface
+        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: store-art
+          path: art-ar
+      - name: Stills with the English interface
+        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: store-art-en
+          path: art-en
+      - name: Make the pictures
+        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        run: |
+          set -e
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q fonts-noto-core fonts-noto-cjk fonts-noto-extra fonts-noto-ui-core libfribidi0 libharfbuzz0b >/dev/null
+          python3 -m pip install -q pillow
+          python3 -c "from PIL import features; print('raqm', features.check('raqm')); assert features.check('raqm')"
+          export AR_FONT="$(fc-match -f '%{file}' 'Noto Sans Arabic:bold')"
+          echo "Arabic font: $AR_FONT"
+          JOBS=4 python3 tool/world/pics.py "$RUNNER_TEMP/texts.json" art-ar art-en "$RUNNER_TEMP/out" $(echo "$LANGS" | tr ',' ' ')
+          # ورقة معاينة صغيرة لكل لغة: أول ثلاث صور والصورة العريضة
+          python3 - "$RUNNER_TEMP/out" "$RUNNER_TEMP/sheets" <<'PY'
+          import os, sys
+          from PIL import Image
+          src, out = sys.argv[1], sys.argv[2]
+          os.makedirs(out, exist_ok=True)
+          for c in sorted(os.listdir(src)):
+              fs = [os.path.join(src, c, f) for f in ('phone_01.jpg', 'phone_02.jpg', 'phone_03.jpg', 'phone_04.jpg', 'phone_07.jpg', 'fg.jpg')]
+              ims = [Image.open(f) for f in fs if os.path.exists(f)]
+              if not ims: continue
+              h = 700
+              ims = [i.resize((int(i.width * h / i.height), h)) if i.height > 600 else i.resize((int(i.width * 340 / i.height), 340)) for i in ims]
+              w = sum(i.width for i in ims) + 8 * len(ims)
+              s = Image.new('RGB', (w, h), (255, 255, 255)); x = 0
+              for i in ims: s.paste(i, (x, 0)); x += i.width + 8
+              s.save(os.path.join(out, c + '.jpg'), quality=80)
+          PY
+          ls "$RUNNER_TEMP/out" | wc -l; du -sh "$RUNNER_TEMP/out" | cut -f1
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        with:
+          name: tibyan-store-pictures
+          path: ${{ runner.temp }}/out
+          retention-days: 5
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        with:
+          name: tibyan-store-sheets
+          path: ${{ runner.temp }}/sheets
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: tibyan-store-texts
+          path: ${{ runner.temp }}/texts.json
+          retention-days: 5
+      - name: Watch pictures
+        if: ${{ inputs.do == 'apple' || inputs.do == 'all' }}
+        uses: actions/checkout@v4
+        with:
+          ref: watch-shots
+          path: watch
+      - name: App Store (iPhone and iPad)
+        if: ${{ inputs.do == 'apple' || inputs.do == 'all' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAT: IOS
+          NAMES: ${{ inputs.names }}
+          PRIMARY: ${{ inputs.primary }}
+        run: |
+          python3 -m pip install -q pyjwt cryptography pillow
+          mkdir -p "$RUNNER_TEMP/watch" && cp watch/*.png "$RUNNER_TEMP/watch/" 2>/dev/null || true
+          KIND=$(python3 -c "
+          import glob, sys
+          from PIL import Image
+          f = sorted(glob.glob(sys.argv[1] + '/*.png'))
+          print({(422, 514): 'APP_WATCH_SERIES_10', (410, 502): 'APP_WATCH_ULTRA', (396, 484): 'APP_WATCH_SERIES_7', (368, 448): 'APP_WATCH_SERIES_4'}.get(Image.open(f[0]).size, '') if f else '')" "$RUNNER_TEMP/watch")
+          echo "watch pictures: $(ls "$RUNNER_TEMP/watch" | wc -l) kind=$KIND"
+          [ -n "$KIND" ] && export WATCH_DIR="$RUNNER_TEMP/watch" WATCH_KIND="$KIND"
+          TEXTS="$RUNNER_TEMP/texts.json" PICS="$RUNNER_TEMP/out" python3 tool/world/apple_world.py
+      - name: App Store (Mac)
+        if: ${{ always() && (inputs.do == 'mac' || inputs.do == 'all') }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAT: MAC_OS
+        run: |
+          python3 -m pip install -q pyjwt cryptography
+          TEXTS="$RUNNER_TEMP/texts.json" PICS="$RUNNER_TEMP/out" python3 tool/world/apple_world.py
+      - uses: google-github-actions/auth@v2
+        if: ${{ always() && (inputs.do == 'play' || inputs.do == 'all') }}
+        with:
+          workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Google Play
+        if: ${{ always() && (inputs.do == 'play' || inputs.do == 'all') }}
+        env:
+          DEFAULT: ${{ inputs.primary }}
+        run: |
+          python3 -m pip install -q google-auth requests
+          TEXTS="$RUNNER_TEMP/texts.json" PICS="$RUNNER_TEMP/out" python3 tool/world/play_world.py

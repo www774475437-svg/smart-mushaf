@@ -1,6 +1,7 @@
 """The wide picture at the head of the Google Play page (1024x500): a deep ground with a gold
 lattice, the name in light and gold, and three tilted phones with the strongest pages.
-usage: play_banner.py <shots dir> <out file>"""
+usage: play_banner.py <shots dir> <out file>
+For another language (tool/world): NAME, LINE1, TAG, FOOT (the four lines), DIRN, LNG, BOLD, FIDX, and FOOT_FONT for the last line."""
 import os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -10,8 +11,21 @@ BOLD = os.environ.get('BOLD', 'assets/fonts/Tajawal-Bold.ttf')
 ICON = os.environ.get('ICON', 'assets/images/logo.png')
 
 
-def font(size):
-    return ImageFont.truetype(BOLD, size * S, layout_engine=ImageFont.Layout.RAQM)
+E = os.environ
+DIRN, LNG, FIDX = E.get('DIRN', 'rtl'), E.get('LNG', 'ar'), int(E.get('FIDX', '0'))
+
+
+def font(size, path=None):
+    return ImageFont.truetype(path or BOLD, size * S, index=0 if path else FIDX, layout_engine=ImageFont.Layout.RAQM)
+
+
+def line(d, cx, y, text, size, fill, maxw=235, path=None, **kw):
+    """A centred line, made smaller until it fits the side of the picture."""
+    if not text:
+        return
+    while size > 12 and d.textlength(text, font=font(size, path), **kw) > maxw * 2 * S:
+        size -= 1
+    d.text((cx, y), text, font=font(size, path), fill=fill, anchor='ma', **kw)
 
 
 # the ground: the warm dark of the app's own cards, lighter where the phones stand
@@ -91,11 +105,15 @@ ImageDraw.Draw(ring).rounded_rectangle([cx - isz // 2 - 3 * S, 58 * S - 3 * S, c
 c.alpha_composite(ring)
 c.paste(ic, (cx - isz // 2, 58 * S), m)
 d = ImageDraw.Draw(c)
-d.text((cx, 176 * S), 'تبيان القرآن', font=font(62), fill=(250, 244, 230), anchor='ma', direction='rtl', language='ar')
-d.text((cx, 268 * S), 'القرآن الكريم', font=font(36), fill=(226, 186, 104), anchor='ma', direction='rtl', language='ar')
+kw = {'direction': DIRN, 'language': LNG}
+line(d, cx, 176 * S, E.get('NAME', 'تبيان القرآن'), 62, (250, 244, 230), **({'direction': 'ltr'} if E.get('NAME') else kw))
+line(d, cx, 268 * S, E.get('LINE1', 'القرآن الكريم'), 36, (226, 186, 104), **kw)
 # a thin gold rule, as under a printed heading
 d.line([(cx - 120 * S, 330 * S), (cx + 120 * S, 330 * S)], fill=(214, 170, 90, 170), width=2 * S // 2)
-d.text((cx, 346 * S), 'مصحف · تسميع · تفسير · تلاوات · روايات', font=font(22), fill=(214, 200, 176), anchor='ma', direction='rtl', language='ar')
-d.text((cx, 392 * S), 'Quran Kareem', font=font(21), fill=(170, 150, 118), anchor='ma')
-c.convert('RGB').resize((W, H), Image.LANCZOS).save(OUT)
+line(d, cx, 346 * S, E.get('TAG', 'مصحف · تسميع · تفسير · تلاوات · روايات'), 22, (214, 200, 176), **kw)
+if 'FOOT' in E:
+    line(d, cx, 392 * S, E['FOOT'], 21, (170, 150, 118), path=E.get('FOOT_FONT'), direction='rtl', language='ar')
+else:
+    d.text((cx, 392 * S), 'Quran Kareem', font=font(21), fill=(170, 150, 118), anchor='ma')
+c.convert('RGB').resize((W, H), Image.LANCZOS).save(OUT, **({'quality': 92, 'subsampling': 0} if OUT.endswith('.jpg') else {}))
 print('made', OUT)
