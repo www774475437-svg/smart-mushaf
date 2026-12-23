@@ -31,6 +31,10 @@ class Sheikh {
   /// How many students he takes at most, and how many are with him now.
   int get cap => _i('cap', 30);
   int get used => _i('used');
+
+  /// How many must book before the circle begins (0: none asked), and when they meet before it.
+  int get min => _i('min').clamp(0, cap);
+  String get meet => _s('meet').trim();
   int get left => (cap - used).clamp(0, cap);
   bool get full => left <= 0;
   int get grads => _i('grads');

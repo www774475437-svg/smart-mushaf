@@ -912,7 +912,7 @@ class _StudentDoorsState extends State<StudentDoors> {
           stream: _ask,
           builder: (context, v) {
             final on = v.data == true;
-            return SoftButton(
+            final button = SoftButton(
               label: tr(on ? 'الشيخ يرى أنك تنتظر • اضغط للإلغاء' : 'أريد أن أُسمِّع الآن'),
               icon: Sf.mic_rounded,
               soft: on,
@@ -922,6 +922,7 @@ class _StudentDoorsState extends State<StudentDoors> {
                 if (context.mounted && !ok) toast(context, tr('تعذّر الحفظ، تأكد من الإنترنت'));
               },
             );
+            return on ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [button, MyTurn(s)]) : button;
           },
         ),
       const SizedBox(height: 8),
@@ -985,6 +986,33 @@ class _FollowScreenState extends State<FollowScreen> {
       );
 }
 
+/// «دورك الثاني»: under the button of one who waits to recite.
+class MyTurn extends StatefulWidget {
+  final Sheikh s;
+  const MyTurn(this.s, {super.key});
+  @override
+  State<MyTurn> createState() => _MyTurnState();
+}
+
+class _MyTurnState extends State<MyTurn> {
+  late final _turn = LessonCloud.I.turn(widget.s);
+  @override
+  Widget build(BuildContext context) => StreamBuilder<int>(
+        stream: _turn,
+        builder: (context, v) => (v.data ?? 0) == 0 ? const SizedBox.shrink() : TurnText(v.data!),
+      );
+}
+
+class TurnText extends StatelessWidget {
+  final int n;
+  const TurnText(this.n, {super.key});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(n == 1 ? tr('أنت التالي في التسميع') : '${tr('قبلك في الدور')}: ${ar(n - 1)}', textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brownOf(context))),
+      );
+}
+
 /// Who waits to recite, at the head of the sheikh's bookings.
 class QueueCard extends StatefulWidget {
   final Sheikh s;
@@ -995,7 +1023,16 @@ class QueueCard extends StatefulWidget {
 }
 
 class _QueueCardState extends State<QueueCard> {
-  late final _q = LessonCloud.I.queue(widget.s);
+  String _told = '';
+  late final _q = LessonCloud.I.queue(widget.s).map((l) {
+    // each who waits is told his turn, only when the order changed
+    final order = [for (final x in l) x.$1], now = order.join(' ');
+    if (now != _told) {
+      _told = now;
+      LessonCloud.I.tellTurns(widget.s, order);
+    }
+    return l;
+  });
   @override
   Widget build(BuildContext context) => widget.s.demo
       ? const SizedBox.shrink()

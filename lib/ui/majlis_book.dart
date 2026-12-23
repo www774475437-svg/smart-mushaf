@@ -12,6 +12,7 @@ import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
 import 'majlis.dart' show askText, dateText;
+import 'majlis_circle.dart';
 import 'majlis_lesson.dart';
 import 'majlis_live.dart';
 import 'majlis_pay.dart';
@@ -372,6 +373,38 @@ class _BookingsScreenState extends State<BookingsScreen> {
     toast(context, err != null ? tr(err) : tr(b.trial ? 'بدأت تجربة الطالب من الآن' : 'بدأ اشتراك الطالب من الآن'));
   }
 
+  /// He begins the circle with all who booked in it, whether the number was reached or not.
+  Future<void> _startAll(List<Booking> l) async {
+    final s = widget.s, cards = l.where((b) => b.via == 'stripe').length;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${tr('تبدأ الحلقة مع الجميع')} (${ar(l.length)})؟'),
+        content: Text([
+          if (l.length < s.min) '${tr('لم يكتمل العدد بعد')}: ${ar(l.length)} ${tr('من')} ${ar(s.min)}.',
+          tr('من الآن يُحسب بدء كل طالب معك.'),
+          if (cards > 0) '${tr('ويُسحب الاشتراك من بطاقات')} ${ar(cards)}.',
+        ].join('\n')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('ليس الآن'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('ابدأ الحلقة'))),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    var n = 0;
+    for (final b in l) {
+      if (!mounted) return;
+      setState(() => _busy = b.uid);
+      String? err;
+      if (b.via == 'stripe') err = await Pay.I.start(sheikhId: s.id, uid: b.uid);
+      if (err == null && await MajlisCloud.I.setBooking(s, b, 'on')) n++;
+    }
+    if (!mounted) return;
+    setState(() => _busy = '');
+    toast(context, n == l.length ? tr('بدأت الحلقة مع الجميع') : '${tr('بدأتَ مع')} ${ar(n)} ${tr('من')} ${ar(l.length)}. ${tr('ومن بقي تجده في قائمة الانتظار')}');
+  }
+
   Future<void> _other(Booking b, String state, String ask, String done) async {
     final sure = await showDialog<bool>(
       context: context,
@@ -415,6 +448,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           }
           final wait = [for (final b in all) if (b.waiting) b];
           final on = [for (final b in all) if (b.on) b];
+          final circle = [for (final b in wait) if (!b.solo) b];
           if (s.mine) remindSlots([for (final b in on) if (b.solo) (b.slot, b.name)]);
           Widget pill(String t, Color c) => Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -513,6 +547,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   final ok = await LessonCloud.I.setPlanAll(s, v.trim());
                   if (context.mounted) toast(context, tr(ok ? 'حُفظت الخطة' : 'تعذّر الحفظ، تأكد من الإنترنت'));
                 },
+              ),
+              CircleStart(
+                key: const ValueKey('circle'),
+                s: s,
+                below: circle.length < 2
+                    ? null
+                    : SoftButton(label: tr(_busy.isEmpty ? 'ابدأ الحلقة مع الجميع' : 'جارٍ البدء…'), icon: Sf.play_arrow_rounded, height: 46, onTap: _busy.isEmpty ? () => _startAll(circle) : null),
               ),
               head('بانتظار أن تبدأ معهم', wait.length),
               if (wait.isEmpty) Padding(padding: const EdgeInsets.all(14), child: Text(tr('لا حجوزات جديدة.'), textAlign: TextAlign.center, style: TextStyle(color: soft, fontSize: 13.5))),

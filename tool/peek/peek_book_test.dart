@@ -172,6 +172,11 @@ void main() {
     expect((juzDone(const Track()), juzDone(const Track(pos: 1206, amt: 2)), juzDone(const Track(pos: 1207, dir: -1))), (0, 30, 0));
     await open(Scaffold(body: WordsList([{'uid': 'a', 'name': 'الشيخ ياسر', 'x': 'أحسن اليوم، وليراجع صفحة 12', 'at': now}, {'uid': '', 'name': '', 'x': 'السلام عليكم، كيف ابني؟', 'at': now}])));
     await save('ls_words');
+    MajlisCloud.demoBookings = [...MajlisCloud.demoBookings, Booking('u5', {'name': 'سعد', 'kind': 'g', 'key': 'g_u5', 'via': 'invite', 'at': now, 'state': 'wait'})];
+    await open(BookingsScreen(Sheikh('demoBook', {...s.d, 'min': 20, 'meet': 'الخميس 8:00 مساءً'})));
+    await save('ls_circle');
+    expect(find.text('ابدأ الحلقة مع الجميع'), findsOneWidget);
+    expect((s.min, Sheikh('x', {...s.d, 'min': 99}).min), (0, 30));
     await open(const CorrectScreen(s: s, uid: 'u4', name: 'يوسف'));
     await save('ls_correct');
     await open(Scaffold(

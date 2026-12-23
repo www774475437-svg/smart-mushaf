@@ -150,10 +150,16 @@ class _RoomScreenState extends State<RoomScreen> {
         ]),
       );
 
-  Widget _studentBar() => Row(children: [
+  Widget _studentBar() => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _studentButtons(),
+        StreamBuilder<bool>(stream: _asking, builder: (context, v) => v.data == true ? MyTurn(widget.s) : const SizedBox.shrink()),
+      ]);
+  late final _asking = LessonCloud.I.asking(widget.s);
+
+  Widget _studentButtons() => Row(children: [
         Expanded(
           child: StreamBuilder<bool>(
-            stream: LessonCloud.I.asking(widget.s),
+            stream: _asking,
             builder: (context, v) => SoftButton(
                 label: tr(v.data == true ? 'يدك مرفوعة' : 'ارفع يدك'),
                 icon: Sf.back_hand_rounded,

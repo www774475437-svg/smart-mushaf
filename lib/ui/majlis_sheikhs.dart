@@ -17,6 +17,7 @@ import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
 import 'majlis_book.dart';
+import 'majlis_circle.dart';
 import 'majlis_family.dart';
 import 'majlis_codes.dart';
 import 'majlis_pay.dart';
@@ -455,6 +456,7 @@ class _SheikhPageState extends State<SheikhPage> with AutomaticKeepAliveClientMi
           ),
         ]),
       ),
+      CircleStart(key: ValueKey('c${s.id}'), s: s, hideFull: true),
       // the student's own booking here, and where it stands
       if (!s.mine) MyBookingCard(s: s),
       // for the sheikh himself (and the developer): who booked with him, and the button that starts with each
@@ -1050,6 +1052,8 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
   var solo = s.d['solo'] == true;
   var cap = s.cap;
   var trial = s.trial;
+  var min = s.min;
+  final meet = TextEditingController(text: s.meet);
   var icon = s.icon;
   var shown = s.shown;
   final ok = await showModalBottomSheet<bool>(
@@ -1092,6 +1096,14 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
             IconButton(onPressed: () => setS(() => cap = (cap - (cap > 10 ? 5 : 1)).clamp(1, 500)), icon: const Icon(Sf.remove_circle_outline_rounded)),
             IconButton(onPressed: () => setS(() => cap = (cap + (cap >= 10 ? 5 : 1)).clamp(1, 500)), icon: const Icon(Sf.add_circle_outline_rounded)),
           ]),
+          // the circle may wait for a number of students, and they meet once before it
+          Row(children: [
+            Expanded(child: Text(min == 0 ? tr('الحلقة لا تنتظر عددًا') : '${tr('تنتظر الحلقة اكتمال')}: ${ar(min)}', style: const TextStyle(fontWeight: FontWeight.w700))),
+            IconButton(onPressed: () => setS(() => min = (min - 1).clamp(0, cap)), icon: const Icon(Sf.remove_circle_outline_rounded)),
+            IconButton(onPressed: () => setS(() => min = (min + 1).clamp(0, cap)), icon: const Icon(Sf.add_circle_outline_rounded)),
+          ]),
+          TextField(controller: meet, decoration: InputDecoration(labelText: tr('لقاء التعارف قبل البدء (اختياري)'), hintText: tr('مثل: السبت 8:00 مساءً'))),
+          const SizedBox(height: 14),
           // the free days for a new student, once for each: the sheikh chooses how many
           Text(tr('التجربة المجانية للطالب الجديد (مرة واحدة)'), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
@@ -1149,6 +1161,8 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
     // only what he changed of these is written, so the rest of his page saves as it always did
     if (cap != s.cap) 'cap': cap,
     if (trial != s.trial) 'trial': trial,
+    if (min != s.min) 'min': min,
+    if (meet.text.trim() != s.meet) 'meet': meet.text.trim(),
     if (solo != (s.d['solo'] == true)) 'solo': solo,
     if (newSlots.join('\n') != (s.d['slots'] as List? ?? const []).join('\n')) 'slots': newSlots,
     if (dev) 'name': name.text.trim(),

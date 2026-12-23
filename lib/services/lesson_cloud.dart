@@ -159,6 +159,16 @@ class LessonCloud {
   Future<bool> ask(Sheikh s, String name) => _try(() => _s(s).collection('queue').doc(Cloud.I.uid).set({'uid': Cloud.I.uid, 'name': name, 'at': _now}));
   Future<bool> unask(Sheikh s, String uid) => _try(() => _s(s).collection('queue').doc(uid).delete());
   Stream<bool> asking(Sheikh s) => _s(s).collection('queue').doc(Cloud.I.uid).snapshots().map((d) => d.exists);
+  /// The order of those who wait, told by the sheikh's phone so each sees his turn (they cannot read
+  /// one another's names in the queue).
+  Future<void> tellTurns(Sheikh s, List<String> uids) => _try(() => _s(s).collection('live').doc('turns').set({'hide': '', 'u': uids, 'at': _now}));
+
+  /// His turn: 1 is next, 0 when it is not known.
+  Stream<int> turn(Sheikh s) => _s(s).collection('live').doc('turns').snapshots().map((d) {
+        final m = d.data();
+        if (m == null || _now - ((m['at'] as num?) ?? 0) > 3 * 3600000) return 0;
+        return (m['u'] as List? ?? const []).indexOf(Cloud.I.uid) + 1;
+      });
   Stream<List<(String, String)>> queue(Sheikh s) =>
       _s(s).collection('queue').orderBy('at').limit(100).snapshots().map((q) => [for (final x in q.docs) (x.id, '${x.data()['name'] ?? ''}')]);
 }

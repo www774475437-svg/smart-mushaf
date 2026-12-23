@@ -270,14 +270,7 @@ class IjazaRoad extends StatelessWidget {
     return SoftCard(
       radius: 22,
       child: Row(children: [
-        SizedBox(
-          width: 112,
-          height: 112,
-          child: CustomPaint(
-            painter: _Road(n, brown, soft.withValues(alpha: 0.18)),
-            child: Center(child: Text('${ar(n)}/${ar(30)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
-          ),
-        ),
+        RoadRing(n: n, of: 30, size: 112, on: brown, off: soft.withValues(alpha: 0.18)),
         const SizedBox(width: 18),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -291,22 +284,41 @@ class IjazaRoad extends StatelessWidget {
   }
 }
 
-class _Road extends CustomPainter {
-  final int n;
+/// [n] of [of] as a circle of pieces, the reached ones filled.
+class RoadRing extends StatelessWidget {
+  final int n, of;
+  final double size;
   final Color on, off;
-  const _Road(this.n, this.on, this.off);
+  const RoadRing({super.key, required this.n, required this.of, required this.size, required this.on, required this.off});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _Road(n, of, on, off),
+          child: Center(child: Text('${ar(n)}/${ar(of)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+        ),
+      );
+}
+
+class _Road extends CustomPainter {
+  final int n, of;
+  final Color on, off;
+  const _Road(this.n, this.of, this.on, this.off);
   @override
   void paint(Canvas canvas, Size size) {
     final r = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - 8);
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 13;
-    const w = math.pi * 2 / 30;
-    for (var i = 0; i < 30; i++) {
-      canvas.drawArc(r, -math.pi / 2 + i * w + 0.02, w - 0.04, false, p..color = i < n ? on : off);
+    // past sixty the pieces would be thinner than the space between them
+    final k = of > 60 ? 60 : of, done = of > 60 ? n * 60 ~/ of : n;
+    final w = math.pi * 2 / k, gap = k == 1 ? 0.0 : 0.04;
+    for (var i = 0; i < k; i++) {
+      canvas.drawArc(r, -math.pi / 2 + i * w + gap / 2, w - gap, false, p..color = i < done ? on : off);
     }
   }
 
   @override
-  bool shouldRepaint(_Road o) => o.n != n || o.on != on || o.off != off;
+  bool shouldRepaint(_Road o) => o.n != n || o.of != of || o.on != on || o.off != off;
 }
