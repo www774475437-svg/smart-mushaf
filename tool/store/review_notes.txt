@@ -3,11 +3,11 @@ Tibyan Al-Quran (تبيان القرآن) is a Quran reader and memorization aid
 HOW TO USE (the Quran, tafsir, audio, adhkar and prayer times need no account and open directly; an account is optional and only used for the community quotes page "درر" and for cloud backup)
 1. The app opens on the Quran page. Swipe to turn pages. Tap once to show or hide the bars.
 2. Long-press a verse: tafsir, play the recitation, copy/share, bookmark, highlight, note.
-3. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: prayer times, adhkar, tools, the recitation check, and "درر"), "استمع" (Listen), "المكتبة" (Library).
+3. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: prayer times, adhkar, tools and the recitation check), "المقرأة" (Quran teachers' circles, described below), "درر" (community quotes, described below), "استمع" (Listen), "المكتبة" (Library).
 4. Recitation check (تسميع), inside "تصفح": tap the microphone and recite from memory (e.g. Surat Al-Fatiha); the app follows the words and marks errors, on the device.
 
-ACCOUNT AND USER-GENERATED CONTENT (new in this version)
-- "درر" (Durar), opened from "تصفح": readers publish short quotes taken from the Quran and the scholars' books inside the app, each with its source, and may write in one forum page.
+ACCOUNT AND USER-GENERATED CONTENT
+- "درر" (Durar), a tab in the bottom bar: readers publish short quotes taken from the Quran and the scholars' books inside the app, each with its source, and may write in one forum page.
 - Sign-in is optional. "Sign in with Apple" and Google are both offered (Settings > "الحساب والنسخ", or the sign-in button inside Durar). Please review by signing in with any Apple ID; no demo account is needed.
 - Terms of use (EULA) are shown and must be accepted before the first sign-in; they state there is no tolerance for objectionable content or abusive users. They stay readable at Settings > "الحساب والنسخ" > "شروط الاستخدام".
 - Report: the "..." menu on every quote has "بلّغ عن الدرّة" (report); forum messages have "بلاغ". A reported quote disappears from the reporter's feed at once.
@@ -16,14 +16,18 @@ ACCOUNT AND USER-GENERATED CONTENT (new in this version)
 - Account deletion inside the app: Settings > "الحساب والنسخ" > "حذف الحساب". It deletes the account, the user's published quotes, name, picture and backup, and revokes the Sign in with Apple token.
 - Contact: https://t.me/alhsaar4
 
+TEACHERS' CIRCLES ("المقرأة" tab)
+- A directory of Quran teachers. Each teacher has a page with a short introduction and the times of his circle, and a "تابِع" (follow) button; following asks for sign-in (Apple or Google).
+- Enrolment is closed in this version: the "اشترك" (Subscribe) button only answers "الاشتراك يُفتح قريبًا" (opening soon). Nothing in the app can be bought or paid for, and no content is locked.
+- "معي رمز دعوة" (I have an invitation code): a teacher we have invited types the 6-digit code we gave him, to open his own teacher page. The code unlocks no content for readers.
+
 EXTERNAL SERVICES
 - Recitation audio: everyayah.com and mp3quran.net. Tafsir audio: islamhouse.com. Translations and some tafsir texts: api.alquran.cloud and files on jsDelivr/GitHub.
 - Accounts, quotes and backup: Google Firebase (Authentication and Firestore).
 - Prayer times are calculated on the device; location is used only for that and the qibla. The city name is looked up through OpenStreetMap Nominatim.
-- No analytics, no advertising, no tracking, no payments, no AI service.
+- Timings of the recitations and the pages of the other readings (Warsh, Qalun and others): the app's own files on GitHub Pages and Cloudflare.
+- No analytics, no advertising, no tracking, no AI service. No payment can be made in this version.
 
 The app is free, with no in-app purchases. The Quran text is the King Fahd Complex (Madinah) text. Not offered in mainland China.
 
 PERMISSIONS: Microphone (recitation check only). Location (optional: prayer times, qibla). Photos (optional: choosing a profile picture). Background audio.
-
-The study-circles tab remains removed from the store version, so every visible button works.
