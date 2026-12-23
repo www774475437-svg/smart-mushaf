@@ -29,11 +29,13 @@ Future<void> showSubscribe(BuildContext context, Sheikh s) async {
     await durarSignIn(context);
     if (!Cloud.I.signedIn || !context.mounted) return;
   }
-  await showModalBottomSheet(
+  final then = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     builder: (c) => _Subscribe(s),
   );
+  // he chose to enter an invitation: its six boxes open from the page itself, once this sheet is gone
+  if (then == 'invite' && context.mounted) await enterInvite(context, at: s);
 }
 
 class _Subscribe extends StatefulWidget {
@@ -232,12 +234,7 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
               sub: tr('ستة أرقام وصلتك من إدارة المقرأة، تفتح أيامك عند الشيخ'),
               onTap: _busy
                   ? null
-                  : () {
-                      final nav = Navigator.of(context);
-                      final under = nav.context;
-                      nav.pop();
-                      enterInvite(under, at: widget.s);
-                    },
+                  : () => Navigator.of(context).pop('invite'),
             ),
             if (_away || _busy) ...[
               const SizedBox(height: 14),

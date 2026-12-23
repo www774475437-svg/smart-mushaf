@@ -8,16 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_mushaf/services/majlis_cloud.dart';
-import 'package:smart_mushaf/services/prayer_ctl.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/browse_kit.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/ui/majlis_sheikhs.dart';
-import 'package:smart_mushaf/ui/prayer_screen.dart';
 import 'package:smart_mushaf/ui/tools.dart';
 
-/// Draws the Hijri calendar, the prayer times' page and the sheikh's quiet mark, to be looked at before
+/// Draws the Hijri calendar and the sheikh's quiet mark (the prayer times' page needs the phone's own folders), to be looked at before
 /// they go out. A page that cannot be drawn here says why and the others go on.
 Future<void> _font(String family, List<String> files) async {
   final l = FontLoader(family);
@@ -115,15 +113,6 @@ void main() {
     ));
     await save('b3_marks');
 
-    try {
-      PrayerCtl.I.setPlace(42.3928, -83.0496, 'Hamtramck، ميشيغان، الولايات المتحدة');
-      await open(const PrayerScreen());
-      await save('b3_prayer');
-      await open(const PrayerScreen(), dark: true);
-      await save('b3_prayer_dark');
-    } catch (e) {
-      debugPrint('PEEK prayer: $e');
-    }
     t.takeException();
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 2));

@@ -19,7 +19,7 @@ ACCOUNT AND USER-GENERATED CONTENT
 TEACHERS' CIRCLES ("المقرأة" tab)
 - A directory of Quran teachers. Each teacher has a page with a short introduction and the times of his circle, and a "تابِع" (follow) button; following asks for sign-in (Apple or Google).
 - Enrolment is closed in this version: the "اشترك" (Subscribe) button only answers "الاشتراك يُفتح قريبًا" (opening soon). Nothing in the app can be bought or paid for, and no content is locked.
-- "معي رمز دعوة" (I have an invitation code): a teacher we have invited types the 6-digit code we gave him, to open his own teacher page. The code unlocks no content for readers.
+- "معي رمز دعوة" (I have an invitation code): a 6-digit code we give by hand, used once. A teacher we have invited types it to open his own teacher page. A student we have invited types it to be enrolled with a teacher (a place in his live recitation circle) for a number of days; we give such a code free, or to a student who paid the circle's fee to us directly by bank transfer outside the app. The code opens no part of the app itself: the Quran, the tafsirs, the books and every tool are free for everyone.
 
 EXTERNAL SERVICES
 - Recitation audio: everyayah.com and mp3quran.net. Tafsir audio: islamhouse.com. Translations and some tafsir texts: api.alquran.cloud and files on jsDelivr/GitHub.
