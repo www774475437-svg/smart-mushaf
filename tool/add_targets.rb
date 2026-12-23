@@ -120,5 +120,35 @@ end
   app.build_phases.insert(i, ph)
 end
 
+# the name under the icon follows the phone: Arabic on an Arabic phone, English on every other, and
+# there the reasons for the permissions are in English too. A failure here leaves the app as it was.
+begin
+  en = {
+    'CFBundleDisplayName' => 'Tibyan Quran',
+    'NSMicrophoneUsageDescription' => 'The microphone is used to listen to your recitation from memory and correct mistakes.',
+    'NSCameraUsageDescription' => 'The camera is used to read the code printed on Majlis certificates to verify them.',
+    'NSSpeechRecognitionUsageDescription' => 'Speech recognition is used to follow your recitation while you recite from memory.',
+    'NSLocationWhenInUseUsageDescription' => 'Your location is used to calculate prayer times and the qibla direction.',
+    'NSLocationAlwaysAndWhenInUseUsageDescription' => 'Your location is used to calculate prayer times and the qibla direction.',
+    'NSLocationAlwaysUsageDescription' => 'Your location is used to calculate prayer times and the qibla direction.',
+    'NSPhotoLibraryUsageDescription' => 'Your photos are used when you choose a picture for your account in Durar.',
+    'NSPhotoLibraryAddUsageDescription' => 'The Quran clip you make in the app is saved to your photos.',
+  }
+  ar = { 'CFBundleDisplayName' => 'تبيان القرآن' }
+  runner = proj.main_group['Runner'] or raise('no Runner group')
+  vg = runner.new_variant_group('InfoPlist.strings')
+  { 'en' => en, 'ar' => ar }.each do |lang, pairs|
+    FileUtils.mkdir_p("ios/Runner/#{lang}.lproj")
+    File.write("ios/Runner/#{lang}.lproj/InfoPlist.strings", pairs.map { |k, v| "\"#{k}\" = \"#{v}\";\n" }.join)
+    ref = vg.new_reference("#{lang}.lproj/InfoPlist.strings")
+    ref.name = lang
+  end
+  app.resources_build_phase.add_file_reference(vg)
+  proj.root_object.known_regions = (proj.root_object.known_regions + %w[en ar]).uniq
+  puts 'name under the icon: ar, en'
+rescue StandardError => e
+  puts "name under the icon not set by language: #{e.class} #{e.message}"
+end
+
 proj.save
 puts with_watch ? 'added TibyanWidgets and TibyanWatch' : 'added TibyanWidgets'

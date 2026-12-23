@@ -71,7 +71,14 @@ perms = (
 )
 if 'android.permission.INTERNET' not in m:
     m = re.sub(r'(<manifest[^>]*>)', r'\1\n' + perms, m, count=1)
-m = re.sub(r'android:label="[^"]*"', 'android:label="المصحف الذكي"', m, count=1)
+# the name under the icon follows the phone: as it was on an Arabic phone, English on every other
+m = re.sub(r'android:label="[^"]*"', 'android:label="@string/tibyan_label"', m, count=1)
+for folder, label in (('values', 'Tibyan Quran'), ('values-ar', 'المصحف الذكي')):
+    d = app / 'src/main/res' / folder
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'tibyan_label.xml').write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+        f'    <string name="tibyan_label">{label}</string>\n</resources>\n', encoding='utf-8')
 # background playback with lock-screen controls (just_audio_background)
 # MainActivity itself is a kind of AudioServiceActivity (written below), so the lock-screen player keeps working
 # and the app can also switch its icon

@@ -7,7 +7,8 @@ p = ios / 'Runner/Info.plist'
 d = plistlib.loads(p.read_bytes())
 d['CFBundleDisplayName'] = 'تبيان القرآن'  # the same name as on the App Store page
 d['CFBundleName'] = 'SmartMushaf'
-d['CFBundleDevelopmentRegion'] = 'ar'
+# a phone in neither Arabic nor English gets the English name and words of the system (see add_targets.rb)
+d['CFBundleDevelopmentRegion'] = 'en'
 d['CFBundleLocalizations'] = ['ar', 'en']
 d['ITSAppUsesNonExemptEncryption'] = False
 d['UIBackgroundModes'] = ['audio']
