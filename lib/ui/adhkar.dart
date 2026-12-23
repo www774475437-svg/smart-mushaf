@@ -257,25 +257,42 @@ class _DhikrScreenState extends State<DhikrScreen> {
           body: ListView(
             padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 40)),
             children: [
+              // the head of the chapter: how much of it is said, in a ring, with a word on how to count
               if (items.length > 1)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-                  child: Row(children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: finished / items.length,
-                          minHeight: 6,
-                          color: brownOf(context),
-                          backgroundColor: brownOf(context).withValues(alpha: 0.15),
-                        ),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SoftCard(
+                    tint: finished == items.length ? const Color(0xFF2E8B63) : brownOf(context),
+                    radius: 24,
+                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                    child: Row(children: [
+                      ProgressRing(
+                        value: finished / items.length,
+                        size: 58,
+                        stroke: 6,
+                        alive: false,
+                        color: finished == items.length ? const Color(0xFF2E8B63) : brownOf(context),
+                        child: finished == items.length
+                            ? const Icon(Sf.check_rounded, size: 24, color: Color(0xFF2E8B63))
+                            : Text('${ar(finished)}/${ar(items.length)}',
+                                textDirection: TextDirection.ltr, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brownOf(context))),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text('${ar(finished)} من ${ar(items.length)}',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
-                  ]),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(finished == items.length ? tr('أتممت هذا الباب، تقبّل الله منك') : '${tr('قلتَ')} ${ar(finished)} ${tr('من')} ${ar(items.length)}',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
+                          Text(tr('اضغط على الذكر كلما قلته، فينقص عدّاده حتى يتمّ'), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+                        ]),
+                      ),
+                      if (_done.isNotEmpty)
+                        IconButton(
+                          tooltip: tr('إعادة العدّ'),
+                          icon: Icon(Sf.refresh_rounded, size: 21, color: softInk(context)),
+                          onPressed: () => setState(_done.clear),
+                        ),
+                    ]),
+                  ),
                 ),
               if (chapter != null)
                 Padding(
@@ -299,6 +316,8 @@ class _DhikrScreenState extends State<DhikrScreen> {
                   padding: const EdgeInsets.only(bottom: 14),
                   child: _DhikrCard(
                     d: items[i],
+                    at: items.length > 1 ? i + 1 : 0,
+                    of: items.length,
                     chapter: chapter,
                     done: _done[i] ?? 0,
                     size: size,
@@ -322,7 +341,10 @@ class _DhikrCard extends StatelessWidget {
 
   /// The chapter of «فقه الأدعية والأذكار» that explains this remembrance, when there is one.
   final String? chapter;
-  const _DhikrCard({required this.d, required this.done, required this.size, required this.onTap, required this.onReset, this.chapter});
+
+  /// Its place in its chapter (0 when the chapter is this one alone), and how many the chapter holds.
+  final int at, of;
+  const _DhikrCard({required this.d, required this.done, required this.size, required this.onTap, required this.onReset, this.chapter, this.at = 0, this.of = 0});
 
   static final Map<String, List<int>> _found = {};
 
@@ -418,6 +440,18 @@ class _DhikrCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (at > 0)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                  color: (full ? const Color(0xFF2E8B63) : brown).withValues(alpha: isDark(context) ? 0.2 : 0.11), borderRadius: BorderRadius.circular(20)),
+              child: Text('${ar(at)} / ${ar(of)}',
+                  textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: full ? const Color(0xFF2E8B63) : brown)),
+            ),
+          ),
         Text(ayah ? '﴿${d.text}﴾' : d.text,
             textAlign: TextAlign.justify,
             style: TextStyle(fontFamily: ayah ? quranFont() : 'Scheherazade', fontSize: size, height: 2.0, color: full ? softInk(context) : null)),

@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'package:share_plus/share_plus.dart';
 import 'page_route.dart';
 import 'glass_sheet.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
+import '../services/audio.dart';
 import '../services/cloud.dart';
 import '../services/durar_store.dart';
 import '../services/settings.dart';
@@ -13,6 +17,7 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'durar.dart' show DurarAvatar, DurarProfileScreen;
 import 'durar_more.dart';
+import 'reader.dart';
 import 'tasmee.dart';
 
 /// The share of right words a page needs to count as mastered.
@@ -49,7 +54,31 @@ class ArenaMine {
     _s.setNum('arTry', _s.numOf('arTry', 0) + 1);
   }
 
-  static void setBest(int p) => _s.setNum('arBest', p);
+  static void setBest(int p) {
+    _s.setNum('arBest', p);
+    _note(p);
+  }
+
+  /// The best of each of his last days in the arena, to show his week: «day:share» joined by commas.
+  static Map<int, int> get history {
+    final out = <int, int>{};
+    for (final e in _s.textOf('arHist').split(',')) {
+      final p = e.split(':');
+      if (p.length != 2) continue;
+      final d = int.tryParse(p[0]), v = int.tryParse(p[1]);
+      if (d != null && v != null) out[d] = v;
+    }
+    return out;
+  }
+
+  static void _note(int pct) {
+    final h = history, d = arenaDay();
+    if ((h[d] ?? 0) >= pct) return;
+    h[d] = pct;
+    final keys = h.keys.toList()..sort();
+    final keep = keys.length > 30 ? keys.sublist(keys.length - 30) : keys;
+    _s.setText('arHist', [for (final k in keep) '$k:${h[k]}'].join(','));
+  }
   static void setEntered() => _s.setNum('arIn', 1);
 
   /// The first time he masters the day's page: one more day won, and the days in a row go on.
@@ -132,12 +161,109 @@ Future<void> startArena(BuildContext context) async {
                   Navigator.pop(ctx);
                   startArena(context);
                 }),
+          if (pass) ...[
+            const SizedBox(height: 8),
+            SoftButton(
+                label: tr('شارك نتيجتك'),
+                icon: Sf.ios_share_rounded,
+                soft: true,
+                onTap: () => Share.share(
+                    'أتقنتُ صفحة اليوم (${tr('صفحة')} ${ar(page)}) في «ميدان الحفظ» بنسبة ${ar(pct)}% ${_triesText(tries)}.\nتطبيق تبيان القرآن: https://tibyanalquran.com')),
+          ],
           const SizedBox(height: 8),
           SoftButton(label: tr('تم'), soft: true, onTap: () => Navigator.pop(ctx)),
         ]),
       ),
     ),
   );
+}
+
+/// How long is left of the arena's day, counted down by the second: when it ends the page changes for all.
+class _DayLeft extends StatefulWidget {
+  const _DayLeft();
+  @override
+  State<_DayLeft> createState() => _DayLeftState();
+}
+
+class _DayLeftState extends State<_DayLeft> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // the arena's day turns at two after midnight by the world's clock
+    final end = DateTime.fromMillisecondsSinceEpoch((arenaDay() + 1) * 86400000 + 2 * 3600000, isUtc: true);
+    var left = end.difference(DateTime.now().toUtc());
+    if (left.isNegative) left = Duration.zero;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Sf.schedule_rounded, size: 14, color: DarkHead.gold),
+      const SizedBox(width: 5),
+      Text('${tr('تتبدّل الصفحة بعد')} ', style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w600)),
+      Text('${two(left.inHours)}:${two(left.inMinutes % 60)}:${two(left.inSeconds % 60)}',
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+    ]);
+  }
+}
+
+/// His last seven days in the arena, the oldest first: a day he mastered is filled, a day he tried
+/// shows what he reached, and a day he missed is left empty.
+class _Week extends StatelessWidget {
+  const _Week();
+  static const _names = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+  @override
+  Widget build(BuildContext context) {
+    final h = ArenaMine.history, today = arenaDay();
+    final brown = brownOf(context), soft = softInk(context);
+    return SoftCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+      child: Row(children: [
+        for (var d = today - 6; d <= today; d++)
+          Expanded(
+            child: Builder(builder: (context) {
+              final v = h[d] ?? 0;
+              final won = v >= kArenaPass;
+              final day = DateTime.fromMillisecondsSinceEpoch(d * 86400000 + 2 * 3600000, isUtc: true).toLocal();
+              return Column(children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: won ? _green : (v > 0 ? brown.withValues(alpha: 0.12) : Colors.transparent),
+                    border: won ? null : Border.all(color: d == today ? brown : soft.withValues(alpha: 0.35), width: d == today ? 1.8 : 1.2),
+                  ),
+                  child: won
+                      ? const Icon(Sf.check_rounded, size: 19, color: Colors.white)
+                      : (v > 0 ? Text(ar(v), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brown)) : null),
+                ),
+                const SizedBox(height: 5),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(d == today ? tr('اليوم') : tr(_names[day.weekday - 1]),
+                      maxLines: 1, style: TextStyle(fontSize: 10.5, fontWeight: d == today ? FontWeight.w800 : FontWeight.w600, color: d == today ? brown : soft)),
+                ),
+              ]);
+            }),
+          ),
+      ]),
+    );
+  }
 }
 
 Widget _medal(int rank, {double size = 26}) {
@@ -279,52 +405,128 @@ class _ArenaScreenState extends State<ArenaScreen> {
           final best = ArenaMine.best, tries = ArenaMine.tries;
           final pass = best >= kArenaPass;
           final myRank = top.indexWhere((e) => e['u'] == c.uid) + 1;
-          Widget cell(String v, String l) => Expanded(
-                child: Column(children: [
-                  Text(v, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                  Text(tr(l), style: TextStyle(fontSize: 12, color: soft)),
-                ]),
+          final pa = q.pageAyahs[page];
+          final next = arenaPage(arenaDay() + 1);
+          Widget tile(IconData icon, Color tone, String v, String l) => Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: SoftCard(
+                    tint: tone,
+                    radius: 20,
+                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+                    child: Column(children: [
+                      Icon(icon, size: 20, color: isDark(context) ? Color.lerp(tone, Colors.white, 0.35) : tone),
+                      const SizedBox(height: 4),
+                      Text(v, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3)),
+                      FittedBox(fit: BoxFit.scaleDown, child: Text(tr(l), maxLines: 1, style: TextStyle(fontSize: 11.5, color: soft, fontWeight: FontWeight.w600))),
+                    ]),
+                  ),
+                ),
               );
-          return ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-              decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
+          Widget quick(IconData icon, String t, VoidCallback f) => Expanded(
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: f,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(icon, size: 18, color: DarkHead.gold),
+                        const SizedBox(width: 6),
+                        Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700))),
+                      ]),
+                    ),
+                  ),
+                ),
+              );
+          return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 16), children: [
+            // today's page: what he has reached in it, how long it stays, the two ways to prepare, and the way in
+            DarkHead(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(tr('صفحة اليوم'), textAlign: TextAlign.center, style: TextStyle(color: soft, fontWeight: FontWeight.w600)),
-                Text('${tr('صفحة')} ${ar(page)}', textAlign: TextAlign.center, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: brown, height: 1.4)),
-                Text('سورة ${surahName(q.surahOfPage(page))} • الجزء ${ar(q.juzOfPage(page))}', textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.6)),
-                const SizedBox(height: 14),
+                Row(children: [
+                  ProgressRing(
+                    value: best / 100,
+                    size: 78,
+                    stroke: 7,
+                    alive: false,
+                    color: pass ? _green : DarkHead.gold,
+                    child: Text(best > 0 ? '${ar(best)}%' : '—', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pass ? const Color(0xFF7FD6A8) : Colors.white)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tr('صفحة اليوم'), style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      Text('${tr('صفحة')} ${ar(page)}', style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800, height: 1.35)),
+                      Text('سورة ${surahName(q.surahOfPage(page))} • الجزء ${ar(q.juzOfPage(page))}',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 13, height: 1.5)),
+                    ]),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                const Align(alignment: AlignmentDirectional.centerStart, child: _DayLeft()),
                 if (best > 0)
                   Container(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                    decoration: BoxDecoration(color: (pass ? _green : brown).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(16)),
                     child: Text(
                         pass
                             ? 'أتقنتها ${ar(best)}% ${_triesText(tries)}${myRank > 0 ? ' • ترتيبك ${ar(myRank)}' : ''}'
                             : 'أفضل نتيجتك ${ar(best)}% • الإتقان من ${ar(kArenaPass)}%',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontWeight: FontWeight.w700, color: pass ? _green : brown, height: 1.6)),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: pass ? const Color(0xFF7FD6A8) : DarkHead.gold, height: 1.6)),
                   ),
-                SoftButton(
-                    label: best == 0 ? tr('ابدأ التحدي') : tr('أعد المحاولة'),
-                    icon: Sf.mic_rounded,
-                    soft: pass,
-                    onTap: () => startArena(context)),
-                if (!c.signedIn) ...[
-                  const SizedBox(height: 10),
-                  SoftButton(
-                      label: tr('ادخل بحسابك ليُكتب اسمك'),
-                      icon: Sf.person_outline_rounded,
-                      soft: true,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()))),
-                ],
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Row(children: [
-                  cell(ar(ArenaMine.wins), 'أيام أتقنتها'),
-                  cell(ar(ArenaMine.streak), 'أيام متتالية'),
-                  cell(ar(c.arenaCount), 'أتقنوها اليوم'),
+                  quick(Sf.menu_book_rounded, tr('راجعها في المصحف'), () => MushafScreen.open(context, page)),
+                  const SizedBox(width: 8),
+                  quick(Sf.headphones_rounded, tr('استمع إليها'), () {
+                    if (pa.isNotEmpty) AudioCtl.I.playRange(pa.first, pa.last);
+                  }),
                 ]),
+                const SizedBox(height: 12),
+                GoldButton(label: best == 0 ? tr('ابدأ التحدي') : tr('أعد المحاولة'), icon: Sf.mic_rounded, onTap: () => startArena(context)),
+                if (!c.signedIn)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: Colors.white.withValues(alpha: 0.8)),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+                      icon: const Icon(Sf.person_outline_rounded, size: 18),
+                      label: Text(tr('ادخل بحسابك ليُكتب اسمك')),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              tile(Sf.verified_rounded, _green, ar(ArenaMine.wins), 'أيام أتقنتها'),
+              tile(Sf.local_fire_department_rounded, const Color(0xFFE08A1E), ar(ArenaMine.streak), 'أيام متتالية'),
+              tile(Sf.groups_rounded, const Color(0xFF3478F6), ar(c.arenaCount), 'أتقنوها اليوم'),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 20, 6, 10),
+              child: Text(tr('أسبوعك في الميدان'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+            const _Week(),
+            const SizedBox(height: 12),
+            // tomorrow's page, to be made ready before its day
+            SoftCard(
+              radius: 24,
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              onTap: () => MushafScreen.open(context, next),
+              child: Row(children: [
+                TintSquare(Sf.event_rounded, brown, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${tr('صفحة الغد')}: ${tr('صفحة')} ${ar(next)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text('${tr('استعدّ لها من الآن')} • سورة ${surahName(q.surahOfPage(next))}', style: TextStyle(fontSize: 12.5, color: soft)),
+                  ]),
+                ),
+                FwdIcon(color: soft),
               ]),
             ),
             const SizedBox(height: 12),

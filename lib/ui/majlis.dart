@@ -171,7 +171,8 @@ class _MajlisScreenState extends State<MajlisScreen> {
         final items = st.list.where((m) => m.branch == branch).toList();
         // «المقرأة» is entered with an account: until he signs in its page shows behind, dimmed and out
         // of reach, and the pane of signing in stands over it. Only the bar under it takes him elsewhere
-        final gate = !Cloud.I.signedIn && !st.dev;
+        // (asked only once the accounts have started, so one who is signed in never sees it flash by)
+        final gate = Cloud.I.ready && !Cloud.I.signedIn && !st.dev;
         return Scaffold(
           appBar: GlassAppBar(title: Text(tr('مقرأة الحفاظ')), actions: [
             BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Sf.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
