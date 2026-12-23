@@ -2170,4 +2170,12 @@ const Map<String, String> kEnMore = {
   'بانتظار أن تبدأ معهم': 'Waiting for you to start',
   'طلابك الآن': 'Your students now',
   'تعذّر إنشاء رمز الدعوة، أعد المحاولة': 'Could not create the invitation code, try again',
+  'كلمة لم تُقرأ كما هي': 'A word not read as written',
+  'قُرئت بتشكيل مختلف': 'Read with different vowels',
+  'كلمة لُقِّنتَها': 'A word you were prompted',
+  'من آية تجاوزتَها': 'From an ayah you skipped',
+  'لم تُسمع هذه الكلمة': 'This word was not heard',
+  'الصواب': 'Correct',
+  'ما سُمع منك': 'What was heard from you',
+  'اضغط أي كلمة ملوّنة في الصفحة لترى ما فيها': 'Tap any coloured word on the page to see what is in it',
 };

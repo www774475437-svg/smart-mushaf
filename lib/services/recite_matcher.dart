@@ -146,7 +146,11 @@ class MatchOut {
 
   /// what was heard belongs to another place on the page (the reciter jumped): not followed
   final bool jumped;
-  const MatchOut(this.idx, this.state, [this.junk = 0, this.jumped = false]);
+
+  /// word key -> the words heard in its place, for a word marked 2 or 4 (empty when nothing was
+  /// heard there). Only told to the reader who asks; nothing is decided by it.
+  final Map<String, String> said;
+  const MatchOut(this.idx, this.state, [this.junk = 0, this.jumped = false, this.said = const {}]);
 }
 
 // How the following works. The letters heard since the last settled point are laid along the
@@ -347,6 +351,7 @@ MatchOut matchRecitation({
     }
   }
   final tk = tashkeel && raw != null && raw.length == heard.length;
+  final said = <String, String>{};
   var idx = baseIdx;
   for (final r in res) {
     final w = words[r[0]];
@@ -370,6 +375,18 @@ MatchOut matchRecitation({
     }
     st[w.key] = v;
     idx = r[0] + 1;
+    if (v == 2 || v == 4) {
+      // what was heard on this word's letters, to be shown beside how it is written
+      final s0 = starts[r[0] - wb];
+      final ts = <int>[];
+      for (var x = s0; x < s0 + r[2]; x++) {
+        final hb = a.by[x];
+        if (hb < 0 || hb >= tok.length) continue;
+        if (ts.isEmpty || ts.last != tok[hb]) ts.add(tok[hb]);
+      }
+      final rawOk = raw != null && raw.length == heard.length;
+      said[w.key] = [for (final t in ts) rawOk ? raw[t] : heard[t]].join(' ');
+    }
   }
   // a skipped word that is now read again, whole, is no longer red
   for (var k = 0; k < b0; k++) {
@@ -381,7 +398,7 @@ MatchOut matchRecitation({
     }
     if (all) st[words[k + wb].key] = 1;
   }
-  return MatchOut(idx, st, idx > baseIdx ? 0 : junk);
+  return MatchOut(idx, st, idx > baseIdx ? 0 : junk, false, said);
 }
 
 /// Where on the page he began (or went on) when it is not the word he is expected at: the

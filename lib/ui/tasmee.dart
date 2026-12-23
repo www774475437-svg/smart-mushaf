@@ -64,6 +64,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   late int page;
   List<_W> words = [];
   final Map<String, int> state = {};
+
+  /// What was heard in the place of a word marked wrong, kept to be shown when he taps that word.
+  final Map<String, String> _said = {};
   int idx = 0;
   bool ready = false;
   bool on = false; // the user wants listening
@@ -206,6 +209,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   void _build() {
     words = [];
     state.clear();
+    _said.clear();
     idx = 0;
     _from = 0;
     _lastLen = 0;
@@ -441,6 +445,38 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   /// Follows the recitation. The whole transcript of this listening session is matched
   /// again on every result, so a word the engine corrects later is corrected here too.
+  /// A tap on a word that carries a mark says what the mark is: how the word is written, and what
+  /// was heard in its place. Any other word behaves as the page always did: a tap leaves while
+  /// nobody is reciting.
+  void _wordTap(String key) {
+    final v = state[key] ?? 0;
+    if (v != 2 && v != 3 && v != 4 && v != 6) {
+      if (!on && !widget.follow) Navigator.maybePop(context);
+      return;
+    }
+    final w = words.where((x) => x.key == key).firstOrNull;
+    if (w == null) return;
+    HapticFeedback.selectionClick();
+    final said = (_said[key] ?? '').trim();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: MistakeBody(
+          title: switch (v) {
+            2 => tr('كلمة لم تُقرأ كما هي'),
+            4 => tr('قُرئت بتشكيل مختلف'),
+            3 => tr('كلمة لُقِّنتَها'),
+            _ => tr('من آية تجاوزتَها'),
+          },
+          right: w.text,
+          heard: v == 2 || v == 4 ? (said.isEmpty ? tr('لم تُسمع هذه الكلمة') : said) : null,
+          onClose: () => Navigator.pop(c),
+        ),
+      ),
+    );
+  }
+
   void _consume(List<String> heardWords, [List<String>? raw]) {
     if (heardWords.length < _from) {
       // the engine started a new transcript
@@ -502,6 +538,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     );
     final i = out.idx;
     final st = out.state;
+    if (out.said.isNotEmpty) _said.addAll(out.said);
     if (settle && i <= idx && AppSettings.I.tasPrompter && !widget.follow && idx < words.length) {
       // «تبيان» or «اقرأ» said alone asks the prompter for the ayah at once
       final said = heardWords.sublist(_from);
@@ -1486,6 +1523,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       reciteOpen: widget.follow,
                       reciteStart: _startKey,
                       onLongPress: (_) {},
+                      onWordTap: peekAll ? null : (key, _) => _wordTap(key),
                     ),
                   ),
                 ),
@@ -1793,6 +1831,56 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           SizedBox(height: MediaQuery.paddingOf(context).bottom + 6),
         ],
       ),
+    );
+  }
+}
+
+/// What a marked word's sheet says: the word as the mushaf writes it, and under it what was heard in
+/// its place.
+class MistakeBody extends StatelessWidget {
+  final String title, right;
+  final String? heard;
+  final VoidCallback? onClose;
+  const MistakeBody({super.key, required this.title, required this.right, this.heard, this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final soft = softInk(context);
+    const green = Color(0xFF2E7D5B), red = Color(0xFFC62828);
+    Widget row(String label, Widget what, Color tone, IconData icon) => Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          decoration: BoxDecoration(color: tone.withValues(alpha: dark ? 0.16 : 0.07), borderRadius: BorderRadius.circular(18)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(icon, size: 17, color: tone),
+              const SizedBox(width: 7),
+              Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tone)),
+            ]),
+            const SizedBox(height: 4),
+            what,
+          ]),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetHeader(title: title, onClose: onClose),
+        row(
+          tr('الصواب'),
+          Text(right, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'UthmanicHafs', fontSize: 30, height: 1.7)),
+          green,
+          Sf.check_circle_rounded,
+        ),
+        if (heard != null)
+          row(
+            tr('ما سُمع منك'),
+            Text(heard!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.6)),
+            red,
+            Sf.mic_rounded,
+          ),
+        Text(tr('اضغط أي كلمة ملوّنة في الصفحة لترى ما فيها'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: soft)),
+      ]),
     );
   }
 }
