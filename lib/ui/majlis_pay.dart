@@ -23,8 +23,17 @@ import 'support_badge.dart';
 
 String _price([int cents = 0]) => money(cents > 0 ? cents : MajlisCloud.I.priceCents);
 
+/// What a student asked to book: alone with the sheikh at [slot], or a seat in his circle.
+class BookAsk {
+  final bool solo;
+  final String slot;
+  const BookAsk({required this.solo, this.slot = ''});
+}
+
 /// «اشترك» at a sheikh: the two ways to pay, and what the month means.
-Future<void> showSubscribe(BuildContext context, Sheikh s) async {
+/// With [book] it confirms a booking instead: the card is only kept, and the month is charged when the
+/// sheikh starts with the student.
+Future<void> showSubscribe(BuildContext context, Sheikh s, {BookAsk? book}) async {
   if (!Cloud.I.signedIn) {
     await durarSignIn(context);
     if (!Cloud.I.signedIn || !context.mounted) return;
@@ -32,7 +41,7 @@ Future<void> showSubscribe(BuildContext context, Sheikh s) async {
   final then = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (c) => _Subscribe(s),
+    builder: (c) => _Subscribe(s, book: book),
   );
   // he chose to enter an invitation: its six boxes open from the page itself, once this sheet is gone
   if (then == 'invite' && context.mounted) await enterInvite(context, at: s);
@@ -40,7 +49,8 @@ Future<void> showSubscribe(BuildContext context, Sheikh s) async {
 
 class _Subscribe extends StatefulWidget {
   final Sheikh s;
-  const _Subscribe(this.s);
+  final BookAsk? book;
+  const _Subscribe(this.s, {this.book});
   @override
   State<_Subscribe> createState() => _SubscribeState();
 }
@@ -49,7 +59,13 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
   bool _busy = false, _away = false;
 
   /// The month he chose, in cents: the plain subscription, or one of the months of support.
-  int _amt = MajlisCloud.I.priceCents;
+  late int _amt = _base;
+
+  /// A booking is being confirmed (the card is kept, nothing is charged now).
+  bool get _hold => widget.book != null;
+
+  /// The plain month: the circle's, or the month alone with the sheikh.
+  int get _base => widget.book?.solo == true ? MajlisCloud.I.soloPrice : MajlisCloud.I.priceCents;
 
   @override
   void initState() {
@@ -74,6 +90,27 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
 
   Future<void> _check() async {
     setState(() => _busy = true);
+    if (_hold) {
+      // back from keeping the card: the booking is written now, and waits for the sheikh
+      final h = await Pay.I.held();
+      if (!mounted) return;
+      if (h?['card'] != true) {
+        setState(() => _busy = false);
+        toast(context, tr('لم تُحفظ البطاقة بعد. أكمل صفحة البطاقة ثم عُد.'));
+        return;
+      }
+      final b = widget.book!;
+      final err = await MajlisCloud.I.book(widget.s, solo: b.solo, slot: b.slot, via: 'stripe', amt: _amt);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (err != null) {
+        toast(context, tr(err));
+        return;
+      }
+      Navigator.of(context).pop();
+      toast(context, tr('تمّ الحجز. لا يُسحب منك شيء حتى يبدأ الشيخ معك.'));
+      return;
+    }
     final c = await Pay.I.refresh();
     if (!mounted) return;
     setState(() => _busy = false);
@@ -86,7 +123,9 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
   Future<void> _card() async {
     HapticFeedback.selectionClick();
     setState(() => _busy = true);
-    final (url, err) = await Pay.I.checkout(sheikhId: widget.s.id, sheikhName: widget.s.name, name: Cloud.I.user?.displayName ?? '', amount: _amt);
+    final (url, err) = _hold
+        ? await Pay.I.hold(sheikhId: widget.s.id, sheikhName: widget.s.name, name: Cloud.I.user?.displayName ?? '', kind: widget.book!.solo ? 's' : 'g', amount: _amt)
+        : await Pay.I.checkout(sheikhId: widget.s.id, sheikhName: widget.s.name, name: Cloud.I.user?.displayName ?? '', amount: _amt);
     if (!mounted) return;
     setState(() => _busy = false);
     if (url == null) {
@@ -131,8 +170,8 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
             ),
           ),
         );
-    final base = mc.priceCents;
-    final all = [base, ...mc.tiers.take(4)];
+    final base = _base;
+    final all = [base, ...mc.tiers.where((t) => t > base).take(4)];
     if (!all.contains(_amt)) _amt = base;
     final level = _amt == base ? 0 : supportLevel(_amt);
     Widget tier(int c) {
@@ -174,7 +213,9 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
       top: false,
       child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SheetHeader(title: tr('الاشتراك في المقرأة'), sub: widget.s.name),
+        SheetHeader(
+            title: _hold ? tr('تأكيد الحجز') : tr('الاشتراك في المقرأة'),
+            sub: _hold ? '${widget.s.name} • ${widget.book!.solo ? '${tr('فردي')} • ${widget.book!.slot}' : tr('جماعي')}' : widget.s.name),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -191,8 +232,12 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
               ],
             ]),
             const SizedBox(height: 12),
-            Text(tr('لا يبدأ شهرك إلا حين تنضمّ إلى الشيخ، فلا يضيع عليك يوم. ويتجدّد وحده كل شهر، وتلغيه متى شئت.'),
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, height: 1.7)),
+            Text(
+                _hold
+                    ? tr('لا يُسحب منك شيء الآن: تُحفظ بطاقتك فقط، ويبدأ السحب حين يبدأ الشيخ معك. ثم يتجدّد كل شهر، وتلغيه متى شئت.')
+                    : tr('لا يبدأ شهرك إلا حين تنضمّ إلى الشيخ، فلا يضيع عليك يوم. ويتجدّد وحده كل شهر، وتلغيه متى شئت.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: soft, height: 1.7)),
             const SizedBox(height: 10),
             // where the money goes, said plainly before anything is paid
             Container(
@@ -206,7 +251,7 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
             way(
               icon: CupertinoIcons.creditcard,
               title: 'البطاقة أو Apple Pay أو Google Pay',
-              sub: 'صفحة دفع آمنة من Stripe، تُفتح ثم تعود إلى التطبيق',
+              sub: _hold ? tr('تُحفظ في صفحة آمنة من Stripe ولا يُسحب منها الآن') : 'صفحة دفع آمنة من Stripe، تُفتح ثم تعود إلى التطبيق',
               onTap: _busy ? null : _card,
               trail: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2)) : null,
             ),
@@ -238,7 +283,7 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
             ),
             if (_away || _busy) ...[
               const SizedBox(height: 14),
-              TextButton(onPressed: _busy ? null : _check, child: Text(tr('دفعتُ، تحقّق من اشتراكي'))),
+              TextButton(onPressed: _busy ? null : _check, child: Text(_hold ? tr('حفظتُ البطاقة، أكمل حجزي') : tr('دفعتُ، تحقّق من اشتراكي'))),
             ],
           ]),
         ),

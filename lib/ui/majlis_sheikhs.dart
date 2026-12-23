@@ -16,6 +16,7 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
+import 'majlis_book.dart';
 import 'majlis_codes.dart';
 import 'majlis_pay.dart';
 import 'page_route.dart';
@@ -447,11 +448,16 @@ class _SheikhPageState extends State<SheikhPage> with AutomaticKeepAliveClientMi
           Icon(Sf.event_available_rounded, color: brown, size: 22),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(tr('أيام اشتراكك لا تبدأ يوم الدفع، بل يوم تدخل الحلقة عند الشيخ فعلًا، فلا يضيع منك يوم. وتلغي متى شئت.'),
+            child: Text(tr('تحجز الآن ولا يُسحب منك شيء. يبدأ السحب وأيام اشتراكك حين يبدأ الشيخ معك فعلًا، فلا يضيع منك يوم. وتلغي متى شئت.'),
                 style: TextStyle(fontSize: 13, height: 1.7, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8))),
           ),
         ]),
       ),
+      // the student's own booking here, and where it stands
+      if (!s.mine) MyBookingCard(s: s),
+      // for the sheikh himself (and the developer): who booked with him, and the button that starts with each
+      if (!s.demo && (Cloud.I.isDev || (Cloud.I.signedIn && s.email.isNotEmpty && s.email == Cloud.I.email.toLowerCase())))
+        Padding(padding: const EdgeInsets.only(top: 10), child: BookingsDoor(s: s)),
       // for the sheikh himself (and the developer): his subscribers, and what reaches him of each
       if (Cloud.I.isDev || (Cloud.I.signedIn && s.email.isNotEmpty && s.email == Cloud.I.email.toLowerCase()))
         Padding(
@@ -472,6 +478,23 @@ class _SheikhPageState extends State<SheikhPage> with AutomaticKeepAliveClientMi
           Sf.schedule_rounded,
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final t in s.times)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  Container(width: 6, height: 6, decoration: BoxDecoration(color: brown, shape: BoxShape.circle)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(t, style: const TextStyle(fontSize: 14.5))),
+                ]),
+              ),
+          ]),
+        ),
+      // the times he offers alone with a student, each booked by one
+      if (s.solo)
+        section(
+          tr('المواعيد الفردية'),
+          Sf.person_rounded,
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final t in s.slots)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(children: [
@@ -561,8 +584,8 @@ class _JoinButton extends StatelessWidget {
       );
     }
     return _GlowButton(
-      label: tr('اشترك'),
-      icon: Sf.workspace_premium_rounded,
+      label: tr('احجز'),
+      icon: Sf.event_available_rounded,
       filled: true,
       onTap: () {
         if (s.demo) {
@@ -573,7 +596,8 @@ class _JoinButton extends StatelessWidget {
           toast(context, tr('الاشتراك يُفتح قريبًا بإذن الله'));
           return;
         }
-        showSubscribe(context, s);
+        // he books a seat in the circle or a time alone; nothing is charged until the sheikh starts with him
+        showBooking(context, s);
       },
     );
   }
@@ -1019,6 +1043,8 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
   final ij = TextEditingController(text: s.ijaza);
   final rw = TextEditingController(text: s.riwaya);
   final times = TextEditingController(text: s.times.join('\n'));
+  final slots = TextEditingController(text: (s.d['slots'] as List? ?? const []).join('\n'));
+  var solo = s.d['solo'] == true;
   var cap = s.cap;
   var icon = s.icon;
   var shown = s.shown;
@@ -1056,12 +1082,31 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
           TextField(controller: ij, maxLines: 5, minLines: 2, decoration: InputDecoration(labelText: tr('الإجازة والسند'))),
           TextField(controller: times, maxLines: 5, minLines: 2, decoration: InputDecoration(labelText: tr('مواعيد الحلقات (كل موعد في سطر)'))),
           const SizedBox(height: 14),
+          // the seats of the circle: the sheikh sets them himself
+          Row(children: [
+            Expanded(child: Text('${tr('مقاعد الحلقة الجماعية')}: ${ar(cap)}', style: const TextStyle(fontWeight: FontWeight.w700))),
+            IconButton(onPressed: () => setS(() => cap = (cap - (cap > 10 ? 5 : 1)).clamp(1, 500)), icon: const Icon(Sf.remove_circle_outline_rounded)),
+            IconButton(onPressed: () => setS(() => cap = (cap + (cap >= 10 ? 5 : 1)).clamp(1, 500)), icon: const Icon(Sf.add_circle_outline_rounded)),
+          ]),
+          // alone with a student: on or off, and the weekly times offered for it
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: solo,
+            onChanged: (v) => setS(() => solo = v),
+            title: Text(tr('أقبل الحجز الفردي'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(tr('طالب واحد في كل موعد'), style: const TextStyle(fontSize: 12.5)),
+          ),
+          if (solo)
+            TextField(
+                controller: slots,
+                maxLines: 8,
+                minLines: 2,
+                decoration: InputDecoration(
+                    labelText: tr('المواعيد الفردية (كل موعد في سطر)'),
+                    hintText: tr('مثل: السبت 8:00 مساءً'),
+                    helperText: tr('كل سطر موعد يحجزه طالب واحد، فإذا حُجز ظهر لغيره «محجوز»'))),
+          const SizedBox(height: 8),
           if (dev) ...[
-            Row(children: [
-              Expanded(child: Text('${tr('أقصى عدد للطلاب')}: ${ar(cap)}', style: const TextStyle(fontWeight: FontWeight.w700))),
-              IconButton(onPressed: () => setS(() => cap = (cap - 5).clamp(5, 500)), icon: const Icon(Sf.remove_circle_outline_rounded)),
-              IconButton(onPressed: () => setS(() => cap = (cap + 5).clamp(5, 500)), icon: const Icon(Sf.add_circle_outline_rounded)),
-            ]),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: shown,
@@ -1083,14 +1128,18 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
     ),
   );
   if (ok != true) return;
+  final newSlots = [for (final l in slots.text.split('\n')) if (l.trim().isNotEmpty) l.trim()];
   final m = <String, dynamic>{
     'icon': icon,
     'riwaya': rw.text.trim(),
     'bio': bio.text.trim(),
     'ijaza': ij.text.trim(),
     'times': [for (final l in times.text.split('\n')) if (l.trim().isNotEmpty) l.trim()],
+    // only what he changed of these is written, so the rest of his page saves as it always did
+    if (cap != s.cap) 'cap': cap,
+    if (solo != (s.d['solo'] == true)) 'solo': solo,
+    if (newSlots.join('\n') != (s.d['slots'] as List? ?? const []).join('\n')) 'slots': newSlots,
     if (dev) 'name': name.text.trim(),
-    if (dev) 'cap': cap,
     if (dev) 'shown': shown,
   };
   final e = await MajlisCloud.I.save(s, m);
@@ -1143,6 +1192,22 @@ class MajlisDevSwitches extends StatelessWidget {
                 final v = await ask('سعر الشهر بالدولار (مثل 5.99)', (mc.priceCents / 100).toStringAsFixed(mc.priceCents % 100 == 0 ? 0 : 2), type: const TextInputType.numberWithOptions(decimal: true));
                 final n = double.tryParse((v ?? '').trim().replaceAll(',', '.').replaceAll('٫', '.'));
                 if (n != null && n >= 1 && n < 1000) mc.setPrice((n * 100).round() / 100);
+              },
+            ),
+            ListTile(
+              title: Text(tr('سعر الشهر الفردي'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(mc.soloCents > 0 ? money(mc.soloCents) : '${tr('كسعر الجماعي')} (${mc.priceText})', style: const TextStyle(fontSize: 12.5)),
+              trailing: const Icon(Sf.edit_rounded, size: 20),
+              onTap: () async {
+                final v = await ask('سعر الشهر الفردي بالدولار (اتركه فارغًا ليكون كسعر الجماعي)', mc.soloCents > 0 ? (mc.soloCents / 100).toStringAsFixed(mc.soloCents % 100 == 0 ? 0 : 2) : '',
+                    type: const TextInputType.numberWithOptions(decimal: true));
+                if (v == null) return;
+                final n = double.tryParse(v.trim().replaceAll(',', '.').replaceAll('٫', '.'));
+                if (v.trim().isEmpty) {
+                  mc.setSoloPrice(0);
+                } else if (n != null && n >= 1 && n < 1000) {
+                  mc.setSoloPrice((n * 100).round() / 100);
+                }
               },
             ),
             ListTile(

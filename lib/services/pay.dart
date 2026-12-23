@@ -58,6 +58,39 @@ class Pay extends ChangeNotifier {
     return (null, '${j?['error'] ?? 'تعذّر فتح صفحة الدفع. تأكد من الاتصال ثم أعد المحاولة.'}');
   }
 
+  // ------------------------------------------------------------ booking: the card is kept, nothing is charged
+
+  /// The address of Stripe's page that keeps his card for a booking («setup»: nothing is charged), or an
+  /// error to show. The month is charged only when the sheikh starts with him ([start]).
+  /// [kind]: 's' alone with the sheikh, 'g' a seat in his circle.
+  Future<(String?, String?)> hold({required String sheikhId, required String sheikhName, required String name, required String kind, int amount = 0}) async {
+    if (!Cloud.I.signedIn) return (null, 'سجّل الدخول أولًا');
+    final j = await _post('book', {'sheikh': sheikhId, 'sheikhName': sheikhName, 'name': name, 'kind': kind, 'email': Cloud.I.email, if (amount > 0) 'amount': amount});
+    final u = j?['url'];
+    if (u is String && u.startsWith('https://')) return (u, null);
+    return (null, '${j?['error'] ?? 'تعذّر فتح صفحة البطاقة. تأكد من الاتصال ثم أعد المحاولة.'}');
+  }
+
+  /// What is kept for him at Stripe: {card: bool, last4, sheikh, kind, amount}; null when it could not be asked.
+  Future<Map<String, dynamic>?> held() async {
+    if (!Cloud.I.signedIn) return null;
+    return _post('hold', {});
+  }
+
+  /// The sheikh (or the developer) starts with a student who kept a card: only now his month is charged,
+  /// and it renews every month until he cancels. Null when it worked, else what to show.
+  Future<String?> start({required String sheikhId, required String uid}) async {
+    final j = await _post('start', {'sheikh': sheikhId, 'uid': uid});
+    if (j?['ok'] == true) return null;
+    return '${j?['error'] ?? 'تعذّر بدء الاشتراك الآن، تأكد من الاتصال ثم أعد المحاولة'}';
+  }
+
+  /// He withdrew his booking before it started: his card is let go at Stripe.
+  Future<void> unhold() async {
+    if (!Cloud.I.signedIn) return;
+    await _post('unhold', {});
+  }
+
   /// Asks the server what Stripe says of his subscription, and keeps it.
   Future<Map<String, dynamic>?> refresh() async {
     if (!Cloud.I.signedIn) return null;

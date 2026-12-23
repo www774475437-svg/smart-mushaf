@@ -35,6 +35,14 @@ class Sheikh {
   bool get full => left <= 0;
   int get grads => _i('grads');
 
+  /// Whether he also takes students one by one, and the weekly times he offers for it (a line each).
+  /// The circle («جماعي») is always there, with its seats ([cap]) and its times ([times]).
+  bool get solo => d['solo'] == true && slots.isNotEmpty;
+  List<String> get slots => [
+        for (final x in (d['slots'] as List? ?? const []))
+          if ('$x'.trim().isNotEmpty) '$x'.trim()
+      ];
+
   /// Shown to the readers only once the developer opens it.
   bool get shown => d['shown'] == true;
   int get order => _i('order', 999);
@@ -95,6 +103,32 @@ const List<Sheikh> kDemoSheikhs = [
   }),
 ];
 
+/// A student's booking at a sheikh: alone with him at a time he chose («فردي»), or a seat in his circle
+/// («جماعي»). It waits until the sheikh starts with him; nothing is taken from his card before that.
+class Booking {
+  final String uid;
+  final Map<String, dynamic> d;
+  const Booking(this.uid, this.d);
+  String _s(String k) => '${d[k] ?? ''}';
+  int _i(String k) => (d[k] as num?)?.toInt() ?? 0;
+
+  String get name => _s('name');
+  bool get solo => d['kind'] == 's';
+  String get slot => _s('slot');
+  String get key => _s('key');
+
+  /// 'stripe' a card kept at Stripe, 'invite' an invitation code, 'kuraimi' a receipt.
+  String get via => _s('via');
+  int get amt => _i('amt');
+  int get at => _i('at');
+  int get startAt => _i('startAt');
+
+  /// 'wait' until the sheikh starts with him, 'on' once he has, 'ended' when the sheikh closes it.
+  String get state => _s('state').isEmpty ? 'wait' : _s('state');
+  bool get waiting => state == 'wait';
+  bool get on => state == 'on';
+}
+
 /// A post on a sheikh's page: a word, a benefit, a recitation's link.
 class SheikhPost {
   final String id;
@@ -134,6 +168,11 @@ class MajlisCloud extends ChangeNotifier {
   String get priceText => money(priceCents);
   String kuraimi = '';
 
+  /// The month alone with the sheikh («فردي»), in cents; zero until the developer sets it: then it is
+  /// the same as the circle's month.
+  int soloCents = 0;
+  int get soloPrice => soloCents > 0 ? soloCents : priceCents;
+
   /// The months of support offered above the plain subscription, in cents.
   List<int> tiers = kSupportTiers;
 
@@ -163,6 +202,7 @@ class MajlisCloud extends ChangeNotifier {
         demoAll = m['demo'] == true;
         seatsCap = (m['seats'] as num?)?.toInt() ?? 0;
         priceCents = (((m['price'] as num?)?.toDouble() ?? 6) * 100).round();
+        soloCents = (((m['price1'] as num?)?.toDouble() ?? 0) * 100).round();
         final ts = [
           for (final x in (m['tiers'] as List? ?? const []))
             if (x is num && x * 100 > priceCents) (x * 100).round()
@@ -306,6 +346,7 @@ class MajlisCloud extends ChangeNotifier {
   Future<void> setOpen(bool v) => _db.collection('config').doc('majlis').set({'open': v}, SetOptions(merge: true));
   Future<void> setShown(bool v) => _db.collection('config').doc('majlis').set({'shown': v}, SetOptions(merge: true));
   Future<void> setPrice(double v) => _db.collection('config').doc('majlis').set({'price': v == v.roundToDouble() ? v.round() : v}, SetOptions(merge: true));
+  Future<void> setSoloPrice(double v) => _db.collection('config').doc('majlis').set({'price1': v == v.roundToDouble() ? v.round() : v}, SetOptions(merge: true));
   Future<void> setTiers(List<double> v) => _db.collection('config').doc('majlis').set({'tiers': v}, SetOptions(merge: true));
   Future<void> setCuts({double? tax, double? app}) =>
       _db.collection('config').doc('majlis').set({if (tax != null) 'tax': tax, if (app != null) 'app': app}, SetOptions(merge: true));
@@ -334,6 +375,148 @@ class MajlisCloud extends ChangeNotifier {
       return null;
     } catch (_) {
       return 'تعذّر الحفظ، تأكد من الإنترنت';
+    }
+  }
+
+  // ---------------- booking: a time alone with the sheikh, or a seat in his circle ----------------
+
+  CollectionReference<Map<String, dynamic>> _bk(Sheikh s) => _sh.doc(s.id).collection('bookings');
+  CollectionReference<Map<String, dynamic>> _tk(Sheikh s) => _sh.doc(s.id).collection('taken');
+  DocumentReference<Map<String, dynamic>> get _myBook => _db.collection('users').doc(_uid).collection('majlis').doc('book');
+
+  /// The name of a time among the taken ones: the same for the same words on every phone.
+  static String slotKey(String slot) {
+    var h = 0x811c9dc5;
+    for (final c in slot.trim().codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xffffffff;
+    }
+    return 's_${h.toRadixString(16)}';
+  }
+
+  /// His own booking at this sheikh, or null.
+  Stream<Booking?> myBooking(Sheikh s) => _uid.isEmpty || s.demo
+      ? Stream.value(null)
+      : _bk(s).doc(_uid).snapshots().map((d) => d.exists ? Booking(d.id, d.data() ?? const {}) : null).handleError((_) {});
+
+  /// For the sheikh and the developer: who booked, the newest first.
+  Stream<List<Booking>> bookings(Sheikh s) => s.demo
+      ? Stream.value(const <Booking>[])
+      : _bk(s).orderBy('at', descending: true).limit(300).snapshots().map((q) => [for (final x in q.docs) Booking(x.id, x.data())]);
+
+  /// The times alone already taken, and how many seats of the circle are booked.
+  Stream<(Set<String>, int)> taken(Sheikh s) => s.demo
+      ? Stream.value((<String>{}, 0))
+      : _tk(s).snapshots().map((q) {
+          final ids = [for (final x in q.docs) x.id];
+          return ({for (final i in ids) if (i.startsWith('s_')) i}, ids.where((i) => i.startsWith('g_')).length);
+        });
+
+  /// He books: a time alone ([slot]) or a seat in the circle. The time or the seat is taken first, so two
+  /// never take the same time; then his booking is written, waiting for the sheikh. Null when it worked.
+  Future<String?> book(Sheikh s, {required bool solo, String slot = '', required String via, int amt = 0}) async {
+    if (s.demo) return 'هذا مثال للعرض';
+    if (_uid.isEmpty) return 'سجّل الدخول أولًا';
+    final key = solo ? slotKey(slot) : 'g_$_uid';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    try {
+      final old = await _bk(s).doc(_uid).get();
+      final was = old.data();
+      if (was != null && was['state'] == 'on') return 'لك اشتراك جارٍ عند هذا الشيخ';
+      final wasKey = '${was?['key'] ?? ''}';
+      if (wasKey.isNotEmpty && wasKey != key) {
+        try {
+          await _tk(s).doc(wasKey).delete();
+        } catch (_) {}
+      }
+    } catch (_) {}
+    // one booking at a time: an earlier one at another sheikh, still waiting, is let go
+    try {
+      final p = (await _myBook.get()).data();
+      final other = '${p?['sheikh'] ?? ''}';
+      if (other.isNotEmpty && other != s.id) {
+        final o = _sh.doc(other).collection('bookings').doc(_uid);
+        final od = (await o.get()).data();
+        if (od != null && od['state'] != 'on') {
+          final k = '${od['key'] ?? ''}';
+          if (k.isNotEmpty) await _sh.doc(other).collection('taken').doc(k).delete();
+          await o.delete();
+        }
+      }
+    } catch (_) {}
+    try {
+      await _tk(s).doc(key).set({'uid': _uid, 'at': now});
+    } catch (_) {
+      return solo ? 'هذا الموعد حُجز قبل قليل، اختر موعدًا آخر' : 'تعذّر الحجز، تأكد من الإنترنت';
+    }
+    try {
+      await _bk(s).doc(_uid).set({
+        'uid': _uid,
+        'name': DurarStore.I.shownName,
+        'kind': solo ? 's' : 'g',
+        'slot': solo ? slot.trim() : '',
+        'key': key,
+        'via': via,
+        if (amt > 0) 'amt': amt,
+        'at': now,
+        'state': 'wait',
+      });
+      try {
+        await _myBook.set({'sheikh': s.id, 'key': key, 'at': now});
+      } catch (_) {}
+      return null;
+    } catch (_) {
+      try {
+        await _tk(s).doc(key).delete();
+      } catch (_) {}
+      return 'تعذّر الحجز، تأكد من الإنترنت';
+    }
+  }
+
+  /// He withdraws his booking before the sheikh starts: his time or seat is free again.
+  Future<bool> cancelBooking(Sheikh s) async {
+    if (s.demo || _uid.isEmpty) return false;
+    try {
+      final d = (await _bk(s).doc(_uid).get()).data();
+      final k = '${d?['key'] ?? ''}';
+      if (k.isNotEmpty) {
+        try {
+          await _tk(s).doc(k).delete();
+        } catch (_) {}
+      }
+      await _bk(s).doc(_uid).delete();
+      try {
+        await _myBook.delete();
+      } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The sheikh (or the developer) marks where a booking stands: 'on' when he starts with the student,
+  /// 'ended' when he closes it. Ending or refusing frees the time or the seat.
+  Future<bool> setBooking(Sheikh s, Booking b, String state) async {
+    if (s.demo) return false;
+    try {
+      if (state == 'no') {
+        if (b.key.isNotEmpty) {
+          try {
+            await _tk(s).doc(b.key).delete();
+          } catch (_) {}
+        }
+        await _bk(s).doc(b.uid).delete();
+        return true;
+      }
+      await _bk(s).doc(b.uid).set({'state': state, if (state == 'on') 'startAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+      if (state == 'ended' && b.key.isNotEmpty) {
+        try {
+          await _tk(s).doc(b.key).delete();
+        } catch (_) {}
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
