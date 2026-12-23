@@ -103,14 +103,21 @@ if not bs:
 ver = next((v for v in vs if (v['attributes'].get('appStoreState') or '') in
             ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')), None)
 update = any((v['attributes'].get('appStoreState') or '') == 'READY_FOR_SALE' for v in vs)
-if ver is None and update and bs:
-    # an update of the published app: a new version named as the build itself is (1.0.<build>)
-    name = '1.0.%s' % bs[0]['attributes']['version']
+# the version carries the build's own number (2026.12.1), as the build was named when it was made
+name = None
+if bs:
+    pre = api('GET', f"/v1/builds/{bs[0]['id']}/preReleaseVersion").get('data') or {}
+    name = (pre.get('attributes') or {}).get('version')
+    print('the build is of version', name)
+if ver is None and update and bs and name:
     r = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions',
             'attributes': {'platform': 'IOS', 'versionString': name, 'releaseType': 'AFTER_APPROVAL', 'copyright': '2026 أبو عبد الرحمن الأثري'},
             'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
     if ok(r, 'new version ' + name):
         ver = r['data']
+elif ver is not None and update and name and ver['attributes']['versionString'] != name:
+    ok(api('PATCH', f"/v1/appStoreVersions/{ver['id']}", {'data': {'type': 'appStoreVersions', 'id': ver['id'],
+       'attributes': {'versionString': name}}}), 'version renamed to ' + name)
 if ver is None:
     print('FAILED: no version open for changes')
     sys.exit(0)
@@ -138,7 +145,7 @@ def put_shots(kind, files):
         sets = api('GET', f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets").get('data', [])
         st = next((x for x in sets if x['attributes']['screenshotDisplayType'] == kind), None)
         have = len(api('GET', f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get('data', [])) if st else 0
-        if have >= len(files) or not files:
+        if not files or (have >= len(files) and e.get('SHOTS') != 'new'):
             print(kind, 'pictures already there:', have)
             continue
         if st is None:

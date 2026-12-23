@@ -111,16 +111,30 @@ jobs:
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
           python3 tool/patch_ios.py
 
+      - name: The version, by the month (year.month.release of that month, like «تبيان القرآن»)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          M=$(date -u +%Y-%m)
+          FROM="${M}-01T00:00:00Z"
+          # the numbering started on 23 December 2026
+          [ "$M" = "2026-12" ] && FROM="2026-12-23T15:00:00Z"
+          N=$(gh api "repos/${{ github.repository }}/actions/workflows/library-ios.yml/runs?status=success&created=%3E%3D${FROM}&per_page=100" --jq '.workflow_runs | length' 2>/dev/null || echo 0)
+          case "$N" in ''|*[!0-9]*) N=0;; esac
+          VER="$(date -u +%Y).$(date -u +%-m).$((N + 1))"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "version $VER"
+
       - name: Build
         working-directory: app
         run: |
           flutter pub get
           if [ "${{ steps.asc.outputs.ready }}" = "1" ]; then
-            flutter build ipa --release --export-options-plist="$RUNNER_TEMP/eo.plist" --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+            flutter build ipa --release --export-options-plist="$RUNNER_TEMP/eo.plist" --build-name=${{ env.VER }} --dart-define=VER=${{ env.VER }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
             ls -la build/ios/ipa
             codesign -d --entitlements :- build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app | grep -A2 applesignin || echo "warning: no Apple sign-in right in the app"
           else
-            flutter build ipa --release --no-codesign --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+            flutter build ipa --release --no-codesign --build-name=${{ env.VER }} --dart-define=VER=${{ env.VER }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
           fi
 
       - name: Upload to App Store Connect

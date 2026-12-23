@@ -9,6 +9,9 @@ on:
       min_build:
         description: the first build number that may be attached
         required: false
+      shots:
+        description: write "new" to replace the pictures with those of the store-art branch
+        required: false
 
 jobs:
   page:
@@ -20,6 +23,7 @@ jobs:
       PHONE: ${{ secrets.REVIEW_PHONE }}
       DO: ${{ inputs.do }}
       MIN_BUILD: ${{ inputs.min_build }}
+      SHOTS: ${{ inputs.shots }}
     steps:
       - uses: actions/checkout@v4
       - run: git clone -q --depth 1 -b store-art https://github.com/www774475437-svg/salafi-library shots || mkdir shots
