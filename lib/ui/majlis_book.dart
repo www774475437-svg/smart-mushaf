@@ -374,14 +374,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
   }
 
   /// He begins the circle with all who booked in it, whether the number was reached or not.
-  Future<void> _startAll(List<Booking> l) async {
+  Future<void> _startAll(List<Booking> l, int seats) async {
     final s = widget.s, cards = l.where((b) => b.via == 'stripe').length;
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('${tr('تبدأ الحلقة مع الجميع')} (${ar(l.length)})؟'),
         content: Text([
-          if (l.length < s.min) '${tr('لم يكتمل العدد بعد')}: ${ar(l.length)} ${tr('من')} ${ar(s.min)}.',
+          if (seats < s.min) '${tr('لم يكتمل العدد بعد')}: ${ar(seats)} ${tr('من')} ${ar(s.min)}.',
           tr('من الآن يُحسب بدء كل طالب معك.'),
           if (cards > 0) '${tr('ويُسحب الاشتراك من بطاقات')} ${ar(cards)}.',
         ].join('\n')),
@@ -553,7 +553,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 s: s,
                 below: circle.length < 2
                     ? null
-                    : SoftButton(label: tr(_busy.isEmpty ? 'ابدأ الحلقة مع الجميع' : 'جارٍ البدء…'), icon: Sf.play_arrow_rounded, height: 46, onTap: _busy.isEmpty ? () => _startAll(circle) : null),
+                    : SoftButton(label: tr(_busy.isEmpty ? 'ابدأ الحلقة مع الجميع' : 'جارٍ البدء…'), icon: Sf.play_arrow_rounded, height: 46, onTap: _busy.isEmpty ? () => _startAll(circle, circle.length + on.where((b) => !b.solo).length) : null),
               ),
               head('بانتظار أن تبدأ معهم', wait.length),
               if (wait.isEmpty) Padding(padding: const EdgeInsets.all(14), child: Text(tr('لا حجوزات جديدة.'), textAlign: TextAlign.center, style: TextStyle(color: soft, fontSize: 13.5))),
