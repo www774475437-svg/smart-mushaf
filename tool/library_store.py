@@ -95,8 +95,22 @@ if not api('GET', f'/v1/appPriceSchedules/{aid}/manualPrices?limit=5').get('data
 else:
     print('price already set')
 
+want = int(e.get('MIN_BUILD') or 0)
+bs = [b for b in builds if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired') and int(b['attributes']['version']) >= want]
+if not bs:
+    print('FAILED: no ready build numbered %d or later yet' % want)
+
 ver = next((v for v in vs if (v['attributes'].get('appStoreState') or '') in
             ('PREPARE_FOR_SUBMISSION', 'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED', 'INVALID_BINARY')), None)
+update = any((v['attributes'].get('appStoreState') or '') == 'READY_FOR_SALE' for v in vs)
+if ver is None and update and bs:
+    # an update of the published app: a new version named as the build itself is (1.0.<build>)
+    name = '1.0.%s' % bs[0]['attributes']['version']
+    r = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions',
+            'attributes': {'platform': 'IOS', 'versionString': name, 'releaseType': 'AFTER_APPROVAL', 'copyright': '2026 أبو عبد الرحمن الأثري'},
+            'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
+    if ok(r, 'new version ' + name):
+        ver = r['data']
 if ver is None:
     print('FAILED: no version open for changes')
     sys.exit(0)
@@ -104,17 +118,16 @@ vid = ver['id']
 ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid,
    'attributes': {'copyright': '2026 أبو عبد الرحمن الأثري', 'releaseType': 'AFTER_APPROVAL'}}}), 'copyright, release after approval')
 
-want = int(e.get('MIN_BUILD') or 0)
-bs = [b for b in builds if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired') and int(b['attributes']['version']) >= want]
 build_ok = bool(bs) and ok(api('PATCH', f'/v1/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': bs[0]['id']}}),
                            'build %s attached' % (bs[0]['attributes']['version'] if bs else ''))
-if not bs:
-    print('FAILED: no ready build numbered %d or later yet' % want)
 
 for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
     ok(api('PATCH', f"/v1/appStoreVersionLocalizations/{l['id']}", {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': {
         'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
         'supportUrl': 'https://t.me/alhsaar4', 'marketingUrl': 'https://www774475437-svg.github.io/salafi-library/'}}}), 'page texts ' + l['attributes']['locale'])
+    if update:
+        ok(api('PATCH', f"/v1/appStoreVersionLocalizations/{l['id']}", {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'],
+           'attributes': {'whatsNew': rd('whats_new.txt')}}}), 'what is new ' + l['attributes']['locale'])
 
 # the pictures from the store-art branch of salafi-library: 6.9-inch phone and 13-inch iPad
 import glob
