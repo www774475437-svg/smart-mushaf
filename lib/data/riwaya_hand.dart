@@ -20,7 +20,8 @@ class HandAyah {
 
 /// A line of words of a handwritten page, with the stretch of each ayah on it, the rightmost first.
 class HandBand {
-  final double y1, y2;
+  final double y1;
+  double y2;
   final List<(double, double, int)> segs = [];
   HandBand(this.y1, this.y2);
 }
@@ -33,14 +34,17 @@ class HandPageInfo {
 
   /// The lines of words, top to bottom.
   late final List<HandBand> bands = () {
-    final byTop = <int, HandBand>{};
-    for (var i = 0; i < ayahs.length; i++) {
-      for (final r in ayahs[i].rects) {
-        final b = byTop.putIfAbsent(r.top.round(), () => HandBand(r.top, r.bottom));
-        b.segs.add((r.left, r.right, i));
-      }
+    final all = <(ui.Rect, int)>[
+      for (var i = 0; i < ayahs.length; i++)
+        for (final r in ayahs[i].rects) (r, i),
+    ]..sort((a, b) => a.$1.top.compareTo(b.$1.top));
+    final out = <HandBand>[];
+    for (final (r, i) in all) {
+      // the pieces of one line may begin a hair apart: what begins this close is the same line
+      if (out.isEmpty || r.top - out.last.y1 >= 8) out.add(HandBand(r.top, r.bottom));
+      out.last.segs.add((r.left, r.right, i));
+      if (r.bottom > out.last.y2) out.last.y2 = r.bottom;
     }
-    final out = byTop.values.toList()..sort((a, b) => a.y1.compareTo(b.y1));
     for (final b in out) {
       b.segs.sort((a, c) => c.$2.compareTo(a.$2));
     }

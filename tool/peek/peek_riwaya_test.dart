@@ -160,6 +160,17 @@ void main() {
       final gs = [for (final l in lines) for (final w in l.words) w.g];
       await shot('hand_warsh_$p', p, selected: p == 4 ? gs[gs.length ~/ 2] : null);
     }
+    // شعبة: the basmala of الفاتحة is its first ayah, and the pieces of a line begin a hair apart
+    expect(MushafLayout.I.showBook(books['shouba']!), isTrue);
+    for (final p in [1, 2]) {
+      final ok = await t.runAsync(() => RiwayaHand.I.ensure('shouba', p));
+      expect(ok, isTrue, reason: 'handwritten شعبة page $p: ${RiwayaHand.lastError}');
+      final lines = MushafLayout.I.pages[p - 1];
+      final info = RiwayaHand.I.bookNow('shouba')!.pages[p - 1]!;
+      expect(info.bands.length, lines.where((l) => l.kind == 'w').length, reason: 'lines of شعبة page $p');
+      expect(handCells(info, lines), isNotNull, reason: 'places of شعبة page $p');
+      await shot('hand_shouba_$p', p);
+    }
     RiwayaHand.debugDir = null;
     await t.runAsync(() => MushafLayout.I.setRiwaya('hafs'));
     expect(MushafLayout.I.riwayaOn, isFalse);
