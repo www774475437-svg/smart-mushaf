@@ -2,6 +2,7 @@
 
 المصدر tool/i18n/keys.tsv: المعرّف، الإنجليزية، العربية، أقصى الطول. والترجمة من محرّك الترجمة:
   https://quran-align.www774475437.workers.dev/i18n/tibyan/<lang>.json   (القطع التي مجراها keys)
+ومن tool/world/hand/<lang>.json إن وُجد: نص مكتوب باليد يُقدَّم على ترجمة المحرّك (الحقول نفسها، و caps: {اللقطة: كلامها}).
 الحقل الذي لم يُترجم بعد يبقى بالإنجليزية. اسم التطبيق بكل اللغات غير العربية «Tibyan Al-Quran»، وتحته subtitle بلغة أهلها.
 
   python3 tool/world/texts.py <out.json> [رموز…]
@@ -61,6 +62,16 @@ def main():
             src, n = en, len(FIELDS)
         else:
             p, src, n = pack(c), dict(en), 0
+            hand = HERE + '/hand/' + c + '.json'
+            if os.path.exists(hand):  # المكتوب باليد يُقدَّم على المحرّك
+                hj = json.load(open(hand, encoding='utf-8'))
+                for f, v in hj.items():
+                    f = {'news': NEWS, 'play_news': PLAY_NEWS}.get(f, f)
+                    if f in mx and isinstance(v, str) and v.strip():
+                        p[f] = v.strip()
+                for sh, v in (hj.get('caps') or {}).items():
+                    if v.strip():
+                        p['cap_' + sh] = v.strip()
             for f in FIELDS:
                 v = (p.get(f) or '').strip()
                 if v and len(v) <= mx[f]:

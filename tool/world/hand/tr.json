@@ -1,0 +1,23 @@
+{
+ "subtitle": "Tibyan · Kur'an-ı Kerim",
+ "promo": "Medine mushafı, çevrimdışı bile sizi takip eden sesli ezber kontrolü, tefsirler, kâriler, zikirler ve namaz vakitleri tek uygulamada.",
+ "keywords": "Kuran,Kur'an-ı Kerim,mushaf,tefsir,ezber,hafızlık,tilavet,zikir,namaz vakitleri,kıble,hatim,tecvid",
+ "short": "Kur'an-ı Kerim: sesli ezber kontrolü, tefsir, kâriler, zikir, namaz vakitleri",
+ "full": "Tibyan Al-Quran eksiksiz bir mushaftır: Medine mushafının sayfalarında rahat okuma, siz okurken sizi takip eden sesli ezber kontrolü, tefsirler ve kitaplar, pek çok kâri, zikirler ve namaz vakitleri; hepsi derli toplu tek bir uygulamada.\n\nMUSHAF\n• Medine mushafının sayfaları kendi hattıyla; sayfa çevirerek veya dikey kaydırarak.\n• Diğer yedi rivayet (Verş, Kâlûn, Şu'be, Dûrî, Sûsî, Bezzî ve Kunbül) aynı mushaf sayfasında okunur.\n• Ayete uzun basın: tefsir, dinleme, kopyalama, metin veya görsel olarak paylaşma, renkli ayraçlar, işaretleme ve notlarınız.\n• Sure adına uzun basın: Mekkî mi Medenî mi, ayet ve kelime sayısı, mushaftaki ve nüzuldeki sırası.\n• Kelimeye çift dokunun: Kur'an kelimeleri kitaplarından anlamı.\n• Sure, cüz ve yer imleri dizini; ayetlerde arama.\n• Gece modu, otomatik sayfa çevirme, okuma zamanlayıcısı ve okuma istatistikleri.\n\nEZBER KONTROLÜ VE HIFZ\n• Ezberden okuyun, uygulama sizi kelime kelime takip etsin. İnternetsiz çalışır.\n• Doğru, yanlış ve atlanan kelimeler renklendirilir; bitirdiğinizde özet ve hatalarınızın kaydı.\n• Durduğunuzda hatırlatıcı size ayeti hatırlatır.\n• Gizli metin testi, tekrarla ezber, hıfz haritası, hıfz ve hatim planları.\n\nTEFSİR VE KİTAPLAR\n• el-Müyesser, el-Muhtasar, es-Sa'dî, İbn Kesîr, el-Begavî, et-Taberî ve daha fazlası; pek çok dilde Kur'an mealleri.\n• Tefsir her ayetin altında; aynı anda birden fazla kitap.\n• Ayet ayet sesli tefsir.\n\nDİNLEME\n• Pek çok kâri, tertil ve tecvidli; ayet tekrarı, kesintisiz ve arka planda oynatma.\n• \"İzle\": kâri okurken ayet, tefsiri veya mealiyle birlikte.\n\nKEŞFET\n• Namaz vakitleri ve kıble yönü, sabah, akşam ve uyku zikirleri, Kur'an ve Sünnet'ten dualar, Esmâ-i Hüsnâ açıklamaları, tesbih sayacı ve hicrî takvim.\n\nHer şey hesap açmadan (hesap yalnızca \"Durar\" için, isteğe bağlı) ve reklamsız çalışır.",
+ "news": "• Uygulama artık sizin dilinizde: arayüz pek çok dilde; ilk sayfadan seçilir veya telefonunuzun dilinden alınır.\n• Meal listelerinde önce Arapça, sonra İngilizce, sonra telefonunuzun dili.\n• Yedi rivayet (Verş, Kâlûn ve diğerleri) mushaf sayfasının kendisinde okunur.\n• Tefsirler, mealler ve kütüphane kitapları kendi sayfalarında açılır; hatminiz yerinde kalır.\n• İyileştirmeler ve düzeltmeler.",
+ "play_news": "• Uygulama artık sizin dilinizde: arayüz pek çok dilde.\n• Meal listelerinde önce Arapça, İngilizce, sonra telefonunuzun dili.\n• Yedi rivayet mushaf sayfasının kendisinde.\n• İyileştirmeler ve düzeltmeler.",
+ "banner_tag": "Mushaf · Ezber kontrolü · Tefsir · Kâriler · Rivayetler",
+ "holy_quran": "Kur'an-ı Kerim",
+ "caps": {
+  "01_mushaf": "Medine mushafıyla Kur'an-ı Kerim",
+  "12_watch": "Kâri okurken ayeti ve tefsirini izleyin",
+  "02_tasmee": "Ezberden okuyun, uygulama sizi takip etsin",
+  "13_tafsir": "Her ayet, tefsiri veya mealiyle birlikte",
+  "04_ayah": "Ayete dokunun: tefsir ve tilavet",
+  "05_listen": "Büyük kârileri kesintisiz dinleyin",
+  "14_riwaya": "Yedi rivayet daha: Verş, Kâlûn ve diğerleri",
+  "03_browse": "Zikir, hatim ve namazlarınız tek sayfada",
+  "09_durar": "“Durar”: okurların Kur'an ve kitaplardan seçtikleri",
+  "10_night": "Gözü yormayan gece tasarımı"
+ }
+}
