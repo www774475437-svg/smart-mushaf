@@ -8,3 +8,5 @@
 7. Push notifications from the server (now only the phone's own timed reminders).
 8. Later: a level test on joining (when there are many sheikhs); learning Arabic.
 Owner's look rules: circles, not grids of squares; the app's own colours and buttons; nothing that looks AI-made.
+9. The sheikh's own voice for the new portion: he records once, and the splitting engine of «القرآن كروما» (its model on Cloudflare, not inside the app) cuts it ayah by ayah; until then he picks a reciter already cut (done).
+10. The group khatma shown as one circle; earlier return of the pages judged weak; a monthly report.

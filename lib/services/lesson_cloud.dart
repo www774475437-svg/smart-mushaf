@@ -53,7 +53,12 @@ Map<String, dynamic> pagesMap(Map<int, List<LessonMark>> p) => {for (final e in 
 /// from the end of the mushaf.
 class Track {
   final int kind, pos, amt, dir;
-  const Track({this.kind = 0, this.pos = 0, this.amt = 1, this.dir = 1});
+
+  /// The reciter the sheikh chose for the student to imitate in the new portion ('' the app's first).
+  final String reciter;
+  const Track({this.kind = 0, this.pos = 0, this.amt = 1, this.dir = 1, this.reciter = ''});
+  Track copy({int? kind, int? pos, int? amt, int? dir, String? reciter}) =>
+      Track(kind: kind ?? this.kind, pos: pos ?? this.pos, amt: amt ?? this.amt, dir: dir ?? this.dir, reciter: reciter ?? this.reciter);
   static const kinds = ['مبتدئ في الحفظ', 'حافظ بعضه ويُكمل', 'حافظ ويراجع', 'يقرأ للإجازة'];
   static Track? of(Object? v) => v is! Map
       ? null
@@ -61,13 +66,14 @@ class Track {
           kind: (v['k'] as num? ?? 0).toInt().clamp(0, 3),
           pos: (v['p'] as num? ?? 0).toInt().clamp(0, 1207),
           amt: (v['a'] as num? ?? 1).toInt().clamp(1, 40),
-          dir: v['d'] == -1 ? -1 : 1);
-  Map<String, dynamic> get map => {'k': kind, 'p': pos, 'a': amt, 'd': dir};
+          dir: v['d'] == -1 ? -1 : 1,
+          reciter: '${v['r'] ?? ''}');
+  Map<String, dynamic> get map => {'k': kind, 'p': pos, 'a': amt, 'd': dir, if (reciter.isNotEmpty) 'r': reciter};
 
   /// What follows this portion, or null when the mushaf is done.
   Track? get next {
     final p = pos + amt * dir;
-    return p < 0 || p > 1207 ? null : Track(kind: kind, pos: p, amt: amt, dir: dir);
+    return p < 0 || p > 1207 ? null : copy(pos: p);
   }
 
   /// Back from the end, the portion is still read forward: it starts at its lowest half.

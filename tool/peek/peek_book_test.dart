@@ -165,6 +165,7 @@ void main() {
     expect((t0.page, t0.half, t0.next!.page, t0.next!.half), (1, 1, 1, 2));
     expect((tb.page, tb.lastPage, tb.half, tb.next!.page), (604, 604, 0, 603));
     expect(const Track(pos: 1207).next, null);
+    expect((trackAyahs(t0), trackAyahs(t0.next!)), ((0, 3), (4, 6)));
     await open(Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: ListView(children: [TrackCard(s: s, b: Booking('u4', {'track': const Track(kind: 1, pos: 1054, amt: 1).map}), sheikh: true)]))));
     await save('ls_track');
     await open(const CorrectScreen(s: s, uid: 'u4', name: 'يوسف'));

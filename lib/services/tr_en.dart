@@ -2233,4 +2233,9 @@ const Map<String, String> kEnMore = {
   'الحاضرون الآن': 'Here now',
   'انتهى الدرس': 'The lesson has ended',
   'يُسمِّع الآن': 'Reciting now',
+  'اسمع الجديد وردّد': 'Listen to the new part and repeat',
+  'يقلّد في الجديد القارئ': 'Reciter to imitate',
+  'اللقاء الأول: حدّد خطته': 'First meeting: set his plan',
+  'يُسمِّع': 'Recites',
+  'تلقين': 'New part',
 };

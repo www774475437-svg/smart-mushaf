@@ -4,7 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/layout.dart';
 import '../data/quran.dart';
+import '../data/reciters.dart';
 import '../data/surah_names.dart';
+import '../services/audio.dart';
 import '../services/cloud.dart';
 import '../services/lesson_cloud.dart';
 import '../services/majlis_cloud.dart';
@@ -95,6 +97,17 @@ String trackText(Track t) => t.half > 0
 
 String _amount(int a) => a == 1 ? tr('نصف صفحة') : (a == 2 ? tr('صفحة') : '${ar(a ~/ 2)} ${tr('صفحات')}');
 
+Reciter _reciterOf(Track t) => kHifzReciters.firstWhere((r) => r.id == t.reciter, orElse: () => kHifzReciters.first);
+
+/// The ayahs of a portion; half a page is cut between two ayahs.
+(int, int)? trackAyahs(Track t) {
+  final a = pageEnds(t.page), b = pageEnds(t.lastPage);
+  if (a == null || b == null) return null;
+  if (t.half == 0) return (a.$1, b.$2);
+  final mid = (a.$1 + a.$2) ~/ 2;
+  return t.half == 1 ? (a.$1, mid) : (mid < a.$2 ? mid + 1 : a.$2, a.$2);
+}
+
 /// The first meeting: what he came for, how much each time, from where, and which way.
 Future<Track?> askTrack(BuildContext context, Track? now) {
   var t = now ?? const Track();
@@ -116,12 +129,13 @@ Future<Track?> askTrack(BuildContext context, Track? now) {
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), children: [
           SheetHeader(title: tr('اللقاء الأول: خطة الطالب'), onClose: () => Navigator.pop(c)),
-          pick<int>('حاله', const [0, 1, 2, 3], t.kind, (i) => tr(Track.kinds[i]), (i) => t = Track(kind: i, pos: t.pos, amt: t.amt, dir: t.dir)),
-          pick<int>('مقداره في كل درس', const [1, 2, 4, 10, 20, 40], t.amt, _amount, (a) => t = Track(kind: t.kind, pos: t.pos, amt: a, dir: t.dir)),
+          pick<int>('حاله', const [0, 1, 2, 3], t.kind, (i) => tr(Track.kinds[i]), (i) => t = t.copy(kind: i)),
+          pick<int>('مقداره في كل درس', const [1, 2, 4, 10, 20, 40], t.amt, _amount, (a) => t = t.copy(amt: a)),
           pick<int>('اتجاهه', const [1, -1], t.dir, (d) => tr(d == 1 ? 'من الفاتحة إلى الناس' : 'من الناس إلى الفاتحة'), (d) {
-            t = Track(kind: t.kind, pos: t.pos, amt: t.amt, dir: d);
+            t = t.copy(dir: d);
             if (d == -1 && page.text == '1') page.text = '604';
           }),
+          pick<Reciter>('يقلّد في الجديد القارئ', kHifzReciters, _reciterOf(t), (r) => r.name, (r) => t = t.copy(reciter: r.id)),
           TextField(controller: page, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('يبدأ من صفحة'))),
           const SizedBox(height: 16),
           SoftButton(
@@ -131,7 +145,7 @@ Future<Track?> askTrack(BuildContext context, Track? now) {
                 final p = (int.tryParse(page.text.trim()) ?? 1).clamp(1, 604);
                 // the page left as it was keeps its half
                 final pos = now != null && now.dir == t.dir && now.pos ~/ 2 + 1 == p ? now.pos : (t.dir == 1 ? (p - 1) * 2 : p * 2 - 1);
-                Navigator.pop(c, Track(kind: t.kind, pos: pos, amt: t.amt, dir: t.dir));
+                Navigator.pop(c, t.copy(pos: pos));
               }),
         ]),
       );
@@ -830,7 +844,19 @@ class _TrackCardState extends State<TrackCard> {
           if (widget.sheikh) IconButton(icon: Icon(Sf.edit_rounded, size: 19, color: brown), onPressed: _edit),
         ]),
         line('يُسمِّعه في الدرس القادم', t, true),
-        if (t.next != null) line('الجديد بعده، يقرؤه مع الشيخ أولًا', t.next!, false),
+        if (t.next != null) ...[
+          line('الجديد بعده، يقرؤه مع الشيخ أولًا', t.next!, false),
+          const SizedBox(height: 6),
+          SoftButton(
+              label: '${tr('اسمع الجديد وردّد')} • ${_reciterOf(t).name}',
+              icon: Sf.headphones_rounded,
+              soft: true,
+              height: 46,
+              onTap: () {
+                final r = trackAyahs(t.next!);
+                if (r != null) AudioCtl.I.playRange(r.$1, r.$2, reciter: _reciterOf(t));
+              }),
+        ],
       ]),
     );
   }
