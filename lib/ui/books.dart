@@ -64,8 +64,8 @@ class PageNumberBadge extends StatelessWidget {
   Widget _plate(double h) {
     // the brown of the plate's own line, and the phone's own Arabic letters at one calm size for the
     // name and the number, as in the picture he sent
-    final night = AppSettings.I.theme == ReadTheme.night;
-    final ink = night ? const Color(0xFFE2CFA6) : const Color(0xFF7A4A1A);
+    // the plate keeps its cream at night too, so its words keep their brown
+    const ink = Color(0xFF7A4A1A);
     final e = extra ?? '';
     final k = h / 150;
     final fs = h * 0.47;
