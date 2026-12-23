@@ -45,7 +45,21 @@ if not vc:
         vc = ok(r, 'upload bundle')['versionCode']
 print('versionCode', vc)
 name = os.environ.get('NAME', '')
-rel = {'versionCodes': [str(vc)], 'status': STATUS, 'releaseNotes': [{'language': 'ar', 'text': NOTES}]}
+notes = [{'language': 'ar', 'text': NOTES}]
+# «ما الجديد» بلغة كل صفحة لها نص مكتوب (tool/world/whatsnew.json)، فلا يقرأ أحد العربية وهو لا يعرفها
+try:
+    import json
+    L = json.load(open('tool/world/locales.json', encoding='utf-8'))['play']
+    W = json.load(open('tool/world/whatsnew.json', encoding='utf-8'))
+    have = sorted(l['language'] for l in ok(s.get(f'{B}/edits/{edit}/listings'), 'read listings').get('listings', []))
+    for loc in have:
+        t = (W.get(L.get(loc, '')) or '').strip()
+        if loc != 'ar' and t and len(t) <= 500:
+            notes.append({'language': loc, 'text': t})
+    print('release notes in', len(notes), 'languages')
+except Exception as x:
+    print('release notes in other languages not added:', str(x)[:160])
+rel = {'versionCodes': [str(vc)], 'status': STATUS, 'releaseNotes': notes}
 if name:
     rel['name'] = name
 # the page itself: name, short line, the store pictures and the wide picture at the head
@@ -53,7 +67,9 @@ if os.environ.get('LISTING') == '1':
     import glob
     title = open('tool/store/name.txt', encoding='utf-8').read().strip()
     short = open('tool/store/play_short.txt', encoding='utf-8').read().strip()
-    langs = [l['language'] for l in ok(s.get(f'{B}/edits/{edit}/listings'), 'read listings').get('listings', [])] or ['ar']
+    # the Arabic page alone: the pages of the other languages have their own words and pictures (tool/world),
+    # and writing the Arabic name and pictures over them would undo them
+    langs = ['ar']
     shots = sorted(glob.glob('art/play_[0-9]*.png'))[:8]  # Google keeps 8 at most
     for lang in langs:
         ok(s.patch(f'{B}/edits/{edit}/listings/{lang}', json={'title': title, 'shortDescription': short}), f'title and short line {lang}')
