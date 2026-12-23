@@ -1,0 +1,52 @@
+name: Keep the Android signing key
+# The key that signs the Android app lived only in the build cache. This keeps an encrypted copy of it in the
+# repo (opened only by the KEY_PASSWORD secret, like the Apple keys in signing/), so losing the cache loses nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The key the builds sign with
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.mushaf-key
+          key: mushaf-signing-key-v1
+
+      - name: Keep an encrypted copy in the repo
+        run: |
+          set -e
+          [ -n "$KEY_PASSWORD" ] || { echo "::error::no KEY_PASSWORD secret"; exit 1; }
+          [ -f ~/.mushaf-key/release.jks ] && [ -f ~/.mushaf-key/pass ] || { echo "::error::the key is not in the cache"; exit 1; }
+          # the key must open with its own password before it is kept
+          keytool -list -keystore ~/.mushaf-key/release.jks -storepass "$(cat ~/.mushaf-key/pass)" -alias mushaf >/dev/null
+          tar -C ~/.mushaf-key -cf "$RUNNER_TEMP/k.tar" release.jks pass
+          dec() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$1" -pass env:KEY_PASSWORD 2>/dev/null; }
+          if [ -f signing/android_release.tar.enc ]; then
+            mkdir -p "$RUNNER_TEMP/old"
+            dec signing/android_release.tar.enc | tar -C "$RUNNER_TEMP/old" -xf - || { echo "::error::the kept copy does not open"; exit 1; }
+            if cmp -s "$RUNNER_TEMP/old/release.jks" ~/.mushaf-key/release.jks; then echo "already kept: the same key"; exit 0; fi
+            echo "::error::a DIFFERENT key is already kept in the repo. Nothing was changed."; exit 1
+          fi
+          mkdir -p signing
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -in "$RUNNER_TEMP/k.tar" -out signing/android_release.tar.enc -pass env:KEY_PASSWORD
+          # opened again and compared, so the copy is known to be good
+          dec signing/android_release.tar.enc | cmp - "$RUNNER_TEMP/k.tar"
+          # the public certificate of the key (not a secret): Google asks for it when an upload key is changed
+          keytool -exportcert -rfc -keystore ~/.mushaf-key/release.jks -storepass "$(cat ~/.mushaf-key/pass)" -alias mushaf > signing/android_release.pem
+          rm -f "$RUNNER_TEMP/k.tar"
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add signing/android_release.tar.enc signing/android_release.pem
+          git commit -q -m "مفتاح توقيع أندرويد محفوظ مشفّراً في المستودع [skip ci]"
+          for i in 1 2 3 4; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
+          echo "kept: $(wc -c < signing/android_release.tar.enc) bytes"
