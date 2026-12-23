@@ -105,7 +105,10 @@ def one(job):
             n = max(1, round((y2 - y1) / base))
             for i in range(n):
                 flat += [x1, y1 + (y2 - y1) * i / n, x2, y1 + (y2 - y1) * (i + 1) / n]
-        ay.append([a['surahNumber'], a['ayahNumber'], round(a['x'], 2), round(a['y'], 2), [round(v, 2) for v in flat]])
+        # الآية التي تكمل في الصفحة التالية لا علامة لها في هذه الصفحة
+        mx, my = a.get('x'), a.get('y')
+        ay.append([a['surahNumber'], a['ayahNumber'], None if mx is None else round(mx, 2), None if my is None else round(my, 2),
+                   [round(v, 2) for v in flat]])
     return p, {'vb': vb, 'bb': bb, 'a': ay}, at.size, os.path.getsize(os.path.join(out, 't', name + '.webp')), os.path.getsize(os.path.join(out, 'm', name + '.webp'))
 
 

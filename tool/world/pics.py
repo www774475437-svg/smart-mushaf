@@ -66,7 +66,40 @@ def font(code, text):
             return f, i, set()
         if best is None or len(miss) < len(best[2]):
             best = (f, i, miss)
+    if best and best[0].lower().endswith('.ttf'):
+        # خط اللغة ينقصه حروف لاتينية أو علامات (كلمة «Durar»، النقطة الوسطى، علامات التنصيص): تُضاف إليه
+        # تلك الحروف وحدها من Noto Sans، فيكتب السطر كله خط واحد
+        nf = fc('-f', '%{file}', 'Noto Sans:bold').strip()
+        if nf and nf != best[0] and nf.lower().endswith('.ttf') and not (best[2] - cmap(nf, 0)):
+            j = joined(code, best[0], nf, best[2])
+            if j and not (want - cmap(j, 0)):
+                return j, '0', set()
     return best or ('', '0', want)
+
+
+def joined(code, f, nf, chars):
+    """خط اللغة ومعه الحروف الناقصة من الخط اللاتيني، في ملف واحد"""
+    try:
+        from fontTools import subset
+        from fontTools.merge import Merger
+        from fontTools.ttLib.scaleUpem import scale_upem
+        out = os.path.join(tempfile.gettempdir(), 'store-font-%s.ttf' % code)
+        a, b = TTFont(f), TTFont(nf)
+        opt = subset.Options()
+        opt.layout_features = []
+        opt.drop_tables += ['GSUB', 'GPOS', 'GDEF', 'kern', 'DSIG', 'STAT', 'meta']
+        opt.notdef_outline = True
+        sub = subset.Subsetter(opt)
+        sub.populate(unicodes=sorted(chars))
+        sub.subset(b)
+        if a['head'].unitsPerEm != b['head'].unitsPerEm:
+            scale_upem(b, a['head'].unitsPerEm)
+        b.save(out + '.b.ttf')
+        Merger().merge([f, out + '.b.ttf']).save(out)
+        return out
+    except Exception as x:
+        print(code, 'fonts not joined:', type(x).__name__, str(x)[:120], flush=True)
+        return None
 
 
 def one(code):
