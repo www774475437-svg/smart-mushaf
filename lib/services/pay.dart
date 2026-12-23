@@ -91,9 +91,10 @@ class Pay extends ChangeNotifier {
   }
 
   /// He joins the sheikh: from now his month runs.
-  Future<void> join({required String sheikhId, required String via, String sub = '', int amount = 0}) async {
+  /// [days]: the days an invitation gives (a paid month is thirty).
+  Future<void> join({required String sheikhId, required String via, String sub = '', int amount = 0, int days = 30}) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    mine = {'sheikh': sheikhId, 'via': via, 'sub': sub, 'at': now, 'until': now + const Duration(days: 30).inMilliseconds, 'state': 'on', if (amount > 0) 'amt': amount};
+    mine = {'sheikh': sheikhId, 'via': via, 'sub': sub, 'at': now, 'until': now + Duration(days: days.clamp(1, 3660)).inMilliseconds, 'state': 'on', if (amount > 0) 'amt': amount};
     try {
       await _state(Cloud.I.uid).set(mine);
     } catch (_) {}
@@ -118,7 +119,7 @@ class Pay extends ChangeNotifier {
   Future<bool> cancel(String reason) async {
     final j = await _post('cancel', {'reason': reason});
     final ok = j?['ok'] == true;
-    if (ok || mine['via'] == 'kuraimi') {
+    if (ok || mine['via'] == 'kuraimi' || mine['via'] == 'invite') {
       mine['state'] = 'cancelled';
       mine['reason'] = reason;
       try {

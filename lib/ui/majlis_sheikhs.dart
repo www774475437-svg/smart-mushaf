@@ -9,12 +9,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/cloud.dart';
 import '../services/majlis_cloud.dart';
 import '../services/majlis_store.dart';
+import '../services/pay.dart';
 import '../services/supporters.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
+import 'majlis_codes.dart';
 import 'majlis_pay.dart';
 import 'page_route.dart';
 
@@ -116,13 +118,27 @@ class _SheikhsSectionState extends State<SheikhsSection> {
             padding: const EdgeInsetsDirectional.fromSTEB(6, 18, 6, 8),
             child: Row(children: [
               Text(tr(widget.branch == 1 ? 'المعلّمات' : 'الشيوخ'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink)),
-              const Spacer(),
-              if (Cloud.I.isDev)
-                TextButton.icon(
-                  onPressed: () => _addSheikh(context, widget.branch),
-                  icon: const Icon(Sf.add_rounded, size: 18),
-                  label: Text(tr(widget.branch == 1 ? 'أضف معلّمة' : 'أضف شيخًا'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(width: 8),
+              // one who was sent an invitation enters its six digits here: a sheikh's makes the page made
+              // for him his, a student's opens his days with a sheikh. The same door in both branches.
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (mc.loaded) _InviteDoor(onTap: () => enterInvite(context)),
+                      if (Cloud.I.isDev)
+                        TextButton.icon(
+                          onPressed: () => _addSheikh(context, widget.branch),
+                          icon: const Icon(Sf.add_rounded, size: 18),
+                          label: Text(tr(widget.branch == 1 ? 'أضف معلّمة' : 'أضف شيخًا'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                    ]),
+                  ),
                 ),
+              ),
             ]),
           ),
           if (!mc.loaded)
@@ -138,17 +154,37 @@ class _SheikhsSectionState extends State<SheikhsSection> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SheikhsPager(branch: widget.branch, start: i))),
                 ),
               ),
-          // one who was sent an invitation enters its code here, and the page made for him becomes his
-          if (mc.loaded && mc.me == null)
-            Center(
-              child: TextButton.icon(
-                onPressed: () => _enterInvite(context),
-                icon: const Icon(Sf.link_rounded, size: 17),
-                label: Text(tr('معي رمز دعوة'), style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ),
         ]);
       },
+    );
+  }
+}
+
+/// «معي رمز دعوة»: a small pill in the app's brown beside the section's title.
+class _InviteDoor extends StatelessWidget {
+  final VoidCallback onTap;
+  const _InviteDoor({required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    return Pulse(
+      low: 0.94,
+      child: Material(
+        color: brown.withValues(alpha: isDark(context) ? 0.20 : 0.10),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Sf.link_rounded, size: 16, color: brown),
+              const SizedBox(width: 5),
+              Text(tr('معي رمز دعوة'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -768,7 +804,7 @@ String sheikhInvite(String name, String code) => 'السلام عليكم ورح
     '$name، هذه دعوة للانضمام إلى «مقرأة الحفاظ» في تطبيق تبيان القرآن.\n\n'
     '1. نزّل التطبيق: https://tibyanalquran.com\n'
     '2. افتح «المقرأة» وسجّل الدخول بحسابك.\n'
-    '3. اضغط «معي رمز دعوة» أسفل قائمة الشيوخ، وأدخل هذا الرمز: $code\n\n'
+    '3. اضغط «معي رمز دعوة» أعلى قائمة الشيوخ، وأدخل هذا الرمز: $code\n\n'
     'بعدها تصير صفحتك لك: تكتب نبذتك ومواعيد حلقتك وتعدّلها متى شئت.';
 
 /// The one who was sent an invitation enters its code, and the page made for him becomes his.
@@ -856,7 +892,64 @@ class _CodeBoxesState extends State<_CodeBoxes> {
   }
 }
 
-Future<void> _enterInvite(BuildContext context) async {
+/// The words of a student's invitation: where the app is, and the six digits that open his days.
+String studentInvite(String code, {String sheikh = '', int days = 30}) => 'السلام عليكم ورحمة الله وبركاته\n'
+    'هذه دعوتك إلى «المقرأة» في تطبيق «تبيان القرآن»${sheikh.isEmpty ? '' : ' عند $sheikh'}، ومدتها ${daysText(days)}.\n\n'
+    '1. نزّل التطبيق: https://apps.apple.com/app/id6840276566\n'
+    '2. افتح «المقرأة» وسجّل الدخول بحسابك.\n'
+    '3. اضغط «معي رمز دعوة» أعلى قائمة الشيوخ، وأدخل هذا الرمز: $code\n\n'
+    'تبدأ أيامك من لحظة إدخال الرمز، والرمز يُستعمل مرة واحدة.';
+
+/// «شهر»، «3 أشهر»، «سنة»، or the days themselves.
+String daysText(int d) => switch (d) {
+      30 => 'شهر',
+      90 => '3 أشهر',
+      180 => '6 أشهر',
+      365 => 'سنة',
+      _ => '$d يومًا',
+    };
+
+/// The sheikhs a student may be led to by an open invitation: the real ones the readers see.
+Future<Sheikh?> _pickSheikh(BuildContext context) {
+  final list = [for (final s in MajlisCloud.I.sheikhs) if (s.shown && !s.demo) s];
+  if (list.isEmpty) {
+    toast(context, tr('لا شيوخ في المقرأة بعد، احتفظ برمزك وأدخله حين ينضمّون'));
+    return Future.value(null);
+  }
+  if (list.length == 1) return Future.value(list.first);
+  return showModalBottomSheet<Sheikh>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SheetHeader(title: tr('اختر شيخك'), sub: tr('دعوتك تصلح عند أي شيخ، فاختر من تقرأ عليه'), onClose: () => Navigator.pop(ctx)),
+          Flexible(
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 0, 12, 14), children: [
+              for (final s in list)
+                ListTile(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  leading: SheikhMark(s, size: 40),
+                  title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(s.full ? tr('اكتملت مقاعده') : (s.riwaya.isEmpty ? tr(s.women ? 'معلّمة' : 'شيخ') : s.riwaya), style: const TextStyle(fontSize: 12.5)),
+                  enabled: !s.full,
+                  onTap: () => Navigator.pop(ctx, s),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// «معي رمز دعوة»: the six digits of an invitation. A sheikh's makes the page made for him his; a
+/// student's opens his days with the sheikh written on it, or with the one he picks ([at]: the sheikh
+/// whose page he is on, taken when the invitation is open to any).
+Future<void> enterInvite(BuildContext context, {Sheikh? at}) async {
   if (!Cloud.I.signedIn) {
     await durarSignIn(context);
     if (!context.mounted || !Cloud.I.signedIn) return;
@@ -872,16 +965,43 @@ Future<void> _enterInvite(BuildContext context) async {
         SheetHeader(title: tr('رمز الدعوة'), onClose: () => Navigator.pop(ctx, false)),
         _CodeBoxes(controller: c),
         const SizedBox(height: 10),
-        Text(tr('الرمز الذي وصلك في الدعوة'),
+        Text(tr('الأرقام الستة التي وصلتك في الدعوة، للشيخ أو للطالب'),
             textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.6))),
         const SizedBox(height: 16),
-        SoftButton(label: tr('اربط صفحتي'), icon: Sf.link_rounded, onTap: () => Navigator.pop(ctx, true)),
+        SoftButton(label: tr('تأكيد الرمز'), icon: Sf.check_rounded, onTap: () => Navigator.pop(ctx, true)),
       ]),
     ),
   );
-  if (ok != true || c.text.trim().isEmpty) return;
-  final err = await MajlisCloud.I.claim(code: c.text);
-  if (context.mounted) toast(context, err ?? tr('صارت الصفحة لك، تجدها في قائمة الشيوخ'));
+  if (ok != true || !context.mounted) return;
+  final code = c.text.trim();
+  if (code.length != 6) {
+    toast(context, tr('الرمز ستة أرقام'));
+    return;
+  }
+  final mc = MajlisCloud.I;
+  // a sheikh's own invitation: the page made for him becomes his
+  if (mc.sheikhs.any((x) => x.email.isEmpty && x.inv == code)) {
+    final err = await mc.claim(code: code);
+    if (context.mounted) toast(context, err ?? tr('صارت الصفحة لك، تجدها في قائمة الشيوخ'));
+    return;
+  }
+  // a student's invitation: his days with a sheikh, without a payment here
+  final m = await mc.peekCode(code);
+  if (!context.mounted) return;
+  if (m == null) {
+    toast(context, tr('الرمز غير صحيح أو استُعمل من قبل'));
+    return;
+  }
+  var s = mc.sheikhs.where((x) => x.id == '${m['sheikh'] ?? ''}').firstOrNull;
+  s ??= at != null && !at.demo ? at : await _pickSheikh(context);
+  if (s == null || !context.mounted) return;
+  final days = ((m['days'] as num?)?.toInt() ?? 30).clamp(1, 3660);
+  if (!await mc.useCode(code)) {
+    if (context.mounted) toast(context, tr('تعذّر تفعيل الرمز الآن، تأكد من الإنترنت ثم أعد المحاولة'));
+    return;
+  }
+  await Pay.I.join(sheikhId: s.id, via: 'invite', sub: code, days: days);
+  if (context.mounted) toast(context, '${tr('تمّ، وانضممتَ إلى')} ${s.name}. ${tr('تبدأ أيامك من الآن.')}');
 }
 
 Future<void> _edit(BuildContext context, Sheikh s) async {
@@ -999,6 +1119,13 @@ class MajlisDevSwitches extends StatelessWidget {
               subtitle: Text(tr('إيصالات الكريمي للقبول، ومدفوعات Stripe لكل شخص ولكل شهر'), style: const TextStyle(fontSize: 12.5)),
               trailing: const Icon(Sf.chevron_left_rounded),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaymentsScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Sf.link_rounded),
+              title: Text(tr('رموز دعوة الطلاب'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(tr('دعوة مجانية، أو لمن دفع بحوالة: ستة أرقام تفتح أيامه عند الشيخ'), style: const TextStyle(fontSize: 12.5)),
+              trailing: const FwdIcon(),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentCodesScreen())),
             ),
             ListTile(
               title: Text(tr('سعر الشهر'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),

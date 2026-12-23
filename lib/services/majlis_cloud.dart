@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
@@ -235,6 +236,70 @@ class MajlisCloud extends ChangeNotifier {
       return null;
     } catch (_) {
       return 'تعذّر الربط الآن، أرسل بريدك للمطوّر ليربط الصفحة بك';
+    }
+  }
+
+  // ---------------- a student's invitation ----------------
+
+  CollectionReference<Map<String, dynamic>> get _codes => _db.collection('mcodes');
+
+  /// The developer writes an invitation for a student: six digits that open [days] days with a sheikh
+  /// (or with the one the student picks, when [sheikhId] is empty), free, or after a transfer he
+  /// received. The code is the document's own name, so it is found only by one who knows it.
+  Future<String?> newStudentCode({String sheikhId = '', String sheikhName = '', int days = 30, String note = ''}) async {
+    final rnd = math.Random.secure();
+    for (var i = 0; i < 6; i++) {
+      final code = '${100000 + rnd.nextInt(900000)}';
+      // never the same digits as a sheikh's own waiting invitation
+      if (sheikhs.any((x) => x.inv == code)) continue;
+      try {
+        final r = _codes.doc(code);
+        if ((await r.get()).exists) continue;
+        await r.set({
+          'kind': 'student',
+          'sheikh': sheikhId,
+          'sn': sheikhName,
+          'days': days,
+          'note': note.trim(),
+          'used': false,
+          'at': DateTime.now().millisecondsSinceEpoch,
+        });
+        return code;
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /// The invitations written so far, the newest first (the developer's list).
+  Stream<List<(String, Map<String, dynamic>)>> studentCodes() =>
+      _codes.orderBy('at', descending: true).limit(200).snapshots().map((q) => [for (final x in q.docs) (x.id, x.data())]);
+
+  Future<void> dropCode(String code) => _codes.doc(code).delete();
+
+  /// What a code says before it is used: null when there is no such invitation, or it was used.
+  Future<Map<String, dynamic>?> peekCode(String code) async {
+    final c = code.trim();
+    if (c.length != 6 || int.tryParse(c) == null) return null;
+    try {
+      final d = await _codes.doc(c).get();
+      final m = d.data();
+      if (m == null || m['used'] == true) return null;
+      return m;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The student takes the invitation: it is marked used by his account, once. True when it worked.
+  Future<bool> useCode(String code) async {
+    if (!Cloud.I.signedIn) return false;
+    try {
+      await _codes.doc(code.trim()).update({'used': true, 'uid': Cloud.I.uid, 'usedAt': DateTime.now().millisecondsSinceEpoch});
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 

@@ -15,6 +15,7 @@ import '../services/supporters.dart';
 import 'browse_kit.dart' show softInk, barRoom;
 import 'common.dart';
 import 'majlis.dart' show dateText;
+import 'majlis_sheikhs.dart' show enterInvite;
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
 import 'page_route.dart';
@@ -223,6 +224,21 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
                     )
                   : null,
             ),
+            const SizedBox(height: 10),
+            // one who was given an invitation (free, or after a transfer) enters its six digits
+            way(
+              icon: Sf.link_rounded,
+              title: tr('معي رمز دعوة'),
+              sub: tr('ستة أرقام وصلتك من إدارة المقرأة، تفتح أيامك عند الشيخ'),
+              onTap: _busy
+                  ? null
+                  : () {
+                      final nav = Navigator.of(context);
+                      final under = nav.context;
+                      nav.pop();
+                      enterInvite(under, at: widget.s);
+                    },
+            ),
             if (_away || _busy) ...[
               const SizedBox(height: 14),
               TextButton(onPressed: _busy ? null : _check, child: Text(tr('دفعتُ، تحقّق من اشتراكي'))),
@@ -353,7 +369,7 @@ class MySubscriptionTile extends StatelessWidget {
               color: kGoldDeep,
               title: on ? tr(m['state'] == 'cancelled' ? 'ملغى، ينتهي في آخر الشهر' : 'مشترك') : tr('لا اشتراك'),
               subtitle: on
-                  ? '${p.myCents > 0 ? '${money(p.myCents)} ${tr('في الشهر')} • ' : ''}${tr('عبر')} ${m['via'] == 'kuraimi' ? tr('الكريمي') : 'Stripe'} • ${tr('حتى')} ${dateText(until)}'
+                  ? '${p.myCents > 0 ? '${money(p.myCents)} ${tr('في الشهر')} • ' : ''}${tr('عبر')} ${m['via'] == 'kuraimi' ? tr('الكريمي') : (m['via'] == 'invite' ? tr('دعوة') : 'Stripe')} • ${tr('حتى')} ${dateText(until)}'
                   : tr('اشترك من صفحة الشيخ'),
               trailing: on && supportLevel(p.myCents) > 0 ? SupportSeal(level: supportLevel(p.myCents), size: 24) : const SizedBox.shrink(),
             ),
