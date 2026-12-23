@@ -1947,6 +1947,15 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                   value: readWayFixed(),
                   onChanged: (v) => st.setNum('autoWayFixed', v ? 1 : 0),
                 ),
+                // the recitation goes on by itself from a surah to the one after it, unless turned off here
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(tr('التلاوة المتصلة'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  subtitle: Text(tr('بعد كل سورة تبدأ التي تليها وحدها، حتى آخر المصحف'), style: const TextStyle(fontSize: 11.5)),
+                  value: st.continueNext,
+                  onChanged: (v) => st.continueNext = v,
+                ),
                 const SizedBox(height: 8),
                 if (MushafLayout.I.ready && quranFont() == 'UthmanicHafs' && st.books.isEmpty) ...[
                   Text('${tr('التقريب')}: ${ar(st.numOf('zoom', 100).clamp(100, 240).toInt())}٪', style: const TextStyle(fontWeight: FontWeight.w700)),

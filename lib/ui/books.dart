@@ -53,18 +53,26 @@ class PageNumberBadge extends StatelessWidget {
     // his own drawing: an oval with a green ornament and a pointed head at each side and a crown on
     // top; the oval grows from its two straight runs when a quarter's name is written beside the number
     // a quiet mark at the page's foot: smaller than a line of the mushaf
-    return LayoutBuilder(builder: (context, c) => _plate(c.maxHeight.isFinite ? math.min(33.0, c.maxHeight) : 33.0));
+    return LayoutBuilder(builder: (context, c) => _plate(c.maxHeight.isFinite ? math.min(36.0, c.maxHeight) : 36.0));
   }
 
+  /// The digits of the plate: Arabic ones (١ ٢ ٣) while the app is in Arabic, as he asked for this plate.
+  static String _digits(String s) => AppSettings.I.lang != 'ar'
+      ? s
+      : s.replaceAllMapped(RegExp('[0-9]'), (m) => String.fromCharCode(0x0660 + m[0]!.codeUnitAt(0) - 0x30));
+
   Widget _plate(double h) {
-    const ink = Color(0xFF3A2C14);
+    // the brown of the plate's own line, and the phone's own Arabic letters at one calm size for the
+    // name and the number, as in the picture he sent
+    final night = AppSettings.I.theme == ReadTheme.night;
+    final ink = night ? const Color(0xFFE2CFA6) : const Color(0xFF7A4A1A);
     final e = extra ?? '';
     final k = h / 150;
+    final fs = h * 0.47;
     final words = TextSpan(children: [
-      if (e.isNotEmpty) TextSpan(text: e, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-      if (e.isNotEmpty) TextSpan(text: '   |   ', style: TextStyle(fontSize: 12, color: ink.withValues(alpha: 0.35))),
-      TextSpan(text: ar(page), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-    ], style: const TextStyle(color: ink, height: 1.1, fontFamily: 'Tajawal'));
+      if (e.isNotEmpty) TextSpan(text: '${_digits(e)}    '),
+      TextSpan(text: _digits(ar(page))),
+    ], style: TextStyle(color: ink, height: 1.1, fontSize: fs, fontWeight: FontWeight.w500, fontFamily: 'CupertinoSystemText', fontFamilyFallback: const ['Tajawal']));
     final tp = TextPainter(text: words, textDirection: TextDirection.rtl, textScaler: TextScaler.noScaling)..layout();
     final inside = (313 - 111) * k - 14;
     final grow = math.max(0.0, tp.width - inside);
