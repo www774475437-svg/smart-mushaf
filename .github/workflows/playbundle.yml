@@ -62,15 +62,20 @@ jobs:
           path: ~/.mushaf-key
           key: mushaf-signing-key-v1
 
-      - name: Create signing key if missing
+      - name: Bring back the signing key if the cache lost it
         if: steps.keycache.outputs.cache-hit != 'true'
+        env:
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -e
           mkdir -p ~/.mushaf-key
-          PASS=$(openssl rand -hex 16)
-          echo -n "$PASS" > ~/.mushaf-key/pass
-          keytool -genkeypair -keystore ~/.mushaf-key/release.jks -storepass "$PASS" -keypass "$PASS" \
-            -alias mushaf -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Abu Abdulrahman Al-Athari, O=Smart Mushaf, C=US"
+          if [ -f signing/android_release.tar.enc ] && [ -n "$KEY_PASSWORD" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/android_release.tar.enc -pass env:KEY_PASSWORD | tar -C ~/.mushaf-key -xf -
+            echo "the signing key was brought back from its kept copy"
+          else
+            echo "::error::The signing key is neither in the cache nor kept in the repo. A new key would break every update of the app, so the build stops here."
+            exit 1
+          fi
 
       - name: Create Android project
         run: flutter create --org com.abualathari --project-name smart_mushaf --platforms android .

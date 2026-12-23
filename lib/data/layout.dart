@@ -356,6 +356,11 @@ class MushafLayout {
         if (l.kind.isEmpty && p < 2) continue;
         ls.add(LLine(l.kind, surah: l.surah, words: [for (final w in l.words) LWord(w.$4, w.$2, w.$3, '')]));
       }
+      // in شعبة، البزي and قنبل the basmala of الفاتحة is its first ayah, and their pages came with a
+      // second basmala where the name of the surah stands: that line is the name
+      if (p == 0 && ls.isNotEmpty && ls.first.kind == 'b' && !ls.any((l) => l.kind == 's')) {
+        ls[0] = const LLine('s', surah: 1);
+      }
       out.add(ls);
     }
     if (out.length != 604) return false;

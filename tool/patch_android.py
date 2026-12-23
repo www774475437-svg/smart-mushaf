@@ -71,9 +71,9 @@ perms = (
 )
 if 'android.permission.INTERNET' not in m:
     m = re.sub(r'(<manifest[^>]*>)', r'\1\n' + perms, m, count=1)
-# the name under the icon follows the phone: as it was on an Arabic phone, English on every other
+# the name under the icon follows the phone: the app's Arabic name on an Arabic phone, English on every other
 m = re.sub(r'android:label="[^"]*"', 'android:label="@string/tibyan_label"', m, count=1)
-for folder, label in (('values', 'Tibyan Quran'), ('values-ar', 'المصحف الذكي')):
+for folder, label in (('values', 'Tibyan Quran'), ('values-ar', 'تبيان القرآن')):
     d = app / 'src/main/res' / folder
     d.mkdir(parents=True, exist_ok=True)
     (d / 'tibyan_label.xml').write_text(

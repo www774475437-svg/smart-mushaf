@@ -34,8 +34,15 @@ Color cardBeige(ReadTheme t) => t == ReadTheme.night
 /// The words of an ayah quoted inside a tafsir.
 Color quoteRed(ReadTheme t) => t == ReadTheme.night ? const Color(0xFFE39A8C) : const Color(0xFF9B2318);
 
+/// The name at the head of the mushaf: the reading's own name when another reading is in its place
+/// («رواية ورش عن نافع»), مصحف المدينة النبوية for حفص.
+String mushafTitle() {
+  final l = MushafLayout.I;
+  return l.riwayaOn ? 'رواية ${riwayaById(l.rwId).name}' : 'مصحف المدينة النبوية';
+}
+
 String bookLabel(List<String> ids) {
-  if (ids.isEmpty) return 'مصحف المدينة النبوية';
+  if (ids.isEmpty) return mushafTitle();
   final n = TafsirService.I.byId(ids.first).name;
   return ids.length == 1 ? n : '$n +${ar(ids.length - 1)}';
 }
@@ -869,7 +876,7 @@ class _BookPickerState extends State<_BookPicker> {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 6, 14),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        MushafCover(size: 66, riwaya: AppSettings.I.riwaya),
+                        MushafCover(size: 66, riwaya: MushafLayout.I.riwayaOn ? MushafLayout.I.rwId : 'hafs'),
                         const SizedBox(width: 2),
                         const Icon(Sf.expand_more_rounded, color: Color(0xFFF6E3B8), size: 22),
                       ]),
@@ -878,7 +885,7 @@ class _BookPickerState extends State<_BookPicker> {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(tr('مصحف المدينة النبوية'), style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: Colors.white, height: 1.4)),
+                      Text(tr(mushafTitle()), style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: Colors.white, height: 1.4)),
                       InkWell(
                         onTap: edit ? null : () => showRiwayaChoice(context),
                         child: Text(mushafEditionLabel(),
@@ -949,7 +956,7 @@ class _BookPickerState extends State<_BookPicker> {
               controller: sc,
               padding: const EdgeInsets.only(bottom: 30),
               children: [
-                mushafCard(),
+                ListenableBuilder(listenable: AppSettings.I, builder: (_, __) => mushafCard()),
                 // a book is open under the ayahs: one touch gives the mushaf back as it is, in the
                 // reading chosen, so no one is left in a tafsir he opened by mistake
                 if (sel.isNotEmpty && !edit)
@@ -1192,8 +1199,11 @@ Future<void> showLanguagePicker(BuildContext context) {
 
 /// What the mushaf shows now, in words: the reading and the printing.
 String mushafEditionLabel() {
-  final rw = AppSettings.I.riwaya;
-  if (rw != 'hafs') return 'رواية ${riwayaById(rw).name} • طبعة مجمع الملك فهد';
+  // what the page shows now decides, so the words never say one reading over another's page
+  final l = MushafLayout.I;
+  final rw = l.riwayaOn ? l.rwId : 'hafs';
+  // the reading's name is the heading there (mushafTitle): under it, whose mushaf and printing it is
+  if (rw != 'hafs') return '${tr('مصحف المدينة النبوية')} • طبعة مجمع الملك فهد';
   return 'رواية حفص عن عاصم • ${AppSettings.I.numOf('mushafEd', 2) == 1 ? 'الطبعة الأولى 1405هـ' : 'طبعة 1421هـ'}';
 }
 

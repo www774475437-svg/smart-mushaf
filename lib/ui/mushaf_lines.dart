@@ -285,9 +285,28 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       }
 
       // the handwritten page: one picture, fitted by where its writing lies, with the words' places over it
-      final hBox = !hand ? ui.Rect.zero : (page <= 2 ? hInfo!.bb : hBook!.box);
-      final hs = !hand ? 1.0 : math.min(w / hBook!.box.width, h / hBook!.box.height);
-      final hx = (w - hBox.width * hs) / 2 - hBox.left * hs, hy = (h - hBox.height * hs) / 2 - hBox.top * hs;
+      // It fills the page's place as the Madinah page does: from side to side, and from the place of the
+      // first line to that of the last. A tall screen is filled by drawing the writing a little taller than
+      // it was written (an eighth at most), as the printed page itself is taller than a phone is wide.
+      var sx = 1.0, sy = 1.0, hx = 0.0, hy = 0.0;
+      if (hand) {
+        final box = hBook!.box, bb = hInfo!.bb;
+        // the sides: a whole page reaches them by its own writing, so no page stands narrower than another
+        final own = page > 2 && bb.width > box.width * 0.94 && bb.width < box.width * 1.05;
+        final left = own ? bb.left : box.left, wide = own ? bb.width : box.width;
+        sx = w / wide;
+        sy = h / box.height;
+        const most = 1.125;
+        if (sy > sx * most) sy = sx * most;
+        if (sx > sy * most) sx = sy * most;
+        if (page <= 2) {
+          hx = (w - bb.width * sx) / 2 - bb.left * sx;
+          hy = (h - bb.height * sy) / 2 - bb.top * sy;
+        } else {
+          hx = (w - wide * sx) / 2 - left * sx;
+          hy = (h - box.height * sy) / 2 - box.top * sy;
+        }
+      }
       final handKids = <Widget>[];
       ui.Rect? khRect;
 
@@ -298,18 +317,21 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         if (hand && l.kind != 'w') {
           // the name of the surah is in the picture: our plate lies under it, empty, and a long press
           // on it opens the card of the surah as on the other pages
-          if (l.kind == 's' && hCells![i].isNotEmpty) {
+          // in the readings that count the basmala as the first ayah of الفاتحة (شعبة، البزي) the first
+          // line of page 1 stands where the name of the surah is written
+          final nameless = page == 1 && i == 0 && l.kind == 'b' && !lines.any((x) => x.kind == 's');
+          if ((l.kind == 's' || nameless) && hCells![i].isNotEmpty) {
             final r = hCells![i].first;
             // every plate of the page has the height of one line, wherever its name stands
-            final fh = (hInfo!.lineH > 0 ? hInfo!.lineH : r.height) * hs * 0.98;
+            final fh = (hInfo!.lineH > 0 ? hInfo!.lineH : r.height) * sy * 0.98;
             handKids.insert(
                 0,
                 Positioned(
                   left: 0,
                   width: w,
-                  top: hy + r.center.dy * hs - fh / 2,
+                  top: hy + r.center.dy * sy - fh / 2,
                   height: fh,
-                  child: SurahFrame(s: l.surah, col: col, height: fh, bare: true),
+                  child: SurahFrame(s: nameless ? 1 : l.surah, col: col, height: fh, bare: true),
                 ));
           }
           continue;
@@ -443,11 +465,11 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             if (hand) {
               // the word's place on the printed page: its colour lies under the ink, its touches are its own
               final r = hCells![i][k];
-              final top = hy + r.top * hs + r.height * hs * 0.05, hh = r.height * hs * 0.90;
+              final top = hy + r.top * sy + r.height * sy * 0.05, hh = r.height * sy * 0.90;
               handKids.add(Positioned(
-                left: hx + r.left * hs,
+                left: hx + r.left * sx,
                 top: top,
-                width: math.max(0.0, r.width * hs),
+                width: math.max(0.0, r.width * sx),
                 height: hh,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -458,9 +480,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 ),
               ));
               if (khHere) {
-                khRect = ui.Rect.fromLTWH(hx + r.left * hs, top, r.width * hs, hh);
+                khRect = ui.Rect.fromLTWH(hx + r.left * sx, top, r.width * sx, hh);
                 if (khLabel != null) {
-                  final lh = hBook!.box.height / 15 * hs;
+                  final lh = hBook!.box.height / 15 * sy;
                   handKids.add(Positioned(
                     left: khRect!.center.dx - 90,
                     width: 180,
@@ -599,7 +621,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             Positioned.fill(
               child: IgnorePointer(
                 child: CustomPaint(
-                  painter: _HandInk(hPics!, ui.Rect.fromLTWH(hx + vb.left * hs, hy + vb.top * hs, vb.width * hs, vb.height * hs), col.text, info, khRect),
+                  painter: _HandInk(hPics!, ui.Rect.fromLTWH(hx + vb.left * sx, hy + vb.top * sy, vb.width * sx, vb.height * sy), col.text, info, khRect),
                 ),
               ),
             ),

@@ -1342,7 +1342,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final now = DateTime.now();
       if (now.difference(_mushafTap).inMilliseconds < 500 && AppSettings.I.books.isNotEmpty) {
         AppSettings.I.books = [];
-        toast(context, tr('مصحف المدينة النبوية'));
+        toast(context, tr(mushafTitle()));
       }
       _mushafTap = now;
       return;

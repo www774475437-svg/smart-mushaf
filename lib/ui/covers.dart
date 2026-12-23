@@ -39,12 +39,9 @@ const Map<String, Color> _known = {
   'muyassar': Color(0xFF1F4A3A),
 };
 
-/// The books shown by their own old printed title page (editions too old to belong to anyone today):
-/// صحيح البخاري from the Sultaniyya print (Bulaq 1311 AH), صحيح مسلم from the Istanbul print (1329 AH).
-const Map<String, String> kOldTitlePages = {
-  'bukhari': 'assets/images/covers/bukhari.jpg',
-  'muslim2': 'assets/images/covers/muslim2.jpg',
-};
+/// Books shown by a picture of their own title page instead of the drawn cover. None now: he asked
+/// (2026-12-23) that صحيح البخاري and صحيح مسلم look like the other books of the shelf.
+const Map<String, String> kOldTitlePages = {};
 
 Color clothOf(String id) {
   final k = _known[id];

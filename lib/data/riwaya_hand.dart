@@ -194,7 +194,7 @@ List<List<ui.Rect>>? handCells(HandPageInfo info, List<LLine> lines) {
       // an open page (the two first of the mushaf): the name of the surah stands alone at the top of
       // the writing, and what follows it (the basmala) lies right above the first line of words
       for (var k = i; k < j; k++) {
-        if (k == i && lines[k].kind == 's') {
+        if (k == i && (lines[k].kind == 's' || j - i == 1)) {
           final c = info.bb.top + lh * 0.30;
           out[k] = [ui.Rect.fromLTRB(info.bb.left, c - lh / 2, info.bb.right, c + lh / 2)];
         } else {
