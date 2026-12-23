@@ -8,6 +8,7 @@
   DEFAULT=en-US يجعل الإنجليزية لغة الصفحة الأساسية (لمن ليست لغته بين اللغات)
 """
 import glob, hashlib, json, os, sys, time
+import requests
 import google.auth
 from google.auth.transport.requests import AuthorizedSession
 
@@ -40,6 +41,34 @@ def call(method, url, what, **kw):
 
 
 def num(f): return int(''.join(c for c in os.path.basename(f) if c.isdigit()) or 0)
+
+
+def icon_for(E, edit_id, loc):
+    """أيقونة المتجر في صفحة اللغة loc: إن لم تكن فيها نُسخت من صفحة اللغة الأساسية الحالية، فإن تعذّر فمن أيقونة التطبيق"""
+    import io
+    from PIL import Image
+    if (call('GET', f'{E}/listings/{loc}/icon', 'icon of ' + loc) or {}).get('images'):
+        return True
+    blob = None
+    cur = (call('GET', f'{E}/details', 'details') or {}).get('defaultLanguage')
+    old = (call('GET', f'{E}/listings/{cur}/icon', 'icon of ' + str(cur)) or {}).get('images', []) if cur else []
+    if old and old[0].get('url'):
+        try:
+            raw = requests.get(old[0]['url'] + '=s512', timeout=60).content
+            im = Image.open(io.BytesIO(raw))
+            if im.size == (512, 512):
+                b = io.BytesIO(); im.convert('RGBA').save(b, 'PNG'); blob = b.getvalue()
+                print('icon copied from', cur, flush=True)
+        except Exception as x:
+            print('icon of', cur, 'not read:', str(x)[:100], flush=True)
+    if blob is None:
+        f = os.path.join(HERE, '..', '..', 'assets', 'images', 'logo.png')
+        if not os.path.exists(f):
+            return False
+        b = io.BytesIO(); Image.open(f).convert('RGBA').resize((512, 512), Image.LANCZOS).save(b, 'PNG'); blob = b.getvalue()
+        print('icon taken from the app icon', flush=True)
+    r = call('POST', f"{U}/edits/{edit_id}/listings/{loc}/icon?uploadType=media", 'icon ' + loc, data=blob, headers={'Content-Type': 'image/png'})
+    return r is not None
 
 
 # لغة لم تكتمل ترجمتها بعد لا تُفتح لها صفحة: تبقى على الإنجليزية (اللغة الأساسية) إلى أن تكتمل، ثم تُضاف في تشغيل لاحق
@@ -75,8 +104,12 @@ for b0 in range(0, len(todo), BATCH):
         if not good: stat['bad'].append(loc + ':pictures')
         print('done', loc, '(' + code + ')', 'ok' if good else 'PICTURES NOT COMPLETE', flush=True)
     if e.get('DEFAULT') and b0 + BATCH >= len(todo):
-        r = call('PATCH', f'{E}/details', 'default language', json={'defaultLanguage': e['DEFAULT']})
-        print('default language', e['DEFAULT'], 'ok' if r is not None else 'NOT changed', flush=True)
+        # جوجل لا يقبل لغة أساسية بلا أيقونة في صفحتها: تُنسخ إليها أيقونة اللغة الأساسية الحالية كما هي
+        if icon_for(E, ed['id'], e['DEFAULT']):
+            r = call('PATCH', f'{E}/details', 'default language', json={'defaultLanguage': e['DEFAULT']})
+            print('default language', e['DEFAULT'], 'ok' if r is not None else 'NOT changed', flush=True)
+        else:
+            print('default language NOT changed: no icon for', e['DEFAULT'], flush=True)
     r = s.post(f'{E}:commit')
     if r.status_code >= 300 and 'changesNotSentForReview' in r.text:
         r = s.post(f'{E}:commit?changesNotSentForReview=true')

@@ -172,5 +172,5 @@ jobs:
         env:
           DEFAULT: ${{ inputs.primary }}
         run: |
-          python3 -m pip install -q google-auth requests
+          python3 -m pip install -q google-auth requests pillow
           TEXTS="$RUNNER_TEMP/texts.json" PICS="$RUNNER_TEMP/out" python3 tool/world/play_world.py
