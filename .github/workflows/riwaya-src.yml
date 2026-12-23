@@ -1,0 +1,59 @@
+name: Riwaya pages source
+
+# نظرة في موقع مجمع الملك فهد «مصاحف لأعمال الطباعة» (dm.qurancomplex.gov.sa): ما المتاح من مصاحف الروايات
+# بخط اليد (ملفات Illustrator و PDF وصور)، وروابط تنزيلها وأحجامها. قراءة فقط، لا يغيّر شيئاً.
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: 'صفحات تُقرأ وتُطبع روابطها'
+        default: 'https://dm.qurancomplex.gov.sa/ https://dm.qurancomplex.gov.sa/en/'
+      head:
+        description: 'روابط ملفات يُسأل عن حجمها ونوعها'
+        default: ''
+      grep:
+        description: 'ما يُطبع من الروابط (تعبير)'
+        default: 'zip|rar|7z|pdf|\.ai|ttf|download|p=[0-9]+|page_id|cat=|warsh|qalo|shub|dour|hafs|copy'
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      URLS: ${{ inputs.urls }}
+      HEADS: ${{ inputs.head }}
+      PAT: ${{ inputs.grep }}
+    steps:
+      - name: Pages and their links
+        run: |
+          for u in $URLS; do
+            echo "=== $u"
+            curl -sL -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15' --max-time 90 "$u" -o p.html || echo "not read"
+            wc -c p.html || true
+            python3 - <<'PY'
+          import html, os, re
+          h = open('p.html', encoding='utf-8', errors='replace').read()
+          t = re.search(r'<title>(.*?)</title>', h, re.S)
+          print('title:', html.unescape(t.group(1).strip()) if t else '-')
+          pat = re.compile(os.environ['PAT'], re.I)
+          seen = []
+          for m in re.finditer(r'<a\b[^>]*?href="([^"]+)"[^>]*>(.*?)</a>', h, re.S):
+              link, text = html.unescape(m.group(1)), re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', html.unescape(m.group(2)))).strip()
+              if (pat.search(link) or pat.search(text)) and link not in seen:
+                  seen.append(link)
+                  print(link, '|', text[:90])
+          for m in sorted(set(re.findall(r'(?:src|data-src|data-url|data-href)="([^"]+)"', h))):
+              if pat.search(m) and m not in seen:
+                  print('src', html.unescape(m))
+          PY
+          done
+      - name: Files
+        if: ${{ inputs.head != '' }}
+        run: |
+          for u in $HEADS; do
+            echo "=== $u"
+            curl -sIL -A 'Mozilla/5.0' --max-time 60 "$u" | grep -iE '^HTTP|content-length|content-type|location|accept-ranges|last-modified' || echo "no answer"
+          done
