@@ -395,7 +395,7 @@ class _FileRingsState extends State<FileRings> {
       ),
       const SizedBox(width: 20),
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (var i = 0; i < parts.length; i++)
             InkWell(
               borderRadius: BorderRadius.circular(10),
