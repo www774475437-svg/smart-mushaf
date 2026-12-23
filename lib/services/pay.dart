@@ -105,6 +105,27 @@ class Pay extends ChangeNotifier {
     return _say(j?['error'], 'تعذّر إيقاف تجديد اشتراك الطالب الآن، تأكد من الاتصال ثم أعد المحاولة');
   }
 
+  /// Days given back to a student who pays by card, for a lesson the sheikh missed: his next charge moves by them.
+  Future<String?> extra({required String sheikhId, required String uid, required int days}) async {
+    final j = await _post('extra', {'sheikh': sheikhId, 'uid': uid, 'days': days});
+    if (j?['ok'] == true) return null;
+    return _say(j?['error'], 'تعذّرت إضافة الأيام الآن، تأكد من الاتصال ثم أعد المحاولة');
+  }
+
+  /// The days the sheikh gave back in all, for one who does not pay by card: what is new of them is added here.
+  Future<void> addDays(int total) async {
+    if (total <= 0 || !Cloud.I.signedIn) return;
+    if (mine.isEmpty) await loadMine();
+    final had = (mine['extra'] as num?)?.toInt() ?? 0;
+    if (total <= had || mine['via'] == 'stripe' || mine['until'] == null) return;
+    mine['until'] = (mine['until'] as num).toInt() + (total - had) * 86400000;
+    mine['extra'] = total;
+    try {
+      await _state(Cloud.I.uid).set(mine);
+    } catch (_) {}
+    notifyListeners();
+  }
+
   /// He withdrew his booking before it started: his card is let go at Stripe.
   Future<void> unhold() async {
     if (!Cloud.I.signedIn) return;
@@ -121,6 +142,14 @@ class Pay extends ChangeNotifier {
     final c = card;
     if (c != null && c['active'] == true && (mine['via'] != 'stripe' || mine['sub'] != c['id'])) {
       await join(sheikhId: '${c['sheikh']}', via: 'stripe', sub: '${c['id']}', amount: (c['amount'] as num?)?.toInt() ?? 0);
+    }
+    // a renewed month, or days given back by the sheikh: Stripe's own end is the one that counts
+    final end = ((c?['end'] as num?)?.toInt() ?? 0) * 1000;
+    if (c != null && c['active'] == true && mine['sub'] == c['id'] && end > ((mine['until'] as num?)?.toInt() ?? 0)) {
+      mine['until'] = end;
+      try {
+        await _state(Cloud.I.uid).set(mine);
+      } catch (_) {}
     }
     notifyListeners();
     return card;

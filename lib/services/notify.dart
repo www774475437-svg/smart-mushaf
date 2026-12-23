@@ -277,11 +277,16 @@ class Notify {
   static const _goalBase = 520;
 
   /// The goals of every week: (weekday 1..7, minute of the day, words), each returning on its day.
-  static Future<void> syncGoals(List<(int, int, String)> goals) async {
+  static Future<void> syncGoals(List<(int, int, String)> goals) => _weekly(_goalBase, 'هدفك الأسبوعي', goals);
+
+  /// The lessons alone with the sheikh, a quarter of an hour before each.
+  static Future<void> syncSlots(List<(int, int, String)> l) => _weekly(_goalBase + 20, 'درسك بعد ربع ساعة', l);
+
+  static Future<void> _weekly(int base, String title, List<(int, int, String)> goals) async {
     if (!supported || !_ready) return;
     try {
       for (var i = 0; i < 14; i++) {
-        await _plugin.cancel(_goalBase + i);
+        await _plugin.cancel(base + i);
       }
       final now = DateTime.now();
       for (var i = 0; i < goals.length && i < 14; i++) {
@@ -289,8 +294,8 @@ class Notify {
         var at = DateTime(now.year, now.month, now.day + (wd - now.weekday) % 7, min ~/ 60, min % 60);
         if (!at.isAfter(now)) at = DateTime(at.year, at.month, at.day + 7, at.hour, at.minute);
         await _plugin.zonedSchedule(
-          _goalBase + i,
-          'هدفك الأسبوعي',
+          base + i,
+          title,
           body,
           tz.TZDateTime.from(at.toUtc(), tz.UTC),
           const NotificationDetails(

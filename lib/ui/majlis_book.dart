@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, Material
 import 'package:flutter/services.dart';
 
 import '../services/cloud.dart';
+import '../services/lesson_cloud.dart';
 import '../services/majlis_cloud.dart';
 import '../services/pay.dart';
 import '../services/supporters.dart' show money;
@@ -10,7 +11,8 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
-import 'majlis.dart' show dateText;
+import 'majlis.dart' show askText, dateText;
+import 'majlis_lesson.dart';
 import 'majlis_pay.dart';
 import 'page_route.dart';
 
@@ -277,7 +279,6 @@ class MyBookingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (s.demo || !Cloud.I.signedIn) return const SizedBox.shrink();
-    final brown = brownOf(context);
     final soft = softInk(context);
     return StreamBuilder<Booking?>(
       stream: MajlisCloud.I.myBooking(s),
@@ -286,29 +287,14 @@ class MyBookingCard extends StatelessWidget {
         if (b == null || b.state == 'ended') return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: SoftCard(
-            tint: brown,
-            radius: 22,
-            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Icon(b.on ? Sf.check_circle_rounded : Sf.schedule_rounded, color: brown, size: 20),
-                const SizedBox(width: 8),
-                Expanded(child: Text(tr('حجزك عند الشيخ'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.24 : 0.12), borderRadius: BorderRadius.circular(12)),
-                  child: Text(bookingState(b), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brown)),
-                ),
-              ]),
-              const SizedBox(height: 6),
-              Text(_how(b), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(
-                  b.on
-                      ? (b.trial ? '${tr('تجربة مجانية حتى')} ${dateText(b.trialEnd)}' : '${tr('بدأ الشيخ معك في')} ${dateText(b.startAt)}')
-                      : (b.via == 'stripe' ? tr('بطاقتك محفوظة ولم يُسحب منها شيء. يبدأ السحب حين يبدأ الشيخ معك.') : tr('يبدأ حين يبدأ الشيخ معك.')),
-                  style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SubCard(s: s, b: b),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (b.waiting)
+                Text(b.via == 'stripe' ? tr('بطاقتك محفوظة ولم يُسحب منها شيء. يبدأ السحب حين يبدأ الشيخ معك.') : tr('يبدأ حين يبدأ الشيخ معك.'),
+                    style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
               if (b.waiting)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -334,8 +320,10 @@ class MyBookingCard extends StatelessWidget {
                     child: Text(tr('إلغاء الحجز'), style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
-            ]),
-          ),
+              ]),
+            ),
+            StudentDoors(s: s, b: b),
+          ]),
         );
       },
     );
@@ -426,6 +414,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           }
           final wait = [for (final b in all) if (b.waiting) b];
           final on = [for (final b in all) if (b.on) b];
+          if (s.mine) remindSlots([for (final b in on) if (b.solo) (b.slot, b.name)]);
           Widget pill(String t, Color c) => Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(color: c.withValues(alpha: isDark(context) ? 0.22 : 0.11), borderRadius: BorderRadius.circular(10)),
@@ -472,13 +461,20 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         ),
                       ])
                     else
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton(
+                      Row(children: [
+                        Expanded(
+                          child: SoftButton(
+                              label: tr('ملف الطالب والتسميع'),
+                              icon: Sf.menu_book_rounded,
+                              height: 44,
+                              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentFileScreen(s: s, b: b, sheikh: true)))),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
                           onPressed: () => _other(b, 'ended', tr('أنهيتَ مع هذا الطالب؟'), tr('أُغلق الحجز وعاد الموعد متاحًا')),
                           child: Text(tr('أنهيتُ معه'), style: const TextStyle(fontWeight: FontWeight.w700)),
                         ),
-                      ),
+                      ]),
                   ]),
                 ),
               );
@@ -502,6 +498,20 @@ class _BookingsScreenState extends State<BookingsScreen> {
             else if (!snap.hasData)
               const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
             else ...[
+              QueueCard(s),
+              const SizedBox(height: 10),
+              SoftButton(
+                label: tr('خطة الأسبوع لجميع الطلاب'),
+                icon: Sf.edit_rounded,
+                soft: true,
+                height: 46,
+                onTap: () async {
+                  final v = await askText(context, 'خطة الأسبوع لجميع الطلاب', initial: '${s.d['plan'] ?? ''}', lines: 6);
+                  if (v == null) return;
+                  final ok = await LessonCloud.I.setPlanAll(s, v.trim());
+                  if (context.mounted) toast(context, tr(ok ? 'حُفظت الخطة' : 'تعذّر الحفظ، تأكد من الإنترنت'));
+                },
+              ),
               head('بانتظار أن تبدأ معهم', wait.length),
               if (wait.isEmpty) Padding(padding: const EdgeInsets.all(14), child: Text(tr('لا حجوزات جديدة.'), textAlign: TextAlign.center, style: TextStyle(color: soft, fontSize: 13.5))),
               for (final b in wait) card(b),

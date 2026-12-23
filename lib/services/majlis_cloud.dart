@@ -164,6 +164,14 @@ class MajlisCloud extends ChangeNotifier {
   /// Whether a reader may subscribe now (the developer opens it when the sheikhs are ready).
   bool open = false;
 
+  /// The developer hid the subscription and its prices from everyone but himself.
+  bool hidePay = false;
+
+  /// Whether this reader sees the subscription and its prices, and whether he may book now
+  /// (the developer always may, to try it before it opens).
+  bool get showPay => !hidePay || Cloud.I.isDev;
+  bool get canBook => (open && !hidePay) || Cloud.I.isDev;
+
   /// Whether everyone sees the example sheikhs (the developer always sees them).
   bool demoAll = false;
 
@@ -209,6 +217,7 @@ class MajlisCloud extends ChangeNotifier {
       _b = _db.collection('config').doc('majlis').snapshots().listen((d) {
         final m = d.data() ?? const {};
         open = m['open'] == true;
+        hidePay = m['hidePay'] == true;
         demoAll = m['demo'] == true;
         seatsCap = (m['seats'] as num?)?.toInt() ?? 0;
         priceCents = (((m['price'] as num?)?.toDouble() ?? 6) * 100).round();
@@ -409,6 +418,7 @@ class MajlisCloud extends ChangeNotifier {
     }
   }
 
+  Future<void> setHidePay(bool v) => _db.collection('config').doc('majlis').set({'hidePay': v}, SetOptions(merge: true));
   Future<void> setOpen(bool v) => _db.collection('config').doc('majlis').set({'open': v}, SetOptions(merge: true));
   Future<void> setShown(bool v) => _db.collection('config').doc('majlis').set({'shown': v}, SetOptions(merge: true));
   Future<void> setPrice(double v) => _db.collection('config').doc('majlis').set({'price': v == v.roundToDouble() ? v.round() : v}, SetOptions(merge: true));

@@ -11,7 +11,9 @@ import 'package:smart_mushaf/services/majlis_cloud.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
+import 'package:smart_mushaf/services/lesson_cloud.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
+import 'package:smart_mushaf/ui/majlis_lesson.dart';
 import 'package:smart_mushaf/ui/tasmee.dart';
 import 'package:smart_mushaf/ui/weekly_goals.dart';
 
@@ -124,6 +126,27 @@ void main() {
       await save('bk_list$tag');
     }
 
+    await open(Scaffold(
+        body: SafeArea(
+            child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(children: [
+                  SubCard(s: s, b: MajlisCloud.demoBookings[3]),
+                  const SizedBox(height: 14),
+                  SubCard(s: s, b: Booking('u9', {'name': 'خالد', 'kind': 'g', 'via': 'trial', 'days': 3, 'at': now, 'state': 'wait'})),
+                ])))));
+    await save('ls_card');
+    await open(const CorrectScreen(s: s, uid: 'u4', name: 'يوسف'));
+    await save('ls_correct');
+    await open(Scaffold(
+        body: LessonScreen(Lesson('x', {
+      'at': now, 'level': 2, 'rep': 5, 'note': 'أحسنت، وانتبه للوقف.', 'next': 'صفحة 2',
+      'pages': {'1': [{'g': 5, 'k': '4:0', 'w': 'ٱهْدِنَا', 't': 'مخرج الحرف', 'n': 'الهاء من أقصى الحلق'}, {'g': 2, 'k': '', 'w': '', 't': 'وقف خاطئ'}]},
+    }))));
+    await save('ls_lesson');
+    expect(slotTime('السبت 8:00 مساءً'), (6, 1200));
+    expect(slotTime('الأحد ٦:٣٠ صباحًا'), (7, 390));
+    expect(slotTime('الخميس بعد الفجر'), null);
     await open(const Scaffold(body: SafeArea(child: WeeklyGoalsCard())));
     await save('wg_empty');
     AppSettings.I.weekGoals = '[{"s":18,"d":5,"m":540,"x":0},{"s":67,"d":${DateTime.now().weekday},"m":1260,"x":0}]';

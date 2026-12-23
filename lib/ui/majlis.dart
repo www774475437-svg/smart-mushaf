@@ -405,7 +405,7 @@ void showJoin(BuildContext context, Halaqa h) {
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: kGoldDeep)),
         const SizedBox(height: 8),
         step(1, Sf.login_rounded, 'سجّل الدخول', 'بحسابك في أبل أو جوجل، ويصير لك رقم خاص بك.'),
-        step(2, Sf.workspace_premium_rounded, 'اشترك بـ ${MajlisCloud.I.priceText} شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت. ومن أراد دعم الشيخ اختار شهرًا أعلى ونال شارته.'),
+        if (MajlisCloud.I.showPay) step(2, Sf.workspace_premium_rounded, 'اشترك بـ ${MajlisCloud.I.priceText} شهريًّا', 'يتجدد الاشتراك كل شهر، وتلغيه متى شئت. ومن أراد دعم الشيخ اختار شهرًا أعلى ونال شارته.'),
         if (h.women) step(3, Sf.verified_user_rounded, 'التحقق', 'تتواصل معك المشرفة ثم تقبل دخولك إلى المحفظة.'),
         const SizedBox(height: 8),
         sign(Sf.apple, 'المتابعة بحساب أبل'),
@@ -445,7 +445,7 @@ class MyMajlisScreen extends StatelessWidget {
                 }),
             GroupTile(icon: Sf.tag_rounded, color: kGoldDeep, title: tr('رقمي'), subtitle: st.myNumber),
           ]),
-          const MySubscriptionTile(),
+          if (MajlisCloud.I.showPay) const MySubscriptionTile(),
           GroupCard(title: 'قائمة الحظر', children: [
             if (st.blocks.isEmpty)
               Padding(padding: const EdgeInsets.all(18), child: Text(tr('لم تحظر أحدًا.'), textAlign: TextAlign.center)),

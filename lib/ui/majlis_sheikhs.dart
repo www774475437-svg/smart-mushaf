@@ -565,6 +565,7 @@ class _JoinButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mc = MajlisCloud.I;
+    if (!mc.showPay) return const SizedBox.shrink();
     if (s.full) {
       return StreamBuilder<bool>(
         stream: mc.waiting(s),
@@ -592,7 +593,7 @@ class _JoinButton extends StatelessWidget {
           toast(context, tr('هذا مثال للعرض، والاشتراك يُفتح حين ينضمّ الشيوخ بإذن الله'));
           return;
         }
-        if (!mc.open) {
+        if (!mc.canBook) {
           toast(context, tr('الاشتراك يُفتح قريبًا بإذن الله'));
           return;
         }
@@ -1258,6 +1259,12 @@ class MajlisDevSwitches extends StatelessWidget {
               title: Text(tr('الشيوخ الأمثلة ظاهرون للجميع'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
               subtitle: Text(tr('أنت تراهم دائمًا لترى شكل الصفحة. إذا فتحته رآهم الناس أيضًا، ولا يستطيع أحد الاشتراك عندهم'), style: const TextStyle(fontSize: 12.5)),
               onChanged: (v) => mc.setDemo(v),
+            ),
+            SwitchListTile(
+              value: !mc.hidePay,
+              title: Text(tr('الاشتراك والأسعار ظاهرة للناس'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              subtitle: Text(tr('إذا أغلقته لم يرَ أحد غيرك زرّ الحجز ولا الأسعار، وبقي ما سواها ظاهرًا'), style: const TextStyle(fontSize: 12.5)),
+              onChanged: (v) => mc.setHidePay(!v),
             ),
             SwitchListTile(
               value: mc.open,
