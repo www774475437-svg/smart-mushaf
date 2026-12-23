@@ -38,6 +38,9 @@ class Sheikh {
   /// Whether he also takes students one by one, and the weekly times he offers for it (a line each).
   /// The circle («جماعي») is always there, with its seats ([cap]) and its times ([times]).
   bool get solo => d['solo'] == true && slots.isNotEmpty;
+
+  /// The free days he gives a new student to see how it goes (0: none).
+  int get trial => _i('trial').clamp(0, 7);
   List<String> get slots => [
         for (final x in (d['slots'] as List? ?? const []))
           if ('$x'.trim().isNotEmpty) '$x'.trim()
@@ -127,6 +130,12 @@ class Booking {
   String get state => _s('state').isEmpty ? 'wait' : _s('state');
   bool get waiting => state == 'wait';
   bool get on => state == 'on';
+
+  /// A free trial: its days count from when the sheikh starts, and nothing is charged.
+  bool get trial => via == 'trial';
+  int get trialDays => _i('days').clamp(1, 7);
+  int get trialEnd => startAt + trialDays * 86400000;
+  bool get trialOver => trial && on && startAt > 0 && DateTime.now().millisecondsSinceEpoch > trialEnd;
 }
 
 /// A post on a sheikh's page: a word, a benefit, a recitation's link.
@@ -478,6 +487,23 @@ class MajlisCloud extends ChangeNotifier {
 
   /// He books: a time alone ([slot]) or a seat in the circle. The time or the seat is taken first, so two
   /// never take the same time; then his booking is written, waiting for the sheikh. Null when it worked.
+  DocumentReference<Map<String, dynamic>> get _myTrial => _db.collection('users').doc(_uid).collection('majlis').doc('trial');
+
+  /// Whether he may still take the one free trial: he never took it, or the one he asked for was
+  /// refused or withdrawn before it began.
+  Future<bool> trialFree() async {
+    if (_uid.isEmpty) return false;
+    try {
+      final t = (await _myTrial.get()).data();
+      if (t == null) return true;
+      if (t['done'] == true) return false;
+      final b = await _sh.doc('${t['sheikh']}').collection('bookings').doc(_uid).get();
+      return !b.exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<String?> book(Sheikh s, {required bool solo, String slot = '', required String via, int amt = 0}) async {
     if (s.demo) return 'هذا مثال للعرض';
     if (_uid.isEmpty) return 'سجّل الدخول أولًا';
@@ -486,7 +512,11 @@ class MajlisCloud extends ChangeNotifier {
     try {
       final old = await _bk(s).doc(_uid).get();
       final was = old.data();
-      if (was != null && was['state'] == 'on') return 'لك اشتراك جارٍ عند هذا الشيخ';
+      if (was != null && was['state'] == 'on') {
+        return was['via'] == 'trial' ? 'تجربتك ما زالت مفتوحة عند الشيخ، تحجز بعد أن ينهيها' : 'لك اشتراك جارٍ عند هذا الشيخ';
+      }
+      // the trial he had here is spent, whatever becomes of the booking that takes its place
+      if (was != null && was['via'] == 'trial' && was['state'] == 'ended') await _myTrial.set({'done': true}, SetOptions(merge: true));
       final wasKey = '${was?['key'] ?? ''}';
       if (wasKey.isNotEmpty && wasKey != key) {
         try {
@@ -522,11 +552,13 @@ class MajlisCloud extends ChangeNotifier {
         'key': key,
         'via': via,
         if (amt > 0) 'amt': amt,
+        if (via == 'trial') 'days': s.trial,
         'at': now,
         'state': 'wait',
       });
       try {
         await _myBook.set({'sheikh': s.id, 'key': key, 'at': now});
+        if (via == 'trial') await _myTrial.set({'sheikh': s.id, 'at': now});
       } catch (_) {}
       return null;
     } catch (_) {

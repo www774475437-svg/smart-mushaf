@@ -274,6 +274,37 @@ class Notify {
     } catch (_) {}
   }
 
+  static const _goalBase = 520;
+
+  /// The goals of every week: (weekday 1..7, minute of the day, words), each returning on its day.
+  static Future<void> syncGoals(List<(int, int, String)> goals) async {
+    if (!supported || !_ready) return;
+    try {
+      for (var i = 0; i < 14; i++) {
+        await _plugin.cancel(_goalBase + i);
+      }
+      final now = DateTime.now();
+      for (var i = 0; i < goals.length && i < 14; i++) {
+        final (wd, min, body) = goals[i];
+        var at = DateTime(now.year, now.month, now.day + (wd - now.weekday) % 7, min ~/ 60, min % 60);
+        if (!at.isAfter(now)) at = DateTime(at.year, at.month, at.day + 7, at.hour, at.minute);
+        await _plugin.zonedSchedule(
+          _goalBase + i,
+          'هدفك الأسبوعي',
+          body,
+          tz.TZDateTime.from(at.toUtc(), tz.UTC),
+          const NotificationDetails(
+            android: AndroidNotificationDetails('week_goal', 'الأهداف الأسبوعية',
+                channelDescription: 'تذكير بالسورة التي اخترتها في يومها من كل أسبوع', importance: Importance.high, priority: Priority.high),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        );
+      }
+    } catch (_) {}
+  }
+
   static const _majlisBase = 300;
 
   /// A reminder ten minutes before each circle's hour (hour, minute, circle's name), every day.

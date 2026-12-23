@@ -26,22 +26,32 @@ Future<void> showBooking(BuildContext context, Sheikh s) async {
     await durarSignIn(context);
     if (!Cloud.I.signedIn || !context.mounted) return;
   }
+  final free = s.trial > 0 && await MajlisCloud.I.trialFree();
+  if (!context.mounted) return;
   final ask = await showModalBottomSheet<BookAsk>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (c) => _BookSheet(s),
+    builder: (c) => _BookSheet(s, free: free),
   );
   if (ask == null || !context.mounted) return;
+  if (ask.trial) {
+    final err = await MajlisCloud.I.book(s, solo: ask.solo, slot: ask.slot, via: 'trial');
+    if (context.mounted) toast(context, err != null ? tr(err) : tr('تمّ حجز التجربة المجانية. تبدأ أيامها حين يبدأ الشيخ معك.'));
+    return;
+  }
   await showSubscribe(context, s, book: ask);
 }
 
 /// The booking sheet itself, for where the pages are drawn to be looked at (tool/peek).
-Widget bookSheetOf(Sheikh s) => _BookSheet(s);
+Widget bookSheetOf(Sheikh s, {bool free = false}) => _BookSheet(s, free: free);
 
 class _BookSheet extends StatefulWidget {
   final Sheikh s;
-  const _BookSheet(this.s);
+
+  /// He may take his one free trial here.
+  final bool free;
+  const _BookSheet(this.s, {this.free = false});
   @override
   State<_BookSheet> createState() => _BookSheetState();
 }
@@ -50,6 +60,7 @@ class _BookSheetState extends State<_BookSheet> {
   /// 0 the circle, 1 alone with the sheikh.
   int _kind = 0;
   String _slot = '';
+  late bool _trial = widget.free;
 
   @override
   Widget build(BuildContext context) {
@@ -200,6 +211,19 @@ class _BookSheetState extends State<_BookSheet> {
                           }),
                       ]),
                     ),
+                  if (widget.free) ...[
+                    const SizedBox(height: 12),
+                    SoftCard(
+                      radius: 20,
+                      padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+                      child: SwitchListTile(
+                        value: _trial,
+                        onChanged: (v) => setState(() => _trial = v),
+                        title: Text('${tr('تجربة مجانية')} • ${tr(trialText(s.trial))}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                        subtitle: Text(tr('مرة واحدة، لترى كيف يعمل الدرس قبل أن تشترك'), style: TextStyle(fontSize: 12.5, color: soft)),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   // what it costs and when: said plainly before the card is asked for
                   Container(
@@ -210,6 +234,7 @@ class _BookSheetState extends State<_BookSheet> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
+                            _trial ? tr('مجانًا وبلا بطاقة. تبدأ أيام التجربة حين يبدأ الشيخ معك، ولا يُسحب منك شيء بعدها إلا إذا اشتركت بنفسك.') :
                             '${money(solo ? mc.soloPrice : mc.priceCents)} ${tr('في الشهر')}. ${tr('لا يُسحب منك شيء عند الحجز: يبدأ السحب حين يبدأ الشيخ معك، وتلغي متى شئت.')}',
                             style: TextStyle(fontSize: 13, height: 1.7, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.82))),
                       ),
@@ -224,7 +249,7 @@ class _BookSheetState extends State<_BookSheet> {
                   child: SoftButton(
                     label: solo ? (_slot.isEmpty ? tr('اختر موعدًا') : tr('أكمل الحجز')) : (left > 0 ? tr('أكمل الحجز') : tr('اكتملت المقاعد')),
                     icon: Sf.event_available_rounded,
-                    onTap: can ? () => Navigator.pop(context, BookAsk(solo: solo, slot: solo ? _slot : '')) : null,
+                    onTap: can ? () => Navigator.pop(context, BookAsk(solo: solo, slot: solo ? _slot : '', trial: _trial)) : null,
                   ),
                 ),
               ),
@@ -237,7 +262,9 @@ class _BookSheetState extends State<_BookSheet> {
 }
 
 /// What the words of a booking's state are, for the student and for the sheikh.
-String bookingState(Booking b) => b.on ? tr('جارٍ') : (b.state == 'ended' ? tr('انتهى') : tr('بانتظار بدء الشيخ'));
+String trialText(int n) => switch (n) { 1 => 'يوم واحد', 2 => 'يومان', >= 3 => '$n أيام', _ => 'بلا تجربة' };
+
+String bookingState(Booking b) => b.trialOver ? tr('انتهت التجربة') : b.on ? tr('جارٍ') : (b.state == 'ended' ? tr('انتهى') : tr('بانتظار بدء الشيخ'));
 
 String _how(Booking b) => b.solo ? '${tr('فردي')} • ${b.slot}' : tr('جماعي');
 
@@ -279,7 +306,7 @@ class MyBookingCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                   b.on
-                      ? '${tr('بدأ الشيخ معك في')} ${dateText(b.startAt)}'
+                      ? (b.trial ? '${tr('تجربة مجانية حتى')} ${dateText(b.trialEnd)}' : '${tr('بدأ الشيخ معك في')} ${dateText(b.startAt)}')
                       : (b.via == 'stripe' ? tr('بطاقتك محفوظة ولم يُسحب منها شيء. يبدأ السحب حين يبدأ الشيخ معك.') : tr('يبدأ حين يبدأ الشيخ معك.')),
                   style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
               if (b.waiting)
@@ -325,6 +352,7 @@ class BookingsScreen extends StatefulWidget {
 
 class _BookingsScreenState extends State<BookingsScreen> {
   String _busy = '';
+  final Set<String> _closed = {};
 
   Future<void> _start(Booking b) async {
     final sure = await showDialog<bool>(
@@ -333,7 +361,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
         title: Text('${tr('تبدأ مع')} ${b.name.isEmpty ? tr('الطالب') : b.name}؟'),
         content: Text(b.via == 'stripe'
             ? tr('من الآن يُحسب شهره ويُسحب اشتراكه من بطاقته المحفوظة، ثم يتجدّد كل شهر حتى يلغي.')
-            : tr('من الآن يُحسب بدء الطالب معك.')),
+            : b.trial
+                ? '${tr('من الآن تبدأ تجربته المجانية')}: ${tr(trialText(b.trialDays))}'
+                : tr('من الآن يُحسب بدء الطالب معك.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('ليس الآن'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('بدأتُ معه'))),
@@ -350,7 +380,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = '');
-    toast(context, err != null ? tr(err) : tr('بدأ اشتراك الطالب من الآن'));
+    toast(context, err != null ? tr(err) : tr(b.trial ? 'بدأت تجربة الطالب من الآن' : 'بدأ اشتراك الطالب من الآن'));
   }
 
   Future<void> _other(Booking b, String state, String ask, String done) async {
@@ -390,6 +420,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
         stream: MajlisCloud.I.bookings(s),
         builder: (context, snap) {
           final all = snap.data ?? const <Booking>[];
+          // a trial whose days are over closes by itself, so the student can subscribe
+          for (final b in all) {
+            if (b.trialOver && !s.demo && _closed.add(b.uid)) MajlisCloud.I.setBooking(s, b, 'ended');
+          }
           final wait = [for (final b in all) if (b.waiting) b];
           final on = [for (final b in all) if (b.on) b];
           Widget pill(String t, Color c) => Container(
@@ -407,7 +441,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       Expanded(child: Text(b.name.isEmpty ? tr('طالب') : b.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
                       pill(b.solo ? tr('فردي') : tr('جماعي'), brown),
                       const SizedBox(width: 6),
-                      pill(b.via == 'stripe' ? tr('بطاقة') : (b.via == 'invite' ? tr('دعوة') : tr('الكريمي')), soft),
+                      pill(b.trial ? tr(b.trialOver ? 'انتهت التجربة' : 'تجربة مجانية') : b.via == 'stripe' ? tr('بطاقة') : (b.via == 'invite' ? tr('دعوة') : tr('الكريمي')), soft),
                     ]),
                     if (b.solo && b.slot.isNotEmpty)
                       Padding(padding: const EdgeInsets.only(top: 4), child: Text(b.slot, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),

@@ -67,6 +67,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   /// What was heard in the place of a word marked wrong, kept to be shown when he taps that word.
   final Map<String, String> _said = {};
+
+  /// «لا تنتقل حتى أصحّح الخطأ»: how many times he was stopped at each word (three at most: the
+  /// phone may mishear, and he is never shut in at a word), and the word he is stopped at now.
+  final Map<String, int> _holds = {};
+  String? _held;
+  bool get _holding => AppSettings.I.tasHold && !widget.follow;
   int idx = 0;
   bool ready = false;
   bool on = false; // the user wants listening
@@ -210,6 +216,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     words = [];
     state.clear();
     _said.clear();
+    _holds.clear();
+    _held = null;
     idx = 0;
     _from = 0;
     _lastLen = 0;
@@ -501,7 +509,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           _lastProg = DateTime.now();
           _rebase();
         }
-      } else if (settle && _jumped) {
+      } else if (settle && _jumped && !_holding) {
         // after he began, going on from a later ayah leaves the ayahs in between unread: a mistake
         final p = findStart(words, heardWords.sublist(_from), idx, need: 0.8, minLetters: 10);
         if (p != null) {
@@ -621,6 +629,21 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       ..clear()
       ..addAll(st);
     if (!widget.follow && AppSettings.I.tasSelfFix) _fix.apply(words, state, heardWords, idx);
+    if (_holding && settle) {
+      _held = null;
+      // the first word of this stretch read wrong: the following goes back to it and waits there
+      for (var k = _baseIdx; k < idx; k++) {
+        final key = words[k].key;
+        if (state[key] != 2 || (_holds[key] ?? 0) >= 3) continue;
+        _holds[key] = (_holds[key] ?? 0) + 1;
+        for (var j = k + 1; j < idx; j++) {
+          state.remove(words[j].key);
+        }
+        idx = k;
+        _held = key;
+        break;
+      }
+    }
     final red = state.values.where((v) => v == 2).length;
     if (!_quiet) {
       // the phone shakes only for a mistake that stays: he is given a moment to mend it himself
@@ -639,7 +662,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       _rebase();
     }
     setState(() {});
-    if (idx >= words.length && words.isNotEmpty) _pageDone();
+    // while a word of the last stretch is still wrong the page is not closed before that settles
+    final open2 = _holding && !settle && [for (var k = _baseIdx; k < idx; k++) words[k].key].any((k) => state[k] == 2 && (_holds[k] ?? 0) < 3);
+    if (idx >= words.length && words.isNotEmpty && !open2) _pageDone();
   }
 
   void _rebase() {
@@ -1313,6 +1338,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       subtitle: Text(tr('إذا قرأتَ من سورة أو صفحة أخرى انتقل التطبيق إليها وحده وتابعك'), style: TextStyle(fontSize: 11.5)),
                       value: a.tasLeap,
                       onChanged: (v) => set(() => a.tasLeap = v)),
+                  SwitchListTile(
+                      dense: true,
+                      title: Text(tr('لا تنتقل حتى أصحّح الخطأ')),
+                      subtitle: Text(tr('يقف عند الكلمة الخطأ حتى تعيدها صحيحة • وبعد 3 محاولات يكمل معك'), style: TextStyle(fontSize: 11.5)),
+                      value: a.tasHold,
+                      onChanged: (v) {
+                        set(() => a.tasHold = v);
+                        setState(() => _held = null);
+                      }),
                   SwitchListTile(dense: true, title: Text(tr('الاهتزاز عند الخطأ')), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),
                   SwitchListTile(dense: true, title: Text(tr('الانتقال للصفحة التالية تلقائيًا')), value: a.tasAutoNext, onChanged: (v) => set(() => a.tasAutoNext = v)),
                   SwitchListTile(dense: true, title: Text(tr('إظهار ما يسمعه التطبيق')), value: a.tasShowHeard, onChanged: (v) {
@@ -1534,6 +1568,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Text(err!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red, fontSize: 13)),
+            ),
+          if (_held != null && on && _slipTo == null)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: const Color(0xFFC62828).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Sf.mic_rounded, size: 18, color: Color(0xFFC62828)),
+                const SizedBox(width: 8),
+                Flexible(child: Text(tr('أعد القراءة من الكلمة الحمراء'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+              ]),
             ),
           if (_jumped && on && _slipTo == null)
             Container(

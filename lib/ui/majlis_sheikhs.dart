@@ -1046,6 +1046,7 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
   final slots = TextEditingController(text: (s.d['slots'] as List? ?? const []).join('\n'));
   var solo = s.d['solo'] == true;
   var cap = s.cap;
+  var trial = s.trial;
   var icon = s.icon;
   var shown = s.shown;
   final ok = await showModalBottomSheet<bool>(
@@ -1087,6 +1088,13 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
             Expanded(child: Text('${tr('مقاعد الحلقة الجماعية')}: ${ar(cap)}', style: const TextStyle(fontWeight: FontWeight.w700))),
             IconButton(onPressed: () => setS(() => cap = (cap - (cap > 10 ? 5 : 1)).clamp(1, 500)), icon: const Icon(Sf.remove_circle_outline_rounded)),
             IconButton(onPressed: () => setS(() => cap = (cap + (cap >= 10 ? 5 : 1)).clamp(1, 500)), icon: const Icon(Sf.add_circle_outline_rounded)),
+          ]),
+          // the free days for a new student, once for each: the sheikh chooses how many
+          Text(tr('التجربة المجانية للطالب الجديد (مرة واحدة)'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final n in const [0, 1, 2, 3])
+              ChoiceChip(label: Text(tr(trialText(n))), selected: trial == n, showCheckmark: false, onSelected: (_) => setS(() => trial = n)),
           ]),
           // alone with a student: on or off, and the weekly times offered for it
           SwitchListTile(
@@ -1137,6 +1145,7 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
     'times': [for (final l in times.text.split('\n')) if (l.trim().isNotEmpty) l.trim()],
     // only what he changed of these is written, so the rest of his page saves as it always did
     if (cap != s.cap) 'cap': cap,
+    if (trial != s.trial) 'trial': trial,
     if (solo != (s.d['solo'] == true)) 'solo': solo,
     if (newSlots.join('\n') != (s.d['slots'] as List? ?? const []).join('\n')) 'slots': newSlots,
     if (dev) 'name': name.text.trim(),

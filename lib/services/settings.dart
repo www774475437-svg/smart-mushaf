@@ -59,6 +59,14 @@ class AppSettings extends ChangeNotifier {
   bool get tasTashkeel => _p.getBool('tasTashkeel') ?? true;
   set tasTashkeel(bool v) => _set('tasTashkeel', v);
 
+  /// Stay at a mistaken word until it is read right (off unless he turns it on).
+  bool get tasHold => _p.getBool('tasHold') ?? false;
+  set tasHold(bool v) => _set('tasHold', v);
+
+  /// The goals that return every week (weekly_goals.dart), as json.
+  String get weekGoals => _p.getString('weekGoals') ?? '';
+  set weekGoals(String v) => _set('weekGoals', v);
+
   bool get tasVibrate => _p.getBool('tasVibrate') ?? true;
   set tasVibrate(bool v) => _set('tasVibrate', v);
 

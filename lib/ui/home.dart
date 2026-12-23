@@ -22,6 +22,7 @@ import 'hifz_plan.dart';
 import 'khatma.dart';
 import 'car_mode.dart';
 import 'quran_counts.dart';
+import 'weekly_goals.dart';
 import 'today.dart';
 import 'more_screen.dart';
 import 'fihris.dart';
@@ -113,6 +114,7 @@ class HomeScreen extends StatelessWidget {
                 const PrayerCard(),
                 // what he set for himself today
                 const TodayCard(),
+                const WeeklyGoalsCard(),
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
                 const TestsCard(),
                 if (DateTime.now().weekday == DateTime.friday)

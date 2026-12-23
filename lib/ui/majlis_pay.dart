@@ -27,7 +27,9 @@ String _price([int cents = 0]) => money(cents > 0 ? cents : MajlisCloud.I.priceC
 class BookAsk {
   final bool solo;
   final String slot;
-  const BookAsk({required this.solo, this.slot = ''});
+  /// The one free trial: no card is asked for.
+  final bool trial;
+  const BookAsk({required this.solo, this.slot = '', this.trial = false});
 }
 
 /// «اشترك» at a sheikh: the two ways to pay, and what the month means.

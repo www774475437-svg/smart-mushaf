@@ -13,6 +13,7 @@ import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/tasmee.dart';
+import 'package:smart_mushaf/ui/weekly_goals.dart';
 
 /// Draws the booking sheet (the circle, and a time alone) and the sheikh's bookings page, with example
 /// bookings, to be looked at before they go out.
@@ -84,6 +85,7 @@ void main() {
       'cap': 30,
       'used': 0,
       'solo': true,
+      'trial': 3,
       'slots': ['السبت 8:00 مساءً', 'الأحد 6:30 صباحًا', 'الثلاثاء 9:00 مساءً', 'الخميس بعد الفجر'],
       'times': ['السبت والاثنين والأربعاء بعد العشاء', 'الجمعة بعد الفجر'],
     });
@@ -101,7 +103,7 @@ void main() {
             child: Material(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               clipBehavior: Clip.antiAlias,
-              child: bookSheetOf(s),
+              child: bookSheetOf(s, free: true),
             ),
           ),
         );
@@ -121,6 +123,12 @@ void main() {
       await open(const BookingsScreen(s), dark: dark);
       await save('bk_list$tag');
     }
+
+    await open(const Scaffold(body: SafeArea(child: WeeklyGoalsCard())));
+    await save('wg_empty');
+    AppSettings.I.weekGoals = '[{"s":18,"d":5,"m":540,"x":0},{"s":67,"d":${DateTime.now().weekday},"m":1260,"x":0}]';
+    await open(const Scaffold(body: SafeArea(child: WeeklyGoalsCard())));
+    await save('wg_list');
 
     // the sheet of a marked word in the recitation test: how it is written, and what was heard
     try {
