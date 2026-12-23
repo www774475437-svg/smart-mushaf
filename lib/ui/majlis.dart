@@ -11,6 +11,7 @@ import '../services/cloud.dart';
 import 'browse_kit.dart' show brownOf, softInk, SoftCard, TintSquare;
 import 'common.dart';
 import 'durar_account.dart' show SignInPane;
+import 'majlis_intro.dart';
 import 'majlis_cert.dart';
 import 'majlis_pay.dart';
 import 'majlis_plus.dart';
@@ -173,6 +174,12 @@ class _MajlisScreenState extends State<MajlisScreen> {
         // of reach, and the pane of signing in stands over it. Only the bar under it takes him elsewhere
         // (asked only once the accounts have started, so one who is signed in never sees it flash by)
         final gate = Cloud.I.ready && !Cloud.I.signedIn && !st.dev;
+        if (!AppSettings.I.majIntro) {
+          return Scaffold(
+            appBar: GlassAppBar(title: Text(tr('مقرأة الحفاظ'))),
+            body: MajlisIntro(onDone: () => setState(() => AppSettings.I.majIntro = true)),
+          );
+        }
         return Scaffold(
           appBar: GlassAppBar(title: Text(tr('مقرأة الحفاظ')), actions: [
             BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Sf.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),

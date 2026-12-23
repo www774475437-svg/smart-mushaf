@@ -13,6 +13,7 @@ import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/services/lesson_cloud.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
+import 'package:smart_mushaf/ui/majlis_intro.dart';
 import 'package:smart_mushaf/ui/majlis_lesson.dart';
 import 'package:smart_mushaf/ui/tasmee.dart';
 import 'package:smart_mushaf/ui/weekly_goals.dart';
@@ -136,6 +137,10 @@ void main() {
                   SubCard(s: s, b: Booking('u9', {'name': 'خالد', 'kind': 'g', 'via': 'trial', 'days': 3, 'at': now, 'state': 'wait'})),
                 ])))));
     await save('ls_card');
+    await open(Scaffold(body: SafeArea(child: MajlisIntro(onDone: () {}))));
+    await save('ls_intro');
+    await open(Scaffold(body: Center(child: FileRings([Lesson('a', {'level': 3, 'kind': 'here'}), Lesson('b', {'level': 4}), Lesson('c', {'kind': 'away'})]))));
+    await save('ls_rings');
     await open(const CorrectScreen(s: s, uid: 'u4', name: 'يوسف'));
     await save('ls_correct');
     await open(Scaffold(

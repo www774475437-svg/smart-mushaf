@@ -11,6 +11,7 @@ import '../services/majlis_cloud.dart';
 import '../services/notify.dart';
 import '../services/pay.dart';
 import '../services/supporters.dart';
+import '../services/tr.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'glass_sheet.dart';
@@ -22,7 +23,7 @@ import 'page_route.dart';
 import 'support_badge.dart';
 import 'tasmee.dart';
 
-const kMistakes = ['وقف خاطئ', 'خطأ في الحفظ', 'خطأ في النطق', 'تشكيل', 'مدّ', 'غنّة', 'مخرج الحرف', 'تردّد', 'ملاحظة'];
+const kMistakes = ['خطأ في الحفظ', 'خطأ في النطق', 'تشكيل', 'وقف خاطئ', 'انتقل إلى متشابه', 'تردّد', 'مدّ', 'غنّة', 'مخرج الحرف', 'ناقص تجويد', 'ضعيف جدًا', 'ضعيف', 'متوسط', 'متقن', 'ملاحظة'];
 const _levels = ['لم يُقيَّم', 'يحتاج مراجعة', 'جيد', 'جيد جدًا', 'متقن'];
 const _red = Color(0xFFC62828);
 
@@ -151,7 +152,9 @@ class _CorrectScreenState extends State<CorrectScreen> {
   Future<void> _mark(int g, {String key = '', String word = ''}) async {
     HapticFeedback.selectionClick();
     final note = TextEditingController();
-    var type = kMistakes[1];
+    var type = kMistakes[0];
+    final ends = pageEnds(page);
+    var to = g;
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -165,6 +168,19 @@ class _CorrectScreenState extends State<CorrectScreen> {
                 sub: '${surahName(QuranData.I.ayahs[g].s)} ${ar(QuranData.I.ayahs[g].a)}',
                 onClose: () => Navigator.pop(c)),
             if (word.isNotEmpty) Text(word, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'UthmanicHafs', fontSize: 28)),
+            // an ayah alone, some ayahs after it, or the whole page
+            if (word.isEmpty && ends != null)
+              Row(children: [
+                Expanded(child: Text(to == g ? tr('هذه الآية وحدها') : '${tr('إلى الآية')} ${ar(QuranData.I.ayahs[to].a)}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                IconButton(onPressed: to > g ? () => set(() => to--) : null, icon: const Icon(Sf.remove_circle_outline_rounded)),
+                IconButton(onPressed: to < ends.$2 ? () => set(() => to++) : null, icon: const Icon(Sf.add_circle_outline_rounded)),
+                TextButton(
+                    onPressed: () => set(() {
+                          g = ends.$1;
+                          to = ends.$2;
+                        }),
+                    child: Text(tr('الصفحة كلها'))),
+              ]),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, children: [
               for (final k in kMistakes) ChoiceChip(label: Text(tr(k)), selected: type == k, showCheckmark: false, onSelected: (_) => set(() => type = k)),
@@ -178,7 +194,7 @@ class _CorrectScreenState extends State<CorrectScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    setState(() => (pages[page] ??= []).add(LessonMark(g: g, key: key, word: word, type: type, note: note.text.trim())));
+    setState(() => (pages[page] ??= []).add(LessonMark(g: g, to: word.isEmpty ? to : g, key: key, word: word, type: type, note: note.text.trim())));
     _cast();
   }
 
@@ -317,10 +333,54 @@ class _CorrectScreenState extends State<CorrectScreen> {
   }
 }
 
+/// The first and the last ayah on a page.
+(int, int)? pageEnds(int page) {
+  if (!MushafLayout.I.ready) return null;
+  final gs = [for (final l in MushafLayout.I.pages[page - 1]) for (final w in l.words) w.g];
+  return gs.isEmpty ? null : (gs.first, gs.last);
+}
+
+/// Three quiet rings: how well he recites, how often he came, and what he repeated of what was asked.
+class FileRings extends StatelessWidget {
+  final List<Lesson> all;
+  const FileRings(this.all, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context), soft = softInk(context);
+    final here = [for (final l in all) if (l.kind == 'here') l];
+    final rated = [for (final l in here) if (l.level > 0) l.level];
+    final away = all.where((l) => l.kind == 'away').length;
+    final clean = here.where((l) => l.mistakes == 0).length;
+    Widget ring(String t, int of, double v, {double size = 78}) => Expanded(
+          child: Column(children: [
+            SizedBox(
+              width: size,
+              height: size,
+              child: Stack(fit: StackFit.expand, children: [
+                CircularProgressIndicator(value: of == 0 ? 0 : v.clamp(0, 1).toDouble(), strokeWidth: 7, strokeCap: StrokeCap.round, color: brown, backgroundColor: brown.withValues(alpha: 0.13)),
+                Center(child: Text(of == 0 ? '—' : '${(v * 100).round()}%', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            Text(tr(t), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
+          ]),
+        );
+    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      ring('الحضور', here.length + away, here.length / (here.length + away == 0 ? 1 : here.length + away)),
+      ring('الإتقان', rated.length, rated.isEmpty ? 0 : rated.reduce((a, b) => a + b) / (rated.length * 4), size: 100),
+      ring('بلا خطأ', here.length, here.isEmpty ? 0 : clean / here.length),
+    ]);
+  }
+}
+
 /// The words drawn red on a page: those marked, and the whole ayah when the mark is on the ayah.
 Set<String> markKeys(int page, List<LessonMark> marks) {
-  final gs = {for (final m in marks) if (m.key.isEmpty) m.g};
-  final out = {for (final m in marks) if (m.key.isNotEmpty) m.key};
+  final gs = {
+    for (final m in marks)
+      if (m.key.isEmpty && m.bad)
+        for (var g = m.g; g <= m.to; g++) g
+  };
+  final out = {for (final m in marks) if (m.key.isNotEmpty && m.bad) m.key};
   if (gs.isEmpty || !MushafLayout.I.ready) return out;
   final lines = MushafLayout.I.pages[page - 1];
   for (var i = 0; i < lines.length; i++) {
@@ -456,12 +516,29 @@ class StudentFileScreen extends StatelessWidget {
       body: StreamBuilder<List<Lesson>>(
         stream: LessonCloud.I.lessons(s, b.uid),
         builder: (context, snap) {
-          final all = snap.data ?? const <Lesson>[];
+          final raw = snap.data ?? const <Lesson>[];
+          final all = [for (final l in raw) if (l.kind != 'private') l];
+          final mine = raw.where((l) => l.kind == 'private').firstOrNull?.note ?? '';
           final came = all.where((l) => l.kind == 'here').length, away = all.where((l) => l.kind == 'away').length;
           return ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 40)), children: [
             SubCard(s: s, b: b),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
+            FileRings(all),
+            const SizedBox(height: 20),
             if (sheikh) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () async {
+                  final v = await askText(context, 'ملاحظاتي عن الطالب (لا يراها)', initial: mine, lines: 5);
+                  if (v == null) return;
+                  final ok = await LessonCloud.I.setPrivate(s, b.uid, v.trim());
+                  if (context.mounted) toast(context, tr(ok ? 'حُفظت' : 'تعذّر الحفظ، تأكد من الإنترنت'));
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 14),
+                  child: Text(mine.isEmpty ? tr('اكتب ملاحظاتك عنه، تراها أنت كلما فتحت ملفه') : mine, style: TextStyle(fontSize: 14, height: 1.7, color: mine.isEmpty ? soft : null)),
+                ),
+              ),
               SoftButton(
                   label: tr('ابدأ التسميع'),
                   icon: Sf.mic_rounded,

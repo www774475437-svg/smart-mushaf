@@ -63,6 +63,10 @@ class AppSettings extends ChangeNotifier {
   bool get tasHold => _p.getBool('tasHold') ?? false;
   set tasHold(bool v) => _set('tasHold', v);
 
+  /// The introduction of «المقرأة» was seen.
+  bool get majIntro => _p.getBool('majIntro') ?? false;
+  set majIntro(bool v) => _set('majIntro', v);
+
   /// The goals that return every week (weekly_goals.dart), as json.
   String get weekGoals => _p.getString('weekGoals') ?? '';
   set weekGoals(String v) => _set('weekGoals', v);
