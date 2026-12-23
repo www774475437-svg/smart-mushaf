@@ -48,6 +48,8 @@ jobs:
           for m in sorted(set(re.findall(r'(?:src|data-src|data-url|data-href)="([^"]+)"', h))):
               if pat.search(m) and m not in seen and '_next/static' not in m:
                   print('src', html.unescape(m))
+          for m in re.findall(r'<loc>(.*?)</loc>', h):
+              print('loc', m)
           # ما في الصفحة من مسارات ملفات خارج الروابط (بيانات الصفحة)
           for m in sorted(set(re.findall(r'/files/[A-Za-z0-9_./%-]+', h))):
               if m not in seen:
