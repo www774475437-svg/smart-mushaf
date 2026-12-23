@@ -431,8 +431,14 @@ class DurraRow extends StatelessWidget {
                 toast(context, 'نُسخت الدرّة مع مصدرها');
               }),
               act(Sf.repeat_rounded, 'إعادة نشر', () => s.repost(d), on: d.reposted ? const Color(0xFF1E8A5A) : null, n: d.reposts > 0 ? ar(d.reposts) : null),
-              act(d.liked ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, 'إعجاب', () => s.like(d),
-                  on: d.liked ? const Color(0xFF1565C0) : null, n: d.likes > 0 ? ar(d.likes) : (d.liked ? ar(1) : null)),
+              act(d.liked ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, 'إعجاب', () {
+                final was = d.liked;
+                s.like(d);
+                // a guest's like stays on his phone: the pane of signing in is offered, and may be put away
+                if (!was && Cloud.I.ready && !Cloud.I.signedIn) {
+                  durarSignIn(context, line: tr('سجّل دخولك ليُحسب إعجابك ويصل إلى صاحب الدرّة.'));
+                }
+              }, on: d.liked ? const Color(0xFF1565C0) : null, n: d.likes > 0 ? ar(d.likes) : (d.liked ? ar(1) : null)),
               act(Sf.bar_chart_rounded, 'المشاهدات', () {}, n: ar(d.views)),
               act(d.saved ? Sf.bookmark_rounded : Sf.bookmark_border_rounded, 'حفظ', () => s.save(d), on: d.saved ? kGoldDeep : null),
               act(Sf.ios_share_rounded, 'مشاركة', () => shareDurra(context, d)),
