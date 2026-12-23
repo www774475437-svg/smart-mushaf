@@ -46,8 +46,17 @@ jobs:
                   seen.append(link)
                   print(link, '|', text[:90])
           for m in sorted(set(re.findall(r'(?:src|data-src|data-url|data-href)="([^"]+)"', h))):
-              if pat.search(m) and m not in seen:
+              if pat.search(m) and m not in seen and '_next/static' not in m:
                   print('src', html.unescape(m))
+          # ما في الصفحة من مسارات ملفات خارج الروابط (بيانات الصفحة)
+          for m in sorted(set(re.findall(r'/files/[A-Za-z0-9_./%-]+', h))):
+              if m not in seen:
+                  print('file', m)
+          # كلام الصفحة حول كلمات الروايات
+          txt = re.sub(r'\s+', ' ', re.sub(r'<script.*?</script>|<style.*?</style>|<[^>]+>', ' ', h, flags=re.S))
+          for w in ('ورش', 'قالون', 'شعبة', 'الدوري', 'السوسي', 'Illustrator', 'شروط', 'يسمح', 'يُسمح'):
+              for m in list(re.finditer(w, txt))[:3]:
+                  print('text', w, ':', html.unescape(txt[max(0, m.start() - 90):m.end() + 160]))
           PY
           done
       - name: Files
