@@ -17,6 +17,7 @@ import 'common.dart';
 import 'glass_sheet.dart';
 import 'majlis.dart' show askText, dateText;
 import 'majlis_book.dart' show bookingState, trialText;
+import 'majlis_live.dart';
 import 'majlis_sheikhs.dart' show SheikhMark;
 import 'mushaf_lines.dart';
 import 'page_route.dart';
@@ -119,7 +120,10 @@ class MarkList extends StatelessWidget {
 class CorrectScreen extends StatefulWidget {
   final Sheikh s;
   final String uid, name;
-  const CorrectScreen({super.key, required this.s, required this.uid, required this.name});
+
+  /// The lesson it happens in, when one is running: its people are told who recited.
+  final String sid;
+  const CorrectScreen({super.key, required this.s, required this.uid, required this.name, this.sid = ''});
   @override
   State<CorrectScreen> createState() => _CorrectScreenState();
 }
@@ -129,7 +133,13 @@ class _CorrectScreenState extends State<CorrectScreen> {
   final Map<int, List<LessonMark>> pages = {};
 
   /// 0 between them alone, 1 the circle sees it but not him, 2 the circle and he see it.
-  int see = 0;
+  late int see = widget.sid.isEmpty ? 0 : 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _cast();
+  }
   bool _busy = false;
 
   List<LessonMark> get here => pages[page] ?? const [];
@@ -250,6 +260,11 @@ class _CorrectScreenState extends State<CorrectScreen> {
       return;
     }
     LessonCloud.I.unask(widget.s, widget.uid);
+    if (widget.sid.isNotEmpty) {
+      // everyone learns that he recited; how he was judged is for the sheikh's own record
+      RoomCloud.say(widget.s, widget.sid, 'done', name: widget.name);
+      if (level > 0) RoomCloud.say(widget.s, widget.sid, 'done', name: widget.name, text: _levels[level], toSheikh: true);
+    }
     toast(context, tr('وصلت الملاحظات إلى الطالب'));
     pages.clear();
     Navigator.of(context).pop();
@@ -340,37 +355,94 @@ class _CorrectScreenState extends State<CorrectScreen> {
   return gs.isEmpty ? null : (gs.first, gs.last);
 }
 
-/// Three quiet rings: how well he recites, how often he came, and what he repeated of what was asked.
-class FileRings extends StatelessWidget {
+/// How his lessons were judged, as one circle cut into coloured parts, each as wide as its share; a touch on
+/// a part (or its name) puts it in the middle.
+class FileRings extends StatefulWidget {
   final List<Lesson> all;
   const FileRings(this.all, {super.key});
   @override
+  State<FileRings> createState() => _FileRingsState();
+}
+
+class _FileRingsState extends State<FileRings> {
+  int _on = -1;
+  @override
   Widget build(BuildContext context) {
-    final brown = brownOf(context), soft = softInk(context);
-    final here = [for (final l in all) if (l.kind == 'here') l];
-    final rated = [for (final l in here) if (l.level > 0) l.level];
-    final away = all.where((l) => l.kind == 'away').length;
-    final clean = here.where((l) => l.mistakes == 0).length;
-    Widget ring(String t, int of, double v, {double size = 78}) => Expanded(
-          child: Column(children: [
-            SizedBox(
-              width: size,
-              height: size,
-              child: Stack(fit: StackFit.expand, children: [
-                CircularProgressIndicator(value: of == 0 ? 0 : v.clamp(0, 1).toDouble(), strokeWidth: 7, strokeCap: StrokeCap.round, color: brown, backgroundColor: brown.withValues(alpha: 0.13)),
-                Center(child: Text(of == 0 ? '—' : '${(v * 100).round()}%', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-              ]),
+    final soft = softInk(context), dark = isDark(context);
+    int lv(int n) => widget.all.where((l) => l.kind == 'here' && l.level == n).length;
+    final parts = <(String, int, Color)>[
+      ('متقن', lv(4), const Color(0xFF2E7D5B)),
+      ('جيد جدًا', lv(3), const Color(0xFF7FA650)),
+      ('جيد', lv(2), const Color(0xFFD9A441)),
+      ('يحتاج مراجعة', lv(1), const Color(0xFFC4572F)),
+      ('غاب', widget.all.where((l) => l.kind == 'away').length, dark ? const Color(0xFF5B5750) : const Color(0xFFB9B2A6)),
+    ];
+    final sum = parts.fold(0, (a, p) => a + p.$2);
+    final cur = _on >= 0 && parts[_on].$2 > 0 ? parts[_on] : null;
+    return Row(children: [
+      SizedBox(
+        width: 148,
+        height: 148,
+        child: Stack(fit: StackFit.expand, children: [
+          CustomPaint(painter: _Slices([for (final p in parts) (p.$2, p.$3)], cur == null ? -1 : _on, soft.withValues(alpha: 0.15))),
+          Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(cur == null ? ar(sum) : '${(cur.$2 * 100 / sum).round()}%', style: TextStyle(fontSize: 27, height: 1.2, fontWeight: FontWeight.w800, color: cur?.$3)),
+              Text(tr(cur == null ? 'درس' : cur.$1), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(width: 20),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < parts.length; i++)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() => _on = _on == i ? -1 : i),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(children: [
+                  Container(width: 11, height: 11, decoration: BoxDecoration(color: parts[i].$3, shape: BoxShape.circle)),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(tr(parts[i].$1), style: TextStyle(fontSize: 13.5, fontWeight: _on == i ? FontWeight.w800 : FontWeight.w600))),
+                  Text(ar(parts[i].$2), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: soft)),
+                ]),
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(tr(t), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
-          ]),
-        );
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      ring('الحضور', here.length + away, here.length / (here.length + away == 0 ? 1 : here.length + away)),
-      ring('الإتقان', rated.length, rated.isEmpty ? 0 : rated.reduce((a, b) => a + b) / (rated.length * 4), size: 100),
-      ring('بلا خطأ', here.length, here.isEmpty ? 0 : clean / here.length),
+        ]),
+      ),
     ]);
   }
+}
+
+class _Slices extends CustomPainter {
+  final List<(int, Color)> parts;
+  final int on;
+  final Color empty;
+  const _Slices(this.parts, this.on, this.empty);
+  @override
+  void paint(Canvas canvas, Size size) {
+    const wide = 24.0, full = 6.283185307179586;
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - wide / 2 - 3);
+    final p = Paint()..style = PaintingStyle.stroke;
+    final sum = parts.fold(0, (a, x) => a + x.$1);
+    if (sum == 0) {
+      canvas.drawArc(rect, 0, full, false, p..strokeWidth = wide..color = empty);
+      return;
+    }
+    final gap = parts.where((x) => x.$1 > 0).length > 1 ? 0.045 : 0.0;
+    var a = -full / 4;
+    for (var i = 0; i < parts.length; i++) {
+      final w = full * parts[i].$1 / sum;
+      if (w == 0) continue;
+      canvas.drawArc(rect, a + gap / 2, w - gap, false, p..strokeWidth = i == on ? wide + 6 : wide..color = on < 0 || on == i ? parts[i].$2 : parts[i].$2.withValues(alpha: 0.35));
+      a += w;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Slices o) => true;
 }
 
 /// The words drawn red on a page: those marked, and the whole ayah when the mark is on the ayah.
@@ -639,6 +711,8 @@ class _StudentDoorsState extends State<StudentDoors> {
     final s = widget.s, b = widget.b;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 10),
+      if (b.on) RoomDoor(s: s, name: b.name, sheikh: false),
+      const SizedBox(height: 8),
       if (b.on)
         StreamBuilder<bool>(
           stream: _ask,
@@ -720,7 +794,8 @@ class _FollowScreenState extends State<FollowScreen> {
 /// Who waits to recite, at the head of the sheikh's bookings.
 class QueueCard extends StatefulWidget {
   final Sheikh s;
-  const QueueCard(this.s, {super.key});
+  final String sid;
+  const QueueCard(this.s, {super.key, this.sid = ''});
   @override
   State<QueueCard> createState() => _QueueCardState();
 }
@@ -747,7 +822,7 @@ class _QueueCardState extends State<QueueCard> {
                       leading: Icon(Sf.person_rounded, color: brownOf(context)),
                       title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
                       trailing: const FwdIcon(),
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CorrectScreen(s: widget.s, uid: uid, name: name))),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CorrectScreen(s: widget.s, uid: uid, name: name, sid: widget.sid))),
                     ),
                 ]),
               ),

@@ -84,7 +84,7 @@ match /mcodes/{code} {
         allow delete: if isDev() || isSheikh(s) || (isMe(u) && resource.data.state != 'on');
       }
 
-// 2026-12-23 (3) NOT PUBLISHED YET (waits for the owner's yes): the lessons of «المقرأة».
+// 2026-12-23 (3) PUBLISHED 13:52 Detroit: the lessons of «المقرأة».
 //  msheikhs/{s} update: the sheikh's keys also 'trial', 'plan'.
 //  bookings/{u} update by dev/sheikh: keys also 'plan', 'extra'.
 //  inside bookings/{u}:
@@ -103,4 +103,14 @@ match /mcodes/{code} {
         allow create: if isMe(u) && !banned() && request.resource.data.uid == u
           && exists(/databases/$(database)/documents/msheikhs/$(s)/bookings/$(u));
         allow delete: if isDev() || isSheikh(s) || isMe(u);
+      }
+
+// 2026-12-23 (4) NOT PUBLISHED YET: the lesson's room, inside msheikhs/{s}:
+      match /room/{sid}/ev/{e} {
+        allow read: if isDev() || isSheikh(s) || (signedIn() && (resource.data.to == 'all' || resource.data.uid == request.auth.uid)
+          && exists(/databases/$(database)/documents/msheikhs/$(s)/bookings/$(request.auth.uid)));
+        allow create: if signedIn() && !banned() && request.resource.data.uid == request.auth.uid
+          && request.resource.data.get('x', '').size() < 600
+          && (isDev() || isSheikh(s) || exists(/databases/$(database)/documents/msheikhs/$(s)/bookings/$(request.auth.uid)));
+        allow delete: if isDev() || isSheikh(s);
       }

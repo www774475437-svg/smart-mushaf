@@ -13,6 +13,7 @@ import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
 import 'majlis.dart' show askText, dateText;
 import 'majlis_lesson.dart';
+import 'majlis_live.dart';
 import 'majlis_pay.dart';
 import 'page_route.dart';
 
@@ -498,6 +499,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             else if (!snap.hasData)
               const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
             else ...[
+              if (!s.demo) RoomDoor(s: s, name: s.name, sheikh: true),
               QueueCard(s),
               const SizedBox(height: 10),
               SoftButton(

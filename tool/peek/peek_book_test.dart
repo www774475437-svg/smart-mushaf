@@ -17,6 +17,7 @@ import 'package:smart_mushaf/services/lesson_cloud.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/majlis_intro.dart';
 import 'package:smart_mushaf/ui/majlis_lesson.dart';
+import 'package:smart_mushaf/ui/majlis_live.dart';
 import 'package:smart_mushaf/ui/tasmee.dart';
 import 'package:smart_mushaf/ui/weekly_goals.dart';
 
@@ -148,8 +149,18 @@ void main() {
     await save('ls_card');
     await open(Scaffold(body: SafeArea(child: MajlisIntro(onDone: () {}))));
     await save('ls_intro');
-    await open(Scaffold(body: Align(alignment: Alignment.center, child: FileRings([Lesson('a', {'level': 3, 'kind': 'here'}), Lesson('b', {'level': 4}), Lesson('c', {'kind': 'away'})]))));
+    await open(Scaffold(body: Align(alignment: Alignment.center, child: FileRings([Lesson('a', {'level': 3, 'kind': 'here'}), Lesson('d', {'level': 4}), Lesson('e', {'level': 2}), Lesson('f', {'level': 1}), Lesson('b', {'level': 4}), Lesson('c', {'kind': 'away'})]))));
     await save('ls_rings');
+    await open(Scaffold(
+        body: RoomFeed(
+            all: Stream.value([
+              RoomEvent(uid: 'a', name: 'يوسف', kind: 'in', at: now),
+              RoomEvent(uid: 'b', name: 'أنس', kind: 'in', at: now + 60000),
+              RoomEvent(uid: 'a', name: 'يوسف', kind: 'msg', text: 'السلام عليكم ورحمة الله', at: now + 90000),
+              RoomEvent(uid: 'b', name: 'أنس', kind: 'out', at: now + 120000),
+            ]),
+            mine: Stream.value([RoomEvent(uid: 'a', name: 'يوسف', kind: 'leave', text: 'عندي موعد', toSheikh: true, at: now + 100000)]))));
+    await save('ls_feed');
     await open(const CorrectScreen(s: s, uid: 'u4', name: 'يوسف'));
     await save('ls_correct');
     await open(Scaffold(
