@@ -112,20 +112,8 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
               ]),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: TextField(
-              onChanged: (x) => setState(() => _q = x),
-              decoration: InputDecoration(
-                hintText: tr('بحث في أبواب الكتاب'),
-                prefixIcon: const Icon(Sf.search_rounded),
-                filled: true,
-                fillColor: Theme.of(context).colorScheme.surface,
-                isDense: true,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-              ),
-            ),
-          ),
+          // the same crystal search as on the pages of the other books
+          GlassSearch(hint: tr('بحث في أبواب الكتاب'), padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), onChanged: (x) => setState(() => _q = x)),
           if (q.isNotEmpty) ...[
             const SizedBox(height: 12),
             Builder(builder: (context) {
