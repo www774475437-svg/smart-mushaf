@@ -5,7 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'page_route.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/physics.dart' show SpringDescription;
+import 'package:flutter/physics.dart' show SpringDescription, Simulation;
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -84,6 +84,12 @@ class _MushafScreenState extends State<MushafScreen> {
 
   /// How the page is read now: 0 turning pages, 1 the mushaf as one vertical strip, 2 a book as one vertical strip.
   int get _mode => !AppSettings.I.scrollMode ? 0 : (AppSettings.I.books.isEmpty ? 1 : 2);
+
+  /// The phone on its side: the mushaf lies open, two pages side by side, the odd one on the right.
+  bool _spread = false;
+
+  /// The place of a page in the turning pages: itself, or the first of its pair when the mushaf lies open.
+  int _ix(int p) => _spread ? ((p - 1) ~/ 2) * 2 : p - 1;
   Timer? _autoTimer;
   bool autoOn = false;
   bool autoWide = false;
@@ -376,9 +382,9 @@ class _MushafScreenState extends State<MushafScreen> {
       _bsc.toPage(p);
     } else if (_pc.hasClients) {
       if (animate && (p - page).abs() <= 3) {
-        _pc.animateToPage(p - 1, duration: const Duration(milliseconds: 420), curve: Curves.easeInOut);
+        _pc.animateToPage(_ix(p), duration: const Duration(milliseconds: 420), curve: Curves.easeInOut);
       } else {
-        _pc.jumpToPage(p - 1);
+        _pc.jumpToPage(_ix(p));
       }
     }
     _setPage(p);
@@ -429,7 +435,9 @@ class _MushafScreenState extends State<MushafScreen> {
         if (_autoMs >= secs * 1000) _autoMs = 0;
       } else if (_autoMs >= secs * 1000) {
         _autoMs = 0;
-        if (_pc.hasClients && page < 604) _pc.nextPage(duration: const Duration(milliseconds: 650), curve: Curves.easeInOut);
+        if (_pc.hasClients && _ix(page) + (_spread ? 2 : 1) < 604) {
+          _pc.animateToPage(_ix(page) + (_spread ? 2 : 1), duration: const Duration(milliseconds: 650), curve: Curves.easeInOut);
+        }
       }
       _autoProg.value = _autoMs / (secs * 1000);
     });
@@ -570,16 +578,27 @@ class _MushafScreenState extends State<MushafScreen> {
           _pageCache.clear();
           if (was.isEmpty != bk.isEmpty) _pickHint();
         }
+        // on its side the mushaf lies open, unless he turned that off or the page is drawn closer
+        final sz = MediaQuery.sizeOf(context);
+        final spread =
+            mode == 0 && st.books.isEmpty && sz.width > sz.height * 1.15 && st.numOf('spreadOff', 0) == 0 && st.numOf('zoom', 100) <= 100;
+        var fresh = false;
+        if (spread != _spread) {
+          _spread = spread;
+          _pageCache.clear();
+          fresh = true;
+        }
         if (_builtScroll != null && _builtScroll != mode) {
           _autoTimer?.cancel();
           autoOn = false;
           _scrollW = null;
           _bookW = null;
-          if (mode == 0) {
-            final old = _pc;
-            _pc = PageController(initialPage: page - 1);
-            WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-          }
+          if (mode == 0) fresh = true;
+        }
+        if (fresh) {
+          final old = _pc;
+          _pc = PageController(initialPage: _ix(page), viewportFraction: _spread ? 0.5 : 1.0);
+          WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
         }
         _builtScroll = mode;
         return Scaffold(
@@ -771,12 +790,15 @@ class _MushafScreenState extends State<MushafScreen> {
     }
     _pageCache.removeWhere((k, _) => (k + 1 - page).abs() > 4);
     return PageView.builder(
-      key: const ValueKey('pages'),
+      key: ValueKey(_spread ? 'pages2' : 'pages'),
       controller: _pc,
       itemCount: 604,
       onPageChanged: (i) => _setPage(i + 1),
       allowImplicitScrolling: true,
-      physics: _pinching ? const NeverScrollableScrollPhysics() : const _QuickPagePhysics(),
+      // the open mushaf rests on a pair of pages, and a turn goes on by two
+      padEnds: !_spread,
+      pageSnapping: !_spread,
+      physics: _pinching ? const NeverScrollableScrollPhysics() : (_spread ? const _SpreadPhysics() : const _QuickPagePhysics()),
       itemBuilder: (_, i) => _pageCache.putIfAbsent(
           i,
           () => RepaintBoundary(
@@ -1970,6 +1992,15 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                   value: st.continueNext,
                   onChanged: (v) => st.continueNext = v,
                 ),
+                // the phone on its side shows the mushaf open, two pages facing each other, unless turned off here
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(tr('المصحف مفتوحًا على الجنب'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  subtitle: Text(tr('إذا قلبتَ الهاتف على جنبه ظهرت صفحتان متقابلتان كالمصحف المفتوح'), style: const TextStyle(fontSize: 11.5)),
+                  value: st.numOf('spreadOff', 0) == 0,
+                  onChanged: (v) => st.setNum('spreadOff', v ? 0 : 1),
+                ),
                 const SizedBox(height: 8),
                 if (MushafLayout.I.ready && quranFont() == 'UthmanicHafs' && st.books.isEmpty) ...[
                   Text('${tr('التقريب')}: ${ar(st.numOf('zoom', 100).clamp(100, 240).toInt())}٪', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -2274,4 +2305,39 @@ class _QuickPagePhysics extends PageScrollPhysics {
   double get minFlingVelocity => 60;
   @override
   double get dragStartDistanceMotionThreshold => 2;
+}
+
+/// The open mushaf (two pages side by side): a turn goes on by a pair of pages and rests on a pair,
+/// with the same quick hand as the single page.
+class _SpreadPhysics extends ScrollPhysics {
+  const _SpreadPhysics({super.parent});
+  @override
+  _SpreadPhysics applyTo(ScrollPhysics? ancestor) => _SpreadPhysics(parent: buildParent(ancestor));
+  @override
+  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.4, stiffness: 420, ratio: 1.0);
+  @override
+  double get minFlingVelocity => 60;
+  @override
+  double get dragStartDistanceMotionThreshold => 2;
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) || (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    final tol = toleranceFor(position);
+    final span = position.viewportDimension;
+    if (span <= 0) return null;
+    var at = position.pixels / span;
+    if (velocity < -tol.velocity) {
+      at -= 0.5;
+    } else if (velocity > tol.velocity) {
+      at += 0.5;
+    }
+    final target = (at.roundToDouble() * span).clamp(position.minScrollExtent, position.maxScrollExtent).toDouble();
+    if (target != position.pixels) return ScrollSpringSimulation(spring, position.pixels, target, velocity, tolerance: tol);
+    return null;
+  }
+
+  @override
+  bool get allowImplicitScrolling => false;
 }
