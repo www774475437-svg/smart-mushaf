@@ -17,6 +17,10 @@ from PIL import Image
 
 W = int(os.environ.get('W', '960'))
 LEVELS = max(2, int(os.environ.get('LEVELS', '6')))
+# ارتفاع السطر في صفحات المصحف ذات الخمسة عشر سطراً (بوحدات الصفحة): به تُعدّ سطور المستطيل الطويل
+PITCH = 35.6
+# أجزاء السطر الواحد قد تختلف بداياتها شعرة: ما تقارب دون هذا فهو سطر واحد
+SAME_LINE = 8
 
 
 def group_end(svg, start):
@@ -111,8 +115,10 @@ def _one(job):
     bb = [round(vb[0] + box[0] / k, 2), round(vb[1] + box[1] / k, 2), round(vb[0] + box[2] / k, 2), round(vb[1] + box[3] / k, 2)]
     raw = [(a, rects_of(a['polygon'])) for a in json.load(open(os.path.join(src, 'json', name + '.json'), encoding='utf-8'))]
     # سطران متتاليان كلاهما من آية واحدة يأتيان مستطيلاً واحداً طويلاً: يُقسم على سطوره، فلكل سطر مستطيله
+    # في الصفحتين الأوليين السطور أقصر، فتُقاس بسطورهما. وفي غيرهما ارتفاع السطر معلوم: القياس بسطور الصفحة
+    # نفسها يخطئ في الصفحة التي تملؤها آية طويلة واحدة
     hs = sorted(r[3] - r[1] for _, rs in raw for r in rs if r[3] - r[1] <= 50)
-    base = hs[len(hs) // 2] if hs else 550 / 15
+    base = (hs[len(hs) // 2] if hs else 550 / 15) if p <= 2 else PITCH
     ay = []
     for a, rs in raw:
         flat = []
@@ -154,12 +160,12 @@ def main():
     n = sum(len(pages[p]['a']) for p in pages)
     lines = {}
     for p in pages:
-        bands = set()
-        for x in pages[p]['a']:
-            r = x[4]
-            for i in range(0, len(r), 4):
-                bands.add((round(r[i + 1]), round(r[i + 3])))
-        lines[p] = len(bands)
+        tops = sorted(x[4][i + 1] for x in pages[p]['a'] for i in range(0, len(x[4]), 4))
+        cnt, first = 0, None
+        for t in tops:
+            if first is None or t - first >= SAME_LINE:
+                cnt, first = cnt + 1, t
+        lines[p] = cnt
     odd = [p for p in pages if p > 2 and not 1 <= lines[p] <= 15]
     # مستطيل الكتابة في الصفحات كلها (غير الصفحتين الأوليين): به يملأ التطبيق عرض الصفحة بالكتابة لا بهامشها
     full = [pages[p]['bb'] for p in pages if p > 2 and lines[p] >= 13] or [pages[p]['bb'] for p in pages]
