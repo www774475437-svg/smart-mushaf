@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smart_mushaf/data/layout.dart';
+import 'package:smart_mushaf/data/quran.dart';
 import 'package:smart_mushaf/services/majlis_cloud.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
@@ -50,6 +52,13 @@ void main() {
             await _font('packages/cupertino_icons/CupertinoIcons', ['$root/assets/CupertinoIcons.ttf']);
           }
         }
+      } catch (_) {}
+    });
+    await t.runAsync(() async {
+      await QuranData.I.load();
+      await MushafLayout.I.load();
+      try {
+        await MushafLayout.I.ensureFont(1);
       } catch (_) {}
     });
     final key = GlobalKey();
@@ -139,7 +148,7 @@ void main() {
     await save('ls_card');
     await open(Scaffold(body: SafeArea(child: MajlisIntro(onDone: () {}))));
     await save('ls_intro');
-    await open(Scaffold(body: Center(child: FileRings([Lesson('a', {'level': 3, 'kind': 'here'}), Lesson('b', {'level': 4}), Lesson('c', {'kind': 'away'})]))));
+    await open(Scaffold(body: Align(alignment: Alignment.center, child: FileRings([Lesson('a', {'level': 3, 'kind': 'here'}), Lesson('b', {'level': 4}), Lesson('c', {'kind': 'away'})]))));
     await save('ls_rings');
     await open(const CorrectScreen(s: s, uid: 'u4', name: 'يوسف'));
     await save('ls_correct');
