@@ -137,6 +137,47 @@ void main() {
       await shot('side_hafs_$p', p, size: const Size(852, 393));
     }
     await shot('side_hafs_3', 3, size: const Size(852, 393));
+    // the mushaf open on its side: two pages facing each other, the odd one on the right
+    {
+      final key = GlobalKey();
+      t.view.physicalSize = const Size(852, 393) * 3;
+      t.view.devicePixelRatio = 3;
+      await t.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: 'Tajawal'),
+        home: Material(
+          color: col.bg,
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: RepaintBoundary(
+              key: key,
+              child: ColoredBox(
+                color: col.bg,
+                child: Row(children: [
+                  for (final p in [3, 4]) Expanded(child: MushafLinesPage(key: ValueKey('open$p'), page: p, onLongPress: (_) {})),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.runAsync(() async {
+        for (final n in ['left', 'mid', 'crown', 'right']) {
+          await precacheImage(AssetImage('assets/images/frame/$n.png'), key.currentContext!);
+        }
+        await MushafLayout.I.ensureFont(3);
+        await MushafLayout.I.ensureFont(4);
+      });
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.runAsync(() async {
+        final r = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        final img = await r.toImage(pixelRatio: 2);
+        final d = await img.toByteData(format: ui.ImageByteFormat.png);
+        Directory('peek').createSync();
+        File('peek/side_open_3_4.png').writeAsBytesSync(d!.buffer.asUint8List());
+      });
+    }
     for (final e in books.entries) {
       expect(MushafLayout.I.showBook(e.value), isTrue);
       expect(MushafLayout.I.riwayaOn, isTrue);
