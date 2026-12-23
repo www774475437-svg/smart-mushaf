@@ -1,0 +1,141 @@
+"""صفحات مصاحف الروايات بخط اليد (عثمان طه)، كما طبعها مجمع الملك فهد: ورش وقالون وشعبة والدوري.
+
+المصدر: ملفات «المصحف الرقمي» التي نشرها المجمع لأعمال الطباعة والبرمجيات (Adobe Illustrator)، محوّلة إلى SVG
+مع مواضع الآيات في مشروع quran-ws/quran-svg (طبقة المواضع برخصة CC BY 4.0). المجمع يأذن باستعمال نسخته الرقمية
+في المواقع والبرمجيات. هنا تُصنع من كل صفحة صورتان شفافتان يلوّنهما التطبيق بلون الصفحة التي يقرأ عليها القارئ:
+  t/NNN.webp  كتابة الصفحة (اسم السورة والبسملة والآيات)
+  m/NNN.webp  علامات أواخر الآيات وأرقامها
+ومعهما index.json.gz: لكل صفحة إطارها (vb)، وحدود حبرها (bb)، وآياتها: [السورة، الآية، مركز العلامة x y، مستطيلات سطورها].
+
+  python3 tool/riwaya_hand.py <مجلد kfqc للرواية> <المخرج> [من-إلى]
+البيئة: W عرض الصورة بالبكسل (960)، LEVELS درجات الشفافية (6)، JOBS.
+"""
+import gzip, io, json, os, re, subprocess, sys
+from concurrent.futures import ProcessPoolExecutor
+
+from PIL import Image
+
+W = int(os.environ.get('W', '960'))
+LEVELS = max(2, int(os.environ.get('LEVELS', '6')))
+
+
+def group_end(svg, start):
+    """نهاية المجموعة <g> التي تبدأ عند start"""
+    depth = 0
+    for m in re.finditer(r'<g\b|</g>', svg[start:]):
+        depth += 1 if m.group(0) == '<g' else -1
+        if depth == 0:
+            return start + m.end()
+    raise ValueError('group not closed')
+
+
+def split(svg):
+    """الصفحة بلا علاماتها، والعلامات وحدها"""
+    i = svg.index('<g id="ayah_markers"')
+    j = group_end(svg, i)
+    k = svg.index('<g id="content"')
+    e = group_end(svg, k)
+    return svg[:i] + svg[j:], svg[:k] + svg[e:]
+
+
+def render(svg):
+    p = subprocess.run(['rsvg-convert', '-w', str(W), '-f', 'png'], input=svg.encode('utf-8'), capture_output=True)
+    if p.returncode:
+        raise RuntimeError(p.stderr.decode('utf-8', 'replace')[:300])
+    return Image.open(io.BytesIO(p.stdout)).convert('RGBA').getchannel('A')
+
+
+def save(a, path):
+    step = 255 / (LEVELS - 1)
+    a = a.point(lambda v: int(round(round(v / step) * step)))
+    z = Image.new('L', a.size, 0)
+    Image.merge('RGBA', (z, z, z, a)).save(path, 'WEBP', lossless=True, quality=90, method=4)
+
+
+def nums(t):
+    return [float(x) for x in re.findall(r'-?\d+(?:\.\d+)?', t)]
+
+
+def rects_of(polygon):
+    """مستطيلات سطور الآية. الصفحات من 3: مسار، كل سطر فيه مستطيل. الصفحتان الأوليان: نقاط درج واحد."""
+    polygon = polygon.strip()
+    out = []
+    if polygon.startswith('M'):
+        for sub in polygon.split('Z'):
+            n = nums(sub)
+            if len(n) >= 6:
+                xs, ys = n[0::2], n[1::2]
+                out.append([min(xs), min(ys), max(xs), max(ys)])
+        return out
+    n = nums(polygon)
+    pts = list(zip(n[0::2], n[1::2]))
+    ys = sorted(set(round(y, 2) for _, y in pts))
+    for y1, y2 in zip(ys, ys[1:]):
+        if y2 - y1 < 3:
+            continue
+        mid, xs = (y1 + y2) / 2, []
+        for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
+            if (ay <= mid < by) or (by <= mid < ay):
+                xs.append(ax + (bx - ax) * (mid - ay) / (by - ay))
+        if len(xs) >= 2:
+            out.append([min(xs), y1, max(xs), y2])
+    return out
+
+
+def one(job):
+    src, out, p = job
+    name = '%03d' % p
+    svg = open(os.path.join(src, 'svg', name + '.svg'), encoding='utf-8').read()
+    vb = nums(re.search(r'viewBox="([^"]+)"', svg).group(1))
+    text, marks = split(svg)
+    at, am = render(text), render(marks)
+    save(at, os.path.join(out, 't', name + '.webp'))
+    save(am, os.path.join(out, 'm', name + '.webp'))
+    k = W / vb[2]
+    box = at.point(lambda v: 255 if v > 24 else 0).getbbox() or (0, 0, at.width, at.height)
+    bb = [round(vb[0] + box[0] / k, 2), round(vb[1] + box[1] / k, 2), round(vb[0] + box[2] / k, 2), round(vb[1] + box[3] / k, 2)]
+    raw = [(a, rects_of(a['polygon'])) for a in json.load(open(os.path.join(src, 'json', name + '.json'), encoding='utf-8'))]
+    # سطران متتاليان كلاهما من آية واحدة يأتيان مستطيلاً واحداً طويلاً: يُقسم على سطوره، فلكل سطر مستطيله
+    hs = sorted(r[3] - r[1] for _, rs in raw for r in rs if r[3] - r[1] <= 50)
+    base = hs[len(hs) // 2] if hs else 550 / 15
+    ay = []
+    for a, rs in raw:
+        flat = []
+        for x1, y1, x2, y2 in rs:
+            n = max(1, round((y2 - y1) / base))
+            for i in range(n):
+                flat += [x1, y1 + (y2 - y1) * i / n, x2, y1 + (y2 - y1) * (i + 1) / n]
+        ay.append([a['surahNumber'], a['ayahNumber'], round(a['x'], 2), round(a['y'], 2), [round(v, 2) for v in flat]])
+    return p, {'vb': vb, 'bb': bb, 'a': ay}, at.size, os.path.getsize(os.path.join(out, 't', name + '.webp')), os.path.getsize(os.path.join(out, 'm', name + '.webp'))
+
+
+def main():
+    src, out = sys.argv[1], sys.argv[2]
+    a, b = (int(x) for x in (sys.argv[3] if len(sys.argv) > 3 else '1-604').split('-'))
+    os.makedirs(os.path.join(out, 't'), exist_ok=True)
+    os.makedirs(os.path.join(out, 'm'), exist_ok=True)
+    pages, size, ts, ms = {}, None, 0, 0
+    with ProcessPoolExecutor(max_workers=int(os.environ.get('JOBS', '4'))) as ex:
+        for p, meta, sz, t, m in ex.map(one, [(src, out, p) for p in range(a, b + 1)], chunksize=4):
+            pages[p], size, ts, ms = meta, sz, ts + t, ms + m
+    n = sum(len(pages[p]['a']) for p in pages)
+    lines = {}
+    for p in pages:
+        bands = set()
+        for x in pages[p]['a']:
+            r = x[4]
+            for i in range(0, len(r), 4):
+                bands.add((round(r[i + 1]), round(r[i + 3])))
+        lines[p] = len(bands)
+    odd = [p for p in pages if p > 2 and not 1 <= lines[p] <= 15]
+    idx = {'v': 1, 'w': size[0], 'h': size[1], 'from': a, 'n': len(pages),
+           'src': 'King Fahd Glorious Quran Printing Complex digital mushaf; SVG and ayah positions: quran-ws/quran-svg (CC BY 4.0)',
+           'p': [pages[p] for p in range(a, b + 1)]}
+    with gzip.open(os.path.join(out, 'index.json.gz'), 'wt', encoding='utf-8', compresslevel=9) as f:
+        json.dump(idx, f, ensure_ascii=False, separators=(',', ':'))
+    print('pages', len(pages), '| ayahs', n, '| picture', size, '| text %.1f MB, marks %.1f MB' % (ts / 1048576, ms / 1048576),
+          '| index %d KB' % (os.path.getsize(os.path.join(out, 'index.json.gz')) // 1024), '| pages with odd line count:', odd or 'none')
+
+
+if __name__ == '__main__':
+    main()

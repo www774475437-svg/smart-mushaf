@@ -1,0 +1,106 @@
+name: Riwaya handwritten pages
+
+# صفحات مصاحف الروايات بخط اليد كما طبعها مجمع الملك فهد (ورش، قالون، شعبة، الدوري): تُصنع صوراً شفافة
+# يلوّنها التطبيق، مع مواضع الآيات، وتُحفظ في فرع riwaya-hand ليجلب التطبيق الصفحة عند فتحها.
+# المصدر: النسخة الرقمية التي أذن المجمع باستعمالها في البرمجيات، بتحويل مشروع quran-ws/quran-svg (CC BY 4.0).
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: 'الروايات بأسمائها في المصدر'
+        default: 'warsh qalon shubah douri'
+      pages:
+        description: 'الصفحات (من-إلى)'
+        default: '1-604'
+      push:
+        description: 'حفظها في فرع riwaya-hand (1) أو معاينة فقط (0)'
+        default: '1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: riwaya-hand
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      IDS: ${{ inputs.ids }}
+      PAGES: ${{ inputs.pages }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q librsvg2-bin >/dev/null
+          python3 -m pip install -q pillow
+      - name: The Complex's pages (a fixed commit of quran-svg)
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/quran-ws/quran-svg.git src
+          cd src
+          git sparse-checkout init --no-cone
+          : > .git/info/sparse-checkout
+          for r in $IDS; do
+            echo "/mushafs/$r/kfqc/svg/[0-9][0-9][0-9].svg" >> .git/info/sparse-checkout
+            echo "/mushafs/$r/kfqc/json/[0-9][0-9][0-9].json" >> .git/info/sparse-checkout
+          done
+          git checkout -q ad3dfc17a2853635e3ed566ebce9f6d3cad8d478
+          for r in $IDS; do echo "$r: $(ls mushafs/$r/kfqc/svg | wc -l) pages, $(du -sh mushafs/$r/kfqc/svg | cut -f1)"; done
+      - name: Make the pictures and the ayah places
+        run: |
+          set -e
+          for r in $IDS; do
+            case "$r" in warsh) id=warsh;; qalon) id=qaloon;; shubah) id=shouba;; douri) id=doori;; *) echo "unknown $r"; exit 1;; esac
+            echo "== $r -> $id"
+            JOBS=4 python3 tool/riwaya_hand.py "src/mushafs/$r/kfqc" "out/v1/$id" "$PAGES"
+            du -sh "out/v1/$id" | cut -f1
+          done
+      - name: A sheet to look at
+        run: |
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          os.makedirs('sheets', exist_ok=True)
+          a, b = (int(x) for x in os.environ['PAGES'].split('-'))
+          want = [p for p in (1, 2, 3, 50, 106, 300, 604) if a <= p <= b] or [a]
+          for rid in sorted(os.listdir('out/v1')):
+              ims = []
+              for p in want:
+                  t = Image.open('out/v1/%s/t/%03d.webp' % (rid, p)).getchannel('A')
+                  m = Image.open('out/v1/%s/m/%03d.webp' % (rid, p)).getchannel('A')
+                  page = Image.new('RGB', t.size, (252, 248, 240))
+                  page.paste((28, 24, 16), mask=t)
+                  page.paste((165, 128, 58), mask=m)
+                  ims.append(page.resize((t.width // 2, t.height // 2)))
+              s = Image.new('RGB', (sum(i.width for i in ims) + 8 * len(ims), ims[0].height), (200, 215, 240)); x = 0
+              for i in ims:
+                  s.paste(i, (x, 0)); x += i.width + 8
+              s.save('sheets/%s.jpg' % rid, quality=82)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riwaya-hand-sheets
+          path: sheets
+          retention-days: 7
+      - name: Keep them in the riwaya-hand branch
+        if: ${{ inputs.push == '1' }}
+        run: |
+          set -e
+          git config --global user.name "${{ github.repository_owner }}"
+          git config --global user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          URL="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$URL" riwaya-hand >/dev/null 2>&1; then
+            git clone -q --depth 1 --branch riwaya-hand "$URL" pub
+          else
+            mkdir pub && cd pub && git init -q && git checkout -q --orphan riwaya-hand && cd ..
+          fi
+          mkdir -p pub/v1
+          for d in out/v1/*; do id=$(basename "$d"); rm -rf "pub/v1/$id"; cp -r "$d" "pub/v1/$id"; done
+          cd pub
+          git add -A
+          git commit -q -m "صفحات الروايات بخط اليد: $IDS ($PAGES)" || { echo "nothing new"; exit 0; }
+          git push -q "$URL" HEAD:riwaya-hand
+          du -sh v1/* | sed 's/^/kept /'
