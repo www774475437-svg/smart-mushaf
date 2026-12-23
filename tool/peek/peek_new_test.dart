@@ -68,7 +68,7 @@ void main() {
             SizedBox(height: 34, child: PageNumberBadge(page: 604, col: col)),
           ]),
         );
-    await shot(t, Column(mainAxisSize: MainAxisSize.min, children: [row(const Color(0xFFFDFBF6)), row(const Color(0xFF16150F))]), 'frame', const Size(393, 260),
+    await shot(t, Column(mainAxisSize: MainAxisSize.min, children: [row(const Color(0xFFFDFBF6)), row(const Color(0xFF16150F))]), 'frame', const Size(393, 340),
         images: frameImages);
     // the marks of the supporters, small as beside a name and large
     await shot(
