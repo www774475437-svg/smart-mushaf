@@ -14,7 +14,7 @@ class MajlisIntro extends StatelessWidget {
   const MajlisIntro({super.key, required this.onDone});
 
   static const _marks = [
-    LessonMark(g: 5, key: '4:0', word: '', type: 'مخرج الحرف'),
+    LessonMark(g: 5, key: '4:5', word: '', type: 'مخرج الحرف'),
   ];
 
   @override

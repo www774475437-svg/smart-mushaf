@@ -18,3 +18,4 @@ its text is 5750 letters, fingerprint 268194919 by  [...src].reduce((a, c) => (a
   end     the same sheikh or the owner ends with a student: his live subscription at that sheikh is set to stop at the
           end of the month he paid (cancel_at_period_end), so he is not charged again. Answers ok and how many were stopped.
 Deployed as version 82190523, then with «end» as version 6ce38a79 (pay2 is then 6241 letters, fingerprint 1814813833). Not tried with a real card yet: the first booking should be the owner's own, then refunded in Stripe.
+2026-12-23 (3):  extra  {sheikh, uid, days 1-7}: the sheikh gives back days to a card student (trial_end moved, no proration). «book» works for the owner while config/majlis.open is off.

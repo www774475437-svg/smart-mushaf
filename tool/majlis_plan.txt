@@ -1,0 +1,10 @@
+«المقرأة»: what the owner asked for on 2026-12-23 and is not built yet
+1. Live voice inside the app: one recites, the circle listens; a listener-only seat; the sheikh may start before the seats are full.
+2. Recording of the lesson: to each his own part, or the whole lesson to all, or both, by the sheikh's choice; kept on the phones, then deleted from the server.
+3. Guardian: his own account with children under it (each a subscription), a notice when his child enters the lesson, presence, notes, recordings, joining as a listener, messages with the sheikh.
+4. Messages between guardian/student and the sheikh, like «منتقيات الشعر».
+5. The road to the ijaza: stages to the khatma, then the certificate with the sheikh's sanad.
+6. Dragging a finger over ayahs to select them (now: from an ayah to an ayah, or the page).
+7. Push notifications from the server (now only the phone's own timed reminders).
+8. Later: a level test on joining (when there are many sheikhs); learning Arabic.
+Owner's look rules: circles, not grids of squares; the app's own colours and buttons; nothing that looks AI-made.
