@@ -206,9 +206,13 @@ class _SheikhCard extends StatelessWidget {
                     future: MajlisCloud.I.stars(s),
                     builder: (_, v) => StarsRow(v.data?.$1 ?? 0, v.data?.$2 ?? 0, color: brown, size: 13),
                   ),
-                  const SizedBox(height: 3),
-                  Text(s.full ? tr('المقاعد ممتلئة • قائمة الانتظار مفتوحة') : '${tr('مقاعد متاحة')}: ${ar(s.left)}',
-                      style: TextStyle(fontSize: 12.5, color: s.full ? const Color(0xFFC62828) : softInk(context), fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  // his seats in a mark of their own: green while there is room, red when the list waits
+                  _Fact(
+                    s.full ? Sf.schedule_rounded : Sf.people_outline_rounded,
+                    s.full ? tr('المقاعد ممتلئة • قائمة الانتظار مفتوحة') : '${tr('مقاعد متاحة')}: ${ar(s.left)}',
+                    s.full ? const Color(0xFFC62828) : const Color(0xFF2E9E5B),
+                  ),
                 ]),
               ),
               Icon(Sf.chevron_left_rounded, color: softInk(context), size: 20),
@@ -216,6 +220,27 @@ class _SheikhCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A fact about a sheikh in a small mark of its own colour: its sign, then its words.
+class _Fact extends StatelessWidget {
+  final IconData icon;
+  final String t;
+  final Color c;
+  const _Fact(this.icon, this.t, this.c);
+  @override
+  Widget build(BuildContext context) {
+    final tone = isDark(context) ? Color.lerp(c, Colors.white, 0.35)! : c;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 14, color: tone),
+        const SizedBox(width: 5),
+        Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tone))),
+      ]),
     );
   }
 }

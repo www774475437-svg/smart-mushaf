@@ -65,7 +65,23 @@ class DurarTermsScreen extends StatelessWidget {
 }
 
 /// Entry with an account: the terms once, then the choice of account.
-Future<void> durarSignIn(BuildContext context) async {
+Future<void> durarSignIn(BuildContext context, {String? line}) async {
+  if (Cloud.I.signedIn) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (x) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 2, 18, 16),
+        child: SignInPane(line: line, onDone: () => Navigator.of(x).maybePop()),
+      ),
+    ),
+  );
+}
+
+/// Signing in by one of the two ways, after the terms are accepted (once).
+Future<void> signInWith(BuildContext context, String how) async {
   final c = Cloud.I;
   final p = await SharedPreferences.getInstance();
   if (!context.mounted) return;
@@ -74,43 +90,88 @@ Future<void> durarSignIn(BuildContext context) async {
     if (ok != true || !context.mounted) return;
     p.setBool('durarTermsOk', true);
   }
-  var how = 'google';
-  if (Cloud.onApple) {
-    final v = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (x) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr('ادخل بحسابك'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                  backgroundColor: isDark(x) ? Colors.white : Colors.black,
-                  foregroundColor: isDark(x) ? Colors.black : Colors.white,
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              onPressed: () => Navigator.pop(x, 'apple'),
-              icon: const Icon(Sf.apple, size: 24),
-              label: Text(tr('المتابعة بحساب أبل'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              onPressed: () => Navigator.pop(x, 'google'),
-              icon: const Icon(Sf.g_mobiledata_rounded, size: 28),
-              label: Text(tr('المتابعة بحساب جوجل'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
-          ]),
+  final err = how == 'apple' ? await c.signInApple() : await c.signIn();
+  if (err != null && context.mounted) toast(context, err);
+}
+
+/// «تسجيل الدخول»: the one pane of signing in wherever the app asks for it: its name, a line that says
+/// why it is asked here, the two ways in (Apple's only on Apple's devices), and what is taken from the
+/// account. It stands in a sheet that may be put away (a like in «درر»), or in its place on a page that
+/// is entered only with an account («المقرأة»).
+class SignInPane extends StatefulWidget {
+  final String? line;
+  final VoidCallback? onDone;
+  const SignInPane({super.key, this.line, this.onDone});
+  @override
+  State<SignInPane> createState() => _SignInPaneState();
+}
+
+class _SignInPaneState extends State<SignInPane> {
+  bool _busy = false;
+
+  Future<void> _go(String how) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await signInWith(context, how);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (Cloud.I.signedIn) widget.onDone?.call();
+  }
+
+  Widget _way({required bool darkFace, required IconData icon, required double iconSize, required String label, required VoidCallback onTap}) {
+    final dark = isDark(context);
+    // Apple's button is black on a light page and white on a dark one; Google's is the page's own face with a fine edge
+    final face = darkFace ? (dark ? Colors.white : Colors.black) : Theme.of(context).colorScheme.surface;
+    final ink = darkFace ? (dark ? Colors.black : Colors.white) : (dark ? Colors.white : const Color(0xFF1F1B14));
+    return Pulse(
+      low: 0.97,
+      child: Material(
+        color: face,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(27),
+          side: darkFace ? BorderSide.none : BorderSide(color: (dark ? Colors.white : Colors.black).withValues(alpha: 0.14)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _busy ? null : onTap,
+          child: SizedBox(
+            height: 54,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: iconSize, color: ink),
+              const SizedBox(width: 8),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink))),
+            ]),
+          ),
         ),
       ),
     );
-    if (v == null || !context.mounted) return;
-    how = v;
   }
-  final err = how == 'apple' ? await c.signInApple() : await c.signIn();
-  if (err != null && context.mounted) toast(context, err);
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr('تسجيل الدخول'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.4)),
+      if (widget.line != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+          child: Text(widget.line!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: soft, height: 1.7)),
+        ),
+      const SizedBox(height: 16),
+      if (Cloud.onApple) ...[
+        _way(darkFace: true, icon: Sf.apple, iconSize: 23, label: tr('المتابعة بحساب أبل'), onTap: () => _go('apple')),
+        const SizedBox(height: 10),
+      ],
+      _way(darkFace: false, icon: Sf.g_mobiledata_rounded, iconSize: 28, label: tr('المتابعة بحساب جوجل'), onTap: () => _go('google')),
+      const SizedBox(height: 12),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(Sf.lock_outline_rounded, size: 14, color: soft),
+        const SizedBox(width: 6),
+        Flexible(child: Text(tr('لا نأخذ من حسابك غير الاسم والبريد'), style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600))),
+      ]),
+      if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(minHeight: 3)),
+    ]);
+  }
 }
 
 /// «بلّغ عن الدرّة»: the reason, then it leaves his pages and goes to the moderators.

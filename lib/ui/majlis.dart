@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
@@ -5,7 +7,10 @@ import 'glass_sheet.dart';
 import '../services/majlis_cloud.dart';
 import '../services/majlis_store.dart';
 import '../services/settings.dart';
+import '../services/cloud.dart';
+import 'browse_kit.dart' show brownOf, softInk, SoftCard, TintSquare;
 import 'common.dart';
+import 'durar_account.dart' show SignInPane;
 import 'majlis_cert.dart';
 import 'majlis_pay.dart';
 import 'majlis_plus.dart';
@@ -161,9 +166,12 @@ class _MajlisScreenState extends State<MajlisScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: st,
+      listenable: Listenable.merge([st, Cloud.I]),
       builder: (context, _) {
         final items = st.list.where((m) => m.branch == branch).toList();
+        // «المقرأة» is entered with an account: until he signs in its page shows behind, dimmed and out
+        // of reach, and the pane of signing in stands over it. Only the bar under it takes him elsewhere
+        final gate = !Cloud.I.signedIn && !st.dev;
         return Scaffold(
           appBar: GlassAppBar(title: Text(tr('مقرأة الحفاظ')), actions: [
             BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Sf.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
@@ -178,7 +186,8 @@ class _MajlisScreenState extends State<MajlisScreen> {
                   icon: const Icon(Sf.add_rounded),
                   label: Text(tr('إنشاء محفظة')))
               : null,
-          body: ListView(
+          body: Stack(children: [
+           ListView(
             padding: barPad(context, const EdgeInsets.only(bottom: 110)),
             children: [
               Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: _head()),
@@ -201,40 +210,77 @@ class _MajlisScreenState extends State<MajlisScreen> {
                 for (final m in items) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: _card(m)),
               ],
             ],
-          ),
+           ),
+           if (gate) ...[
+             Positioned.fill(
+               child: AbsorbPointer(
+                 child: ClipRect(
+                   child: BackdropFilter(
+                     filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                     child: ColoredBox(color: Colors.black.withValues(alpha: isDark(context) ? 0.45 : 0.26)),
+                   ),
+                 ),
+               ),
+             ),
+             Positioned(
+               left: 0,
+               right: 0,
+               bottom: MediaQuery.paddingOf(context).bottom + 6,
+               child: GlassSheet(
+                 child: Padding(
+                   padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+                   child: SignInPane(line: tr('سجّل دخولك لتدخل المقرأة: تتابع الشيوخ، وتحجز مقعدك، وتصلك ملاحظاتهم.')),
+                 ),
+               ),
+             ),
+           ],
+          ]),
         );
       },
     );
   }
 
+  /// The head of the page, light and in the app's own colour: what «المقرأة» is in a line, his number,
+  /// and its way in four steps, each with its mark and colour.
   Widget _head() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3C362D), Color(0xFF1C1914)]),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Icon(Sf.groups_rounded, color: kGold, size: 30),
-          const SizedBox(width: 10),
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    Widget step(IconData icon, Color tone, String t) => Expanded(
+          child: Column(children: [
+            TintSquare(icon, tone, size: 42),
+            const SizedBox(height: 7),
+            Text(t, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.45)),
+          ]),
+        );
+    return SoftCard(
+      tint: brown,
+      radius: 26,
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-              child: Text(tr('سمِّع على شيخ متقن'), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700))),
-        ]),
-        const SizedBox(height: 8),
-        Text(
-          tr('انضم إلى محفظة، واحضر الحلقة الصوتية في موعدها. تُفتح الصفحة أمام الجميع، والشيخ يحدّد مواضع الخطأ ثم تصلك ملاحظاته لتراجعها.'),
-          style: const TextStyle(color: Colors.white70, height: 1.7),
-        ),
-        const SizedBox(height: 12),
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(20)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (st.dev) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Sf.verified_rounded, color: kGold, size: 16)),
-              Text('${tr('رقمك')}: ${st.myNumber}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('سمِّع على شيخ متقن'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+              Text(tr('حلقات صوتية في مواعيدها، ولكل طالب مقعده عند شيخه'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
             ]),
-        ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+            decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.22 : 0.12), borderRadius: BorderRadius.circular(20)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (st.dev) Padding(padding: const EdgeInsetsDirectional.only(end: 5), child: Icon(Sf.verified_rounded, color: brown, size: 15)),
+              Text('${tr('رقمك')}: ${st.myNumber}', style: TextStyle(color: brown, fontWeight: FontWeight.w800, fontSize: 12.5)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          step(Sf.person_search_rounded, const Color(0xFF3478F6), tr('اختر شيخك')),
+          step(Sf.event_available_rounded, const Color(0xFFE08A1E), tr('احضر في الموعد')),
+          step(Sf.mic_rounded, const Color(0xFFD0483F), tr('سمِّع عليه')),
+          step(Sf.fact_check_rounded, const Color(0xFF2E9E5B), tr('تصلك ملاحظاته')),
+        ]),
       ]),
     );
   }

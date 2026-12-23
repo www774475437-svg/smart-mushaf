@@ -368,7 +368,8 @@ class _AsbabScreenState extends State<AsbabScreen> {
     ];
     final ink = Theme.of(context).colorScheme.onSurface;
     final body = TextStyle(fontSize: 15.5, height: 1.9, color: ink);
-    final ayah = TextStyle(fontFamily: quranFont(), fontSize: 18.5, height: 1.9, color: brown);
+    // the ayahs the book quotes inside its words: the book's own spelling, set apart by the app's colour
+    final ayah = TextStyle(color: brown, fontWeight: FontWeight.w700);
 
     // one paragraph of the book: the ayahs it quotes stand out in the Quran's letters
     Widget para(String t, {bool lead = false}) {
@@ -446,7 +447,16 @@ class _AsbabScreenState extends State<AsbabScreen> {
           if (keys.isEmpty) return const SizedBox.shrink();
           final g = keys[i - 2];
           final ay = q.ayahs[g];
-          final ps = [for (final t in _digits(q.asbab[g]!).split('\n')) if (t.trim().isNotEmpty) t.trim()];
+          var ps = [for (final t in _digits(q.asbab[g]!).split('\n')) if (t.trim().isNotEmpty) t.trim()];
+          // the book opens every place with «قوله تعالى:» and the ayah written out: the ayah stands above
+          // in the mushaf's own letters, so of that opening only what follows the ayah is kept (which ayahs)
+          String? which;
+          if (ps.length > 2 && ps[0].length < 24 && ps[1].startsWith('\uFD3F')) {
+            final end = ps[1].lastIndexOf('\uFD3E');
+            final rest = end < 0 ? '' : ps[1].substring(end + 1).trim();
+            which = rest.isEmpty ? null : rest;
+            ps = ps.sublist(2);
+          }
           return Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
             child: SoftCard(
@@ -461,6 +471,7 @@ class _AsbabScreenState extends State<AsbabScreen> {
                 const SizedBox(height: 10),
                 MushafAyah(g, size: 21, ink: ink, dark: isDark(context), align: WrapAlignment.start),
                 const Divider(height: 24),
+                if (which != null) para(which, lead: true),
                 for (var k = 0; k < ps.length; k++) para(ps[k], lead: k == 0 && ps[k].length < 24),
                 const SizedBox(height: 4),
                 Row(children: [
