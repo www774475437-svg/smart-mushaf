@@ -22,11 +22,18 @@ LEVELS = max(2, int(os.environ.get('LEVELS', '6')))
 def group_end(svg, start):
     """نهاية المجموعة <g> التي تبدأ عند start"""
     depth = 0
-    for m in re.finditer(r'<g\b|</g>', svg[start:]):
-        depth += 1 if m.group(0) == '<g' else -1
+    for m in re.finditer(r'<g\b[^>]*>|</g>', svg[start:]):
+        t = m.group(0)
+        if t.endswith('/>'):
+            # مجموعة فارغة مغلقة في وسمها
+            if depth == 0:
+                return start + m.end()
+            continue
+        depth += 1 if t.startswith('<g') else -1
         if depth == 0:
             return start + m.end()
-    raise ValueError('group not closed')
+    raise ValueError('group not closed: %d <g, %d </g>, ids %s' % (
+        len(re.findall(r'<g\b', svg)), svg.count('</g>'), re.findall(r'<g\b[^>]*\bid="([^"]+)"', svg)[:8]))
 
 
 def split(svg):
@@ -83,6 +90,14 @@ def rects_of(polygon):
 
 
 def one(job):
+    """صفحة واحدة. الصفحة التي يتعذّر صنعها تُذكر بسببها ولا تُوقف غيرها: يرسمها التطبيق بخط الحاسوب."""
+    try:
+        return _one(job) + (None,)
+    except Exception as e:  # noqa: BLE001
+        return job[2], None, None, 0, 0, '%s: %s' % (type(e).__name__, str(e)[:300])
+
+
+def _one(job):
     src, out, p = job
     name = '%03d' % p
     svg = open(os.path.join(src, 'svg', name + '.svg'), encoding='utf-8').read()
@@ -121,10 +136,21 @@ def main():
         want += list(range(int(a), int(b or a) + 1))
     os.makedirs(os.path.join(out, 't'), exist_ok=True)
     os.makedirs(os.path.join(out, 'm'), exist_ok=True)
-    pages, size, ts, ms = {}, None, 0, 0
+    pages, size, ts, ms, bad = {}, None, 0, 0, {}
     with ProcessPoolExecutor(max_workers=int(os.environ.get('JOBS', '4'))) as ex:
-        for p, meta, sz, t, m in ex.map(one, [(src, out, p) for p in want], chunksize=4):
+        for p, meta, sz, t, m, err in ex.map(one, [(src, out, p) for p in want], chunksize=4):
+            if err:
+                bad[p] = err
+                for d in ('t', 'm'):
+                    f = os.path.join(out, d, '%03d.webp' % p)
+                    if os.path.exists(f):
+                        os.remove(f)
+                continue
             pages[p], size, ts, ms = meta, sz, ts + t, ms + m
+    for p in sorted(bad):
+        print('NOT MADE page', p, '|', bad[p])
+    if not pages or len(bad) > max(12, len(want) // 20):
+        sys.exit('too many pages not made: %d of %d' % (len(bad), len(want)))
     n = sum(len(pages[p]['a']) for p in pages)
     lines = {}
     for p in pages:
@@ -145,7 +171,8 @@ def main():
     with gzip.open(os.path.join(out, 'index.json.gz'), 'wt', encoding='utf-8', compresslevel=9) as f:
         json.dump(idx, f, ensure_ascii=False, separators=(',', ':'))
     print('pages', len(pages), '| ayahs', n, '| picture', size, '| box', box, '| text %.1f MB, marks %.1f MB' % (ts / 1048576, ms / 1048576),
-          '| index %d KB' % (os.path.getsize(os.path.join(out, 'index.json.gz')) // 1024), '| pages with odd line count:', odd or 'none')
+          '| index %d KB' % (os.path.getsize(os.path.join(out, 'index.json.gz')) // 1024), '| pages with odd line count:', odd or 'none',
+          '| not made:', sorted(bad) or 'none')
 
 
 if __name__ == '__main__':
