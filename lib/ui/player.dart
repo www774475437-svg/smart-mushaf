@@ -1332,6 +1332,8 @@ class _WatchFullState extends State<_WatchFull> {
       final shortest = (v.physicalSize / v.devicePixelRatio).shortestSide;
       if (shortest >= 600) return;
       _turnsScreen = true;
+      // the picture takes the whole of the turned screen, edge to edge, as in YouTube
+      wholeScreen.value++;
       SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeRight, DeviceOrientation.landscapeLeft]);
       // upright again as soon as the way back begins, so the page returns standing
       ModalRoute.of(context)?.animation?.addStatusListener((st) {
@@ -1342,7 +1344,11 @@ class _WatchFullState extends State<_WatchFull> {
 
   @override
   void dispose() {
-    if (_turnsScreen) _release();
+    if (_turnsScreen) {
+      _release();
+      // after this frame: nothing may be rebuilt while the page is being taken away
+      Future.microtask(() => wholeScreen.value = (wholeScreen.value - 1).clamp(0, 99));
+    }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }

@@ -1108,6 +1108,10 @@ class DurarIcon extends StatelessWidget {
   Widget build(BuildContext context) => Icon(Icons.send_rounded, size: size, color: color);
 }
 
+/// How many pages now fill the whole screen whatever its width (the watch page turned on its side, as in
+/// YouTube). While there is one, the app is not kept to a phone's width in the middle of a wide screen.
+final ValueNotifier<int> wholeScreen = ValueNotifier<int>(0);
+
 /// A request to show one of the main sections, made from a page that sits above them.
 final ValueNotifier<int?> navRequest = ValueNotifier<int?>(null);
 

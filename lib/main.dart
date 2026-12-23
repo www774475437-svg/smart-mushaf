@@ -582,11 +582,21 @@ class _WithBar extends StatelessWidget {
 }
 
 /// What the navigator shows, kept to a phone's comfortable width on a wide screen.
-Widget _frame(BuildContext context, Widget? nav) {
+Widget _frame(BuildContext context, Widget? nav) => ValueListenableBuilder<int>(
+      valueListenable: wholeScreen,
+      builder: (context, whole, _) => _framed(context, nav, whole > 0),
+    );
+
+/// One place in the tree for the app whether it is framed or not, so nothing in it starts again when
+/// the screen turns or a page takes the whole of it.
+final _framedKey = GlobalKey();
+
+Widget _framed(BuildContext context, Widget? nav, bool whole) {
   final mq = MediaQuery.of(context);
   const maxW = 720.0;
-  final child = nav == null ? null : _WithBar(child: nav);
-  if (child == null || mq.size.width <= maxW) return child ?? const SizedBox.shrink();
+  final child = nav == null ? null : KeyedSubtree(key: _framedKey, child: _WithBar(child: nav));
+  // a page that takes the whole screen (the video on its side) is not kept to the middle
+  if (child == null || mq.size.width <= maxW || whole) return child ?? const SizedBox.shrink();
   return ColoredBox(
     color: pageColors(AppSettings.I.theme).bg,
     child: Center(
