@@ -7,7 +7,7 @@
   m/NNN.webp  علامات أواخر الآيات وأرقامها
 ومعهما index.json.gz: لكل صفحة إطارها (vb)، وحدود حبرها (bb)، وآياتها: [السورة، الآية، مركز العلامة x y، مستطيلات سطورها].
 
-  python3 tool/riwaya_hand.py <مجلد kfqc للرواية> <المخرج> [من-إلى]
+  python3 tool/riwaya_hand.py <مجلد kfqc للرواية> <المخرج> [من-إلى أو أرقام بينها فاصلة]
 البيئة: W عرض الصورة بالبكسل (960)، LEVELS درجات الشفافية (6)، JOBS.
 """
 import gzip, io, json, os, re, subprocess, sys
@@ -111,12 +111,16 @@ def one(job):
 
 def main():
     src, out = sys.argv[1], sys.argv[2]
-    a, b = (int(x) for x in (sys.argv[3] if len(sys.argv) > 3 else '1-604').split('-'))
+    spec = sys.argv[3] if len(sys.argv) > 3 else '1-604'
+    want = []
+    for part in spec.split(','):
+        a, _, b = part.partition('-')
+        want += list(range(int(a), int(b or a) + 1))
     os.makedirs(os.path.join(out, 't'), exist_ok=True)
     os.makedirs(os.path.join(out, 'm'), exist_ok=True)
     pages, size, ts, ms = {}, None, 0, 0
     with ProcessPoolExecutor(max_workers=int(os.environ.get('JOBS', '4'))) as ex:
-        for p, meta, sz, t, m in ex.map(one, [(src, out, p) for p in range(a, b + 1)], chunksize=4):
+        for p, meta, sz, t, m in ex.map(one, [(src, out, p) for p in want], chunksize=4):
             pages[p], size, ts, ms = meta, sz, ts + t, ms + m
     n = sum(len(pages[p]['a']) for p in pages)
     lines = {}
@@ -128,12 +132,16 @@ def main():
                 bands.add((round(r[i + 1]), round(r[i + 3])))
         lines[p] = len(bands)
     odd = [p for p in pages if p > 2 and not 1 <= lines[p] <= 15]
-    idx = {'v': 1, 'w': size[0], 'h': size[1], 'from': a, 'n': len(pages),
+    # مستطيل الكتابة في الصفحات كلها (غير الصفحتين الأوليين): به يملأ التطبيق عرض الصفحة بالكتابة لا بهامشها
+    full = [pages[p]['bb'] for p in pages if p > 2 and lines[p] >= 13] or [pages[p]['bb'] for p in pages]
+    pick = lambda vals, q: sorted(vals)[min(len(vals) - 1, max(0, int(round(q * (len(vals) - 1)))))]
+    box = [pick([b[0] for b in full], 0.02), pick([b[1] for b in full], 0.02), pick([b[2] for b in full], 0.98), pick([b[3] for b in full], 0.98)]
+    idx = {'v': 1, 'w': size[0], 'h': size[1], 'n': len(pages), 'box': box,
            'src': 'King Fahd Glorious Quran Printing Complex digital mushaf; SVG and ayah positions: quran-ws/quran-svg (CC BY 4.0)',
-           'p': [pages[p] for p in range(a, b + 1)]}
+           'p': [pages.get(p) for p in range(1, 605)]}
     with gzip.open(os.path.join(out, 'index.json.gz'), 'wt', encoding='utf-8', compresslevel=9) as f:
         json.dump(idx, f, ensure_ascii=False, separators=(',', ':'))
-    print('pages', len(pages), '| ayahs', n, '| picture', size, '| text %.1f MB, marks %.1f MB' % (ts / 1048576, ms / 1048576),
+    print('pages', len(pages), '| ayahs', n, '| picture', size, '| box', box, '| text %.1f MB, marks %.1f MB' % (ts / 1048576, ms / 1048576),
           '| index %d KB' % (os.path.getsize(os.path.join(out, 'index.json.gz')) // 1024), '| pages with odd line count:', odd or 'none')
 
 
