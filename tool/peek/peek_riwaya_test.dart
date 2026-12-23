@@ -143,6 +143,10 @@ void main() {
     RiwayaHand.debugDir = 'tool/peek/hand';
     expect(MushafLayout.I.showBook(books['warsh']!), isTrue);
     for (final p in [1, 2, 4, 50, 604]) {
+      final bk = await t.runAsync(() => RiwayaHand.I.book('warsh'));
+      expect(bk, isNotNull, reason: 'handwritten index: ${RiwayaHand.lastError} in ${Directory.current.path}');
+      final pc = await t.runAsync(() => RiwayaHand.I.pics('warsh', p));
+      expect(pc, isNotNull, reason: 'handwritten pictures of page $p: ${RiwayaHand.lastError}');
       final ok = await t.runAsync(() => RiwayaHand.I.ensure('warsh', p));
       expect(ok, isTrue, reason: 'handwritten page $p');
       final cells = handCells(RiwayaHand.I.bookNow('warsh')!.pages[p - 1]!, MushafLayout.I.pages[p - 1]);

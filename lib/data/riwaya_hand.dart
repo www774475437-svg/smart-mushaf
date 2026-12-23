@@ -91,7 +91,8 @@ HandBook? _parseHandBook(List<Object> args) {
     }
     if (pages.length != 604) return null;
     return HandBook(args[0] as String, rect(m['box'] as List), pages);
-  } catch (_) {
+  } catch (e) {
+    RiwayaHand.lastError = 'index: $e';
     return null;
   }
 }
@@ -198,6 +199,9 @@ class RiwayaHand {
   /// For the tests: the pages are read from this folder (<dir>/<id>/t/004.webp …) and nothing is fetched.
   static String? debugDir;
 
+  /// Why the last page or index could not be read (for the tests and the error log).
+  static String? lastError;
+
   final Map<String, HandBook> _books = {};
   final Map<String, Future<HandBook?>> _booking = {};
   final Map<String, HandPics> _pics = {};
@@ -231,7 +235,8 @@ class RiwayaHand {
       await part.writeAsBytes(res.bodyBytes, flush: true);
       await part.rename(f.path);
       return res.bodyBytes;
-    } catch (_) {
+    } catch (e) {
+      lastError = 'file $remote: $e';
       return null;
     }
   }
@@ -271,7 +276,8 @@ class RiwayaHand {
       final frame = await codec.getNextFrame();
       codec.dispose();
       return frame.image;
-    } catch (_) {
+    } catch (e) {
+      lastError = 'picture: $e';
       return null;
     }
   }
