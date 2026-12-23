@@ -76,6 +76,14 @@ def main():
                 'banner_tag': src['banner_tag'], 'holy_quran': src['holy_quran'], 'caps': caps}
         print('%-4s %2d/%d %s | %s' % (c, n, len(FIELDS), 'ready' if T[c]['ready'] else '-----', T[c]['subtitle']))
     json.dump(T, open(out, 'w', encoding='utf-8'), ensure_ascii=False)
+    try:  # حال محرّك الترجمة: كم استعمل اليوم، وهل ينتظر، وآخر اعتذار
+        rq = urllib.request.Request(API + 'status', headers={'User-Agent': 'Mozilla/5.0 tibyan-store'})
+        st = json.load(urllib.request.urlopen(rq, timeout=40))
+        print('engine:', {k: st.get(k) for k in ('day', 'used', 'perDay', 'waiting', 'model', 'lastErr', 'errs', 'lastBad')})
+        lg = st.get('langs') or {}
+        print('engine progress (percent of all texts):', ' '.join('%s:%s' % (k, v) for k, v in lg.items() if v)[:1500] or 'none yet')
+    except Exception as x:
+        print('engine status not read', str(x)[:80])
     ok = [c for c in T if T[c]['ready']]
     print('languages', len(T), '| ready', len(ok))
     print('not ready yet:', ' '.join(c for c in T if c not in ok) or '-')
