@@ -1,0 +1,26 @@
+{
+ "subtitle": "Tibyan Al-Quran · Alcorão",
+ "promo": "O mushaf de Medina, uma verificação de recitação por voz que acompanha você mesmo offline, tafsirs, recitadores, adhkar e horários de oração, tudo em um só app.",
+ "keywords": "Alcorão,Corão,Quran,mushaf,tafsir,memorizar,hifz,recitação,adhkar,oração,qibla,khatma,tajwid",
+ "short": "O Alcorão Sagrado: verificação por voz, tafsir, recitadores, adhkar e orações",
+ "banner_tag": "Mushaf · Verificação de recitação · Tafsir · Recitadores · Riwayat",
+ "holy_quran": "O Alcorão Sagrado",
+ "full": "Tibyan Al-Quran é um mushaf completo: leitura confortável nas páginas do mushaf de Medina, uma verificação de recitação por voz que acompanha você enquanto recita, tafsirs e livros, muitos recitadores, adhkar e horários de oração, em um só app organizado.\n\nO MUSHAF\n• As páginas do mushaf de Medina em sua própria caligrafia, virando a página ou com rolagem vertical.\n• Outras sete riwayat (Warsh, Qalun, Shu'bah, ad-Duri, as-Susi, al-Bazzi e Qunbul), lidas na mesma página do mushaf.\n• Toque e segure uma aya: tafsir, audição, cópia, compartilhamento como texto ou imagem, divisores coloridos, destaques e suas notas.\n• Toque e segure o nome de uma sura: mequense ou medinense, o número de suas ayat e palavras, e sua ordem no mushaf e na revelação.\n• Toque duas vezes em uma palavra: seu significado nos livros de vocabulário do Alcorão.\n• Índice de suras, juz e marcadores, e busca nas ayat.\n• Modo noturno, virada automática de página, cronômetro de leitura e estatísticas de leitura.\n\nVERIFICAÇÃO DE RECITAÇÃO E MEMORIZAÇÃO\n• Recite de memória e o app acompanha você palavra por palavra. Funciona sem internet.\n• Palavras certas, erradas e puladas ficam coloridas, com um resumo ao terminar e um registro dos seus erros.\n• O ponto lembra a aya quando você para.\n• Teste com o texto oculto, memorização por repetição, um mapa de memorização e planos de memorização e de khatma.\n\nTAFSIR E LIVROS\n• Al-Muyassar, Al-Mukhtasar, As-Sa'di, Ibn Kathir, Al-Baghawi, At-Tabari e outros, e traduções dos significados do Alcorão em muitos idiomas.\n• O tafsir exibido sob cada aya, com mais de um livro ao mesmo tempo.\n• Tafsir em áudio, aya por aya.\n\nOUVIR\n• Muitos recitadores, murattal e mujawwad, com repetição de aya, reprodução contínua e reprodução em segundo plano.\n• \"Assistir\": a aya com seu tafsir ou tradução enquanto o recitador lê.\n\nEXPLORAR\n• Horários de oração e direção da qibla, adhkar da manhã, da noite e de dormir, súplicas do Alcorão e da Sunna, os Nomes de Allah explicados, um contador de tasbih e o calendário islâmico.\n\nTudo funciona sem conta (a conta é opcional, só para \"Durar\") e sem anúncios.",
+ "news": "• O app no seu idioma: a interface vem em muitos idiomas, escolhidos na primeira página ou conforme o idioma do seu telefone.\n• Nas listas de traduções: primeiro o árabe, depois o inglês, depois o idioma do seu telefone.\n• As sete riwayat (Warsh, Qalun e as demais) são lidas na própria página do mushaf.\n• Tafsirs, traduções e livros da biblioteca abrem em sua própria página, e sua khatma fica onde estava.\n• Melhorias e correções.",
+ "play_news": "• O app no seu idioma: a interface vem em muitos idiomas.\n• Traduções na ordem: árabe, inglês e depois o idioma do seu telefone.\n• As sete riwayat na própria página do mushaf.\n• Melhorias e correções.",
+ "caps": {
+  "01_mushaf": "O Alcorão Sagrado no mushaf de Medina",
+  "12_watch": "Veja a aya e seu tafsir enquanto o recitador lê",
+  "02_tasmee": "Recite de memória e o app acompanha você",
+  "13_tafsir": "Cada aya com seu tafsir ou tradução",
+  "04_ayah": "Toque em uma aya: tafsir e recitação",
+  "05_listen": "Ouça os grandes recitadores, sem interrupção",
+  "14_riwaya": "Outras sete riwayat: Warsh, Qalun e mais",
+  "03_browse": "Seus adhkar, khatma e orações em uma página",
+  "09_durar": "“Durar”: joias dos leitores, do Alcorão e dos livros",
+  "10_night": "Um modo noturno que descansa os olhos",
+  "06_library": "Uma biblioteca de tafsirs e livros de sábios",
+  "07_prayer": "Horários de oração com vozes de adhan escolhidas",
+  "08_adhkar": "Adhkar da manhã e da noite, do Alcorão e da Sunna"
+ }
+}

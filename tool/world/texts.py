@@ -48,7 +48,9 @@ def pack(code):
 
 def main():
     out, want = sys.argv[1], sys.argv[2:]
-    codes = sorted(set(L['apple'].values()) | set(L['play'].values()))
+    # الأشهر أولاً (ترتيب tool/i18n/langs.tsv): المحرّك يقدّم ما طُلب منه بترتيب طلبه، فيُطلب منه بهذا الترتيب
+    order = ['ar', 'en'] + [l.split('\t')[0] for l in open(ROOT + '/tool/i18n/langs.tsv', encoding='utf-8') if l.strip() and not l.startswith('#')]
+    codes = sorted(set(L['apple'].values()) | set(L['play'].values()), key=lambda c: (order.index(c) if c in order else 999, c))
     if want:
         codes = [c for c in codes if c in want]
     en = {k: e for k, e, a, m in KEYS}
@@ -61,17 +63,20 @@ def main():
         elif c == 'en':
             src, n = en, len(FIELDS)
         else:
-            p, src, n = pack(c), dict(en), 0
+            h, src, n = {}, dict(en), 0
             hand = HERE + '/hand/' + c + '.json'
             if os.path.exists(hand):  # المكتوب باليد يُقدَّم على المحرّك
                 hj = json.load(open(hand, encoding='utf-8'))
                 for f, v in hj.items():
                     f = {'news': NEWS, 'play_news': PLAY_NEWS}.get(f, f)
                     if f in mx and isinstance(v, str) and v.strip():
-                        p[f] = v.strip()
+                        h[f] = v.strip()
                 for sh, v in (hj.get('caps') or {}).items():
                     if v.strip():
-                        p['cap_' + sh] = v.strip()
+                        h['cap_' + sh] = v.strip()
+            # ما اكتمل باليد لا يُطلب من المحرّك، فيبقى جهده لما لم يُكتب
+            p = {} if all(h.get(f) and len(h[f]) <= mx[f] for f in FIELDS) else pack(c)
+            p.update(h)
             for f in FIELDS:
                 v = (p.get(f) or '').strip()
                 if v and len(v) <= mx[f]:
@@ -85,7 +90,8 @@ def main():
                 'title': 'تبيان القرآن' if c == 'ar' else NAME, 'subtitle': src['subtitle'], 'promo': src['promo'],
                 'keywords': src['keywords'], 'short': src['short'], 'full': src['full'], 'news': src[NEWS], 'play_news': src[PLAY_NEWS],
                 'banner_tag': src['banner_tag'], 'holy_quran': src['holy_quran'], 'caps': caps}
-        print('%-4s %2d/%d %s | %s' % (c, n, len(FIELDS), 'ready' if T[c]['ready'] else '-----', T[c]['subtitle']))
+        lack = '' if c in ('ar', 'en') else ' '.join('%s%s' % (f, '(%d>%d)' % (len(p[f].strip()), mx[f]) if (p.get(f) or '').strip() else '') for f in FIELDS if not (p.get(f) or '').strip() or len(p[f].strip()) > mx[f])
+        print('%-4s %2d/%d %s | %s%s' % (c, n, len(FIELDS), 'ready' if T[c]['ready'] else '-----', T[c]['subtitle'], ' | lacks: ' + lack if lack and n else ''))
     json.dump(T, open(out, 'w', encoding='utf-8'), ensure_ascii=False)
     try:  # حال محرّك الترجمة: كم استعمل اليوم، وهل ينتظر، وآخر اعتذار
         rq = urllib.request.Request(API + 'status', headers={'User-Agent': 'Mozilla/5.0 tibyan-store'})

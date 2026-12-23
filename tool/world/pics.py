@@ -4,8 +4,10 @@
 لكل لغة جاهزة مجلد <المخرج>/<الرمز>/ فيه phone_01..10.jpg (آيفون)، ipad_01..10.jpg، play_01..08.jpg، fg.jpg (صورة جوجل العريضة).
 اللغات المكتوبة من اليمين تأخذ صور الواجهة العربية، والباقي صور الواجهة الإنجليزية. الخط يختاره النظام بحسب اللغة (Noto).
 """
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile, unicodedata
 from concurrent.futures import ThreadPoolExecutor
+
+from fontTools.ttLib import TTFont
 
 TEXTS, SRC_AR, SRC_EN, OUT = sys.argv[1:5]
 ONLY = sys.argv[5:]
@@ -17,20 +19,67 @@ ARABIC = {'ur', 'fa', 'ps', 'ckb', 'sd', 'ug'}
 AR_FONT = os.environ.get('AR_FONT', '')
 
 
-def font(code):
-    """ملف الخط العريض الذي يكتب هذه اللغة، ورقمه إن كان في مجموعة خطوط"""
-    pat = 'Noto Sans Arabic:bold' if code in ARABIC else 'Noto Sans:lang=%s:bold' % FC.get(code, code)
-    r = subprocess.run(['fc-match', '-f', '%{file}|%{index}', pat], capture_output=True, text=True).stdout.strip()
-    f, _, i = r.partition('|')
-    return f, i or '0'
+_cmaps = {}
+
+
+def cmap(f, idx):
+    """الحروف التي يكتبها هذا الخط"""
+    k = (f, str(idx))
+    if k not in _cmaps:
+        try:
+            _cmaps[k] = set(TTFont(f, fontNumber=int(idx), lazy=True).getBestCmap())
+        except Exception:
+            _cmaps[k] = set()
+    return _cmaps[k]
+
+
+def need(text):
+    """حروف النص التي لا بد أن يكتبها الخط (غير الفراغ وعلامات الاتجاه الخفية)"""
+    return {ord(c) for c in text if not c.isspace() and unicodedata.category(c) != 'Cf' and not 0xFE00 <= ord(c) <= 0xFE0F}
+
+
+def fc(*a):
+    return subprocess.run(['fc-match', *a], capture_output=True, text=True).stdout
+
+
+def font(code, text):
+    """ملف الخط العريض الذي يكتب كل حروف هذه اللغة فعلاً، ورقمه إن كان في مجموعة خطوط، وما لا يكتبه منها.
+    يُجرَّب خط Noto المعتاد أولاً، ثم خطوط النظام مرتّبة بحسب اللغة؛ فلا تخرج صورة فيها مربعات مكان الحروف."""
+    want = need(text)
+    lang = FC.get(code, code)
+    cands = []
+    for pat in (['Noto Sans Arabic:bold'] if code in ARABIC else []) + ['Noto Sans:lang=%s:bold' % lang, 'Noto Sans:bold']:
+        f, _, i = fc('-f', '%{file}|%{index}', pat).strip().partition('|')
+        if f:
+            cands.append((f, i or '0'))
+    rest = []
+    for l in fc('-s', '-f', '%{file}|%{index}|%{family}|%{style}\n', ':lang=%s:bold' % lang).splitlines()[:400]:
+        f, i, fam, sty = (l.split('|') + ['', '', ''])[:4]
+        if not f or 'Noto' not in fam or 'Bold' not in sty or any(x in fam + sty for x in ('Mono', 'Italic', 'Condensed', 'Display', 'Symbols', 'Emoji')):
+            continue
+        rest.append((0 if 'Sans' in fam and 'UI' not in fam else 1, len(rest), f, i or '0'))
+    cands += [(f, i) for _, _, f, i in sorted(rest)]
+    best = None
+    for f, i in cands:
+        miss = want - cmap(f, i)
+        if not miss:
+            return f, i, set()
+        if best is None or len(miss) < len(best[2]):
+            best = (f, i, miss)
+    return best or ('', '0', want)
 
 
 def one(code):
     t = T[code]
     src = SRC_AR if t['dir'] == 'rtl' else SRC_EN
     out = os.path.join(OUT, code)
+    words = ' '.join(list(t['caps'].values()) + [t['holy_quran'], t['banner_tag']])
+    f, idx, miss = font(code, words)
+    if miss:  # لا خط يكتب حروفها كلها: لا تُصنع صورها (تُذكر في التقرير) خيرٌ من مربعات مكان الحروف
+        print(code, 0, 'pictures: NO FONT for', ''.join(chr(x) for x in sorted(miss))[:40], '| best', os.path.basename(f), flush=True)
+        return code, 0, [('font', 'no font writes: ' + ' '.join('U+%04X' % x for x in sorted(miss))[:200])]
     os.makedirs(out, exist_ok=True)
-    f, idx = font(code)
+    nf = fc('-f', '%{file}', 'Noto Sans:bold').strip()  # اسم التطبيق بالحرف اللاتيني دائماً
     tj = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8')
     json.dump(t['caps'], tj, ensure_ascii=False)
     tj.close()
@@ -48,7 +97,8 @@ def one(code):
             os.replace(os.path.join(play, x), os.path.join(out, x.replace('phone_', 'play_')))
         os.rmdir(play)
     r = subprocess.run([sys.executable, 'tool/play_banner.py', src, os.path.join(out, 'fg.jpg')], cwd=ROOT, capture_output=True, text=True,
-                       env=dict(env, NAME=t['title'], LINE1=t['holy_quran'], TAG=t['banner_tag'], FOOT='تبيان القرآن', FOOT_FONT=AR_FONT or f))
+                       env=dict(env, NAME=t['title'], LINE1=t['holy_quran'], TAG=t['banner_tag'], FOOT='تبيان القرآن', FOOT_FONT=AR_FONT or f,
+                                **({'NAME_FONT': nf} if nf and not need(t['title']) - cmap(nf, 0) else {})))
     if r.returncode:
         log.append(('banner', (r.stderr or r.stdout)[-300:]))
     os.unlink(tj.name)
@@ -62,5 +112,7 @@ print('making pictures for', len(codes), 'languages', flush=True)
 with ThreadPoolExecutor(max_workers=int(os.environ.get('JOBS', '4'))) as ex:
     res = list(ex.map(one, codes))
 bad = [c for c, n, log in res if log or n < 29]
-print('made', len(res), '| not complete:', bad or 'none')
-sys.exit(1 if bad and len(bad) > len(res) // 3 else 0)
+nofont = [c for c, n, log in res if log and log[0][0] == 'font']
+print('made', len(res) - len(nofont), '| no font:', nofont or 'none', '| not complete:', [c for c in bad if c not in nofont] or 'none')
+real = [c for c in bad if c not in nofont]
+sys.exit(1 if real and len(real) > len(res) // 3 else 0)

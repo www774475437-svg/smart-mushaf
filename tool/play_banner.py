@@ -1,7 +1,8 @@
 """The wide picture at the head of the Google Play page (1024x500): a deep ground with a gold
 lattice, the name in light and gold, and three tilted phones with the strongest pages.
 usage: play_banner.py <shots dir> <out file>
-For another language (tool/world): NAME, LINE1, TAG, FOOT (the four lines), DIRN, LNG, BOLD, FIDX, and FOOT_FONT for the last line."""
+For another language (tool/world): NAME, LINE1, TAG, FOOT (the four lines), DIRN, LNG, BOLD, FIDX, NAME_FONT for the name in Latin
+letters, and FOOT_FONT for the last line."""
 import os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -106,7 +107,7 @@ c.alpha_composite(ring)
 c.paste(ic, (cx - isz // 2, 58 * S), m)
 d = ImageDraw.Draw(c)
 kw = {'direction': DIRN, 'language': LNG}
-line(d, cx, 176 * S, E.get('NAME', 'تبيان القرآن'), 62, (250, 244, 230), **({'direction': 'ltr'} if E.get('NAME') else kw))
+line(d, cx, 176 * S, E.get('NAME', 'تبيان القرآن'), 62, (250, 244, 230), path=E.get('NAME_FONT'), **({'direction': 'ltr'} if E.get('NAME') else kw))
 line(d, cx, 268 * S, E.get('LINE1', 'القرآن الكريم'), 36, (226, 186, 104), **kw)
 # a thin gold rule, as under a printed heading
 d.line([(cx - 120 * S, 330 * S), (cx + 120 * S, 330 * S)], fill=(214, 170, 90, 170), width=2 * S // 2)
