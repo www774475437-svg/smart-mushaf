@@ -9,7 +9,7 @@
   python3 tool/world/texts.py <out.json> [رموز…]
 يكتب {code: {dir, ready, done, total, title, subtitle, promo, keywords, short, full, news, play_news, banner_tag, holy_quran, caps: {shot: words}}}
 """
-import json, os, re, sys, time, urllib.request
+import json, os, re, sys, time, unicodedata, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(HERE + '/../..')
@@ -28,6 +28,43 @@ last = lambda pre: max((k for k, *_ in KEYS if re.fullmatch(pre + r'_\d+', k)), 
 NEWS, PLAY_NEWS = last('news'), last('play_news')
 SHOTS = [a['shot'] for a in json.load(open(ROOT + '/tool/store_art.json', encoding='utf-8'))]
 FIELDS = ['subtitle', 'promo', 'keywords', 'short', 'full', NEWS, PLAY_NEWS, 'banner_tag', 'holy_quran'] + ['cap_' + s for s in SHOTS]
+
+
+# كتابة كل لغة: ترجمة جاءت بحروف لغة أخرى (لاوية بحروف تايلندية، كنادية فيها عربية وهندية) ليست ترجمتها، فلا تُرفع
+OWN = {'hi': 'DEVANAGARI', 'mr': 'DEVANAGARI', 'ne': 'DEVANAGARI', 'bn': 'BENGALI', 'as': 'BENGALI', 'gu': 'GUJARATI', 'pa': 'GURMUKHI',
+       'ta': 'TAMIL', 'te': 'TELUGU', 'ml': 'MALAYALAM', 'kn': 'KANNADA', 'or': 'ORIYA', 'si': 'SINHALA', 'th': 'THAI', 'lo': 'LAO',
+       'km': 'KHMER', 'my': 'MYANMAR', 'ka': 'GEORGIAN', 'hy': 'ARMENIAN', 'el': 'GREEK', 'zh': 'CJK', 'zht': 'CJK',
+       'ja': 'CJK HIRAGANA KATAKANA', 'ko': 'HANGUL CJK', 'am': 'ETHIOPIC', 'ti': 'ETHIOPIC', 'dv': 'THAANA',
+       'ru': 'CYRILLIC', 'uk': 'CYRILLIC', 'be': 'CYRILLIC', 'bg': 'CYRILLIC', 'sr': 'CYRILLIC', 'mk': 'CYRILLIC', 'kk': 'CYRILLIC',
+       'ky': 'CYRILLIC', 'mn': 'CYRILLIC', 'tg': 'CYRILLIC', 'tt': 'CYRILLIC', 'ba': 'CYRILLIC', 'ce': 'CYRILLIC',
+       'ur': 'ARABIC', 'fa': 'ARABIC', 'ckb': 'ARABIC', 'ps': 'ARABIC', 'sd': 'ARABIC', 'ug': 'ARABIC'}
+SCRIPTS = ('LATIN', 'ARABIC', 'CYRILLIC', 'DEVANAGARI', 'BENGALI', 'GUJARATI', 'GURMUKHI', 'TAMIL', 'TELUGU', 'MALAYALAM', 'KANNADA', 'ORIYA',
+           'SINHALA', 'THAI', 'LAO', 'KHMER', 'MYANMAR', 'GEORGIAN', 'ARMENIAN', 'GREEK', 'HANGUL', 'HIRAGANA', 'KATAKANA', 'ETHIOPIC', 'THAANA', 'HEBREW')
+
+
+def script(ch):
+    if ch in '\u0964\u0965':  # الوقفة الهندية تكتبها لغات الهند كلها
+        return None
+    try:
+        n = unicodedata.name(ch)
+    except ValueError:
+        return None
+    for x in SCRIPTS:
+        if n.startswith(x):
+            return x
+    return 'CJK' if n.startswith('CJK') or 'IDEOGRAPH' in n else None
+
+
+def foreign(code, words):
+    """نسبة الحروف التي ليست من كتابة هذه اللغة ولا لاتينية، في كلام صورها وسطرها القصير"""
+    own = set(OWN.get(code, 'LATIN').split()) | {'LATIN'}
+    all_, bad = 0, 0
+    for ch in words:
+        x = script(ch)
+        if x:
+            all_ += 1
+            bad += x not in own
+    return bad / all_ if all_ else 0.0
 
 
 def pack(code):
@@ -91,6 +128,16 @@ def main():
                 'title': 'تبيان القرآن' if c == 'ar' else NAME, 'subtitle': src['subtitle'], 'promo': src['promo'],
                 'keywords': src['keywords'], 'short': src['short'], 'full': src['full'], 'news': src[NEWS], 'play_news': src[PLAY_NEWS],
                 'banner_tag': src['banner_tag'], 'holy_quran': src['holy_quran'], 'caps': caps}
+        if c not in ('ar', 'en') and T[c]['ready']:
+            said = ' '.join([T[c]['subtitle'], T[c]['promo'], T[c]['short']] + list(caps.values()))
+            twin = next((o for o in T if o not in ('ar', 'en', c) and T[o]['ready']
+                         and sum(1 for sh in SHOTS if T[o]['caps'][sh] == caps[sh]) >= 6), None)
+            if foreign(c, said) > 0.005:
+                T[c]['ready'] = False
+                print('%-4s NOT its own writing: %d%% of its letters are another language\'s' % (c, round(foreign(c, said) * 100)))
+            elif twin:
+                T[c]['ready'] = False
+                print('%-4s NOT its own words: the same as %s' % (c, twin))
         lack = '' if c in ('ar', 'en') else ' '.join('%s%s' % (f, '(%d>%d)' % (len(p[f].strip()), mx[f]) if (p.get(f) or '').strip() else '') for f in FIELDS if not (p.get(f) or '').strip() or len(p[f].strip()) > mx[f])
         print('%-4s %2d/%d %s | %s%s' % (c, n, len(FIELDS), 'ready' if T[c]['ready'] else '-----', T[c]['subtitle'], ' | lacks: ' + lack if lack and n else ''))
     # «ما الجديد» في هذا الإصدار مكتوب باليد لكل لغة (tool/world/whatsnew.json): لا يُذكر فيه إلا ما في الإصدار فعلاً.

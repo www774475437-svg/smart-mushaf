@@ -175,6 +175,10 @@ if ver is None:
     print('FAILED: no version open for changes')
     sys.exit(0)
 vid = ver['id']
+# a version already open takes the number of the build that will go in it (a build enters only the version of its own number)
+if e.get('NEW_VERSION') and ver['attributes'].get('versionString') != e['NEW_VERSION']:
+    ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid,
+       'attributes': {'versionString': e['NEW_VERSION']}}}), 'version renamed from %s to %s' % (ver['attributes'].get('versionString'), e['NEW_VERSION']))
 ok(api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid,
    'attributes': {'copyright': '2026 أبو عبد الرحمن الأثري', 'releaseType': 'AFTER_APPROVAL'}}}), 'copyright and release after approval')
 
