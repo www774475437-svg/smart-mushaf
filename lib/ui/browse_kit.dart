@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoSliverRefreshControl, RefreshIndicatorMode;
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl, RefreshIndicatorMode;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -80,6 +80,139 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
+/// The dark pane that heads a page of doing (reciting, a test): the warm dark of the head of «أخطائي»,
+/// with pale gold for what matters on it.
+class DarkHead extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  const DarkHead({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(16, 18, 16, 16)});
+
+  /// The pale gold of the words and marks on the dark panes.
+  static const Color gold = Color(0xFFF1D9A6);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          gradient: const LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF1C1914)],
+          ),
+          boxShadow: const [BoxShadow(color: Color(0x24000000), blurRadius: 18, offset: Offset(0, 8))],
+        ),
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+}
+
+/// A choice on a dark pane: its name small above it, and the choice itself under the name.
+class DarkField extends StatelessWidget {
+  final String label;
+  final Widget child;
+  const DarkField({super.key, required this.label, required this.child});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 1),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: DarkHead.gold, height: 1.3)),
+          ),
+          child,
+        ]),
+      );
+}
+
+/// The pale gold button of the dark panes: the one press that begins what the pane is about.
+class GoldButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final double height;
+  const GoldButton({super.key, required this.label, this.icon, this.onTap, this.height = 52});
+  @override
+  Widget build(BuildContext context) => Pulse(
+        low: 0.97,
+        child: Material(
+          color: const Color(0xFFF6E3B8),
+          borderRadius: BorderRadius.circular(height / 2),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(height / 2),
+            onTap: onTap == null
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    onTap!();
+                  },
+            child: SizedBox(
+              height: height,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (icon != null) ...[Icon(icon, size: 21, color: const Color(0xFF3F3220)), const SizedBox(width: 8)],
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF3F3220))),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+/// What tells one test from another wherever it shows: its own mark and colour, its name, and a line
+/// about what it asks.
+class TestLook {
+  final IconData icon;
+  final Color tone;
+  final String name, line;
+  const TestLook(this.icon, this.tone, this.name, this.line);
+}
+
+const kLookComplete = TestLook(Sf.quiz_rounded, Color(0xFFE08A1E), 'اختبار أكمل الآية', 'اختر تكملة الآية أو الآية التي بعدها');
+const kLookAlike = TestLook(Sf.difference_rounded, Color(0xFF5856D6), 'اختبار المتشابهات', 'الآيات التي يشتبه بعضها ببعض');
+const kLookHifz = TestLook(Sf.school_rounded, Color(0xFF2E9E5B), 'اختبار الحفظ', 'ثمانية أنواع: التالية والسابقة والكلمة الناقصة والترتيب وغيرها');
+const kLookMistakes = TestLook(Sf.fact_check_rounded, Color(0xFFD0483F), 'أسئلة أخطائي', 'ما أخطأت فيه يعود أسئلةً حتى تتقنه');
+const kLookFirst = TestLook(Sf.format_quote_rounded, Color(0xFF1F8FA6), 'اختبار أول الآية', 'يظهر أول الآية وتكملها من حفظك');
+
+/// The looks of the tests of QuizScreen, by its kind.
+const List<TestLook> kQuizLooks = [kLookComplete, kLookAlike, kLookHifz, kLookMistakes];
+
+/// The head of a test's page: its mark in its own colour, its name and what it asks, so that no test
+/// is taken for another; what the page adds (the result so far) lies under them in the same card.
+class TestHead extends StatelessWidget {
+  final TestLook look;
+  final String? line;
+  final Widget? below;
+  const TestHead({super.key, required this.look, this.line, this.below});
+  @override
+  Widget build(BuildContext context) => SoftCard(
+        tint: look.tone,
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            TintSquare(look.icon, look.tone, size: 48),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr(look.name), style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, height: 1.5)),
+                Text(line ?? tr(look.line), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+              ]),
+            ),
+          ]),
+          if (below != null) ...[const SizedBox(height: 12), below!],
+        ]),
+      );
+}
+
 /// Rows of a list inside one card, each with a title and an arrow.
 class RowsCard extends StatelessWidget {
   final List<(String, String?, VoidCallback)> rows;
@@ -135,10 +268,25 @@ class TextSizeButton extends StatelessWidget implements PaneMarks {
   }
 
   @override
-  List<(Widget, VoidCallback?, String?, Color?)> marksFor(BuildContext context) => [(const Icon(CupertinoIcons.textformat_size), _step, tr('حجم الخط'), null)];
+  List<(Widget, VoidCallback?, String?, Color?)> marksFor(BuildContext context) => [(const SizeMark(), _step, tr('حجم الخط'), null)];
 
   @override
-  Widget build(BuildContext context) => IconButton(tooltip: tr('حجم الخط'), onPressed: _step, icon: const Icon(CupertinoIcons.textformat_size));
+  Widget build(BuildContext context) => IconButton(tooltip: tr('حجم الخط'), onPressed: _step, icon: const SizeMark());
+}
+
+/// The mark of the size of the letters: the letter of the app's own language small and large («ع ع» in
+/// Arabic, «A A» only where the interface is in English), the same mark wherever the size is changed.
+class SizeMark extends StatelessWidget {
+  const SizeMark({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final c = brownOf(context);
+    return Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+      Text(tr('ع'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c, height: 1.2)),
+      const SizedBox(width: 2),
+      Text(tr('ع'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: c, height: 1.2)),
+    ]);
+  }
 }
 
 /// Small quiet buttons under a text: copy and share. In a top line they sit in its pane of glass.

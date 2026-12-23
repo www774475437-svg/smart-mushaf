@@ -45,15 +45,15 @@ void showTasmeeRangeSheet(BuildContext context) {
               const SizedBox(height: 10),
               Center(
                 child: bySurah
-                    ? DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
+                    ? GlassPick<int>(
                         value: surah,
-                        items: [for (var i = 1; i <= 114; i++) DropdownMenuItem(value: i, child: Text('${ar(i)}. ${surahName(i)}'))],
-                        onChanged: (v) => set(() => surah = v ?? surah),
+                        items: [for (var i = 1; i <= 114; i++) (i, '${ar(i)}. ${surahName(i)}')],
+                        onChanged: (v) => set(() => surah = v),
                       )
-                    : DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
+                    : GlassPick<int>(
                         value: juz,
-                        items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text('الجزء ${ar(j)}'))],
-                        onChanged: (v) => set(() => juz = v ?? juz),
+                        items: [for (var j = 1; j <= 30; j++) (j, 'الجزء ${ar(j)}')],
+                        onChanged: (v) => set(() => juz = v),
                       ),
               ),
               const SizedBox(height: 6),
@@ -112,28 +112,63 @@ class AchievementsScreen extends StatelessWidget {
             qr += v[0];
             tp += v[2];
           }
+          final dhikr = st.dayDhikr.values.fold<int>(0, (a, b) => a + b);
+          final surahs = st.memorized.length;
+          // the last juz: the surahs from النبأ to الناس
+          final amma = st.memorized.where((x) => x >= 78).length;
           final groups = <String, List<_Badge>>{
             'المداومة': [
               _Badge('ثلاثة أيام متتالية', 'اقرأ ثلاثة أيام بلا انقطاع', Sf.local_fire_department_rounded, st.streak, 3),
               _Badge('أسبوع متصل', 'سبعة أيام بلا انقطاع', Sf.local_fire_department_rounded, st.streak, 7),
               _Badge('شهر متصل', 'ثلاثون يومًا بلا انقطاع', Sf.local_fire_department_rounded, st.streak, 30),
+              _Badge('مئة يوم متصلة', 'مئة يوم بلا انقطاع', Sf.local_fire_department_rounded, st.streak, 100),
+              _Badge('عام مع القرآن', 'ثلاث مئة وخمسة وستون يومًا بلا انقطاع', Sf.local_fire_department_rounded, st.streak, 365),
+              _Badge('خمسون يومًا', 'اقرأ في خمسين يومًا ولو متفرقة', Sf.event_available_rounded, st.totalDays, 50),
+              _Badge('مئتا يوم', 'اقرأ في مئتي يوم ولو متفرقة', Sf.event_available_rounded, st.totalDays, 200),
             ],
             'القراءة': [
               _Badge('جزء كامل', 'اقرأ عشرين صفحة', Sf.menu_book_rounded, read, 20),
               _Badge('مئة صفحة', 'اقرأ مئة صفحة', Sf.menu_book_rounded, read, 100),
+              _Badge('نصف المصحف', 'اقرأ ثلاث مئة وصفحتين', Sf.menu_book_rounded, read, 302),
               _Badge('ختمة', 'اقرأ ست مئة وأربع صفحات', Sf.auto_stories_rounded, read, 604),
+              _Badge('ثلاث ختمات', 'اقرأ ألفًا وثماني مئة واثنتي عشرة صفحة', Sf.auto_stories_rounded, read, 1812),
+              _Badge('عشر ختمات', 'اقرأ ستة آلاف وأربعين صفحة', Sf.auto_stories_rounded, read, 6040),
             ],
             'الحفظ والتسميع': [
               _Badge('أول صفحة متقنة', 'سمِّع صفحة بلا أخطاء', Sf.verified_rounded, strong, 1),
+              _Badge('عشر صفحات متقنة', 'عشر صفحات بلا أخطاء', Sf.verified_rounded, strong, 10),
               _Badge('جزء متقن', 'عشرون صفحة بلا أخطاء', Sf.verified_rounded, strong, 20),
               _Badge('خمسة أجزاء', 'مئة صفحة بلا أخطاء', Sf.workspace_premium_rounded, strong, 100),
+              _Badge('عشرة أجزاء', 'مئتا صفحة بلا أخطاء', Sf.workspace_premium_rounded, strong, 200),
+              _Badge('نصف القرآن', 'ثلاث مئة وصفحتان بلا أخطاء', Sf.workspace_premium_rounded, strong, 302),
               _Badge('حافظ', 'المصحف كله بلا أخطاء', Sf.workspace_premium_rounded, strong, 604),
               _Badge('خمسون تسميعًا', 'سمِّع خمسين صفحة', Sf.mic_rounded, tp, 50),
+              _Badge('مئتا تسميع', 'سمِّع مئتي صفحة', Sf.mic_rounded, tp, 200),
+              _Badge('ألف تسميع', 'سمِّع ألف صفحة', Sf.mic_rounded, tp, 1000),
+            ],
+            'السور المحفوظة': [
+              _Badge('أول سورة', 'علِّم سورة أتممت حفظها', Sf.bookmark_added_rounded, surahs, 1),
+              _Badge('عشر سور', 'عشر سور أتممت حفظها', Sf.bookmark_added_rounded, surahs, 10),
+              _Badge('جزء عمّ', 'سور الجزء الثلاثين كلها', Sf.military_tech_rounded, amma, 37),
+              _Badge('خمسون سورة', 'خمسون سورة أتممت حفظها', Sf.military_tech_rounded, surahs, 50),
+              _Badge('المصحف كله', 'السور المئة والأربع عشرة', Sf.military_tech_rounded, surahs, 114),
             ],
             'الاختبارات': [
               _Badge('خمسون جوابًا صحيحًا', 'في أي اختبار', Sf.quiz_rounded, qr, 50),
               _Badge('خمس مئة جواب صحيح', 'في أي اختبار', Sf.quiz_rounded, qr, 500),
+              _Badge('ألفا جواب صحيح', 'في أي اختبار', Sf.quiz_rounded, qr, 2000),
               _Badge('بلا أخطاء', 'أجب عن كل «أسئلة أخطائي»', Sf.task_alt_rounded, st.mistakes.isEmpty && qr > 0 ? 1 : 0, 1),
+            ],
+            'الأذكار': [
+              _Badge('مئة ذكر', 'اضغط عدّاد الأذكار مئة مرة', Sf.spa_outlined, dhikr, 100),
+              _Badge('ألف ذكر', 'ألف ذكر في الأذكار', Sf.spa_outlined, dhikr, 1000),
+              _Badge('عشرة آلاف ذكر', 'عشرة آلاف ذكر في الأذكار', Sf.spa_outlined, dhikr, 10000),
+            ],
+            'التدبر': [
+              _Badge('أول ملاحظة', 'اكتب ملاحظة على آية', Sf.sticky_note_2_rounded, st.notes.length, 1),
+              _Badge('عشرون ملاحظة', 'عشرون ملاحظة على الآيات', Sf.sticky_note_2_rounded, st.notes.length, 20),
+              _Badge('عشر علامات', 'ضع عشر علامات في المصحف', Sf.bookmarks_rounded, st.bookmarks.length, 10),
+              _Badge('خمسون آية ملوّنة', 'لوِّن خمسين آية', Sf.palette_rounded, st.highlights.length, 50),
             ],
           };
           final all = groups.values.expand((e) => e).toList();

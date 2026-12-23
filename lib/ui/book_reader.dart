@@ -207,6 +207,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         isScrollControlled: true,
         showDragHandle: true,
         builder: (ctx) => DraggableScrollableSheet(
+          controller: SheetGrip.of(ctx),
           expand: false,
           initialChildSize: size,
           maxChildSize: 1.0,

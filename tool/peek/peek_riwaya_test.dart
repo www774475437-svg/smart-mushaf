@@ -92,9 +92,9 @@ void main() {
     }
 
     final col = pageColors(AppSettings.I.theme);
-    Future<void> shot(String name, int page, {int? selected}) async {
+    Future<void> shot(String name, int page, {int? selected, Size size = const Size(393, 760)}) async {
       final key = GlobalKey();
-      t.view.physicalSize = const Size(393, 760) * 3;
+      t.view.physicalSize = size * 3;
       t.view.devicePixelRatio = 3;
       await t.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -131,6 +131,12 @@ void main() {
     }
 
     await shot('mushaf_hafs_3', 3);
+    // the two opening pages, upright and with the phone on its side: the lines must not reach into each other
+    for (final p in [1, 2]) {
+      await shot('mushaf_hafs_$p', p);
+      await shot('side_hafs_$p', p, size: const Size(852, 393));
+    }
+    await shot('side_hafs_3', 3, size: const Size(852, 393));
     for (final e in books.entries) {
       expect(MushafLayout.I.showBook(e.value), isTrue);
       expect(MushafLayout.I.riwayaOn, isTrue);
@@ -170,6 +176,7 @@ void main() {
       expect(info.bands.length, lines.where((l) => l.kind == 'w').length, reason: 'lines of شعبة page $p');
       expect(handCells(info, lines), isNotNull, reason: 'places of شعبة page $p');
       await shot('hand_shouba_$p', p);
+      await shot('side_hand_shouba_$p', p, size: const Size(852, 393));
     }
     RiwayaHand.debugDir = null;
     await t.runAsync(() => MushafLayout.I.setRiwaya('hafs'));

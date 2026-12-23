@@ -40,7 +40,12 @@ class TasmeeScreen extends StatefulWidget {
   final String? rangeName;
   /// Begins listening as soon as the page opens (he pressed the reciting button to come here).
   final bool autoStart;
-  const TasmeeScreen({super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false});
+
+  /// Shows the two tabs at the head («الصفحة كاملة» and «آية آية»): he came from «الحفظ والتسميع», where
+  /// the whole page is the first way and reciting ayah by ayah is one press away.
+  final bool verseTabs;
+  const TasmeeScreen(
+      {super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false, this.verseTabs = false});
 
   /// What the last finished recitation came to (right words, the others, when), for the pages that send him here to be examined.
   static (int, int, int)? lastResult;
@@ -90,6 +95,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   int? _slipTo; // shown under the page while he is still there
   String? _startKey; // the word he began at, when it is not the first asked for
   int _first = 0; // the first word asked for on this page
+
+  /// He has begun reciting a place in this sitting (some of its words came right, one after another):
+  /// from then on he is in that place, page after page, and no other place of the Quran is looked for
+  /// until he stops. Finding where he reads is for the beginning only.
+  bool _anchored = false;
   int _skipped = 0; // ayahs he jumped over on this page, shown under it
   int _sSkip = 0;
   int _tour = AppSettings.I.tasTourSeen ? -1 : 0; // which first-time tip is showing
@@ -184,6 +194,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     super.dispose();
   }
 
+  /// «آية آية»: the same passage (or the ayahs of this page) one ayah at a time, in this page's place.
+  void _toVerses() {
+    final pa = QuranData.I.pageAyahs[page];
+    if (pa.isEmpty && widget.fromG == null) return;
+    final a = widget.fromG ?? pa.first, b = widget.toG ?? pa.last;
+    Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => VoiceTestScreen(fromG: a, toG: b, pageTabs: true, rangeName: widget.rangeName)));
+  }
+
   void _build() {
     words = [];
     state.clear();
@@ -275,6 +294,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   Future<void> _toggle() async {
     if (on) {
       on = false;
+      _anchored = false;
       if (_offline) {
         await OfflineAsr.I.pause();
       } else {
@@ -559,6 +579,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       _slipTo = null;
     }
     idx = i;
+    if (!widget.follow && idx - _first > 3) _anchored = true;
     state
       ..clear()
       ..addAll(st);
@@ -602,13 +623,18 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   /// place alone, the page moves there and the following goes on from it. True when it moved.
   bool _leap(int heardLen, {List<String>? said, int least = 4, bool otherPage = false}) {
     if (!AppSettings.I.tasLeap || widget.toG != null || widget.fromG != null || _prompting) return false;
+    // once he has begun reciting a place he stays in it until he stops: another page is never opened
+    // under him (reading along is different: there the page follows him wherever he reads)
+    final stay = !widget.follow && _anchored;
+    if (stay && otherPage) return false;
     final sd = said ?? _stray;
     if (sd.length < least || idx >= words.length) return false;
     final q = QuranData.I;
     final loc = _loc ??= QuranLocator([for (var g = 0; g < q.ayahs.length; g++) q.cleanWords(g)]);
     final hit = loc.find(sd, minWords: least);
     if (hit == null) return false;
-    if (otherPage && q.ayahs[hit.g].page == page && q.ayahs[hit.endG].page == page) return false;
+    final here = q.ayahs[hit.g].page == page && q.ayahs[hit.endG].page == page;
+    if (otherPage && here) return false;
     // his own place explains the words as well: he repeated, or the engine garbled them
     final tail = sd.sublist(sd.length - (hit.n < sd.length ? hit.n : sd.length));
     for (var off = idx - tail.length - 2; off <= idx + 3; off++) {
@@ -618,6 +644,18 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         if (x >= 0 && x < words.length && sameWord(tail[k], words[x].norm)) m++;
       }
       if (m / tail.length >= 0.6) return false;
+    }
+    // the open page before any other: it is the page he opened, so the likelier place he means. When
+    // the same words stand anywhere on it they are not taken for another page; where he began on this
+    // page is found by the page's own search
+    if (!here) {
+      for (var off = 0; off + tail.length <= words.length; off++) {
+        var m = 0;
+        for (var k = 0; k < tail.length; k++) {
+          if (sameWord(tail[k], words[off + k].norm)) m++;
+        }
+        if (m / tail.length >= 0.75) return false;
+      }
     }
     final e0 = _wordOf(hit.endG, hit.endPos);
     if (e0 >= 0 && words[e0].g == hit.endG) {
@@ -640,6 +678,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       idx = e;
     } else {
+      if (stay) return false;
       // another page: what was recited here is kept, then the page of his recitation opens
       if (!widget.follow && idx > _first) {
         _saveMistakes();
@@ -1118,6 +1157,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   Future<void> _stopAll() async {
     on = false;
+    _anchored = false;
     await _stt.stop();
     await OfflineAsr.I.pause();
     if (mounted) setState(() => listening = false);
@@ -1411,6 +1451,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       ),
       body: Column(
         children: [
+          if (widget.verseTabs && !widget.follow)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
+              child: LensTabs(
+                selected: 0,
+                onChanged: (i) {
+                  if (i == 1) _toVerses();
+                },
+                items: [(null, tr('الصفحة كاملة')), (null, tr('آية آية'))],
+              ),
+            ),
           Expanded(
             // the page as a card, like every card of the app
             child: Padding(

@@ -244,40 +244,44 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
     final q = QuranData.I;
     Widget body;
     if (!started) {
-      body = ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, barRoom(context) + 20), children: [
-        Text(tr('يظهر لك أول الآية، وتكملها أنت من حفظك، ثم تكشفها لتتأكد.'), style: TextStyle(height: 1.8, fontSize: 15)),
-        const SizedBox(height: 14),
-        SegmentedButton<bool>(
-          segments: [ButtonSegment(value: false, label: Text(tr('سورة'))), ButtonSegment(value: true, label: Text(tr('جزء')))],
-          selected: {juz != null},
-          onSelectionChanged: (s) => setState(() => juz = s.first ? 30 : null),
+      Widget cap(String t) => Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Text(t, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: brownOf(context))),
+          );
+      body = ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
+        TestHead(look: kLookFirst, line: tr('يظهر لك أول الآية، وتكملها أنت من حفظك، ثم تكشفها لتتأكد.')),
+        const SizedBox(height: 18),
+        cap(tr('من أين تُسأل')),
+        SoftCard(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            LensTabs(
+              items: [(null, tr('سورة')), (null, tr('جزء'))],
+              selected: juz == null ? 0 : 1,
+              onChanged: (i) => setState(() => juz = i == 1 ? (juz ?? 30) : null),
+            ),
+            const SizedBox(height: 4),
+            if (juz == null)
+              GlassPick<int>(
+                wide: true,
+                value: surah,
+                items: [for (var i = 1; i <= 114; i++) (i, '${ar(i)}. ${surahName(i)}')],
+                onChanged: (v) => setState(() => surah = v),
+              )
+            else
+              GlassPick<int>(
+                wide: true,
+                value: juz!,
+                items: [for (var j = 1; j <= 30; j++) (j, 'الجزء ${ar(j)}')],
+                onChanged: (v) => setState(() => juz = v),
+              ),
+          ]),
         ),
-        const SizedBox(height: 12),
-        if (juz == null)
-          DropdownButtonFormField<int>(borderRadius: BorderRadius.circular(20), 
-            value: surah,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: tr('السورة'), border: OutlineInputBorder()),
-            items: [for (var s = 1; s <= 114; s++) DropdownMenuItem(value: s, child: Text('${ar(s)}. ${surahName(s)}'))],
-            onChanged: (v) => setState(() => surah = v ?? surah),
-          )
-        else
-          DropdownButtonFormField<int>(borderRadius: BorderRadius.circular(20), 
-            value: juz,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: tr('الجزء'), border: OutlineInputBorder()),
-            items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text('الجزء ${ar(j)}'))],
-            onChanged: (v) => setState(() => juz = v ?? juz),
-          ),
-        const SizedBox(height: 14),
-        Text(tr('عدد الأسئلة'), style: TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 8, children: [
-          for (final n in [5, 10, 20, 30])
-            ChoiceChip(label: Text(ar(n)), selected: count == n, onSelected: (_) => setState(() => count = n)),
-        ]),
-        const SizedBox(height: 22),
-        FilledButton.icon(onPressed: _start, icon: const Icon(Sf.play_arrow_rounded), label: Text(tr('ابدأ الاختبار'))),
+        const SizedBox(height: 18),
+        cap(tr('عدد الأسئلة')),
+        Pills<int>(values: const [5, 10, 20, 30], selected: count, label: (n) => ar(n), onChanged: (n) => setState(() => count = n)),
+        const SizedBox(height: 24),
+        SoftButton(label: tr('ابدأ الاختبار'), icon: Sf.play_arrow_rounded, onTap: _start),
       ]);
     } else if (qs.isEmpty) {
       body = Center(
@@ -325,7 +329,8 @@ class _FirstWordsScreenState extends State<FirstWordsScreen> {
       body = Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).padding.bottom),
         child: Column(children: [
-          LinearProgressIndicator(value: at / qs.length, minHeight: 6, borderRadius: BorderRadius.circular(6)),
+          LinearProgressIndicator(
+              value: at / qs.length, minHeight: 6, borderRadius: BorderRadius.circular(6), color: kLookFirst.tone, backgroundColor: kLookFirst.tone.withValues(alpha: 0.16)),
           const SizedBox(height: 8),
           Row(children: [
             Text('${ar(at + 1)} / ${ar(qs.length)}', style: const TextStyle(fontWeight: FontWeight.w700)),

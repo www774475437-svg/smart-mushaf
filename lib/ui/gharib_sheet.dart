@@ -15,6 +15,7 @@ Future<void> showGharibSheet(BuildContext context, LWord w, List<GharibRef> refs
     showDragHandle: true,
     isScrollControlled: true,
     builder: (ctx) => DraggableScrollableSheet(
+      controller: SheetGrip.of(ctx),
       expand: false,
       initialChildSize: 0.5,
       maxChildSize: 1.0,
@@ -26,7 +27,7 @@ Future<void> showGharibSheet(BuildContext context, LWord w, List<GharibRef> refs
         controller: sc,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
         children: [
-          Text(tr('❖ غَرِيبُ القُرْآنِ 📖'),
+          Text(tr('❖ غَرِيبُ القُرْآنِ'),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kGoldDeep)),
           Text(w.t, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'UthmanicHafs', fontSize: 34, height: 1.8)),
           Text(QuranData.I.ayahs[w.g].ref, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 13)),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'package:flutter/services.dart';
 import 'page_route.dart';
 
 import '../data/quran.dart';
@@ -315,65 +316,188 @@ class _AyahTafsirState extends State<_AyahTafsir> {
   }
 }
 
-class AsbabScreen extends StatelessWidget {
+/// «أسباب النزول»: the book's own words at every ayah it speaks of. Its head says what the book is and
+/// how much of it is here; under it a search in the words and a choice of one surah; then every place in
+/// a card of its own: the ayah in the mushaf's letters, and the book's words with the ayahs it quotes
+/// set apart in the Quran's letters.
+class AsbabScreen extends StatefulWidget {
   const AsbabScreen({super.key});
+  @override
+  State<AsbabScreen> createState() => _AsbabScreenState();
+}
+
+class _AsbabScreenState extends State<AsbabScreen> {
+  String _find = '';
+  int _surah = 0; // 0: every surah
+  static final _marks = RegExp('[\u064B-\u0652\u0670\u0640]');
+  static final _quote = RegExp('\uFD3F[^\uFD3E]*\uFD3E');
+  static final _hindi = RegExp('[\u0660-\u0669]');
+
+  /// The words as they are searched: without their marks, the alefs as one.
+  static String _plain(String t) => t.replaceAll(_marks, '').replaceAll(RegExp('[أإآٱ]'), 'ا');
+
+  /// The numbers of the book written as everywhere in the app.
+  static String _digits(String t) => t.replaceAllMapped(_hindi, (m) => String.fromCharCode(m[0]!.codeUnitAt(0) - 0x0660 + 0x30));
+
   @override
   Widget build(BuildContext context) {
     final q = QuranData.I;
-    final keys = q.asbab.keys.toList()..sort();
+    final all = q.asbab.keys.toList()..sort();
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    if (all.isEmpty) {
+      return Scaffold(
+        appBar: GlassAppBar(title: Text(tr('أسباب النزول'))),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Text(
+                  tr('سيُضاف هنا كتاب «الصحيح المسند من أسباب النزول» للشيخ مقبل بن هادي الوادعي رَحِمَهُ الله بنصّه، وتظهر كل رواية تحت آيتها في المصحف.'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(height: 1.8),
+            ),
+          ),
+        ),
+      );
+    }
+    final surahs = <int>{for (final g in all) q.ayahs[g].s}.toList()..sort();
+    final want = _plain(_find.trim());
+    final keys = [
+      for (final g in all)
+        if ((_surah == 0 || q.ayahs[g].s == _surah) && (want.isEmpty || _plain(q.asbab[g]!).contains(want) || _plain(q.ayahs[g].text).contains(want))) g
+    ];
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final body = TextStyle(fontSize: 15.5, height: 1.9, color: ink);
+    final ayah = TextStyle(fontFamily: quranFont(), fontSize: 18.5, height: 1.9, color: brown);
+
+    // one paragraph of the book: the ayahs it quotes stand out in the Quran's letters
+    Widget para(String t, {bool lead = false}) {
+      final spans = <InlineSpan>[];
+      var at = 0;
+      for (final m in _quote.allMatches(t)) {
+        if (m.start > at) spans.add(TextSpan(text: t.substring(at, m.start)));
+        spans.add(TextSpan(text: t.substring(m.start, m.end), style: ayah));
+        at = m.end;
+      }
+      if (at < t.length) spans.add(TextSpan(text: t.substring(at)));
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text.rich(TextSpan(style: lead ? body.copyWith(color: soft, fontWeight: FontWeight.w700, fontSize: 13.5) : body, children: spans)),
+      );
+    }
+
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('أسباب النزول'))),
-      body: keys.isEmpty
-          ? Center(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Text(
-                  tr('سيُضاف هنا كتاب «الصحيح المسند من أسباب النزول» للشيخ مقبل بن هادي الوادعي رَحِمَهُ الله بنصّه، وتظهر كل رواية تحت آيتها في المصحف.'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(height: 1.8),
-                ),
+      body: ListView.builder(
+        padding: barPad(context, const EdgeInsets.fromLTRB(12, 8, 12, 30)),
+        itemCount: keys.length + 2,
+        itemBuilder: (_, i) {
+          if (i == 0) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+              child: SoftCard(
+                tint: brown,
+                radius: 24,
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    TintSquare(Sf.history_edu_rounded, brown, size: 48),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('الصحيح المسند من أسباب النزول'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
+                        Text(tr('للشيخ مقبل بن هادي الوادعي رَحِمَهُ الله'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    _chip(context, '${ar(all.length)} ${tr('موضعًا')}'),
+                    const SizedBox(width: 6),
+                    _chip(context, '${ar(surahs.length)} ${tr('سورة')}'),
+                  ]),
+                ]),
               ),
-            )
-          : ListView.builder(
-              padding: barPad(context, const EdgeInsets.fromLTRB(12, 8, 12, 30)),
-              itemCount: keys.length,
-              itemBuilder: (_, i) {
-                final g = keys[i];
-                final ay = q.ayahs[g];
-                // the app's white cards, set apart; the ayah in the mushaf's own letters with its colours
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                  child: SoftCard(
-                    radius: 24,
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(ay.ref, style: const TextStyle(color: kGoldDeep, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 8),
-                        MushafAyah(g, size: 21, ink: Theme.of(context).colorScheme.onSurface, dark: isDark(context), align: WrapAlignment.start),
-                        const Divider(height: 24),
-                        Text(q.asbab[g]!, style: const TextStyle(height: 1.8)),
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: SizedBox(
-                            width: 170,
-                            child: SoftButton(
-                              label: tr('افتح في المصحف'),
-                              icon: Sf.menu_book_rounded,
-                              soft: true,
-                              height: 42,
-                              onTap: () => MushafScreen.open(context, ay.page, flashG: g),
-                            ),
-                          ),
-                        ),
-                      ],
+            );
+          }
+          if (i == 1) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Row(children: [
+                Expanded(child: GlassSearch(hint: tr('ابحث في أسباب النزول'), padding: EdgeInsets.zero, onChanged: (v) => setState(() => _find = v))),
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 50,
+                  child: Glass(
+                    radius: 18,
+                    child: Center(
+                      child: GlassPick<int>(
+                        value: _surah,
+                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: ink),
+                        items: [(0, tr('كل السور')), for (final n in surahs) (n, surahName(n))],
+                        onChanged: (v) => setState(() => _surah = v),
+                      ),
                     ),
                   ),
-                );
-              },
+                ),
+              ]),
+            );
+          }
+          if (keys.isEmpty) return const SizedBox.shrink();
+          final g = keys[i - 2];
+          final ay = q.ayahs[g];
+          final ps = [for (final t in _digits(q.asbab[g]!).split('\n')) if (t.trim().isNotEmpty) t.trim()];
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+            child: SoftCard(
+              radius: 24,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  _chip(context, ay.ref),
+                  const Spacer(),
+                  Text('${ar(i - 1)} / ${ar(keys.length)}', style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
+                ]),
+                const SizedBox(height: 10),
+                MushafAyah(g, size: 21, ink: ink, dark: isDark(context), align: WrapAlignment.start),
+                const Divider(height: 24),
+                for (var k = 0; k < ps.length; k++) para(ps[k], lead: k == 0 && ps[k].length < 24),
+                const SizedBox(height: 4),
+                Row(children: [
+                  IconButton(
+                    tooltip: tr('نسخ'),
+                    icon: Icon(Sf.copy_rounded, size: 20, color: soft),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: '${q.asbab[g]!}\n\n${tr('الصحيح المسند من أسباب النزول')} • ${ay.ref}'));
+                      toast(context, tr('نُسخ'));
+                    },
+                  ),
+                  const Spacer(),
+                  SizedBox(
+                    width: 170,
+                    child: SoftButton(
+                      label: tr('افتح في المصحف'),
+                      icon: Sf.menu_book_rounded,
+                      soft: true,
+                      height: 42,
+                      onTap: () => MushafScreen.open(context, ay.page, flashG: g),
+                    ),
+                  ),
+                ]),
+              ]),
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chip(BuildContext context, String t) {
+    final brown = brownOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.2 : 0.11), borderRadius: BorderRadius.circular(20)),
+      child: Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
     );
   }
 }

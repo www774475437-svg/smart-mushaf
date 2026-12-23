@@ -106,6 +106,9 @@ ThemeData buildTheme(bool dark) {
     useMaterial3: true,
     colorScheme: scheme,
     fontFamily: 'Tajawal',
+    // the marks of respect that the newer Unicode writes as one letter (﵀ ﵁ ﷿ …) are not in the app's
+    // letters nor in the phone's, and showed as a boxed question mark in the books: these letters have them
+    fontFamilyFallback: const ['NotoNaskh', 'Scheherazade', 'Lateef'],
     scaffoldBackgroundColor: bg,
     // one family of shapes for the whole app: clean rounded faces with a soft shadow, the word in
     // the app's green; the same in every page
@@ -824,6 +827,197 @@ class _GlassMenuState<T> extends State<_GlassMenu<T>> {
                       ]),
                     ),
                 ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// A choice among many (a surah, a juz, the number of an ayah): the chosen one with a small arrow,
+/// and a press opens a small crystal list out of it that stands at the chosen row and runs freely up
+/// and down under the finger.
+class GlassPick<T> extends StatelessWidget {
+  final T value;
+  final List<(T, String)> items;
+  final ValueChanged<T> onChanged;
+  final TextStyle? style;
+
+  /// Takes the whole width it is given (a field of its own) instead of the width of its words.
+  final bool wide;
+
+  /// The colour of its words and arrow where the page's own does not suit (white on a dark pane).
+  final Color? ink;
+  const GlassPick({super.key, required this.value, required this.items, required this.onChanged, this.style, this.wide = false, this.ink});
+
+  @override
+  Widget build(BuildContext context) {
+    final on = ink ?? Theme.of(context).colorScheme.onSurface;
+    var label = '';
+    for (final e in items) {
+      if (e.$1 == value) {
+        label = e.$2;
+        break;
+      }
+    }
+    final text = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style ?? TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: on));
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () async {
+        final box = context.findRenderObject() as RenderBox;
+        final v = await showGlassPick<T>(context, box.localToGlobal(Offset.zero) & box.size, items, value);
+        if (v != null && v != value) onChanged(v);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        child: Row(mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min, children: [
+          if (wide) Expanded(child: text) else Flexible(child: text),
+          const SizedBox(width: 6),
+          Icon(Sf.keyboard_arrow_down_rounded, size: 17, color: on.withValues(alpha: 0.5)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The small crystal list of [GlassPick], opened out of the place [from] on the screen.
+Future<T?> showGlassPick<T>(BuildContext context, Rect from, List<(T, String)> items, T value) {
+  HapticFeedback.selectionClick();
+  final dir = Directionality.of(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: '',
+    barrierColor: Colors.black.withValues(alpha: 0.08),
+    transitionDuration: const Duration(milliseconds: 280),
+    pageBuilder: (ctx, a, _) => Directionality(textDirection: dir, child: _GlassPickList<T>(from: from, items: items, value: value, anim: a)),
+  );
+}
+
+class _GlassPickList<T> extends StatefulWidget {
+  final Rect from;
+  final List<(T, String)> items;
+  final T value;
+  final Animation<double> anim;
+  const _GlassPickList({required this.from, required this.items, required this.value, required this.anim});
+  @override
+  State<_GlassPickList<T>> createState() => _GlassPickListState<T>();
+}
+
+class _GlassPickListState<T> extends State<_GlassPickList<T>> {
+  static const _rowH = 46.0;
+  ScrollController? _sc;
+  double _h = 0, _w = 0;
+  late final int _at = math.max(0, widget.items.indexWhere((e) => e.$1 == widget.value));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sc != null) return;
+    final mq = MediaQuery.of(context);
+    // six rows and a half: the half row says there is more, and the list stays small
+    final all = widget.items.length * _rowH + 12;
+    _h = math.min(all, math.max(_rowH * 3, math.min(_rowH * 6.5 + 6, mq.size.height - mq.padding.vertical - 40)));
+    // as wide as its longest row asks, never a wide sheet
+    var longest = '';
+    for (final e in widget.items) {
+      if (e.$2.length > longest.length) longest = e.$2;
+    }
+    final tp = TextPainter(
+        text: TextSpan(text: longest, style: const TextStyle(fontFamily: 'Tajawal', fontSize: 15.5, fontWeight: FontWeight.w800)),
+        textDirection: TextDirection.rtl,
+        maxLines: 1)
+      ..layout();
+    final most = math.max(120.0, math.min(300.0, mq.size.width - 24));
+    _w = (tp.width + 78).clamp(math.min(132.0, most), most).toDouble();
+    tp.dispose();
+    // it opens standing at the chosen row, in the middle when it can be
+    _sc = ScrollController(initialScrollOffset: (_at * _rowH + 6 - (_h - _rowH) / 2).clamp(0.0, math.max(0.0, all - _h)).toDouble());
+  }
+
+  @override
+  void dispose() {
+    _sc?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final dark = isDark(context);
+    final ink = dark ? Colors.white : const Color(0xFF1F1B14);
+    final tone = accentOf(dark);
+    final from = widget.from;
+    // beside the edge of its button that is nearer the side of the screen, under it when there is room
+    final left = (from.center.dx < mq.size.width / 2 ? from.left : from.right - _w).clamp(12.0, math.max(12.0, mq.size.width - _w - 12)).toDouble();
+    final floor = mq.size.height - mq.padding.bottom - 12;
+    final down = from.bottom + 6 + _h <= floor;
+    final top = (down ? from.bottom + 6 : from.top - 6 - _h).clamp(mq.padding.top + 8, math.max(mq.padding.top + 8, floor - _h)).toDouble();
+    final ax = (((from.center.dx - left) / _w) * 2 - 1).clamp(-1.0, 1.0).toDouble();
+    return Stack(children: [
+      Positioned(
+        left: left,
+        top: top,
+        width: _w,
+        height: _h,
+        child: AnimatedBuilder(
+          animation: widget.anim,
+          builder: (_, child) {
+            final x = widget.anim.value.clamp(0.0, 1.0);
+            final v = Curves.easeOutBack.transform(x);
+            return Opacity(opacity: x, child: Transform.scale(scale: 0.3 + 0.7 * v, alignment: Alignment(ax, down ? -1 : 1), child: child));
+          },
+          child: Glass(
+            radius: 24,
+            tint: 1.14,
+            // the rows melt into the glass at its two ends instead of being cut
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, 10 / r.height, 1 - 10 / r.height, 1],
+                colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+              ).createShader(r),
+              child: ListView.builder(
+                controller: _sc,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                itemExtent: _rowH,
+                itemCount: widget.items.length,
+                itemBuilder: (_, i) {
+                  final on = i == _at;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(15),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.of(context).pop(widget.items[i].$1);
+                      },
+                      child: Container(
+                        decoration: on ? BoxDecoration(color: tone.withValues(alpha: dark ? 0.24 : 0.13), borderRadius: BorderRadius.circular(15)) : null,
+                        padding: const EdgeInsets.symmetric(horizontal: 13),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(widget.items[i].$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontFamily: 'Tajawal',
+                                    fontSize: 15.5,
+                                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                                    decoration: TextDecoration.none,
+                                    color: on ? tone : ink)),
+                          ),
+                          if (on) Icon(Sf.check_rounded, size: 17, color: tone),
+                        ]),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),

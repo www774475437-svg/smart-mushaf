@@ -98,7 +98,7 @@ class QuranData {
     } catch (_) {}
     try {
       final ab = jsonDecode(await rootBundle.loadString('assets/data/asbab.json')) as Map<String, dynamic>;
-      asbab = ab.map((k, v) => MapEntry(int.parse(k), v as String));
+      asbab = ab.map((k, v) => MapEntry(int.parse(k), honorWords(v as String)));
     } catch (_) {}
     loaded = true;
   }
@@ -157,4 +157,41 @@ class QuranData {
     }
     return out;
   }
+}
+
+/// The marks of respect that the newer Unicode writes as one letter each (﵀ ﵁ ﷿ and their sisters):
+/// neither the app's letters nor the phone's have them, so each showed as a boxed question mark in the
+/// books. Each is written out here in the words it stands for.
+const Map<int, String> _honor = {
+  0xFD40: 'رَحِمَهُ الله',
+  0xFD41: 'رضي الله عنه',
+  0xFD42: 'رضي الله عنها',
+  0xFD43: 'رضي الله عنهم',
+  0xFD44: 'رضي الله عنهما',
+  0xFD45: 'رضي الله عنهن',
+  0xFD46: 'صلى الله عليه وآله',
+  0xFD47: 'عليه السلام',
+  0xFD48: 'عليهم السلام',
+  0xFD49: 'عليهما السلام',
+  0xFD4A: 'عليه الصلاة والسلام',
+  0xFD4B: 'قدّس سرّه',
+  0xFD4C: 'صلى الله عليه وآله وسلم',
+  0xFD4D: 'عليها السلام',
+  0xFD4E: 'تبارك وتعالى',
+  0xFD4F: 'رحمهم الله',
+  0xFDFE: 'سبحانه وتعالى',
+  0xFDFF: 'عز وجل',
+};
+final RegExp _honorRe = RegExp('[\uFD40-\uFD4F\uFDFE\uFDFF]');
+
+String honorWords(String s) {
+  if (!s.contains(_honorRe)) return s;
+  bool letter(int c) => (c >= 0x0621 && c <= 0x0652) || (c >= 0xFD40 && c <= 0xFD4F) || c == 0xFDFE || c == 0xFDFF;
+  return s.replaceAllMapped(_honorRe, (m) {
+    final w = _honor[m[0]!.codeUnitAt(0)];
+    if (w == null) return m[0]!;
+    final before = m.start > 0 ? s.codeUnitAt(m.start - 1) : 0x20;
+    final after = m.end < s.length ? s.codeUnitAt(m.end) : 0x20;
+    return '${letter(before) ? ' ' : ''}$w${letter(after) ? ' ' : ''}';
+  });
 }

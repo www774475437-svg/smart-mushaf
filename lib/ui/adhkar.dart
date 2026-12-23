@@ -356,6 +356,7 @@ class _DhikrCard extends StatelessWidget {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => DraggableScrollableSheet(
+        controller: SheetGrip.of(ctx),
         expand: false,
         initialChildSize: 1.0,
         maxChildSize: 1.0,

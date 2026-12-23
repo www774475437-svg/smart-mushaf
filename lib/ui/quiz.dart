@@ -350,11 +350,20 @@ class _QuizScreenState extends State<QuizScreen> {
     final soft = softInk(context);
     final dark = isDark(context);
     const good = Color(0xFF2E9E5B), bad = Color(0xFFD0483F);
+    // every test has its own mark and colour, on its head, its question and its answers, so that no
+    // test is taken for another
+    final look = kQuizLooks[widget.kind];
+    final tone = dark ? Color.lerp(look.tone, Colors.white, 0.3)! : look.tone;
     Widget stat(String n, String t, Color col) => Expanded(
-          child: Column(children: [
-            Text(n, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: col, height: 1.3)),
-            Text(tr(t), style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
-          ]),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(color: col.withValues(alpha: dark ? 0.16 : 0.09), borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              Text(n, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: col, height: 1.3)),
+              Text(tr(t), style: TextStyle(fontSize: 11.5, color: soft, fontWeight: FontWeight.w600)),
+            ]),
+          ),
         );
     return Scaffold(
       appBar: GlassAppBar(
@@ -363,14 +372,14 @@ class _QuizScreenState extends State<QuizScreen> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 10),
         children: [
-          // the result so far, in one calm card
-          SoftCard(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Column(children: [
+          // the test's own head, with the result so far under it in the same card
+          TestHead(
+            look: look,
+            below: Column(children: [
               Row(children: [
                 stat(ar(right), 'صحيح', good),
                 stat(ar(total - right), 'خطأ', bad),
-                stat(total == 0 ? '—' : '${ar((right * 100 / total).round())}%', 'النسبة', brown),
+                stat(total == 0 ? '—' : '${ar((right * 100 / total).round())}%', 'النسبة', tone),
               ]),
               const SizedBox(height: 10),
               ClipRRect(
@@ -379,7 +388,7 @@ class _QuizScreenState extends State<QuizScreen> {
                   value: total == 0 ? 0 : right / total,
                   minHeight: 6,
                   color: good,
-                  backgroundColor: total == 0 ? brown.withValues(alpha: 0.12) : bad.withValues(alpha: 0.28),
+                  backgroundColor: total == 0 ? tone.withValues(alpha: 0.14) : bad.withValues(alpha: 0.28),
                 ),
               ),
             ]),
@@ -407,13 +416,11 @@ class _QuizScreenState extends State<QuizScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 2, 10, 2),
                   child: Row(children: [
                     Expanded(child: Text(tr('الجزء الذي تُختبر فيه'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700))),
-                    DropdownButton<int>(
-                      borderRadius: BorderRadius.circular(20),
+                    GlassPick<int>(
                       value: juz,
-                      underline: const SizedBox.shrink(),
-                      items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text('الجزء ${ar(j)}'))],
+                      items: [for (var j = 1; j <= 30; j++) (j, 'الجزء ${ar(j)}')],
                       onChanged: (v) {
-                        juz = v ?? juz;
+                        juz = v;
                         _rebuild();
                       },
                     ),
@@ -464,15 +471,15 @@ class _QuizScreenState extends State<QuizScreen> {
             Row(children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                decoration: BoxDecoration(color: brown.withValues(alpha: dark ? 0.18 : 0.11), borderRadius: BorderRadius.circular(30)),
-                child: Text('السؤال ${ar(total + (chosen == null ? 1 : 0))}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
+                decoration: BoxDecoration(color: tone.withValues(alpha: dark ? 0.2 : 0.12), borderRadius: BorderRadius.circular(30)),
+                child: Text('السؤال ${ar(total + (chosen == null ? 1 : 0))}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tone)),
               ),
               const SizedBox(width: 10),
               Expanded(child: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, height: 1.6))),
             ]),
             const SizedBox(height: 10),
             SoftCard(
-              tint: brown,
+              tint: look.tone,
               radius: 24,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               child: SizedBox(
@@ -506,14 +513,14 @@ class _QuizScreenState extends State<QuizScreen> {
                               height: 30,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: isRight ? good : (isWrong ? bad : brown.withValues(alpha: dark ? 0.18 : 0.11)),
+                                color: isRight ? good : (isWrong ? bad : tone.withValues(alpha: dark ? 0.2 : 0.12)),
                                 shape: BoxShape.circle,
                               ),
                               child: isRight
                                   ? const Icon(Sf.check_rounded, size: 19, color: Colors.white)
                                   : (isWrong
                                       ? const Icon(Sf.close_rounded, size: 19, color: Colors.white)
-                                      : Text(ar(i + 1), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: brown))),
+                                      : Text(ar(i + 1), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: tone))),
                             ),
                             const SizedBox(width: 12),
                             Expanded(

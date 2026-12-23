@@ -1164,6 +1164,7 @@ Future<void> showLanguagePicker(BuildContext context) {
     showDragHandle: true,
     isScrollControlled: true,
     builder: (c) => DraggableScrollableSheet(
+      controller: SheetGrip.of(c),
       expand: false,
       initialChildSize: 0.5,
       maxChildSize: 1.0,
@@ -1215,7 +1216,8 @@ Future<void> showRiwayaChoice(BuildContext context) => showModalBottomSheet<void
       showDragHandle: true,
       // like every long sheet: it opens to the one line at the top, a pull down rests it in the middle,
       // and a quick one, or another from the middle, closes it
-      builder: (_) => DraggableScrollableSheet(
+      builder: (c) => DraggableScrollableSheet(
+        controller: SheetGrip.of(c),
         expand: false,
         initialChildSize: 1.0,
         maxChildSize: 1.0,

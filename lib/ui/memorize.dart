@@ -77,22 +77,24 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
               child: IndexedStack(
           index: _tab,
           children: [
-            _withPicker(n, (fromG, toG) => _StartCard(
-                  icon: Sf.mic_rounded,
-                  title: tr('سمّع حفظك بصوتك'),
-                  text: tr('اقرأ الآيات من حفظك، والتطبيق يُظهر الكلمات الصحيحة بالأخضر، وينبّهك على الكلمات التي أخطأت فيها أو نسيتها، ويحفظها في «أخطائي» لتراجعها.'),
-                  button: 'ابدأ التسميع',
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => VoiceTestScreen(fromG: fromG, toG: toG))),
-                )),
-            _withPicker(n, (fromG, toG) => _StartCard(
-                  icon: Sf.visibility_off_rounded,
-                  title: tr('اختبار الإخفاء'),
-                  text: tr('تُخفى كلمات الآيات، فتقرأها من حفظك ثم تضغط على الكلمة لتتأكد. ويمكنك تسجيل الآية التي أخطأت فيها.'),
-                  button: 'ابدأ الاختبار',
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => HideTestScreen(fromG: fromG, toG: toG))),
-                )),
+            _withPicker(
+              n,
+              icon: Sf.mic_rounded,
+              title: tr('سمّع حفظك بصوتك'),
+              text: tr('اقرأ الآيات من حفظك، والتطبيق يُظهر الكلمات الصحيحة بالأخضر، وينبّهك على الكلمات التي أخطأت فيها أو نسيتها، ويحفظها في «أخطائي» لتراجعها.'),
+              button: tr('ابدأ التسميع'),
+              // the whole page of the mushaf first; «آية آية» is one press away, at its head
+              onStart: (fromG, toG) => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => TasmeeScreen(page: QuranData.I.ayahs[fromG].page, fromG: fromG, toG: toG, rangeName: _rangeName(), verseTabs: true))),
+            ),
+            _withPicker(
+              n,
+              icon: Sf.visibility_off_rounded,
+              title: tr('اختبار الإخفاء'),
+              text: tr('تُخفى كلمات الآيات، فتقرأها من حفظك ثم تضغط على الكلمة لتتأكد. ويمكنك تسجيل الآية التي أخطأت فيها.'),
+              button: tr('ابدأ الاختبار'),
+              onStart: (fromG, toG) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HideTestScreen(fromG: fromG, toG: toG))),
+            ),
             const _MistakesTab(),
           ],
         )),
@@ -100,10 +102,23 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
     );
   }
 
-  Widget _withPicker(int n, Widget Function(int fromG, int toG) child) {
+  /// What is recited, said the way the head of the reciting page says it.
+  String _rangeName() {
+    final n = QuranData.I.surahCount[s];
+    return from == 1 && to == n ? 'سورة ${surahName(s)}' : 'سورة ${surahName(s)} ${ar(from)}–${ar(to)}';
+  }
+
+  /// One of the two first tabs: a dark head that says what the tab does, holds the choice of the
+  /// passage (the surah, from which ayah to which) and the one press that begins.
+  Widget _withPicker(int n,
+      {required IconData icon, required String title, required String text, required String button, required void Function(int fromG, int toG) onStart}) {
     final q = QuranData.I;
+    final fromG = q.gOf(s, from), toG = q.gOf(s, to);
+    final count = to - from + 1;
+    final p1 = q.ayahs[fromG].page, p2 = q.ayahs[toG].page;
+    const white = TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800);
     return ListView(
-      padding: const EdgeInsets.only(top: 6, bottom: 30),
+      padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 10),
       children: [
         ListenableBuilder(
           listenable: Listenable.merge([UserStore.I, AppSettings.I]),
@@ -137,44 +152,79 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
             ]);
           },
         ),
-        GroupCard(title: 'المقطع', children: [
-          ListTile(
-            leading: const IconSquare(Sf.menu_book_rounded, kEmerald),
-            title: Text(tr('السورة')),
-            trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
-              value: s,
-              underline: const SizedBox.shrink(),
-              items: [for (var i = 1; i <= 114; i++) DropdownMenuItem(value: i, child: Text('${ar(i)}. ${surahName(i)}'))],
-              onChanged: (v) => _setSurah(v ?? s),
-            ),
-          ),
-          ListTile(
-            leading: const IconSquare(Sf.first_page_rounded, kGoldDeep),
-            title: Text(tr('من الآية')),
-            trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
-              value: from,
-              underline: const SizedBox.shrink(),
-              items: [for (var i = 1; i <= n; i++) DropdownMenuItem(value: i, child: Text(ar(i)))],
-              onChanged: (v) => setState(() {
-                from = v ?? from;
-                if (to < from) to = from;
-              }),
-            ),
-          ),
-          ListTile(
-            leading: const IconSquare(Sf.last_page_rounded, kGoldDeep),
-            title: Text(tr('إلى الآية')),
-            trailing: DropdownButton<int>(borderRadius: BorderRadius.circular(20), 
-              value: to,
-              underline: const SizedBox.shrink(),
-              items: [for (var i = from; i <= n; i++) DropdownMenuItem(value: i, child: Text(ar(i)))],
-              onChanged: (v) => setState(() => to = v ?? to),
-            ),
-          ),
-        ]),
-        child(q.gOf(s, from), q.gOf(s, to)),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+          child: DarkHead(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: DarkHead.gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(15)),
+                  child: Icon(icon, color: DarkHead.gold, size: 25),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.4))),
+              ]),
+              const SizedBox(height: 10),
+              Text(text, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 13.5, height: 1.8)),
+              const SizedBox(height: 14),
+              DarkField(
+                label: tr('السورة'),
+                child: GlassPick<int>(
+                  wide: true,
+                  ink: Colors.white,
+                  style: white,
+                  value: s,
+                  items: [for (var i = 1; i <= 114; i++) (i, '${ar(i)}. ${surahName(i)}')],
+                  onChanged: _setSurah,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                  child: DarkField(
+                    label: tr('من الآية'),
+                    child: GlassPick<int>(
+                      wide: true,
+                      ink: Colors.white,
+                      style: white,
+                      value: from,
+                      items: [for (var i = 1; i <= n; i++) (i, ar(i))],
+                      onChanged: (v) => setState(() {
+                        from = v;
+                        if (to < from) to = from;
+                      }),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DarkField(
+                    label: tr('إلى الآية'),
+                    child: GlassPick<int>(
+                      wide: true,
+                      ink: Colors.white,
+                      style: white,
+                      value: to,
+                      items: [for (var i = from; i <= n; i++) (i, ar(i))],
+                      onChanged: (v) => setState(() => to = v),
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Text(
+                  '${ar(count)} ${count > 10 ? 'آية' : (count > 2 ? 'آيات' : 'آية')} • ${p1 == p2 ? 'صفحة ${ar(p1)}' : 'الصفحات ${ar(p1)}–${ar(p2)}'}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              GoldButton(label: button, icon: icon, onTap: () => onStart(fromG, toG)),
+            ]),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
           child: SoftButton(
             soft: true,
             icon: Sf.menu_book_rounded,
@@ -198,35 +248,6 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
           },
         ),
       ],
-    );
-  }
-}
-
-class _StartCard extends StatelessWidget {
-  final IconData icon;
-  final String title, text, button;
-  final VoidCallback onTap;
-  const _StartCard({required this.icon, required this.title, required this.text, required this.button, required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      margin: const EdgeInsets.fromLTRB(18, 0, 18, 0),
-      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(26)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            IconSquare(icon, kGoldDeep, size: 40),
-            const SizedBox(width: 12),
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-          ]),
-          const SizedBox(height: 12),
-          Text(text, style: TextStyle(height: 1.75, fontSize: 14.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.72))),
-          const SizedBox(height: 16),
-          SoftButton(label: tr(button), icon: icon, onTap: onTap),
-        ],
-      ),
     );
   }
 }
@@ -490,7 +511,12 @@ class _MistakesTabState extends State<_MistakesTab> {
 class VoiceTestScreen extends StatefulWidget {
   final int fromG, toG;
   final List<int>? list;
-  const VoiceTestScreen({super.key, required this.fromG, required this.toG, this.list});
+
+  /// Shows the two tabs at the head («الصفحة كاملة» and «آية آية»): he came from reciting a passage,
+  /// and may go back to the whole page of the mushaf with the same passage.
+  final bool pageTabs;
+  final String? rangeName;
+  const VoiceTestScreen({super.key, required this.fromG, required this.toG, this.list, this.pageTabs = false, this.rangeName});
   @override
   State<VoiceTestScreen> createState() => _VoiceTestScreenState();
 }
@@ -607,6 +633,13 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
     });
   }
 
+  /// «الصفحة كاملة»: the same passage inside the page of the mushaf, in this page's place.
+  void _toPage() {
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+        builder: (_) => TasmeeScreen(
+            page: QuranData.I.ayahs[widget.fromG].page, fromG: widget.fromG, toG: widget.toG, rangeName: widget.rangeName, verseTabs: true)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final q = QuranData.I;
@@ -618,8 +651,19 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
     return Scaffold(
       appBar: GlassAppBar(title: Text('التسميع • ${surahName(ay.s)}')),
       body: ListView(
-        padding: barPad(context, const EdgeInsets.all(16)),
+        padding: barPad(context, const EdgeInsets.fromLTRB(16, 6, 16, 16)),
         children: [
+          if (widget.pageTabs)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+              child: LensTabs(
+                selected: 1,
+                onChanged: (i) {
+                  if (i == 0) _toPage();
+                },
+                items: [(null, tr('الصفحة كاملة')), (null, tr('آية آية'))],
+              ),
+            ),
           Row(
             children: [
               Text('الآية ${ar(ay.a)}  (${ar(idx + 1)} من ${ar(items.length)})',
@@ -627,6 +671,17 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
               const Spacer(),
               Text('صحيحة ${ar(correct)} • خطأ ${ar(wrong)}', style: const TextStyle(fontSize: 13)),
             ],
+          ),
+          const SizedBox(height: 8),
+          // how far he is in the passage
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: items.isEmpty ? 0 : (idx + (finished ? 1 : 0)) / items.length,
+              minHeight: 4,
+              color: brownOf(context),
+              backgroundColor: brownOf(context).withValues(alpha: 0.14),
+            ),
           ),
           const SizedBox(height: 12),
           Container(

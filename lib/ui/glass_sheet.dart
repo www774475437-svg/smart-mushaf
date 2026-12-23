@@ -48,17 +48,80 @@ Future<T?> showModalBottomSheet<T>({
     isDismissible: isDismissible,
     showDragHandle: false,
     useSafeArea: useSafeArea,
-    builder: (c) => GlassSheet(handle: showDragHandle ?? false, child: builder(c)),
+    // built under the glass, so that a sheet inside may take the glass's hand (SheetGrip)
+    builder: (c) => GlassSheet(handle: showDragHandle ?? false, child: Builder(builder: builder)),
   );
 }
 
-class GlassSheet extends StatelessWidget {
+/// The hand a glass sheet gives to a sheet inside it that rises and rests (a DraggableScrollableSheet):
+/// that sheet takes this controller, and then the handle drawn in the glass moves it with the finger,
+/// up to the top line, down to the middle, and away.
+class SheetGrip extends InheritedWidget {
+  final DraggableScrollableController ctl;
+  const SheetGrip({super.key, required this.ctl, required super.child});
+  static DraggableScrollableController? of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<SheetGrip>()?.ctl;
+  @override
+  bool updateShouldNotify(SheetGrip old) => old.ctl != ctl;
+}
+
+class GlassSheet extends StatefulWidget {
   final Widget child;
   final bool handle;
   const GlassSheet({super.key, required this.child, this.handle = false});
 
   @override
+  State<GlassSheet> createState() => _GlassSheetState();
+}
+
+class _GlassSheetState extends State<GlassSheet> {
+  final _ctl = DraggableScrollableController();
+
+  /// Whether a sheet inside took the controller: only then does the handle answer the finger itself
+  /// (elsewhere the pull on the handle stays the sheet's own, as it always was).
+  bool _grip = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _ctl.isAttached) setState(() => _grip = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _drag(DragUpdateDetails d) {
+    if (!_ctl.isAttached) return;
+    _ctl.jumpTo(_ctl.pixelsToSize(_ctl.pixels - d.delta.dy).clamp(0.0, 1.0).toDouble());
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    if (!_ctl.isAttached) return;
+    final v = d.primaryVelocity ?? 0, at = _ctl.size;
+    // a quick pull decides by its way; a slow one by where the sheet was left
+    double? to;
+    if (v < -700) {
+      to = 1.0;
+    } else if (v > 700) {
+      to = at > 0.55 ? 0.5 : null;
+    } else {
+      to = at >= 0.75 ? 1.0 : (at >= 0.3 ? 0.5 : null);
+    }
+    if (to == null) {
+      Navigator.of(context).maybePop();
+    } else {
+      _ctl.animateTo(to, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final child = widget.child;
+    final handle = widget.handle;
     final dark = Theme.of(context).brightness == Brightness.dark;
     const r = BorderRadius.all(Radius.circular(34));
     return Padding(
@@ -88,15 +151,26 @@ class GlassSheet extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   if (handle)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 9, bottom: 9),
-                      child: Container(
-                        width: 38,
-                        height: 5,
-                        decoration: BoxDecoration(color: (dark ? Colors.white : Colors.black).withValues(alpha: 0.22), borderRadius: BorderRadius.circular(3)),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onVerticalDragUpdate: _grip ? _drag : null,
+                      onVerticalDragEnd: _grip ? _dragEnd : null,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 9, bottom: 9),
+                            child: Container(
+                              width: 38,
+                              height: 5,
+                              decoration:
+                                  BoxDecoration(color: (dark ? Colors.white : Colors.black).withValues(alpha: 0.22), borderRadius: BorderRadius.circular(3)),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  Flexible(child: SheetPullClose(child: MoreBelow(child: child))),
+                  Flexible(child: SheetGrip(ctl: _ctl, child: SheetPullClose(child: MoreBelow(child: child)))),
                 ]),
               ),
             ),

@@ -2033,6 +2033,7 @@ const Map<String, String> kEnMore = {
   'يُحذف حسابك وكل ما فيه: دررك المنشورة، واسمك وصورتك، ونسختك الاحتياطية. لا يمكن التراجع بعد الحذف. ما على هذا الهاتف من علامات وحفظ يبقى كما هو.': 'Your account and everything in it are deleted: your posted durar, your name and picture, and your backup. This cannot be undone after deletion. The bookmarks and memorization on this phone stay as they are.',
   'يُعدّ من فتح رابطك، ومن نزّل التطبيق عن طريقه من Google Play. أما الآيفون فلا تخبر أبل بمن جاء عن طريق رابط، فيُعدّ صاحبه فيمن فتحوه.': 'It counts whoever opened your link and whoever installed the app through it from Google Play. As for iPhone, Apple does not tell who came through a link, so he is counted among those who opened it.',
   '❖ غَرِيبُ القُرْآنِ 📖': '❖ Quran vocabulary 📖',
+  '❖ غَرِيبُ القُرْآنِ': '❖ Quran vocabulary',
   'التلاوة المتصلة': 'Continuous recitation',
   'بعد كل سورة تبدأ التي تليها وحدها، حتى آخر المصحف': 'After each surah the next one begins by itself, to the end of the mushaf',
 };

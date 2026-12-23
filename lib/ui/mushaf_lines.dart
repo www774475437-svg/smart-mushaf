@@ -259,9 +259,13 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       final full = lines.length >= 15;
       // the two opening pages: a fixed step between lines, tied to the width as in the printed opening
       final lineH = full ? h / 15 : math.min(w * 0.123, h / (lines.length + 2));
+      // the width an opening page is drawn for. In a wide, short place (the phone on its side) the step
+      // between the lines is set by the height, so the writing and the plate follow the width that step
+      // belongs to: the page keeps the proportions of the upright one, and no line reaches into the next
+      final ow = full ? w : math.min(w, lineH / 0.123);
       var fs = w * 100 / maxW * 0.995;
       fs = math.min(fs, lineH / (glyphs ? 1.45 : 1.72));
-      if (!full) fs = math.min(w * 100 / maxW * 0.87, lineH / (glyphs ? 1.02 : 1.5));
+      if (!full) fs = math.min(ow * 100 / maxW * 0.87, lineH / (glyphs ? 1.02 : 1.5));
       final lineH0 = lineH, fs0 = fs;
       if (zoomed) {
         fs = fs0 * z;
@@ -337,7 +341,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           continue;
         }
         if (l.kind == 's') {
-          child = SurahFrame(s: l.surah, col: col, height: full ? lineH * 0.94 : w / SurahFrame.ratio);
+          child = SurahFrame(s: l.surah, col: col, height: full ? lineH * 0.94 : ow / SurahFrame.ratio);
         } else if (l.kind == 'b') {
           // the basmala keeps its own size, the page closer or not
           final bfs = full ? lineH * 0.6 : fs0 * 0.92;

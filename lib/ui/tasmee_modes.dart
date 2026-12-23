@@ -420,7 +420,7 @@ class _AlikeScreenState extends State<AlikeScreen> {
         Row(children: [
           Text(tr('الجزء'), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(width: 12),
-          DropdownButton<int>(borderRadius: BorderRadius.circular(20), value: juz, items: [for (var j = 1; j <= 30; j++) DropdownMenuItem(value: j, child: Text(ar(j)))], onChanged: (v) => setState(() => juz = v ?? juz)),
+          GlassPick<int>(value: juz, items: [for (var j = 1; j <= 30; j++) (j, ar(j))], onChanged: (v) => setState(() => juz = v)),
           const Spacer(),
           Text('${ar(groups.length)} ${tr('موضع')}', style: const TextStyle(fontSize: 12.5)),
         ]),
