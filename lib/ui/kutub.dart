@@ -141,9 +141,35 @@ class _KitabScreenState extends State<KitabScreen> {
     });
   }
 
-  void _read(int p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: widget.id, book: b!, start: p))).then((_) {
+  void _read(int p, {String open = ''}) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: widget.id, book: b!, start: p, open: open))).then((_) {
         if (mounted) setState(() {});
       });
+
+  /// One of the three doors under the head: a quiet round mark in the app's colour over its name.
+  Widget _door(IconData icon, String label, VoidCallback onTap) {
+    final brown = brownOf(context);
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: SoftCard(
+          radius: 20,
+          padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+          onTap: onTap,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.22 : 0.10), shape: BoxShape.circle),
+              child: Icon(icon, color: brown, size: 19),
+            ),
+            const SizedBox(height: 7),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
+          ]),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -158,6 +184,13 @@ class _KitabScreenState extends State<KitabScreen> {
     final heads = q.isEmpty ? k.heads : k.heads.where((h) => h.$1.contains(q)).toList();
     final total = k.pages.length;
     final chapters = k.heads.where((h) => h.$2 <= 1).length;
+    // the chapter he stopped in, marked in the index
+    (String, int, int)? here;
+    if (last > 0) {
+      for (final h in k.heads) {
+        if (h.$3 <= last) here = h;
+      }
+    }
     return Scaffold(
       appBar: GlassAppBar(title: Text(k.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
@@ -222,20 +255,43 @@ class _KitabScreenState extends State<KitabScreen> {
             ]),
           ),
         ),
+        // what the reader can do with the book, without entering it first
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+          child: Row(children: [
+            _door(Sf.search_rounded, tr('بحث في الكتاب'), () => _read(last, open: 'search')),
+            _door(Sf.bookmarks_outlined, tr('محفوظاتي'), () => _read(last, open: 'saved')),
+            _door(Sf.pin_outlined, tr('اذهب إلى صفحة'), () => _read(last, open: 'goto')),
+          ]),
+        ),
         if (k.heads.length > 12)
           GlassSearch(hint: tr('ابحث في أبواب الكتاب'), padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), onChanged: (v) => setState(() => q = v.trim())),
         const SectionTitle('الفهرس'),
         ListCard([
           for (final h in heads.take(600))
             InkWell(
-              onTap: () => _read(h.$3),
-              child: Padding(
+              onTap: () => _read(h == here ? last : h.$3),
+              child: Container(
+                // the chapter he stopped in: a soft wash of the app's colour, and a word that says so
+                color: h == here ? brown.withValues(alpha: isDark(context) ? 0.16 : 0.07) : null,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0 + (h.$2 - 1).clamp(0, 3) * 16, 11, 14, 11),
                 child: Row(children: [
                   Expanded(
                     child: Text(h.$1,
-                        style: TextStyle(fontSize: h.$2 <= 1 ? 15.5 : 14.5, fontWeight: h.$2 <= 1 ? FontWeight.w800 : FontWeight.w500, height: 1.6)),
+                        style: TextStyle(
+                            fontSize: h.$2 <= 1 ? 15.5 : 14.5,
+                            fontWeight: h.$2 <= 1 || h == here ? FontWeight.w800 : FontWeight.w500,
+                            color: h == here ? brown : null,
+                            height: 1.6)),
                   ),
+                  if (h == here)
+                    Container(
+                      margin: const EdgeInsetsDirectional.only(start: 6, end: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: brown, borderRadius: BorderRadius.circular(10)),
+                      child: Text(tr('وصلتَ هنا'),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isDark(context) ? const Color(0xFF1B1408) : Colors.white)),
+                    ),
                   Text(ar(h.$3 + 1), style: TextStyle(fontSize: 12, color: brown, fontWeight: FontWeight.w700)),
                 ]),
               ),
@@ -258,7 +314,8 @@ class KitabPageScreen extends StatelessWidget {
   final String id;
   final Kitab book;
   final int start;
-  const KitabPageScreen({super.key, required this.id, required this.book, required this.start});
+  final String open;
+  const KitabPageScreen({super.key, required this.id, required this.book, required this.start, this.open = ''});
 
   String _v(int i) {
     final v = i < book.vols.length ? book.vols[i] : '';
@@ -282,6 +339,7 @@ class KitabPageScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BookReaderScreen(
       start: start,
+      open: open,
       book: BookSource(
         id: id,
         title: book.title,

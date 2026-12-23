@@ -411,57 +411,87 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                       ),
                     ),
                   ),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(26),
-                    color: Theme.of(context).colorScheme.surface,
-                  ),
-                  child: Column(children: [
-                    Text(hijriText(now, AppSettings.I.numOf('hijriShift', 0)),
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
-                    Text('${ar(now.day)} ${_gMonths[now.month - 1]} ${ar(now.year)}',
-                        style: TextStyle(color: softInk(context), fontSize: 13, height: 1.6)),
-                    const SizedBox(height: 6),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerSettingsScreen())),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Sf.near_me_rounded, size: 14, color: brown),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(c.city.isEmpty ? tr('موقعك المحفوظ') : c.city,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: brown, fontSize: 13.5, fontWeight: FontWeight.w600)),
-                          ),
-                          FwdIcon(size: 18, color: brown),
+                // the head, dark like the app's own panes: the two dates and the place, then the coming
+                // prayer with what is left to it, inside a ring that fills as its time draws near
+                DarkHead(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(hijriText(now, AppSettings.I.numOf('hijriShift', 0)),
+                              style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5)),
+                          Text('${ar(now.day)} ${_gMonths[now.month - 1]} ${ar(now.year)}',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12.5, height: 1.6)),
                         ]),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text('الصلاة القادمة: ${PrayerTimes.names[ni]}',
-                        style: TextStyle(color: softInk(context), fontSize: 15, fontWeight: FontWeight.w600)),
-                    Text(_left(nx.$2.difference(now)),
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(
-                            color: brown,
-                            fontSize: 44,
-                            fontWeight: FontWeight.w800,
-                            height: 1.35,
-                            fontFeatures: const [FontFeature.tabularFigures()])),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: gone,
-                        minHeight: 6,
-                        backgroundColor: brown.withValues(alpha: 0.14),
-                        color: brown,
+                      const SizedBox(width: 8),
+                      Material(
+                        color: Colors.white.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerSettingsScreen())),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Sf.near_me_rounded, size: 13, color: DarkHead.gold),
+                              const SizedBox(width: 5),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 132),
+                                child: Text(c.city.isEmpty ? tr('موقعك المحفوظ') : c.city.split('،').first.split(',').first.trim(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              ),
+                            ]),
+                          ),
+                        ),
                       ),
-                    ),
+                    ]),
+                    const SizedBox(height: 16),
+                    Row(children: [
+                      SizedBox(
+                        width: 94,
+                        height: 94,
+                        child: Stack(alignment: Alignment.center, children: [
+                          SizedBox(
+                            width: 94,
+                            height: 94,
+                            child: CircularProgressIndicator(
+                              value: gone,
+                              strokeWidth: 7,
+                              strokeCap: StrokeCap.round,
+                              color: DarkHead.gold,
+                              backgroundColor: Colors.white.withValues(alpha: 0.12),
+                            ),
+                          ),
+                          Icon(kPrayerIcons[ni], color: DarkHead.gold, size: 30),
+                        ]),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr('الصلاة القادمة'), style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.4)),
+                          Text(tr(PrayerTimes.names[ni]),
+                              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.4)),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(_left(nx.$2.difference(now)),
+                                textDirection: TextDirection.ltr,
+                                style: const TextStyle(
+                                    color: DarkHead.gold,
+                                    fontSize: 40,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.25,
+                                    fontFeatures: [FontFeature.tabularFigures()])),
+                          ),
+                          Text('${tr('يدخل وقتها')} ${_hm(nx.$2)}',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12.5, height: 1.6)),
+                        ]),
+                      ),
+                    ]),
                   ]),
                 ),
                 const SizedBox(height: 12),
@@ -484,7 +514,11 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(PrayerTimes.names[i],
-                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: today && i == ni ? brown : null)),
+                                  style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      // what has passed today is quieter than what is to come
+                                      color: today && i == ni ? brown : (today && i < ni ? softInk(context) : null))),
                             ),
                             const SizedBox(height: 2),
                             FittedBox(
@@ -493,7 +527,7 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                                   style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,
-                                      color: today && i == ni ? brown : null,
+                                      color: today && i == ni ? brown : (today && i < ni ? softInk(context) : null),
                                       fontFeatures: const [FontFeature.tabularFigures()])),
                             ),
                             if (i == 1)

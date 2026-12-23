@@ -34,25 +34,33 @@ const Map<String, IconData> kSheikhIcons = {
 
 const _ink = Color(0xFF1F1B14);
 
-/// The sheikh's mark in its round plate of gold on the dark of the app's cards.
+/// The sheikh's mark, drawn quietly: a flat round wash of the app's brown with the mark in the brown itself,
+/// no gradient, no shine and no shadow. On the dark card of his own page ([onDark]) it is a thin ring of
+/// pale gold with the mark in the same gold.
 class SheikhMark extends StatelessWidget {
   final Sheikh s;
   final double size;
-  const SheikhMark(this.s, {super.key, this.size = 56});
+  final bool onDark;
+  const SheikhMark(this.s, {super.key, this.size = 48, this.onDark = false});
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFFE9CF8E), Color(0xFFB98A2E)]),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: size * 0.16, offset: Offset(0, size * 0.06))],
-        ),
-        child: Icon(kSheikhIcons[s.icon] ?? Sf.mosque_rounded, color: const Color(0xFF2A2318), size: size * 0.5),
-      );
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    final dark = isDark(context);
+    const gold = Color(0xFFE9CF8E);
+    final ink = onDark ? gold : brown;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: onDark ? Colors.white.withValues(alpha: 0.07) : brown.withValues(alpha: dark ? 0.22 : 0.10),
+        border: Border.all(color: onDark ? gold.withValues(alpha: 0.45) : brown.withValues(alpha: dark ? 0.34 : 0.20), width: onDark ? 1.2 : 1),
+      ),
+      child: Icon(kSheikhIcons[s.icon] ?? Sf.mosque_rounded, color: ink, size: size * 0.46),
+    );
+  }
 }
 
-/// Stars as the App Store shows them: the number, the five stars filled by it, and how many gave them.
 class StarsRow extends StatelessWidget {
   final double value;
   final int count;
@@ -229,7 +237,7 @@ class _SheikhCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
             child: Row(children: [
-              SheikhMark(s, size: 54),
+              SheikhMark(s, size: 48),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -408,7 +416,7 @@ class _SheikhPageState extends State<SheikhPage> with AutomaticKeepAliveClientMi
           border: Border.all(color: const Color(0x40D9BC70)),
         ),
         child: Column(children: [
-          SheikhMark(s, size: 84),
+          SheikhMark(s, size: 72, onDark: true),
           const SizedBox(height: 12),
           Text(s.name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.4)),
           if (s.riwaya.isNotEmpty)

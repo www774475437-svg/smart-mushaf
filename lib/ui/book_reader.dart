@@ -60,7 +60,11 @@ class BookSource {
 class BookReaderScreen extends StatefulWidget {
   final BookSource book;
   final int start;
-  const BookReaderScreen({super.key, required this.book, required this.start});
+
+  /// What opens at once over the page, when the reader was entered for it from the book's own page:
+  /// 'search' the search in the book, 'saved' what he kept of it, 'goto' the page asked by its number.
+  final String open;
+  const BookReaderScreen({super.key, required this.book, required this.start, this.open = ''});
   @override
   State<BookReaderScreen> createState() => _BookReaderScreenState();
 }
@@ -84,7 +88,18 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
     BookMarks.I.load();
     Kutub.I.ensure();
     _ipl.itemPositions.addListener(_onScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) => b.onAt(_i));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      b.onAt(_i);
+      if (!mounted) return;
+      switch (widget.open) {
+        case 'search':
+          _search();
+        case 'saved':
+          _saved();
+        case 'goto':
+          _goTo();
+      }
+    });
   }
 
   @override
@@ -353,6 +368,21 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                 _ => BookPager(bookId: b.id, count: b.count, leafAt: b.leafAt, controller: _pc, onPage: _at, onPick: (t) => _picked = t, onAct: _act),
               },
             ),
+            // how far he is in the book: a thin line under the bar
+            if (b.count > 1)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: LinearProgressIndicator(
+                    value: ((_i + 1) / b.count).clamp(0.0, 1.0).toDouble(),
+                    minHeight: 2.5,
+                    color: brown,
+                    backgroundColor: brown.withValues(alpha: 0.10),
+                  ),
+                ),
+              ),
             // the way of reading, between the bar's small buttons
             Positioned(
               left: 0,

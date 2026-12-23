@@ -296,6 +296,14 @@ class HijriScreen extends StatefulWidget {
 class _HijriScreenState extends State<HijriScreen> {
   late int _shift = AppSettings.I.numOf('hijriShift', 0);
 
+  /// The month the grid shows, counted from this month: 0 is now, 1 the next, -1 the one before.
+  int _off = 0;
+
+  /// The first day of the Hijri month that holds [d], and how many days a month that starts at [first] has.
+  DateTime _startOf(DateTime d) => DateTime(d.year, d.month, d.day - (hijriOf(d, _shift).$3 - 1));
+  int _lenOf(DateTime first) =>
+      hijriOf(DateTime(first.year, first.month, first.day + 29), _shift).$2 == hijriOf(first, _shift).$2 ? 30 : 29;
+
   void _move(int by) {
     setState(() => _shift = (_shift + by).clamp(-2, 2));
     AppSettings.I.setNum('hijriShift', _shift);
@@ -343,102 +351,192 @@ class _HijriScreenState extends State<HijriScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final h = hijriOf(today, _shift);
     // the first day of this Hijri month, and how many days it has
-    final first = DateTime(today.year, today.month, today.day - (h.$3 - 1));
-    var len = 29;
-    if (hijriOf(DateTime(first.year, first.month, first.day + 29), _shift).$2 == h.$2) len = 30;
+    final first = _startOf(today);
+    final len = _lenOf(first);
+    // the month the grid shows: this one, or one reached with the arrows
+    var shownFirst = first;
+    for (var i = 0; i < _off.abs(); i++) {
+      shownFirst = _off > 0
+          ? DateTime(shownFirst.year, shownFirst.month, shownFirst.day + _lenOf(shownFirst))
+          : _startOf(DateTime(shownFirst.year, shownFirst.month, shownFirst.day - 1));
+    }
+    final sh = hijriOf(shownFirst, _shift);
+    final shownLen = _lenOf(shownFirst);
+    final shownLast = DateTime(shownFirst.year, shownFirst.month, shownFirst.day + shownLen - 1);
     final coming = hijriOccasions(today, _shift);
     final gone = hijriOccasions(today, _shift, past: true).take(4).toList();
-    final marked = {for (final m in kHijriMarks) if (m.$1 == h.$2) m.$2};
+    final marked = {for (final m in kHijriMarks) if (m.$1 == sh.$2) m.$2: m.$3};
     const week = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
-    final lead = first.weekday % 7; // Sunday first
+    final lead = shownFirst.weekday % 7; // Sunday first
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     Widget head(String t) => Padding(
           padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
           child: Text(tr(t), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        );
+    Widget arrow(bool next) => IconButton(
+          tooltip: tr(next ? 'الشهر التالي' : 'الشهر السابق'),
+          visualDensity: VisualDensity.compact,
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            setState(() => _off = (_off + (next ? 1 : -1)).clamp(-24, 24));
+          },
+          icon: Icon(next == rtl ? Sf.chevron_left_rounded : Sf.chevron_right_rounded, color: brown, size: 24),
         );
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('التقويم الهجري'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 10),
         children: [
-          SoftCard(
-            tint: brown,
-            radius: 26,
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-            child: Row(children: [
-              Container(
-                width: 84,
-                height: 84,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: brown, borderRadius: BorderRadius.circular(24)),
-                child: Text(ar(h.$3),
-                    style: TextStyle(color: isDark(context) ? const Color(0xFF14110A) : Colors.white, fontSize: 40, fontWeight: FontWeight.w800, height: 1.2)),
+          // today, on the app's dark pane: the day large in pale gold, the month and year, the day of the
+          // week with the other date, and how far the month has gone
+          DarkHead(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: DarkHead.gold.withValues(alpha: 0.45), width: 1.2),
+                  ),
+                  child: Text(ar(h.$3), style: const TextStyle(color: DarkHead.gold, fontSize: 40, fontWeight: FontWeight.w800, height: 1.2)),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr('اليوم'), style: const TextStyle(fontSize: 12.5, color: DarkHead.gold, fontWeight: FontWeight.w700, height: 1.5)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text('${hijriMonths[(h.$2 - 1).clamp(0, 11)]} ${ar(h.$1)} هـ',
+                          style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800, height: 1.5)),
+                    ),
+                    Text('${week[today.weekday % 7]}  •  ${_gregDate(today)}',
+                        style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.66), height: 1.7)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: (h.$3 / len).clamp(0.0, 1.0).toDouble(),
+                  minHeight: 6,
+                  color: DarkHead.gold,
+                  backgroundColor: Colors.white.withValues(alpha: 0.12),
+                ),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('اليوم'), style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w700, height: 1.5)),
-                  Text('${hijriMonths[(h.$2 - 1).clamp(0, 11)]} ${ar(h.$1)} هـ',
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.5)),
-                  Text('${week[today.weekday % 7]}  •  ${_gregDate(today)}', style: TextStyle(fontSize: 13.5, color: soft, height: 1.7)),
-                ]),
-              ),
+              const SizedBox(height: 7),
+              Row(children: [
+                Text('${tr('اليوم')} ${ar(h.$3)} ${tr('من')} ${ar(len)}',
+                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.66), fontWeight: FontWeight.w600)),
+                const Spacer(),
+                Text('${tr('بقي من الشهر')}: ${ar(len - h.$3)}',
+                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.66), fontWeight: FontWeight.w600)),
+              ]),
             ]),
           ),
           const SizedBox(height: 12),
           HijriCard(key: ValueKey(_shift), open: false),
           const SizedBox(height: 12),
+          // the month as a grid: the arrows move between the months, each day with its other date small
+          // under it, today full in the app's colour and the days of the seasons ringed
           SoftCard(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
             child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
-                child: Row(children: [
-                  Icon(Sf.calendar_month_rounded, color: brown, size: 20),
-                  const SizedBox(width: 8),
-                  Text('شهر ${hijriMonths[(h.$2 - 1).clamp(0, 11)]}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-                  const Spacer(),
-                  Text('${ar(len)} يومًا', style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
-                ]),
-              ),
+              Row(children: [
+                arrow(false),
+                Expanded(
+                  child: Column(children: [
+                    Text('${hijriMonths[(sh.$2 - 1).clamp(0, 11)]} ${ar(sh.$1)}',
+                        style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text('${_gregDate(shownFirst)}  –  ${_gregDate(shownLast)}', style: TextStyle(fontSize: 11.5, color: soft, height: 1.5)),
+                  ]),
+                ),
+                arrow(true),
+              ]),
+              if (_off != 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Pulse(
+                    low: 0.94,
+                    child: Material(
+                      color: brown.withValues(alpha: isDark(context) ? 0.20 : 0.10),
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => setState(() => _off = 0),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          child: Text(tr('العودة إلى هذا الشهر'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
               Row(children: [
                 for (final w in week)
                   Expanded(
                     child: Center(child: Text(w, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: soft))),
                   ),
               ]),
-              const SizedBox(height: 8),
-              for (var r = 0; r * 7 < lead + len; r++)
+              const SizedBox(height: 6),
+              for (var r = 0; r * 7 < lead + shownLen; r++)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(children: [
                     for (var c = 0; c < 7; c++)
                       Expanded(
                         child: Builder(builder: (context) {
                           final day = r * 7 + c - lead + 1;
-                          if (day < 1 || day > len) return const SizedBox(height: 38);
-                          final on = day == h.$3;
-                          final mark = marked.contains(day);
-                          return Center(
-                            child: Container(
-                              width: 38,
-                              height: 38,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: on ? brown : Colors.transparent,
-                                shape: BoxShape.circle,
-                                border: mark && !on ? Border.all(color: brown.withValues(alpha: 0.6), width: 1.4) : null,
-                              ),
-                              child: Text(ar(day),
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: on || mark ? FontWeight.w800 : FontWeight.w600,
-                                      color: on ? (isDark(context) ? const Color(0xFF1B1408) : Colors.white) : (mark ? brown : null))),
+                          if (day < 1 || day > shownLen) return const SizedBox(height: 52);
+                          final on = _off == 0 && day == h.$3;
+                          final mark = marked.containsKey(day);
+                          final g = DateTime(shownFirst.year, shownFirst.month, shownFirst.day + day - 1);
+                          return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              toast(context,
+                                  '${mark ? '${marked[day]} • ' : ''}${week[g.weekday % 7]} ${ar(day)} ${hijriMonths[(sh.$2 - 1).clamp(0, 11)]} ${ar(sh.$1)} هـ • ${_gregDate(g)}');
+                            },
+                            child: SizedBox(
+                              height: 52,
+                              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: on ? brown : Colors.transparent,
+                                    shape: BoxShape.circle,
+                                    border: mark && !on ? Border.all(color: brown.withValues(alpha: 0.6), width: 1.4) : null,
+                                  ),
+                                  child: Text(ar(day),
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          height: 1.2,
+                                          fontWeight: on || mark ? FontWeight.w800 : FontWeight.w600,
+                                          color: on ? (isDark(context) ? const Color(0xFF1B1408) : Colors.white) : (mark ? brown : null))),
+                                ),
+                                Text(g.day == 1 ? '${g.day}/${g.month}' : '${g.day}',
+                                    style: TextStyle(fontSize: 10, height: 1.4, color: soft.withValues(alpha: 0.85), fontWeight: FontWeight.w600)),
+                              ]),
                             ),
                           );
                         }),
                       ),
                   ]),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                child: Text(tr('الرقم الصغير تحت كل يوم تاريخه الميلادي، واليوم المحاط بدائرة موسم. اضغط على أي يوم لتراه كاملًا.'),
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft, height: 1.7)),
+              ),
             ]),
           ),
           if (coming.isNotEmpty) ...[head('المواسم القادمة'), _list(context, coming)],
@@ -450,10 +548,13 @@ class _HijriScreenState extends State<HijriScreen> {
               Expanded(
                 child: Text(tr('ضبط التاريخ بحسب رؤية بلدك'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5)),
               ),
-              IconButton(onPressed: () => _move(-1), icon: const Icon(Sf.remove_circle_outline_rounded)),
-              Text(_shift == 0 ? tr('0') : (_shift > 0 ? '+${ar(_shift)}' : '-${ar(-_shift)}'),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              IconButton(onPressed: () => _move(1), icon: const Icon(Sf.add_circle_outline_rounded)),
+              IconButton(onPressed: () => _move(-1), icon: Icon(Sf.remove_circle_rounded, color: brown.withValues(alpha: 0.75), size: 28)),
+              SizedBox(
+                width: 30,
+                child: Text(_shift == 0 ? tr('0') : (_shift > 0 ? '+${ar(_shift)}' : '-${ar(-_shift)}'),
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+              IconButton(onPressed: () => _move(1), icon: Icon(Sf.add_circle_rounded, color: brown.withValues(alpha: 0.75), size: 28)),
             ]),
           ),
           Padding(
