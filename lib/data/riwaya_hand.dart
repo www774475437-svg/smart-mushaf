@@ -9,8 +9,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'layout.dart' show LLine;
 
-/// One ayah of a handwritten page: where its mark is, and the rectangle of each of its lines
-/// (in the page's own units).
+/// One ayah of a handwritten page: where its mark is (far off the page when the ayah ends on the
+/// next one), and the rectangle of each of its lines (in the page's own units).
 class HandAyah {
   final int s, a;
   final double mx, my;
@@ -84,7 +84,7 @@ HandBook? _parseHandBook(List<Object> args) {
       for (final a in (pm['a'] as List)) {
         final al = a as List;
         final rl = al[4] as List;
-        ayahs.add(HandAyah((al[0] as num).toInt(), (al[1] as num).toInt(), (al[2] as num).toDouble(), (al[3] as num).toDouble(),
+        ayahs.add(HandAyah((al[0] as num).toInt(), (al[1] as num).toInt(), (al[2] as num?)?.toDouble() ?? -99999, (al[3] as num?)?.toDouble() ?? -99999,
             [for (var i = 0; i + 3 < rl.length; i += 4) rect(rl.sublist(i, i + 4))]));
       }
       pages.add(HandPageInfo(vb, rect(pm['bb'] as List), ayahs));
@@ -244,7 +244,8 @@ class RiwayaHand {
     return _booking.putIfAbsent(id, () async {
       try {
         final b = await _bytes(id, 'index.json.gz', 'index.json.gz');
-        final bk = b == null ? null : await compute(_parseHandBook, <Object>[id, b]);
+        // in the tests there is no second worker: the file is read in place
+        final bk = b == null ? null : (debugDir != null ? _parseHandBook(<Object>[id, b]) : await compute(_parseHandBook, <Object>[id, b]));
         if (bk == null) {
           _failed[id] = DateTime.now();
           if (b != null && debugDir == null) {
