@@ -87,6 +87,58 @@ class SubCard extends StatelessWidget {
   }
 }
 
+String trackText(Track t) => t.half > 0
+    ? '${tr(t.half == 1 ? 'النصف الأول من صفحة' : 'النصف الثاني من صفحة')} ${ar(t.page)}'
+    : t.page == t.lastPage
+        ? '${tr('صفحة')} ${ar(t.page)}'
+        : '${tr('من صفحة')} ${ar(t.page)} ${tr('إلى')} ${ar(t.lastPage)}';
+
+String _amount(int a) => a == 1 ? tr('نصف صفحة') : (a == 2 ? tr('صفحة') : '${ar(a ~/ 2)} ${tr('صفحات')}');
+
+/// The first meeting: what he came for, how much each time, from where, and which way.
+Future<Track?> askTrack(BuildContext context, Track? now) {
+  var t = now ?? const Track();
+  final page = TextEditingController(text: '${t.pos ~/ 2 + 1}');
+  return showModalBottomSheet<Track>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => StatefulBuilder(builder: (c, set) {
+      Widget pick<T>(String title, List<T> l, T cur, String Function(T) name, void Function(T) f) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr(title), style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 6, children: [for (final x in l) ChoiceChip(label: Text(name(x)), selected: x == cur, showCheckmark: false, onSelected: (_) => set(() => f(x)))]),
+            ]),
+          );
+      return Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), children: [
+          SheetHeader(title: tr('اللقاء الأول: خطة الطالب'), onClose: () => Navigator.pop(c)),
+          pick<int>('حاله', const [0, 1, 2, 3], t.kind, (i) => tr(Track.kinds[i]), (i) => t = Track(kind: i, pos: t.pos, amt: t.amt, dir: t.dir)),
+          pick<int>('مقداره في كل درس', const [1, 2, 4, 10, 20, 40], t.amt, _amount, (a) => t = Track(kind: t.kind, pos: t.pos, amt: a, dir: t.dir)),
+          pick<int>('اتجاهه', const [1, -1], t.dir, (d) => tr(d == 1 ? 'من الفاتحة إلى الناس' : 'من الناس إلى الفاتحة'), (d) {
+            t = Track(kind: t.kind, pos: t.pos, amt: t.amt, dir: d);
+            if (d == -1 && page.text == '1') page.text = '604';
+          }),
+          TextField(controller: page, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('يبدأ من صفحة'))),
+          const SizedBox(height: 16),
+          SoftButton(
+              label: tr('احفظ'),
+              icon: Sf.check_rounded,
+              onTap: () {
+                final p = (int.tryParse(page.text.trim()) ?? 1).clamp(1, 604);
+                // the page left as it was keeps its half
+                final pos = now != null && now.dir == t.dir && now.pos ~/ 2 + 1 == p ? now.pos : (t.dir == 1 ? (p - 1) * 2 : p * 2 - 1);
+                Navigator.pop(c, Track(kind: t.kind, pos: pos, amt: t.amt, dir: t.dir));
+              }),
+        ]),
+      );
+    }),
+  );
+}
+
 /// The marks' list under a page: each word, what was wrong, and the sheikh's words.
 class MarkList extends StatelessWidget {
   final List<LessonMark> marks;
@@ -139,8 +191,25 @@ class _CorrectScreenState extends State<CorrectScreen> {
   void initState() {
     super.initState();
     _cast();
+    LessonCloud.I.track(widget.s, widget.uid).then((t) {
+      if (!mounted || t == null) return;
+      _t = t;
+      if (here.isEmpty) _open(false);
+    });
   }
   bool _busy = false;
+
+  /// His place (null until the sheikh sets it), and whether the page open now is the new portion, read to
+  /// him before he memorizes it.
+  Track? _t;
+  bool _new = false;
+
+  void _open(bool fresh) {
+    final t = fresh ? _t?.next : _t;
+    if (t == null) return;
+    setState(() => _new = fresh);
+    _go(t.page);
+  }
 
   List<LessonMark> get here => pages[page] ?? const [];
 
@@ -151,7 +220,7 @@ class _CorrectScreenState extends State<CorrectScreen> {
   }
 
   void _cast() {
-    if (see > 0) LessonCloud.I.show(widget.s, name: widget.name, uid: widget.uid, page: page, marks: here, hide: see == 1);
+    if (see > 0) LessonCloud.I.show(widget.s, name: widget.name, uid: widget.uid, page: page, marks: here, hide: see == 1 && !_new);
   }
 
   void _go(int p) {
@@ -211,7 +280,7 @@ class _CorrectScreenState extends State<CorrectScreen> {
   Set<String> get _keys => markKeys(page, here);
 
   Future<void> _finish() async {
-    var level = 0, rep = 0;
+    var level = 0, rep = 0, go = true;
     final note = TextEditingController(), next = TextEditingController();
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -234,6 +303,14 @@ class _CorrectScreenState extends State<CorrectScreen> {
               for (final n in const [0, 3, 5, 10])
                 ChoiceChip(label: Text(n == 0 ? tr('بلا تكرار') : '$n ${tr('مرات')}'), selected: rep == n, showCheckmark: false, onSelected: (_) => set(() => rep = n)),
             ]),
+            if (_t?.next != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: go,
+                onChanged: (v) => set(() => go = v),
+                title: Text(tr('أتقنها، ينتقل إلى الجديد'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(go ? '${tr('الدرس القادم')}: ${trackText(_t!.next!)}' : '${tr('يعيد')}: ${trackText(_t!)}', style: const TextStyle(fontSize: 12.5)),
+              ),
             TextField(controller: note, minLines: 1, maxLines: 4, decoration: InputDecoration(labelText: tr('ملاحظة عامة للطالب'))),
             TextField(controller: next, minLines: 1, maxLines: 3, decoration: InputDecoration(labelText: tr('واجب الدرس القادم'))),
             const SizedBox(height: 16),
@@ -259,6 +336,9 @@ class _CorrectScreenState extends State<CorrectScreen> {
       toast(context, tr('تعذّر الإرسال، تأكد من الإنترنت'));
       return;
     }
+    final to = _t?.next;
+    if (go && to != null) await LessonCloud.I.setTrack(widget.s, widget.uid, to);
+    if (!mounted) return;
     LessonCloud.I.unask(widget.s, widget.uid);
     if (widget.sid.isNotEmpty) {
       // everyone learns that he recited; how he was judged is for the sheikh's own record
@@ -302,6 +382,17 @@ class _CorrectScreenState extends State<CorrectScreen> {
                     i == 0 ? LessonCloud.I.unshow(widget.s) : _cast();
                   }),
             ),
+            if (_t != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(children: [
+                  Expanded(child: SoftButton(label: '${tr('يُسمِّع')}: ${trackText(_t!)}', icon: Sf.mic_rounded, soft: _new, height: 44, onTap: () => _open(false))),
+                  if (_t!.next != null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(child: SoftButton(label: '${tr('تلقين')}: ${trackText(_t!.next!)}', icon: Sf.menu_book_rounded, soft: !_new, height: 44, onTap: () => _open(true))),
+                  ],
+                ]),
+              ),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               IconButton(tooltip: tr('السابقة'), onPressed: page > 1 ? () => _go(page - 1) : null, icon: const Icon(Sf.chevron_right_rounded)),
               TextButton(
@@ -623,6 +714,8 @@ class StudentFileScreen extends StatelessWidget {
               ]),
               const SizedBox(height: 12),
             ],
+            TrackCard(s: s, b: b, sheikh: sheikh),
+            const SizedBox(height: 12),
             SoftCard(
               radius: 22,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -671,6 +764,74 @@ class StudentFileScreen extends StatelessWidget {
           ]);
         },
       ),
+    );
+  }
+}
+
+/// Today's portion and the new one after it, on the student's file.
+class TrackCard extends StatefulWidget {
+  final Sheikh s;
+  final Booking b;
+  final bool sheikh;
+  const TrackCard({super.key, required this.s, required this.b, required this.sheikh});
+  @override
+  State<TrackCard> createState() => _TrackCardState();
+}
+
+class _TrackCardState extends State<TrackCard> {
+  late Track? _t = Track.of(widget.b.d['track']);
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.s.demo) LessonCloud.I.track(widget.s, widget.b.uid).then((t) => mounted && t != null ? setState(() => _t = t) : null);
+  }
+
+  Future<void> _edit() async {
+    final t = await askTrack(context, _t);
+    if (t == null || !mounted) return;
+    final ok = await LessonCloud.I.setTrack(widget.s, widget.b.uid, t);
+    if (!mounted) return;
+    if (ok) setState(() => _t = t);
+    toast(context, tr(ok ? 'حُفظت الخطة' : 'تعذّر الحفظ، تأكد من الإنترنت'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _t, soft = softInk(context), brown = brownOf(context);
+    if (t == null) {
+      return widget.sheikh
+          ? SoftButton(label: tr('اللقاء الأول: حدّد خطته'), icon: Sf.edit_rounded, onTap: _edit)
+          : Text(tr('يحدّد الشيخ خطتك في اللقاء الأول'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: soft));
+    }
+    Widget line(String a, Track x, bool test) => InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: x.page, follow: !test))),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(children: [
+              Icon(test ? Sf.mic_rounded : Sf.menu_book_rounded, size: 20, color: brown),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr(a), style: TextStyle(fontSize: 12.5, color: soft)),
+                  Text(trackText(x), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+              const FwdIcon(),
+            ]),
+          ),
+        );
+    return SoftCard(
+      radius: 22,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('${tr(Track.kinds[t.kind])} • ${_amount(t.amt)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+          if (widget.sheikh) IconButton(icon: Icon(Sf.edit_rounded, size: 19, color: brown), onPressed: _edit),
+        ]),
+        line('يُسمِّعه في الدرس القادم', t, true),
+        if (t.next != null) line('الجديد بعده، يقرؤه مع الشيخ أولًا', t.next!, false),
+      ]),
     );
   }
 }

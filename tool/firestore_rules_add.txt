@@ -105,7 +105,7 @@ match /mcodes/{code} {
         allow delete: if isDev() || isSheikh(s) || isMe(u);
       }
 
-// 2026-12-23 (4) NOT PUBLISHED YET: the lesson's room, inside msheikhs/{s}:
+// 2026-12-23 (4) bookings update keys also 'track': the lesson's room, inside msheikhs/{s}:
       match /room/{sid}/ev/{e} {
         allow read: if isDev() || isSheikh(s) || (signedIn() && (resource.data.to == 'all' || resource.data.uid == request.auth.uid)
           && exists(/databases/$(database)/documents/msheikhs/$(s)/bookings/$(request.auth.uid)));

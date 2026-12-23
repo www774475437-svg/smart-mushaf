@@ -161,6 +161,12 @@ void main() {
             ]),
             mine: Stream.value([RoomEvent(uid: 'a', name: 'يوسف', kind: 'leave', text: 'عندي موعد', toSheikh: true, at: now + 100000)]))));
     await save('ls_feed');
+    const t0 = Track(pos: 0), tb = Track(pos: 1207, amt: 2, dir: -1);
+    expect((t0.page, t0.half, t0.next!.page, t0.next!.half), (1, 1, 1, 2));
+    expect((tb.page, tb.lastPage, tb.half, tb.next!.page), (604, 604, 0, 603));
+    expect(const Track(pos: 1207).next, null);
+    await open(Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: ListView(children: [TrackCard(s: s, b: Booking('u4', {'track': const Track(kind: 1, pos: 1054, amt: 1).map}), sheikh: true)]))));
+    await save('ls_track');
     await open(const CorrectScreen(s: s, uid: 'u4', name: 'يوسف'));
     await save('ls_correct');
     await open(Scaffold(

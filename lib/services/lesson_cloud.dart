@@ -48,6 +48,38 @@ Map<int, List<LessonMark>> pagesOf(Object? v) => {
 
 Map<String, dynamic> pagesMap(Map<int, List<LessonMark>> p) => {for (final e in p.entries) '${e.key}': [for (final m in e.value) m.map]};
 
+/// Where a student stands, set at his first meeting: what he came for, what he takes each time, and his
+/// place. Counted in halves of a page (0 is the first half of page 1), forward from the Fatihah or back
+/// from the end of the mushaf.
+class Track {
+  final int kind, pos, amt, dir;
+  const Track({this.kind = 0, this.pos = 0, this.amt = 1, this.dir = 1});
+  static const kinds = ['مبتدئ في الحفظ', 'حافظ بعضه ويُكمل', 'حافظ ويراجع', 'يقرأ للإجازة'];
+  static Track? of(Object? v) => v is! Map
+      ? null
+      : Track(
+          kind: (v['k'] as num? ?? 0).toInt().clamp(0, 3),
+          pos: (v['p'] as num? ?? 0).toInt().clamp(0, 1207),
+          amt: (v['a'] as num? ?? 1).toInt().clamp(1, 40),
+          dir: v['d'] == -1 ? -1 : 1);
+  Map<String, dynamic> get map => {'k': kind, 'p': pos, 'a': amt, 'd': dir};
+
+  /// What follows this portion, or null when the mushaf is done.
+  Track? get next {
+    final p = pos + amt * dir;
+    return p < 0 || p > 1207 ? null : Track(kind: kind, pos: p, amt: amt, dir: dir);
+  }
+
+  /// Back from the end, the portion is still read forward: it starts at its lowest half.
+  int get _lo => dir == 1 ? pos : (pos - amt + 1).clamp(0, 1207);
+  int get _hi => dir == 1 ? (pos + amt - 1).clamp(0, 1207) : pos;
+  int get page => _lo ~/ 2 + 1;
+  int get lastPage => _hi ~/ 2 + 1;
+
+  /// 0 whole pages, 1 the first half of its page, 2 the second.
+  int get half => _lo == _hi ? _lo % 2 + 1 : 0;
+}
+
 class LessonCloud {
   LessonCloud._();
   static final LessonCloud I = LessonCloud._();
@@ -75,6 +107,15 @@ class LessonCloud {
   Future<bool> setPrivate(Sheikh s, String uid, String t) => _try(() => _l(s, uid).doc('private').set({'kind': 'private', 'note': t, 'at': _now, 'state': 'private'}));
 
   Future<bool> setPlan(Sheikh s, String uid, String plan) => _try(() => _s(s).collection('bookings').doc(uid).update({'plan': plan}));
+
+  Future<bool> setTrack(Sheikh s, String uid, Track t) => _try(() => _s(s).collection('bookings').doc(uid).update({'track': t.map}));
+  Future<Track?> track(Sheikh s, String uid) async {
+    try {
+      return Track.of((await _s(s).collection('bookings').doc(uid).get()).data()?['track']);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// One plan for all his students.
   Future<bool> setPlanAll(Sheikh s, String plan) => _try(() => _s(s).update({'plan': plan}));
