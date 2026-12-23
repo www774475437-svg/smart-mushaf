@@ -141,6 +141,8 @@ void main() {
     // the readings the Complex printed in handwriting: the printed page itself in the mushaf's place,
     // every line of words matched to its line on the page
     RiwayaHand.debugDir = 'tool/peek/hand';
+    // the pages above were drawn by the font with nothing to read from: that failure is forgotten here
+    RiwayaHand.I.debugForget();
     expect(MushafLayout.I.showBook(books['warsh']!), isTrue);
     for (final p in [1, 2, 4, 50, 604]) {
       final bk = await t.runAsync(() => RiwayaHand.I.book('warsh'));

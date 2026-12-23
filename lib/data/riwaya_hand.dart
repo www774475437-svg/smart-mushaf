@@ -219,6 +219,9 @@ class RiwayaHand {
     return d;
   }
 
+  /// For the tests: what failed before is tried again at once.
+  void debugForget() => _failed.clear();
+
   bool _waiting(String key) {
     final t = _failed[key];
     return t != null && DateTime.now().difference(t) < const Duration(seconds: 25);
