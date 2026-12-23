@@ -300,7 +300,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           // on it opens the card of the surah as on the other pages
           if (l.kind == 's' && hCells![i].isNotEmpty) {
             final r = hCells![i].first;
-            final fh = r.height * hs * 0.98;
+            // every plate of the page has the height of one line, wherever its name stands
+            final fh = (hInfo!.lineH > 0 ? hInfo!.lineH : r.height) * hs * 0.98;
             handKids.insert(
                 0,
                 Positioned(

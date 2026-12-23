@@ -46,6 +46,13 @@ class HandPageInfo {
     }
     return out;
   }();
+
+  /// The height of one line of the page (the middle one of its lines of words).
+  late final double lineH = () {
+    if (bands.isEmpty) return 0.0;
+    final hs = [for (final b in bands) b.y2 - b.y1]..sort();
+    return hs[hs.length ~/ 2];
+  }();
 }
 
 /// A reading as مجمع الملك فهد printed it in the hand of its calligrapher: its 604 pages.
@@ -178,8 +185,23 @@ List<List<ui.Rect>>? handCells(HandPageInfo info, List<LLine> lines) {
     final top = before == 0 ? info.bb.top - 2 : bands[before - 1].y2;
     final bottom = after >= bands.length ? info.bb.bottom + 2 : bands[after].y1;
     final each = (bottom - top) / (j - i);
-    for (var k = i; k < j; k++) {
-      out[k] = [ui.Rect.fromLTRB(info.bb.left, top + each * (k - i), info.bb.right, top + each * (k - i + 1))];
+    final lh = info.lineH;
+    if (before == 0 && lh > 0 && bottom - top > lh * (j - i + 0.9)) {
+      // an open page (the two first of the mushaf): the name of the surah stands alone at the top of
+      // the writing, and what follows it (the basmala) lies right above the first line of words
+      for (var k = i; k < j; k++) {
+        if (k == i && lines[k].kind == 's') {
+          final c = info.bb.top + lh * 0.30;
+          out[k] = [ui.Rect.fromLTRB(info.bb.left, c - lh / 2, info.bb.right, c + lh / 2)];
+        } else {
+          final below = j - 1 - k;
+          out[k] = [ui.Rect.fromLTRB(info.bb.left, bottom - lh * (below + 1), info.bb.right, bottom - lh * below)];
+        }
+      }
+    } else {
+      for (var k = i; k < j; k++) {
+        out[k] = [ui.Rect.fromLTRB(info.bb.left, top + each * (k - i), info.bb.right, top + each * (k - i + 1))];
+      }
     }
     i = j;
   }
