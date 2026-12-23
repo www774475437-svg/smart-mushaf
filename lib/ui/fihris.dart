@@ -129,10 +129,17 @@ class _FihrisState extends State<_Fihris> {
                 Icon(Sf.menu_book_rounded, color: brown, size: 24),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(bookLabel(AppSettings.I.books),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w700)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(bookLabel(AppSettings.I.books),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w700)),
+                    if (AppSettings.I.books.isEmpty && mushafRiwayaName() != null)
+                      Text(mushafRiwayaName()!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: ink.withValues(alpha: 0.62), fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
+                  ]),
                 ),
                 Text(tr('تغيير'), style: TextStyle(color: brown, fontWeight: FontWeight.w700, fontSize: 14.5)),
               ]),

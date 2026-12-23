@@ -200,7 +200,7 @@ class _CertificateViewState extends State<CertificateView> {
 
 String certBody(Halaqa h, String title, int grade) {
   final by = h.women ? 'على معلّمتها' : 'على شيخه';
-  return 'قد أتمّ بحمد الله «$title» تسميعًا $by في «${h.name}» بمجلس الحفاظ،\nبدرجة ${ar(grade)} من ${ar(100)} وتقدير «${ratingOf(grade)}»،\nنسأل الله له الثبات والإتقان، وأن يجعله من أهل القرآن.';
+  return 'قد أتمّ بحمد الله «$title» تسميعًا $by في «${h.name}» بمقرأة الحفاظ،\nبدرجة ${ar(grade)} من ${ar(100)} وتقدير «${ratingOf(grade)}»،\nنسأل الله له الثبات والإتقان، وأن يجعله من أهل القرآن.';
 }
 
 String ijazaBody(Halaqa h) {

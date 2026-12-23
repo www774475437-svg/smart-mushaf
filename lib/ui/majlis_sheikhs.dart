@@ -79,7 +79,7 @@ Future<bool> _signed(BuildContext context) async {
   return Cloud.I.signedIn;
 }
 
-/// «الشيوخ» on the page of «المجلس»: the sheikhs of the branch, each a card; one touch opens his page,
+/// «الشيوخ» on the page of «المقرأة»: the sheikhs of the branch, each a card; one touch opens his page,
 /// where the reader moves from one sheikh to the next by a swipe.
 class SheikhsSection extends StatefulWidget {
   final int branch;
@@ -139,7 +139,7 @@ class _SheikhsSectionState extends State<SheikhsSection> {
                 ),
               ),
           // one who was sent an invitation enters its code here, and the page made for him becomes his
-          if (mc.loaded && mc.me == null && mc.sheikhs.any((x) => x.inv.isNotEmpty && x.branch == widget.branch))
+          if (mc.loaded && mc.me == null)
             Center(
               child: TextButton.icon(
                 onPressed: () => _enterInvite(context),
@@ -708,10 +708,10 @@ Future<void> _addSheikh(BuildContext context, int branch) async {
                   textDirection: TextDirection.ltr,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
-                      labelText: tr('الرقم الظاهر في صفحة «مجلس الحفاظ» عنده'),
-                      helperText: tr('هو «رقمك» في أعلى المجلس على جواله. حين يسجّل الدخول تُربط الصفحة به')))
+                      labelText: tr('الرقم الظاهر في صفحة «مقرأة الحفاظ» عنده'),
+                      helperText: tr('هو «رقمك» في أعلى المقرأة على جواله. حين يسجّل الدخول تُربط الصفحة به')))
             else
-              Text(tr('تُنشأ الصفحة برمز دعوة، وتُفتح لك المشاركة لترسل له الدعوة: رابط التطبيق ومعه الرمز. حين يدخل الرمز من «معي رمز دعوة» في المجلس تصير الصفحة له.'),
+              Text(tr('تُنشأ الصفحة برمز دعوة، وتُفتح لك المشاركة لترسل له الدعوة: رابط التطبيق ومعه الرمز. حين يدخل الرمز من «معي رمز دعوة» في المقرأة تصير الصفحة له.'),
                   style: TextStyle(fontSize: 13, height: 1.7, color: softInk(ctx))),
             const SizedBox(height: 16),
             SoftButton(label: tr(way == 2 ? 'أضف وأرسل الدعوة' : 'أضف'), icon: Sf.person_add_alt_1_rounded, onTap: () => Navigator.pop(ctx, true)),
@@ -740,13 +740,97 @@ Future<void> _addSheikh(BuildContext context, int branch) async {
 
 /// The words of an invitation: where the app is, and the code that makes the page his.
 String sheikhInvite(String name, String code) => 'السلام عليكم ورحمة الله وبركاته\n'
-    '$name، هذه دعوة للانضمام إلى «مجلس الحفاظ» في تطبيق تبيان القرآن.\n\n'
+    '$name، هذه دعوة للانضمام إلى «مقرأة الحفاظ» في تطبيق تبيان القرآن.\n\n'
     '1. نزّل التطبيق: https://tibyanalquran.com\n'
-    '2. افتح «المجلس» وسجّل الدخول بحسابك.\n'
+    '2. افتح «المقرأة» وسجّل الدخول بحسابك.\n'
     '3. اضغط «معي رمز دعوة» أسفل قائمة الشيوخ، وأدخل هذا الرمز: $code\n\n'
     'بعدها تصير صفحتك لك: تكتب نبذتك ومواعيد حلقتك وتعدّلها متى شئت.';
 
 /// The one who was sent an invitation enters its code, and the page made for him becomes his.
+/// The six boxes of an invitation code: one unseen field takes the typing, and the boxes show its digits.
+class _CodeBoxes extends StatefulWidget {
+  final TextEditingController controller;
+  const _CodeBoxes({required this.controller});
+  @override
+  State<_CodeBoxes> createState() => _CodeBoxesState();
+}
+
+class _CodeBoxesState extends State<_CodeBoxes> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.controller.text;
+    final dark = isDark(context);
+    final brown = accentOf(dark);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _focus.requestFocus(),
+      child: Stack(alignment: Alignment.center, children: [
+        Opacity(
+          opacity: 0,
+          child: SizedBox(
+            height: 58,
+            child: TextField(
+              controller: widget.controller,
+              focusNode: _focus,
+              autofocus: true,
+              showCursor: false,
+              enableInteractiveSelection: false,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              decoration: const InputDecoration(border: InputBorder.none),
+            ),
+          ),
+        ),
+        IgnorePointer(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < 6; i++)
+                  Container(
+                    width: 46,
+                    height: 58,
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: dark ? Colors.white.withValues(alpha: 0.06) : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: i == t.length ? brown : (i < t.length ? brown.withValues(alpha: 0.45) : (dark ? Colors.white24 : const Color(0x24000000))),
+                          width: i == t.length ? 1.8 : 1.2),
+                    ),
+                    child: Text(i < t.length ? t[i] : '',
+                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: dark ? Colors.white : const Color(0xFF2A241C))),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 Future<void> _enterInvite(BuildContext context) async {
   if (!Cloud.I.signedIn) {
     await durarSignIn(context);
@@ -761,15 +845,10 @@ Future<void> _enterInvite(BuildContext context) async {
       padding: EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.viewInsetsOf(ctx).bottom + 18),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SheetHeader(title: tr('رمز الدعوة'), onClose: () => Navigator.pop(ctx, false)),
-        TextField(
-            controller: c,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            textDirection: TextDirection.ltr,
-            textAlign: TextAlign.center,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 3),
-            decoration: InputDecoration(hintText: tr('الرمز الذي وصلك في الدعوة'))),
+        _CodeBoxes(controller: c),
+        const SizedBox(height: 10),
+        Text(tr('الرمز الذي وصلك في الدعوة'),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.6))),
         const SizedBox(height: 16),
         SoftButton(label: tr('اربط صفحتي'), icon: Sf.link_rounded, onTap: () => Navigator.pop(ctx, true)),
       ]),
@@ -841,7 +920,7 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
                 Navigator.pop(ctx, false);
                 await MajlisCloud.I.remove(s);
               },
-              child: Text(tr('احذف الشيخ من المجلس'), style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w700)),
+              child: Text(tr('احذف الشيخ من المقرأة'), style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w700)),
             ),
           ],
           const SizedBox(height: 8),
@@ -865,7 +944,7 @@ Future<void> _edit(BuildContext context, Sheikh s) async {
   if (context.mounted) toast(context, e ?? tr('حُفظت الصفحة'));
 }
 
-/// The developer's switches of «المجلس» between the phones: subscribing open or closed, and the seats.
+/// The developer's switches of «المقرأة» between the phones: subscribing open or closed, and the seats.
 class MajlisDevSwitches extends StatelessWidget {
   const MajlisDevSwitches({super.key});
   @override
@@ -953,7 +1032,7 @@ class MajlisDevSwitches extends StatelessWidget {
               onChanged: (v) => mc.setOpen(v),
             ),
             ListTile(
-              title: Text(tr('حدّ المقاعد في المجلس كله'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+              title: Text(tr('حدّ المقاعد في المقرأة كلها'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
               subtitle: Text(mc.seatsCap == 0 ? tr('بلا حدّ: حدّ كل شيخ وحده') : '${ar(mc.seatsCap)} ${tr('مقعدًا، ثم يُغلق ويُفتح الانتظار')}', style: const TextStyle(fontSize: 12.5)),
               trailing: const Icon(Sf.edit_rounded, size: 20),
               onTap: () async {

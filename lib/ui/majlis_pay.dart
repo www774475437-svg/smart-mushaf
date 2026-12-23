@@ -171,7 +171,7 @@ class _SubscribeState extends State<_Subscribe> with WidgetsBindingObserver {
       top: false,
       child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SheetHeader(title: tr('الاشتراك في المجلس'), sub: widget.s.name),
+        SheetHeader(title: tr('الاشتراك في المقرأة'), sub: widget.s.name),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -386,7 +386,7 @@ Future<void> _cancel(BuildContext context) async {
     builder: (c) => SafeArea(
       top: false,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SheetHeader(title: tr('لماذا تلغي؟'), sub: tr('يساعدنا جوابك على تحسين المجلس')),
+        SheetHeader(title: tr('لماذا تلغي؟'), sub: tr('يساعدنا جوابك على تحسين المقرأة')),
         for (final r in _reasons) ListTile(title: Text(tr(r)), onTap: () => Navigator.of(c).pop(r)),
         const SizedBox(height: 10),
       ]),

@@ -293,7 +293,7 @@ class Notify {
           times[i].$3,
           tz.TZDateTime.from(at.toUtc(), tz.UTC),
           const NotificationDetails(
-            android: AndroidNotificationDetails('majlis', 'مواعيد المجلس',
+            android: AndroidNotificationDetails('majlis', 'مواعيد المقرأة',
                 channelDescription: 'تذكير قبل موعد الحلقة', importance: Importance.high, priority: Priority.high),
           ),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

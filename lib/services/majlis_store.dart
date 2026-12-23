@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Whether the «المجلس» tab shows in the bottom bar on this phone.
+/// Whether the «المقرأة» tab shows in the bottom bar on this phone.
 final ValueNotifier<bool> majlisVisible = ValueNotifier(true);
 
 const kSite = 'https://www774475437-svg.github.io/smart-mushaf/';
@@ -312,7 +312,7 @@ class Halaqa {
   int get openRequests => requests.where((f) => f['state'] == null).length;
 }
 
-/// «المجلس» on this phone. Accounts, payment and the live voice are connected later; until then
+/// «المقرأة» on this phone. Accounts, payment and the live voice are connected later; until then
 /// everything is kept here and only the developer can enter and manage the circles.
 class MajlisStore extends ChangeNotifier {
   MajlisStore._();
@@ -391,7 +391,7 @@ class MajlisStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether «المجلس» shows for everyone: the developer's switch, kept in config/majlis (one read when
+  /// Whether «المقرأة» shows for everyone: the developer's switch, kept in config/majlis (one read when
   /// the app opens, without the database library).
   Future<void> _fetchFlags() async {
     try {
@@ -407,7 +407,7 @@ class MajlisStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// The developer shows or hides «المجلس» for everyone (he and the subscribers always see it).
+  /// The developer shows or hides «المقرأة» for everyone (he and the subscribers always see it).
   void setShownForAll(bool v) {
     remoteOn = v;
     _p?.setBool('majlisRemote', v);

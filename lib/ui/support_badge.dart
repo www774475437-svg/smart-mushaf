@@ -30,7 +30,7 @@ class SupportSeal extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = level.clamp(1, 4);
     return Tooltip(
-      message: '${tr('من داعمي المجلس')} • ${tr('الشارة')} ${tr(kSupportNames[l])}',
+      message: '${tr('من داعمي المقرأة')} • ${tr('الشارة')} ${tr(kSupportNames[l])}',
       child: CustomPaint(size: Size.square(size), painter: _SealPainter(l)),
     );
   }

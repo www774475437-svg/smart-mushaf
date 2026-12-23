@@ -362,7 +362,7 @@ class DurraRow extends StatelessWidget {
                   child: Text(d.by, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
                 ),
               ),
-              // the mark of one who supports the sheikhs of «المجلس», beside his name
+              // the mark of one who supports the sheikhs of «المقرأة», beside his name
               if (d.uid.isNotEmpty) SupportBadge(uid: d.uid, size: 16),
               Text('  ·  ${_ago(d.at)}', style: TextStyle(fontSize: 12.5, color: soft)),
               const Spacer(),

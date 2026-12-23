@@ -165,7 +165,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
       builder: (context, _) {
         final items = st.list.where((m) => m.branch == branch).toList();
         return Scaffold(
-          appBar: GlassAppBar(title: Text(tr('مجلس الحفاظ')), actions: [
+          appBar: GlassAppBar(title: Text(tr('مقرأة الحفاظ')), actions: [
             BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Sf.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
             BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Sf.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
             BarIcon(tooltip: tr('حسابي'), icon: const Icon(Sf.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
@@ -250,7 +250,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
           onTap: () => _go(const DevDashboard())),
       SwitchListTile(
           value: st.remoteOn,
-          title: Text(tr('إظهار «المجلس» للجميع'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+          title: Text(tr('إظهار «المقرأة» للجميع'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
           subtitle: Text(tr('يظهر في التطبيق عند كل الناس، وإذا أخفيته بقي ظاهرًا لك وللمشتركين'), style: const TextStyle(fontSize: 12.5)),
           onChanged: (v) {
             st.setShownForAll(v);
@@ -274,7 +274,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('جرّب المجلس بصفة'), style: const TextStyle(fontSize: 12.5)),
+          Text(tr('جرّب المقرأة بصفة'), style: const TextStyle(fontSize: 12.5)),
           const SizedBox(height: 8),
           Pills<Role>(
               values: Role.values,
@@ -342,7 +342,7 @@ void showJoin(BuildContext context, Halaqa h) {
       );
   Widget sign(IconData i, String t) => OutlinedButton.icon(
       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-      onPressed: () => showSoon(context, title: tr('الاشتراك في المجلس')),
+      onPressed: () => showSoon(context, title: tr('الاشتراك في المقرأة')),
       icon: Icon(i),
       label: Text(tr(t)));
   showModalBottomSheet(
@@ -382,7 +382,7 @@ class MyMajlisScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = MajlisStore.I;
     return Scaffold(
-      appBar: GlassAppBar(title: Text(tr('حسابي في المجلس'))),
+      appBar: GlassAppBar(title: Text(tr('حسابي في المقرأة'))),
       body: ListenableBuilder(
         listenable: st,
         builder: (context, _) => ListView(children: [

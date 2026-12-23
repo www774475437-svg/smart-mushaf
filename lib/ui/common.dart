@@ -1083,12 +1083,12 @@ String hizbLabel(int hq) {
 
 
 /// The main sections of the app, by their place in the root stack.
-/// «المجلس» shows everywhere while it is tried on TestFlight; a visitor sees the circles and «قريبًا» at the subscription.
+/// «المقرأة» shows everywhere while it is tried on TestFlight; a visitor sees the circles and «قريبًا» at the subscription.
 /// Before a version goes to App Review this is decided again.
-/// A build made for the stores carries no «المجلس» at all; it is only in the builds he tries himself.
+/// A build made for the stores carries no «المقرأة» at all; it is only in the builds he tries himself.
 /// --dart-define=STORE=1 (or =true) makes the store build.
 const bool kStoreBuild = String.fromEnvironment('STORE') == '1' || bool.fromEnvironment('STORE');
-/// «المجلس» shows in every build now (the store's too); its subscribing stays closed until opened.
+/// «المقرأة» shows in every build now (the store's too); its subscribing stays closed until opened.
 bool get kMajlisOn => majlisVisible.value;
 
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
@@ -1096,7 +1096,7 @@ bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;
 
 const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5, kTabDurar = 6;
 
-/// «درر» sits beside «المجلس» and, like it, is only in the builds he tries himself.
+/// «درر» sits beside «المقرأة» and, like it, is only in the builds he tries himself.
 bool get kDurarOn => true;
 
 /// The mark of «درر»: a paper plane, a word sent on to others; full like the other marks of the bar.
@@ -1173,7 +1173,7 @@ class _NavPillState extends State<NavPill> {
   static const _items = <(int, IconData, String)>[
     (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
     (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
-    (kTabMajlis, Icons.groups_rounded, 'المجلس'),
+    (kTabMajlis, Icons.groups_rounded, 'المقرأة'),
     (kTabDurar, Icons.send_rounded, 'درر'),
     (kTabListen, Icons.headphones_rounded, 'استمع'),
     (kTabLibrary, Icons.library_books_rounded, 'المكتبة'),

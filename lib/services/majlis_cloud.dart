@@ -8,7 +8,7 @@ import 'supporters.dart';
 import 'durar_store.dart';
 import 'majlis_store.dart';
 
-/// One sheikh (or teacher) of «المجلس», as the developer added him and as he keeps his own page.
+/// One sheikh (or teacher) of «المقرأة», as the developer added him and as he keeps his own page.
 class Sheikh {
   final String id;
   final Map<String, dynamic> d;
@@ -38,7 +38,7 @@ class Sheikh {
   bool get shown => d['shown'] == true;
   int get order => _i('order', 999);
 
-  /// His number in the app (the one on his own «مجلس الحفاظ» page), when the page was tied to him by
+  /// His number in the app (the one on his own «مقرأة الحفاظ» page), when the page was tied to him by
   /// it, and the invitation code still waiting to be used.
   String get number => _s('num');
   String get inv => _s('inv');
@@ -58,7 +58,7 @@ const List<Sheikh> kDemoSheikhs = [
   Sheikh('demo1', {
     'name': 'الشيخ ياسر السدي',
     'branch': 0,
-    'bio': 'مثال للعرض فقط: هكذا تظهر صفحة الشيخ ونبذته ومواعيد حلقته حين ينضمّ إلى المجلس.',
+    'bio': 'مثال للعرض فقط: هكذا تظهر صفحة الشيخ ونبذته ومواعيد حلقته حين ينضمّ إلى المقرأة.',
     'icon': 'mosque',
     'cap': 30,
     'used': 0,
@@ -82,7 +82,7 @@ const List<Sheikh> kDemoSheikhs = [
   Sheikh('demo3', {
     'name': 'المعلّمة أم عبد الرحمن',
     'branch': 1,
-    'bio': 'مثال للعرض فقط: هكذا تظهر صفحة المعلّمة ونبذتها ومواعيد حلقتها حين تنضمّ إلى المجلس.',
+    'bio': 'مثال للعرض فقط: هكذا تظهر صفحة المعلّمة ونبذتها ومواعيد حلقتها حين تنضمّ إلى المقرأة.',
     'ijaza': 'مثال: مجازة بالسند المتصل',
     'riwaya': 'حفص عن عاصم',
     'times': ['الأحد والثلاثاء بعد العصر'],
@@ -104,7 +104,7 @@ class SheikhPost {
   int get at => (d['at'] as num?)?.toInt() ?? 0;
 }
 
-/// «المجلس» between the phones: the sheikhs and their pages, who follows them, the posts and their
+/// «المقرأة» between the phones: the sheikhs and their pages, who follows them, the posts and their
 /// likes, the stars, the waiting list, and the developer's switches. Kept in the app's Firebase,
 /// beside the accounts of «درر» (the same account signs in to both).
 class MajlisCloud extends ChangeNotifier {

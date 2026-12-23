@@ -35,7 +35,7 @@ class Cut {
 }
 
 /// Who supports the sheikhs, and how much a month: for the marks beside the names in «درر»,
-/// on a person's page and in «المجلس».
+/// on a person's page and in «المقرأة».
 ///
 /// The card payments are known to the app's site alone (it asks Stripe), so no one can give himself
 /// a mark; the transfers to Al-Kuraimi are written by the developer when a receipt is accepted.

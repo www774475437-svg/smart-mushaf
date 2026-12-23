@@ -137,7 +137,7 @@ class _StudentToolsState extends State<StudentTools> {
       if (m.plan.isNotEmpty) 'خطة الحفظ: ${ar(done)} من ${ar(m.plan.length)}',
       if (certs > 0) 'الشهادات: ${ar(certs)}',
       '',
-      'مجلس الحفاظ • تبيان القرآن',
+      'مقرأة الحفاظ • تبيان القرآن',
     ].join('\n');
   }
 

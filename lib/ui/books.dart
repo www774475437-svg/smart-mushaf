@@ -34,15 +34,15 @@ Color cardBeige(ReadTheme t) => t == ReadTheme.night
 /// The words of an ayah quoted inside a tafsir.
 Color quoteRed(ReadTheme t) => t == ReadTheme.night ? const Color(0xFFE39A8C) : const Color(0xFF9B2318);
 
-/// The name at the head of the mushaf: the reading's own name when another reading is in its place
-/// («رواية ورش عن نافع»), مصحف المدينة النبوية for حفص.
-String mushafTitle() {
+/// The reading in the mushaf's place, by its name («قنبل عن ابن كثير»); null while it is حفص. The head
+/// keeps the name مصحف المدينة النبوية and writes this under it, a little smaller (asked 2026-12-23).
+String? mushafRiwayaName() {
   final l = MushafLayout.I;
-  return l.riwayaOn ? 'رواية ${riwayaById(l.rwId).name}' : 'مصحف المدينة النبوية';
+  return l.riwayaOn ? riwayaById(l.rwId).name : null;
 }
 
 String bookLabel(List<String> ids) {
-  if (ids.isEmpty) return mushafTitle();
+  if (ids.isEmpty) return 'مصحف المدينة النبوية';
   final n = TafsirService.I.byId(ids.first).name;
   return ids.length == 1 ? n : '$n +${ar(ids.length - 1)}';
 }
@@ -885,7 +885,7 @@ class _BookPickerState extends State<_BookPicker> {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(tr(mushafTitle()), style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: Colors.white, height: 1.4)),
+                      Text(tr('مصحف المدينة النبوية'), style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: Colors.white, height: 1.4)),
                       InkWell(
                         onTap: edit ? null : () => showRiwayaChoice(context),
                         child: Text(mushafEditionLabel(),
@@ -1202,8 +1202,7 @@ String mushafEditionLabel() {
   // what the page shows now decides, so the words never say one reading over another's page
   final l = MushafLayout.I;
   final rw = l.riwayaOn ? l.rwId : 'hafs';
-  // the reading's name is the heading there (mushafTitle): under it, whose mushaf and printing it is
-  if (rw != 'hafs') return '${tr('مصحف المدينة النبوية')} • طبعة مجمع الملك فهد';
+  if (rw != 'hafs') return 'رواية ${riwayaById(rw).name} • طبعة مجمع الملك فهد';
   return 'رواية حفص عن عاصم • ${AppSettings.I.numOf('mushafEd', 2) == 1 ? 'الطبعة الأولى 1405هـ' : 'طبعة 1421هـ'}';
 }
 

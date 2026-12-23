@@ -1099,8 +1099,20 @@ class _MushafScreenState extends State<MushafScreen> {
                                     Flexible(
                                       child: FittedBox(
                                         fit: BoxFit.scaleDown,
-                                        child: Text(bookLabel(AppSettings.I.books),
-                                            maxLines: 1, style: TextStyle(color: ic, fontWeight: FontWeight.w600, fontSize: 15)),
+                                        // another reading in the mushaf's place: its name under the mushaf's, smaller
+                                        child: () {
+                                          final rwName = AppSettings.I.books.isEmpty ? mushafRiwayaName() : null;
+                                          final name = Text(bookLabel(AppSettings.I.books),
+                                              maxLines: 1,
+                                              style: TextStyle(color: ic, fontWeight: FontWeight.w600, fontSize: rwName == null ? 15 : 13.5, height: 1.2));
+                                          if (rwName == null) return name;
+                                          return Column(mainAxisSize: MainAxisSize.min, children: [
+                                            name,
+                                            Text(rwName,
+                                                maxLines: 1,
+                                                style: TextStyle(color: ic.withValues(alpha: 0.7), fontWeight: FontWeight.w600, fontSize: 10.5, height: 1.2)),
+                                          ]);
+                                        }(),
                                       ),
                                     ),
                                     const SizedBox(width: 2),
@@ -1338,11 +1350,13 @@ class _MushafScreenState extends State<MushafScreen> {
 
   void _toSection(int i) {
     if (i == kTabMushaf) {
-      // two quick touches on «المصحف» bring the plain Madinah mushaf back from any book
+      // two quick touches on «المصحف» bring the plain Madinah mushaf back, from any book and from any
+      // other reading
       final now = DateTime.now();
-      if (now.difference(_mushafTap).inMilliseconds < 500 && AppSettings.I.books.isNotEmpty) {
-        AppSettings.I.books = [];
-        toast(context, tr(mushafTitle()));
+      if (now.difference(_mushafTap).inMilliseconds < 500) {
+        backToMadinah().then((did) {
+          if (did && mounted) toast(context, tr('عدت إلى مصحف المدينة'));
+        });
       }
       _mushafTap = now;
       return;

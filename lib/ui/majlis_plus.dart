@@ -30,7 +30,7 @@ Future<bool> ensureRules(BuildContext context) async {
   final st = MajlisStore.I;
   if (st.rulesOk) return true;
   const rules = [
-    'المجلس للقرآن: تسميعًا ومراجعةً وتعليمًا، ولا يُتحدَّث فيه بغير ذلك.',
+    'المقرأة للقرآن: تسميعًا ومراجعةً وتعليمًا، ولا يُتحدَّث فيها بغير ذلك.',
     'الاحترام واجب مع الشيخ والمشرف وسائر الأعضاء.',
     'لا تُتبادل الأرقام ولا الحسابات الخاصة، ولا يُطلب التواصل خارج التطبيق.',
     'الرجال في فرع الرجال والنساء في فرع النساء.',
@@ -44,7 +44,7 @@ Future<bool> ensureRules(BuildContext context) async {
     isDismissible: false,
     builder: (ctx) => SafeArea(
       child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
-        Text(tr('قواعد المجلس'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19)),
+        Text(tr('قواعد المقرأة'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19)),
         const SizedBox(height: 8),
         for (var i = 0; i < rules.length; i++)
           Padding(

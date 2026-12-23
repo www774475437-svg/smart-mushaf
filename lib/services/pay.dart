@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 import 'cloud.dart';
 import 'majlis_cloud.dart';
 
-/// The subscriptions of «المجلس».
+/// The subscriptions of «المقرأة».
 ///
 /// By card, Apple Pay or Google Pay: Stripe's own payment page, opened from the app's site
 /// (tibyanalquran.com/pay), which keeps the secret key; the subscription carries the reader's account and

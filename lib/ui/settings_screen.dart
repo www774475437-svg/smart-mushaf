@@ -837,7 +837,7 @@ Future<void> versionTap(BuildContext context) async {
   await st.load();
   if (!context.mounted) return;
   if (st.dev) {
-    toast(context, tr('خانة المطوّر مفتوحة في المجلس'));
+    toast(context, tr('خانة المطوّر مفتوحة في المقرأة'));
     return;
   }
   final c = TextEditingController();
@@ -853,7 +853,7 @@ Future<void> versionTap(BuildContext context) async {
     ),
   );
   if (code == null || code.isEmpty || !context.mounted) return;
-  toast(context, st.unlock(code) ? 'فُتحت خانة المطوّر في المجلس' : 'المفتاح غير صحيح');
+  toast(context, st.unlock(code) ? 'فُتحت خانة المطوّر في المقرأة' : 'المفتاح غير صحيح');
 }
 
 final ValueNotifier<String> _setQ = ValueNotifier('');
