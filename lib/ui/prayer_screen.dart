@@ -755,6 +755,31 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
           ),
         );
 
+    // the heading of a group, as in the app's settings: the app's own colour over its card
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(26, 18, 26, 8),
+          child: Text(t, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brown)),
+        );
+    // the colour of each time of the day, on its mark wherever the times are listed
+    const tones = [Color(0xFF4E5BA6), Color(0xFFE08A1E), Color(0xFFD9A300), Color(0xFFCB6D2E), Color(0xFFB4483C), Color(0xFF3F4A8A)];
+    // one choice among many in a row of its own: its mark, its name, and the choice in the small crystal list
+    Widget pickRow<T>(IconData icon, Color tone, String title, T value, List<(T, String)> items, ValueChanged<T> f, {String? sub}) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              IconSquare(icon, tone),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
+                  if (sub != null) Text(sub, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
+                ]),
+              ),
+            ]),
+            GlassPick<T>(wide: true, value: value, items: items, onChanged: f, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: brown)),
+          ]),
+        );
+
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('إعدادات أوقات الصلاة'))),
       body: ListenableBuilder(
@@ -765,15 +790,15 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 40),
             children: [
-              const SectionTitle('الموقع'),
+              head(tr('الموقع')),
               card([
                 InkWell(
                   onTap: _busy ? null : _locate,
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 14, 14),
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 14, 12),
                     child: Row(children: [
-                      Icon(Sf.near_me_rounded, color: softInk(context), size: 22),
-                      const SizedBox(width: 12),
+                      const IconSquare(Sf.near_me_rounded, Color(0xFF3478F6)),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(_busy ? tr('جارٍ تحديد الموقع…') : 'تحديد تلقائي بحسب موقع الجوال',
@@ -794,8 +819,8 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(18, 15, 12, 15),
                     child: Row(children: [
-                      Icon(Sf.location_city_rounded, color: softInk(context), size: 22),
-                      const SizedBox(width: 12),
+                      const IconSquare(Sf.location_city_rounded, Color(0xFFE08A1E)),
+                      const SizedBox(width: 14),
                       Expanded(child: Text(tr('إدخال اسم المدينة'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                       FwdIcon(color: softInk(context)),
                     ]),
@@ -806,26 +831,26 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(18, 15, 12, 15),
                     child: Row(children: [
-                      Icon(Sf.pin_drop_outlined, color: softInk(context), size: 22),
-                      const SizedBox(width: 12),
+                      const IconSquare(Sf.pin_drop_outlined, Color(0xFF6B4FA0)),
+                      const SizedBox(width: 14),
                       Expanded(child: Text(tr('إدخال خط العرض والطول'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                       FwdIcon(color: softInk(context)),
                     ]),
                   ),
                 ),
               ]),
-              const SectionTitle('التنبيه عند دخول الوقت'),
+              head(tr('التنبيه عند دخول الوقت')),
               card([
                 for (final i in const [0, 2, 3, 4, 5])
                   SwitchListTile(
-                    contentPadding: const EdgeInsetsDirectional.fromSTEB(18, 0, 10, 0),
-                    secondary: Icon(kPrayerIcons[i], color: softInk(context)),
+                    contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 2, 10, 2),
+                    secondary: IconSquare(kPrayerIcons[i], tones[i]),
                     title: Text(PrayerTimes.names[i], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     value: c.alert[i],
                     onChanged: (v) => c.setAlert(i, v),
                   ),
               ]),
-              const SectionTitle('صوت الأذان'),
+              head(tr('صوت الأذان')),
               card([
                 for (final e in kAlertSounds.entries)
                   choice(
@@ -849,14 +874,14 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                 child: Text(tr('اضغط علامة التشغيل لتسمع أذان المؤذن كاملًا قبل أن تختاره. عند دخول الوقت يُسمع أول الأذان، فالجوال لا يسمح للتنبيه بأكثر من ثلاثين ثانية.'),
                     style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
               ),
-              const SectionTitle('تصحيح الأوقات بالدقائق'),
+              head(tr('تصحيح الأوقات بالدقائق')),
               card([
                 for (var i = 0; i < 6; i++)
                   Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 8, 6),
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 8, 6),
                     child: Row(children: [
-                      Icon(kPrayerIcons[i], color: softInk(context), size: 22),
-                      const SizedBox(width: 12),
+                      IconSquare(kPrayerIcons[i], tones[i]),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(PrayerTimes.names[i], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.5)),
@@ -865,7 +890,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                       ),
                       IconButton(
                           onPressed: () => c.setAdj(i, c.adj[i] - 1),
-                          icon: Icon(Sf.remove_circle_rounded, color: softInk(context), size: 28)),
+                          icon: Icon(Sf.remove_circle_rounded, color: brown.withValues(alpha: 0.75), size: 28)),
                       SizedBox(
                         width: 34,
                         child: Text(arText('${c.adj[i]}'),
@@ -875,22 +900,30 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                       ),
                       IconButton(
                           onPressed: () => c.setAdj(i, c.adj[i] + 1),
-                          icon: Icon(Sf.add_circle_rounded, color: softInk(context), size: 28)),
+                          icon: Icon(Sf.add_circle_rounded, color: brown.withValues(alpha: 0.75), size: 28)),
                     ]),
                   ),
               ]),
-              const SectionTitle('وقت العصر'),
+              head(tr('وقت العصر')),
               card([
                 choice('الشافعي والمالكي والحنبلي', !c.hanafi, () => c.setHanafi(false), sub: tr('ظلّ كل شيء مثله')),
                 choice('الحنفي', c.hanafi, () => c.setHanafi(true), sub: tr('ظلّ كل شيء مثلاه')),
               ]),
-              const SectionTitle('طريقة الحساب'),
+              head(tr('طريقة الحساب')),
               card([
-                choice('تلقائي', c.methodId.isEmpty, () => c.setMethod(''),
-                    sub: kPrayerMethods.firstWhere((e) => e.id == c.autoMethodId).name),
-                for (final m in kPrayerMethods) choice(m.name, c.methodId == m.id, () => c.setMethod(m.id)),
-                choice('زوايا مخصصة', c.methodId == 'custom', () => c.setMethod('custom'),
-                    sub: 'الفجر ${arText(c.fajrAngle.toStringAsFixed(1))}° • العشاء ${arText(c.ishaAngle.toStringAsFixed(1))}°'),
+                pickRow<String>(
+                  Sf.public_rounded,
+                  const Color(0xFF1F7F93),
+                  tr('طريقة الحساب'),
+                  c.methodId,
+                  [('', tr('تلقائي')), for (final m in kPrayerMethods) (m.id, m.name), ('custom', tr('زوايا مخصصة'))],
+                  c.setMethod,
+                  sub: c.methodId.isEmpty
+                      ? kPrayerMethods.firstWhere((e) => e.id == c.autoMethodId).name
+                      : (c.methodId == 'custom'
+                          ? 'الفجر ${arText(c.fajrAngle.toStringAsFixed(1))}° • العشاء ${arText(c.ishaAngle.toStringAsFixed(1))}°'
+                          : null),
+                ),
                 if (c.methodId == 'custom')
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
@@ -920,9 +953,10 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     ]),
                   ),
               ]),
-              const SectionTitle('خطوط العرض العليا'),
+              head(tr('خطوط العرض العليا')),
               card([
-                for (final e in kHighLatRules.entries) choice(e.value, c.highLat == e.key, () => c.setHighLat(e.key)),
+                pickRow<String>(Sf.wb_twilight_rounded, const Color(0xFF6B4FA0), tr('قاعدة الفجر والعشاء'), c.highLat,
+                    [for (final e in kHighLatRules.entries) (e.key, e.value)], c.setHighLat),
               ]),
               Padding(
                 padding: const EdgeInsets.fromLTRB(26, 8, 26, 0),

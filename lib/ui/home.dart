@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -64,6 +65,8 @@ class HomeScreen extends StatelessWidget {
                 (Sf.settings_outlined, tr('الإعدادات'), () => onTab(4)),
               ]),
               children: [
+                // what the other tabs hold, announced one wide card at a time
+                _Promo(onTab: onTab),
                 AppSettings.I.hintSeen('home_mic')
                     ? const SizedBox.shrink()
                     : Padding(
@@ -241,6 +244,139 @@ class HomeScreen extends StatelessWidget {
 }
 
 /// «التسميع» on the browse page: reciting the last page at once, a whole surah or juz, or the kept mistakes.
+/// What the other tabs hold, announced at the head of «تصفح» the way the pilgrims' app announces its
+/// own: one wide card at a time in its own colour, which gives way to the next by itself; a finger turns
+/// them, small dots under them say which is shown, and a press opens the tab it speaks of.
+class _Promo extends StatefulWidget {
+  final ValueChanged<int> onTab;
+  const _Promo({required this.onTab});
+  @override
+  State<_Promo> createState() => _PromoState();
+}
+
+class _PromoState extends State<_Promo> {
+  final _pc = PageController();
+  Timer? _t;
+  int _i = 0, _n = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!mounted || !_pc.hasClients || _n < 2) return;
+      _pc.animateToPage((_i + 1) % _n, duration: const Duration(milliseconds: 520), curve: Curves.easeOutCubic);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _pc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    final items = <(int, IconData, Color, String, String, String)>[
+      if (kDurarOn)
+        (kTabDurar, Sf.format_quote_rounded, const Color(0xFF6B4FA0), tr('درر القرّاء'), tr('اقتباسات من القرآن وكتب أهل العلم بمصادرها: اقرأها، وانشر ما استوقفك'), tr('تصفّح درر')),
+      (kTabListen, Sf.headphones_rounded, const Color(0xFF1F7F93), tr('استمع وشاهد'), tr('تلاوات القرّاء بالصوت والصورة، والآيات تتابع القارئ كلمة كلمة'), tr('افتح استمع')),
+      (kTabLibrary, Sf.library_books_rounded, const Color(0xFF8A5E24), tr('مكتبة أهل العلم'), tr('التفاسير وكتب الحديث وغيرها: تُحمَّل مرة، وتُقرأ بلا إنترنت'), tr('افتح المكتبة')),
+      if (kMajlisOn)
+        (kTabMajlis, Sf.groups_rounded, const Color(0xFF26386B), tr('المقرأة'), tr('سمِّع على شيخ متقن في حلقة صوتية، ولكل طالب مقعده عند شيخه'), tr('ادخل المقرأة')),
+    ];
+    _n = items.length;
+    if (_i >= _n) _i = 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(children: [
+        SizedBox(
+          height: 148,
+          child: PageView.builder(
+            controller: _pc,
+            itemCount: items.length,
+            onPageChanged: (i) => setState(() => _i = i),
+            itemBuilder: (_, i) {
+              final it = items[i];
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Pulse(
+                  low: 0.98,
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(26),
+                    clipBehavior: Clip.antiAlias,
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: AlignmentDirectional.topStart,
+                          end: AlignmentDirectional.bottomEnd,
+                          colors: [Color.lerp(it.$3, Colors.white, 0.10)!, Color.lerp(it.$3, Colors.black, 0.30)!],
+                        ),
+                      ),
+                      child: InkWell(
+                        onTap: () => widget.onTab(it.$1),
+                        child: Stack(children: [
+                          // the mark of the tab, large and faint, at the far corner
+                          PositionedDirectional(end: -14, bottom: -22, child: Icon(it.$2, size: 124, color: Colors.white.withValues(alpha: 0.10))),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Container(
+                                width: 50,
+                                height: 50,
+                                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
+                                child: Icon(it.$2, color: Colors.white, size: 27),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(it.$4, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.4)),
+                                  const SizedBox(height: 2),
+                                  Text(it.$5,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.86), fontSize: 12.5, height: 1.6)),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 8, 5),
+                                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      Text(it.$6, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                                      const SizedBox(width: 2),
+                                      const FwdIcon(color: Colors.white, size: 15),
+                                    ]),
+                                  ),
+                                ]),
+                              ),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var k = 0; k < items.length; k++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: k == _i ? 18 : 6,
+              height: 6,
+              decoration: BoxDecoration(color: k == _i ? brown : brown.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(3)),
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
 class _TasmeeCard extends StatelessWidget {
   final int page, mistakes;
   const _TasmeeCard({required this.page, required this.mistakes});
