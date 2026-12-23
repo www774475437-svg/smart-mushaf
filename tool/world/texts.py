@@ -3,6 +3,7 @@
 المصدر tool/i18n/keys.tsv: المعرّف، الإنجليزية، العربية، أقصى الطول. والترجمة من محرّك الترجمة:
   https://quran-align.www774475437.workers.dev/i18n/tibyan/<lang>.json   (القطع التي مجراها keys)
 ومن tool/world/hand/<lang>.json إن وُجد: نص مكتوب باليد يُقدَّم على ترجمة المحرّك (الحقول نفسها، و caps: {اللقطة: كلامها}).
+و«ما الجديد» لكل إصدار من tool/world/whatsnew.json (مكتوب باليد لكل لغة).
 الحقل الذي لم يُترجم بعد يبقى بالإنجليزية. اسم التطبيق بكل اللغات غير العربية «Tibyan Al-Quran»، وتحته subtitle بلغة أهلها.
 
   python3 tool/world/texts.py <out.json> [رموز…]
@@ -92,6 +93,15 @@ def main():
                 'banner_tag': src['banner_tag'], 'holy_quran': src['holy_quran'], 'caps': caps}
         lack = '' if c in ('ar', 'en') else ' '.join('%s%s' % (f, '(%d>%d)' % (len(p[f].strip()), mx[f]) if (p.get(f) or '').strip() else '') for f in FIELDS if not (p.get(f) or '').strip() or len(p[f].strip()) > mx[f])
         print('%-4s %2d/%d %s | %s%s' % (c, n, len(FIELDS), 'ready' if T[c]['ready'] else '-----', T[c]['subtitle'], ' | lacks: ' + lack if lack and n else ''))
+    # «ما الجديد» في هذا الإصدار مكتوب باليد لكل لغة (tool/world/whatsnew.json): لا يُذكر فيه إلا ما في الإصدار فعلاً.
+    # اللغة التي ليست فيه تأخذ الإنجليزية. العربية لها tool/store/whatsnew.txt
+    wn = HERE + '/whatsnew.json'
+    wn = json.load(open(wn, encoding='utf-8')) if os.path.exists(wn) else {}
+    for c in T:
+        v = (wn.get(c) or wn.get('en') or '').strip()
+        if c != 'ar' and v:
+            T[c]['news'] = v[:4000]
+            T[c]['play_news'] = v if len(v) <= 500 else '\n'.join(v.split('\n')[:2] + v.split('\n')[-1:])[:500]
     json.dump(T, open(out, 'w', encoding='utf-8'), ensure_ascii=False)
     try:  # حال محرّك الترجمة: كم استعمل اليوم، وهل ينتظر، وآخر اعتذار
         rq = urllib.request.Request(API + 'status', headers={'User-Agent': 'Mozilla/5.0 tibyan-store'})

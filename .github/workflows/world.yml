@@ -64,7 +64,18 @@ jobs:
         if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
         run: |
           # الصور كُتبت عناوينها بنصوص ذلك التشغيل: تُرفع معها النصوص نفسها، فلا تختلف صورة عن وصفها
+          cp "$RUNNER_TEMP/texts.json" "$RUNNER_TEMP/texts_now.json"
           cp "$(find "$RUNNER_TEMP/old" -name texts.json | head -1)" "$RUNNER_TEMP/texts.json"
+          # و«ما الجديد» ليس في الصور: يؤخذ من نصوص اليوم
+          python3 - "$RUNNER_TEMP/texts.json" "$RUNNER_TEMP/texts_now.json" <<'PY'
+          import json, sys
+          old = json.load(open(sys.argv[1], encoding='utf-8')); now = json.load(open(sys.argv[2], encoding='utf-8'))
+          for c in old:
+              for f in ('news', 'play_news'):
+                  if c in now and now[c].get(f): old[c][f] = now[c][f]
+          json.dump(old, open(sys.argv[1], 'w', encoding='utf-8'), ensure_ascii=False)
+          print('news of today for', sum(1 for c in old if c in now), 'languages')
+          PY
           ls "$RUNNER_TEMP/out" | wc -l
       - name: Stills with the Arabic interface
         if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
