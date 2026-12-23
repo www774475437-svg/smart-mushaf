@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_mushaf/data/layout.dart';
 import 'package:smart_mushaf/data/quran.dart';
 import 'package:smart_mushaf/data/riwaya.dart';
+import 'package:smart_mushaf/data/riwaya_hand.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
@@ -91,7 +92,7 @@ void main() {
     }
 
     final col = pageColors(AppSettings.I.theme);
-    Future<void> shot(String name, int page) async {
+    Future<void> shot(String name, int page, {int? selected}) async {
       final key = GlobalKey();
       t.view.physicalSize = const Size(393, 760) * 3;
       t.view.devicePixelRatio = 3;
@@ -106,7 +107,7 @@ void main() {
               key: key,
               child: ColoredBox(
                 color: col.bg,
-                child: SafeArea(child: MushafLinesPage(key: ValueKey(name), page: page, onLongPress: (_) {})),
+                child: SafeArea(child: MushafLinesPage(key: ValueKey(name), page: page, selectedG: selected, onLongPress: (_) {})),
               ),
             ),
           ),
@@ -137,6 +138,23 @@ void main() {
         await shot('mushaf_${e.key}_$p', p);
       }
     }
+    // the readings the Complex printed in handwriting: the printed page itself in the mushaf's place,
+    // every line of words matched to its line on the page
+    RiwayaHand.debugDir = 'tool/peek/hand';
+    expect(MushafLayout.I.showBook(books['warsh']!), isTrue);
+    for (final p in [1, 2, 4, 50, 604]) {
+      final ok = await t.runAsync(() => RiwayaHand.I.ensure('warsh', p));
+      expect(ok, isTrue, reason: 'handwritten page $p');
+      final cells = handCells(RiwayaHand.I.bookNow('warsh')!.pages[p - 1]!, MushafLayout.I.pages[p - 1]);
+      expect(cells, isNotNull, reason: 'lines of page $p');
+      final lines = MushafLayout.I.pages[p - 1];
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].kind == 'w') expect(cells![i].length, lines[i].words.length);
+      }
+      final gs = [for (final l in lines) for (final w in l.words) w.g];
+      await shot('hand_warsh_$p', p, selected: p == 4 ? gs[gs.length ~/ 2] : null);
+    }
+    RiwayaHand.debugDir = null;
     await t.runAsync(() => MushafLayout.I.setRiwaya('hafs'));
     expect(MushafLayout.I.riwayaOn, isFalse);
     await t.pumpWidget(const SizedBox());

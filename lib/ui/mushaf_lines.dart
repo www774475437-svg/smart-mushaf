@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
 import '../data/quran.dart';
+import '../data/riwaya_hand.dart';
 import '../data/surah_names.dart';
 import '../data/topics.dart';
 import '../services/audio.dart';
@@ -90,6 +92,18 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
 
   /// The font family asked for last: a page asks again when the print changes, not only its number.
   String? _asked;
+
+  /// The handwritten page asked for last (a reading the Complex printed in handwriting).
+  String? _handAsked;
+
+  void _loadHand(String id, int page) {
+    final key = '$id:$page';
+    if (_handAsked == key) return;
+    _handAsked = key;
+    RiwayaHand.I.ensure(id, page).then((ok) {
+      if (mounted && ok) setState(() {});
+    });
+  }
 
   void _loadFont() {
     final l = MushafLayout.I;
@@ -196,6 +210,20 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     }
     // another reading is written in its own font of the Complex, on the very same page
     final font = taj ? lay.tajFamily(page, night) : (glyphs ? lay.fam(page) : lay.textFamily);
+    // a reading the Complex printed in handwriting shows its own printed page, in the hand of the
+    // mushaf of المدينة; until its pictures come, and where they do not fit, the font writes it as before
+    HandBook? hBook;
+    HandPageInfo? hInfo;
+    HandPics? hPics;
+    List<List<ui.Rect>>? hCells;
+    if (lay.riwayaOn && plain && !zoomed && RiwayaHand.has(lay.rwId)) {
+      hBook = RiwayaHand.I.bookNow(lay.rwId);
+      hInfo = hBook?.pages[page - 1];
+      hPics = RiwayaHand.I.picsNow(lay.rwId, page);
+      if (hBook == null || (hInfo != null && hPics == null)) _loadHand(lay.rwId, page);
+      if (hInfo != null && hPics != null) hCells = handCells(hInfo, lines);
+    }
+    final hand = hCells != null;
     final first = q.pageAyahs[page].isEmpty ? q.ayahs[0] : q.ayahs[q.pageAyahs[page].first];
     final audioG = AudioCtl.I.active ? AudioCtl.I.currentG : null;
     final hl = UserStore.I.highlights;
@@ -256,10 +284,35 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         flow.clear();
       }
 
+      // the handwritten page: one picture, fitted by where its writing lies, with the words' places over it
+      final hBox = !hand ? ui.Rect.zero : (page <= 2 ? hInfo!.bb : hBook!.box);
+      final hs = !hand ? 1.0 : math.min(w / hBook!.box.width, h / hBook!.box.height);
+      final hx = (w - hBox.width * hs) / 2 - hBox.left * hs, hy = (h - hBox.height * hs) / 2 - hBox.top * hs;
+      final handKids = <Widget>[];
+      ui.Rect? khRect;
+
       final rows = <Widget>[];
       for (var i = 0; i < lines.length; i++) {
         final l = lines[i];
         Widget child;
+        if (hand && l.kind != 'w') {
+          // the name of the surah is in the picture: our plate lies under it, empty, and a long press
+          // on it opens the card of the surah as on the other pages
+          if (l.kind == 's' && hCells![i].isNotEmpty) {
+            final r = hCells![i].first;
+            final fh = r.height * hs * 0.98;
+            handKids.insert(
+                0,
+                Positioned(
+                  left: 0,
+                  width: w,
+                  top: hy + r.center.dy * hs - fh / 2,
+                  height: fh,
+                  child: SurahFrame(s: l.surah, col: col, height: fh, bare: true),
+                ));
+          }
+          continue;
+        }
         if (l.kind == 's') {
           child = SurahFrame(s: l.surah, col: col, height: full ? lineH * 0.94 : w / SurahFrame.ratio);
         } else if (l.kind == 'b') {
@@ -362,37 +415,87 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             final startRun = k == 0 || bgs[k - 1] != bg;
             final endRun = k == n - 1 || bgs[k + 1] != bg;
             final khHere = wd.end && khG != null && wd.g == khG;
+            final VoidCallback? tapK = (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false))
+                ? () => widget.onMarkTap!(wd)
+                : widget.onWordTap == null
+                ? null
+                : () => widget.onWordTap!(key, wd);
+            final VoidCallback? dblK = (widget.onWordDoubleTap == null || wd.end || (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false)))
+                ? null
+                : () => widget.onWordDoubleTap!(wd);
+            final Decoration? decoK = key == widget.reciteStart
+                ? const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFF2E9E5B), width: 3.5)))
+                : khHere
+                ? BoxDecoration(color: khColor, shape: BoxShape.circle)
+                : bg == null
+                ? null
+                : BoxDecoration(
+                    color: bg,
+                    // the line reads right to left: a run starts on the right
+                    borderRadius: BorderRadius.only(
+                      topRight: startRun ? rad : Radius.zero,
+                      bottomRight: startRun ? rad : Radius.zero,
+                      topLeft: endRun ? rad : Radius.zero,
+                      bottomLeft: endRun ? rad : Radius.zero,
+                    ),
+                  );
+            if (hand) {
+              // the word's place on the printed page: its colour lies under the ink, its touches are its own
+              final r = hCells![i][k];
+              final top = hy + r.top * hs + r.height * hs * 0.05, hh = r.height * hs * 0.90;
+              handKids.add(Positioned(
+                left: hx + r.left * hs,
+                top: top,
+                width: math.max(0.0, r.width * hs),
+                height: hh,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: tapK,
+                  onDoubleTap: dblK,
+                  onLongPress: () => widget.onLongPress(wd.g),
+                  child: DecoratedBox(decoration: decoK ?? const BoxDecoration(), child: const SizedBox.expand()),
+                ),
+              ));
+              if (khHere) {
+                khRect = ui.Rect.fromLTWH(hx + r.left * hs, top, r.width * hs, hh);
+                if (khLabel != null) {
+                  final lh = hBook!.box.height / 15 * hs;
+                  handKids.add(Positioned(
+                    left: khRect!.center.dx - 90,
+                    width: 180,
+                    top: top - lh * 0.34,
+                    child: Center(
+                      child: IgnorePointer(
+                        child: Container(
+                          key: _khKey,
+                          padding: EdgeInsets.symmetric(horizontal: lh * 0.16, vertical: lh * 0.02),
+                          decoration: BoxDecoration(
+                            color: khColor.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(lh),
+                            border: Border.all(color: khColor, width: 1.3),
+                          ),
+                          child: Text(khLabel,
+                              textDirection: TextDirection.rtl,
+                              softWrap: false,
+                              style: TextStyle(fontFamily: 'Tajawal', fontSize: lh * 0.25, height: 1.25, fontWeight: FontWeight.w800, color: Colors.white)),
+                        ),
+                      ),
+                    ),
+                  ));
+                }
+              }
+              continue;
+            }
             kids.add(GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false))
-                  ? () => widget.onMarkTap!(wd)
-                  : widget.onWordTap == null
-                  ? null
-                  : () => widget.onWordTap!(key, wd),
-              onDoubleTap: (widget.onWordDoubleTap == null || wd.end || (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false)))
-                  ? null
-                  : () => widget.onWordDoubleTap!(wd),
+              onTap: tapK,
+              onDoubleTap: dblK,
               onLongPress: () => widget.onLongPress(wd.g),
               child: Container(
                 height: cellH * 0.9,
                 alignment: Alignment.center,
                 padding: EdgeInsets.symmetric(horizontal: gap),
-                decoration: key == widget.reciteStart
-                    ? const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFF2E9E5B), width: 3.5)))
-                    : khHere
-                    ? BoxDecoration(color: khColor, shape: BoxShape.circle)
-                    : bg == null
-                    ? null
-                    : BoxDecoration(
-                        color: bg,
-                        // the line reads right to left: a run starts on the right
-                        borderRadius: BorderRadius.only(
-                          topRight: startRun ? rad : Radius.zero,
-                          bottomRight: startRun ? rad : Radius.zero,
-                          topLeft: endRun ? rad : Radius.zero,
-                          bottomLeft: endRun ? rad : Radius.zero,
-                        ),
-                      ),
+                decoration: decoK,
                 child: Transform.translate(
                   // the coloured font keeps its letters a little higher in the line than the plain one
                   offset: Offset(0, taj && !khHere ? fs * 0.095 : 0),
@@ -431,6 +534,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               ]));
             }
           }
+          if (hand) continue;
           if (zoomed) {
             // the basmala of «الفاتحة» (its first ayah) stays as it is, on one line, at its own size,
             // like the basmala at the head of every other surah
@@ -482,6 +586,24 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         final colz = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: blocks);
         // in page turning the closer page scrolls inside its own leaf; in the long scroll it simply grows
         return widget.compact ? colz : SingleChildScrollView(padding: const EdgeInsets.only(top: 6, bottom: 150), child: colz);
+      }
+      if (hand) {
+        final vb = hInfo!.vb;
+        return SizedBox(
+          width: w,
+          height: h,
+          child: Stack(clipBehavior: Clip.none, children: [
+            ...handKids.where((x) => x is Positioned && x.child is SurahFrame),
+            ...handKids.where((x) => !(x is Positioned && x.child is SurahFrame)),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _HandInk(hPics!, ui.Rect.fromLTWH(hx + vb.left * hs, hy + vb.top * hs, vb.width * hs, vb.height * hs), col.text, info, khRect),
+                ),
+              ),
+            ),
+          ]),
+        );
       }
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: rows);
     });
@@ -568,6 +690,44 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   }
 }
 
+/// The ink of a handwritten page: its writing in the colour of the page's letters and the marks of
+/// its ayahs in their gold, both from see-through pictures. The mark the khatma stands on is white,
+/// on its own disc.
+class _HandInk extends CustomPainter {
+  final HandPics pics;
+  final ui.Rect dst;
+  final Color ink, gold;
+  final ui.Rect? kh;
+  _HandInk(this.pics, this.dst, this.ink, this.gold, this.kh);
+
+  void _draw(Canvas canvas, ui.Image im, Color c) {
+    canvas.drawImageRect(
+        im,
+        ui.Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+        dst,
+        Paint()
+          ..colorFilter = ColorFilter.mode(c, BlendMode.srcIn)
+          ..filterQuality = FilterQuality.medium
+          ..isAntiAlias = true);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    _draw(canvas, pics.text, ink);
+    _draw(canvas, pics.marks, gold);
+    final k = kh;
+    if (k != null) {
+      canvas.save();
+      canvas.clipRect(k);
+      _draw(canvas, pics.marks, Colors.white);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HandInk old) => old.pics != pics || old.dst != dst || old.ink != ink || old.gold != gold || old.kh != kh;
+}
+
 /// The surah title's frame: our own drawn plate, with the name set in its middle.
 class SurahFrame extends StatelessWidget {
   final int s;
@@ -576,7 +736,10 @@ class SurahFrame extends StatelessWidget {
 
   /// Forces the day or the night plate, whatever the reading theme (the shared image has its own colours).
   final bool? forceNight;
-  const SurahFrame({super.key, required this.s, required this.col, required this.height, this.forceNight});
+
+  /// The plate alone, without the name: the name is written over it by the printed page itself.
+  final bool bare;
+  const SurahFrame({super.key, required this.s, required this.col, required this.height, this.forceNight, this.bare = false});
 
   /// Width over height of the plate.
   static const double ratio = 2364 / 264;
@@ -615,6 +778,7 @@ class SurahFrame extends StatelessWidget {
                   )
                 : Image.asset('assets/images/surah_frame.png', fit: BoxFit.fill, filterQuality: FilterQuality.high),
             // the name keeps to the middle plate
+            if (!bare)
             Center(
               child: SizedBox(
                 width: w * (night ? 0.48 : 0.44),
@@ -655,6 +819,8 @@ Future<void> warmMushafPage(int page) async {
   if (lay.glyphsShown) await lay.ensureFont(page);
   final glyphs = lay.glyphsShown && lay.fontReady(page);
   final font = glyphs ? lay.fam(page) : lay.textFamily;
+  // a reading printed in handwriting: its page's pictures are made ready too
+  if (lay.riwayaOn && RiwayaHand.has(lay.rwId)) RiwayaHand.I.ensure(lay.rwId, page).ignore();
   if (_MushafLinesPageState._widths.containsKey('$font:$page')) return;
   _MushafLinesPageState._measureFor(page, lay.pages[page - 1], font, glyphs);
 }
