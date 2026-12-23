@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 
 import '../services/lesson_cloud.dart';
+import '../services/tr.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'majlis_lesson.dart' show markKeys;
