@@ -27,8 +27,37 @@ Map<String, int> statSeries(int kind) {
 const statTitles = ['القراءة', 'التسميع', 'الأذكار'];
 const statIcons = [Sf.article_rounded, Sf.mic_rounded, Sf.wb_twilight_rounded];
 const statUnits = ['صفحة', 'صفحة', 'ذكر'];
-// one colour for all three cards, the app's own
+// each of the three has its colour: the bars of its chart and its large card carry it
 const statTones = [Color(0xFF8A5E24), Color(0xFF2F6C8A), Color(0xFF6B4FA0)];
+
+/// What each colour of a number's card means, the same in the three: the sum, the days kept in a row,
+/// the active days, today, the average, the longest run, and those that belong to one section alone.
+const kStatSum = Color(0xFF8A5E24), kStatRun = Color(0xFFE08A2E), kStatActive = Color(0xFF3478C6);
+const kStatToday = Color(0xFF2E9E6B), kStatAvg = Color(0xFF7A5BC0), kStatBest = Color(0xFFC9A227);
+const kStatTeal = Color(0xFF2A9D9D), kStatRed = Color(0xFFC2504A);
+
+const _unitForms = [
+  ('صفحة', 'صفحتان', 'صفحات', 'صفحةً', true),
+  ('صفحة', 'صفحتان', 'صفحات', 'صفحةً', true),
+  ('ذكر', 'ذكران', 'أذكار', 'ذكرًا', false),
+];
+
+/// A count of a section's unit as Arabic says it: «صفحة واحدة»، «صفحتان»، «5 صفحات»، «23 صفحةً».
+String statCount(int kind, int n) {
+  final f = _unitForms[kind];
+  return countAr(n, f.$1, f.$2, f.$3, f.$4, fem: f.$5);
+}
+
+/// The same count in two parts, the number to be written large and its word small beside it; one and
+/// two are words alone («صفحة واحدة»، «صفحتان»).
+(String, String) statSplit(int kind, int n) {
+  final whole = statCount(kind, n);
+  if (AppSettings.I.lang == 'ar' && (n == 1 || n == 2)) return (whole, '');
+  final i = whole.indexOf(' ');
+  return i < 0 ? (whole, '') : (whole.substring(0, i), whole.substring(i + 1));
+}
+
+String daysCount(int n) => countAr(n, 'يوم', 'يومان', 'أيام', 'يومًا');
 
 /// The cards of the week on «تصفح»: reading, reciting and the remembrances, each with its seven
 /// bars; a swipe moves between them and a press opens the full statistics of that card.
@@ -109,12 +138,14 @@ class _WeekCard extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(ar(total), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2)),
+          Text(statSplit(kind, total).$1, style: TextStyle(fontSize: statSplit(kind, total).$2.isEmpty ? 21 : 26, fontWeight: FontWeight.w800, height: 1.2)),
           const SizedBox(width: 6),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text('${tr(statUnits[kind])} ${tr('في سبعة أيام')}  •  ${tr('المعدل')} ${avg >= 10 ? avg.round() : avg.toStringAsFixed(1)}',
-                style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('${statSplit(kind, total).$2} ${tr('في سبعة أيام')}  •  ${tr('المعدل')} ${avg >= 10 ? avg.round() : avg.toStringAsFixed(1)}'.trim(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w600)),
+            ),
           ),
         ]),
         const Spacer(),
@@ -156,7 +187,7 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   late int kind = widget.kind;
-  int face = 0; // 0 the numbers, 1 the insights
+  bool more = false; // «المزيد من الرؤى» opened at the end of the page
   int span = 0; // 0 week, 1 month, 2 year
 
   @override
@@ -167,10 +198,10 @@ class _StatsScreenState extends State<StatsScreen> {
     });
   }
 
-  Widget _seg(List<String> names, int sel, ValueChanged<int> f) {
+  Widget _seg(List<String> names, int sel, ValueChanged<int> f, {bool small = false}) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: EdgeInsets.all(small ? 3 : 4),
       decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(24)),
       child: Row(children: [
         for (var i = 0; i < names.length; i++)
@@ -180,7 +211,7 @@ class _StatsScreenState extends State<StatsScreen> {
               onTap: () => f(i),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                height: 40,
+                height: small ? 32 : 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: i == sel ? cs.surface : Colors.transparent,
@@ -188,7 +219,8 @@ class _StatsScreenState extends State<StatsScreen> {
                   boxShadow: i == sel ? [BoxShadow(color: Colors.black.withValues(alpha: 0.07), blurRadius: 8, offset: const Offset(0, 2))] : null,
                 ),
                 child: FittedBox(
-                    fit: BoxFit.scaleDown, child: Text(tr(names[i]), style: TextStyle(fontWeight: i == sel ? FontWeight.w800 : FontWeight.w600))),
+                    fit: BoxFit.scaleDown,
+                    child: Text(tr(names[i]), style: TextStyle(fontSize: small ? 13 : null, fontWeight: i == sel ? FontWeight.w800 : FontWeight.w600))),
               ),
             ),
           ),
@@ -198,38 +230,90 @@ class _StatsScreenState extends State<StatsScreen> {
 
   Color get _tone => isDark(context) ? Color.lerp(statTones[kind], Colors.white, 0.45)! : statTones[kind];
 
-  Widget _tile(IconData icon, String value, String label) => Expanded(
+  /// One number in its card. All the cards are one size, the mark, the number and the name each in the
+  /// same place; the mark is white in a soft square of the colour of what the number means.
+  Widget _tile(IconData icon, String value, String label, Color tone) => Expanded(
         child: SoftCard(
-          padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-          child: Column(children: [
-            Icon(icon, color: _tone, size: 24),
-            const SizedBox(height: 8),
-            FittedBox(child: Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
-            const SizedBox(height: 2),
-            Text(tr(label), textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: 11.5, height: 1.4, color: softInk(context))),
-          ]),
+          padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
+          child: SizedBox(
+            height: 104,
+            child: Column(children: [
+              TintSquare(icon, tone, size: 36),
+              const SizedBox(height: 9),
+              SizedBox(height: 30, child: FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, height: 1.15)))),
+              const SizedBox(height: 3),
+              Expanded(
+                child: Text(tr(label),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.72))),
+              ),
+            ]),
+          ),
         ),
       );
 
-  Widget _insight(IconData icon, String title, String value, String note) => SoftCard(
+  Widget _insight(IconData icon, String title, String value, String note, [Color? tone]) => SoftCard(
         padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
         child: Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: _tone.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(14)),
-            child: Icon(icon, color: _tone, size: 23),
-          ),
+          TintSquare(icon, tone ?? statTones[kind], size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w700)),
+              Text(title, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.72), fontWeight: FontWeight.w700)),
               Text(value, style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, height: 1.5)),
               if (note.isNotEmpty) Text(note, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
             ]),
           ),
         ]),
       );
+
+  /// The head of the page: today's number, large, and the days kept in a row beside it.
+  Widget _hero(Map<String, int> m) {
+    final today = m[UserStore.dayKey(DateTime.now())] ?? 0;
+    final run = UserStore.runNow(m);
+    final (big, small) = statSplit(kind, today);
+    final names = [tr('قرأتَ اليوم'), tr('سمّعتَ اليوم'), tr('ذكرتَ اليوم')];
+    final none = [tr('لم تقرأ اليوم بعد، صفحة واحدة تكفي للبدء.'), tr('لم تسمِّع اليوم بعد، ابدأ بصفحة تحفظها.'), tr('لم تبدأ أذكار اليوم بعد.')];
+    final cs = Theme.of(context).colorScheme;
+    return SoftCard(
+      tint: statTones[kind],
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          TintSquare(statIcons[kind], statTones[kind], size: 38),
+          const SizedBox(width: 10),
+          Expanded(child: Text(names[kind], style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: cs.onSurface.withValues(alpha: 0.8)))),
+          // the days kept in a row, in the colour they have everywhere
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: kStatRun.withValues(alpha: isDark(context) ? 0.22 : 0.13), borderRadius: BorderRadius.circular(20)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Sf.local_fire_department_rounded, size: 16, color: kStatRun),
+              const SizedBox(width: 4),
+              Text(run == 0 ? tr('ابدأ مداومتك') : '${daysCount(run)} ${run == 1 ? '' : tr('متتالية')}'.trim(),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: isDark(context) ? Color.lerp(kStatRun, Colors.white, 0.3) : Color.lerp(kStatRun, Colors.black, 0.25))),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(big, style: TextStyle(fontSize: small.isEmpty ? 34 : 50, fontWeight: FontWeight.w800, height: 1.15, color: _tone)),
+            if (small.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Padding(padding: const EdgeInsets.only(bottom: 9), child: Text(small, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+            ],
+          ]),
+        ),
+        if (today == 0) Text(none[kind], style: TextStyle(fontSize: 13, height: 1.7, color: softInk(context))),
+      ]),
+    );
+  }
 
   /// The bars of the chosen span with the average as a dashed line, and how the span compares
   /// with the one before it.
@@ -291,12 +375,27 @@ class _StatsScreenState extends State<StatsScreen> {
             ),
         ]),
         const SizedBox(height: 2),
-        Text('${ar(total)} ${tr(statUnits[kind])}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        Text(
-            '${span == 2 ? tr('معدل الشهر') : tr('المعدل اليومي')}: ${avg >= 10 ? avg.round() : avg.toStringAsFixed(1)}'
-            '${change == null ? '' : '  •  ${tr('المدة السابقة')}: ${ar(before)}'}',
-            style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
-        const SizedBox(height: 14),
+        Text(statCount(kind, total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        if (change != null) Text('${tr('المدة السابقة')}: ${ar(before)}', style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+        const SizedBox(height: 10),
+        // the span is chosen inside the card it changes
+        _seg(const ['أسبوع', 'شهر', 'سنة'], span, (i) => setState(() => span = i), small: true),
+        const SizedBox(height: 16),
+        if (total == 0)
+          // nothing in this span yet: a word that invites, not an empty drawing
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 14, 6, 18),
+            child: Column(children: [
+              TintSquare(statIcons[kind], statTones[kind], size: 46),
+              const SizedBox(height: 12),
+              Text(
+                  [tr('اقرأ صفحة اليوم، فيبدأ رسمك من هنا.'), tr('سمِّع صفحة واحدة اليوم، وسترى تقدّمك هنا يومًا بعد يوم.'), tr('قل أذكارك اليوم، وسيظهر أثرها هنا.')][kind],
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.8)),
+              Text(tr('قليل دائم خير من كثير منقطع.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.8)),
+            ]),
+          )
+        else ...[
         SizedBox(
           height: 150,
           child: Stack(children: [
@@ -321,7 +420,10 @@ class _StatsScreenState extends State<StatsScreen> {
                         duration: const Duration(milliseconds: 350),
                         curve: Curves.easeOutCubic,
                         height: math.max(v[i] > 0 ? 4.0 : 0.0, 128 * v[i] / top),
-                        decoration: BoxDecoration(color: i == v.length - 1 ? tone : tone.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(dense ? 2 : 5)),
+                        // the day (or month) we are in carries the section's colour; the others are lighter
+                        decoration: BoxDecoration(
+                            color: i == v.length - 1 ? tone : tone.withValues(alpha: 0.32),
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(dense ? 3 : 7), bottom: Radius.circular(dense ? 1.5 : 3))),
                       ),
                     ]),
                   ),
@@ -333,6 +435,15 @@ class _StatsScreenState extends State<StatsScreen> {
         Row(children: [
           for (final l in labels) Expanded(child: Text(l, textAlign: TextAlign.center, maxLines: 1, style: TextStyle(fontSize: 10.5, color: soft))),
         ]),
+        const SizedBox(height: 10),
+        // what the dashed line is
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var k = 0; k < 3; k++) Container(width: 6, height: 1.8, margin: const EdgeInsets.symmetric(horizontal: 1.5), color: const Color(0xFFD9903A)),
+          const SizedBox(width: 7),
+          Text('${span == 2 ? tr('معدل الشهر') : tr('المعدل اليومي')}: ${avg >= 10 ? avg.round() : avg.toStringAsFixed(1)}',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
+        ]),
+        ],
       ]),
     );
   }
@@ -347,15 +458,15 @@ class _StatsScreenState extends State<StatsScreen> {
     Widget row3(List<Widget> t) => Row(children: [t[0], const SizedBox(width: 10), t[1], const SizedBox(width: 10), t[2]]);
     if (kind == 0) {
       rows.add(row3([
-        _tile(Sf.menu_book_rounded, '$total', 'صفحات مقروءة'),
-        _tile(Sf.local_fire_department_rounded, '${UserStore.runNow(m)}', 'أيام المداومة'),
-        _tile(Sf.calendar_month_rounded, '$active', 'أيام نشطة'),
+        _tile(Sf.menu_book_rounded, '$total', 'صفحات مقروءة', kStatSum),
+        _tile(Sf.local_fire_department_rounded, '${UserStore.runNow(m)}', 'أيام المداومة', kStatRun),
+        _tile(Sf.calendar_month_rounded, '$active', 'أيام نشطة', kStatActive),
       ]));
       rows.add(const SizedBox(height: 10));
       rows.add(row3([
-        _tile(Sf.today_rounded, '$today', 'صفحات اليوم'),
-        _tile(Sf.bar_chart_rounded, avg, 'معدل اليوم النشط'),
-        _tile(Sf.event_available_rounded, st.hasKhatma ? '${st.khatmaDone.length}/${st.khatmaDays}' : '-', 'أوراد الختمة'),
+        _tile(Sf.today_rounded, '$today', 'صفحات اليوم', kStatToday),
+        _tile(Sf.bar_chart_rounded, avg, 'معدل اليوم النشط', kStatAvg),
+        _tile(Sf.event_available_rounded, st.hasKhatma ? '${st.khatmaDone.length}/${st.khatmaDays}' : '-', 'أوراد الختمة', kStatTeal),
       ]));
     } else if (kind == 1) {
       final mem = memorizedPages();
@@ -369,27 +480,27 @@ class _StatsScreenState extends State<StatsScreen> {
       final cut = now.subtract(Duration(days: n)).millisecondsSinceEpoch;
       final fresh = DayStore.I.hifzDone.where((h) => ((h['at'] as num?)?.toInt() ?? 0) >= cut).length;
       rows.add(row3([
-        _tile(Sf.school_rounded, '${mem.length}', 'صفحات محفوظة'),
-        _tile(Sf.verified_rounded, '$strong', 'صفحات متقنة'),
-        _tile(Sf.bookmark_added_rounded, '${st.memorized.length}', 'سور محفوظة'),
+        _tile(Sf.school_rounded, '${mem.length}', 'صفحات محفوظة', kStatActive),
+        _tile(Sf.verified_rounded, '$strong', 'صفحات متقنة', kStatToday),
+        _tile(Sf.bookmark_added_rounded, '${st.memorized.length}', 'سور محفوظة', kStatAvg),
       ]));
       rows.add(const SizedBox(height: 10));
       rows.add(row3([
-        _tile(Sf.mic_rounded, '$total', 'صفحات سمّعتها'),
-        _tile(Sf.error_outline_rounded, '$wrong', 'كلمات أخطأت فيها'),
-        _tile(Sf.add_task_rounded, '$fresh', 'حفظ جديد'),
+        _tile(Sf.mic_rounded, '$total', 'صفحات سمّعتها', kStatSum),
+        _tile(Sf.error_outline_rounded, '$wrong', 'كلمات أخطأت فيها', kStatRed),
+        _tile(Sf.add_task_rounded, '$fresh', 'حفظ جديد', kStatTeal),
       ]));
     } else {
       rows.add(row3([
-        _tile(Sf.wb_twilight_rounded, '$total', 'مجموع الأذكار'),
-        _tile(Sf.local_fire_department_rounded, '${UserStore.runNow(m)}', 'أيام المداومة'),
-        _tile(Sf.calendar_month_rounded, '$active', 'أيام نشطة'),
+        _tile(Sf.wb_twilight_rounded, '$total', 'مجموع الأذكار', kStatSum),
+        _tile(Sf.local_fire_department_rounded, '${UserStore.runNow(m)}', 'أيام المداومة', kStatRun),
+        _tile(Sf.calendar_month_rounded, '$active', 'أيام نشطة', kStatActive),
       ]));
       rows.add(const SizedBox(height: 10));
       rows.add(row3([
-        _tile(Sf.today_rounded, '$today', 'أذكار اليوم'),
-        _tile(Sf.bar_chart_rounded, avg, 'معدل اليوم النشط'),
-        _tile(Sf.emoji_events_rounded, '${UserStore.longestRun(m)}', 'أطول مداومة'),
+        _tile(Sf.today_rounded, '$today', 'أذكار اليوم', kStatToday),
+        _tile(Sf.bar_chart_rounded, avg, 'معدل اليوم النشط', kStatAvg),
+        _tile(Sf.emoji_events_rounded, '${UserStore.longestRun(m)}', 'أطول مداومة', kStatBest),
       ]));
     }
     return rows;
@@ -399,7 +510,6 @@ class _StatsScreenState extends State<StatsScreen> {
     final soft = softInk(context);
     final now = DateTime.now();
     int of(int back) => m[UserStore.dayKey(DateTime(now.year, now.month, now.day - back))] ?? 0;
-    final unit = tr(statUnits[kind]);
     final today = of(0);
     final run = UserStore.runNow(m), best = UserStore.longestRun(m);
     var month = 0;
@@ -441,24 +551,24 @@ class _StatsScreenState extends State<StatsScreen> {
     }
     final trend = w0 == 0 ? (w1 > 0 ? tr('بداية جديدة') : tr('لا تغيّر')) : (w1 >= w0 ? 'صاعد ${ar(((w1 - w0) * 100 / w0).round())}%' : 'نازل ${ar(((w0 - w1) * 100 / w0).round())}%');
     return [
-      _insight(Sf.today_rounded, tr('اليوم'), '${ar(today)} $unit', today == 0 ? tr('لم تبدأ اليوم بعد.') : ''),
+      _insight(Sf.today_rounded, tr('اليوم'), statCount(kind, today), today == 0 ? tr('لم تبدأ اليوم بعد.') : '', kStatToday),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: _insight(Sf.local_fire_department_rounded, tr('المداومة الحالية'), '${ar(run)} ${tr('يوم')}', '')),
+        Expanded(child: _insight(Sf.local_fire_department_rounded, tr('المداومة الحالية'), daysCount(run), '', kStatRun)),
         const SizedBox(width: 10),
-        Expanded(child: _insight(Sf.emoji_events_rounded, tr('أطول مداومة'), '${ar(best)} ${tr('يوم')}', '')),
+        Expanded(child: _insight(Sf.emoji_events_rounded, tr('أطول مداومة'), daysCount(best), '', kStatBest)),
       ]),
       const SizedBox(height: 10),
-      _insight(Sf.calendar_month_rounded, 'مجموع ${_monthNames[now.month - 1]}', '${ar(month)} $unit', ''),
+      _insight(Sf.calendar_month_rounded, 'مجموع ${_monthNames[now.month - 1]}', statCount(kind, month), '', kStatSum),
       const SizedBox(height: 10),
-      _insight(Sf.rule_rounded, tr('الانتظام في آخر 30 يومًا'), '${ar((act30 * 100 / 30).round())}%', '${ar(act30)} ${tr('يومًا نشطًا من 30')}'),
+      _insight(Sf.rule_rounded, tr('الانتظام في آخر 30 يومًا'), '${ar((act30 * 100 / 30).round())}%', '${ar(act30)} ${tr('يومًا نشطًا من 30')}', kStatActive),
       const SizedBox(height: 10),
       _insight(w1 >= w0 ? Sf.trending_up_rounded : Sf.trending_down_rounded, tr('الاتجاه'), trend,
-          'هذا الأسبوع ${ar(w1)} • الأسبوع الماضي ${ar(w0)}'),
+          'هذا الأسبوع ${ar(w1)} • الأسبوع الماضي ${ar(w0)}', w1 >= w0 ? kStatToday : kStatRed),
       const SizedBox(height: 10),
-      _insight(Sf.person_rounded, tr('نمطك'), type, typeNote),
+      _insight(Sf.person_rounded, tr('نمطك'), type, typeNote, kStatAvg),
       const SizedBox(height: 10),
-      _insight(Sf.event_rounded, tr('أنشط أيامك'), byDay[bestDay] == 0 ? '-' : tr(_dayFull[bestDay]), ''),
+      _insight(Sf.event_rounded, tr('أنشط أيامك'), byDay[bestDay] == 0 ? '-' : tr(_dayFull[bestDay]), '', kStatTeal),
       const SizedBox(height: 10),
       SoftCard(
         padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
@@ -490,18 +600,37 @@ class _StatsScreenState extends State<StatsScreen> {
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('الإحصائيات'))),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
+        // only the three sections stand at the top
         _seg(statTitles, kind, (i) => setState(() => kind = i)),
-        const SizedBox(height: 10),
-        _seg(const ['إحصائيات', 'المزيد من الرؤى'], face, (i) => setState(() => face = i)),
         const SizedBox(height: 14),
-        if (face == 0) ...[
-          ..._numbers(m),
-          const SizedBox(height: 14),
-          _seg(const ['أسبوع', 'شهر', 'سنة'], span, (i) => setState(() => span = i)),
-          const SizedBox(height: 14),
-          _chart(m),
-        ] else
-          ..._insights(m),
+        _hero(m),
+        const SizedBox(height: 12),
+        _chart(m),
+        const SizedBox(height: 12),
+        ..._numbers(m),
+        const SizedBox(height: 12),
+        // «المزيد من الرؤى»: a line at the end that opens what is under it
+        SoftCard(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          onTap: () => setState(() => more = !more),
+          child: Row(children: [
+            const TintSquare(Sf.auto_graph_rounded, kStatAvg, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('المزيد من الرؤى'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                Text(tr('المداومة، والاتجاه، ونمطك، وأنشط أيامك'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context))),
+              ]),
+            ),
+            AnimatedRotation(turns: more ? 0.5 : 0, duration: const Duration(milliseconds: 220), child: Icon(Sf.keyboard_arrow_down_rounded, color: softInk(context))),
+          ]),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: more ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 10), ..._insights(m)]) : const SizedBox(width: double.infinity),
+        ),
         const SizedBox(height: 16),
         SoftButton(
             label: tr('التقرير الأسبوعي'),

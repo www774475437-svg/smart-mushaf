@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl, RefreshIndicatorMode;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
@@ -620,40 +622,138 @@ class _HeadedListState extends State<HeadedList> {
   }
 }
 
-/// The mark shown while the page is pulled from the top: the app's mushaf inside a ring that
-/// fills as the finger pulls, then turns while the page refreshes.
-class _PullMark extends StatelessWidget {
+/// The mark shown while the page is pulled from the top: a small crystal disc that grows out of the top
+/// with the pull, a ring that fills around it, and a drawn mushaf inside that opens as the finger goes
+/// down. At the full pull the phone ticks; while the page refreshes the ring turns; a tick ends it.
+class _PullMark extends StatefulWidget {
   final RefreshIndicatorMode mode;
   final double t;
   const _PullMark({required this.mode, required this.t});
   @override
+  State<_PullMark> createState() => _PullMarkState();
+}
+
+class _PullMarkState extends State<_PullMark> with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  bool get _turning => widget.mode == RefreshIndicatorMode.refresh || widget.mode == RefreshIndicatorMode.armed;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_turning) _spin.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_PullMark old) {
+    super.didUpdateWidget(old);
+    if (widget.mode != old.mode) {
+      // the full pull is felt under the finger
+      if (widget.mode == RefreshIndicatorMode.armed) HapticFeedback.mediumImpact();
+      if (_turning && !_spin.isAnimating) _spin.repeat();
+      if (!_turning && _spin.isAnimating) _spin.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final turning = mode == RefreshIndicatorMode.refresh || mode == RefreshIndicatorMode.armed;
     final brown = brownOf(context);
-    return Center(
-      child: Opacity(
-        opacity: mode == RefreshIndicatorMode.done ? 0.4 : (0.25 + 0.75 * t),
-        child: SizedBox(
-          width: 46,
-          height: 46,
-          child: Stack(alignment: Alignment.center, children: [
-            SizedBox(
-              width: 44,
-              height: 44,
-              child: CircularProgressIndicator(
-                value: turning ? null : t * 0.92,
-                strokeWidth: 2.6,
-                strokeCap: StrokeCap.round,
-                color: brown,
-                backgroundColor: brown.withValues(alpha: 0.14),
+    final done = widget.mode == RefreshIndicatorMode.done;
+    return LayoutBuilder(builder: (context, c) {
+      // it is never cut: it grows with the room the pull has opened, up to its full size
+      final size = math.min(52.0, c.maxHeight - 6);
+      if (size < 14) return const SizedBox.shrink();
+      return Center(
+        child: Opacity(
+          opacity: done ? 0.75 : (0.35 + 0.65 * widget.t),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Glass(
+              radius: size / 2,
+              tint: 1.15,
+              child: AnimatedBuilder(
+                animation: _spin,
+                builder: (_, __) => CustomPaint(
+                  painter: _PullInk(t: done ? 1 : widget.t, turn: _turning ? _spin.value : null, done: done, ink: brown, gold: Color.lerp(brown, const Color(0xFFC9A24A), 0.65)!),
+                ),
               ),
             ),
-            ClipOval(child: Image.asset('assets/images/book_s.png', width: 30, height: 30, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Sf.menu_book_rounded, color: brown, size: 22))),
-          ]),
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
+}
+
+class _PullInk extends CustomPainter {
+  final double t;
+  final double? turn;
+  final bool done;
+  final Color ink, gold;
+  _PullInk({required this.t, required this.turn, required this.done, required this.ink, required this.gold});
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final c = s.center(Offset.zero);
+    final r = s.width / 2 - s.width * 0.11;
+    final sw = s.width * 0.062;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = sw..color = ink.withValues(alpha: 0.13));
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = sw
+      ..strokeCap = StrokeCap.round
+      ..shader = SweepGradient(colors: [gold, ink, gold], transform: GradientRotation((turn ?? 0) * 2 * math.pi - math.pi / 2)).createShader(rect);
+    if (turn != null) {
+      canvas.drawArc(rect, turn! * 2 * math.pi - math.pi / 2, math.pi * 0.62, false, arc);
+    } else if (t > 0.02) {
+      canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * (done ? 1 : t * 0.97), false, arc);
+    }
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s.width * 0.036
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = ink;
+    if (done) {
+      // refreshed: a tick
+      final u = s.width * 0.11;
+      canvas.drawPath(Path()..moveTo(c.dx - u, c.dy)..lineTo(c.dx - u * 0.25, c.dy + u * 0.75)..lineTo(c.dx + u * 1.05, c.dy - u * 0.7), line);
+      return;
+    }
+    // the mushaf: two leaves that open with the pull, each with two faint lines of writing
+    final open = 0.30 + 0.70 * Curves.easeOut.transform(t.clamp(0.0, 1.0));
+    final w = s.width * 0.205 * open, h = s.width * 0.25, lift = s.width * 0.035 * open;
+    for (final d in const [1.0, -1.0]) {
+      final leaf = Path()
+        ..moveTo(c.dx, c.dy - h / 2 + lift)
+        ..quadraticBezierTo(c.dx + d * w * 0.5, c.dy - h / 2 - lift, c.dx + d * w, c.dy - h / 2)
+        ..lineTo(c.dx + d * w, c.dy + h / 2 - lift)
+        ..quadraticBezierTo(c.dx + d * w * 0.5, c.dy + h / 2 - lift * 2, c.dx, c.dy + h / 2);
+      canvas.drawPath(leaf, Paint()..style = PaintingStyle.fill..color = ink.withValues(alpha: 0.07));
+      canvas.drawPath(leaf, line);
+      if (open > 0.7) {
+        final faint = Paint()
+          ..strokeWidth = s.width * 0.022
+          ..strokeCap = StrokeCap.round
+          ..color = ink.withValues(alpha: 0.38 * (open - 0.7) / 0.3);
+        for (final y in [-h * 0.14, h * 0.10]) {
+          canvas.drawLine(Offset(c.dx + d * w * 0.28, c.dy + y), Offset(c.dx + d * w * 0.76, c.dy + y - lift * 0.4), faint);
+        }
+      }
+    }
+    canvas.drawLine(Offset(c.dx, c.dy - h / 2 + lift), Offset(c.dx, c.dy + h / 2), line);
+  }
+
+  @override
+  bool shouldRepaint(_PullInk o) => o.t != t || o.turn != turn || o.done != done || o.ink != ink;
 }
 
 /// The search field of a main page, plain so the glass under it shows.

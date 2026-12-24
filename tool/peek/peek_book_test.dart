@@ -19,6 +19,7 @@ import 'package:smart_mushaf/ui/majlis_family.dart';
 import 'package:smart_mushaf/ui/majlis_intro.dart';
 import 'package:smart_mushaf/ui/majlis_lesson.dart';
 import 'package:smart_mushaf/ui/majlis_live.dart';
+import 'package:smart_mushaf/ui/stats.dart';
 import 'package:smart_mushaf/ui/tasmee.dart';
 import 'package:smart_mushaf/ui/weekly_goals.dart';
 
@@ -215,6 +216,34 @@ void main() {
           ),
           dark: dark);
       await save('bk_mistake${dark ? '_dark' : ''}');
+    }
+
+    // the statistics page with a month of example days: reading and the remembrances have days, and
+    // reciting has none, so its inviting word is seen; then the three small numbers of «تصفح»
+    {
+      final st = UserStore.I;
+      final today = DateTime.now();
+      const pages = [4, 6, 0, 8, 5, 12, 7, 3, 0, 9, 10, 6, 2, 11, 5, 0, 7, 8, 4, 6, 9, 3, 12, 5, 7, 0, 6, 8, 10, 2];
+      for (var i = 0; i < pages.length; i++) {
+        final k = UserStore.dayKey(DateTime(today.year, today.month, today.day - i));
+        if (pages[i] > 0) st.dayPages[k] = pages[i];
+        if (i % 3 != 1) st.dayDhikr[k] = 30 + pages[i] * 9;
+      }
+      expect(statCount(0, 1), 'صفحة واحدة');
+      expect(statCount(0, 2), 'صفحتان');
+      expect(statCount(0, 5), '5 صفحات');
+      expect(statCount(0, 23), '23 صفحةً');
+      expect(statCount(2, 1), 'ذكر واحد');
+      expect(daysCount(2), 'يومان');
+      await open(const StatsScreen(kind: 0));
+      await save('st_read');
+      await t.drag(find.byType(ListView).first, const Offset(0, -560));
+      await t.pump(const Duration(milliseconds: 600));
+      await save('st_read_2');
+      await open(const StatsScreen(kind: 1));
+      await save('st_tasmee');
+      await open(const StatsScreen(kind: 2), dark: true);
+      await save('st_adhkar_dark');
     }
 
     t.takeException();

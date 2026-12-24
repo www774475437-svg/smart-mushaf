@@ -728,20 +728,20 @@ class _Stat extends StatelessWidget {
   const _Stat(this.icon, this.value, this.label, {this.tone});
   @override
   Widget build(BuildContext context) {
+    // small and quiet, the same build as the three of «ميدان الحفظ»: a wash of its own colour from one
+    // corner, a small mark in that colour, the number strong and its name soft under it
+    final t = tone ?? brownOf(context);
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
-        ),
+      child: SoftCard(
+        tint: t,
+        radius: 20,
+        padding: const EdgeInsets.fromLTRB(8, 11, 8, 9),
         child: Column(
           children: [
-            // the same crystal bead as the cards of «استكشف», each with its own colour
-            Orb(icon, tone ?? brownOf(context), size: 36),
-            const SizedBox(height: 6),
-            Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            Text(tr(label), style: const TextStyle(fontSize: 11.5)),
+            Icon(icon, size: 20, color: isDark(context) ? Color.lerp(t, Colors.white, 0.35) : t),
+            const SizedBox(height: 4),
+            Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 11.5, color: softInk(context), fontWeight: FontWeight.w600))),
           ],
         ),
       ),
