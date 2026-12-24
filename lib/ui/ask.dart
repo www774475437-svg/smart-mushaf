@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/ask.dart';
+import '../services/ask_guide.dart' show kAskShotsBase;
 import '../services/cloud.dart';
 import '../services/settings.dart';
 import 'account.dart';
@@ -734,6 +735,7 @@ class _Bubble extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         _AskText(m.text),
+        if (m.pic.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _Shot(m.pic)),
         for (final g in gs.take(3))
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -758,6 +760,30 @@ class _Bubble extends StatelessWidget {
               ),
             ),
           ),
+        // «لم أفهم، أرني»: under the answer to a question about a place in the app
+        if (last && AskStore.I.shotNow != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Material(
+              color: kAskTone.withValues(alpha: dark ? 0.24 : 0.10),
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  AskStore.I.showMe();
+                },
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 14, 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Sf.image_outlined, size: 18, color: dark ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone),
+                    const SizedBox(width: 8),
+                    Text(tr('لم أفهم، أرني صورة'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: dark ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
         if (!m.own || last)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -775,6 +801,49 @@ class _Bubble extends StatelessWidget {
             ]),
           ),
       ]),
+    );
+  }
+}
+
+/// A picture of one of the app's pages, shown in the talk as a small phone; a press opens it large.
+/// It is brought from the app's store when asked for, so the app itself grows by nothing.
+class _Shot extends StatelessWidget {
+  final String name;
+  const _Shot(this.name);
+
+  Widget _pic(BuildContext context, {BoxFit fit = BoxFit.cover}) => Image.network(
+        '$kAskShotsBase$name.jpg',
+        fit: fit,
+        loadingBuilder: (c, child, p) => p == null ? child : const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+        errorBuilder: (c, _, __) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Text(tr('تعذّر جلب الصورة. تأكد من الإنترنت.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(c))),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => Scaffold(
+                appBar: GlassAppBar(),
+                body: SafeArea(child: Center(child: InteractiveViewer(maxScale: 4, child: _pic(context, fit: BoxFit.contain)))),
+              ))),
+      child: Container(
+        width: 190,
+        height: 190 * 2868 / 1320,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: cs.onSurface.withValues(alpha: 0.12), width: 1.2),
+          boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, 6))],
+        ),
+        child: _pic(context),
+      ),
     );
   }
 }

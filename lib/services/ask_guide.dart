@@ -102,3 +102,25 @@ const List<(List<String>, String)> kAskGuide = [
 
 /// The whole guide as one text, to go with a question.
 String askGuideText() => kAskGuide.map((e) => '- ${e.$2}').join('\n');
+
+/// «لم أفهم، أرني»: the app's own pages as pictures, for a question about a place in the app. They are
+/// not kept inside the app (it stays as small as it is): each is brought when asked for. No assistant
+/// is asked for this: the words of the question choose the picture.
+/// (the words a question would hold, the picture's name, the name of the page it shows)
+const List<(List<String>, String, String)> kAskShots = [
+  (['تسميع', 'أسمّع', 'اسمع حفظي', 'سمّع', 'أخطائي', 'الإخفاء', 'المتشابهات'], '02_tasmee', 'التسميع'),
+  (['غريب', 'معنى كلمة', 'معاني الكلمات', 'تفسير آية', 'تفسير', 'ضغطة مطولة', 'مشاركة آية', 'بطاقة الآية', 'نسخ آية'], '04_ayah', 'بطاقة الآية'),
+  (['القارئ', 'القراء', 'استمع', 'تلاوة', 'تلاوات', 'الاستماع', 'أغيّر القارئ'], '05_listen', 'استمع'),
+  (['المكتبة', 'كتاب', 'كتب', 'التفاسير'], '06_library', 'المكتبة'),
+  (['الصلاة', 'الأذان', 'القبلة', 'مواقيت', 'أوقات'], '07_prayer', 'أوقات الصلاة'),
+  (['أذكار', 'الأذكار', 'ذكر', 'الصباح', 'المساء'], '08_adhkar', 'الأذكار'),
+  (['درر', 'اقتباس', 'اقتباسات'], '09_durar', 'درر'),
+  (['ليلي', 'الليل', 'داكن', 'المظهر'], '10_night', 'المصحف ليلًا'),
+  (['مشاهدة', 'فيديو', 'المشاهدة'], '12_watch', 'مشاهدة'),
+  (['رواية', 'روايات', 'ورش', 'قالون', 'شعبة', 'الدوري'], '14_riwaya', 'الروايات'),
+  (['ختمة', 'ورد اليوم', 'وردي', 'تصفح', 'الأقسام', 'الشريط', 'أقسام التطبيق'], '03_browse', 'تصفح'),
+  (['المصحف', 'صفحة', 'تكبير', 'تجويد', 'الفهرس', 'علامة'], '01_mushaf', 'المصحف'),
+];
+
+/// Where the pictures are kept: beside the app's other files on its store, outside the app itself.
+const String kAskShotsBase = 'https://raw.githubusercontent.com/www774475437-svg/smart-mushaf/guide-shots/v1/';

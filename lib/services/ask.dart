@@ -24,10 +24,13 @@ class AskMsg {
 
   /// What he thought of this answer: 1 liked, -1 not, 0 nothing said.
   final int vote;
-  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0});
-  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote};
-  static AskMsg of(Map m) =>
-      AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(), own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1));
+
+  /// A picture of one of the app's pages shown with this line («لم أفهم، أرني»): its name, or nothing.
+  final String pic;
+  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0, this.pic = ''});
+  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote, if (pic.isNotEmpty) 'p': pic};
+  static AskMsg of(Map m) => AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(),
+      own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1), pic: '${m['p'] ?? ''}');
 }
 
 /// One talk with the assistant, kept on the phone with the others: «محادثاتي».
@@ -204,11 +207,48 @@ class AskStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The picture of the app's page a question is about, and that page's name; null when it names none.
+  (String, String)? shotFor(String q) {
+    final n = normalizeAr(q);
+    var best = 0;
+    (String, String)? out;
+    for (final e in kAskShots) {
+      var score = 0;
+      for (final k in e.$1) {
+        if (n.contains(normalizeAr(k))) score += k.length;
+      }
+      if (score > best) {
+        best = score;
+        out = (e.$2, e.$3);
+      }
+    }
+    return out;
+  }
+
+  /// «لم أفهم، أرني»: offered under the answer to his last question when that question is about a place
+  /// in the app and its picture has not been shown yet.
+  (String, String)? get shotNow {
+    if (busy) return null;
+    final i = msgs.lastIndexWhere((m) => m.mine);
+    if (i < 0 || i == msgs.length - 1) return null;
+    for (var k = i; k < msgs.length; k++) {
+      if (msgs[k].pic.isNotEmpty) return null;
+    }
+    return shotFor(msgs[i].text);
+  }
+
+  /// Shows that picture in the talk, by the app itself: no assistant is asked, and nothing is counted.
+  void showMe() {
+    final s = shotNow;
+    if (s == null) return;
+    _add(AskMsg(false, 'هذه صفحة «${s.$2}» كما هي في التطبيق. اضغط الصورة لتكبيرها.', _now, own: true, pic: s.$1));
+  }
+
   /// His word on an answer (liked, or not); the same word again takes it back.
   void vote(AskMsg m, int v) {
     final i = msgs.indexOf(m);
     if (i < 0) return;
-    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v);
+    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v, pic: m.pic);
     _save();
     notifyListeners();
   }

@@ -2345,4 +2345,6 @@ const Map<String, String> kEnMore = {
   'تجدها في «محادثاتي»، وتثبّت منها وتمحو ما شئت.': 'Find them in “My chats”; pin or delete what you wish.',
   'مساعد تبيان تجريبي، وقد يخطئ. راجع أهل العلم في الأحكام.': 'Tibyan assistant is a trial and may be wrong. Ask the scholars about rulings.',
   'بحث': 'Search',
+  'لم أفهم، أرني صورة': "I didn't get it, show me a picture",
+  'تعذّر جلب الصورة. تأكد من الإنترنت.': 'Could not load the picture. Check your internet.',
 };
