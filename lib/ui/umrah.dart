@@ -19,6 +19,7 @@ import '../services/settings.dart';
 import 'account.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'adhkar.dart';
 import 'page_route.dart';
 import 'quiz.dart';
 import 'reciters_screen.dart';
@@ -275,7 +276,6 @@ class _UmrahScreenState extends State<UmrahScreen> {
   Future<void> _register() async {
     final name = _name.text.trim(), land = _land.text.trim(), reach = _reach.text.trim();
     if (name.length < 3) return toast(context, tr('اكتب اسمك'));
-    if (land.isEmpty) return toast(context, tr('اكتب بلدك'));
     if (reach.length < 5) return toast(context, tr('اكتب رقمًا أو وسيلة نتواصل بها معك إن فزت'));
     if (!Cloud.I.signedIn) return toast(context, tr('ادخل بحسابك أولًا'));
     final by = _by.text.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9_-]'), '');
@@ -321,7 +321,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     return '${m.group(1)} ${tr('الساعة')} ${h % 12 == 0 ? 12 : h % 12}:${m.group(3)} ${h < 12 ? tr('صباحًا') : tr('مساءً')}';
   }
   int _pts = 0;
-  (bool, bool, bool, bool, bool) _today = (false, false, false, false, false);
+  (bool, bool, bool, bool, bool, bool) _today = (false, false, false, false, false, false);
   int get _score => math.min(_top, (_count?.$2 ?? 0) * UmrahPts.invite + _pts);
 
   /// 12500 as 12,500
@@ -410,7 +410,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
   }
 
   /// The four ways of earning, each in a colour of the app's own (those of the cards of «تصفح»).
-  static const _cInvite = Color(0xFFB8862F), _cUse = Color(0xFF4E5BA6), _cHear = Color(0xFF3E7A66), _cRecite = Color(0xFFFF2D55), _cTest = Color(0xFF34C759);
+  static const _cInvite = Color(0xFFB8862F), _cUse = Color(0xFF4E5BA6), _cHear = Color(0xFF3E7A66), _cRecite = Color(0xFFFF2D55), _cTest = Color(0xFF34C759), _cDhikr = Color(0xFF8C3B6A);
 
   /// «مهام اليوم»: what he can earn today by his own use; a press on one takes him to its place.
   Widget _tasks() {
@@ -464,6 +464,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
         row(Sf.mic_rounded, _cRecite, '30', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
         row(Sf.mic_rounded, _cRecite, '100', tr('سمّع 10 صفحات متتالية من حفظك'), _today.$4, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
         row(Sf.school_rounded, _cTest, '150', tr('أجب 10 أجوبة صحيحة في اختبار الحفظ'), _today.$5, () => open(const QuizScreen(kind: 2))),
+        row(Sf.nightlight_round, _cDhikr, '20', tr('قل أذكار الصباح والمساء كاملة'), _today.$6, () => open(const AdhkarScreen())),
+        const SizedBox(height: 6),
+        Text('${tr('مداومتك')}: ${ar(UmrahPts.streak)} ${tr('يومًا متتاليًا')} • ${tr('عند 7 أيام +700، وعند كل 30 يومًا +1,500')}', style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+        const SizedBox(height: 4),
       ]),
     );
   }
@@ -474,12 +478,15 @@ class _UmrahScreenState extends State<UmrahScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('كيف تُحسب درجتك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
-          _gain('1,500', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.'), _cInvite),
+          _gain('1,500', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك، واستعمله 3 دقائق. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.'), _cInvite),
           _gain('100', tr('لكل يوم تستعمل فيه التطبيق'), tr('تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.'), _cUse),
           _gain('50', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.'), _cHear),
           _gain('30', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.'), _cRecite),
           _gain('100', tr('لكل يوم تسمّع فيه 10 صفحات'), tr('متتالية في جلسة واحدة، نصف كل صفحة صحيح أو أكثر. مرة في اليوم.'), _cRecite),
           _gain('150', tr('لكل يوم تجتاز فيه اختبار الحفظ'), tr('10 أجوبة صحيحة في جلسة واحدة. مرة في اليوم.'), _cTest),
+          _gain('20', tr('لكل يوم تقول فيه الأذكار'), tr('أذكار الصباح والمساء كاملة، بضغطك على كل ذكر. مرة في اليوم.'), _cDhikr),
+          _gain('700', tr('لأول 7 أيام متتالية'), tr('تستعمل فيها التطبيق كل يوم بلا انقطاع. مرة واحدة.'), _cUse),
+          _gain('1,500', tr('لكل 30 يومًا متتالية'), tr('تستعمل فيها التطبيق كل يوم بلا انقطاع.'), _cUse),
           const SizedBox(height: 4),
           Text('${tr('فتح الرابط وحده لا يُحسب.')} ${tr('عند {n} درجة تدخل السحب، وكل {n} بعدها تزيد فرصة فوزك.').replaceAll('{n}', _n(_per))} ${tr('ولا يرى أحد درجة غيره.')}', style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
         ]),
@@ -526,7 +533,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(tr('هل دعاك أحد؟'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5)),
-          Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+          Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له بعد أن تستعمل التطبيق 3 دقائق.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
@@ -551,6 +558,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                     FocusManager.instance.primaryFocus?.unfocus();
                     setState(() => _askBy = false);
                     toast(context, tr('حُفظ الرمز'));
+                    Refs.watch();
                     Refs.settle();
                   }),
             ),
@@ -714,10 +722,27 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text(tr('سجّل مشاركتك'), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5)),
-                    Text(tr('يظهر اسمك وبلدك بين المشاركين، ووسيلة التواصل تصل إلى مطوّر التطبيق وحده.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+                    Text(tr('يظهر الاسم الذي تكتبه بين المشاركين، والبلد إن اخترته. ووسيلة التواصل تصل إلى مطوّر التطبيق وحده ليراسلك إن فزت.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
                     const SizedBox(height: 12),
                     _field(_name, 'الاسم'),
-                    _field(_land, 'البلد'),
+                    // the land is his to give or not: picked from a list, with its flag
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () async {
+                          final v = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const _LandPick()));
+                          if (v != null && mounted) setState(() => _land.text = v);
+                        },
+                        child: InputDecorator(
+                          decoration: InputDecoration(labelText: tr('البلد، اختياري')),
+                          child: Row(children: [
+                            Expanded(child: Text(_land.text.isEmpty ? tr('اختر بلدك إن شئت') : _land.text, style: TextStyle(fontSize: 15.5, height: 1.4, color: _land.text.isEmpty ? soft : null))),
+                            FwdIcon(size: 16, color: soft),
+                          ]),
+                        ),
+                      ),
+                    ),
                     if (_askBy) _field(_by, 'رمز من دعاك، إن وُجد', max: 12),
                     _field(_reach, 'رقم الهاتف أو وسيلة التواصل', type: TextInputType.phone, max: 30),
                     const SizedBox(height: 4),
@@ -739,7 +764,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   Text(tr('كيف تشارك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
                   _step(1, tr('سجّل اسمك'), tr('مرة واحدة، فتُكتب البطاقة باسمك.')),
                   _step(2, tr('انشر رابطك'), tr('لك رابط خاص بك يفتح صفحة التطبيق في متجر كل هاتف.')),
-                  _step(3, tr('يُحسب لك كل من نزّل التطبيق برابطك أو كتب رمزك'), tr('من لحظة تنزيله، وكل هاتف مرة واحدة. ولك مثل أجر من قرأ بسببك بإذن الله.')),
+                  _step(3, tr('يُحسب لك كل من نزّل التطبيق برابطك أو كتب رمزك'), tr('بعد أن يستعمل التطبيق 3 دقائق، وكل هاتف مرة واحدة. ولك مثل أجر من قرأ بسببك بإذن الله.')),
                   _step(4, tr('ادخل السحب'), tr('إذا بلغت درجتك {n} دخلت السحب، وكلما زادت زادت فرصة فوزك.').replaceAll('{n}', _n(_per))),
                 ]),
               ),
@@ -1278,4 +1303,60 @@ class _Lattice extends CustomPainter {
 
   @override
   bool shouldRepaint(_Lattice o) => false;
+}
+
+
+/// The lands, each with its flag, for the one who wishes to show his: a list to search, and at its head «بلا بلد».
+const List<(String, String)> _kLands = [
+  ('SA', 'السعودية'), ('YE', 'اليمن'), ('EG', 'مصر'), ('AE', 'الإمارات'), ('KW', 'الكويت'), ('QA', 'قطر'), ('BH', 'البحرين'), ('OM', 'عُمان'),
+  ('IQ', 'العراق'), ('SY', 'سوريا'), ('JO', 'الأردن'), ('PS', 'فلسطين'), ('LB', 'لبنان'), ('LY', 'ليبيا'), ('TN', 'تونس'), ('DZ', 'الجزائر'),
+  ('MA', 'المغرب'), ('MR', 'موريتانيا'), ('SD', 'السودان'), ('SO', 'الصومال'), ('DJ', 'جيبوتي'), ('KM', 'جزر القمر'), ('TR', 'تركيا'), ('IR', 'إيران'),
+  ('PK', 'باكستان'), ('AF', 'أفغانستان'), ('IN', 'الهند'), ('BD', 'بنغلاديش'), ('ID', 'إندونيسيا'), ('MY', 'ماليزيا'), ('BN', 'بروناي'), ('SG', 'سنغافورة'),
+  ('TH', 'تايلاند'), ('PH', 'الفلبين'), ('CN', 'الصين'), ('JP', 'اليابان'), ('KR', 'كوريا الجنوبية'), ('UZ', 'أوزبكستان'), ('KZ', 'كازاخستان'), ('TJ', 'طاجيكستان'),
+  ('KG', 'قيرغيزستان'), ('TM', 'تركمانستان'), ('AZ', 'أذربيجان'), ('RU', 'روسيا'), ('BA', 'البوسنة والهرسك'), ('XK', 'كوسوفو'), ('MK', 'مقدونيا الشمالية'),
+  ('NG', 'نيجيريا'), ('NE', 'النيجر'), ('TD', 'تشاد'), ('ML', 'مالي'), ('SN', 'السنغال'), ('GM', 'غامبيا'), ('GN', 'غينيا'), ('BF', 'بوركينا فاسو'),
+  ('CI', 'ساحل العاج'), ('GH', 'غانا'), ('CM', 'الكاميرون'), ('ET', 'إثيوبيا'), ('ER', 'إريتريا'), ('KE', 'كينيا'), ('TZ', 'تنزانيا'), ('ZA', 'جنوب أفريقيا'),
+  ('US', 'الولايات المتحدة'), ('CA', 'كندا'), ('GB', 'بريطانيا'), ('FR', 'فرنسا'), ('DE', 'ألمانيا'), ('NL', 'هولندا'), ('BE', 'بلجيكا'), ('SE', 'السويد'),
+  ('NO', 'النرويج'), ('DK', 'الدنمارك'), ('IT', 'إيطاليا'), ('ES', 'إسبانيا'), ('CH', 'سويسرا'), ('AT', 'النمسا'), ('AU', 'أستراليا'), ('NZ', 'نيوزيلندا'), ('BR', 'البرازيل'),
+];
+
+String _flagOf(String code) => String.fromCharCodes([for (final c in code.codeUnits) 0x1F1E6 + c - 65]);
+
+class _LandPick extends StatefulWidget {
+  const _LandPick();
+  @override
+  State<_LandPick> createState() => _LandPickState();
+}
+
+class _LandPickState extends State<_LandPick> {
+  String _q = '';
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final l = [for (final e in _kLands) if (_q.isEmpty || e.$2.contains(_q)) e];
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('البلد'))),
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, barRoom(context) + 24), children: [
+        TextField(
+          onChanged: (v) => setState(() => _q = v.trim()),
+          decoration: InputDecoration(hintText: tr('ابحث عن بلد'), prefixIcon: Icon(Sf.search_rounded, size: 20, color: soft)),
+        ),
+        const SizedBox(height: 10),
+        if (_q.isEmpty)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+            title: Text(tr('بلا بلد'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            subtitle: Text(tr('يظهر اسمك وحده'), style: TextStyle(fontSize: 12.5, color: soft)),
+            onTap: () => Navigator.of(context).pop(''),
+          ),
+        for (final e in l)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+            leading: Text(_flagOf(e.$1), style: const TextStyle(fontSize: 26)),
+            title: Text(e.$2, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).pop('${_flagOf(e.$1)} ${e.$2}'),
+          ),
+      ]),
+    );
+  }
 }

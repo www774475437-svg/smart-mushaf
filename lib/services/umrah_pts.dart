@@ -15,11 +15,14 @@ import 'promo.dart';
 /// minutes, and a hundred and fifty for a day he gave ten right answers in the test of memory. Each once a day;
 /// the rules of the store hold that (umrahPts/{account}). Only for one who registered in the contest.
 class UmrahPts {
-  static const int invite = 1500, attend = 100, recite = 30, listen = 50, tenPages = 100, test = 150, useSeconds = 300, hearSeconds = 600;
+  static const int invite = 1500, attend = 100, recite = 30, listen = 50, tenPages = 100, test = 150, adhkar = 20, week = 700, month = 1500, useSeconds = 300, hearSeconds = 600;
   static Timer? _t;
 
   /// For the pictures taken of the app's pages.
   static int? peek;
+
+  /// Days of use one after another, as last known.
+  static int streak = 0;
 
   static int _day() {
     final n = DateTime.now();
@@ -53,32 +56,40 @@ class UmrahPts {
     } catch (_) {}
   }
 
-  /// What of today's five is done: a day of use, reciting, listening, ten pages recited, the test of memory.
-  static Future<(bool, bool, bool, bool, bool)> today() async {
+  /// What of today's six is done: a day of use, reciting, listening, ten pages recited, the test of memory, the adhkar.
+  static Future<(bool, bool, bool, bool, bool, bool)> today() async {
     try {
       final p = await SharedPreferences.getInstance();
       final d = _day();
-      return (p.getInt('umrahA') == d, p.getInt('umrahT') == d, p.getInt('umrahL') == d, p.getInt('umrahQ') == d, p.getInt('umrahX') == d);
+      return (p.getInt('umrahA') == d, p.getInt('umrahT') == d, p.getInt('umrahL') == d, p.getInt('umrahQ') == d, p.getInt('umrahX') == d, p.getInt('umrahZ') == d);
     } catch (_) {
-      return (false, false, false, false, false);
+      return (false, false, false, false, false, false);
     }
   }
 
-  static Future<void> earn({bool attended = false, bool recited = false, bool listened = false, bool tenInRow = false, bool tested = false}) async {
+  static Future<void> earn({bool attended = false, bool recited = false, bool listened = false, bool tenInRow = false, bool tested = false, bool adhkarSaid = false}) async {
     try {
       final p = await SharedPreferences.getInstance();
       if (!PromoStore.I.on || !PromoStore.I.umrah || (p.getString('umrahName') ?? '').isEmpty) return;
       final d = _day();
-      final a = attended && p.getInt('umrahA') != d, t = recited && p.getInt('umrahT') != d, l = listened && p.getInt('umrahL') != d, q = tenInRow && p.getInt('umrahQ') != d, x = tested && p.getInt('umrahX') != d;
-      if (!a && !t && !l && !q && !x) return;
+      final a = attended && p.getInt('umrahA') != d, t = recited && p.getInt('umrahT') != d, l = listened && p.getInt('umrahL') != d, q = tenInRow && p.getInt('umrahQ') != d, x = tested && p.getInt('umrahX') != d, z = adhkarSaid && p.getInt('umrahZ') != d;
+      if (!a && !t && !l && !q && !x && !z) return;
       if (!await Cloud.core() || !Cloud.I.signedIn) return;
       final ref = FirebaseFirestore.instance.collection('umrahPts').doc(Cloud.I.uid);
       final m = (await ref.get()).data();
       var pts = (m?['p'] as num?)?.toInt() ?? 0;
-      var ad = (m?['a'] as num?)?.toInt() ?? 0, td = (m?['t'] as num?)?.toInt() ?? 0, ld = (m?['l'] as num?)?.toInt() ?? 0, qd = (m?['q'] as num?)?.toInt() ?? 0, xd = (m?['x'] as num?)?.toInt() ?? 0;
+      var ad = (m?['a'] as num?)?.toInt() ?? 0, td = (m?['t'] as num?)?.toInt() ?? 0, ld = (m?['l'] as num?)?.toInt() ?? 0, qd = (m?['q'] as num?)?.toInt() ?? 0, xd = (m?['x'] as num?)?.toInt() ?? 0, zd = (m?['z'] as num?)?.toInt() ?? 0;
+      var run = (m?['s'] as num?)?.toInt() ?? 0, wk = (m?['w'] as num?)?.toInt() ?? 0;
       if (a && ad < d) {
+        // days one after another: seven of them give a gift once, and every thirty give one
+        run = ad == d - 1 ? run + 1 : 1;
         ad = d;
         pts += attend;
+        if (run == 7 && wk == 0) {
+          pts += week;
+          wk = 1;
+        }
+        if (run % 30 == 0) pts += month;
       }
       if (t && td < d) {
         td = d;
@@ -96,12 +107,19 @@ class UmrahPts {
         xd = d;
         pts += test;
       }
-      await ref.set({'p': pts, 'a': ad, 't': td, 'l': ld, 'q': qd, 'x': xd});
+      if (z && zd < d) {
+        zd = d;
+        pts += adhkar;
+      }
+      await ref.set({'p': pts, 'a': ad, 's': run, 'w': wk, 't': td, 'l': ld, 'q': qd, 'x': xd, 'z': zd});
+      streak = run;
+      await p.setInt('umrahS', run);
       await p.setInt('umrahA', ad);
       await p.setInt('umrahT', td);
       await p.setInt('umrahL', ld);
       await p.setInt('umrahQ', qd);
       await p.setInt('umrahX', xd);
+      await p.setInt('umrahZ', zd);
       await p.setInt('umrahPts', pts);
     } catch (_) {}
   }
@@ -115,8 +133,11 @@ class UmrahPts {
         final m = (await FirebaseFirestore.instance.collection('umrahPts').doc(Cloud.I.uid).get()).data();
         final v = (m?['p'] as num?)?.toInt() ?? 0;
         await p.setInt('umrahPts', v);
+        streak = (m?['s'] as num?)?.toInt() ?? 0;
+        await p.setInt('umrahS', streak);
         return v;
       }
+      streak = p.getInt('umrahS') ?? 0;
       return p.getInt('umrahPts') ?? 0;
     } catch (_) {
       return 0;

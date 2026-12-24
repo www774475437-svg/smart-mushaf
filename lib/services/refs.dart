@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding, AppLifecycleState;
 import 'package:play_install_referrer/play_install_referrer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,7 +31,7 @@ class Refs {
   }
 
   /// On the first open of the app on Android: if it came through someone's link, his mark is kept. It is
-  /// counted for him at once, once for a phone (and only a phone new to the app);
+  /// counted for him once the phone has used the app three minutes, once for a phone (and only a phone new to the app);
   /// and where the reader has entered with his account, once for that account too.
   static Future<void> countInstall() async {
     try {
@@ -43,6 +45,7 @@ class Refs {
       }
     } catch (_) {}
     await settle();
+    await watch();
   }
 
   /// The mark of the one who invited this reader, if any.
@@ -125,12 +128,38 @@ class Refs {
     }
   }
 
-  /// Counts the kept mark at once (the moment the app is installed and opened), once for a phone.
+  static Timer? _t;
+  static const int useSeconds = 180;
+
+  /// A new phone is counted for the one who invited it once it has truly used the app: three minutes
+  /// with the app before the eyes (not in and out). The time is gathered here.
+  static Future<void> watch() async {
+    try {
+      if (_t != null) return;
+      final p = await SharedPreferences.getInstance();
+      if (p.getBool('refCounted') == true || !await fresh()) return;
+      _t = Timer.periodic(const Duration(seconds: 30), (_) async {
+        try {
+          if (p.getBool('refCounted') == true) {
+            _t?.cancel();
+            return;
+          }
+          if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+          final u = (p.getInt('refUse') ?? 0) + 30;
+          await p.setInt('refUse', u);
+          if (u >= useSeconds) await settle();
+        } catch (_) {}
+      });
+    } catch (_) {}
+  }
+
+  /// Counts the kept mark once the phone has used the app three minutes, once for a phone.
   static Future<void> settle() async {
     try {
       final p = await SharedPreferences.getInstance();
       final f = p.getString('refFrom') ?? '';
       if (f.isEmpty || p.getBool('refCounted') == true || !await fresh()) return;
+      if ((p.getInt('refUse') ?? 0) < useSeconds) return;
       if (f == await code() || !await Cloud.core()) return;
       final db = FirebaseFirestore.instance;
       // the phone's own paper, written once and never changed: a phone that deleted the app and came back is not counted again
