@@ -26,6 +26,21 @@ class PromoStore extends ChangeNotifier {
   /// The contest's last day as the developer wrote it (2027-01-31), or empty.
   String ends = '';
 
+  /// The winners as the developer approved them after his draw, a line for each; and the time they are
+  /// shown to everyone, by the clock of Makkah (2027-01-31 21:00). Before that time no reader sees them.
+  String winners = '', drawAt = '';
+
+  /// How many must join by a reader's link for him to enter the draw; each such number again is one more chance.
+  int gate = 25;
+
+  DateTime? get drawTime {
+    final s = drawAt.trim();
+    if (s.isEmpty) return null;
+    return DateTime.tryParse('${s.replaceFirst(' ', 'T')}:00+03:00');
+  }
+
+  bool get winnersShown => winners.trim().isNotEmpty && (drawTime == null || !DateTime.now().isBefore(drawTime!));
+
   /// Whole days left to the last day, that day counted; null when no day is set or it cannot be read.
   int? get daysLeft {
     final d = DateTime.tryParse(ends.trim());
@@ -53,15 +68,18 @@ class PromoStore extends ChangeNotifier {
         umrah = m['umrah'] == true;
         terms = '${m['terms'] ?? ''}';
         ends = '${m['ends'] ?? ''}';
+        winners = '${m['winners'] ?? ''}';
+        drawAt = '${m['drawAt'] ?? ''}';
+        gate = ((m['gate'] as num?)?.toInt() ?? 25).clamp(1, 1000);
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {}
   }
 
-  Future<bool> save({required bool on, required String title, required String text, required String button, required String link, bool umrah = false, String terms = '', String ends = ''}) async {
+  Future<bool> save({required bool on, required String title, required String text, required String button, required String link, bool umrah = false, String terms = '', String ends = '', String winners = '', String drawAt = '', int gate = 25}) async {
     try {
       await FirebaseFirestore.instance.collection('config').doc('promo').set(
-          {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'umrah': umrah, 'terms': terms.trim(), 'ends': ends.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
+          {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'umrah': umrah, 'terms': terms.trim(), 'ends': ends.trim(), 'winners': winners.trim(), 'drawAt': drawAt.trim(), 'gate': gate.clamp(1, 1000), 'at': DateTime.now().millisecondsSinceEpoch});
       return true;
     } catch (_) {
       return false;

@@ -4,7 +4,7 @@ import '../services/promo.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
-import 'umrah.dart' show KiswahCard;
+import 'umrah.dart' show KiswahCard, UmrahPeople, kUmrahPrizes;
 
 /// «بطاقة الإعلان» in the developer's box: the card that stands first at the head of «تصفح» for
 /// everyone (the Umrah offers, or any announcement). He writes its words and its link, and shows or
@@ -23,6 +23,11 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
   late final _link = TextEditingController(text: p.link);
   late final _terms = TextEditingController(text: p.terms);
   late final _ends = TextEditingController(text: p.ends);
+  late final _winners = TextEditingController(text: p.winners);
+  late final _drawAt = TextEditingController(text: p.drawAt);
+  late final _gate = TextEditingController(text: '${p.gate}');
+  bool _drawing = false;
+  String _drawNote = '';
   late bool _on = p.on;
   late bool _umrah = p.umrah;
   bool _busy = false;
@@ -35,7 +40,33 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
     _link.dispose();
     _terms.dispose();
     _ends.dispose();
+    _winners.dispose();
+    _drawAt.dispose();
+    _gate.dispose();
     super.dispose();
+  }
+
+  /// The draw is his alone: those who reached the gate, each with his chances; he sees who came out and
+  /// may draw again; nothing reaches the readers until he saves, and then only at the time he set.
+  Future<void> _draw() async {
+    if (_drawing) return;
+    setState(() => _drawing = true);
+    final all = await UmrahPeople.eligible();
+    if (!mounted) return;
+    setState(() => _drawing = false);
+    if (all == null) {
+      toast(context, tr('تعذّر السحب، تأكد من الإنترنت'));
+      return;
+    }
+    if (all.isEmpty) {
+      toast(context, tr('لم يبلغ أحد درجة السحب بعد'));
+      return;
+    }
+    final won = UmrahPeople.pick(all, kUmrahPrizes.length);
+    setState(() {
+      _winners.text = [for (var i = 0; i < won.length; i++) '${kUmrahPrizes[i]}: ${won[i].$1}${won[i].$2.isEmpty ? '' : ' (${won[i].$2})'}'].join('\n');
+      _drawNote = '${tr('دخل السحب')} ${ar(all.length)}\n${[for (final w in won) '${w.$1}: ${tr('انضم برابطه')} ${ar(w.$4)} (${tr('المعروض في صفحته')} ${ar(w.$5)})، ${tr('فرصه')} ${ar(w.$3)}'].join('\n')}';
+    });
   }
 
   Future<void> _save() async {
@@ -48,12 +79,16 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
       toast(context, tr('اكتب آخر يوم هكذا: 2027-01-31'));
       return;
     }
+    if (_umrah && _drawAt.text.trim().isNotEmpty && DateTime.tryParse('${_drawAt.text.trim().replaceFirst(' ', 'T')}:00+03:00') == null) {
+      toast(context, tr('اكتب وقت الإعلان هكذا: 2027-01-31 21:00'));
+      return;
+    }
     if (link.isNotEmpty && !link.startsWith('https://')) {
       toast(context, tr('الرابط يبدأ بـ https://'));
       return;
     }
     setState(() => _busy = true);
-    final ok = await p.save(on: _on, title: _title.text, text: _text.text, button: _button.text, link: link, umrah: _umrah, terms: _terms.text, ends: _ends.text);
+    final ok = await p.save(on: _on, title: _title.text, text: _text.text, button: _button.text, link: link, umrah: _umrah, terms: _terms.text, ends: _ends.text, winners: _umrah ? _winners.text : '', drawAt: _umrah ? _drawAt.text : '', gate: int.tryParse(_gate.text.trim()) ?? 25);
     if (!mounted) return;
     setState(() => _busy = false);
     toast(context, tr(ok ? 'حُفظ، ويراه الجميع الآن' : 'تعذّر الحفظ، تأكد من الإنترنت'));
@@ -101,6 +136,24 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
           if (!_umrah) _field(_link, 'الرابط الذي يفتحه الزر', hint: 'https://', max: 300),
           if (_umrah) _field(_ends, 'آخر يوم للمسابقة', hint: '2027-01-31', max: 10),
           if (_umrah) _field(_terms, 'شروط المسابقة', hint: 'الجائزة، وآخر يوم، وكيف يُختار الفائز', lines: 6, max: 900),
+          if (_umrah) _field(_gate, 'كم ينضمّ برابطه ليدخل السحب', hint: '25', max: 4),
+          if (_umrah) _field(_drawAt, 'وقت إعلان الفائزين بتوقيت مكة', hint: '2027-01-31 21:00', max: 16),
+          if (_umrah)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SoftButton(label: _drawing ? tr('جارٍ السحب…') : tr('اسحب الفائزين'), icon: Sf.refresh_rounded, onTap: _drawing ? null : _draw),
+            ),
+          if (_umrah && _drawNote.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+              child: Text(_drawNote, style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+            ),
+          if (_umrah) _field(_winners, 'الفائزون (سطر لكل فائز)', hint: 'تظهر للناس بعد أن تحفظ، وفي الوقت الذي كتبته', lines: 5, max: 600),
+          if (_umrah)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Text(tr('السحب عندك وحدك: اضغط «اسحب الفائزين» فترى من خرج، وأعده إن شئت أو عدّل الأسماء. لا يراهم أحد حتى تحفظ، ثم يظهرون للجميع في وقت الإعلان.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+            ),
           if (_umrah)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
@@ -193,6 +246,82 @@ class PromoFace extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// «بلاغات أسماء المسابقة» in the developer's box: the names readers said are unfit, one line for a
+/// name with how many said so (not a line for each report), the most reported first.
+class UmrahFlagsScreen extends StatefulWidget {
+  const UmrahFlagsScreen({super.key});
+  @override
+  State<UmrahFlagsScreen> createState() => _UmrahFlagsScreenState();
+}
+
+class _UmrahFlagsScreenState extends State<UmrahFlagsScreen> {
+  List<(String, String, String, int)>? _l;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final l = await UmrahPeople.flagged();
+    if (!mounted) return;
+    setState(() {
+      _l = l ?? const [];
+      _failed = l == null;
+    });
+  }
+
+  Future<void> _settle((String, String, String, int) e, bool drop) async {
+    final ok = await UmrahPeople.settleFlag(e.$1, drop: drop);
+    if (!mounted) return;
+    if (!ok) return toast(context, tr('تعذّر الحفظ، تأكد من الإنترنت'));
+    setState(() => _l = [...?_l]..remove(e));
+    toast(context, drop ? tr('حُذف الاسم من المشاركين') : tr('أُبقي الاسم ومُسحت بلاغاته'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final l = _l;
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('بلاغات أسماء المسابقة'))),
+      body: l == null
+          ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)))
+          : ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, barRoom(context) + 24), children: [
+              if (l.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 60),
+                  child: Text(_failed ? tr('تعذّر الجلب، تأكد من الإنترنت') : tr('لا بلاغات على الأسماء'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: soft)),
+                ),
+              for (final e in l)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: SoftCard(
+                    radius: 22,
+                    padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: Text(e.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5))),
+                        Text('${tr('بلّغوا عنه')} ${ar(e.$4)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brownOf(context))),
+                      ]),
+                      if (e.$3.isNotEmpty) Text(e.$3, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        Expanded(child: SoftButton(label: tr('احذف الاسم'), height: 44, onTap: () => _settle(e, true))),
+                        const SizedBox(width: 10),
+                        Expanded(child: SoftButton(label: tr('الاسم سليم'), soft: true, height: 44, onTap: () => _settle(e, false))),
+                      ]),
+                    ]),
+                  ),
+                ),
+            ]),
     );
   }
 }

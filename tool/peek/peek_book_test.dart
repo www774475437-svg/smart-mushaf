@@ -325,7 +325,8 @@ void main() {
         await sp.setString('umrahName', 'أحمد الزوكري');
         await sp.setString('refCode', 'k7m2x9qa');
       });
-      UmrahPeople.peekCount = (34, 9);
+      UmrahPeople.peekCount = (120, 40);
+      PromoStore.I.drawAt = '2027-01-15 21:00';
       UmrahPeople.peek = const [('عبد الله الحاشدي', 'اليمن'), ('محمد العتيبي', 'السعودية'), ('يوسف بن علي', 'المغرب'), ('أنس الخطيب', 'مصر'), ('سالم الكثيري', 'عُمان')];
       await open(const UmrahScreen());
       await t.runAsync(() => precacheImage(const AssetImage('assets/images/kaaba.webp'), t.element(find.byType(UmrahScreen))));

@@ -810,6 +810,12 @@ class DevBoxScreen extends StatelessWidget {
                       title: tr('بطاقة الإعلان'),
                       subtitle: tr('إعلانات العمرة وغيرها: عنوان وسطر وزر ورابط، تظهرها وتخفيها'),
                       onTap: () => go(const PromoDevScreen())),
+                  GroupTile(
+                      icon: Sf.flag_outlined,
+                      color: const Color(0xFF8A5E24),
+                      title: tr('بلاغات أسماء المسابقة'),
+                      subtitle: tr('كل اسم وكم بلّغوا عنه، تحذفه أو تبقيه'),
+                      onTap: () => go(const UmrahFlagsScreen())),
                 ]),
                 GroupCard(title: tr('الإشراف'), children: [
                   GroupTile(

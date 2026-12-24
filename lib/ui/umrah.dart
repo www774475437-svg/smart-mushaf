@@ -19,6 +19,12 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'page_route.dart';
 
+/// One who reached the draw: his name, his land, his chances, how many accounts truly joined by him, and the number his page shows.
+typedef UmrahRow = (String, String, int, int, int);
+
+/// The prizes, in the order the draw gives them.
+const List<String> kUmrahPrizes = ['عمرة كاملة', 'تأشيرة عمرة', '100 دولار', '100 دولار'];
+
 /// Those who take part in the contest, as everyone sees them: a name and a land, nothing else. What
 /// the developer needs to reach a winner goes to him alone, by a message.
 class UmrahPeople {
@@ -28,12 +34,12 @@ class UmrahPeople {
   /// For the pictures only: how many opened and joined.
   static (int, int)? peekCount;
 
-  static Stream<List<(String, String)>> watch() {
+  static Stream<List<(String, String, String)>> watch() {
     final p = peek;
-    if (p != null) return Stream.value(p);
+    if (p != null) return Stream.value([for (final e in p) (e.$1, e.$2, '')]);
     try {
       return FirebaseFirestore.instance.collection('umrah').orderBy('at', descending: true).limit(60).snapshots().map((q) {
-        final l = [for (final d in q.docs) ('${d.data()['n'] ?? ''}'.trim(), '${d.data()['c'] ?? ''}'.trim())]..removeWhere((e) => e.$1.isEmpty);
+        final l = [for (final d in q.docs) ('${d.data()['n'] ?? ''}'.trim(), '${d.data()['c'] ?? ''}'.trim(), d.id)]..removeWhere((e) => e.$1.isEmpty);
         // not a ranking: they pass in no order of merit
         l.shuffle(math.Random(DateTime.now().day));
         return l;
@@ -43,11 +49,100 @@ class UmrahPeople {
     }
   }
 
-  static Future<void> add(String name, String land) async {
+  static Future<void> add(String name, String land, String code) async {
     try {
       if (!Cloud.I.signedIn) return;
-      await FirebaseFirestore.instance.collection('umrah').doc(Cloud.I.uid).set({'n': name, 'c': land, 'at': DateTime.now().millisecondsSinceEpoch});
+      await FirebaseFirestore.instance.collection('umrah').doc(Cloud.I.uid).set({'n': name, 'c': land, 'r': code, 'at': DateTime.now().millisecondsSinceEpoch});
     } catch (_) {}
+  }
+
+  /// For the developer's draw: those who reached the gate. A man's chances go by the accounts that truly
+  /// joined by him (each account once, held by the rules), not by the number his page shows.
+  static Future<List<UmrahRow>?> eligible() async {
+    try {
+      final db = FirebaseFirestore.instance;
+      final gate = PromoStore.I.gate;
+      final q = await db.collection('umrah').get();
+      final docs = [for (final d in q.docs) if ('${d.data()['r'] ?? ''}'.isNotEmpty && '${d.data()['n'] ?? ''}'.trim().isNotEmpty) d];
+      final out = <UmrahRow>[];
+      for (var i = 0; i < docs.length; i += 20) {
+        final part = docs.skip(i).take(20).toList();
+        final sure = await Future.wait([for (final d in part) db.collection('umrahBy').where('r', isEqualTo: '${d.data()['r']}').count().get()]);
+        final seen = await Future.wait([for (final d in part) db.collection('refs').doc('${d.data()['r']}').get()]);
+        for (var k = 0; k < part.length; k++) {
+          final v = sure[k].count ?? 0;
+          final ch = v ~/ gate;
+          if (ch > 0) out.add(('${part[k].data()['n']}'.trim(), '${part[k].data()['c'] ?? ''}'.trim(), ch, v, (seen[k].data()?['j'] as num?)?.toInt() ?? 0));
+        }
+      }
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The draw itself: no one twice, and each as likely as his chances.
+  static List<UmrahRow> pick(List<UmrahRow> from, int count) {
+    final pool = [...from];
+    final r = math.Random.secure();
+    final out = <UmrahRow>[];
+    while (out.length < count && pool.isNotEmpty) {
+      final total = pool.fold<int>(0, (a, e) => a + e.$3);
+      var x = r.nextInt(total);
+      var i = 0;
+      while (x >= pool[i].$3) {
+        x -= pool[i].$3;
+        i++;
+      }
+      out.add(pool.removeAt(i));
+    }
+    return out;
+  }
+
+  /// A reader says a name is not fit to be shown: one more on that name's count, once from a phone.
+  /// 1 done, 0 he said it before, -1 he has not entered with his account, -2 it did not reach.
+  static Future<int> flag(String id) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final done = p.getStringList('umrahFlagged') ?? const <String>[];
+      if (done.contains(id)) return 0;
+      if (!Cloud.I.signedIn) return -1;
+      await FirebaseFirestore.instance.collection('umrahFlag').doc(id).set({'k': FieldValue.increment(1)}, SetOptions(merge: true));
+      await p.setStringList('umrahFlagged', [...done, id]);
+      return 1;
+    } catch (_) {
+      return -2;
+    }
+  }
+
+  /// For the developer: the names said to be unfit, the most reported first: whose, the name, the land, how many said so.
+  static Future<List<(String, String, String, int)>?> flagged() async {
+    try {
+      final db = FirebaseFirestore.instance;
+      final q = await db.collection('umrahFlag').orderBy('k', descending: true).limit(100).get();
+      final rs = await Future.wait([for (final d in q.docs) db.collection('umrah').doc(d.id).get()]);
+      final out = <(String, String, String, int)>[];
+      for (var i = 0; i < q.docs.length; i++) {
+        final m = rs[i].data();
+        if (m == null) continue;
+        out.add((q.docs[i].id, '${m['n'] ?? ''}'.trim(), '${m['c'] ?? ''}'.trim(), (q.docs[i].data()['k'] as num?)?.toInt() ?? 0));
+      }
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The developer's word on a reported name: [drop] takes the name off the list of those who take part; either way its reports are cleared.
+  static Future<bool> settleFlag(String id, {required bool drop}) async {
+    try {
+      final db = FirebaseFirestore.instance;
+      if (drop) await db.collection('umrah').doc(id).delete();
+      await db.collection('umrahFlag').doc(id).delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }
 
@@ -66,6 +161,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
   final _name = TextEditingController();
   final _land = TextEditingController();
   final _reach = TextEditingController();
+  final _by = TextEditingController();
   final _formKey = GlobalKey();
   String _code = '';
   (int, int)? _count;
@@ -87,6 +183,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     _name.dispose();
     _land.dispose();
     _reach.dispose();
+    _by.dispose();
     super.dispose();
   }
 
@@ -103,6 +200,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
       _as = p.getString('umrahName') ?? '';
       _done = _as.isNotEmpty;
     });
+    final f = await Refs.from();
+    if (mounted && f.isNotEmpty && _by.text.isEmpty) _by.text = f;
     final n = UmrahPeople.peekCount ?? await Refs.mine();
     if (!mounted) return;
     setState(() {
@@ -134,14 +233,20 @@ class _UmrahScreenState extends State<UmrahScreen> {
     if (land.isEmpty) return toast(context, tr('اكتب بلدك'));
     if (reach.length < 5) return toast(context, tr('اكتب رقمًا أو وسيلة نتواصل بها معك إن فزت'));
     if (!Cloud.I.signedIn) return toast(context, tr('ادخل بحسابك أولًا'));
+    final by = _by.text.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9_-]'), '');
     setState(() => _busy = true);
-    final err = await Cloud.I.dmSend(Cloud.I.uid, 'تسجيل في مسابقة العمرة\nالاسم: $name\nالبلد: $land\nللتواصل: $reach\nرمز رابطه: $_code');
+    final err = await Cloud.I.dmSend(Cloud.I.uid, 'تسجيل في مسابقة العمرة\nالاسم: $name\nالبلد: $land\nللتواصل: $reach\nرمز رابطه: $_code${by.length >= 4 ? '\nدعاه: $by' : ''}');
     if (!mounted) return;
     if (err != null) {
       setState(() => _busy = false);
       return toast(context, tr(err));
     }
-    await UmrahPeople.add(name, land);
+    await UmrahPeople.add(name, land, _code);
+    if (by.length >= 4) {
+      await Refs.countBy(by);
+    } else {
+      await Refs.settle();
+    }
     final p = await SharedPreferences.getInstance();
     await p.setString('umrahName', name);
     if (!mounted) return;
@@ -163,7 +268,15 @@ class _UmrahScreenState extends State<UmrahScreen> {
   /// The score of spreading, out of a million: a thousand for each who joined by his link. Opening the link alone
   /// gives nothing: one man can open it many times.
   static const _top = 1000000;
-  static const _marks = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, _top];
+  int get _per => PromoStore.I.gate * 1000;
+
+  /// 2027-01-15 21:00 as «2027-01-15 الساعة 9:00 مساءً»
+  static String _when(String s) {
+    final m = RegExp(r'^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})').firstMatch(s.trim());
+    if (m == null) return s.trim();
+    final h = int.parse(m.group(2)!);
+    return '${m.group(1)} ${tr('الساعة')} ${h % 12 == 0 ? 12 : h % 12}:${m.group(3)} ${h < 12 ? tr('صباحًا') : tr('مساءً')}';
+  }
   int get _score => math.min(_top, (_count?.$2 ?? 0) * 1000);
 
   /// 12500 as 12,500
@@ -200,9 +313,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
   Widget _progress() {
     final brown = brownOf(context);
     final n = _score;
-    final next = _marks.firstWhere((m) => m > n, orElse: () => _marks.last);
-    final prev = _marks.lastWhere((m) => m <= n, orElse: () => 0);
-    final t = next == prev ? 1.0 : ((n - prev) / (next - prev)).clamp(0.0, 1.0);
+    final ch = n ~/ _per;
+    final prev = ch * _per;
+    final next = math.min(_top, prev + _per);
+    final t = n >= _top ? 1.0 : ((n - prev) / (next - prev)).clamp(0.0, 1.0);
     return SoftCard(
       radius: 22,
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
@@ -222,12 +336,45 @@ class _UmrahScreenState extends State<UmrahScreen> {
           ]),
         ),
         const SizedBox(height: 9),
-        Text(n >= _marks.last ? tr('بلغتَ أعلى درجة') : '${tr('بقي')} ${_n(next - n)} ${tr('لتبلغ')} ${_n(next)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+        Text(n >= _top ? tr('بلغتَ أعلى درجة') : (ch == 0 ? '${tr('بقي')} ${_n(next - n)} ${tr('لتدخل السحب')}' : '${tr('أنت في السحب')} • ${tr('فرصك')} ${ar(ch)} • ${tr('بقي')} ${_n(next - n)} ${tr('لفرصة أخرى')}'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
         const SizedBox(height: 2),
-        Text(tr('1,000 درجة لكل من نزّل التطبيق برابطك. فتح الرابط وحده لا يُحسب.'), style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
+        Text('${tr('1,000 درجة لكل من انضمّ برابطك أو كتب رمزك، مرة واحدة لكل حساب. فتح الرابط وحده لا يُحسب.')} ${tr('كل {n} درجة فرصة في السحب.').replaceAll('{n}', _n(_per))}', style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
       ]),
     );
   }
+
+  /// The prizes and how they are given; and the winners, once the developer has drawn and their time has come.
+  Widget _prizes() {
+    final ad = PromoStore.I;
+    final soft = softInk(context);
+    return SoftCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('الجوائز'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
+        _step(1, tr('عمرة كاملة'), tr('لفائز واحد')),
+        _step(2, tr('تأشيرة عمرة'), tr('لفائز واحد، التأشيرة وحدها')),
+        _step(3, tr('100 دولار'), tr('لفائزَين، لكلٍّ منهما 100 دولار')),
+        const SizedBox(height: 4),
+        Text(tr('يدخل السحب من انضمّ برابطه {n} شخصًا، وكل {n} بعدها فرصة أخرى. يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا.').replaceAll('{n}', ar(ad.gate)), style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+        if (!ad.winnersShown && ad.drawTime != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('${tr('إعلان الفائزين')}: ${_when(ad.drawAt)} ${tr('بتوقيت مكة المكرمة')}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, height: 1.6, color: brownOf(context))),
+          ),
+      ]),
+    );
+  }
+
+  Widget _winners() => SoftCard(
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('الفائزون'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
+          const SizedBox(height: 6),
+          Text(PromoStore.I.winners.trim(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 2)),
+        ]),
+      );
 
   Widget _step(int n, String title, String text) {
     final brown = brownOf(context);
@@ -364,7 +511,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
               // his card of taking part, which leans under the finger
               Center(child: _Tilt(child: KiswahCard(width: math.min(w - 56, 350), name: _done ? _as : tr('اسمك هنا'), code: _code.toUpperCase(), faint: !_done))),
               const SizedBox(height: 26),
+              if (PromoStore.I.winnersShown) ...[_winners(), const SizedBox(height: 12)],
               _progress(),
+              const SizedBox(height: 12),
+              _prizes(),
               const SizedBox(height: 12),
               const _People(),
               const SizedBox(height: 12),
@@ -380,6 +530,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                     const SizedBox(height: 12),
                     _field(_name, 'الاسم'),
                     _field(_land, 'البلد'),
+                    _field(_by, 'رمز من دعاك، إن وُجد', max: 12),
                     _field(_reach, 'رقم الهاتف أو وسيلة التواصل', type: TextInputType.phone, max: 30),
                     const SizedBox(height: 4),
                     if (!Cloud.I.signedIn)
@@ -400,7 +551,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   Text(tr('كيف تشارك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
                   _step(1, tr('سجّل اسمك'), tr('مرة واحدة، فتُكتب البطاقة باسمك.')),
                   _step(2, tr('انشر رابطك'), tr('لك رابط خاص بك يفتح صفحة التطبيق في متجر كل هاتف.')),
-                  _step(3, tr('يُحسب لك كل من جاء عن طريقك'), tr('ويظهر عددهم هنا، ولك مثل أجر من قرأ بسببك بإذن الله.')),
+                  _step(3, tr('يُحسب لك كل من انضمّ برابطك أو كتب رمزك'), tr('كل حساب مرة واحدة، ويظهر عددهم هنا، ولك مثل أجر من قرأ بسببك بإذن الله.')),
+                  _step(4, tr('ادخل السحب'), tr('إذا بلغوا {n} دخلت السحب، وكلما زادوا زادت فرصك.').replaceAll('{n}', ar(ad.gate))),
                 ]),
               ),
               if (ad.terms.trim().isNotEmpty) ...[
@@ -441,8 +593,8 @@ class _People extends StatefulWidget {
 
 class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   late final AnimationController _beat = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
-  StreamSubscription<List<(String, String)>>? _sub;
-  List<(String, String)> _l = const [];
+  StreamSubscription<List<(String, String, String)>>? _sub;
+  List<(String, String, String)> _l = const [];
   int _i = 0;
   double _last = 0;
 
@@ -468,7 +620,21 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  Widget _row((String, String) e) {
+  /// A name not fit to be shown: any reader may say so; the developer sees how many said it of each name.
+  Future<void> _flag((String, String, String) e, BuildContext at) async {
+    if (e.$3.isEmpty) return;
+    final box = at.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
+    final v = await showGlassPick<String>(context, box.localToGlobal(Offset.zero) & box.size, [('flag', tr('بلّغ عن اسم غير لائق'))], '');
+    if (v != 'flag' || !mounted) return;
+    final r = await UmrahPeople.flag(e.$3);
+    if (!mounted) return;
+    toast(context, r == 1 ? tr('وصل بلاغك، شكرًا لك') : r == 0 ? tr('سبق أن بلّغت عن هذا الاسم') : r == -1 ? tr('ادخل بحسابك أولًا') : tr('تعذّر الإرسال، تأكد من الإنترنت'));
+  }
+
+  Widget _row((String, String, String) e) => Builder(builder: (c) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _flag(e, c), child: _rowFace(e)));
+
+  Widget _rowFace((String, String, String) e) {
     final brown = brownOf(context);
     final first = e.$1.characters.isEmpty ? '' : e.$1.characters.first;
     return SizedBox(
