@@ -98,7 +98,7 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
                         icon: Sf.menu_book_rounded,
                         color: kGoldDeep,
                         title: e['title'] as String,
-                        subtitle: '${ar((e['lessons'] as List).length)} درسًا',
+                        subtitle: countAr((e['lessons'] as List).length, 'درس', 'درسان', 'دروس', 'درسًا'),
                         onTap: () => _open(e)),
                 ]),
               GroupCard(title: tr('السور'), children: [
@@ -106,7 +106,7 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
                   ListTile(
                     leading: SurahNumberBadge(e['surah'] as int),
                     title: Text(_name(e), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('${ar((e['lessons'] as List).length)} درسًا', style: const TextStyle(fontSize: 12.5)),
+                    subtitle: Text(countAr((e['lessons'] as List).length, 'درس', 'درسان', 'دروس', 'درسًا'), style: const TextStyle(fontSize: 12.5)),
                     trailing: const FwdIcon(),
                     onTap: () => _open(e),
                   ),

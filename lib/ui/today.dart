@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, Material
 import 'page_route.dart';
 import 'glass_sheet.dart';
 
+import '../data/browse_data.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
@@ -25,6 +26,19 @@ const _icons = <String, IconData>{
   'adhkarE': Sf.nightlight_round,
   'listen': Sf.headphones_rounded,
 };
+
+/// Each item of «اليوم» in a calm colour of its own, as the marks of the «الأذكار» page are.
+const kDayTones = <String, Color>{
+  'hifz': Color(0xFF2F6F5E),
+  'khatma': Color(0xFF7A8A3A),
+  'tafsir': Color(0xFF4E6E8E),
+  'adhkarM': Color(0xFFB07A2A),
+  'adhkarE': Color(0xFF4A5A94),
+  'listen': Color(0xFF8C5A7A),
+};
+
+/// The calm green of a thing done, in the whole card.
+Color dayGreen(BuildContext c) => isDark(c) ? const Color(0xFF6FBF9A) : const Color(0xFF3E8E6E);
 
 /// «اليوم»: one tidy list of what he set for himself, each with its tick. What is done sinks
 /// to the bottom and fades, so what remains stays before him.
@@ -90,7 +104,12 @@ class _TodayCardState extends State<TodayCard> {
       case 'hifz':
         _go(const HifzMethodScreen());
       case 'adhkarM' || 'adhkarE':
-        _go(const AdhkarScreen());
+        // straight into the morning and evening remembrances themselves; saying them all ticks this line
+        AdhkarData.I.load().then((_) {
+          if (!mounted) return;
+          final c = AdhkarData.I.cats;
+          _go(c.isEmpty ? const AdhkarScreen() : DhikrScreen(cat: c[0], dayKey: k));
+        });
       case 'listen':
         // the wird's own listening: it goes on from where it stopped, whatever else was heard since
         ListenWird.I.start();
@@ -146,12 +165,7 @@ class _TodayCardState extends State<TodayCard> {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(14, 7, 2, 7),
                       child: Row(children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(color: brown.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(8)),
-                          child: Icon(_icons[k], color: brown, size: 21),
-                        ),
+                        TintSquare(_icons[k]!, kDayTones[k] ?? brown, size: 38),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -180,7 +194,7 @@ class _TodayCardState extends State<TodayCard> {
                             ds.setDone(k, !ds.isDone(k));
                           },
                           // the round mark of the iPhone's lists, in the app's colour
-                          icon: Icon(ds.isDone(k) ? Sf.check_circle_rounded : Sf.circle_outlined, color: ds.isDone(k) ? brownOf(context) : soft.withValues(alpha: 0.7), size: 27),
+                          icon: Icon(ds.isDone(k) ? Sf.check_circle_rounded : Sf.circle_outlined, color: ds.isDone(k) ? dayGreen(context) : soft.withValues(alpha: 0.7), size: 27),
                         ),
                       ]),
                     ),

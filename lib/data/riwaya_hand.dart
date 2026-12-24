@@ -228,13 +228,17 @@ class RiwayaHand {
   /// Why the last page or index could not be read (for the tests and the error log).
   static String? lastError;
 
+  /// For the picture tests of the fonts: a page whose pictures have not come is written by the font,
+  /// as it was before. In the app the page waits for its own handwriting and never changes its hand.
+  static bool debugWrite = false;
+
   final Map<String, HandBook> _books = {};
   final Map<String, Future<HandBook?>> _booking = {};
   final Map<String, HandPics> _pics = {};
   final List<String> _recent = [];
   final Map<String, Future<HandPics?>> _loading = {};
   final Map<String, DateTime> _failed = {};
-  static const _keep = 6;
+  static const _keep = 8;
 
   HandBook? bookNow(String id) => _books[id];
   HandPics? picsNow(String id, int page) => _pics['$id:$page'];
@@ -247,6 +251,12 @@ class RiwayaHand {
 
   /// For the tests: what failed before is tried again at once.
   void debugForget() => _failed.clear();
+
+  /// A page that could not be brought is asked for again now, at the reader's word.
+  void retry(String id, int page) {
+    _failed.remove(id);
+    _failed.remove('$id:$page');
+  }
 
   bool _waiting(String key) {
     final t = _failed[key];
@@ -351,13 +361,40 @@ class RiwayaHand {
     if (b == null || page < 1 || page > 604 || b.pages[page - 1] == null) return false;
     final p = await pics(id, page);
     if (p == null) return false;
-    for (final q in [page + 1, page - 1, page + 2]) {
+    // the pages beside it on both sides are made ready, so turning either way finds the page already there
+    for (final q in [page + 1, page - 1, page + 2, page - 2]) {
       if (q >= 1 && q <= 604 && b.pages[q - 1] != null && _pics['$id:$q'] == null) unawaited(pics(id, q));
     }
-    // someone who is really reading it (not a glance at a page or two) gets the rest of its pages too
+    // the pages around are brought to the phone from the first page, and someone who is really reading
+    // it (not a glance at a page or two) gets the rest of its pages too
+    _keepNear(id, page).ignore();
     final seen = _seen.putIfAbsent(id, () => <int>{})..add(page);
     if (seen.length >= 3) _keepAll(id, page).ignore();
     return true;
+  }
+
+  final Set<String> _nearDone = {};
+
+  /// The twelve pages on each side of [around], brought to the phone (not opened) nearest first, so a
+  /// reader who turns quickly meets no page still on its way.
+  Future<void> _keepNear(String id, int around) async {
+    if (debugDir != null || !_nearDone.add('$id:${around ~/ 6}')) return;
+    try {
+      final b = _books[id];
+      if (b == null) return;
+      final d = await _dir(id);
+      for (var k = 3; k <= 12; k++) {
+        for (final p in [around + k, around - k]) {
+          if (_allRunning && _allId == id) return; // the whole reading is on its way already
+          if (p < 1 || p > 604 || b.pages[p - 1] == null) continue;
+          final n = p.toString().padLeft(3, '0');
+          for (final x in ['t', 'm']) {
+            if (await File('${d.path}/$x$n.webp').exists()) continue;
+            if (await _bytes(id, '$x$n.webp', '$x/$n.webp') == null) return;
+          }
+        }
+      }
+    } catch (_) {}
   }
 
   final Map<String, Set<int>> _seen = {};

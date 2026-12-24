@@ -650,7 +650,7 @@ class _QiblaMapCardState extends State<QiblaMapCard> {
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: _TurnLine(qibla: q, compass: _compass)),
-          if (_m.isNotEmpty) Text('${ar(_m.length)} مساجد قريبة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+          if (_m.isNotEmpty) Text('${countAr(_m.length, 'مسجد', 'مسجدان', 'مساجد', 'مسجدًا')} ${_m.length == 1 ? tr('قريب') : (_m.length == 2 ? tr('قريبان') : tr('قريبة'))}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
         ]),
       ]),
     );
@@ -810,7 +810,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(Sf.mosque_rounded, color: brown, size: 19),
                         const SizedBox(width: 7),
-                        Text(_loading ? tr('جارٍ البحث عن المساجد…') : (_m.isEmpty ? tr('لم تُعرف مساجد قريبة') : '${ar(_m.length)} مساجد قريبة'),
+                        Text(_loading ? tr('جارٍ البحث عن المساجد…') : (_m.isEmpty ? tr('لم تُعرف مساجد قريبة') : '${countAr(_m.length, 'مسجد', 'مسجدان', 'مساجد', 'مسجدًا')} ${_m.length == 1 ? tr('قريب') : (_m.length == 2 ? tr('قريبان') : tr('قريبة'))}'),
                             style: TextStyle(fontWeight: FontWeight.w800, color: brown, fontSize: 13.5)),
                       ]),
                     ),

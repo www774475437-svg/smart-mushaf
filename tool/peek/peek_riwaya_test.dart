@@ -178,6 +178,8 @@ void main() {
         File('peek/side_open_3_4.png').writeAsBytesSync(d!.buffer.asUint8List());
       });
     }
+    // the fonts' own pages are pictured here: with no network in the test, the page is written by the font
+    RiwayaHand.debugWrite = true;
     for (final e in books.entries) {
       expect(MushafLayout.I.showBook(e.value), isTrue);
       expect(MushafLayout.I.riwayaOn, isTrue);
@@ -187,6 +189,7 @@ void main() {
     }
     // the readings the Complex printed in handwriting: the printed page itself in the mushaf's place,
     // every line of words matched to its line on the page
+    RiwayaHand.debugWrite = false;
     RiwayaHand.debugDir = 'tool/peek/hand';
     // the pages above were drawn by the font with nothing to read from: that failure is forgotten here
     RiwayaHand.I.debugForget();

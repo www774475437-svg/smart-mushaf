@@ -36,6 +36,20 @@ String arText(String s) => s;
 /// The numbers of the app are written 1 2 3 everywhere (the mushaf page keeps its own marks).
 String ar(int n) => n.toString();
 
+/// A count said as Arabic says it: «صفحة واحدة»، «صفحتان»، «5 صفحات»، «23 صفحةً»، «100 صفحة».
+/// [one] the lone word (صفحة), [two] its dual (صفحتان), [few] its plural (صفحات), [many] the word after
+/// eleven and above (صفحةً). [fem] for a feminine word, so one is «واحدة». In another language the
+/// number stands before the translated word.
+String countAr(int n, String one, String two, String few, String many, {bool fem = false}) {
+  if (AppSettings.I.lang != 'ar') return '${ar(n)} ${tr(n == 1 ? one : few)}';
+  if (n == 1) return '$one ${fem ? 'واحدة' : 'واحد'}';
+  if (n == 2) return two;
+  final m = n % 100;
+  if (n == 0 || (m >= 3 && m <= 10)) return '${ar(n)} $few';
+  if (m >= 11) return '${ar(n)} $many';
+  return '${ar(n)} $one';
+}
+
 class PageColors {
   final Color bg, text, accent, frame, bar, soft;
   const PageColors(this.bg, this.text, this.accent, this.frame, this.bar, this.soft);

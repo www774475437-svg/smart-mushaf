@@ -15,6 +15,7 @@ import 'help_screen.dart';
 import 'account.dart';
 import 'browse_kit.dart' show barRoom, softInk;
 import 'notifications_screen.dart';
+import 'weekly_goals.dart';
 import 'app_icon.dart';
 import 'books.dart';
 import '../services/cloud.dart';
@@ -503,6 +504,12 @@ class SettingsScreen extends StatelessWidget {
             title: tr('الإشعارات'),
             subtitle: tr('الصلاة، والختمة، والحفظ والمراجعة'),
             onTap: () => go(const NotificationsScreen())),
+        GroupTile(
+            icon: Sf.event_available_rounded,
+            color: const Color(0xFF2E7D6B),
+            title: tr('أهدافي الأسبوعية'),
+            subtitle: tr('سورة تقرؤها كل أسبوع في يومها ووقتها'),
+            onTap: () => go(const WeeklyGoalsScreen())),
       ]),
       GroupCard(title: tr('عام'), children: [
         GroupTile(

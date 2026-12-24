@@ -49,6 +49,26 @@ const kWeekDays = {6: 'السبت', 7: 'الأحد', 1: 'الاثنين', 2: 'ا
 String _clock(int m) => '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}';
 
 /// «أهدافي الأسبوعية» on the browse page.
+/// «أهدافي الأسبوعية» on a page of its own, opened from «التذكيرات»: the same card that stood in «تصفح»,
+/// with the same goals and the same reminders.
+class WeeklyGoalsScreen extends StatelessWidget {
+  const WeeklyGoalsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: GlassAppBar(title: Text(tr('أهدافي الأسبوعية'))),
+        body: ListView(
+          padding: EdgeInsets.only(top: 4, bottom: barRoom(context) + 24),
+          children: [
+            const WeeklyGoalsCard(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(26, 12, 26, 0),
+              child: Text(tr('اختر سورة ويومًا ووقتًا، فيذكّرك التطبيق بها كل أسبوع.'), style: TextStyle(fontSize: 13, height: 1.7, color: softInk(context))),
+            ),
+          ],
+        ),
+      );
+}
+
 class WeeklyGoalsCard extends StatelessWidget {
   const WeeklyGoalsCard({super.key});
 
@@ -127,13 +147,20 @@ Future<void> editWeekGoal(BuildContext context, {int at = -1}) async {
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SheetHeader(title: tr('هدف كل أسبوع'), onClose: () => Navigator.pop(c)),
-            DropdownButtonFormField<int>(
-              value: s,
-              isExpanded: true,
-              menuMaxHeight: 380,
-              decoration: InputDecoration(labelText: tr('السورة')),
-              items: [for (var i = 1; i <= 114; i++) DropdownMenuItem(value: i, child: Text('$i. ${surahName(i)}'))],
-              onChanged: (v) => set(() => s = v ?? s),
+            // the surah: the app's own glass list, as in «الحفظ والتسميع»
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, bottom: 4),
+              child: Text(tr('السورة'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(c))),
+            ),
+            SoftCard(
+              radius: 16,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: GlassPick<int>(
+                wide: true,
+                value: s,
+                items: [for (var i = 1; i <= 114; i++) (i, '$i. ${surahName(i)}')],
+                onChanged: (v) => set(() => s = v),
+              ),
             ),
             const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 6, children: [

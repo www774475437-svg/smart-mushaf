@@ -94,7 +94,8 @@ class WordTiming {
   final Map<String, Future<void>> _loading = {};
   final Set<String> _failed = {};
 
-  /// The word (counted from 0) the reciter is saying at [ms] of the file being played, or null.
+  /// The word (counted from 0) the reciter is saying at [ms] of the file being played, or null;
+  /// -1 when he has not begun the ayah's words yet (the isti'adha, a silence): no word is lit then.
   /// [whole]: the file is the whole surah (a continuous recitation); otherwise it is this ayah alone.
   int? wordAt(Reciter r, int surah, int ayah, int ms, {required bool whole}) {
     final src = sourceOf(r);
@@ -120,6 +121,18 @@ class WordTiming {
       // an ayah's own file: times that belong to the whole recording do not fit it
       if (a.absolute) return null;
       t = ms;
+    }
+    // «أعوذ بالله من الشيطان الرجيم» is no ayah: before the basmala truly begins nothing is lit.
+    // Where the measuring took the isti'adha for a first run of the basmala, the true one is its last
+    // beginning; and a recitation that opens with silence or the isti'adha lights nothing until its first word.
+    if (a.words.isNotEmpty) {
+      var t0 = a.words[0][0];
+      if (surah == 1 && ayah == 1) {
+        for (final rp in a.repeats) {
+          if (rp[0] == 0 && rp[1] > t0) t0 = rp[1];
+        }
+      }
+      if (t < t0) return -1;
     }
     for (final rp in a.repeats) {
       if (t >= rp[1] && t < rp[2]) return rp[0];

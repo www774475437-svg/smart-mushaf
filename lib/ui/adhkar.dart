@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../data/browse_data.dart';
 import '../data/quran.dart';
+import '../services/day_store.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import 'browse_kit.dart';
@@ -222,7 +223,10 @@ class _Daily extends StatelessWidget {
 /// One chapter: each remembrance in its own card, with a counter to press as many times as it is said.
 class DhikrScreen extends StatefulWidget {
   final DhikrCat cat;
-  const DhikrScreen({super.key, required this.cat});
+
+  /// The line of «اليوم» this chapter was opened from (adhkarM or adhkarE): saying the whole chapter ticks it.
+  final String? dayKey;
+  const DhikrScreen({super.key, required this.cat, this.dayKey});
   @override
   State<DhikrScreen> createState() => _DhikrScreenState();
 }
@@ -237,7 +241,24 @@ class _DhikrScreenState extends State<DhikrScreen> {
     HapticFeedback.selectionClick();
     setState(() => _done[i] = now + 1);
     UserStore.I.addDhikr();
-    if (now + 1 >= need) HapticFeedback.mediumImpact();
+    if (now + 1 >= need) {
+      HapticFeedback.mediumImpact();
+      _whole();
+    }
+  }
+
+  /// When every remembrance of the morning and evening is said, its line in «اليوم» is ticked by itself:
+  /// the line he came from, or, opened from elsewhere, the morning's before noon and the evening's after.
+  void _whole() {
+    final items = widget.cat.items;
+    for (var i = 0; i < items.length; i++) {
+      if ((_done[i] ?? 0) < items[i].count) return;
+    }
+    final ds = DayStore.I;
+    final k = widget.dayKey ?? (widget.cat.id == 0 ? (DateTime.now().hour < 12 ? 'adhkarM' : 'adhkarE') : null);
+    if (k == null || !ds.items.contains(k) || ds.isDone(k)) return;
+    ds.setDone(k, true);
+    if (mounted) toast(context, tr('تمّت الأذكار، ووُضعت علامتها في «اليوم»'));
   }
 
   @override

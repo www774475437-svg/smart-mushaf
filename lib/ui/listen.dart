@@ -82,7 +82,7 @@ class _ListenScreenState extends State<ListenScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 13),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('المزيد • ${ar(rest)} آخرين',
+                Text('${tr('المزيد')} • ${rest == 1 ? tr('قارئ آخر') : (rest == 2 ? tr('قارئان آخران') : '${ar(rest)} ${tr(rest % 100 >= 3 && rest % 100 <= 10 ? 'آخرين' : 'قارئًا آخر')}')}',
                     style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: brownOf(context))),
                 FwdIcon(size: 20, color: brownOf(context)),
               ]),
@@ -231,7 +231,7 @@ class _ListenScreenState extends State<ListenScreen> {
                   ] else
                     Padding(
                       padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
-                      child: Text(tr('افتح صفحة أي قارئ واضغط على القلب في أعلاها ليظهر هنا بين قرّائك المفضّلين.'),
+                      child: Text(tr('افتح صفحة أي قارئ واضغط على النجمة في أعلاها ليظهر هنا بين قرّائك المفضّلين.'),
                           style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
                     ),
                   _group('تلاوات متصلة مع تظليل الآية', rs.timed, note: tr('التلاوة لا تتوقف بين الآيات، والآية المقروءة تُظلَّل في المصحف.')),

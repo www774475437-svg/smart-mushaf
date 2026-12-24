@@ -648,6 +648,8 @@ enum WordSource { precise, reckoned, none }
   final whole = a.wholeFile;
   if (WordTiming.I.has(r)) {
     final w = WordTiming.I.wordAt(r, ay.s, ay.a, ms, whole: whole);
+    // before the ayah's first word (the isti'adha): known, and nothing is lit
+    if (w != null && w < 0) return (null, WordSource.precise);
     if (w != null) return (w.clamp(0, words.length - 1), WordSource.precise);
   }
   // no measured times: the ayah's time shared by the length of its words
@@ -983,8 +985,9 @@ class _WatchStageState extends State<WatchStage> {
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: (u * 0.03).clamp(10.0, 16.0), fontWeight: FontWeight.w600)),
                 ),
                 const Spacer(),
-                // the page and the juz only while watching; a saved video goes out without them
-                if (g != null && !widget.saved)
+                // the page and the juz only while watching upright; a saved video goes out without them,
+                // and the screen turned on its side keeps to the ayah alone, as he asked
+                if (g != null && !widget.saved && !widget.full)
                   Text('${tr('ص')} ${ar(q.ayahs[g].page)} · ${tr('الجزء')} ${ar(q.ayahs[g].juz)}',
                       style: TextStyle(color: soft, fontSize: (u * 0.03).clamp(10.0, 16.0), fontWeight: FontWeight.w600)),
               ]),

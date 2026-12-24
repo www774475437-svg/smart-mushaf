@@ -57,11 +57,52 @@ class BookCover extends StatelessWidget {
   return (t.substring(0, i).trim(), e);
 }
 
-/// An author's name made short enough for a cover: the part before the first comma or bracket.
+/// The names the imams are known by: a long line of ancestry on a cover says less than these.
+const _knownAuthors = <String, String>{
+  'البخاري': 'الإمام البخاري',
+  'مسلم بن الحجاج': 'الإمام مسلم',
+  'النووي': 'الإمام النووي',
+  'أبو داود': 'أبو داود',
+  'أبي داود': 'أبو داود',
+  'الترمذي': 'الترمذي',
+  'النسائي': 'النسائي',
+  'ابن ماجه': 'ابن ماجه',
+  'مالك بن أنس': 'الإمام مالك',
+  'أحمد بن حنبل': 'الإمام أحمد',
+  'ابن تيمية': 'ابن تيمية',
+  'ابن حجر': 'ابن حجر',
+  'ابن رجب': 'ابن رجب',
+  'ابن قدامة': 'ابن قدامة',
+  'محمد بن عبد الوهاب': 'محمد بن عبد الوهاب',
+  'السعدي': 'السعدي',
+  'الوادعي': 'مقبل الوادعي',
+  'الآجري': 'الآجري',
+  'الجمزوري': 'الجمزوري',
+  'ابن الجزري': 'ابن الجزري',
+};
+
+/// An author's name made short enough for a cover: the name he is known by; else the part before the
+/// first comma or bracket, and of a long name its last word — never a kunya alone, nor a broken «بن …».
 String shortAuthor(String a) {
-  var x = a.split('(').first.split('،').first.trim();
-  final w = x.split(' ');
-  if (w.length > 4) x = w.sublist(w.length - 3).join(' ');
+  final whole = a.split('(').first.trim();
+  final plain = whole.replaceAll(RegExp('[\u064b-\u0652\u0670]'), '');
+  final words = plain.replaceAll('،', ' ').split(' ').where((w) => w.isNotEmpty).toList();
+  // only a long name is shortened to the known one: «عبد الرحمن السعدي» stays as it is written
+  if (words.length > 4 || plain.contains('،')) {
+    for (final e in _knownAuthors.entries) {
+      if (plain.contains(e.key)) return e.value;
+    }
+  }
+  var x = whole.split('،').first.trim();
+  final first = x.replaceAll(RegExp('[\u064b-\u0652\u0670]'), '');
+  // a kunya before the comma is not the name: the whole line is read instead
+  if (whole.contains('،') && (first.startsWith('أبو ') || first.startsWith('أبي ')) && first.split(' ').length <= 3) x = words.join(' ');
+  final w = x.split(' ').where((e) => e.isNotEmpty).toList();
+  if (w.length > 4) {
+    var i = w.length - 1;
+    if (i > 0 && w[i - 1] == 'ابن') i--;
+    x = w.sublist(i).join(' ');
+  }
   return x;
 }
 

@@ -96,12 +96,27 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   /// The handwritten page asked for last (a reading the Complex printed in handwriting).
   String? _handAsked;
 
+  /// The handwritten page that could not be brought (no network): the page says so and offers to try again.
+  String? _handFailed;
+
+  /// Pages he chose to read written by the font while their handwriting cannot be brought.
+  static final Set<String> _handPlain = {};
+
   void _loadHand(String id, int page) {
     final key = '$id:$page';
     if (_handAsked == key) return;
     _handAsked = key;
     RiwayaHand.I.ensure(id, page).then((ok) {
-      if (mounted && ok) setState(() {});
+      if (!mounted) return;
+      setState(() => _handFailed = ok ? null : key);
+    });
+  }
+
+  void _retryHand(String id, int page) {
+    RiwayaHand.I.retry(id, page);
+    setState(() {
+      _handAsked = null;
+      _handFailed = null;
     });
   }
 
@@ -224,6 +239,17 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       if (hInfo != null && hPics != null) hCells = handCells(hInfo, lines);
     }
     final hand = hCells != null;
+    // The page of such a reading never changes its hand: while its pictures are on their way the page
+    // waits, empty and quiet, instead of being written by a font and then changing under the eye.
+    final hKey = '${lay.rwId}:$page';
+    final handWait = !hand &&
+        !RiwayaHand.debugWrite &&
+        !_handPlain.contains(hKey) &&
+        lay.riwayaOn &&
+        plain &&
+        !zoomed &&
+        RiwayaHand.has(lay.rwId) &&
+        (hBook == null || (hInfo != null && hPics == null));
     final first = q.pageAyahs[page].isEmpty ? q.ayahs[0] : q.ayahs[q.pageAyahs[page].first];
     final audioG = AudioCtl.I.active ? AudioCtl.I.currentG : null;
     final hl = UserStore.I.highlights;
@@ -252,6 +278,14 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final wirdOn = widget.showInfo && widget.recite == null && (wr.active || wr.glowing);
 
     final body = LayoutBuilder(builder: (context, c) {
+      if (handWait) {
+        return _HandWait(
+          failed: _handFailed == hKey,
+          ink: col.text,
+          onRetry: () => _retryHand(lay.rwId, page),
+          onWrite: () => setState(() => _handPlain.add(hKey)),
+        );
+      }
       final w = c.maxWidth;
       final h = c.maxHeight.isFinite ? c.maxHeight : MediaQuery.of(context).size.height * 0.78;
       final ws = _measure(lines, font, glyphs);
@@ -835,6 +869,43 @@ class SurahFrame extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+/// The place of a handwritten page whose pictures are on their way: empty and quiet at first, then a
+/// faint mark that it is coming; and where it cannot be brought, a word and a way to try again.
+class _HandWait extends StatelessWidget {
+  final bool failed;
+  final Color ink;
+  final VoidCallback onRetry, onWrite;
+  const _HandWait({required this.failed, required this.ink, required this.onRetry, required this.onWrite});
+  @override
+  Widget build(BuildContext context) {
+    if (!failed) {
+      // a page that is already on the phone comes in a blink: nothing is shown for that blink
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 900),
+        curve: const Interval(0.6, 1),
+        builder: (_, v, child) => Opacity(opacity: v * 0.55, child: child),
+        child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: ink.withValues(alpha: 0.5)))),
+      );
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 34),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Sf.wifi_off_rounded, size: 30, color: ink.withValues(alpha: 0.45)),
+          const SizedBox(height: 12),
+          Text(tr('تعذّر جلب هذه الصفحة بخط المصحف'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.85), height: 1.6)),
+          const SizedBox(height: 4),
+          Text(tr('تحقّق من الاتصال ثم أعد المحاولة. ما تفتحه من الصفحات يبقى في الهاتف.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: ink.withValues(alpha: 0.6), height: 1.7)),
+          const SizedBox(height: 14),
+          SizedBox(width: 190, child: SoftButton(label: tr('أعد المحاولة'), icon: Sf.refresh_rounded, height: 46, onTap: onRetry)),
+          TextButton(onPressed: onWrite, child: Text(tr('اعرضها مكتوبة الآن'), style: TextStyle(fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.7)))),
+        ]),
+      ),
+    );
   }
 }
 
