@@ -22,6 +22,7 @@ import 'reciter_sheet.dart' show AudioTafsir, AudioTafsirService;
 import 'browse_kit.dart';
 import 'common.dart';
 import 'covers.dart';
+import 'durar.dart' show DurarMini;
 import 'extras.dart';
 import 'fihris.dart';
 import 'fiqh_book.dart';
@@ -1220,11 +1221,11 @@ class _DurarFaceState extends State<_DurarFace> {
     final brown = brownOf(context);
     final soft = softInk(context);
     final all = DurarStore.I.all;
-    // one quote for the day, the same until tomorrow
-    final d = all.isEmpty ? null : all[DateTime.now().day % all.length];
+    // a piece of the page itself, small: the quote of the day and the one after it, as they stand there
+    final at = all.isEmpty ? 0 : DateTime.now().day % all.length;
+    final shown = [if (all.isNotEmpty) all[at], if (all.length > 1) all[(at + 1) % all.length]];
     void open() => navRequest.value = kTabDurar;
-    // the same pane, the same colours and the same order as the mushaf's card under it: the book the
-    // quote is from stands where the mushaf stands there
+    // the same pane and the same colours as the mushaf's card under it
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Pulse(
@@ -1232,29 +1233,23 @@ class _DurarFaceState extends State<_DurarFace> {
         child: GestureDetector(
           onTap: open,
           child: DarkHead(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (d != null && d.title.isNotEmpty) ...[
-                  ClassicCover(title: d.title, author: d.author.isEmpty ? null : d.author, color: clothOf(d.book), width: 86),
-                  const SizedBox(width: 14),
-                ],
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Text(tr('درر'), style: TextStyle(color: paneInk(context), fontSize: 21, fontWeight: FontWeight.w800, height: 1.3))),
-                      if (all.isNotEmpty) Text('${ar(all.length)} ${tr('درّة')}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
-                    ]),
-                    const SizedBox(height: 3),
-                    Text(d == null ? tr('اقرأ ما استوقف القرّاء من كتب أهل العلم، وانشر ما استوقفك: ظلّل نصًّا في أي كتاب، ثم اضغط «درّة».') : '«${d.text.trim()}»',
-                        maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneInk(context), fontSize: 14, height: 1.8, fontWeight: FontWeight.w500)),
-                    if (d != null && d.author.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(d.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: brown)),
-                    ],
+                    Text(tr('درر'), style: TextStyle(color: paneInk(context), fontSize: 21, fontWeight: FontWeight.w800, height: 1.3)),
+                    Text(tr('ما استوقف القرّاء من كتب أهل العلم'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
                   ]),
                 ),
+                if (all.isNotEmpty) Text('${ar(all.length)} ${tr('درّة')}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
               ]),
+              const SizedBox(height: 10),
+              if (shown.isEmpty)
+                Text(tr('اقرأ ما استوقف القرّاء من كتب أهل العلم، وانشر ما استوقفك: ظلّل نصًّا في أي كتاب، ثم اضغط «درّة».'),
+                    style: TextStyle(color: paneInk(context), fontSize: 14, height: 1.8, fontWeight: FontWeight.w500))
+              else
+                DurarMini(shown),
               const SizedBox(height: 12),
               Container(
                 height: 42,

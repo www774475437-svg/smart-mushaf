@@ -265,6 +265,49 @@ Future<void> openDurraSource(BuildContext context, Durra d) async {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: id, book: b!, start: at.clamp(0, b.pages.length - 1))));
 }
 
+/// A piece of this page made small, as if a picture had been taken of it: its own rows in its own colours,
+/// shrunk, and melting away at the foot. It is only looked at; a press on it belongs to what holds it.
+class DurarMini extends StatelessWidget {
+  final List<Durra> items;
+  final double height;
+  const DurarMini(this.items, {super.key, this.height = 196});
+  @override
+  Widget build(BuildContext context) {
+    const k = 0.72;
+    final bg = _bg(context);
+    const r = BorderRadius.all(Radius.circular(18));
+    return LayoutBuilder(builder: (c, box) {
+      final w = box.maxWidth / k;
+      return Container(
+        height: height,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: bg, borderRadius: r, border: Border.all(color: _line(c))),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: r,
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg.withValues(alpha: 0), bg.withValues(alpha: 0), bg.withValues(alpha: 0.96)], stops: const [0, 0.66, 1]),
+        ),
+        child: IgnorePointer(
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minWidth: w,
+            maxWidth: w,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            child: Transform.scale(
+              scale: k,
+              alignment: Alignment.topCenter,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [for (final d in items) DurraRow(d, open: false)]),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
 /// One quote in the list.
 class DurraRow extends StatelessWidget {
   final Durra d;

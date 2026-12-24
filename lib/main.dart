@@ -158,7 +158,7 @@ class SmartMushafApp extends StatelessWidget {
           themeMode: night ? ThemeMode.dark : ThemeMode.light,
           // a wide screen (iPad, an unfolded phone): the app keeps a phone's comfortable width in the middle
           navigatorKey: BarRoutes.navKey,
-          navigatorObservers: [BarRoutes.I, ErrLog.nav],
+          navigatorObservers: [BarRoutes.I, ErrLog.nav, Hints.routes],
           builder: (context, nav) => Demo.on
               ? DemoFinger(child: RepaintBoundary(key: shotKey, child: _frame(context, nav)))
               : AppSettings.shots

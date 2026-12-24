@@ -117,47 +117,50 @@ class _AskCardState extends State<AskCard> {
           final a = AskStore.I;
           if (a.hide && !Cloud.I.isDev) return const SizedBox.shrink();
           void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AskScreen()));
+          final dark = isDark(context);
+          // white first, with only a breath of the assistant's blue in it
+          final face = Color.alphaBlend(kAskTone.withValues(alpha: dark ? 0.10 : 0.035), Theme.of(context).colorScheme.surface);
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
             child: SoftCard(
-              tint: kAskTone,
-              radius: 24,
-              padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+              color: face,
+              radius: 22,
+              padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
               onTap: open,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  const AskMark(size: 42),
-                  const SizedBox(width: 12),
+                  const AskMark(size: 36),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Flexible(child: Text(tr('اسأل تبيان'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.4))),
+                        Flexible(child: Text(tr('اسأل تبيان'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.35))),
                         const SizedBox(width: 8),
                         const AskTrialChip(),
                       ]),
-                      Text(tr('يدلّك على ما في التطبيق، ويجيبك من كتبه'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+                      Text(tr('يدلّك على ما في التطبيق، ويجيبك من كتبه'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: softInk(context), height: 1.5)),
                     ]),
                   ),
                 ]),
-                const SizedBox(height: 9),
+                const SizedBox(height: 7),
                 Container(
-                  height: 40,
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 5, 0),
+                  height: 36,
+                  padding: const EdgeInsetsDirectional.fromSTEB(15, 0, 4, 0),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface.withValues(alpha: isDark(context) ? 0.4 : 0.85),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: kAskTone.withValues(alpha: 0.18)),
+                    color: kAskTone.withValues(alpha: dark ? 0.14 : 0.05),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: kAskTone.withValues(alpha: dark ? 0.22 : 0.12)),
                   ),
                   child: Row(children: [
                     Expanded(child: Text(a.name.isEmpty ? tr('اكتب سؤالك…') : '${tr('بماذا أعينك يا')} ${a.name}؟', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: softInk(context)))),
                     Container(
-                      width: 30,
-                      height: 30,
+                      width: 28,
+                      height: 28,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kAskTone.withValues(alpha: 0.62), kAskTone.withValues(alpha: 0.90)]),
                       ),
-                      child: const Icon(Sf.arrow_upward_rounded, color: Colors.white, size: 17),
+                      child: const Icon(Sf.arrow_upward_rounded, color: Colors.white, size: 16),
                     ),
                   ]),
                 ),

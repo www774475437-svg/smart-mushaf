@@ -358,6 +358,50 @@ void main() {
       await open(const UmrahScreen(), dark: true);
       await t.pump(const Duration(seconds: 2));
       await save('umrah_dark');
+      // the winners told, his own name among them; then one who has not registered: the form, the lands, who invited him
+      try {
+        PromoStore.I
+          ..winners = 'عمرة كاملة: أحمد الزوكري (اليمن)\nتأشيرة عمرة: محمد العتيبي (السعودية)\n100 دولار: يوسف بن علي (المغرب)\n100 دولار: أنس الخطيب (مصر)'
+          ..drawAt = '2026-01-15 21:00';
+        await open(const UmrahScreen());
+        await t.pump(const Duration(seconds: 2));
+        await t.drag(find.byType(ListView).first, const Offset(0, -520));
+        await t.pump(const Duration(milliseconds: 900));
+        await t.tap(find.text('الجوائز').first);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 1200));
+        await t.drag(find.byType(ListView).first, const Offset(0, -330));
+        await t.pump(const Duration(milliseconds: 900));
+        await save('umrah_win');
+        PromoStore.I
+          ..winners = ''
+          ..drawAt = '2027-01-15 21:00';
+        await t.runAsync(() async => (await SharedPreferences.getInstance()).remove('umrahName'));
+        await open(const UmrahScreen());
+        await t.pump(const Duration(seconds: 2));
+        await t.drag(find.byType(ListView).first, const Offset(0, -640));
+        await t.pump(const Duration(milliseconds: 900));
+        await save('umrah_form');
+        await t.tap(find.text('اختر بلدك إن شئت').first);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 800));
+        await save('umrah_land');
+        await t.tapAt(const Offset(8, 40));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 600));
+        UmrahPeople.peekBy = true;
+        await open(const UmrahScreen());
+        await t.pump(const Duration(seconds: 2));
+        await save('umrah_by');
+        UmrahPeople.peekBy = false;
+        await t.tapAt(const Offset(8, 40));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 600));
+      } catch (e) {
+        debugPrint('PEEK umrah more: $e');
+      }
+      UmrahPeople.peekBy = false;
+      await t.runAsync(() async => (await SharedPreferences.getInstance()).setString('umrahName', 'أحمد الزوكري'));
       UmrahPeople.peek = null;
       await open(Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(16), child: PromoFace(title: PromoStore.I.title, text: PromoStore.I.text, button: 'شارك الآن', kaaba: true, note: 'بقي 20 يومًا')))));
       await save('umrah_card');

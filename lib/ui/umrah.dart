@@ -40,6 +40,9 @@ class UmrahPeople {
   /// For the pictures only: how many opened and joined.
   static (int, int)? peekCount;
 
+  /// For the pictures only: the window that asks who invited him opens by itself.
+  static bool peekBy = false;
+
   /// [inDraw]: only those whose score has reached the draw (names alone; no one sees another's score).
   static Stream<List<(String, String, String)>> watch({bool inDraw = false}) {
     final p = peek;
@@ -194,7 +197,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
   String _code = '';
   (int, int)? _count;
   bool _loading = true, _busy = false, _done = false;
-  String _as = '';
+  String _as = '', _myLand = '';
+  bool _reachSent = false;
 
   /// The page is in four parts, one in sight at a time: his taking part, the day's tasks, the prizes, the people.
   int _tab = 0;
@@ -243,13 +247,17 @@ class _UmrahScreenState extends State<UmrahScreen> {
     setState(() {
       _code = c;
       _as = p.getString('umrahName') ?? '';
+      _myLand = p.getString('umrahLand') ?? '';
+      _reachSent = p.getBool('umrahReach') == true;
       _done = _as.isNotEmpty;
     });
     final f = await Refs.from();
     final was = await Refs.counted();
     final fresh = await Refs.fresh();
     if (mounted && f.isNotEmpty && _by.text.isEmpty) _by.text = f;
-    if (mounted) setState(() => _askBy = f.isEmpty && !was && fresh);
+    final passed = p.getBool('umrahBySkip') == true;
+    if (mounted) setState(() => _askBy = f.isEmpty && !was && fresh && !passed);
+    if (mounted && UmrahPeople.peekBy) _askInviter();
     final n = UmrahPeople.peekCount ?? await Refs.mine();
     if (!mounted) return;
     final pts = await UmrahPts.mine();
@@ -297,13 +305,12 @@ class _UmrahScreenState extends State<UmrahScreen> {
   }
 
   Future<void> _register() async {
-    final name = _name.text.trim(), land = _land.text.trim(), reach = _reach.text.trim();
+    final name = _name.text.trim(), land = _land.text.trim();
     if (name.length < 3) return toast(context, tr('اكتب اسمك'));
-    if (reach.length < 5) return toast(context, tr('اكتب رقمًا أو وسيلة نتواصل بها معك إن فزت'));
     if (!Cloud.I.signedIn) return toast(context, tr('ادخل بحسابك أولًا'));
     final by = _by.text.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9_-]'), '');
     setState(() => _busy = true);
-    final err = await Cloud.I.dmSend(Cloud.I.uid, 'تسجيل في مسابقة العمرة\nالاسم: $name\nالبلد: $land\nللتواصل: $reach\nرمز رابطه: $_code${by.length >= 4 ? '\nدعاه: $by' : ''}');
+    final err = await Cloud.I.dmSend(Cloud.I.uid, 'تسجيل في مسابقة العمرة\nالاسم: $name\nالبلد: $land\nرمز رابطه: $_code${by.length >= 4 ? '\nدعاه: $by' : ''}');
     if (!mounted) return;
     if (err != null) {
       setState(() => _busy = false);
@@ -315,6 +322,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     UmrahPts.watchUse();
     final p = await SharedPreferences.getInstance();
     await p.setString('umrahName', name);
+    await p.setString('umrahLand', land);
     if (!mounted) return;
     HapticFeedback.mediumImpact();
     FocusManager.instance.primaryFocus?.unfocus();
@@ -322,7 +330,113 @@ class _UmrahScreenState extends State<UmrahScreen> {
       _busy = false;
       _done = true;
       _as = name;
+      _myLand = land;
     });
+    // his name is down: now, once, who invited him (not asked when his link has already told)
+    if (_askBy) _askInviter();
+  }
+
+  /// «هل دعاك أحد؟» in a small window after his name is down: he writes the mark of the one who invited
+  /// him, or passes it by. Passed by, it is asked no more; closed without an answer, it waits on the page.
+  Future<void> _askInviter() async {
+    var bad = false;
+    final r = await showDialog<int>(
+      context: context,
+      builder: (x) => StatefulBuilder(
+        builder: (x, set) => GlassDialog(
+          title: Text(tr('هل دعاك أحد؟')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له بعد أن تستعمل التطبيق 3 دقائق.'), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _by,
+                maxLength: 12,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: tr('رمز من دعاك'), counterText: '', errorText: bad ? tr('الرمز غير صحيح') : null),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(x, 0), child: Text(tr('تخطي'))),
+            FilledButton(
+                onPressed: () async {
+                  final ok = await Refs.setFrom(_by.text);
+                  if (!x.mounted) return;
+                  if (ok) {
+                    Navigator.pop(x, 1);
+                  } else {
+                    set(() => bad = true);
+                  }
+                },
+                child: Text(tr('احفظ'))),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || r == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _askBy = false);
+    if (r == 0) {
+      (await SharedPreferences.getInstance()).setBool('umrahBySkip', true);
+      return;
+    }
+    toast(context, tr('حُفظ الرمز'));
+    Refs.watch();
+    Refs.settle();
+  }
+
+  /// Whether a line of the winners is his own: the name he registered with, and his land where both are known.
+  bool _mine(String line) {
+    if (!_done || _as.trim().isEmpty) return false;
+    final i = line.indexOf(':');
+    var who = (i < 0 ? line : line.substring(i + 1)).trim();
+    var land = '';
+    final m = RegExp(r'^(.*)\s\((.*)\)$').firstMatch(who);
+    if (m != null) {
+      who = m.group(1)!.trim();
+      land = m.group(2)!.trim();
+    }
+    if (who != _as.trim()) return false;
+    return land.isEmpty || _myLand.isEmpty || land == _myLand;
+  }
+
+  /// A winner gives the way to reach him, at his own prize: it goes to the developer alone, by a message.
+  Future<void> _addReach(String line) async {
+    _reach.clear();
+    final v = await showDialog<String>(
+      context: context,
+      builder: (x) => GlassDialog(
+        title: Text(tr('رقم التواصل')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('يصل رقمك إلى مطوّر التطبيق وحده، ليراسلك في تسليم جائزتك.'), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _reach,
+              maxLength: 30,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(labelText: tr('رقم الهاتف أو وسيلة التواصل'), counterText: ''),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(x, _reach.text.trim()), child: Text(tr('أرسل'))),
+        ],
+      ),
+    );
+    if (!mounted || v == null) return;
+    if (v.length < 5) return toast(context, tr('اكتب رقمًا أو وسيلة نتواصل بها معك'));
+    if (!Cloud.I.signedIn) return toast(context, tr('ادخل بحسابك أولًا'));
+    final err = await Cloud.I.dmSend(Cloud.I.uid, 'فائز في مسابقة العمرة\n$line\nللتواصل: $v\nرمز رابطه: $_code');
+    if (!mounted) return;
+    if (err != null) return toast(context, tr(err));
+    (await SharedPreferences.getInstance()).setBool('umrahReach', true);
+    if (!mounted) return;
+    setState(() => _reachSent = true);
+    toast(context, tr('وصل رقمك'));
   }
 
   void _toForm() {
@@ -465,15 +579,28 @@ class _UmrahScreenState extends State<UmrahScreen> {
     );
   }
 
-  Widget _winners() => SoftCard(
-        radius: 24,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _head(tr('الفائزون')),
-          const SizedBox(height: 8),
-          Text(PromoStore.I.winners.trim(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 2)),
-        ]),
-      );
+  /// The winners, a line each. One who finds his own name there adds, at his prize, the way to reach him.
+  Widget _winners() {
+    final lines = [for (final l in PromoStore.I.winners.trim().split('\n')) if (l.trim().isNotEmpty) l.trim()];
+    return SoftCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _head(tr('الفائزون')),
+        const SizedBox(height: 8),
+        for (final l in lines) ...[
+          Text(l, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 2)),
+          if (_mine(l))
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
+              child: _reachSent
+                  ? Text(tr('وصل رقمك إلى مطوّر التطبيق، وسيراسلك إن شاء الله.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context)))
+                  : SoftButton(label: tr('مبارك، أضف رقمك لنتواصل معك'), icon: Sf.call_rounded, soft: true, height: 46, onTap: () => _addReach(l)),
+            ),
+        ],
+      ]),
+    );
+  }
 
   /// «هل دعاك أحد؟»: the iPhone is not told of the link a reader came by, so he writes the mark himself.
   Widget _invited() => SoftCard(
@@ -760,7 +887,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr('سجّل مشاركتك'), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5)),
-        Text(tr('يظهر الاسم الذي تكتبه بين المشاركين، والبلد إن اخترته. ووسيلة التواصل تصل إلى مطوّر التطبيق وحده ليراسلك إن فزت.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+        Text(tr('يظهر الاسم الذي تكتبه بين المشاركين، والبلد إن اخترته.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
         const SizedBox(height: 12),
         _field(_name, 'الاسم'),
         // the land is his to give or not: picked from a list, with its flag
@@ -769,7 +896,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: () async {
-              final v = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const _LandPick()));
+              FocusManager.instance.primaryFocus?.unfocus();
+              final v = await _pickLand(context);
               if (v != null && mounted) setState(() => _land.text = v);
             },
             child: InputDecorator(
@@ -781,8 +909,6 @@ class _UmrahScreenState extends State<UmrahScreen> {
             ),
           ),
         ),
-        if (_askBy) _field(_by, 'رمز من دعاك، إن وُجد', max: 12),
-        _field(_reach, 'رقم الهاتف أو وسيلة التواصل', type: TextInputType.phone, max: 30),
         const SizedBox(height: 4),
         if (!Cloud.I.signedIn)
           SoftButton(label: tr('ادخل بحسابك لتسجّل'), icon: Sf.person_outline_rounded, soft: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())))
@@ -879,11 +1005,18 @@ class _UmrahScreenState extends State<UmrahScreen> {
       body: Stack(children: [
         // behind everything: soft colours of the app's own, moving slowly
         Positioned.fill(child: RepaintBoundary(child: _LiveBack(dark: dark))),
-        ListView(controller: _sc, padding: EdgeInsets.only(bottom: barRoom(context) + 24), children: [
-          // the House in a real picture: it moves slower than the page, breathes a little, and melts at its foot into what is behind
-          SizedBox(
-            height: heroH,
-            width: double.infinity,
+        // the House in a real picture, held to the top of the page: it goes up with the page (slower than it),
+        // breathes a little, melts at its foot into what is behind, and when the page is pulled down it grows
+        // to fill what opens, so nothing empty ever shows above it
+        AnimatedBuilder(
+          animation: _sc,
+          builder: (context, child) {
+            final off = _sc.hasClients ? _sc.offset : 0.0;
+            final pull = off < 0 ? -off : 0.0;
+            if (off > heroH) return const Positioned(top: 0, left: 0, width: 0, height: 0, child: SizedBox.shrink());
+            return Positioned(top: off > 0 ? -off : 0, left: 0, right: 0, height: heroH + pull, child: child!);
+          },
+          child: IgnorePointer(
             child: ClipRect(
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
@@ -892,6 +1025,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
               ),
             ),
           ),
+        ),
+        ListView(controller: _sc, padding: EdgeInsets.only(bottom: barRoom(context) + 24), children: [
+          // the room of the picture, which stands behind the page
+          SizedBox(height: heroH),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Transform.translate(
@@ -939,8 +1076,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
   }
 }
 
-/// The picture at the head of the page: it goes up slower than the page does, grows a little when the page
-/// is pulled down, and breathes slowly when left alone, so it is never a still thing laid there.
+/// The picture at the head of the page: it goes up slower than the page does, grows when the page is pulled
+/// down, and breathes slowly when left alone, so it is never a still thing laid there.
 class _Hero extends StatefulWidget {
   final ScrollController scroll;
   final double height;
@@ -964,9 +1101,10 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
         builder: (context, child) {
           final off = widget.scroll.hasClients ? widget.scroll.offset : 0.0;
           final pull = off < 0 ? -off : 0.0;
-          final scale = 1.05 + 0.05 * Curves.easeInOut.transform(_breath.value) + pull / math.max(1.0, widget.height) * 0.9;
+          // pulled down, its room grows with the pull (the page holds it to the top), and it comes a little nearer
+          final scale = 1.05 + 0.05 * Curves.easeInOut.transform(_breath.value) + pull / math.max(1.0, widget.height) * 0.35;
           return Transform.translate(
-            offset: Offset(0, off > 0 ? off * 0.42 : off * 0.5),
+            offset: Offset(0, off > 0 ? off * 0.42 : 0),
             child: Transform.scale(scale: scale, alignment: const Alignment(0, -0.1), child: child),
           );
         },
@@ -1756,6 +1894,44 @@ const List<(String, String)> _kLands = [
 
 String _flagOf(String code) => String.fromCharCodes([for (final c in code.codeUnits) 0x1F1E6 + c - 65]);
 
+/// The lands in a small crystal window with a search, like the app's other small windows: it rises over the
+/// page, the page shows through it, and a touch outside closes it.
+Future<String?> _pickLand(BuildContext context) {
+  HapticFeedback.selectionClick();
+  final dir = Directionality.of(context);
+  return showGeneralDialog<String>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: '',
+    barrierColor: Colors.black.withValues(alpha: 0.16),
+    transitionDuration: const Duration(milliseconds: 320),
+    pageBuilder: (ctx, a, _) {
+      final mq = MediaQuery.of(ctx);
+      final w = math.min(344.0, mq.size.width - 24);
+      // what the keyboard leaves of the screen
+      final free = mq.size.height - mq.padding.top - mq.viewInsets.bottom - 24;
+      final h = math.min(480.0, math.max(200.0, free - 12));
+      return Stack(children: [
+        Positioned(
+          left: (mq.size.width - w) / 2,
+          width: w,
+          top: mq.padding.top + 12 + math.max(0.0, (free - 12 - h) / 2),
+          height: h,
+          child: AnimatedBuilder(
+            animation: a,
+            builder: (_, child) {
+              final x = a.value.clamp(0.0, 1.0);
+              final v = Curves.easeOutBack.transform(x);
+              return Opacity(opacity: x, child: Transform.scale(scale: 0.6 + 0.4 * v, child: child));
+            },
+            child: Glass(radius: 30, tint: 1.6, child: Directionality(textDirection: dir, child: const _LandPick())),
+          ),
+        ),
+      ]);
+    },
+  );
+}
+
 class _LandPick extends StatefulWidget {
   const _LandPick();
   @override
@@ -1768,29 +1944,41 @@ class _LandPickState extends State<_LandPick> {
   Widget build(BuildContext context) {
     final soft = softInk(context);
     final l = [for (final e in _kLands) if (_q.isEmpty || e.$2.contains(_q)) e];
-    return Scaffold(
-      appBar: GlassAppBar(title: Text(tr('البلد'))),
-      body: ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, barRoom(context) + 24), children: [
-        TextField(
+    Widget row(String flag, String name, String sub, String out) => InkWell(
+          onTap: () => Navigator.of(context).pop(out),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+            child: Row(children: [
+              SizedBox(width: 38, child: Text(flag, style: const TextStyle(fontSize: 24, height: 1.2))),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.5)),
+                  if (sub.isNotEmpty) Text(sub, style: TextStyle(fontSize: 12, color: soft, height: 1.4)),
+                ]),
+              ),
+            ]),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+        child: Text(tr('البلد'), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+        child: TextField(
           onChanged: (v) => setState(() => _q = v.trim()),
-          decoration: InputDecoration(hintText: tr('ابحث عن بلد'), prefixIcon: Icon(Sf.search_rounded, size: 20, color: soft)),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(hintText: tr('ابحث عن بلد'), isDense: true, prefixIcon: Icon(Sf.search_rounded, size: 20, color: soft)),
         ),
-        const SizedBox(height: 10),
-        if (_q.isEmpty)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-            title: Text(tr('بلا بلد'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            subtitle: Text(tr('يظهر اسمك وحده'), style: TextStyle(fontSize: 12.5, color: soft)),
-            onTap: () => Navigator.of(context).pop(''),
-          ),
-        for (final e in l)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-            leading: Text(_flagOf(e.$1), style: const TextStyle(fontSize: 26)),
-            title: Text(e.$2, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            onTap: () => Navigator.of(context).pop('${_flagOf(e.$1)} ${e.$2}'),
-          ),
-      ]),
-    );
+      ),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.only(top: 2, bottom: 12), children: [
+          if (_q.isEmpty) row('', tr('بلا بلد'), tr('يظهر اسمك وحده'), ''),
+          for (final e in l) row(_flagOf(e.$1), e.$2, '', '${_flagOf(e.$1)} ${e.$2}'),
+          if (l.isEmpty) Padding(padding: const EdgeInsets.all(26), child: Center(child: Text(tr('لا نتائج'), style: TextStyle(color: soft)))),
+        ]),
+      ),
+    ]);
   }
 }

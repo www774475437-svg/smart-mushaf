@@ -74,12 +74,6 @@ class HomeScreen extends StatelessWidget {
                 const AskCard(),
                 // the developer's own card (the Umrah contest, an announcement), when he shows it
                 _Promo(onTab: onTab),
-                AppSettings.I.hintSeen('home_mic')
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
-                        child: HintCard(id: 'home_mic', text: tr('بطاقة «التسميع» هنا تفتح التسميع على آخر صفحة قرأتها، أو على سورة أو جزء.'), icon: Sf.mic_rounded),
-                      ),
                 // the two large doors: remembrances and supplications
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),

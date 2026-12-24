@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Icon;
 
 import '../services/settings.dart';
+import '../services/tr.dart';
 import 'books.dart' show HintCard;
 import 'common.dart';
 
@@ -81,6 +82,7 @@ class Hints {
 
   /// The tips of the main sections, each shown when its section is opened (and taken away if it is left).
   static const Map<int, (String, String, IconData)> _tabTips = {
+    kTabBrowse: ('home_mic', 'بطاقة «التسميع» هنا تفتح التسميع على آخر صفحة قرأتها، أو على سورة أو جزء.', Sf.mic_rounded),
     kTabLibrary: ('library_long', 'اضغط مطوّلًا على أي كتاب نزّلته لتحذفه من جوالك، ويبقى في المكتبة لتنزّله متى شئت.', Sf.touch_app_rounded),
     kTabDurar: ('durar_add', 'لتضيف درّة: افتح كتابًا من المكتبة، وظلّل النص الذي أعجبك، ثم اضغط علامة «درر».', Sf.auto_stories_outlined),
   };
@@ -97,12 +99,48 @@ class Hints {
         if (e.key != t) drop(e.value.$1);
       }
       final tip = _tabTips[t];
-      if (tip != null && context.mounted) show(context, tip.$1, tip.$2, icon: tip.$3);
+      if (tip != null && context.mounted && _depth <= 1) show(context, tip.$1, tr(tip.$2), icon: tip.$3);
     }
 
+    _onTab = on;
+
     rootTab.addListener(on);
+    // «تصفح» is the first section seen, so its own tip is offered once the first windows of the app
+    // (the welcome, the permissions) have gone: it floats over the page like the rest and takes the
+    // place of no card
+    Future.delayed(const Duration(seconds: 4), () {
+      if (context.mounted && _depth <= 1) on();
+    });
+  }
+
+  /// How many pages stand open (the sections themselves are one). A section's tip belongs to that section's
+  /// own page: it leaves when another page or window covers it, and comes back when the section shows again.
+  static int _depth = 0;
+  static VoidCallback? _onTab;
+  static final NavigatorObserver routes = _HintRoutes();
+
+  static void _moved(int by) {
+    _depth = (_depth + by).clamp(0, 99);
+    if (_depth > 1) {
+      for (final e in _tabTips.values) {
+        drop(e.$1);
+      }
+    } else if (by < 0) {
+      Timer(const Duration(milliseconds: 500), () {
+        if (_depth <= 1) _onTab?.call();
+      });
+    }
   }
 
   /// «أعد التلميحات»: every tip shows again, once each.
   static void reset() => AppSettings.I.resetHints();
+}
+
+class _HintRoutes extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => Hints._moved(1);
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => Hints._moved(-1);
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => Hints._moved(-1);
 }
