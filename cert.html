@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التحقق من شهادة • تبيان القرآن</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#FBF6E9;color:#2B2418;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.card{background:#fff;border:1px solid #E6D7AE;border-radius:20px;padding:28px 24px;max-width:420px;margin:16px;text-align:center}
+h1{font-size:21px;color:#0F5C4A;margin:0 0 10px}
+.no{font-size:26px;font-weight:700;letter-spacing:2px;color:#A8832F;margin:14px 0;direction:ltr}
+p{line-height:1.9;margin:8px 0}
+</style>
+<div class="card">
+<h1>شهادة من مجلس الحفاظ في «تبيان القرآن»</h1>
+<p>رقم التحقق</p>
+<div class="no" id="no">—</div>
+<p>للتحقق من هذه الشهادة افتح تطبيق «تبيان القرآن»، ثم «المجلس»، ثم «تحقق من شهادة»، واكتب هذا الرقم.</p>
+</div>
+<script>
+const n=new URLSearchParams(location.search).get('n');
+if(n) document.getElementById('no').textContent=n.replace(/[^A-Za-z0-9]/g,'').slice(0,12);
+</script>
+</html>
