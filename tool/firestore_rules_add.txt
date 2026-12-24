@@ -173,7 +173,7 @@ match /umrahPts/{u} {
     && request.resource.data.p == resource.data.p + (request.resource.data.a > resource.data.a ? 100 : 0) + (request.resource.data.t > resource.data.t ? 20 : 0) + (request.resource.data.l > resource.data.get('l', 0) ? 30 : 0);
 }
 
-// 2026-12-24 (9) NOT PUBLISHED YET: the points of use with their new numbers, in place of umrahPts above.
+// 2026-12-24 (9) PUBLISHED 2026-12-24 2:53 pm: the points of use with their new numbers, in place of umrahPts above.
 // a: the day of use 100 (s: days one after another; seven give 700 once (w), every thirty give 1500), t: a day of reciting 30,
 // l: a day of listening 50, q: a day of ten pages recited in a row 100, x: a day of ten right answers in the test of memory 150,
 // z: a day of the morning and evening adhkar said whole 20. Each once a day; p is the sum.
