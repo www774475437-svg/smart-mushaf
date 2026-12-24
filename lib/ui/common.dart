@@ -1404,13 +1404,22 @@ const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabS
 bool get kUmrahOn => PromoStore.I.on && PromoStore.I.umrah;
 VoidCallback? onUmrahTab;
 
-/// The mark of «الجوائز»: the Kaaba in one full colour like the other marks of the bar, its belt and its door left open.
+/// The mark of «الجوائز»: the Kaaba as he drew it himself, in fine lines, taking the one colour of the
+/// bar's other marks (its outer lines made a little heavier so it reads at this size).
 class KaabaGlyph extends StatelessWidget {
   final double size;
   final Color color;
   const KaabaGlyph({super.key, this.size = 28, required this.color});
   @override
-  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _KaabaGlyph(color)));
+  Widget build(BuildContext context) => Image.asset('assets/images/kaaba_line.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      color: color,
+      colorBlendMode: BlendMode.srcIn,
+      filterQuality: FilterQuality.medium,
+      // the earlier drawn mark, should the picture not be found
+      errorBuilder: (_, __, ___) => SizedBox(width: size, height: size, child: CustomPaint(painter: _KaabaGlyph(color))));
 }
 
 class _KaabaGlyph extends CustomPainter {
