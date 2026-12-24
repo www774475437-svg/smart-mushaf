@@ -419,7 +419,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(children: [
               Container(
-                width: 46,
+                width: 58,
                 height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: brown.withValues(alpha: done ? 0.07 : 0.13), borderRadius: BorderRadius.circular(15)),
@@ -448,6 +448,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(tr('مهام اليوم'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
+        // the greatest of them first: a new reader brought by his link (as often as he can, no daily bound)
+        row('1,000', tr('ادعُ شخصًا جديدًا برابطك'), false, _share),
         row('100', tr('استعمل التطبيق 5 دقائق'), _today.$1, null),
         row('30', tr('استمع إلى قارئ 10 دقائق'), _today.$3, () => open(const RecitersScreen())),
         row('20', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
