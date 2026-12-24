@@ -337,15 +337,21 @@ void main() {
       await t.pump(const Duration(seconds: 3));
       await save('umrah');
       try {
-        await t.drag(find.byType(ListView).first, const Offset(0, -430));
-        await t.pump(const Duration(milliseconds: 600));
+        await t.drag(find.byType(ListView).first, const Offset(0, -470));
+        await t.pump(const Duration(milliseconds: 900));
         await save('umrah2');
-        await t.drag(find.byType(ListView).first, const Offset(0, -700));
-        await t.pump(const Duration(milliseconds: 600));
+        await t.tap(find.text('المهام').first);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 1200));
         await save('umrah3');
-        await t.drag(find.byType(ListView).first, const Offset(0, -760));
-        await t.pump(const Duration(milliseconds: 600));
+        await t.tap(find.text('الجوائز').first);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 1200));
         await save('umrah4');
+        await t.tap(find.text('المشاركون').first);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 1200));
+        await save('umrah5');
       } catch (e) {
         debugPrint('PEEK umrah2: $e');
       }

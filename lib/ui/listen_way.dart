@@ -256,6 +256,7 @@ class _LoadLineState extends State<LoadLine> with SingleTickerProviderStateMixin
             AnimatedFractionallySizedBox(
               duration: const Duration(milliseconds: 260),
               widthFactor: got.clamp(0.02, 1.0),
+              heightFactor: 1,
               alignment: AlignmentDirectional.centerStart,
               child: ColoredBox(color: tone),
             )

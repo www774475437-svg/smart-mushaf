@@ -280,7 +280,7 @@ class MiniPlayer extends StatelessWidget {
                         height: 2.5,
                         child: Stack(children: [
                           Positioned.fill(child: ColoredBox(color: ink.withValues(alpha: 0.10))),
-                          FractionallySizedBox(widthFactor: v, alignment: AlignmentDirectional.centerStart, child: ColoredBox(color: ink.withValues(alpha: 0.7))),
+                          FractionallySizedBox(widthFactor: v, heightFactor: 1, alignment: AlignmentDirectional.centerStart, child: ColoredBox(color: ink.withValues(alpha: 0.7))),
                         ]),
                       ),
                     );
