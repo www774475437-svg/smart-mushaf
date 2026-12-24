@@ -6,6 +6,7 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
+import '../services/tr.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'glass_sheet.dart';
