@@ -28,7 +28,8 @@ class Refs {
   }
 
   /// On the first open of the app on Android: if it came through someone's link, his mark is kept. It is
-  /// counted for him when this reader enters with his account: once for an account, and once for a phone.
+  /// counted for him once this reader has truly used the app (opened it on two days), once for a phone;
+  /// and where the reader has entered with his account, once for that account too.
   static Future<void> countInstall() async {
     try {
       final p = await SharedPreferences.getInstance();
@@ -43,7 +44,7 @@ class Refs {
     await settle();
   }
 
-  /// The mark of the one whose link brought this reader, if any.
+  /// The mark of the one who invited this reader, if any.
   static Future<String> from() async {
     try {
       return (await SharedPreferences.getInstance()).getString('refFrom') ?? '';
@@ -52,28 +53,48 @@ class Refs {
     }
   }
 
-  /// Counts the kept mark, if it is not counted yet and the reader has entered with his account.
-  static Future<void> settle() async {
-    final f = await from();
-    if (f.isNotEmpty) await countBy(f);
+  /// Whether this phone has already been counted for someone.
+  static Future<bool> counted() async {
+    try {
+      return (await SharedPreferences.getInstance()).getBool('refCounted') == true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  /// One more who joined by [from]'s link or wrote his mark. The paper umrahBy/{account} can be written
-  /// once and never changed (the rules hold that), so an account is counted once whatever is tried.
-  static Future<bool> countBy(String from) async {
+  /// The reader wrote the mark of the one who invited him (the iPhone is not told of the link he came by).
+  static Future<bool> setFrom(String mark) async {
     try {
+      final m = mark.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9_-]'), '');
       final p = await SharedPreferences.getInstance();
-      if (p.getBool('refCounted') == true) return false;
-      if (from.length < 4 || from == await code()) return false;
-      if (!await Cloud.core() || !Cloud.I.signedIn) return false;
-      final db = FirebaseFirestore.instance;
-      await db.collection('umrahBy').doc(Cloud.I.uid).set({'r': from, 'at': DateTime.now().millisecondsSinceEpoch});
-      await p.setBool('refCounted', true);
-      await db.collection('refs').doc(from).set({'j': FieldValue.increment(1)}, SetOptions(merge: true));
+      if (m.length < 4 || m.length > 40 || m == await code() || p.getBool('refCounted') == true) return false;
+      await p.setString('refFrom', m);
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  /// A day of use is kept each day the app is opened; on the second, the kept mark is counted.
+  static Future<void> settle() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      var days = p.getStringList('refDays') ?? const <String>[];
+      if (!days.contains(today) && days.length < 4) {
+        days = [...days, today];
+        await p.setStringList('refDays', days);
+      }
+      final f = p.getString('refFrom') ?? '';
+      if (f.isEmpty || days.length < 2 || p.getBool('refCounted') == true) return;
+      if (f == await code() || !await Cloud.core()) return;
+      final db = FirebaseFirestore.instance;
+      // with an account: the paper umrahBy/{account} can be written once and never changed (the rules hold
+      // that), so an account that was counted on another phone is not counted again
+      if (Cloud.I.signedIn) await db.collection('umrahBy').doc(Cloud.I.uid).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
+      await db.collection('refs').doc(f).set({'j': FieldValue.increment(1)}, SetOptions(merge: true));
+      await p.setBool('refCounted', true);
+    } catch (_) {}
   }
 
   /// How many opened this reader's link, and how many joined through it.

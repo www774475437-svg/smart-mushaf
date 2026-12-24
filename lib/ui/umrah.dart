@@ -19,7 +19,7 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'page_route.dart';
 
-/// One who reached the draw: his name, his land, his chances, how many accounts truly joined by him, and the number his page shows.
+/// One who reached the draw: his name, his land, his chances, how many of those who joined by him did so with an account, and the number his page shows.
 typedef UmrahRow = (String, String, int, int, int);
 
 /// The prizes, in the order the draw gives them.
@@ -56,8 +56,9 @@ class UmrahPeople {
     } catch (_) {}
   }
 
-  /// For the developer's draw: those who reached the gate. A man's chances go by the accounts that truly
-  /// joined by him (each account once, held by the rules), not by the number his page shows.
+  /// For the developer's draw: those who reached the gate, each with his chances. Beside the number his page
+  /// shows stands how many of them joined with an account (each account once, held by the rules), for the
+  /// developer to weigh before he approves.
   static Future<List<UmrahRow>?> eligible() async {
     try {
       final db = FirebaseFirestore.instance;
@@ -70,9 +71,9 @@ class UmrahPeople {
         final sure = await Future.wait([for (final d in part) db.collection('umrahBy').where('r', isEqualTo: '${d.data()['r']}').count().get()]);
         final seen = await Future.wait([for (final d in part) db.collection('refs').doc('${d.data()['r']}').get()]);
         for (var k = 0; k < part.length; k++) {
-          final v = sure[k].count ?? 0;
-          final ch = v ~/ gate;
-          if (ch > 0) out.add(('${part[k].data()['n']}'.trim(), '${part[k].data()['c'] ?? ''}'.trim(), ch, v, (seen[k].data()?['j'] as num?)?.toInt() ?? 0));
+          final j = (seen[k].data()?['j'] as num?)?.toInt() ?? 0;
+          final ch = j ~/ gate;
+          if (ch > 0) out.add(('${part[k].data()['n']}'.trim(), '${part[k].data()['c'] ?? ''}'.trim(), ch, sure[k].count ?? 0, j));
         }
       }
       return out;
@@ -162,6 +163,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
   final _land = TextEditingController();
   final _reach = TextEditingController();
   final _by = TextEditingController();
+  bool _askBy = false;
   final _formKey = GlobalKey();
   String _code = '';
   (int, int)? _count;
@@ -201,7 +203,9 @@ class _UmrahScreenState extends State<UmrahScreen> {
       _done = _as.isNotEmpty;
     });
     final f = await Refs.from();
+    final was = await Refs.counted();
     if (mounted && f.isNotEmpty && _by.text.isEmpty) _by.text = f;
+    if (mounted) setState(() => _askBy = f.isEmpty && !was);
     final n = UmrahPeople.peekCount ?? await Refs.mine();
     if (!mounted) return;
     setState(() {
@@ -242,11 +246,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
       return toast(context, tr(err));
     }
     await UmrahPeople.add(name, land, _code);
-    if (by.length >= 4) {
-      await Refs.countBy(by);
-    } else {
-      await Refs.settle();
-    }
+    if (by.length >= 4) await Refs.setFrom(by);
+    await Refs.settle();
     final p = await SharedPreferences.getInstance();
     await p.setString('umrahName', name);
     if (!mounted) return;
@@ -338,7 +339,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         const SizedBox(height: 9),
         Text(n >= _top ? tr('بلغتَ أعلى درجة') : (ch == 0 ? '${tr('بقي')} ${_n(next - n)} ${tr('لتدخل السحب')}' : '${tr('أنت في السحب')} • ${tr('فرصك')} ${ar(ch)} • ${tr('بقي')} ${_n(next - n)} ${tr('لفرصة أخرى')}'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
         const SizedBox(height: 2),
-        Text('${tr('1,000 درجة لكل من انضمّ برابطك أو كتب رمزك، مرة واحدة لكل حساب. فتح الرابط وحده لا يُحسب.')} ${tr('كل {n} درجة فرصة في السحب.').replaceAll('{n}', _n(_per))}', style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
+        Text('${tr('1,000 درجة لكل من نزّل التطبيق برابطك أو كتب رمزك ثم استعمله يومين. الجهاز يُحسب مرة واحدة، وفتح الرابط وحده لا يُحسب.')} ${tr('كل {n} درجة فرصة في السحب.').replaceAll('{n}', _n(_per))}', style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
       ]),
     );
   }
@@ -357,6 +358,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
         _step(3, tr('100 دولار'), tr('لفائزَين، لكلٍّ منهما 100 دولار')),
         const SizedBox(height: 4),
         Text(tr('يدخل السحب من انضمّ برابطه {n} شخصًا، وكل {n} بعدها فرصة أخرى. يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا.').replaceAll('{n}', ar(ad.gate)), style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+        const SizedBox(height: 4),
+        Text(tr('والجوائز مستمرة بإذن الله: بعد كل سحب تبدأ مسابقة جديدة.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
         if (!ad.winnersShown && ad.drawTime != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -373,6 +376,44 @@ class _UmrahScreenState extends State<UmrahScreen> {
           Text(tr('الفائزون'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
           const SizedBox(height: 6),
           Text(PromoStore.I.winners.trim(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 2)),
+        ]),
+      );
+
+  /// «هل دعاك أحد؟»: the iPhone is not told of the link a reader came by, so he writes the mark himself.
+  Widget _invited() => SoftCard(
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('هل دعاك أحد؟'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5)),
+          Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له بعد أن تستعمل التطبيق يومين.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _by,
+                maxLength: 12,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: tr('رمز من دعاك'), counterText: ''),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 96,
+              child: SoftButton(
+                  label: tr('احفظ'),
+                  soft: true,
+                  height: 48,
+                  onTap: () async {
+                    final ok = await Refs.setFrom(_by.text);
+                    if (!mounted) return;
+                    if (!ok) return toast(context, tr('الرمز غير صحيح'));
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setState(() => _askBy = false);
+                    toast(context, tr('حُفظ الرمز'));
+                    Refs.settle();
+                  }),
+            ),
+          ]),
         ]),
       );
 
@@ -518,6 +559,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
               const SizedBox(height: 12),
               const _People(),
               const SizedBox(height: 12),
+              if (_askBy && _done) ...[_invited(), const SizedBox(height: 12)],
               // his registration
               if (!_done)
                 SoftCard(
@@ -530,7 +572,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                     const SizedBox(height: 12),
                     _field(_name, 'الاسم'),
                     _field(_land, 'البلد'),
-                    _field(_by, 'رمز من دعاك، إن وُجد', max: 12),
+                    if (_askBy) _field(_by, 'رمز من دعاك، إن وُجد', max: 12),
                     _field(_reach, 'رقم الهاتف أو وسيلة التواصل', type: TextInputType.phone, max: 30),
                     const SizedBox(height: 4),
                     if (!Cloud.I.signedIn)
@@ -551,7 +593,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   Text(tr('كيف تشارك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
                   _step(1, tr('سجّل اسمك'), tr('مرة واحدة، فتُكتب البطاقة باسمك.')),
                   _step(2, tr('انشر رابطك'), tr('لك رابط خاص بك يفتح صفحة التطبيق في متجر كل هاتف.')),
-                  _step(3, tr('يُحسب لك كل من انضمّ برابطك أو كتب رمزك'), tr('كل حساب مرة واحدة، ويظهر عددهم هنا، ولك مثل أجر من قرأ بسببك بإذن الله.')),
+                  _step(3, tr('يُحسب لك كل من نزّل التطبيق برابطك أو كتب رمزك'), tr('بعد أن يستعمل التطبيق يومين، وكل جهاز مرة واحدة. ولك مثل أجر من قرأ بسببك بإذن الله.')),
                   _step(4, tr('ادخل السحب'), tr('إذا بلغوا {n} دخلت السحب، وكلما زادوا زادت فرصك.').replaceAll('{n}', ar(ad.gate))),
                 ]),
               ),
