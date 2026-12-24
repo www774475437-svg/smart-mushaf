@@ -163,8 +163,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
           children: [
             Center(child: Text('${t.name} • سورة ${surahName(s)}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, height: 1.6))),
             const SizedBox(height: 10),
-            Container(
-              decoration: BoxDecoration(color: _card(ctx), borderRadius: BorderRadius.circular(22)),
+            Material(
+              color: _card(ctx),
+              borderRadius: BorderRadius.circular(22),
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
@@ -211,8 +212,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       if (i > 0) items.add(Divider(height: 1, indent: 74, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)));
       items.add(rows[i]);
     }
-    return Container(
-      decoration: BoxDecoration(color: _card(context), borderRadius: BorderRadius.circular(26)),
+    return Material(
+      color: _card(context),
+      borderRadius: BorderRadius.circular(26),
       clipBehavior: Clip.antiAlias,
       child: Column(children: items),
     );

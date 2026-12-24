@@ -2016,6 +2016,18 @@ class BarRoutes extends NavigatorObserver {
   final ValueNotifier<bool> show = ValueNotifier<bool>(false);
   final ValueNotifier<bool> small = ValueNotifier<bool>(false);
 
+  /// Whether the bar of the main sections is drawn small now. An opened page begins with the bar as it
+  /// stood there, and hands it back as it leaves it: the bar is one bar to the eye, and it does not
+  /// change its shape or move as pages come and go.
+  final ValueNotifier<bool> rootSmall = ValueNotifier<bool>(false);
+
+  /// The page just left kept the bar small by its own asking (a book): that is not handed back.
+  bool _leftPinned = false;
+
+  /// Counts the times the bar over the pages has come and gone: the bar is built anew each time, already
+  /// in its shape, so it is never seen folding or opening as it appears.
+  int gen = 0;
+
   void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _update());
 
   /// Pages read from top to bottom with no buttons of their own at the bottom (a book): the bar
@@ -2038,8 +2050,14 @@ class BarRoutes extends NavigatorObserver {
     _lastTop = top;
     solo.value = top != null && _soloFor.contains(top);
     if (v != show.value) {
+      gen++;
+      if (v) {
+        // set before the bar shows, so it is never seen in another shape first
+        small.value = _smallFor.contains(top) || (_stack.length == 2 && rootSmall.value);
+      } else if (_stack.length <= 1 && !_leftPinned) {
+        rootSmall.value = small.value;
+      }
       show.value = v;
-      if (v) small.value = _smallFor.contains(top);
     } else if (v && moved) {
       small.value = _smallFor.contains(top);
     }
@@ -2086,9 +2104,32 @@ class BarRoutes extends NavigatorObserver {
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _leftPinned = _smallFor.contains(route);
     _stack.remove(route);
     _away.remove(route);
     _smallFor.remove(route);
+    // back at the main sections: the bar stays as it is, in its place, until the page has gone; only
+    // then does it give way to the sections' own bar, which stands in the same place in the same shape
+    final a = route is ModalRoute ? route.animation : null;
+    if (_stack.length <= 1 && show.value && a != null && a.status != AnimationStatus.dismissed) {
+      var done = false;
+      void end() {
+        if (done) return;
+        done = true;
+        _update();
+      }
+
+      late AnimationStatusListener l;
+      l = (st) {
+        if (st == AnimationStatus.dismissed) {
+          a.removeStatusListener(l);
+          end();
+        }
+      };
+      a.addStatusListener(l);
+      Future<void>.delayed(const Duration(milliseconds: 900), end);
+      return;
+    }
     _later();
   }
 

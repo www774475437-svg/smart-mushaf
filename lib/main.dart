@@ -222,6 +222,25 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
 
   /// The bar folded into one circle while a page is scrolled down.
   bool _small = false;
+
+  /// The bar's shape here is told to the bar over the opened pages, and taken back from it, so the two
+  /// are one bar to the eye.
+  void _setSmall(bool v) {
+    _small = v;
+    BarRoutes.I.rootSmall.value = v;
+  }
+
+  void _onBarSmall() {
+    final v = BarRoutes.I.rootSmall.value;
+    if (!mounted || v == _small || _i == kTabMushaf) return;
+    // taken as it stands, with no folding or opening seen: the bar here is built anew in that shape
+    setState(() {
+      _small = v;
+      _barGen++;
+    });
+  }
+
+  int _barGen = 0;
   late final AnimationController _fade =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 190), value: 1);
   StreamSubscription<Uri?>? _sub;
@@ -241,6 +260,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     rootTab.value = _i;
+    BarRoutes.I.rootSmall.addListener(_onBarSmall);
     navRequest.addListener(_onNav);
     AudioCtl.I.addListener(_onAudio);
     majlisVisible.addListener(_onMajlis);
@@ -300,12 +320,12 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   void _show(int i) {
     if (!mounted) return;
     if (i == _i) {
-      if (_small) setState(() => _small = false);
+      if (_small) setState(() => _setSmall(false));
       return;
     }
     setState(() {
       _i = i;
-      _small = false;
+      _setSmall(false);
     });
     rootTab.value = i;
     _fade.forward(from: 0.3);
@@ -326,6 +346,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    BarRoutes.I.rootSmall.removeListener(_onBarSmall);
     navRequest.removeListener(_onNav);
     AudioCtl.I.removeListener(_onAudio);
     majlisVisible.removeListener(_onMajlis);
@@ -392,9 +413,9 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   bool _onScroll(UserScrollNotification n) {
     if (_i == kTabMushaf || n.metrics.axis != Axis.vertical || !AppSettings.I.navShrink) return false;
     if (n.direction == ScrollDirection.reverse && !_small && n.metrics.pixels > 30) {
-      setState(() => _small = true);
+      setState(() => _setSmall(true));
     } else if (n.direction == ScrollDirection.forward && _small) {
-      setState(() => _small = false);
+      setState(() => _setSmall(false));
     }
     return false;
   }
@@ -438,13 +459,20 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         bottomNavigationBar: _i == kTabMushaf
             ? null
             : SafeArea(
-                child: NavPill(
-                  selected: _i,
-                  collapsed: _small,
-                  onExpand: () => setState(() => _small = false),
-                  onTap: _show,
-                  onSearch: () => _go(const SearchScreen()),
-                  onMic: () => _go(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true)),
+                // while a page is open over the sections, the bar over the pages stands in this one's
+                // place: this one is not drawn then, so it is never seen moving back with its page
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: BarRoutes.I.show,
+                  builder: (context, over, bar) => IgnorePointer(ignoring: over, child: Opacity(opacity: over ? 0 : 1, child: bar)),
+                  child: NavPill(
+                    key: ValueKey('rootBar$_barGen'),
+                    selected: _i,
+                    collapsed: _small,
+                    onExpand: () => setState(() => _setSmall(false)),
+                    onTap: _show,
+                    onSearch: () => _go(const SearchScreen()),
+                    onMic: () => _go(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true)),
+                  ),
                 ),
               ),
       ),
@@ -483,6 +511,10 @@ class _WithBar extends StatelessWidget {
         final mq = MediaQuery.of(context);
         final typing = mq.viewInsets.bottom > 0;
         final on = shown && !typing;
+        // the bar gives way to the keyboard with a short slide; as pages open and close it does not
+        // move at all: it is simply there, in the place and shape of the sections' own bar
+        final slide = typing ? const Duration(milliseconds: 220) : Duration.zero;
+        final fade = typing ? const Duration(milliseconds: 180) : Duration.zero;
         // the opened page ends above the bar, as the main sections do
         final page = on
             ? MediaQuery(
@@ -504,11 +536,11 @@ class _WithBar extends StatelessWidget {
               ignoring: !on,
               child: AnimatedSlide(
                 offset: on ? Offset.zero : const Offset(0, 1),
-                duration: const Duration(milliseconds: 220),
+                duration: slide,
                 curve: Curves.easeOutCubic,
                 child: AnimatedOpacity(
                   opacity: on ? 1 : 0,
-                  duration: const Duration(milliseconds: 180),
+                  duration: fade,
                   child: Material(
                     type: MaterialType.transparency,
                     child: Overlay(
@@ -526,6 +558,7 @@ class _WithBar extends StatelessWidget {
                                   builder: (context, tab, _) => ValueListenableBuilder<bool>(
                                    valueListenable: b.solo,
                                    builder: (context, solo, _) => NavPill(
+                                    key: ValueKey(b.gen),
                                     selected: tab,
                                     collapsed: small,
                                     solo: solo,
