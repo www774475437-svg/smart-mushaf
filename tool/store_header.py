@@ -108,7 +108,17 @@ d.text((cx, 760), E.get('NAME', 'تبيان القرآن'), font=font(196), fill
 d.text((cx, 1010), E.get('LINE1', 'القرآن الكريم'), font=font(108), fill=(226, 186, 104), anchor='ma', **kw)
 # under the band, seen where the picture is shown whole: a thin gold rule and what the app holds
 d.line([(cx - 400, 1200), (cx + 400, 1200)], fill=GOLD + (170,), width=4)
-d.text((cx, 1238), E.get('TAG', 'مصحف · تسميع · تفسير · تلاوات · روايات'), font=font(72), fill=(214, 200, 176), anchor='ma', **kw)
+# its words stand apart with a small gold dot between them, drawn here so that no font is asked for it
+words = [w.strip() for w in E.get('TAG', 'مصحف · تسميع · تفسير · تلاوات · روايات').split('·')]
+tf, gap = font(72), 76
+widths = [d.textlength(w, font=tf, **kw) for w in words]
+x = cx + (sum(widths) + gap * (len(words) - 1)) / 2
+for i, w in enumerate(words):
+    d.text((x, 1238), w, font=tf, fill=(214, 200, 176), anchor='ra', **kw)
+    x -= widths[i]
+    if i < len(words) - 1:
+        d.ellipse([x - gap / 2 - 7, 1238 + 20, x - gap / 2 + 7, 1238 + 34], fill=GOLD + (230,))
+        x -= gap
 d.text((cx, 1372), 'Quran Kareem', font=font(64, LATIN), fill=(170, 150, 118), anchor='ma')
 c.convert('RGB').save(OUT)
 print('made', OUT, c.size)

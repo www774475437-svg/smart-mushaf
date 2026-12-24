@@ -435,7 +435,8 @@ class GlassDialog extends StatelessWidget {
     const r = BorderRadius.all(Radius.circular(30));
     const shape = StadiumBorder();
     const pad = EdgeInsets.symmetric(horizontal: 20, vertical: 12);
-    const label = TextStyle(fontSize: 15, fontWeight: FontWeight.w800);
+    // the app's own font, as on every button
+    final label = (th.textTheme.labelLarge ?? const TextStyle()).copyWith(fontSize: 15, fontWeight: FontWeight.w800);
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
