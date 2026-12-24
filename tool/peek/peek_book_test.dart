@@ -22,6 +22,7 @@ import 'package:smart_mushaf/ui/reciter_sheet.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
+import 'package:smart_mushaf/ui/search.dart';
 import 'package:smart_mushaf/ui/qibla.dart';
 import 'package:smart_mushaf/services/promo.dart';
 import 'package:smart_mushaf/ui/majlis_family.dart';
@@ -323,6 +324,16 @@ void main() {
         ..umrah = false;
       await open(const Scaffold(body: QiblaPeek()));
       await save('qibla_dial');
+      // the search: the assistant's row, the ayah named outright, the surahs and the ayahs
+      try {
+        await open(const SearchScreen());
+        await t.enterText(find.byType(TextField).first, 'الكهف');
+        await t.pump(const Duration(milliseconds: 450));
+        await t.pump(const Duration(milliseconds: 300));
+        await save('search');
+      } catch (e) {
+        debugPrint('PEEK search: $e');
+      }
       // the app's own window of glass, in place of the old one, wherever a question is asked
       try {
         await open(Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => askSure(c, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف'), child: const Text('اسأل'))))));
