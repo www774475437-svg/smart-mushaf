@@ -638,52 +638,27 @@ class _AskTalksPaneState extends State<AskTalksPane> {
     widget.onDone();
   }
 
-  void _more(AskTalk t) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SheetHeader(title: t.title),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
-            child: GroupCard(children: [
-              GroupTile(
-                icon: t.pin ? Sf.push_pin_outlined : Sf.push_pin_rounded,
-                color: kAskTone,
-                title: tr(t.pin ? 'أزل التثبيت' : 'ثبّتها في الأعلى'),
-                onTap: () {
-                  Navigator.pop(c);
-                  a.pinTalk(t.id, !t.pin);
-                },
-              ),
-              GroupTile(
-                icon: Sf.edit_rounded,
-                color: kAskTone,
-                title: tr('غيّر اسمها'),
-                onTap: () async {
-                  Navigator.pop(c);
-                  final n = await askText(context, 'اسم المحادثة', initial: t.title);
-                  if (n != null) a.renameTalk(t.id, n);
-                },
-              ),
-              GroupTile(
-                icon: Sf.delete_outline_rounded,
-                color: Colors.red,
-                title: tr('احذفها'),
-                onTap: () async {
-                  Navigator.pop(c);
-                  if (!await askSure(context, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف')) return;
-                  a.removeTalk(t.id);
-                  if (a.msgs.isEmpty) a.welcome();
-                },
-              ),
-            ]),
-          ),
-        ]),
-      ),
-    );
+  /// What can be done with a talk: a small window of glass that opens out of what was pressed, as the
+  /// app's other choices do, not a sheet from the bottom.
+  Future<void> _more(AskTalk t, BuildContext at) async {
+    final box = at.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
+    final v = await showGlassPick<String>(context, box.localToGlobal(Offset.zero) & box.size, [
+      ('pin', tr(t.pin ? 'أزل التثبيت' : 'ثبّتها في الأعلى')),
+      ('name', tr('غيّر اسمها')),
+      ('del', tr('احذفها')),
+    ], '');
+    if (v == null || !mounted) return;
+    if (v == 'pin') {
+      a.pinTalk(t.id, !t.pin);
+    } else if (v == 'name') {
+      final n = await askText(context, 'اسم المحادثة', initial: t.title);
+      if (n != null) a.renameTalk(t.id, n);
+    } else if (v == 'del') {
+      if (!await askSure(context, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف')) return;
+      a.removeTalk(t.id);
+      if (a.msgs.isEmpty) a.welcome();
+    }
   }
 
   Widget _head(String t, {bool? open, VoidCallback? onTap}) => InkWell(
@@ -698,6 +673,9 @@ class _AskTalksPaneState extends State<AskTalksPane> {
         ),
       );
 
+  // where each talk's «المزيد» stands, so its choices open out of it
+  final _dots = <String, GlobalKey>{};
+
   Widget _row(AskTalk t, {bool mark = false}) {
     final on = t.id == a.curId;
     final cs = Theme.of(context).colorScheme;
@@ -709,7 +687,7 @@ class _AskTalksPaneState extends State<AskTalksPane> {
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: () => _open(t),
-          onLongPress: () => _more(t),
+          onLongPress: () => _more(t, _dots[t.id]?.currentContext ?? context),
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 2, 5),
             child: Row(children: [
@@ -717,7 +695,7 @@ class _AskTalksPaneState extends State<AskTalksPane> {
               Expanded(
                 child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: on ? FontWeight.w800 : FontWeight.w500, height: 1.6)),
               ),
-              IconButton(tooltip: tr('المزيد'), icon: Icon(Sf.more_horiz_rounded, size: 20, color: softInk(context)), onPressed: () => _more(t)),
+              Builder(builder: (bc) => IconButton(key: _dots.putIfAbsent(t.id, () => GlobalKey()), tooltip: tr('المزيد'), icon: Icon(Sf.more_horiz_rounded, size: 20, color: softInk(context)), onPressed: () => _more(t, bc))),
             ]),
           ),
         ),
