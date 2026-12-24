@@ -55,7 +55,7 @@ class MajlisIntro extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 10, 8, 2),
-                  child: Text(tr('ملاحظة الشيخ: أخرج الهاء من أقصى الحلق'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: DarkHead.gold)),
+                  child: Text(tr('ملاحظة الشيخ: أخرج الهاء من أقصى الحلق'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: paneTone(context))),
                 ),
               ]),
             ),

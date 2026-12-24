@@ -40,13 +40,13 @@ class SubCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gold = DarkHead.gold;
-    final dim = Colors.white.withValues(alpha: 0.66);
+    final gold = paneTone(context);
+    final dim = paneInk(context).withValues(alpha: 0.66);
     Widget cell(String t, String v) => Expanded(
           child: Column(children: [
             Text(tr(t), style: TextStyle(fontSize: 11.5, color: dim)),
             const SizedBox(height: 3),
-            Text(v, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white)),
+            Text(v, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: paneInk(context))),
           ]),
         );
     final price = b.trial
@@ -57,18 +57,18 @@ class SubCard extends StatelessWidget {
     return DarkHead(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          SheikhMark(s, size: 48, onDark: true),
+          SheikhMark(s, size: 48),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr(b.trial ? 'بطاقة التجربة' : (b.on ? 'بطاقة الاشتراك' : 'بطاقة الحجز')), style: const TextStyle(fontSize: 12.5, color: gold, fontWeight: FontWeight.w700)),
-              Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
+              Text(tr(b.trial ? 'بطاقة التجربة' : (b.on ? 'بطاقة الاشتراك' : 'بطاقة الحجز')), style: TextStyle(fontSize: 12.5, color: gold, fontWeight: FontWeight.w700)),
+              Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: paneInk(context))),
             ]),
           ),
           if (supportLevel(b.amt) > 0) SupportSeal(level: supportLevel(b.amt), size: 26),
         ]),
         const SizedBox(height: 12),
-        Text(b.name, style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: 0.9), fontWeight: FontWeight.w700)),
+        Text(b.name, style: TextStyle(fontSize: 14, color: paneInk(context).withValues(alpha: 0.9), fontWeight: FontWeight.w700)),
         Container(height: 1, margin: const EdgeInsets.symmetric(vertical: 12), color: gold.withValues(alpha: 0.22)),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           cell('النوع', b.solo ? '${tr('فردي')}\n${b.slot}' : tr('جماعي')),
@@ -81,7 +81,7 @@ class SubCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
             decoration: BoxDecoration(color: gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(14)),
             child: Text(b.trial && b.on && !b.trialOver ? '${tr(trialText(b.trialDays))} • ${tr('حتى')} ${dateText(b.trialEnd)}' : bookingState(b),
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: gold)),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: gold)),
           ),
         ),
         if (below != null) below!,

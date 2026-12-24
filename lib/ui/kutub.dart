@@ -205,14 +205,14 @@ class _KitabScreenState extends State<KitabScreen> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(k.title, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text(k.title, style: TextStyle(color: paneInk(context), fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
                     if (k.author.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(k.author,
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.7)),
+                            style: TextStyle(color: paneTone(context), fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.7)),
                       ),
                     const SizedBox(height: 8),
                     Wrap(spacing: 6, runSpacing: 6, children: [
@@ -229,13 +229,13 @@ class _KitabScreenState extends State<KitabScreen> {
                   child: LinearProgressIndicator(
                     value: ((last + 1) / total).clamp(0.0, 1.0).toDouble(),
                     minHeight: 5,
-                    color: DarkHead.gold,
-                    backgroundColor: Colors.white.withValues(alpha: 0.14),
+                    color: paneTone(context),
+                    backgroundColor: paneInk(context).withValues(alpha: 0.14),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text('${tr('قرأت')} ${ar(((last + 1) * 100 / total).round().clamp(1, 100))}% • ${tr('صفحة')} ${ar(last + 1)} ${tr('من')} ${ar(total)}',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w600)),
+                    style: TextStyle(color: paneInk(context).withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
               ],
               GoldButton(
@@ -247,7 +247,7 @@ class _KitabScreenState extends State<KitabScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: TextButton(
-                    style: TextButton.styleFrom(foregroundColor: Colors.white.withValues(alpha: 0.78)),
+                    style: TextButton.styleFrom(foregroundColor: paneInk(context).withValues(alpha: 0.78)),
                     onPressed: () => _read(0),
                     child: Text(tr('من أول الكتاب')),
                   ),
@@ -303,10 +303,12 @@ class _KitabScreenState extends State<KitabScreen> {
 }
 
 /// A fact about the book (how many pages, how many chapters), small on the dark head.
-Widget _fact(String t) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
-      child: Text(t, style: const TextStyle(color: DarkHead.gold, fontSize: 12, fontWeight: FontWeight.w700)),
+Widget _fact(String t) => Builder(
+      builder: (context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: paneTone(context).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+        child: Text(t, style: TextStyle(color: paneTone(context), fontSize: 12, fontWeight: FontWeight.w700)),
+      ),
     );
 
 /// The pages of a downloaded book, shown by the library's reader.

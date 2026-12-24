@@ -116,7 +116,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
     final fromG = q.gOf(s, from), toG = q.gOf(s, to);
     final count = to - from + 1;
     final p1 = q.ayahs[fromG].page, p2 = q.ayahs[toG].page;
-    const white = TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800);
+    final white = TextStyle(color: paneInk(context), fontSize: 16.5, fontWeight: FontWeight.w800);
     return ListView(
       padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 10),
       children: [
@@ -160,20 +160,20 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
                 Container(
                   width: 46,
                   height: 46,
-                  decoration: BoxDecoration(color: DarkHead.gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(15)),
-                  child: Icon(icon, color: DarkHead.gold, size: 25),
+                  decoration: BoxDecoration(color: paneTone(context).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(15)),
+                  child: Icon(icon, color: paneTone(context), size: 25),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.4))),
+                Expanded(child: Text(title, style: TextStyle(color: paneInk(context), fontSize: 19, fontWeight: FontWeight.w800, height: 1.4))),
               ]),
               const SizedBox(height: 10),
-              Text(text, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 13.5, height: 1.8)),
+              Text(text, style: TextStyle(color: paneInk(context).withValues(alpha: 0.72), fontSize: 13.5, height: 1.8)),
               const SizedBox(height: 14),
               DarkField(
                 label: tr('السورة'),
                 child: GlassPick<int>(
                   wide: true,
-                  ink: Colors.white,
+                  ink: paneInk(context),
                   style: white,
                   value: s,
                   items: [for (var i = 1; i <= 114; i++) (i, '${ar(i)}. ${surahName(i)}')],
@@ -187,7 +187,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
                     label: tr('من الآية'),
                     child: GlassPick<int>(
                       wide: true,
-                      ink: Colors.white,
+                      ink: paneInk(context),
                       style: white,
                       value: from,
                       items: [for (var i = 1; i <= n; i++) (i, ar(i))],
@@ -204,7 +204,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
                     label: tr('إلى الآية'),
                     child: GlassPick<int>(
                       wide: true,
-                      ink: Colors.white,
+                      ink: paneInk(context),
                       style: white,
                       value: to,
                       items: [for (var i = from; i <= n; i++) (i, ar(i))],
@@ -217,7 +217,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
               Text(
                   '${ar(count)} ${count > 10 ? 'آية' : (count > 2 ? 'آيات' : 'آية')} • ${p1 == p2 ? 'صفحة ${ar(p1)}' : 'الصفحات ${ar(p1)}–${ar(p2)}'}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  style: TextStyle(color: paneTone(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
               const SizedBox(height: 12),
               GoldButton(label: button, icon: icon, onTap: () => onStart(fromG, toG)),
             ]),
@@ -334,28 +334,21 @@ class _MistakesTabState extends State<_MistakesTab> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Container(
+              // the head of «أخطائي»: the same light pane as the head of every page of doing
+              child: DarkHead(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF1C1914)],
-                  ),
-                ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${ar(all.length)} ${all.length > 10 ? 'آية' : (all.length > 2 ? 'آيات' : 'آية')} تحتاج مراجعة',
-                            style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                            style: TextStyle(color: paneInk(context), fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
                         Text('في ${ar(surahs)} ${surahs > 10 ? 'سورة' : (surahs > 2 ? 'سور' : 'سورة')}',
-                            style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 13, height: 1.6)),
+                            style: TextStyle(color: paneTone(context), fontSize: 13, fontWeight: FontWeight.w700, height: 1.6)),
                       ]),
                     ),
                     TextButton(
-                      style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                      style: TextButton.styleFrom(foregroundColor: paneInk(context).withValues(alpha: 0.7)),
                       onPressed: () async {
                         final ok = await showDialog<bool>(
                           context: context,
@@ -377,8 +370,8 @@ class _MistakesTabState extends State<_MistakesTab> {
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFF6E3B8),
-                          foregroundColor: const Color(0xFF3F3220),
+                          backgroundColor: brownOf(context),
+                          foregroundColor: ThemeData.estimateBrightnessForColor(brownOf(context)) == Brightness.dark ? Colors.white : const Color(0xFF1F1B14),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
@@ -393,8 +386,8 @@ class _MistakesTabState extends State<_MistakesTab> {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white38),
+                          foregroundColor: paneInk(context),
+                          side: BorderSide(color: paneInk(context).withValues(alpha: 0.3)),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),

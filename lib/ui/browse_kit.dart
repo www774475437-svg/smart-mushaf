@@ -82,33 +82,51 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// The dark pane that heads a page of doing (reciting, a test): the warm dark of the head of «أخطائي»,
-/// with pale gold for what matters on it.
+/// The words, and the accent, of what stands on a head pane: read from the page itself, so the pane is
+/// light on a light page and dark on a dark one, and its words are always plain on it.
+Color paneInk(BuildContext c) => Theme.of(c).colorScheme.onSurface;
+Color paneTone(BuildContext c) => brownOf(c);
+
+/// The pane that heads a page of doing (reciting, a test, a book, the day's prayer). It was a warm dark
+/// pane; he asked for the look of «الاختبارات» instead: the page's own face with the app's colour
+/// melting in from one corner, a fine edge and a soft shadow, the same in every page that has one.
+/// (The name is kept, so every page that heads itself with it changes together.)
 class DarkHead extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   const DarkHead({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(16, 18, 16, 16)});
 
-  /// The pale gold of the words and marks on the dark panes.
+  /// The pale gold of words and marks on a truly dark surface.
   static const Color gold = Color(0xFFF1D9A6);
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF1C1914)],
-          ),
-          boxShadow: const [BoxShadow(color: Color(0x24000000), blurRadius: 18, offset: Offset(0, 8))],
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final face = Theme.of(context).colorScheme.surface;
+    final t = brownOf(context);
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          stops: const [0, 0.55, 1],
+          colors: [
+            Color.alphaBlend(t.withValues(alpha: dark ? 0.28 : 0.17), face),
+            Color.alphaBlend(t.withValues(alpha: dark ? 0.12 : 0.06), face),
+            face,
+          ],
         ),
-        child: Material(type: MaterialType.transparency, child: child),
-      );
+        border: Border.all(color: t.withValues(alpha: dark ? 0.24 : 0.15)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06), blurRadius: 18, offset: const Offset(0, 8))],
+      ),
+      child: Material(type: MaterialType.transparency, child: child),
+    );
+  }
 }
 
-/// A choice on a dark pane: its name small above it, and the choice itself under the name.
+/// A choice on a head pane: its name small above it, and the choice itself under the name.
 class DarkField extends StatelessWidget {
   final String label;
   final Widget child;
@@ -117,21 +135,22 @@ class DarkField extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 1),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: isDark(context) ? 0.35 : 0.72),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          border: Border.all(color: paneInk(context).withValues(alpha: 0.09)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: DarkHead.gold, height: 1.3)),
+            child: Text(label, maxLines: 1, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: paneTone(context), height: 1.3)),
           ),
           child,
         ]),
       );
 }
 
-/// The pale gold button of the dark panes: the one press that begins what the pane is about.
+/// The button of the head panes: the one press that begins what the pane is about, in the app's own
+/// colour with its words plain on it.
 class GoldButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -139,11 +158,19 @@ class GoldButton extends StatelessWidget {
   final double height;
   const GoldButton({super.key, required this.label, this.icon, this.onTap, this.height = 52});
   @override
-  Widget build(BuildContext context) => Pulse(
-        low: 0.97,
-        child: Material(
-          color: const Color(0xFFF6E3B8),
+  Widget build(BuildContext context) {
+    final fill = brownOf(context);
+    final on = ThemeData.estimateBrightnessForColor(fill) == Brightness.dark ? Colors.white : const Color(0xFF1F1B14);
+    return Pulse(
+      low: 0.97,
+      child: Container(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(height / 2),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(fill, Colors.white, 0.10)!, fill]),
+          boxShadow: [BoxShadow(color: fill.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 5))],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
           child: InkWell(
             borderRadius: BorderRadius.circular(height / 2),
             onTap: onTap == null
@@ -155,18 +182,17 @@ class GoldButton extends StatelessWidget {
             child: SizedBox(
               height: height,
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (icon != null) ...[Icon(icon, size: 21, color: const Color(0xFF3F3220)), const SizedBox(width: 8)],
+                if (icon != null) ...[Icon(icon, size: 21, color: on), const SizedBox(width: 8)],
                 Flexible(
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF3F3220))),
+                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: on)),
                 ),
               ]),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// What tells one test from another wherever it shows: its own mark and colour, its name, and a line

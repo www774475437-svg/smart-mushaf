@@ -209,12 +209,12 @@ class _DayLeftState extends State<_DayLeft> {
     if (left.isNegative) left = Duration.zero;
     String two(int n) => n.toString().padLeft(2, '0');
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Sf.schedule_rounded, size: 14, color: DarkHead.gold),
+      Icon(Sf.schedule_rounded, size: 14, color: paneTone(context)),
       const SizedBox(width: 5),
-      Text('${tr('تتبدّل الصفحة بعد')} ', style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w600)),
+      Text('${tr('تتبدّل الصفحة بعد')} ', style: TextStyle(color: paneTone(context), fontSize: 12.5, fontWeight: FontWeight.w600)),
       Text('${two(left.inHours)}:${two(left.inMinutes % 60)}:${two(left.inSeconds % 60)}',
           textDirection: TextDirection.ltr,
-          style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+          style: TextStyle(color: paneTone(context), fontSize: 12.5, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
     ]);
   }
 }
@@ -425,7 +425,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
               );
           Widget quick(IconData icon, String t, VoidCallback f) => Expanded(
                 child: Material(
-                  color: Colors.white.withValues(alpha: 0.09),
+                  color: paneInk(context).withValues(alpha: 0.09),
                   borderRadius: BorderRadius.circular(16),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
@@ -433,9 +433,9 @@ class _ArenaScreenState extends State<ArenaScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(icon, size: 18, color: DarkHead.gold),
+                        Icon(icon, size: 18, color: paneTone(context)),
                         const SizedBox(width: 6),
-                        Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700))),
+                        Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneInk(context), fontSize: 13.5, fontWeight: FontWeight.w700))),
                       ]),
                     ),
                   ),
@@ -451,16 +451,16 @@ class _ArenaScreenState extends State<ArenaScreen> {
                     size: 78,
                     stroke: 7,
                     alive: false,
-                    color: pass ? _green : DarkHead.gold,
-                    child: Text(best > 0 ? '${ar(best)}%' : '—', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pass ? const Color(0xFF7FD6A8) : Colors.white)),
+                    color: pass ? _green : paneTone(context),
+                    child: Text(best > 0 ? '${ar(best)}%' : '—', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pass ? _green : paneInk(context))),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(tr('صفحة اليوم'), style: const TextStyle(color: DarkHead.gold, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                      Text('${tr('صفحة')} ${ar(page)}', style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800, height: 1.35)),
+                      Text(tr('صفحة اليوم'), style: TextStyle(color: paneTone(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      Text('${tr('صفحة')} ${ar(page)}', style: TextStyle(color: paneInk(context), fontSize: 28, fontWeight: FontWeight.w800, height: 1.35)),
                       Text('سورة ${surahName(q.surahOfPage(page))} • الجزء ${ar(q.juzOfPage(page))}',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 13, height: 1.5)),
+                          style: TextStyle(color: paneInk(context).withValues(alpha: 0.72), fontSize: 13, height: 1.5)),
                     ]),
                   ),
                 ]),
@@ -470,13 +470,13 @@ class _ArenaScreenState extends State<ArenaScreen> {
                   Container(
                     margin: const EdgeInsets.only(top: 12),
                     padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: paneInk(context).withValues(alpha: 0.09), borderRadius: BorderRadius.circular(16)),
                     child: Text(
                         pass
                             ? 'أتقنتها ${ar(best)}% ${_triesText(tries)}${myRank > 0 ? ' • ترتيبك ${ar(myRank)}' : ''}'
                             : 'أفضل نتيجتك ${ar(best)}% • الإتقان من ${ar(kArenaPass)}%',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontWeight: FontWeight.w700, color: pass ? const Color(0xFF7FD6A8) : DarkHead.gold, height: 1.6)),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: pass ? _green : paneTone(context), height: 1.6)),
                   ),
                 const SizedBox(height: 12),
                 Row(children: [
@@ -492,7 +492,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: TextButton.icon(
-                      style: TextButton.styleFrom(foregroundColor: Colors.white.withValues(alpha: 0.8)),
+                      style: TextButton.styleFrom(foregroundColor: paneInk(context).withValues(alpha: 0.8)),
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
                       icon: const Icon(Sf.person_outline_rounded, size: 18),
                       label: Text(tr('ادخل بحسابك ليُكتب اسمك')),
