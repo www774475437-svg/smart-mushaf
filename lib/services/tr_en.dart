@@ -2412,4 +2412,9 @@ const Map<String, String> kEnMore = {
   'تُنزَّل السورة ثم تبدأ وحدها': 'The surah is downloaded, then starts by itself',
   'صورة الكعبة': 'Picture of the Kaaba',
   'معدّلة': 'edited',
+  'الطريق داخل التطبيق': 'Directions in the app',
+  'خريطة الطريق وخطواته، ماشيًا أو بالسيارة': 'The route and its steps, on foot or by car',
+  'لم يُعثر على طريق، تأكد من الإنترنت أو افتحه في الخرائط.': 'No route found. Check your connection or open it in Maps.',
+  'ماشيًا': 'Walking',
+  'بالسيارة': 'Driving',
 };

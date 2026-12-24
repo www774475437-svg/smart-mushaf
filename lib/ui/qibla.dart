@@ -61,7 +61,11 @@ class _Mosques {
     'https://overpass.private.coffee/api/interpreter',
   ];
 
+  /// Where the reader last asked from.
+  static LatLng? last;
+
   static Future<List<_Mosque>> near(LatLng me) async {
+    last = me;
     final key = '${me.latitude.toStringAsFixed(2)},${me.longitude.toStringAsFixed(2)}';
     final had = _kept[key];
     if (had != null) return had;
@@ -180,6 +184,18 @@ Future<void> _ways(BuildContext context, _Mosque m) => showModalBottomSheet<void
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
               child: GroupCard(children: [
+                if (_apple && _Mosques.last != null)
+                  GroupTile(
+                    icon: Sf.directions_rounded,
+                    color: brown,
+                    title: tr('الطريق داخل التطبيق'),
+                    subtitle: tr('خريطة الطريق وخطواته، ماشيًا أو بالسيارة'),
+                    trailing: const FwdIcon(size: 18),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => _WayScreen(from: _Mosques.last!, to: m)));
+                    },
+                  ),
                 if (_apple) way('apple', Sf.near_me_rounded, tr('خرائط Apple')),
                 way('google', Sf.directions_rounded, tr('خرائط Google')),
                 way('waze', Sf.directions_car_rounded, 'Waze'),
@@ -189,6 +205,142 @@ Future<void> _ways(BuildContext context, _Mosque m) => showModalBottomSheet<void
         );
       },
     );
+
+/// The way to a mosque inside the app: its line on the map, how long and how far, on foot or by car,
+/// and its turns written one under another.
+class _WayScreen extends StatefulWidget {
+  final LatLng from;
+  final _Mosque to;
+  const _WayScreen({required this.from, required this.to});
+  @override
+  State<_WayScreen> createState() => _WayScreenState();
+}
+
+class _WayScreenState extends State<_WayScreen> {
+  late bool _walk = widget.to.km < 1.2;
+  Map<String, dynamic>? _r;
+  bool _busy = true;
+  am.AppleMapController? _c;
+  int _n = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ask();
+  }
+
+  Future<void> _ask() async {
+    final n = ++_n;
+    setState(() {
+      _busy = true;
+      _r = null;
+    });
+    Map<String, dynamic>? got;
+    try {
+      final m = await _Mosques._ch.invokeMethod<Map>('route', {
+        'lat': widget.from.latitude,
+        'lng': widget.from.longitude,
+        'toLat': widget.to.at.latitude,
+        'toLng': widget.to.at.longitude,
+        'walk': _walk,
+      }).timeout(const Duration(seconds: 25));
+      if (m != null) got = Map<String, dynamic>.from(m);
+    } catch (_) {}
+    if (!mounted || n != _n) return;
+    setState(() {
+      _r = got;
+      _busy = false;
+    });
+    _show();
+  }
+
+  List<am.LatLng> get _line {
+    final f = (_r?['at'] as List?) ?? const [];
+    return [for (var i = 0; i + 1 < f.length; i += 2) am.LatLng((f[i] as num).toDouble(), (f[i + 1] as num).toDouble())];
+  }
+
+  void _show() {
+    final l = [..._line, am.LatLng(widget.from.latitude, widget.from.longitude), am.LatLng(widget.to.at.latitude, widget.to.at.longitude)];
+    final la = l.map((e) => e.latitude), lo = l.map((e) => e.longitude);
+    try {
+      _c?.moveCamera(am.CameraUpdate.newLatLngBounds(
+          am.LatLngBounds(southwest: am.LatLng(la.reduce(math.min), lo.reduce(math.min)), northeast: am.LatLng(la.reduce(math.max), lo.reduce(math.max))), 56));
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context), soft = softInk(context);
+    final r = _r;
+    final steps = [for (final e in (r?['steps'] as List?) ?? const []) Map<String, dynamic>.from(e as Map)];
+    final min = r == null ? 0 : math.max(1, ((r['s'] as num) / 60).round());
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(widget.to.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: Column(children: [
+        Expanded(
+          flex: 5,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: am.AppleMap(
+                initialCameraPosition: am.CameraPosition(target: am.LatLng(widget.to.at.latitude, widget.to.at.longitude), zoom: 14),
+                myLocationEnabled: true,
+                onMapCreated: (c) {
+                  _c = c;
+                  _show();
+                },
+                annotations: {am.Annotation(annotationId: am.AnnotationId('to'), position: am.LatLng(widget.to.at.latitude, widget.to.at.longitude))},
+                polylines: {if (_line.length > 1) am.Polyline(polylineId: am.PolylineId('way'), points: _line, color: brown, width: 6)},
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 6,
+          child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, barRoom(context) + 16), children: [
+            Center(
+              child: Pills<bool>(
+                values: const [true, false],
+                selected: _walk,
+                label: (w) => w ? 'ماشيًا' : 'بالسيارة',
+                onChanged: (w) {
+                  if (w == _walk) return;
+                  _walk = w;
+                  _ask();
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_busy)
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)))
+            else if (r == null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(tr('لم يُعثر على طريق، تأكد من الإنترنت أو افتحه في الخرائط.'), textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.8)),
+              )
+            else ...[
+              Text('${ar(min)} ${tr('دقيقة')} • ${_dist((r['m'] as num) / 1000)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.5)),
+              const SizedBox(height: 10),
+              GroupCard(children: [
+                for (final (i, e) in steps.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(width: 26, child: Text(ar(i + 1), style: TextStyle(fontWeight: FontWeight.w800, color: brown, height: 1.6))),
+                      Expanded(child: Text('${e['t']}', style: const TextStyle(fontSize: 15, height: 1.6))),
+                      const SizedBox(width: 8),
+                      if ((e['m'] as num) > 0) Text(_dist((e['m'] as num) / 1000), style: TextStyle(fontSize: 12.5, color: soft, height: 1.8)),
+                    ]),
+                  ),
+              ]),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+}
 
 /// The mark of a mosque on the map: a pin in the app's own colour, rimmed in white so it stands on any
 /// photo, with a mosque drawn on it (a dome between two minarets) rather than a stock pin.

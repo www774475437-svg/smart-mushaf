@@ -348,7 +348,7 @@ class _LeafView extends StatelessWidget {
       padding: EdgeInsets.only(bottom: bottom + 8),
       child: LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth - _pad.horizontal;
-        final room = box.maxHeight - _pad.vertical - 2;
+        final room = box.maxHeight - _pad.vertical - 12;
         var f = size;
         var scroll = !fit;
         if (fit) {
@@ -375,7 +375,8 @@ class _LeafView extends StatelessWidget {
         final kids = _leafKids(context, bookId: bookId, page: page, leaf: leaf, f: f, last: last, onPick: onPick, onAct: onAct);
         return scroll
             ? ListView(padding: _pad.copyWith(bottom: _pad.bottom + 40), children: kids)
-            : Padding(
+            // it fits, and does not move; should a line fall a hair below, it can still be reached
+            : SingleChildScrollView(
                 padding: _pad,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: kids),
               );

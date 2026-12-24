@@ -199,7 +199,35 @@ class MosqueSearchChannel: NSObject, FlutterPlugin {
     registrar.addMethodCallDelegate(MosqueSearchChannel(), channel: c)
   }
 
+  // the way from a place to a mosque, on foot or by car, from Apple's own maps
+  private func route(_ m: [String: Any], _ result: @escaping FlutterResult) {
+    guard let a = m["lat"] as? Double, let b = m["lng"] as? Double, let c = m["toLat"] as? Double, let d = m["toLng"] as? Double else {
+      result(nil)
+      return
+    }
+    let r = MKDirections.Request()
+    r.source = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: a, longitude: b)))
+    r.destination = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: c, longitude: d)))
+    r.transportType = (m["walk"] as? Bool ?? false) ? .walking : .automobile
+    MKDirections(request: r).calculate { resp, _ in
+      guard let way = resp?.routes.first else {
+        DispatchQueue.main.async { result(nil) }
+        return
+      }
+      var at = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: way.polyline.pointCount)
+      way.polyline.getCoordinates(&at, range: NSRange(location: 0, length: way.polyline.pointCount))
+      var flat: [Double] = []
+      for p in at { flat.append(p.latitude); flat.append(p.longitude) }
+      let steps: [[String: Any]] = way.steps.filter { !$0.instructions.isEmpty }.map { ["t": $0.instructions, "m": $0.distance] }
+      DispatchQueue.main.async { result(["m": way.distance, "s": way.expectedTravelTime, "at": flat, "steps": steps]) }
+    }
+  }
+
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    if call.method == "route", let m = call.arguments as? [String: Any] {
+      route(m, result)
+      return
+    }
     guard call.method == "near", let m = call.arguments as? [String: Any],
           let lat = m["lat"] as? Double, let lng = m["lng"] as? Double else {
       result(FlutterMethodNotImplemented)
