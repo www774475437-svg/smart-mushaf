@@ -1199,8 +1199,6 @@ class _DurarFace extends StatefulWidget {
 }
 
 class _DurarFaceState extends State<_DurarFace> {
-  static const tone = Color(0xFF6B4FA0);
-
   @override
   void initState() {
     super.initState();
@@ -1219,100 +1217,52 @@ class _DurarFaceState extends State<_DurarFace> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = isDark(context);
-    final face = Theme.of(context).colorScheme.surface;
+    final brown = brownOf(context);
     final soft = softInk(context);
     final all = DurarStore.I.all;
     // one quote for the day, the same until tomorrow
     final d = all.isEmpty ? null : all[DateTime.now().day % all.length];
-    final ink = dark ? Color.lerp(tone, Colors.white, 0.45)! : tone;
     void open() => navRequest.value = kTabDurar;
+    // the same pane, the same colours and the same order as the mushaf's card under it: the book the
+    // quote is from stands where the mushaf stands there
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Pulse(
         low: 0.985,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(30),
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-              stops: const [0, 0.5, 1],
-              colors: [
-                Color.alphaBlend(tone.withValues(alpha: dark ? 0.34 : 0.20), face),
-                Color.alphaBlend(tone.withValues(alpha: dark ? 0.16 : 0.08), face),
-                Color.alphaBlend(const Color(0xFFC9A24A).withValues(alpha: dark ? 0.10 : 0.07), face),
-              ],
-            ),
-            border: Border.all(color: tone.withValues(alpha: dark ? 0.30 : 0.16)),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06), blurRadius: 18, offset: const Offset(0, 8))],
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(30),
-              onTap: open,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    const TintSquare(Sf.format_quote_rounded, tone, size: 50, full: true),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(tr('درر'), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.35)),
-                        Text(tr('اقتباسات القرّاء من القرآن وكتب أهل العلم بمصادرها'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
-                      ]),
-                    ),
-                    if (all.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
-                        child: Text('${ar(all.length)} ${tr('درّة')}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: ink)),
-                      ),
-                  ]),
-                  const SizedBox(height: 13),
-                  // one of the quotes themselves
-                  Container(
-                    padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 14, 11),
-                    decoration: BoxDecoration(
-                      color: face.withValues(alpha: dark ? 0.35 : 0.72),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: tone.withValues(alpha: 0.10)),
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(d == null ? tr('اقرأ ما استوقف القرّاء من كتب أهل العلم، وانشر ما استوقفك: ظلّل نصًّا في أي كتاب، ثم اضغط «درّة».') : '«${d.text.trim()}»',
-                          maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.85, fontWeight: FontWeight.w600)),
-                      if (d != null && (d.title.isNotEmpty || d.author.isNotEmpty)) ...[
-                        const SizedBox(height: 4),
-                        Text([if (d.title.isNotEmpty) d.title, if (d.author.isNotEmpty) d.author].join(' • '),
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
-                      ],
+        child: GestureDetector(
+          onTap: open,
+          child: DarkHead(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (d != null && d.title.isNotEmpty) ...[
+                  ClassicCover(title: d.title, author: d.author.isEmpty ? null : d.author, color: clothOf(d.book), width: 86),
+                  const SizedBox(width: 14),
+                ],
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(tr('درر'), style: TextStyle(color: paneInk(context), fontSize: 21, fontWeight: FontWeight.w800, height: 1.3))),
+                      if (all.isNotEmpty) Text('${ar(all.length)} ${tr('درّة')}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
                     ]),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Container(
-                      height: 42,
-                      padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 12, 0),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(21),
-                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone, Colors.white, 0.14)!, tone]),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 0.8),
-                        boxShadow: [BoxShadow(color: tone.withValues(alpha: 0.26), blurRadius: 12, offset: const Offset(0, 5))],
-                      ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(tr('تصفّح درر'), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
-                        const SizedBox(width: 2),
-                        const FwdIcon(color: Colors.white, size: 17),
-                      ]),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(tr('تتجدّد كل يوم'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: soft))),
+                    const SizedBox(height: 3),
+                    Text(d == null ? tr('اقرأ ما استوقف القرّاء من كتب أهل العلم، وانشر ما استوقفك: ظلّل نصًّا في أي كتاب، ثم اضغط «درّة».') : '«${d.text.trim()}»',
+                        maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneInk(context), fontSize: 14, height: 1.8, fontWeight: FontWeight.w500)),
+                    if (d != null && d.author.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(d.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: brown)),
+                    ],
                   ]),
-                ]),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Container(
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: brown.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(21)),
+                child: Text(tr('تصفّح درر'), style: TextStyle(color: brown, fontSize: 14.5, fontWeight: FontWeight.w800)),
               ),
-            ),
+            ]),
           ),
         ),
       ),

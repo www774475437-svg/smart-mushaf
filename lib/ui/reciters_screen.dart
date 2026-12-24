@@ -10,6 +10,7 @@ import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'hints.dart';
+import 'listen_way.dart';
 import 'watch_kit.dart' show ReciterDots, ReciterDotsKey;
 
 class RecitersScreen extends StatefulWidget {
@@ -30,66 +31,24 @@ class _RecitersScreenState extends State<RecitersScreen> {
   /// A short hearing of the reciter, without choosing him and without leaving the page.
   void _sample(Reciter r) {
     final s = r.hasSurah(1) ? 1 : (r.surahs?.first ?? 1);
+    AudioCtl.I.noAsk = true;
     AudioCtl.I.playSurah(s, reciter: r);
     toast(context, 'عيّنة: ${Reciters.I.label(r)} • سورة ${surahName(s)}');
   }
 
   /// The two ways of listening to a reciter, side by side.
   void _open(Reciter r) {
-    final green = Theme.of(context).colorScheme.primary;
-    Widget way(IconData icon, String title, String note, VoidCallback f) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: f,
-            child: Container(
-              height: 132,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-              decoration: BoxDecoration(border: Border.all(color: green.withValues(alpha: 0.35)), borderRadius: BorderRadius.circular(12)),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(icon, color: green, size: 28),
-                const SizedBox(height: 8),
-                Text(tr(title), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.4)),
-                const SizedBox(height: 4),
-                Text(tr(note), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, height: 1.4, color: Theme.of(context).hintColor)),
-              ]),
-            ),
-          ),
-        );
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(Reciters.I.label(r), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            Text(r.sub.isEmpty ? (r.perAyah ? 'آية بآية' : 'سورة كاملة') : r.sub, style: TextStyle(fontSize: 12.5, color: Theme.of(ctx).hintColor)),
-            const SizedBox(height: 14),
-            Row(children: [
-              way(Sf.wifi_rounded, 'استماع بالإنترنت', 'الاستماع عند توفر الإنترنت فقط', () {
-                Navigator.pop(ctx);
-                _choose(r);
-              }),
-              const SizedBox(width: 10),
-              way(Sf.download_for_offline_outlined, 'تنزيل واستماع بدون إنترنت', 'المصحف كاملًا أو سورًا تختارها', () {
-                Navigator.pop(ctx);
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r)));
-              }),
-            ]),
-            const SizedBox(height: 6),
-            Center(
-              child: TextButton.icon(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  _sample(r);
-                },
-                icon: const Icon(Sf.play_circle_outline_rounded),
-                label: Text(tr('استمع إلى عيّنة قبل أن تختار')),
-              ),
-            ),
-          ]),
-        ),
-      ),
+    showListenWays(
+      context,
+      title: Reciters.I.label(r),
+      sub: r.sub.isEmpty ? (r.perAyah ? 'آية بآية' : 'سورة كاملة') : r.sub,
+      keepNote: 'المصحف كاملًا أو سورًا تختارها',
+      onNet: () {
+        AudioCtl.I.wayAsked(r);
+        _choose(r);
+      },
+      onKeep: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
+      onSample: () => _sample(r),
     );
   }
 

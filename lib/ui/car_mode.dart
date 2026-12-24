@@ -13,6 +13,7 @@ import '../services/store.dart';
 import 'common.dart';
 
 bool _carOpen = false;
+bool get carModeOpen => _carOpen;
 
 /// Listening while driving: three large buttons and the surah's name, nothing small to look for.
 Future<void> openCarMode(BuildContext context) async {

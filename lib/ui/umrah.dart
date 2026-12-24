@@ -649,73 +649,151 @@ class _Kiswah extends CustomPainter {
 
   static const _g1 = Color(0xFFEFD68C), _g2 = Color(0xFFC29A3C), _g3 = Color(0xFF8F6C22);
 
+  static const _deep = Color(0xFF5E4410);
+
+  Shader _gold(Rect r) => ui.Gradient.linear(r.topLeft, r.bottomRight, const [Color(0xFFF7E6AE), _g1, _g2, _g3, Color(0xFFD8B65C)], const [0, 0.22, 0.52, 0.80, 1]);
+
+  /// A thing worked in raised gold thread: its shade under it, its face, and the light along its upper lip.
+  void _raised(Canvas c, Path p, double u) {
+    final b = p.getBounds();
+    c.drawPath(p.shift(Offset(0, u * 0.9)), Paint()..color = Colors.black.withValues(alpha: 0.65)..maskFilter = MaskFilter.blur(BlurStyle.normal, u * 0.7));
+    c.drawPath(p, Paint()..shader = _gold(b));
+    c.save();
+    c.clipPath(p);
+    c.drawPath(p.shift(Offset(0, u * 0.45)), Paint()..style = PaintingStyle.stroke..strokeWidth = u * 0.6..color = const Color(0xFFFFF6D8).withValues(alpha: 0.75));
+    c.restore();
+  }
+
   @override
   void paint(Canvas canvas, Size s) {
-    final w = s.width, h = s.height;
+    final w = s.width, h = s.height, u = w * 0.0045;
     final card = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(w * 0.052));
     canvas.save();
     canvas.clipRRect(card);
-    // the black silk
-    canvas.drawRect(Offset.zero & s, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(w, h), const [Color(0xFF2A261F), Color(0xFF14120E), Color(0xFF080706)], const [0, 0.5, 1]));
-    // its weave: fine lines crossing, as the cloth shows its woven words when the light takes it
-    final weave = Paint()
-      ..strokeWidth = 0.7
-      ..color = Colors.white.withValues(alpha: 0.035);
-    final step = w * 0.045;
-    for (var x = -h; x < w + h; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x + h, h), weave);
-      canvas.drawLine(Offset(x + h, 0), Offset(x, h), weave);
+    // the black silk, lit from its upper corner
+    canvas.drawRect(Offset.zero & s, Paint()..shader = ui.Gradient.radial(Offset(w * 0.78, -h * 0.1), w * 1.05, const [Color(0xFF39342B), Color(0xFF1A1712), Color(0xFF070605)], const [0, 0.45, 1]));
+    // its weave: the bands of chevrons the cloth is woven in, one bright and one dull
+    final cw = w * 0.052, ch = h * 0.062;
+    for (var row = 0; row * ch < h + ch; row++) {
+      final y = row * ch, p = Path()..moveTo(-cw, y);
+      for (var k = 0; k * cw / 2 <= w + cw; k++) {
+        p.lineTo(k * cw / 2, y + (k.isEven ? ch * 0.8 : 0));
+      }
+      canvas.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = row.isEven ? ch * 0.30 : ch * 0.10..color = Colors.white.withValues(alpha: row.isEven ? 0.030 : 0.055));
     }
-    // the belt
-    final top = h * 0.275, bh = h * 0.17;
-    final belt = Rect.fromLTWH(0, top, w, bh);
-    Shader gold(Rect r) => ui.Gradient.linear(r.topLeft, r.bottomLeft, const [_g1, _g2, _g3], const [0, 0.55, 1]);
-    canvas.drawRect(belt, Paint()..color = const Color(0xFF0E0C09));
-    canvas.drawRect(Rect.fromLTWH(0, top, w, bh * 0.075), Paint()..shader = gold(belt));
-    canvas.drawRect(Rect.fromLTWH(0, top + bh * 0.925, w, bh * 0.075), Paint()..shader = gold(belt));
-    // its panels and the roundels between them
-    final ph = bh * 0.56, pw = w * 0.20, gap = w * 0.085;
-    final y = top + (bh - ph) / 2;
-    var x = -pw * 0.42;
-    while (x < w) {
-      final r = Rect.fromLTWH(x, y, pw, ph);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(ph / 2)), Paint()..shader = gold(r));
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(r.deflate(ph * 0.17), Radius.circular(ph / 2)),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = ph * 0.055
-            ..color = const Color(0xFF6E5216).withValues(alpha: 0.75));
-      final c = Offset(x + pw + gap / 2, top + bh / 2);
-      canvas.drawCircle(c, ph * 0.33, Paint()..shader = gold(Rect.fromCircle(center: c, radius: ph * 0.33)));
-      canvas.drawCircle(c, ph * 0.15, Paint()..color = const Color(0xFF0E0C09));
-      x += pw + gap;
+    // the belt: black, between two borders of gold with a row of beads along each
+    final top = h * 0.255, bh = h * 0.215;
+    canvas.drawRect(Rect.fromLTWH(0, top, w, bh), Paint()..color = const Color(0xFF0B0907));
+    for (final y in [top, top + bh * 0.92]) {
+      _raised(canvas, Path()..addRect(Rect.fromLTWH(-2, y, w + 4, bh * 0.08)), u * 0.8);
     }
-    // the door, at the side the page ends on
-    final dw = w * 0.155, dh = h * 0.39;
-    final dx = rtl ? w * 0.075 : w - w * 0.075 - dw;
-    final door = Rect.fromLTWH(dx, h - dh - h * 0.0, dw, dh);
-    canvas.drawRRect(RRect.fromRectAndCorners(door, topLeft: Radius.circular(w * 0.012), topRight: Radius.circular(w * 0.012)), Paint()..shader = gold(door));
-    final inner = Paint()
+    final beads = Path();
+    for (var x = w * 0.012; x < w; x += w * 0.024) {
+      beads.addOval(Rect.fromCircle(center: Offset(x, top + bh * 0.145), radius: bh * 0.026));
+      beads.addOval(Rect.fromCircle(center: Offset(x, top + bh * 0.855), radius: bh * 0.026));
+    }
+    canvas.drawPath(beads, Paint()..color = _g2);
+    // its long panels, their ends drawn to a point, and in each a stem that winds with its leaves
+    final ph = bh * 0.50, pw = w * 0.30, gap = w * 0.105, cy = top + bh / 2;
+    final work = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.004
-      ..color = const Color(0xFF6E5216).withValues(alpha: 0.8);
-    canvas.drawRect(door.deflate(dw * 0.11), inner);
-    canvas.drawLine(Offset(door.center.dx, door.top + dw * 0.11), Offset(door.center.dx, door.bottom), inner);
-    for (final sx in const [-1.0, 1.0]) {
-      final leaf = Rect.fromCenter(center: Offset(door.center.dx + sx * dw * 0.20, door.top + dh * 0.36), width: dw * 0.22, height: dh * 0.36);
-      canvas.drawRRect(RRect.fromRectAndRadius(leaf, Radius.circular(dw * 0.11)), inner);
-      canvas.drawCircle(Offset(door.center.dx + sx * dw * 0.07, door.top + dh * 0.70), dw * 0.028, Paint()..color = const Color(0xFF6E5216));
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = ph * 0.055
+      ..color = _deep;
+    for (var x = w * 0.5 - pw / 2 - (pw + gap); x < w; x += pw + gap) {
+      Path panel(double d) {
+        final l = x + d * 1.6, r = x + pw - d * 1.6, t = cy - ph / 2 + d, b = cy + ph / 2 - d, e = ph * 0.42;
+        return Path()
+          ..moveTo(l, cy)
+          ..quadraticBezierTo(l + e * 0.55, cy - e * 0.15, l + e, t)
+          ..lineTo(r - e, t)
+          ..quadraticBezierTo(r - e * 0.55, cy - e * 0.15, r, cy)
+          ..quadraticBezierTo(r - e * 0.55, cy + e * 0.15, r - e, b)
+          ..lineTo(l + e, b)
+          ..quadraticBezierTo(l + e * 0.55, cy + e * 0.15, l, cy)
+          ..close();
+      }
+
+      _raised(canvas, panel(0), u);
+      canvas.drawPath(panel(ph * 0.10), Paint()..style = PaintingStyle.stroke..strokeWidth = ph * 0.035..color = _deep.withValues(alpha: 0.8));
+      final a = x + ph * 0.75, z = x + pw - ph * 0.75, stem = Path()..moveTo(a, cy);
+      const waves = 6;
+      final seg = (z - a) / waves;
+      for (var k = 0; k < waves; k++) {
+        final up = k.isEven ? -1.0 : 1.0, x0 = a + seg * k;
+        stem.quadraticBezierTo(x0 + seg / 2, cy + up * ph * 0.42, x0 + seg, cy);
+        // a leaf in each bend, on the side the stem leaves empty
+        final m = Offset(x0 + seg / 2, cy - up * ph * 0.10);
+        canvas.drawPath(
+            Path()
+              ..moveTo(m.dx - seg * 0.30, m.dy)
+              ..quadraticBezierTo(m.dx, m.dy - up * ph * 0.26, m.dx + seg * 0.30, m.dy)
+              ..quadraticBezierTo(m.dx, m.dy + up * ph * 0.05, m.dx - seg * 0.30, m.dy)
+              ..close(),
+            Paint()..color = _deep);
+      }
+      canvas.drawPath(stem, work);
+      // the roundel between two panels: rings, and a flower of eight leaves
+      final c = Offset(x + pw + gap / 2, cy), rr = ph * 0.44;
+      _raised(canvas, Path()..addOval(Rect.fromCircle(center: c, radius: rr)), u);
+      canvas.drawCircle(c, rr * 0.76, Paint()..color = const Color(0xFF0B0907));
+      final petals = Path();
+      for (var k = 0; k < 8; k++) {
+        final m = Matrix4.identity()
+          ..translate(c.dx, c.dy)
+          ..rotateZ(k * math.pi / 4);
+        petals.addPath(Path()..addOval(Rect.fromCenter(center: Offset(0, -rr * 0.40), width: rr * 0.26, height: rr * 0.50)), Offset.zero, matrix4: m.storage);
+      }
+      canvas.drawPath(petals, Paint()..shader = _gold(Rect.fromCircle(center: c, radius: rr)));
+      canvas.drawCircle(c, rr * 0.13, Paint()..color = const Color(0xFFF7E6AE));
     }
-    // light across its upper part
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h * 0.5), Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h * 0.5), [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0)]));
-    canvas.restore();
-    canvas.drawRRect(
-        card.deflate(0.5),
+    // the door, at the side the page ends on: its frame, its two leaves with their panels, rings and lock
+    final dw = w * 0.165, dh = h * 0.415;
+    final dx = rtl ? w * 0.07 : w - w * 0.07 - dw;
+    final door = Rect.fromLTWH(dx, h - dh, dw, dh + 4);
+    _raised(canvas, Path()..addRRect(RRect.fromRectAndCorners(door, topLeft: Radius.circular(w * 0.010), topRight: Radius.circular(w * 0.010))), u);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.0032
+      ..color = _deep;
+    final light = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.0018
+      ..color = const Color(0xFFFFF3CC).withValues(alpha: 0.8);
+    void cut(Path p) {
+      canvas.drawPath(p.shift(Offset(0, w * 0.0026)), light);
+      canvas.drawPath(p, line);
+    }
+
+    cut(Path()..addRect(Rect.fromLTRB(door.left + dw * 0.09, door.top + dw * 0.09, door.right - dw * 0.09, door.bottom)));
+    final head = Rect.fromLTRB(door.left + dw * 0.17, door.top + dw * 0.17, door.right - dw * 0.17, door.top + dh * 0.27);
+    cut(Path()..addRRect(RRect.fromRectAndRadius(head, Radius.circular(head.height / 2))));
+    cut(Path()
+      ..moveTo(door.center.dx, head.bottom + dh * 0.04)
+      ..lineTo(door.center.dx, door.bottom));
+    for (final sx in const [-1.0, 1.0]) {
+      final x = door.center.dx + sx * dw * 0.205;
+      final leaf = Rect.fromLTRB(x - dw * 0.125, head.bottom + dh * 0.06, x + dw * 0.125, door.top + dh * 0.66);
+      cut(Path()
+        ..moveTo(leaf.left, leaf.bottom)
+        ..lineTo(leaf.left, leaf.top + leaf.width * 0.55)
+        ..quadraticBezierTo(leaf.left, leaf.top + leaf.width * 0.15, leaf.center.dx, leaf.top)
+        ..quadraticBezierTo(leaf.right, leaf.top + leaf.width * 0.15, leaf.right, leaf.top + leaf.width * 0.55)
+        ..lineTo(leaf.right, leaf.bottom)
+        ..close());
+      cut(Path()..addOval(Rect.fromCenter(center: leaf.center.translate(0, leaf.height * 0.08), width: leaf.width * 0.5, height: leaf.height * 0.42)));
+      cut(Path()..addRect(Rect.fromLTRB(leaf.left, door.top + dh * 0.80, leaf.right, door.top + dh * 0.94)));
+      cut(Path()..addOval(Rect.fromCircle(center: Offset(door.center.dx + sx * dw * 0.07, door.top + dh * 0.73), radius: dw * 0.036)));
+    }
+    // the light the silk takes, falling across it from corner to corner
+    canvas.drawRect(
+        Offset.zero & s,
         Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = Colors.white.withValues(alpha: 0.14));
+          ..blendMode = BlendMode.screen
+          ..shader = ui.Gradient.linear(Offset(w * 0.95, 0), Offset(w * 0.25, h), [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.02), Colors.white.withValues(alpha: 0.09), Colors.white.withValues(alpha: 0)], const [0, 0.32, 0.46, 0.62]));
+    canvas.restore();
+    // its edge, bound in a fine thread of gold
+    canvas.drawRRect(card.deflate(w * 0.003), Paint()..style = PaintingStyle.stroke..strokeWidth = w * 0.006..shader = _gold(Offset.zero & s));
   }
 
   @override

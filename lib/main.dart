@@ -24,7 +24,9 @@ import 'services/word_timing.dart';
 import 'services/store.dart';
 import 'ui/durar.dart';
 import 'ui/books.dart' show backToMadinah;
+import 'ui/car_mode.dart' show carModeOpen;
 import 'ui/common.dart';
+import 'ui/listen_way.dart' show askListenWay;
 import 'package:quick_actions/quick_actions.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'ui/welcome.dart';
@@ -248,6 +250,12 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   String? _lastErr;
 
   void _onAudio() {
+    if (AudioCtl.I.askWay) {
+      AudioCtl.I.askWay = false;
+      final c = BarRoutes.navKey.currentContext;
+      // never over the car's page, where nothing small may ask for the driver's eye
+      if (c != null && !carModeOpen && !Demo.on && !AppSettings.shots) askListenWay(c);
+    }
     final e = AudioCtl.I.error;
     if (e == _lastErr) return;
     _lastErr = e;

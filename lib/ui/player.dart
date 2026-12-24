@@ -27,6 +27,7 @@ import 'browse_kit.dart';
 import 'car_mode.dart';
 import 'common.dart';
 import 'hints.dart';
+import 'listen_way.dart';
 import 'mushaf_ayah.dart';
 import 'stage_controls.dart';
 import 'chroma_page.dart' show ChromaName;
@@ -133,7 +134,12 @@ class MiniPlayer extends StatelessWidget {
     }
 
     final small = Center(
-      child: Glass(
+      child: WaitRim(
+        on: a.waiting,
+        got: a.bringing,
+        radius: 21,
+        dark: dark,
+        child: Glass(
         dark: dark,
         radius: 21,
         child: InkWell(
@@ -146,13 +152,13 @@ class MiniPlayer extends StatelessWidget {
                 btn(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, a.toggle, size: 19, w: 36),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 170),
-                  child: Text(where.isNotEmpty ? where : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
+                  child: WaitText(idle: where.isNotEmpty ? where : title, style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
                 ),
               ]),
             ),
           ),
         ),
-      ),
+      )),
     );
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 280),
@@ -172,7 +178,12 @@ class MiniPlayer extends StatelessWidget {
         onVerticalDragEnd: (d) {
           if ((d.primaryVelocity ?? 0) < -220) openNowPlaying(context);
         },
-        child: Glass(
+        child: WaitRim(
+          on: a.waiting,
+          got: a.bringing,
+          radius: 26,
+          dark: dark,
+          child: Glass(
           dark: dark,
           radius: 26,
           child: SizedBox(
@@ -191,7 +202,11 @@ class MiniPlayer extends StatelessWidget {
                           Flexible(
                             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 14.5, height: 1.25)),
-                              if (where.isNotEmpty) Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: soft, height: 1.3)),
+                              if (where.isNotEmpty)
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                                  WayMark(color: a.waiting ? ink : soft),
+                                  Flexible(child: WaitText(idle: where, style: TextStyle(fontSize: 11.5, color: soft, height: 1.3))),
+                                ]),
                             ]),
                           ),
                           const SizedBox(width: 3),
@@ -217,9 +232,9 @@ class MiniPlayer extends StatelessWidget {
                         ),
                       ),
                     ),
-                  btn(CupertinoIcons.forward_fill, a.previous, tip: 'الآية السابقة'),
+                  if (!a.waiting) btn(CupertinoIcons.forward_fill, a.previous, tip: 'الآية السابقة'),
                   btn(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, a.toggle, size: 25, w: 40),
-                  btn(CupertinoIcons.backward_fill, a.next, tip: 'الآية التالية'),
+                  if (!a.waiting) btn(CupertinoIcons.backward_fill, a.next, tip: 'الآية التالية'),
                   btn(Icons.smart_display_rounded, () => openNowPlaying(context, watch: true), size: 20, tip: 'المشاهدة'),
                   Tooltip(
                     message: tr('إيقاف'),
@@ -265,7 +280,7 @@ class MiniPlayer extends StatelessWidget {
               ),
             ]),
           ),
-        ),
+        )),
       ),
     );
   }
@@ -584,7 +599,9 @@ class _Listen extends StatelessWidget {
           ),
         ),
         if (line.isNotEmpty) Text(line, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: soft)),
-        const SizedBox(height: 22),
+        const SizedBox(height: 4),
+        WaitText(align: TextAlign.center, style: TextStyle(fontSize: 13, color: acc, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 18),
         const _Scrub(),
         const SizedBox(height: 10),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -598,7 +615,9 @@ class _Listen extends StatelessWidget {
                 HapticFeedback.lightImpact();
                 a.toggle();
               },
-              child: Container(
+              child: WaitRim(
+                on: a.waiting, got: a.bringing, radius: 40, dark: dark,
+                child: Padding(padding: const EdgeInsets.all(5), child: Container(
                 width: 70,
                 height: 70,
                 decoration: BoxDecoration(
@@ -607,7 +626,7 @@ class _Listen extends StatelessWidget {
                   boxShadow: [BoxShadow(color: acc.withValues(alpha: 0.30), blurRadius: 18, offset: const Offset(0, 6))],
                 ),
                 child: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 32, color: dark ? const Color(0xFF1B1408) : Colors.white),
-              ),
+              ))),
             ),
           ),
           round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية'),
@@ -827,7 +846,9 @@ class _Watch extends StatelessWidget {
                   HapticFeedback.lightImpact();
                   a.toggle();
                 },
-                child: Container(
+                child: WaitRim(
+                  on: a.waiting, got: a.bringing, radius: 40, dark: dark,
+                  child: Padding(padding: const EdgeInsets.all(5), child: Container(
                   width: 70,
                   height: 70,
                   decoration: BoxDecoration(
@@ -836,7 +857,7 @@ class _Watch extends StatelessWidget {
                     boxShadow: [BoxShadow(color: acc.withValues(alpha: 0.30), blurRadius: 18, offset: const Offset(0, 6))],
                   ),
                   child: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 32, color: dark ? const Color(0xFF1B1408) : Colors.white),
-                ),
+                ))),
               ),
             ),
             round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية'),

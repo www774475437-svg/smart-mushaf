@@ -22,6 +22,7 @@ import 'package:smart_mushaf/ui/reciter_sheet.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
+import 'package:smart_mushaf/ui/listen_way.dart';
 import 'package:smart_mushaf/ui/library.dart';
 import 'package:smart_mushaf/services/durar_store.dart';
 import 'package:smart_mushaf/ui/search.dart';
@@ -352,6 +353,23 @@ void main() {
         await save('lib_head_dark');
       } catch (e) {
         debugPrint('PEEK lib head: $e');
+      }
+      // the line round the player while the sound is waited for, and the two ways of listening
+      try {
+        Widget row(double? got, bool dark) => Padding(
+              padding: const EdgeInsets.all(16),
+              child: WaitRim(on: true, got: got, radius: 26, dark: dark, child: Glass(dark: dark, radius: 26, child: const SizedBox(height: 52, width: double.infinity))),
+            );
+        await open(Scaffold(body: SafeArea(child: Column(children: [row(null, false), row(0.62, false), const Padding(padding: EdgeInsets.all(20), child: KiswahCard(width: 330, name: 'أحمد الزوكري', code: 'K7M2X9QA'))]))));
+        await t.pump(const Duration(milliseconds: 900));
+        await save('wait_rim');
+        await open(Scaffold(body: Builder(builder: (c) => Center(child: TextButton(onPressed: () => showListenWays(c, title: 'الشيخ يحيى الحجوري', sub: 'سورة البقرة', keepNote: 'تُنزَّل السورة ثم تبدأ وحدها', onNet: () {}, onKeep: () {}), child: const Text('x'))))));
+        await t.tap(find.text('x'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 700));
+        await save('listen_ways');
+      } catch (e) {
+        debugPrint('PEEK rim: $e');
       }
       await open(const Scaffold(body: QiblaPeek()));
       await save('qibla_dial');
