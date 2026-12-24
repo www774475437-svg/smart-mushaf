@@ -479,6 +479,8 @@ class AskStore extends ChangeNotifier {
       'limit' => 'بلغتَ حدّ اليوم ($cap أسئلة). يتجدد غدًا إن شاء الله.',
       'off' => 'المساعد الذكي متوقف الآن.',
       'soon' => 'المساعد الذكي لم يُفعَّل بعد، وسيعمل قريبًا إن شاء الله. إلى ذلك الحين أدلّك من دليل التطبيق على ما فيه وأزراره.',
+      // the server was reached, and the model behind it did not answer: not the reader's internet
+      'ai' => 'المساعد الذكي لم يُجب الآن، والعطل من خادمه لا من اتصالك. أعد المحاولة بعد قليل.',
       _ => 'تعذّر الوصول إلى المساعد الذكي الآن. تأكد من الإنترنت ثم أعد المحاولة.',
     };
     final near = failed == 'limit' ? const <String>[] : guideFor(q);

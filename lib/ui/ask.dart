@@ -193,7 +193,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     _drawer.animateTo(1, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
   }
 
-  void _closeDrawer() => _drawer.animateTo(0, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+  void _closeDrawer() => _drawer.animateBack(0, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
 
   @override
   void initState() {
@@ -204,8 +204,10 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
       final f = widget.first;
       if (f != null && f.trim().isNotEmpty) _send(f);
     });
-    _drawer.addStatusListener((st) {
-      final o = st != AnimationStatus.dismissed;
+    // open is how far the talk has moved, not which way it last went: a closed list must take no
+    // press meant for the talk's own buttons
+    _drawer.addListener(() {
+      final o = _drawer.value > 0.004;
       if (o != _open && mounted) setState(() => _open = o);
     });
   }
@@ -462,13 +464,12 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
             child: RepaintBoundary(child: chat),
             builder: (context, child) {
               final t = _drawer.value;
-              if (t == 0) return child!;
               final r = BorderRadius.circular(40 * t);
               return Transform.translate(
                 offset: Offset(sign * dw * t, 0),
                 child: DecoratedBox(
                   decoration: BoxDecoration(borderRadius: r, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18 * t), blurRadius: 34, offset: const Offset(0, 6))]),
-                  child: ClipRRect(borderRadius: r, child: child),
+                  child: ClipRRect(borderRadius: r, clipBehavior: t == 0 ? Clip.none : Clip.antiAlias, child: child),
                 ),
               );
             },
@@ -486,8 +487,8 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
           Positioned(
             left: 30,
             right: 30,
-            top: 0,
-            bottom: 0,
+            top: MediaQuery.paddingOf(context).top + kToolbarHeight + 6,
+            bottom: _open ? 0 : MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom + 150,
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onHorizontalDragStart: (_) => FocusManager.instance.primaryFocus?.unfocus(),
@@ -496,7 +497,8 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                 final v = sign * d.velocity.pixelsPerSecond.dx;
                 final to = v.abs() > 320 ? (v > 0 ? 1.0 : 0.0) : (_drawer.value > 0.5 ? 1.0 : 0.0);
                 final far = (to - _drawer.value).abs();
-                _drawer.animateTo(to, duration: Duration(milliseconds: (220 * far + 90).round()), curve: Curves.easeOutCubic);
+                final dur = Duration(milliseconds: (220 * far + 90).round());
+                to == 0 ? _drawer.animateBack(0, duration: dur, curve: Curves.easeOutCubic) : _drawer.animateTo(1, duration: dur, curve: Curves.easeOutCubic);
               },
             ),
           ),
