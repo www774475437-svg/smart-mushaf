@@ -191,6 +191,8 @@ if 'MosqueSearchChannel' not in a:
     a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "MosqueSearchChannel") { MosqueSearchChannel.register(with: r) }' % reg, 1)
     if 'import MapKit' not in a:
         a = 'import MapKit\n' + a
+    if 'import Security' not in a:
+        a = 'import Security\n' + a
     a += """
 
 class MosqueSearchChannel: NSObject, FlutterPlugin {
@@ -223,7 +225,29 @@ class MosqueSearchChannel: NSObject, FlutterPlugin {
     }
   }
 
+  // a mark of this phone kept in the keychain: it stays when the app is deleted and installed again
+  private func mark() -> String {
+    let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "tibyan.mark", kSecAttrAccount as String: "m"]
+    var read = q
+    read[kSecReturnData as String] = true
+    read[kSecMatchLimit as String] = kSecMatchLimitOne
+    var out: AnyObject?
+    if SecItemCopyMatching(read as CFDictionary, &out) == errSecSuccess, let d = out as? Data, let s = String(data: d, encoding: .utf8), !s.isEmpty {
+      return s
+    }
+    let s = UUID().uuidString.lowercased()
+    var add = q
+    add[kSecValueData as String] = Data(s.utf8)
+    add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+    SecItemAdd(add as CFDictionary, nil)
+    return s
+  }
+
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    if call.method == "mark" {
+      result(mark())
+      return
+    }
     if call.method == "route", let m = call.arguments as? [String: Any] {
       route(m, result)
       return

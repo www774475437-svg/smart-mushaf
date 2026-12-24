@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:play_install_referrer/play_install_referrer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -75,6 +76,30 @@ class Refs {
     }
   }
 
+  /// A mark of this phone that stays when the app is deleted and installed again (the keychain on the
+  /// iPhone, the system's own mark on Android), so a phone is counted once whatever is done. Empty where there is none.
+  static Future<String> _mark() async {
+    try {
+      if (kIsWeb) return '';
+      final ch = defaultTargetPlatform == TargetPlatform.android ? 'tibyan/icon' : (defaultTargetPlatform == TargetPlatform.iOS ? 'tibyan/mosques' : '');
+      if (ch.isEmpty) return '';
+      final m = (await MethodChannel(ch).invokeMethod<String>('mark') ?? '').trim();
+      return m.length < 8 ? '' : m;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// The mark is not kept as it is: only a short print of it.
+  static String _print(String s) {
+    var a = 0x811c9dc5, b = 0x1b873593;
+    for (final c in s.codeUnits) {
+      a = ((a ^ c) * 0x01000193) & 0xffffffff;
+      b = ((b * 0x01000193) ^ c) & 0xffffffff;
+    }
+    return 'd${a.toRadixString(16).padLeft(8, '0')}${b.toRadixString(16).padLeft(8, '0')}${s.length}';
+  }
+
   /// A day of use is kept each day the app is opened; on the second, the kept mark is counted.
   static Future<void> settle() async {
     try {
@@ -91,6 +116,9 @@ class Refs {
       final db = FirebaseFirestore.instance;
       // with an account: the paper umrahBy/{account} can be written once and never changed (the rules hold
       // that), so an account that was counted on another phone is not counted again
+      // the phone's own paper, written once and never changed: a phone that deleted the app and came back is not counted again
+      final mk = await _mark();
+      if (mk.isNotEmpty) await db.collection('umrahDev').doc(_print(mk)).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
       if (Cloud.I.signedIn) await db.collection('umrahBy').doc(Cloud.I.uid).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
       await db.collection('refs').doc(f).set({'j': FieldValue.increment(1)}, SetOptions(merge: true));
       await p.setBool('refCounted', true);

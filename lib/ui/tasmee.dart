@@ -10,6 +10,7 @@ import '../data/layout.dart';
 import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
+import '../services/umrah_pts.dart';
 import '../services/use_time.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
@@ -952,6 +953,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   /// Adds the page as it stands to the session's totals (once: the page is left right after).
   void _bank() {
     _sPages++;
+    // the Umrah contest: a day in which half a page or more was said right from memory
+    if (!widget.follow && words.isNotEmpty && words.where((w) => state[w.key] == 1).length * 2 >= words.length) UmrahPts.earn(recited: true);
     for (final w in words) {
       final st = state[w.key];
       if (st == 1) _sOk++;

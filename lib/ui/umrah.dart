@@ -13,14 +13,15 @@ import '../services/cloud.dart';
 import '../services/majlis_store.dart' show kSite;
 import '../services/promo.dart';
 import '../services/refs.dart';
+import '../services/umrah_pts.dart';
 import '../services/settings.dart';
 import 'account.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'page_route.dart';
 
-/// One who reached the draw: his name, his land, his chances, how many of those who joined by him did so with an account, and the number his page shows.
-typedef UmrahRow = (String, String, int, int, int);
+/// One who reached the draw: his name, his land, his chances, how many of those who joined by him did so with an account, how many joined by him, and his own points of use.
+typedef UmrahRow = (String, String, int, int, int, int);
 
 /// The prizes, in the order the draw gives them.
 const List<String> kUmrahPrizes = ['عمرة كاملة', 'تأشيرة عمرة', '100 دولار', '100 دولار'];
@@ -34,11 +35,13 @@ class UmrahPeople {
   /// For the pictures only: how many opened and joined.
   static (int, int)? peekCount;
 
-  static Stream<List<(String, String, String)>> watch() {
+  /// [inDraw]: only those whose score has reached the draw (names alone; no one sees another's score).
+  static Stream<List<(String, String, String)>> watch({bool inDraw = false}) {
     final p = peek;
-    if (p != null) return Stream.value([for (final e in p) (e.$1, e.$2, '')]);
+    if (p != null) return Stream.value([for (final e in inDraw ? p.take(2) : p) (e.$1, e.$2, '')]);
     try {
-      return FirebaseFirestore.instance.collection('umrah').orderBy('at', descending: true).limit(60).snapshots().map((q) {
+      final c = FirebaseFirestore.instance.collection('umrah');
+      return (inDraw ? c.where('in', isEqualTo: true).limit(60) : c.orderBy('at', descending: true).limit(60)).snapshots().map((q) {
         final l = [for (final d in q.docs) ('${d.data()['n'] ?? ''}'.trim(), '${d.data()['c'] ?? ''}'.trim(), d.id)]..removeWhere((e) => e.$1.isEmpty);
         // not a ranking: they pass in no order of merit
         l.shuffle(math.Random(DateTime.now().day));
@@ -56,6 +59,16 @@ class UmrahPeople {
     } catch (_) {}
   }
 
+  /// His score has reached the draw: his name stands among «دخلوا السحب».
+  static Future<void> mark() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (p.getBool('umrahIn') == true || !Cloud.I.signedIn) return;
+      await FirebaseFirestore.instance.collection('umrah').doc(Cloud.I.uid).set({'in': true}, SetOptions(merge: true));
+      await p.setBool('umrahIn', true);
+    } catch (_) {}
+  }
+
   /// For the developer's draw: those who reached the gate, each with his chances. Beside the number his page
   /// shows stands how many of them joined with an account (each account once, held by the rules), for the
   /// developer to weigh before he approves.
@@ -70,10 +83,12 @@ class UmrahPeople {
         final part = docs.skip(i).take(20).toList();
         final sure = await Future.wait([for (final d in part) db.collection('umrahBy').where('r', isEqualTo: '${d.data()['r']}').count().get()]);
         final seen = await Future.wait([for (final d in part) db.collection('refs').doc('${d.data()['r']}').get()]);
+        final own = await Future.wait([for (final d in part) db.collection('umrahPts').doc(d.id).get()]);
         for (var k = 0; k < part.length; k++) {
           final j = (seen[k].data()?['j'] as num?)?.toInt() ?? 0;
-          final ch = j ~/ gate;
-          if (ch > 0) out.add(('${part[k].data()['n']}'.trim(), '${part[k].data()['c'] ?? ''}'.trim(), ch, sure[k].count ?? 0, j));
+          final pts = (own[k].data()?['p'] as num?)?.toInt() ?? 0;
+          final ch = (j * 1000 + pts) ~/ (gate * 1000);
+          if (ch > 0) out.add(('${part[k].data()['n']}'.trim(), '${part[k].data()['c'] ?? ''}'.trim(), ch, sure[k].count ?? 0, j, pts));
         }
       }
       return out;
@@ -208,14 +223,21 @@ class _UmrahScreenState extends State<UmrahScreen> {
     if (mounted) setState(() => _askBy = f.isEmpty && !was);
     final n = UmrahPeople.peekCount ?? await Refs.mine();
     if (!mounted) return;
+    final pts = await UmrahPts.mine();
+    if (!mounted) return;
     setState(() {
       _count = n;
+      _pts = pts;
       _loading = false;
     });
+    if (_done && _score >= _per) UmrahPeople.mark();
   }
 
   String get _link => '${kSite}go.html${_code.isEmpty ? '' : '?r=$_code'}';
-  String get _words => 'تطبيق «تبيان القرآن»: مصحف وتسميع وتفاسير وأذكار، بلا إعلانات.';
+  /// The ready message: what the app is, the prizes, the link, and his mark for one whose phone is not told of the link.
+  String get _words => 'تطبيق «تبيان القرآن»: مصحف وتسميع بالصوت وتفاسير وأذكار وأوقات الصلاة، بلا إعلانات.\n'
+      'وفيه مسابقة للعمرة: عمرة كاملة، وتأشيرة عمرة، وجائزتان كل واحدة 100 دولار.\n'
+      'نزّله من هذا الرابط${_code.isEmpty ? '' : '، وإن سألك عمّن دعاك فاكتب رمزي ${_code.toUpperCase()}'}:';
 
   void _share() => Share.share('$_words\n$_link');
 
@@ -229,6 +251,11 @@ class _UmrahScreenState extends State<UmrahScreen> {
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _link));
     if (mounted) toast(context, tr('تم النسخ'));
+  }
+
+  Future<void> _copyAll() async {
+    await Clipboard.setData(ClipboardData(text: '$_words\n$_link'));
+    if (mounted) toast(context, tr('نُسخت الرسالة، الصقها حيث تشاء'));
   }
 
   Future<void> _register() async {
@@ -248,6 +275,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     await UmrahPeople.add(name, land, _code);
     if (by.length >= 4) await Refs.setFrom(by);
     await Refs.settle();
+    UmrahPts.watchUse();
     final p = await SharedPreferences.getInstance();
     await p.setString('umrahName', name);
     if (!mounted) return;
@@ -278,7 +306,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
     final h = int.parse(m.group(2)!);
     return '${m.group(1)} ${tr('الساعة')} ${h % 12 == 0 ? 12 : h % 12}:${m.group(3)} ${h < 12 ? tr('صباحًا') : tr('مساءً')}';
   }
-  int get _score => math.min(_top, (_count?.$2 ?? 0) * 1000);
+  int _pts = 0;
+  int get _score => math.min(_top, (_count?.$2 ?? 0) * 1000 + _pts);
 
   /// 12500 as 12,500
   static String _n(int v) {
@@ -338,11 +367,46 @@ class _UmrahScreenState extends State<UmrahScreen> {
         ),
         const SizedBox(height: 9),
         Text(n >= _top ? tr('بلغتَ أعلى درجة') : (ch == 0 ? '${tr('بقي')} ${_n(next - n)} ${tr('لتدخل السحب')}' : '${tr('أنت في السحب')} • ${tr('فرصك')} ${ar(ch)} • ${tr('بقي')} ${_n(next - n)} ${tr('لفرصة أخرى')}'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
-        const SizedBox(height: 2),
-        Text('${tr('1,000 درجة لكل من نزّل التطبيق برابطك أو كتب رمزك ثم استعمله يومين. الجهاز يُحسب مرة واحدة، وفتح الرابط وحده لا يُحسب.')} ${tr('كل {n} درجة فرصة في السحب.').replaceAll('{n}', _n(_per))}', style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
       ]),
     );
   }
+
+  Widget _gain(String n, String title, String text) {
+    final brown = brownOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 58,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: brown.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(15)),
+          child: Text(n, style: TextStyle(color: brown, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.2)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, height: 1.5)),
+            Text(text, style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// How the score is counted, in plain words, so every reader knows the way of it.
+  Widget _how() => SoftCard(
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('كيف تُحسب درجتك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
+          _gain('1,000', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك، ثم استعمله يومين. الجهاز يُحسب مرة واحدة، ومن حذف التطبيق ثم عاد لا يُحسب ثانية.')),
+          _gain('100', tr('لكل يوم تستعمل فيه التطبيق'), tr('تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.')),
+          _gain('10', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.')),
+          const SizedBox(height: 4),
+          Text('${tr('فتح الرابط وحده لا يُحسب.')} ${tr('عند {n} درجة تدخل السحب، وكل {n} بعدها تزيد فرصة فوزك.').replaceAll('{n}', _n(_per))} ${tr('ولا يرى أحد درجة غيره.')}', style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+        ]),
+      );
 
   /// The prizes and how they are given; and the winners, once the developer has drawn and their time has come.
   Widget _prizes() {
@@ -357,7 +421,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         _step(2, tr('تأشيرة عمرة'), tr('لفائز واحد، التأشيرة وحدها')),
         _step(3, tr('100 دولار'), tr('لفائزَين، لكلٍّ منهما 100 دولار')),
         const SizedBox(height: 4),
-        Text(tr('يدخل السحب من انضمّ برابطه {n} شخصًا، وكل {n} بعدها فرصة أخرى. يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا.').replaceAll('{n}', ar(ad.gate)), style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+        Text(tr('يدخل السحب من بلغت درجته {n}، وكلما زادت درجته زادت فرصة فوزه. يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا.').replaceAll('{n}', _n(_per)), style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
         const SizedBox(height: 4),
         Text(tr('والجوائز مستمرة بإذن الله: بعد كل سحب تبدأ مسابقة جديدة.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
         if (!ad.winnersShown && ad.drawTime != null)
@@ -544,6 +608,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                 child: Row(children: [
                   _way(Sf.question_answer_rounded, tr('واتساب'), () => _to('wa')),
                   _way(Sf.send_rounded, tr('تيليجرام'), () => _to('tg')),
+                  _way(Sf.article_outlined, tr('رسالة جاهزة'), _copyAll),
                   _way(Sf.copy_rounded, tr('نسخ الرابط'), _copy),
                   _way(Sf.ios_share_rounded, tr('غير ذلك'), _share),
                 ]),
@@ -555,8 +620,11 @@ class _UmrahScreenState extends State<UmrahScreen> {
               if (PromoStore.I.winnersShown) ...[_winners(), const SizedBox(height: 12)],
               _progress(),
               const SizedBox(height: 12),
+              _how(),
+              const SizedBox(height: 12),
               _prizes(),
               const SizedBox(height: 12),
+              const _People(inDraw: true),
               const _People(),
               const SizedBox(height: 12),
               if (_askBy && _done) ...[_invited(), const SizedBox(height: 12)],
@@ -594,7 +662,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   _step(1, tr('سجّل اسمك'), tr('مرة واحدة، فتُكتب البطاقة باسمك.')),
                   _step(2, tr('انشر رابطك'), tr('لك رابط خاص بك يفتح صفحة التطبيق في متجر كل هاتف.')),
                   _step(3, tr('يُحسب لك كل من نزّل التطبيق برابطك أو كتب رمزك'), tr('بعد أن يستعمل التطبيق يومين، وكل جهاز مرة واحدة. ولك مثل أجر من قرأ بسببك بإذن الله.')),
-                  _step(4, tr('ادخل السحب'), tr('إذا بلغوا {n} دخلت السحب، وكلما زادوا زادت فرصك.').replaceAll('{n}', ar(ad.gate))),
+                  _step(4, tr('ادخل السحب'), tr('إذا بلغت درجتك {n} دخلت السحب، وكلما زادت زادت فرصة فوزك.').replaceAll('{n}', _n(_per))),
                 ]),
               ),
               if (ad.terms.trim().isNotEmpty) ...[
@@ -628,7 +696,9 @@ class _UmrahScreenState extends State<UmrahScreen> {
 
 /// Those who take part, passing one after another: three names in sight, the next rising from below.
 class _People extends StatefulWidget {
-  const _People();
+  /// Only those whose score reached the draw.
+  final bool inDraw;
+  const _People({this.inDraw = false});
   @override
   State<_People> createState() => _PeopleState();
 }
@@ -643,7 +713,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _sub = UmrahPeople.watch().listen((l) {
+    _sub = UmrahPeople.watch(inDraw: widget.inDraw).listen((l) {
       if (!mounted) return;
       setState(() => _l = l);
       if (l.length > 3 && !_beat.isAnimating) _beat.repeat();
@@ -701,14 +771,15 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     final soft = softInk(context);
     final n = _l.length;
     final shown = n <= 3 ? _l : [for (var k = 0; k < 3; k++) _l[(_i + k) % n]];
-    return SoftCard(
+    if (widget.inDraw && n == 0) return const SizedBox.shrink();
+    return Padding(padding: EdgeInsets.only(bottom: widget.inDraw ? 12 : 0), child: SoftCard(
       radius: 22,
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(width: 4, height: 16, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 8),
-          Expanded(child: Text(tr('المشاركون'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
+          Expanded(child: Text(widget.inDraw ? tr('دخلوا السحب') : tr('المشاركون'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
           if (n > 0) Text(n >= 60 ? '+${ar(60)}' : ar(n), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
         ]),
         const SizedBox(height: 6),
@@ -736,7 +807,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
             ),
           ),
       ]),
-    );
+    ));
   }
 }
 

@@ -28,6 +28,7 @@ import 'package:smart_mushaf/services/durar_store.dart';
 import 'package:smart_mushaf/ui/search.dart';
 import 'package:smart_mushaf/ui/qibla.dart';
 import 'package:smart_mushaf/services/promo.dart';
+import 'package:smart_mushaf/services/umrah_pts.dart';
 import 'package:smart_mushaf/ui/majlis_family.dart';
 import 'package:smart_mushaf/ui/majlis_intro.dart';
 import 'package:smart_mushaf/ui/majlis_lesson.dart';
@@ -326,6 +327,7 @@ void main() {
         await sp.setString('refCode', 'k7m2x9qa');
       });
       UmrahPeople.peekCount = (120, 40);
+      UmrahPts.peek = 1300;
       PromoStore.I.drawAt = '2027-01-15 21:00';
       UmrahPeople.peek = const [('عبد الله الحاشدي', 'اليمن'), ('محمد العتيبي', 'السعودية'), ('يوسف بن علي', 'المغرب'), ('أنس الخطيب', 'مصر'), ('سالم الكثيري', 'عُمان')];
       await open(const UmrahScreen());

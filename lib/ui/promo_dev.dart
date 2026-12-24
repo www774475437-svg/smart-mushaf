@@ -65,7 +65,7 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
     final won = UmrahPeople.pick(all, kUmrahPrizes.length);
     setState(() {
       _winners.text = [for (var i = 0; i < won.length; i++) '${kUmrahPrizes[i]}: ${won[i].$1}${won[i].$2.isEmpty ? '' : ' (${won[i].$2})'}'].join('\n');
-      _drawNote = '${tr('دخل السحب')} ${ar(all.length)}\n${[for (final w in won) '${w.$1}: ${tr('انضم برابطه')} ${ar(w.$5)} (${tr('منهم بحساب')} ${ar(w.$4)})، ${tr('فرصه')} ${ar(w.$3)}'].join('\n')}';
+      _drawNote = '${tr('دخل السحب')} ${ar(all.length)}\n${[for (final w in won) '${w.$1}: ${tr('انضم برابطه')} ${ar(w.$5)} (${tr('منهم بحساب')} ${ar(w.$4)})، ${tr('درجات استعماله')} ${ar(w.$6)}، ${tr('فرصه')} ${ar(w.$3)}'].join('\n')}';
     });
   }
 

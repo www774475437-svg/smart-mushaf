@@ -39,6 +39,7 @@ import 'ui/hifz_plan.dart';
 import 'ui/khatma.dart';
 import 'services/cloud.dart';
 import 'services/refs.dart';
+import 'services/umrah_pts.dart';
 import 'services/use_time.dart';
 import 'services/notify.dart';
 import 'services/prayer_ctl.dart';
@@ -98,6 +99,8 @@ Future<void> main() async {
   Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));
   // a reader who came through someone's link is counted for him, once
   Future.delayed(const Duration(seconds: 6), Refs.countInstall);
+  // the Umrah contest: a day of true use is counted for one who registered in it
+  Future.delayed(const Duration(seconds: 9), UmrahPts.watchUse);
 }
 
 /// The phone went light or dark: the app follows when the reader asked it to.

@@ -2910,3 +2910,19 @@
 رمز من دعاك	Inviter code
 الرمز غير صحيح	The code is not right
 حُفظ الرمز	Code saved
+كيف تُحسب درجتك	How your score is counted
+لكل شخص جديد	For each new person
+نزّل التطبيق برابطك أو كتب رمزك، ثم استعمله يومين. الجهاز يُحسب مرة واحدة، ومن حذف التطبيق ثم عاد لا يُحسب ثانية.	He installed the app by your link or wrote your code, then used it for two days. A phone is counted once; deleting the app and coming back is not counted again.
+لكل يوم تستعمل فيه التطبيق	For each day you use the app
+تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.	Reading or listening for 5 minutes or more, not in and out. Once a day.
+لكل يوم تسمّع فيه	For each day you recite
+نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.	Half a page or more, right, from memory. Once a day.
+فتح الرابط وحده لا يُحسب.	Opening the link alone is not counted.
+عند {n} درجة تدخل السحب، وكل {n} بعدها تزيد فرصة فوزك.	At {n} points you enter the draw, and every {n} more raises your chance of winning.
+ولا يرى أحد درجة غيره.	No one sees another’s score.
+يدخل السحب من بلغت درجته {n}، وكلما زادت درجته زادت فرصة فوزه. يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا.	Whoever reaches {n} points enters the draw, and the higher his score, the greater his chance. The developer makes the draw, then the names are announced here.
+إذا بلغت درجتك {n} دخلت السحب، وكلما زادت زادت فرصة فوزك.	At {n} points you enter the draw; the higher it goes, the greater your chance.
+دخلوا السحب	In the draw
+درجات استعماله	his points of use
+نُسخت الرسالة، الصقها حيث تشاء	Message copied; paste it wherever you like
+رسالة جاهزة	Ready message

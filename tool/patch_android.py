@@ -300,6 +300,14 @@ class MainActivity : AudioServiceActivity() {{
                     }} catch (e: Exception) {{ }}
                     result.success(car)
                 }}
+                "mark" -> {{
+                    // the system's own mark of this phone for this app: it stays when the app is deleted and installed again
+                    var m = ""
+                    try {{
+                        m = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""
+                    }} catch (e: Exception) {{ }}
+                    result.success(m)
+                }}
                 "get" -> {{
                     var cur = ""
                     try {{

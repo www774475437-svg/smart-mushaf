@@ -127,7 +127,7 @@ match /mcodes/{code} {
 // 2026-12-24 (6) NOT PUBLISHED YET: those who take part in the Umrah contest, as everyone sees them (a name and a land only):
 match /umrah/{u} {
   allow read: if true;
-  allow create, update: if isMe(u) && request.resource.data.keys().hasOnly(['n', 'c', 'at', 'r'])
+  allow create, update: if isMe(u) && request.resource.data.keys().hasOnly(['n', 'c', 'at', 'r', 'in'])
     && (!('r' in request.resource.data) || (request.resource.data.r is string && request.resource.data.r.size() < 41))
     && request.resource.data.n is string && request.resource.data.n.size() < 41
     && request.resource.data.c is string && request.resource.data.c.size() < 41;
@@ -145,4 +145,27 @@ match /umrahFlag/{u} {
   allow read, delete: if isDev();
   allow create: if request.auth != null && request.resource.data.keys().hasOnly(['k']) && request.resource.data.k == 1;
   allow update: if request.auth != null && request.resource.data.keys().hasOnly(['k']) && request.resource.data.k == resource.data.k + 1;
+}
+
+// 2026-12-24 (8) NOT PUBLISHED YET: a phone is counted once for the one who invited it, even after the app is deleted and installed again
+// (the paper is named by a print of the phone's own mark, written once and never changed); and a reader's own points of use
+// (a hundred for a day of use, ten for a day of reciting; each once a day, the day held within one of the server's own):
+match /umrahDev/{d} {
+  allow read: if isDev();
+  allow create: if request.resource.data.keys().hasOnly(['r', 'at'])
+    && request.resource.data.r is string && request.resource.data.r.size() < 41;
+}
+match /umrahPts/{u} {
+  allow read: if isMe(u) || isDev();
+  allow create: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't'])
+    && request.resource.data.a is int && request.resource.data.t is int
+    && (request.resource.data.a == 0 || (request.resource.data.a >= request.time.toMillis() / 86400000 - 1 && request.resource.data.a <= request.time.toMillis() / 86400000 + 1))
+    && (request.resource.data.t == 0 || (request.resource.data.t >= request.time.toMillis() / 86400000 - 1 && request.resource.data.t <= request.time.toMillis() / 86400000 + 1))
+    && request.resource.data.p == (request.resource.data.a > 0 ? 100 : 0) + (request.resource.data.t > 0 ? 10 : 0);
+  allow update: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't'])
+    && request.resource.data.a is int && request.resource.data.t is int
+    && request.resource.data.a >= resource.data.a && request.resource.data.t >= resource.data.t
+    && (request.resource.data.a == resource.data.a || (request.resource.data.a >= request.time.toMillis() / 86400000 - 1 && request.resource.data.a <= request.time.toMillis() / 86400000 + 1))
+    && (request.resource.data.t == resource.data.t || (request.resource.data.t >= request.time.toMillis() / 86400000 - 1 && request.resource.data.t <= request.time.toMillis() / 86400000 + 1))
+    && request.resource.data.p == resource.data.p + (request.resource.data.a > resource.data.a ? 100 : 0) + (request.resource.data.t > resource.data.t ? 10 : 0);
 }
