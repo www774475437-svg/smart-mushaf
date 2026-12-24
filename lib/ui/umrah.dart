@@ -385,8 +385,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
     );
   }
 
-  Widget _gain(String n, String title, String text) {
-    final brown = brownOf(context);
+  Widget _gain(String n, String title, String text, Color tone) {
+    final brown = isDark(context) ? Color.lerp(tone, Colors.white, 0.45)! : tone;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -394,7 +394,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
           width: 58,
           height: 30,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: brown.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(15)),
+          decoration: BoxDecoration(color: tone.withValues(alpha: isDark(context) ? 0.24 : 0.12), borderRadius: BorderRadius.circular(15)),
           child: Text(n, style: TextStyle(color: brown, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.2)),
         ),
         const SizedBox(width: 12),
@@ -408,26 +408,34 @@ class _UmrahScreenState extends State<UmrahScreen> {
     );
   }
 
+  /// The four ways of earning, each in a colour of the app's own (those of the cards of «تصفح»).
+  static const _cInvite = Color(0xFFB8862F), _cUse = Color(0xFF4E5BA6), _cHear = Color(0xFF3E7A66), _cRecite = Color(0xFFFF2D55);
+
   /// «مهام اليوم»: what he can earn today by his own use; a press on one takes him to its place.
   Widget _tasks() {
     final brown = brownOf(context);
     final soft = softInk(context);
-    Widget row(String n, String title, bool done, VoidCallback? go) => GestureDetector(
+    Widget row(IconData icon, Color c, String n, String title, bool done, VoidCallback? go) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: done ? null : go,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 7),
             child: Row(children: [
-              Container(
-                width: 58,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: brown.withValues(alpha: done ? 0.07 : 0.13), borderRadius: BorderRadius.circular(15)),
-                child: Text(n, style: TextStyle(color: done ? soft : brown, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.2)),
-              ),
+              Opacity(opacity: done ? 0.45 : 1, child: TintSquare(icon, c, size: 38, full: true)),
               const SizedBox(width: 12),
               Expanded(child: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.5, color: done ? soft : null))),
-              if (done) Icon(Sf.check_rounded, size: 19, color: brown) else if (go != null) FwdIcon(size: 17, color: soft),
+              const SizedBox(width: 8),
+              if (done)
+                Icon(Sf.check_rounded, size: 19, color: brown)
+              else
+                Container(
+                  height: 28,
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.withValues(alpha: isDark(context) ? 0.24 : 0.12), borderRadius: BorderRadius.circular(14)),
+                  child: Text('+$n', textDirection: TextDirection.ltr, style: TextStyle(color: isDark(context) ? Color.lerp(c, Colors.white, 0.45) : c, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.2)),
+                ),
+              if (!done && go != null) Padding(padding: const EdgeInsetsDirectional.only(start: 4), child: FwdIcon(size: 16, color: soft)),
             ]),
           ),
         );
@@ -449,10 +457,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(tr('مهام اليوم'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
         // the greatest of them first: a new reader brought by his link (as often as he can, no daily bound)
-        row('1,000', tr('ادعُ شخصًا جديدًا برابطك'), false, _share),
-        row('100', tr('استعمل التطبيق 5 دقائق'), _today.$1, null),
-        row('30', tr('استمع إلى قارئ 10 دقائق'), _today.$3, () => open(const RecitersScreen())),
-        row('20', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
+        row(Sf.ios_share_rounded, _cInvite, '1,000', tr('ادعُ شخصًا جديدًا برابطك'), false, _share),
+        row(Sf.menu_book_rounded, _cUse, '100', tr('استعمل التطبيق 5 دقائق'), _today.$1, null),
+        row(Sf.headphones_rounded, _cHear, '30', tr('استمع إلى قارئ 10 دقائق'), _today.$3, () => open(const RecitersScreen())),
+        row(Sf.mic_rounded, _cRecite, '20', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
       ]),
     );
   }
@@ -463,10 +471,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('كيف تُحسب درجتك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
-          _gain('1,000', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.')),
-          _gain('100', tr('لكل يوم تستعمل فيه التطبيق'), tr('تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.')),
-          _gain('30', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.')),
-          _gain('20', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.')),
+          _gain('1,000', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.'), _cInvite),
+          _gain('100', tr('لكل يوم تستعمل فيه التطبيق'), tr('تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.'), _cUse),
+          _gain('30', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.'), _cHear),
+          _gain('20', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.'), _cRecite),
           const SizedBox(height: 4),
           Text('${tr('فتح الرابط وحده لا يُحسب.')} ${tr('عند {n} درجة تدخل السحب، وكل {n} بعدها تزيد فرصة فوزك.').replaceAll('{n}', _n(_per))} ${tr('ولا يرى أحد درجة غيره.')}', style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
         ]),
