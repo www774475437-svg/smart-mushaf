@@ -480,7 +480,7 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                             alignment: AlignmentDirectional.centerStart,
                             child: Text(_left(nx.$2.difference(now)),
                                 textDirection: TextDirection.ltr,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     color: paneTone(context),
                                     fontSize: 40,
                                     fontWeight: FontWeight.w800,
