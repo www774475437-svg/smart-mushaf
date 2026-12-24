@@ -90,7 +90,7 @@ class UmrahPeople {
         for (var k = 0; k < part.length; k++) {
           final j = (seen[k].data()?['j'] as num?)?.toInt() ?? 0;
           final pts = (own[k].data()?['p'] as num?)?.toInt() ?? 0;
-          final ch = (j * 1000 + pts) ~/ (gate * 1000);
+          final ch = (j * UmrahPts.invite + pts) ~/ (gate * 1000);
           if (ch > 0) out.add(('${part[k].data()['n']}'.trim(), '${part[k].data()['c'] ?? ''}'.trim(), ch, sure[k].count ?? 0, j, pts));
         }
       }
@@ -320,8 +320,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
     return '${m.group(1)} ${tr('الساعة')} ${h % 12 == 0 ? 12 : h % 12}:${m.group(3)} ${h < 12 ? tr('صباحًا') : tr('مساءً')}';
   }
   int _pts = 0;
-  (bool, bool, bool) _today = (false, false, false);
-  int get _score => math.min(_top, (_count?.$2 ?? 0) * 1000 + _pts);
+  (bool, bool, bool, bool) _today = (false, false, false, false);
+  int get _score => math.min(_top, (_count?.$2 ?? 0) * UmrahPts.invite + _pts);
 
   /// 12500 as 12,500
   static String _n(int v) {
@@ -457,10 +457,11 @@ class _UmrahScreenState extends State<UmrahScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(tr('مهام اليوم'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
         // the greatest of them first: a new reader brought by his link (as often as he can, no daily bound)
-        row(Sf.ios_share_rounded, _cInvite, '1,000', tr('ادعُ شخصًا جديدًا برابطك'), false, _share),
+        row(Sf.ios_share_rounded, _cInvite, '1,500', tr('ادعُ شخصًا جديدًا برابطك'), false, _share),
         row(Sf.menu_book_rounded, _cUse, '100', tr('استعمل التطبيق 5 دقائق'), _today.$1, null),
-        row(Sf.headphones_rounded, _cHear, '30', tr('استمع إلى قارئ 10 دقائق'), _today.$3, () => open(const RecitersScreen())),
-        row(Sf.mic_rounded, _cRecite, '20', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
+        row(Sf.headphones_rounded, _cHear, '50', tr('استمع إلى قارئ 10 دقائق'), _today.$3, () => open(const RecitersScreen())),
+        row(Sf.mic_rounded, _cRecite, '30', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
+        row(Sf.mic_rounded, _cRecite, '100', tr('سمّع 10 صفحات متتالية من حفظك'), _today.$4, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
       ]),
     );
   }
@@ -471,10 +472,11 @@ class _UmrahScreenState extends State<UmrahScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('كيف تُحسب درجتك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
-          _gain('1,000', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.'), _cInvite),
+          _gain('1,500', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.'), _cInvite),
           _gain('100', tr('لكل يوم تستعمل فيه التطبيق'), tr('تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.'), _cUse),
-          _gain('30', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.'), _cHear),
-          _gain('20', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.'), _cRecite),
+          _gain('50', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.'), _cHear),
+          _gain('30', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.'), _cRecite),
+          _gain('100', tr('لكل يوم تسمّع فيه 10 صفحات'), tr('متتالية في جلسة واحدة، نصف كل صفحة صحيح أو أكثر. مرة في اليوم.'), _cRecite),
           const SizedBox(height: 4),
           Text('${tr('فتح الرابط وحده لا يُحسب.')} ${tr('عند {n} درجة تدخل السحب، وكل {n} بعدها تزيد فرصة فوزك.').replaceAll('{n}', _n(_per))} ${tr('ولا يرى أحد درجة غيره.')}', style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
         ]),

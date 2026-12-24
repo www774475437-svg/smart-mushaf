@@ -100,6 +100,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   // the whole session, over all its pages, for the summary at the end
   int _sOk = 0, _sRed = 0, _sHint = 0, _sTk = 0, _sPages = 0;
+
+  /// Pages said right (half or more of each) one after another in this sitting, for the Umrah contest.
+  int _goodRun = 0;
   final Map<int, List<String>> _sWords = {}; // ayah -> the words that went wrong
   final Map<int, int> _slips = {}; // ayah he was in -> the look-alike ayah he went on with
   int? _slipTo; // shown under the page while he is still there
@@ -953,8 +956,16 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   /// Adds the page as it stands to the session's totals (once: the page is left right after).
   void _bank() {
     _sPages++;
-    // the Umrah contest: a day in which half a page or more was said right from memory
-    if (!widget.follow && words.isNotEmpty && words.where((w) => state[w.key] == 1).length * 2 >= words.length) UmrahPts.earn(recited: true);
+    // the Umrah contest: a day in which half a page or more was said right from memory, and a day in
+    // which ten pages were said so one after another
+    if (!widget.follow && words.isNotEmpty) {
+      if (words.where((w) => state[w.key] == 1).length * 2 >= words.length) {
+        UmrahPts.earn(recited: true);
+        if (++_goodRun >= 10) UmrahPts.earn(tenInRow: true);
+      } else {
+        _goodRun = 0;
+      }
+    }
     for (final w in words) {
       final st = state[w.key];
       if (st == 1) _sOk++;

@@ -136,7 +136,7 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
           if (!_umrah) _field(_link, 'الرابط الذي يفتحه الزر', hint: 'https://', max: 300),
           if (_umrah) _field(_ends, 'آخر يوم للمسابقة', hint: '2027-01-31', max: 10),
           if (_umrah) _field(_terms, 'شروط المسابقة', hint: 'الجائزة، وآخر يوم، وكيف يُختار الفائز', lines: 6, max: 900),
-          if (_umrah) _field(_gate, 'كم ينضمّ برابطه ليدخل السحب', hint: '25', max: 4),
+          if (_umrah) _field(_gate, 'درجة دخول السحب، بالآلاف', hint: '25', max: 4),
           if (_umrah) _field(_drawAt, 'وقت إعلان الفائزين بتوقيت مكة', hint: '2027-01-31 21:00', max: 16),
           if (_umrah)
             Padding(

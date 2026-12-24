@@ -9,12 +9,13 @@ import 'cloud.dart';
 import 'promo.dart';
 
 /// The small points of the Umrah contest that a reader earns by his own use of the app, beside the
-/// thousand for each one he brings: a hundred for a day he truly used the app (five minutes before his
-/// eyes, not in and out), twenty for a day he recited half a page or more from memory, and thirty for a
-/// day he listened to a reciter for ten minutes. Each once a day;
+/// fifteen hundred for each one he brings: a hundred for a day he truly used the app (five minutes before his
+/// eyes, not in and out), thirty for a day he recited half a page or more from memory, a hundred for a
+/// day he recited ten pages one after another, and fifty for a day he listened to a reciter for ten
+/// minutes. Each once a day;
 /// the rules of the store hold that (umrahPts/{account}). Only for one who registered in the contest.
 class UmrahPts {
-  static const int attend = 100, recite = 20, listen = 30, useSeconds = 300, hearSeconds = 600;
+  static const int invite = 1500, attend = 100, recite = 30, listen = 50, tenPages = 100, useSeconds = 300, hearSeconds = 600;
   static Timer? _t;
 
   /// For the pictures taken of the app's pages.
@@ -52,29 +53,29 @@ class UmrahPts {
     } catch (_) {}
   }
 
-  /// What of today's three is done: a day of use, reciting, listening.
-  static Future<(bool, bool, bool)> today() async {
+  /// What of today's four is done: a day of use, reciting, listening, ten pages recited.
+  static Future<(bool, bool, bool, bool)> today() async {
     try {
       final p = await SharedPreferences.getInstance();
       final d = _day();
-      return (p.getInt('umrahA') == d, p.getInt('umrahT') == d, p.getInt('umrahL') == d);
+      return (p.getInt('umrahA') == d, p.getInt('umrahT') == d, p.getInt('umrahL') == d, p.getInt('umrahQ') == d);
     } catch (_) {
-      return (false, false, false);
+      return (false, false, false, false);
     }
   }
 
-  static Future<void> earn({bool attended = false, bool recited = false, bool listened = false}) async {
+  static Future<void> earn({bool attended = false, bool recited = false, bool listened = false, bool tenInRow = false}) async {
     try {
       final p = await SharedPreferences.getInstance();
       if (!PromoStore.I.on || !PromoStore.I.umrah || (p.getString('umrahName') ?? '').isEmpty) return;
       final d = _day();
-      final a = attended && p.getInt('umrahA') != d, t = recited && p.getInt('umrahT') != d, l = listened && p.getInt('umrahL') != d;
-      if (!a && !t && !l) return;
+      final a = attended && p.getInt('umrahA') != d, t = recited && p.getInt('umrahT') != d, l = listened && p.getInt('umrahL') != d, q = tenInRow && p.getInt('umrahQ') != d;
+      if (!a && !t && !l && !q) return;
       if (!await Cloud.core() || !Cloud.I.signedIn) return;
       final ref = FirebaseFirestore.instance.collection('umrahPts').doc(Cloud.I.uid);
       final m = (await ref.get()).data();
       var pts = (m?['p'] as num?)?.toInt() ?? 0;
-      var ad = (m?['a'] as num?)?.toInt() ?? 0, td = (m?['t'] as num?)?.toInt() ?? 0, ld = (m?['l'] as num?)?.toInt() ?? 0;
+      var ad = (m?['a'] as num?)?.toInt() ?? 0, td = (m?['t'] as num?)?.toInt() ?? 0, ld = (m?['l'] as num?)?.toInt() ?? 0, qd = (m?['q'] as num?)?.toInt() ?? 0;
       if (a && ad < d) {
         ad = d;
         pts += attend;
@@ -87,10 +88,15 @@ class UmrahPts {
         ld = d;
         pts += listen;
       }
-      await ref.set({'p': pts, 'a': ad, 't': td, 'l': ld});
+      if (q && qd < d) {
+        qd = d;
+        pts += tenPages;
+      }
+      await ref.set({'p': pts, 'a': ad, 't': td, 'l': ld, 'q': qd});
       await p.setInt('umrahA', ad);
       await p.setInt('umrahT', td);
       await p.setInt('umrahL', ld);
+      await p.setInt('umrahQ', qd);
       await p.setInt('umrahPts', pts);
     } catch (_) {}
   }

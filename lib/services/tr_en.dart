@@ -2495,4 +2495,7 @@ const Map<String, String> kEnMore = {
   'حمّل تطبيق «تبيان القرآن»': 'Get the Tibyan Al-Quran app',
   'الموقع للتعريف بالتطبيق فقط. حمّله على هاتفك لتقرأ وتسمّع حفظك وتستمع، بلا إعلانات.': 'The website only introduces the app. Get it on your phone to read, recite and listen, with no ads.',
   'ادعُ شخصًا جديدًا برابطك': 'Invite a new person by your link',
+  'سمّع 10 صفحات متتالية من حفظك': 'Recite 10 pages in a row from memory',
+  'لكل يوم تسمّع فيه 10 صفحات': 'For each day you recite 10 pages',
+  'متتالية في جلسة واحدة، نصف كل صفحة صحيح أو أكثر. مرة في اليوم.': 'In a row in one sitting, half of each page right or more. Once a day.',
 };
