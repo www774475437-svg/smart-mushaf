@@ -2422,5 +2422,5 @@ const Map<String, String> kEnMore = {
   'لا نتائج بهذه الكلمات. جرّب كلمة أقصر.': 'No results for these words. Try a shorter word.',
   'مقصوصة': 'cropped',
   'درجتك من مليون': 'Your score of a million',
-  '100 درجة لكل من فتح رابطك، و1,000 لكل من انضمّ به': '100 points for each who opened your link, and 1,000 for each who joined by it',
+  '1,000 درجة لكل من نزّل التطبيق برابطك. فتح الرابط وحده لا يُحسب.': '1,000 points for each who installed the app by your link. Opening the link alone is not counted.',
 };

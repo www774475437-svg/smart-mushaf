@@ -160,10 +160,11 @@ class _UmrahScreenState extends State<UmrahScreen> {
   }
 
   /// The steps of sharing: each a number of people reached through his link.
-  /// The score of spreading, out of a million: a hundred for each who opened his link, a thousand for each who joined by it.
+  /// The score of spreading, out of a million: a thousand for each who joined by his link. Opening the link alone
+  /// gives nothing: one man can open it many times.
   static const _top = 1000000;
   static const _marks = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, _top];
-  int get _score => math.min(_top, (_count?.$1 ?? 0) * 100 + (_count?.$2 ?? 0) * 1000);
+  int get _score => math.min(_top, (_count?.$2 ?? 0) * 1000);
 
   /// 12500 as 12,500
   static String _n(int v) {
@@ -223,7 +224,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         const SizedBox(height: 9),
         Text(n >= _marks.last ? tr('بلغتَ أعلى درجة') : '${tr('بقي')} ${_n(next - n)} ${tr('لتبلغ')} ${_n(next)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
         const SizedBox(height: 2),
-        Text(tr('100 درجة لكل من فتح رابطك، و1,000 لكل من انضمّ به'), style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
+        Text(tr('1,000 درجة لكل من نزّل التطبيق برابطك. فتح الرابط وحده لا يُحسب.'), style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
       ]),
     );
   }
