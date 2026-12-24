@@ -124,7 +124,7 @@ match /mcodes/{code} {
 // bookings/{u}/msgs/{m}: read dev/sheikh/student/guardian, create by the same with uid == his own and x under 2000, delete dev/sheikh;
 // mwali/{e}/kids/{u}: read by the verified email e; create/update by the student, the developer or the sheikh named in s; delete by any of those or by e.
 
-// 2026-12-24 (6) NOT PUBLISHED YET: those who take part in the Umrah contest, as everyone sees them (a name and a land only):
+// 2026-12-24 (6) PUBLISHED 2026-12-24 2:16 pm: those who take part in the Umrah contest, as everyone sees them (a name and a land only):
 match /umrah/{u} {
   allow read: if true;
   allow create, update: if isMe(u) && request.resource.data.keys().hasOnly(['n', 'c', 'at', 'r', 'in'])
@@ -134,7 +134,7 @@ match /umrah/{u} {
   allow delete: if isMe(u) || isDev();
 }
 
-// 2026-12-24 (7) NOT PUBLISHED YET: who invited whom in the Umrah contest (one paper for an account, written once and never changed),
+// 2026-12-24 (7) PUBLISHED 2026-12-24 2:16 pm: who invited whom in the Umrah contest (one paper for an account, written once and never changed),
 // and the count of readers who said a name is unfit:
 match /umrahBy/{u} {
   allow read: if isMe(u) || isDev();
@@ -147,7 +147,7 @@ match /umrahFlag/{u} {
   allow update: if request.auth != null && request.resource.data.keys().hasOnly(['k']) && request.resource.data.k == resource.data.k + 1;
 }
 
-// 2026-12-24 (8) NOT PUBLISHED YET: a phone is counted once for the one who invited it, even after the app is deleted and installed again
+// 2026-12-24 (8) PUBLISHED 2026-12-24 2:16 pm: a phone is counted once for the one who invited it, even after the app is deleted and installed again
 // (the paper is named by a print of the phone's own mark, written once and never changed); and a reader's own points of use
 // (a hundred for a day of use, twenty for a day of reciting, thirty for a day of listening; each once a day, the day held within one of the server's own):
 match /umrahDev/{d} {
