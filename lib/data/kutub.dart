@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'quran.dart';
+import 'surah_names.dart';
 import 'tafsir.dart' show kLibraryUrl;
 
 /// The library's sections, in the order they are shown.
@@ -36,6 +38,12 @@ int? kitabPageOf(Kitab k, String words) {
   }
   return null;
 }
+
+/// «الصحيح المسند من أسباب النزول» للوادعي: the app already carries its narrations under their ayahs,
+/// so it is read as a book from that same copy (nothing is downloaded, nothing is kept twice).
+const kAsbabBook = 'asbab_wadii';
+const kAsbabTitle = 'الصحيح المسند من أسباب النزول';
+const kAsbabAuthor = 'مقبل بن هادي الوادعي';
 
 class KitabInfo {
   final String id, sec, title, author;
@@ -180,7 +188,36 @@ class Kutub extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The book of أسباب النزول, made of what the app holds: a page for every place, in the order of the
+  /// mushaf as the book itself is ordered, and a heading at the first place of every surah.
+  Kitab _asbab() {
+    final q = QuranData.I;
+    final gs = q.asbab.keys.toList()..sort();
+    final heads = <(String, int, int)>[];
+    var surah = 0;
+    for (var i = 0; i < gs.length; i++) {
+      final s = q.ayahs[gs[i]].s;
+      if (s != surah) {
+        surah = s;
+        heads.add(('سورة ${surahName(s)}', 1, i));
+      }
+    }
+    return Kitab(
+      kAsbabTitle,
+      kAsbabAuthor,
+      'الكتاب: $kAsbabTitle\nالمؤلف: الشيخ مقبل بن هادي الوادعي رحمه الله\nمرتّب على سور المصحف وآياته كما رتّبه مؤلفه، وهو النص نفسه الذي يظهر تحت الآيات في المصحف.',
+      [for (final g in gs) q.asbab[g]!],
+      const [],
+      heads,
+    );
+  }
+
   Future<Kitab?> open(String id) async {
+    if (id == kAsbabBook) {
+      await ensure();
+      if (QuranData.I.asbab.isEmpty) return null;
+      return _open[id] ??= _asbab();
+    }
     final moved = kKitabMoved[id];
     if (moved != null && !have.contains(id)) return open(moved);
     final hit = _open[id];
@@ -226,6 +263,7 @@ class Kutub extends ChangeNotifier {
   }
 
   KitabInfo? info(String id) {
+    if (id == kAsbabBook) return KitabInfo(kAsbabBook, 'asbab', kAsbabTitle, kAsbabAuthor, QuranData.I.asbab.length, 0);
     for (final b in list) {
       if (b.id == id) return b;
     }

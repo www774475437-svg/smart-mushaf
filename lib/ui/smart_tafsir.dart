@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'package:flutter/services.dart';
 import 'page_route.dart';
 
+import '../data/kutub.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
@@ -14,6 +15,8 @@ import '../services/audio.dart';
 import '../services/tts.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'covers.dart';
+import 'kutub.dart';
 import 'mushaf_ayah.dart';
 import 'reader.dart';
 
@@ -401,22 +404,33 @@ class _AsbabScreenState extends State<AsbabScreen> {
                 radius: 24,
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    TintSquare(Sf.history_edu_rounded, brown, size: 48),
-                    const SizedBox(width: 12),
+                  // the book itself at the head: its cover as it stands in the library, its name and author,
+                  // and a plain way in to read it from the book
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    GestureDetector(
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KitabScreen(id: kAsbabBook))),
+                      child: ClassicCover(title: kAsbabTitle, author: 'مقبل الوادعي', color: clothOf(kAsbabBook), width: 74),
+                    ),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(tr('الصحيح المسند من أسباب النزول'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
                         Text(tr('للشيخ مقبل بن هادي الوادعي رَحِمَهُ الله'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 6, runSpacing: 6, children: [
+                          _chip(context, '${ar(all.length)} ${tr('موضعًا')}'),
+                          _chip(context, '${ar(surahs.length)} ${tr('سورة')}'),
+                        ]),
                       ]),
                     ),
                   ]),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    _chip(context, '${ar(all.length)} ${tr('موضعًا')}'),
-                    const SizedBox(width: 6),
-                    _chip(context, '${ar(surahs.length)} ${tr('سورة')}'),
-                  ]),
+                  const SizedBox(height: 12),
+                  SoftButton(
+                    label: tr('اقرأ من الكتاب'),
+                    icon: Sf.menu_book_rounded,
+                    height: 48,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KitabScreen(id: kAsbabBook))),
+                  ),
                 ]),
               ),
             );

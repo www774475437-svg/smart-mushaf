@@ -2278,4 +2278,6 @@ const Map<String, String> kEnMore = {
   'تعذّر جلب هذه الصفحة بخط المصحف': 'This page could not be loaded in the mushaf’s hand',
   'تحقّق من الاتصال ثم أعد المحاولة. ما تفتحه من الصفحات يبقى في الهاتف.': 'Check your connection and try again. Pages you open stay on the phone.',
   'اعرضها مكتوبة الآن': 'Show it typed for now',
+  'اقرأ من الكتاب': 'Read from the book',
+  'المزيد من الرؤى': 'More insights',
 };

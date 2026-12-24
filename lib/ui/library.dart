@@ -79,6 +79,7 @@ const _knownAuthors = <String, String>{
   'الآجري': 'الآجري',
   'الجمزوري': 'الجمزوري',
   'ابن الجزري': 'ابن الجزري',
+  'القاسم بن سلام': 'أبو عبيد',
 };
 
 /// An author's name made short enough for a cover: the name he is known by; else the part before the

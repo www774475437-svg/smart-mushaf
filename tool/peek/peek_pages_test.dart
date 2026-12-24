@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smart_mushaf/data/kutub.dart';
 import 'package:smart_mushaf/data/layout.dart';
 import 'package:smart_mushaf/data/quran.dart';
 import 'package:smart_mushaf/services/settings.dart';
@@ -14,6 +15,7 @@ import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/ui/extras.dart';
 import 'package:smart_mushaf/ui/hifz_extras.dart';
+import 'package:smart_mushaf/ui/kutub.dart';
 import 'package:smart_mushaf/ui/memorize.dart';
 import 'package:smart_mushaf/ui/quiz.dart';
 import 'package:smart_mushaf/ui/smart_tafsir.dart';
@@ -110,6 +112,21 @@ void main() {
     await save('page_first_words');
     await open(const AsbabScreen());
     await save('page_asbab');
+    // the same narrations read as the book itself, opened from the head of the page
+    await open(const KitabScreen(id: kAsbabBook));
+    await t.pump(const Duration(milliseconds: 600));
+    await save('page_asbab_book');
+    try {
+      final bk = await t.runAsync(() => Kutub.I.open(kAsbabBook));
+      expect(bk, isNotNull);
+      expect(bk!.pages.length, QuranData.I.asbab.length);
+      expect(bk.heads.first.$1, 'سورة البقرة');
+      await open(KitabPageScreen(id: kAsbabBook, book: bk, start: 0));
+      await t.pump(const Duration(milliseconds: 600));
+      await save('page_asbab_read');
+    } catch (e) {
+      debugPrint('PEEK asbab book: $e');
+    }
     await open(const AchievementsScreen());
     await save('page_badges');
     t.takeException();
