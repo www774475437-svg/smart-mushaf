@@ -2397,4 +2397,11 @@ const Map<String, String> kEnMore = {
   'تيليجرام': "Telegram",
   'نسخ الرابط': "Copy link",
   'غير ذلك': "More",
+  'اسمك هنا': "Your name here",
+  'درجة النشر': "Sharing step",
+  'وانضمّ': "joined:",
+  'المشاركون': "Participants",
+  'كن أول المشاركين: سجّل اسمك فيظهر هنا.': "Be the first: register your name and it shows here.",
+  'يظهر اسمك وبلدك بين المشاركين، ووسيلة التواصل تصل إلى مطوّر التطبيق وحده.': "Your name and country show among the participants; your contact reaches the app's developer only.",
+  'مرة واحدة، فتُكتب البطاقة باسمك.': "Once, and the card is written in your name.",
 };

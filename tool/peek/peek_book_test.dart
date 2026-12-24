@@ -322,9 +322,21 @@ void main() {
         await sp.setString('umrahName', 'أحمد الزوكري');
         await sp.setString('refCode', 'k7m2x9qa');
       });
+      UmrahPeople.peek = const [('عبد الله الحاشدي', 'اليمن'), ('محمد العتيبي', 'السعودية'), ('يوسف بن علي', 'المغرب'), ('أنس الخطيب', 'مصر'), ('سالم الكثيري', 'عُمان')];
       await open(const UmrahScreen());
       await t.pump(const Duration(seconds: 3));
       await save('umrah');
+      try {
+        await t.drag(find.byType(ListView).first, const Offset(0, -430));
+        await t.pump(const Duration(milliseconds: 600));
+        await save('umrah2');
+      } catch (e) {
+        debugPrint('PEEK umrah2: $e');
+      }
+      await open(const UmrahScreen(), dark: true);
+      await t.pump(const Duration(seconds: 2));
+      await save('umrah_dark');
+      UmrahPeople.peek = null;
       await open(Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(16), child: PromoFace(title: PromoStore.I.title, text: PromoStore.I.text, button: 'شارك الآن', kaaba: true, note: 'بقي 20 يومًا')))));
       await save('umrah_card');
       PromoStore.I

@@ -123,3 +123,12 @@ match /mcodes/{code} {
 // bookings update: dev/sheikh keys also 'wali', and the student alone the key 'wali'; lessons read: (isMe(u) || isWali(u)) && state == 'done';
 // bookings/{u}/msgs/{m}: read dev/sheikh/student/guardian, create by the same with uid == his own and x under 2000, delete dev/sheikh;
 // mwali/{e}/kids/{u}: read by the verified email e; create/update by the student, the developer or the sheikh named in s; delete by any of those or by e.
+
+// 2026-12-24 (6) NOT PUBLISHED YET: those who take part in the Umrah contest, as everyone sees them (a name and a land only):
+match /umrah/{u} {
+  allow read: if true;
+  allow create, update: if isMe(u) && request.resource.data.keys().hasOnly(['n', 'c', 'at'])
+    && request.resource.data.n is string && request.resource.data.n.size() < 41
+    && request.resource.data.c is string && request.resource.data.c.size() < 41;
+  allow delete: if isMe(u) || isDev();
+}

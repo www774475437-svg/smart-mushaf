@@ -4,7 +4,7 @@ import '../services/promo.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
-import 'umrah.dart' show KaabaMark;
+import 'umrah.dart' show KiswahCard;
 
 /// «بطاقة الإعلان» in the developer's box: the card that stands first at the head of «تصفح» for
 /// everyone (the Umrah offers, or any announcement). He writes its words and its link, and shows or
@@ -148,7 +148,18 @@ class PromoFace extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              kaaba ? const KaabaMark(size: 52) : TintSquare(Sf.mosque_rounded, tone, size: 50),
+              kaaba
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Transform.rotate(
+                        angle: -0.10,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 10, offset: const Offset(0, 6))]),
+                          child: const KiswahCard(width: 78, name: '', code: ''),
+                        ),
+                      ),
+                    )
+                  : TintSquare(Sf.mosque_rounded, tone, size: 50),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
