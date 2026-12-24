@@ -17,6 +17,10 @@ import 'glass_sheet.dart';
 const IconData kNetIcon = Sf.wifi_rounded;
 const IconData kKeepIcon = Sf.download_for_offline_outlined;
 
+/// The colour of what is already on the phone: the mark of a surah that has been brought leans to green
+/// (the green of the «return to the reciter» button), so it is told at a glance from one heard over the network.
+Color keptGreen(bool dark) => dark ? const Color(0xFF34C759) : const Color(0xFF28A94B);
+
 /// The two ways of listening to a reciter, side by side: from the network, or kept on the phone.
 Future<void> showListenWays(BuildContext context,
     {required String title, required String sub, required String keepNote, required VoidCallback onNet, required VoidCallback onKeep, VoidCallback? onSample}) {
@@ -458,7 +462,7 @@ class WayMark extends StatelessWidget {
           HapticFeedback.mediumImpact();
           askListenWay(context);
         },
-        child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(0, 3, 6, 3), child: Icon(net ? kNetIcon : kKeepIcon, size: size, color: color)),
+        child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(0, 3, 6, 3), child: Icon(net ? kNetIcon : kKeepIcon, size: size, color: net ? color : keptGreen(color.computeLuminance() > 0.5))),
       ),
     );
   }

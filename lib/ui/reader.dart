@@ -626,8 +626,18 @@ class _MushafScreenState extends State<MushafScreen> {
                     if (n.depth > 1) return false;
                     if (n is ScrollStartNotification || (n is ScrollUpdateNotification && n.dragDetails != null)) {
                       _calm?.cancel();
-                      if (!_moving && AudioCtl.I.active) setState(() => _moving = true);
+                      // not at the very moment the page stirs: it waits a little, and draws itself small only
+                      // if the pages are still moving then, so a jump to a page or a quick turn does not
+                      // make it fold and open again in a blink
+                      if (!_moving && AudioCtl.I.active) {
+                        _stir ??= Timer(const Duration(milliseconds: 380), () {
+                          _stir = null;
+                          if (mounted && !_moving && AudioCtl.I.active) setState(() => _moving = true);
+                        });
+                      }
                     } else if (n is ScrollEndNotification) {
+                      _stir?.cancel();
+                      _stir = null;
                       _calm?.cancel();
                       _calm = Timer(const Duration(milliseconds: 1400), () {
                         if (mounted && _moving) setState(() => _moving = false);
@@ -740,6 +750,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   bool _moving = false;
   Timer? _calm;
+  Timer? _stir;
 
   // Two fingers on the mushaf page bring it closer or send it back (the page then flows and scrolls).
   final Map<int, Offset> _fingers = {};

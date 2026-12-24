@@ -561,7 +561,7 @@ class _Listen extends StatelessWidget {
       a.player.seek(to);
     }
 
-    Widget cell(IconData i, String label, VoidCallback f, {bool on = false, String? big}) => Expanded(
+    Widget cell(IconData i, String label, VoidCallback f, {bool on = false, String? big, Color? tone}) => Expanded(
           child: InkWell(
             onTap: () {
               HapticFeedback.selectionClick();
@@ -575,7 +575,7 @@ class _Listen extends StatelessWidget {
                   child: Center(
                     child: big != null
                         ? Text(big, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: on ? acc : ink))
-                        : Icon(i, size: 22, color: on ? acc : ink),
+                        : Icon(i, size: 22, color: tone ?? (on ? acc : ink)),
                   ),
                 ),
                 const SizedBox(height: 5),
@@ -672,7 +672,7 @@ class _Listen extends StatelessWidget {
                 } else if (dl == null) {
                   a.downloadSurah(r, s);
                 }
-              }, on: have || dl != null),
+              }, on: have || dl != null, tone: have ? keptGreen(dark) : null),
             ]),
             hair,
             Row(children: [

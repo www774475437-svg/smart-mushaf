@@ -445,7 +445,7 @@ class ReciterSurahsScreen extends StatelessWidget {
                                 child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(value: prog, strokeWidth: 3)),
                               )
                             else if (done)
-                              IconButton(tooltip: tr('احذفها من الجوال'), icon: Icon(Sf.check_circle_rounded, color: brown), onPressed: () => a.deleteSurah(r, s))
+                              IconButton(tooltip: tr('احذفها من الجوال'), icon: Icon(Sf.check_circle_rounded, color: keptGreen(isDark(context))), onPressed: () => a.deleteSurah(r, s))
                             else
                               IconButton(
                                 tooltip: tr('تنزيل'),
