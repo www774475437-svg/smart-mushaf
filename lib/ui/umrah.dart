@@ -507,6 +507,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
         const SizedBox(height: 4),
         Text(tr('يدخل السحب من بلغت درجته {n}، وكلما زادت درجته زادت فرصة فوزه. يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا.').replaceAll('{n}', _n(_per)), style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
         const SizedBox(height: 4),
+        Text(tr('ليس الفوز لصاحب أعلى درجة: كل من دخل السحب قد يفوز، ومن زادت درجته زادت فرصه.'), style: TextStyle(fontSize: 12.5, height: 1.7, fontWeight: FontWeight.w700, color: softInk(context))),
+        const SizedBox(height: 4),
+        Text(tr('لكل شخص جائزة واحدة. ومن فاز ولم يردّ على رسالة المطوّر خلال 7 أيام أُعيد السحب على جائزته.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+        const SizedBox(height: 4),
         Text(tr('والجوائز مستمرة بإذن الله: بعد كل سحب تبدأ مسابقة جديدة.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
         if (!ad.winnersShown && ad.drawTime != null)
           Padding(

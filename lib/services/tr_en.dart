@@ -2517,4 +2517,6 @@ const Map<String, String> kEnMore = {
   'بلا بلد': 'No country',
   'يظهر اسمك وحده': 'Only your name is shown',
   'يظهر الاسم الذي تكتبه بين المشاركين، والبلد إن اخترته. ووسيلة التواصل تصل إلى مطوّر التطبيق وحده ليراسلك إن فزت.': 'The name you write shows among the participants, and the country if you choose one. Your contact reaches the developer alone, to write to you if you win.',
+  'ليس الفوز لصاحب أعلى درجة: كل من دخل السحب قد يفوز، ومن زادت درجته زادت فرصه.': 'The highest score does not win by itself: everyone in the draw may win, and a higher score gives more chances.',
+  'لكل شخص جائزة واحدة. ومن فاز ولم يردّ على رسالة المطوّر خلال 7 أيام أُعيد السحب على جائزته.': 'One prize per person. A winner who does not answer the developer\'s message within 7 days has his prize drawn again.',
 };
