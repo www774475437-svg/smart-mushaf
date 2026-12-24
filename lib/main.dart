@@ -39,6 +39,7 @@ import 'ui/hifz_plan.dart';
 import 'ui/khatma.dart';
 import 'services/cloud.dart';
 import 'services/refs.dart';
+import 'services/err_log.dart';
 import 'ui/site_gate.dart';
 import 'ui/umrah.dart';
 import 'services/umrah_pts.dart';
@@ -99,6 +100,8 @@ Future<void> main() async {
   UseTime.I.start().then((_) {
     if (kDurarOn) Cloud.I.init().then((_) => Cloud.I.flushActivity());
   });
+  // the app's own faults are told to its developer (what failed and where; nothing of the reader's)
+  ErrLog.init();
   runApp(const SmartMushafApp());
   // the books he reads are read into memory while the app is idle, so opening them never stutters
   Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));
@@ -139,7 +142,7 @@ class SmartMushafApp extends StatelessWidget {
           themeMode: night ? ThemeMode.dark : ThemeMode.light,
           // a wide screen (iPad, an unfolded phone): the app keeps a phone's comfortable width in the middle
           navigatorKey: BarRoutes.navKey,
-          navigatorObservers: [BarRoutes.I],
+          navigatorObservers: [BarRoutes.I, ErrLog.nav],
           builder: (context, nav) => Demo.on
               ? DemoFinger(child: RepaintBoundary(key: shotKey, child: _frame(context, nav)))
               : AppSettings.shots

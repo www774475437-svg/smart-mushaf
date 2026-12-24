@@ -1,0 +1,202 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show PlatformDispatcher, AppLifecycleState;
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../ui/page_route.dart' as pr;
+import 'cloud.dart';
+import 'settings.dart';
+
+/// One fault as the developer sees it: its key, what failed, where, on which phone, in which version, how
+/// many times, and when last.
+typedef ErrRow = (String, String, String, String, String, int, int);
+
+/// The faults of the app, told to its developer so he can mend them before readers complain: what failed,
+/// on which page, on which kind of phone, and how many times. Nothing of what a reader reads or writes is
+/// sent. A fault that shuts the app while it is open is told the next time the app is opened.
+class ErrLog with WidgetsBindingObserver {
+  ErrLog._();
+  static final ErrLog I = ErrLog._();
+
+  /// Watches the pages as they open and close, so a fault can say where the reader was.
+  static final NavigatorObserver nav = _Nav();
+
+  static int _sent = 0;
+  static String _device = '';
+  static SharedPreferences? _p;
+  static Route<dynamic>? _top;
+
+  /// Faults that are the network's or the phone's, not the app's: they are not told.
+  static const _skip = ['overflowed', 'SocketException', 'ClientException', 'HandshakeException', 'TimeoutException', 'Failed host lookup', 'HTTP request failed', 'Connection closed', 'Connection reset', 'Software caused connection abort', 'PlayerInterruptedException', 'unavailable', 'network'];
+
+  /// The page in sight now, by its name in the code.
+  static String get where {
+    final r = _top;
+    return r is pr.MaterialPageRoute ? (r.pageName ?? '') : '';
+  }
+
+  static Future<void> init() async {
+    if (kIsWeb || AppSettings.shots) return;
+    try {
+      final old = FlutterError.onError;
+      FlutterError.onError = (d) {
+        old?.call(d);
+        note(d.exceptionAsString(), d.stack);
+      };
+      final oldP = PlatformDispatcher.instance.onError;
+      PlatformDispatcher.instance.onError = (e, st) {
+        note('$e', st);
+        return oldP?.call(e, st) ?? false;
+      };
+      WidgetsBinding.instance.addObserver(I);
+      final p = _p = await SharedPreferences.getInstance();
+      // the last time, the app ended while it was open and in sight: it was shut by a fault
+      if (p.getBool('errAlive') == true) {
+        final at = p.getString('errWhere') ?? '';
+        Future.delayed(const Duration(seconds: 6), () => _send('died|$at', 'توقف التطبيق وهو مفتوح', at));
+      }
+      await p.setBool('errAlive', true);
+      await p.setString('errWhere', '');
+    } catch (_) {}
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    // leaving the app by the reader's own hand is not a fault
+    _p?.setBool('errAlive', s == AppLifecycleState.resumed);
+  }
+
+  static void _moved() {
+    final w = where;
+    Future.delayed(const Duration(milliseconds: 600), () {
+      final now = where;
+      if (now == w || w.isEmpty) _p?.setString('errWhere', now);
+    });
+  }
+
+  /// A fault caught: told once a day from a phone, and no more than a few in one opening.
+  static void note(String msg, StackTrace? st) {
+    try {
+      if (_sent >= 4 || kIsWeb) return;
+      final m = msg.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (m.isEmpty || _skip.any(m.contains)) return;
+      var frame = '';
+      for (final l in '$st'.split('\n')) {
+        final i = l.indexOf('package:smart_mushaf/');
+        if (i >= 0) {
+          frame = l.substring(i + 21).replaceAll(')', '').trim();
+          break;
+        }
+      }
+      final at = [if (where.isNotEmpty) where, if (frame.isNotEmpty) frame].join(' • ');
+      _sent++;
+      _send('${m.replaceAll(RegExp(r'[0-9]+'), '#')}|$frame|${frame.isEmpty ? where : ''}', m, at);
+    } catch (_) {}
+  }
+
+  static String _key(String s) {
+    // a short steady mark of the fault (FNV-1a), so the same fault from many phones is one line with a count
+    var h = 0x811c9dc5;
+    for (final c in s.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    return 'e${h.toRadixString(16).padLeft(8, '0')}';
+  }
+
+  static Future<String> _dev() async {
+    if (_device.isNotEmpty) return _device;
+    try {
+      final ch = defaultTargetPlatform == TargetPlatform.android ? 'tibyan/icon' : (defaultTargetPlatform == TargetPlatform.iOS ? 'tibyan/mosques' : '');
+      if (ch.isNotEmpty) _device = (await MethodChannel(ch).invokeMethod<String>('device') ?? '').trim();
+    } catch (_) {}
+    if (_device.isEmpty) {
+      try {
+        _device = '${Platform.operatingSystem} ${Platform.operatingSystemVersion}';
+      } catch (_) {}
+    }
+    if (_device.length > 80) _device = _device.substring(0, 80);
+    return _device;
+  }
+
+  static Future<void> _send(String id, String msg, String at) async {
+    try {
+      final k = _key(id);
+      final p = _p ?? await SharedPreferences.getInstance();
+      final day = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+      if (p.getInt('err_$k') == day) return;
+      if (!await Cloud.core()) return;
+      const ver = String.fromEnvironment('VER', defaultValue: '');
+      String cut(String s, int n) => s.length > n ? s.substring(0, n) : s;
+      await FirebaseFirestore.instance.collection('errs').doc(k).set({
+        'm': cut(msg, 320),
+        'w': cut(at, 240),
+        'd': await _dev(),
+        'v': cut(ver, 24),
+        'u': Cloud.I.signedIn ? Cloud.I.uid : '',
+        'n': FieldValue.increment(1),
+        'at': DateTime.now().millisecondsSinceEpoch,
+      }, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+      await p.setInt('err_$k', day);
+    } catch (_) {}
+  }
+
+  /// For the developer: the faults, the latest first.
+  static Future<List<ErrRow>?> list() async {
+    try {
+      final q = await FirebaseFirestore.instance.collection('errs').orderBy('at', descending: true).limit(200).get();
+      return [
+        for (final d in q.docs)
+          (
+            d.id,
+            '${d.data()['m'] ?? ''}',
+            '${d.data()['w'] ?? ''}',
+            '${d.data()['d'] ?? ''}',
+            '${d.data()['v'] ?? ''}',
+            (d.data()['n'] as num?)?.toInt() ?? 1,
+            (d.data()['at'] as num?)?.toInt() ?? 0,
+          )
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A fault that was mended is taken off the list.
+  static Future<bool> drop(String id) async {
+    try {
+      await FirebaseFirestore.instance.collection('errs').doc(id).delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+class _Nav extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute) ErrLog._top = route;
+    ErrLog._moved();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute) ErrLog._top = previousRoute;
+    ErrLog._moved();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (identical(route, ErrLog._top)) ErrLog._top = previousRoute;
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (identical(oldRoute, ErrLog._top) || ErrLog._top == null) ErrLog._top = newRoute;
+  }
+}

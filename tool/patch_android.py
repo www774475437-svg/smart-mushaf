@@ -300,6 +300,10 @@ class MainActivity : AudioServiceActivity() {{
                     }} catch (e: Exception) {{ }}
                     result.success(car)
                 }}
+                "device" -> {{
+                    // the kind of phone and its system, for the report of a fault
+                    result.success(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + " • Android " + android.os.Build.VERSION.RELEASE)
+                }}
                 "free" -> {{
                     // how much room is left on the phone, in bytes (-1: not known)
                     var n = -1L

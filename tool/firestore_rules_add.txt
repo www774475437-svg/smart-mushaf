@@ -202,3 +202,24 @@ match /umrahPts/{u} {
     && request.resource.data.p == resource.data.p + (request.resource.data.a > resource.data.get('a', 0) ? 100 + ((request.resource.data.s == 7 && resource.data.get('w', 0) == 0) ? 700 : 0) + (request.resource.data.s % 30 == 0 ? 1500 : 0) : 0)
       + (request.resource.data.t > resource.data.get('t', 0) ? 30 : 0) + (request.resource.data.l > resource.data.get('l', 0) ? 50 : 0) + (request.resource.data.q > resource.data.get('q', 0) ? 100 : 0) + (request.resource.data.x > resource.data.get('x', 0) ? 150 : 0) + (request.resource.data.z > resource.data.get('z', 0) ? 20 : 0);
 }
+
+    // 2026-12-24 (10) NOT PUBLISHED YET: the app's own faults, sent by the app for the developer alone to read:
+    // m what failed, w where, d the kind of phone, v the version, u the account (or empty), n how many times, at when last.
+    // Anyone's app may add one or count one more on it; nothing else of it may be changed, and only the developer reads or removes.
+    match /errs/{k} {
+      allow read, delete: if isDev();
+      allow create: if request.resource.data.keys().hasOnly(['m', 'w', 'd', 'v', 'u', 'n', 'at'])
+        && request.resource.data.m is string && request.resource.data.m.size() <= 320
+        && request.resource.data.w is string && request.resource.data.w.size() <= 240
+        && request.resource.data.d is string && request.resource.data.d.size() <= 80
+        && request.resource.data.v is string && request.resource.data.v.size() <= 24
+        && request.resource.data.u is string && request.resource.data.u.size() <= 40
+        && request.resource.data.n == 1 && request.resource.data.at is int;
+      allow update: if request.resource.data.keys().hasOnly(['m', 'w', 'd', 'v', 'u', 'n', 'at'])
+        && request.resource.data.m is string && request.resource.data.m.size() <= 320
+        && request.resource.data.w is string && request.resource.data.w.size() <= 240
+        && request.resource.data.d is string && request.resource.data.d.size() <= 80
+        && request.resource.data.v is string && request.resource.data.v.size() <= 24
+        && request.resource.data.u is string && request.resource.data.u.size() <= 40
+        && request.resource.data.n == resource.data.n + 1 && request.resource.data.at is int;
+    }

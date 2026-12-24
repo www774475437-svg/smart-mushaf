@@ -12,6 +12,16 @@ import 'package:flutter/widgets.dart';
 class MaterialPageRoute<T> extends m.MaterialPageRoute<T> {
   MaterialPageRoute({required super.builder, super.settings, super.maintainState, super.fullscreenDialog, super.allowSnapshotting});
 
+  /// The name of the page this route shows, kept for the report of a fault: where the reader was.
+  String? pageName;
+
+  @override
+  Widget buildContent(BuildContext context) {
+    final w = super.buildContent(context);
+    pageName ??= w.runtimeType.toString();
+    return w;
+  }
+
   @override
   Duration get transitionDuration => const Duration(milliseconds: 460);
 

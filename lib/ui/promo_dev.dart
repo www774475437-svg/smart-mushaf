@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 
+import '../services/err_log.dart';
 import '../services/promo.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
@@ -318,6 +319,97 @@ class _UmrahFlagsScreenState extends State<UmrahFlagsScreen> {
                         const SizedBox(width: 10),
                         Expanded(child: SoftButton(label: tr('الاسم سليم'), soft: true, height: 44, onTap: () => _settle(e, false))),
                       ]),
+                    ]),
+                  ),
+                ),
+            ]),
+    );
+  }
+}
+
+/// «أعطال التطبيق»: for the developer alone. Every fault the app caught at its readers, one line for each
+/// kind: what failed, where, on which phone and version it was last seen, and how many times.
+class ErrsScreen extends StatefulWidget {
+  const ErrsScreen({super.key});
+  @override
+  State<ErrsScreen> createState() => _ErrsScreenState();
+}
+
+class _ErrsScreenState extends State<ErrsScreen> {
+  List<ErrRow>? _l;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final l = await ErrLog.list();
+    if (!mounted) return;
+    setState(() {
+      _l = l ?? const [];
+      _failed = l == null;
+    });
+  }
+
+  static String _day(int ms) {
+    if (ms <= 0) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final l = _l;
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('أعطال التطبيق'))),
+      body: l == null
+          ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)))
+          : ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, barRoom(context) + 24), children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                child: Text(tr('كل عطل التقطه التطبيق عند القرّاء: ما الذي تعطّل، وأين، وعلى أي هاتف، وكم مرة. لا يُرسل شيء مما يقرؤه القارئ أو يكتبه.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+              ),
+              if (l.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 48),
+                  child: Text(_failed ? tr('تعذّر الجلب، تأكد من الإنترنت') : tr('لا أعطال مسجّلة'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: soft)),
+                ),
+              for (final e in l)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: SoftCard(
+                    radius: 22,
+                    padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: Text(tr(e.$2), maxLines: 4, overflow: TextOverflow.ellipsis, textDirection: RegExp('[\u0600-\u06FF]').hasMatch(e.$2) ? TextDirection.rtl : TextDirection.ltr, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.5))),
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: brownOf(context).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                          child: Text('${ar(e.$6)} ${tr('مرة')}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brownOf(context), height: 1.3)),
+                        ),
+                      ]),
+                      const SizedBox(height: 6),
+                      if (e.$3.isNotEmpty) Text('${tr('أين')}: ${e.$3}', textDirection: TextDirection.rtl, style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+                      if (e.$4.isNotEmpty) Text('${tr('الهاتف')}: ${e.$4}', style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+                      Text([if (e.$5.isNotEmpty) '${tr('الإصدار')} ${e.$5}', if (e.$7 > 0) '${tr('آخر مرة')} ${_day(e.$7)}'].join(' • '), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+                      const SizedBox(height: 10),
+                      SoftButton(
+                          label: tr('أُصلح، احذفه من القائمة'),
+                          soft: true,
+                          height: 44,
+                          onTap: () async {
+                            final ok = await ErrLog.drop(e.$1);
+                            if (!mounted) return;
+                            if (!ok) return toast(context, tr('تعذّر الحفظ، تأكد من الإنترنت'));
+                            setState(() => _l = [...?_l]..remove(e));
+                          }),
                     ]),
                   ),
                 ),

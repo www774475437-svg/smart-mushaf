@@ -816,6 +816,12 @@ class DevBoxScreen extends StatelessWidget {
                       title: tr('بلاغات أسماء المسابقة'),
                       subtitle: tr('كل اسم وكم بلّغوا عنه، تحذفه أو تبقيه'),
                       onTap: () => go(const UmrahFlagsScreen())),
+                  GroupTile(
+                      icon: Sf.error_outline_rounded,
+                      color: const Color(0xFFB3261E),
+                      title: tr('أعطال التطبيق'),
+                      subtitle: tr('ما الذي تعطّل عند القرّاء، وأين، وعلى أي هاتف، وكم مرة'),
+                      onTap: () => go(const ErrsScreen())),
                 ]),
                 GroupCard(title: tr('الإشراف'), children: [
                   GroupTile(

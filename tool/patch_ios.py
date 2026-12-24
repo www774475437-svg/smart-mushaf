@@ -248,6 +248,14 @@ class MosqueSearchChannel: NSObject, FlutterPlugin {
       result(mark())
       return
     }
+    if call.method == "device" {
+      // the kind of phone and its system, for the report of a fault (no name of the reader's, no mark of the phone)
+      var u = utsname()
+      uname(&u)
+      let m = withUnsafePointer(to: &u.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) } }
+      result(m + " • iOS " + UIDevice.current.systemVersion)
+      return
+    }
     if call.method == "free" {
       // how much room is left on the phone for what the reader asks to keep, in bytes (-1: not known)
       var n: Int64 = -1
