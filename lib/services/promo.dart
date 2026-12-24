@@ -10,16 +10,18 @@ class PromoStore extends ChangeNotifier {
   PromoStore._();
   static final PromoStore I = PromoStore._();
 
-  bool on = false;
-  String title = '', text = '', button = '', link = '';
+  // Until the developer writes his own card from his box, the Umrah contest stands in its place (he
+  // asked that it show): its prize, its last day and how the winner is chosen are his to write.
+  bool on = true;
+  String title = 'مسابقة العمرة', text = 'انشر «تبيان القرآن» برابطك وسجّل اسمك، لعلك تكون من ضيوف الرحمن.', button = 'شارك الآن', link = '';
 
   /// The card is the Umrah contest: its button opens the contest's page inside the app (how to take
   /// part, the reader's own link and what came of it, and his registration) rather than a link.
-  bool umrah = false;
+  bool umrah = true;
 
   /// The contest's conditions as the developer wrote them: the prize, its last day, how the winner
   /// is chosen.
-  String terms = '';
+  String terms = 'تُعلن هنا الجائزة وآخر يوم وطريقة اختيار الفائز قبل بدء المسابقة.';
 
   /// The contest's last day as the developer wrote it (2027-01-31), or empty.
   String ends = '';
@@ -40,6 +42,8 @@ class PromoStore extends ChangeNotifier {
     if (_sub != null) return;
     try {
       _sub = FirebaseFirestore.instance.collection('config').doc('promo').snapshots().listen((d) {
+        // nothing written yet: the card stays as it stands above
+        if (!d.exists) return;
         final m = d.data() ?? const <String, dynamic>{};
         on = m['on'] == true;
         title = '${m['title'] ?? ''}';
