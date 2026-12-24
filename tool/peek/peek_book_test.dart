@@ -22,6 +22,8 @@ import 'package:smart_mushaf/ui/reciter_sheet.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
+import 'package:smart_mushaf/ui/library.dart';
+import 'package:smart_mushaf/services/durar_store.dart';
 import 'package:smart_mushaf/ui/search.dart';
 import 'package:smart_mushaf/ui/qibla.dart';
 import 'package:smart_mushaf/services/promo.dart';
@@ -342,6 +344,15 @@ void main() {
       PromoStore.I
         ..on = false
         ..umrah = false;
+      try {
+        await t.runAsync(() => DurarStore.I.load());
+        await open(const Scaffold(body: SafeArea(child: LibraryHeadPeek())));
+        await save('lib_head');
+        await open(const Scaffold(body: SafeArea(child: LibraryHeadPeek())), dark: true);
+        await save('lib_head_dark');
+      } catch (e) {
+        debugPrint('PEEK lib head: $e');
+      }
       await open(const Scaffold(body: QiblaPeek()));
       await save('qibla_dial');
       // the search: the assistant's row, the ayah named outright, the surahs and the ayahs

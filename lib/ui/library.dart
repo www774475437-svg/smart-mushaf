@@ -1319,3 +1319,11 @@ class _DurarFaceState extends State<_DurarFace> {
     );
   }
 }
+
+/// For the pictures taken of the app's pages: the head of the library as it stands, «درر» first and
+/// the mushaf under it.
+class LibraryHeadPeek extends StatelessWidget {
+  const LibraryHeadPeek({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(children: const [_DurarFace(), _NowReading(lp: 83, books: [])]);
+}
