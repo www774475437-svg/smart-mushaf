@@ -209,18 +209,20 @@ class _UmrahScreenState extends State<UmrahScreen> {
         Row(children: [
           Container(width: 4, height: 16, decoration: BoxDecoration(color: brown, borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 8),
-          Expanded(child: Text('${tr('درجة النشر')} ${_n(n)} ${tr('من')} ${_n(_top)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
-          Text(n >= _marks.last ? tr('بلغتَ أعلى درجة') : '${tr('بقي')} ${_n(next - n)} ${tr('لتبلغ')} ${_n(next)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+          Expanded(child: Text(tr('درجة النشر'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
+          Text('${_n(n)} ${tr('من')} ${_n(_top)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown)),
         ]),
         const SizedBox(height: 11),
         ClipRRect(
           borderRadius: BorderRadius.circular(3),
           child: Stack(children: [
             Container(height: 5, color: brown.withValues(alpha: 0.12)),
-            FractionallySizedBox(widthFactor: _loading ? 0 : math.max(t, n > 0 ? 0.04 : 0.0), child: Container(height: 5, color: brown)),
+            Align(alignment: AlignmentDirectional.centerStart, child: FractionallySizedBox(widthFactor: _loading ? 0 : math.max(t, n > 0 ? 0.04 : 0.0), child: Container(height: 5, color: brown))),
           ]),
         ),
         const SizedBox(height: 9),
+        Text(n >= _marks.last ? tr('بلغتَ أعلى درجة') : '${tr('بقي')} ${_n(next - n)} ${tr('لتبلغ')} ${_n(next)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+        const SizedBox(height: 2),
         Text(tr('100 درجة لكل من فتح رابطك، و1,000 لكل من انضمّ به'), style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
       ]),
     );
