@@ -434,7 +434,7 @@ void main() {
       try {
         Widget row(double? got, bool dark) => Padding(
               padding: const EdgeInsets.all(16),
-              child: WaitRim(on: true, got: got, radius: 26, dark: dark, child: Glass(dark: dark, radius: 26, child: const SizedBox(height: 52, width: double.infinity))),
+              child: WaitRim(on: true, got: got, radius: 26, dark: dark, foot: true, child: Glass(dark: dark, radius: 26, child: const SizedBox(height: 52, width: double.infinity))),
             );
         await open(Scaffold(body: SafeArea(child: Column(children: [row(null, false), row(0.62, false), const Padding(padding: EdgeInsets.all(20), child: KiswahCard(width: 330, name: 'أحمد الزوكري', code: 'K7M2X9QA'))]))));
         await t.pump(const Duration(milliseconds: 900));

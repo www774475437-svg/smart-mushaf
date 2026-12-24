@@ -139,6 +139,7 @@ class MiniPlayer extends StatelessWidget {
         got: a.bringing,
         radius: 21,
         dark: dark,
+        foot: true,
         child: Glass(
         dark: dark,
         radius: 21,
@@ -183,6 +184,7 @@ class MiniPlayer extends StatelessWidget {
           got: a.bringing,
           radius: 26,
           dark: dark,
+          foot: true,
           child: Glass(
           dark: dark,
           radius: 26,

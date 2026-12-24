@@ -343,7 +343,11 @@ class WaitRim extends StatefulWidget {
   final double radius;
   final bool dark;
   final Widget child;
-  const WaitRim({super.key, required this.on, this.got, required this.radius, required this.dark, required this.child});
+
+  /// On the bar of the small player the light does not go round: it is a gleam along the foot only, where
+  /// it also settles when the sound comes.
+  final bool foot;
+  const WaitRim({super.key, required this.on, this.got, required this.radius, required this.dark, required this.child, this.foot = false});
   @override
   State<WaitRim> createState() => _WaitRimState();
 }
@@ -380,17 +384,17 @@ class _WaitRimState extends State<WaitRim> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        foregroundPainter: _RimPaint(run: _run, sink: _sink, on: widget.on, got: widget.got, radius: widget.radius, dark: widget.dark),
+        foregroundPainter: _RimPaint(run: _run, sink: _sink, on: widget.on, got: widget.got, radius: widget.radius, dark: widget.dark, foot: widget.foot),
         child: widget.child,
       );
 }
 
 class _RimPaint extends CustomPainter {
   final Animation<double> run, sink;
-  final bool on, dark;
+  final bool on, dark, foot;
   final double? got;
   final double radius;
-  _RimPaint({required this.run, required this.sink, required this.on, required this.got, required this.radius, required this.dark}) : super(repaint: Listenable.merge([run, sink]));
+  _RimPaint({required this.run, required this.sink, required this.on, required this.got, required this.radius, required this.dark, this.foot = false}) : super(repaint: Listenable.merge([run, sink]));
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -409,6 +413,32 @@ class _RimPaint extends CustomPainter {
       final l = Offset(s.width / 2 - half, y), r = Offset(s.width / 2 + half, y);
       canvas.drawLine(l, r, pen(5, tone.withValues(alpha: 0.30 * f), 3));
       canvas.drawLine(l, r, pen(1.6, tone.withValues(alpha: 0.95 * f)));
+      return;
+    }
+    if (foot) {
+      // along the foot only: a faint bed, what has come of the sound lit on it, and a gleam that runs
+      // over it from one end to the other, soft where it comes in and where it goes out
+      final x0 = (radius * 0.8).clamp(6.0, s.width / 2), x1 = s.width - x0, y = s.height - 1;
+      final span = x1 - x0;
+      if (span <= 0) return;
+      double inX(double x) => x < x0 ? x0 : (x > x1 ? x1 : x);
+      canvas.drawLine(Offset(x0, y), Offset(x1, y), pen(1.2, tone.withValues(alpha: 0.20)));
+      final g = got;
+      if (g != null && g > 0) canvas.drawLine(Offset(x1, y), Offset(x1 - span * g.clamp(0.0, 1.0), y), pen(1.8, tone.withValues(alpha: 0.75)));
+      const n = 16;
+      final long = span * 0.34;
+      final hx = x1 + long * 0.1 - (span + long * 1.1) * run.value;
+      final ga = inX(hx), gb = inX(hx + long * 0.5);
+      if (gb - ga > 0.5) canvas.drawLine(Offset(ga, y), Offset(gb, y), pen(5.5, tone.withValues(alpha: 0.26), 3.5));
+      for (var i = 0; i < n; i++) {
+        final v = (i + 1) / n;
+        final a = inX(hx + long * (1 - i / n)), b = inX(hx + long * (1 - (i + 1) / n) - 0.6);
+        if (a - b > 0.2) canvas.drawLine(Offset(a, y), Offset(b, y), pen(1.0 + 1.2 * v, tone.withValues(alpha: v * v)));
+      }
+      if (hx > x0 && hx < x1) {
+        canvas.drawCircle(Offset(hx, y), 3.2, Paint()..color = tone.withValues(alpha: 0.5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
+        canvas.drawCircle(Offset(hx, y), 1.5, Paint()..color = Colors.white);
+      }
       return;
     }
     final m = (Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(0.9), Radius.circular(radius)))).computeMetrics().first;
