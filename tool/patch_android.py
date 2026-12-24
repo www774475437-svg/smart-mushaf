@@ -300,6 +300,14 @@ class MainActivity : AudioServiceActivity() {{
                     }} catch (e: Exception) {{ }}
                     result.success(car)
                 }}
+                "free" -> {{
+                    // how much room is left on the phone, in bytes (-1: not known)
+                    var n = -1L
+                    try {{
+                        n = android.os.StatFs(filesDir.path).availableBytes
+                    }} catch (e: Exception) {{ }}
+                    result.success(n)
+                }}
                 "mark" -> {{
                     // the system's own mark of this phone for this app: it stays when the app is deleted and installed again
                     var m = ""

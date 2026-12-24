@@ -265,7 +265,10 @@ class MiniPlayer extends StatelessWidget {
                 left: 24,
                 right: 24,
                 bottom: 3,
-                child: StreamBuilder<Duration>(
+                // while the sound is waited for, the same line shows how far it has come
+                child: a.waiting
+                    ? LoadLine(ink: ink, dark: dark)
+                    : StreamBuilder<Duration>(
                   stream: a.player.positionStream,
                   builder: (context, snap) {
                     final pos = snap.data ?? Duration.zero;
@@ -606,7 +609,17 @@ class _Listen extends StatelessWidget {
         ),
         if (line.isNotEmpty) Text(line, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: soft)),
         const SizedBox(height: 4),
-        WaitText(align: TextAlign.center, style: TextStyle(fontSize: 13, color: acc, fontWeight: FontWeight.w700)),
+        // the way the recitation comes by (pressed long, it gives the two ways), and the waiting with how far it has come
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          WayMark(color: acc, size: 16),
+          Flexible(child: WaitText(pct: true, align: TextAlign.center, style: TextStyle(fontSize: 13, color: acc, fontWeight: FontWeight.w700))),
+        ]),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          child: a.waiting
+              ? Padding(padding: const EdgeInsets.fromLTRB(70, 7, 70, 0), child: LoadLine(ink: ink, dark: dark, height: 3))
+              : const SizedBox(width: double.infinity),
+        ),
         const SizedBox(height: 18),
         const _Scrub(),
         const SizedBox(height: 10),

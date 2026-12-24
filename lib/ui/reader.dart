@@ -24,6 +24,7 @@ import '../data/layout.dart';
 import 'books.dart';
 import 'khatma.dart';
 import 'watch_card.dart';
+import 'listen_way.dart';
 import 'common.dart';
 import 'glass_sheet.dart';
 import 'fihris.dart';
@@ -1981,6 +1982,19 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                   subtitle: Text(tr('بعد كل سورة تبدأ التي تليها وحدها، حتى آخر المصحف'), style: const TextStyle(fontSize: 11.5)),
                   value: st.continueNext,
                   onChanged: (v) => st.continueNext = v,
+                ),
+                // the way of listening to what is not on the phone: small here, the same two cards as its window
+                const SizedBox(height: 6),
+                Text(tr('طريقة الاستماع'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                ListenWayCards(compact: true, way: st.numOf('listenWay', 0).clamp(0, 1), onChanged: (v) => st.setNum('listenWay', v)),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(tr('اعتمد هذه الطريقة في الاستماع'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  subtitle: Text(tr('إن أطفأته سُئلت عنها كلما شغّلت تلاوة ليست في جهازك'), style: const TextStyle(fontSize: 11.5)),
+                  value: st.numOf('listenWayFixed', 0) == 1,
+                  onChanged: (v) => st.setNum('listenWayFixed', v ? 1 : 0),
                 ),
                 // the phone on its side shows the mushaf open, two pages facing each other, unless turned off here
                 SwitchListTile(

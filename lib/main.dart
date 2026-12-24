@@ -267,9 +267,15 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     final e = AudioCtl.I.error;
     if (e == _lastErr) return;
     _lastErr = e;
-    if (e != null && mounted && (e.contains('الإنترنت') || e.contains('الاتصال'))) showNetNotice(context);
-    // a surah the reciter has not recorded: the same notice in the middle, with a muted voice
-    if (e != null && mounted && e.contains('غير متوفرة')) showNoSurahNotice(context);
+    if (e != null && mounted && (e.contains('الإنترنت') || e.contains('الاتصال'))) {
+      showNetNotice(context);
+    } else if (e != null && mounted && e.contains('غير متوفرة')) {
+      // a surah the reciter has not recorded: the same notice in the middle, with a muted voice
+      showNoSurahNotice(context);
+    } else if (e != null && mounted) {
+      // any other fault says its own reason (a phone that is full, a recording that did not open), not the network's
+      showNetNotice(context, icon: e.contains('مساحة') ? Sf.error_outline_rounded : Sf.info_outline_rounded, text: tr(e));
+    }
   }
 
   @override

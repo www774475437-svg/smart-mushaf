@@ -391,6 +391,31 @@ void main() {
         await t.pump();
         await t.pump(const Duration(milliseconds: 700));
         await save('listen_ways');
+        // the new window of the two ways, rising from the foot, and the line that fills as the surah comes
+        Widget line(double? got, bool dark) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Glass(
+                  dark: dark,
+                  radius: 26,
+                  child: SizedBox(
+                      height: 52,
+                      child: Stack(children: [
+                        Center(child: Text(got == null ? 'جارٍ التحميل من الإنترنت…' : 'جارٍ التنزيل… ${(got * 100).round()}%', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
+                        Positioned(left: 24, right: 24, bottom: 3, child: LoadLine(ink: Colors.black, dark: dark, peek: got)),
+                      ]))),
+            );
+        await open(Scaffold(
+            body: Builder(
+                builder: (c) => SafeArea(
+                        child: Column(children: [
+                      line(0.43, false),
+                      line(null, false),
+                      TextButton(onPressed: () => pickListenWay(c, 'ماهر المعيقلي • سورة الكهف', way: 1), child: const Text('y')),
+                    ])))));
+        await t.tap(find.text('y'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 700));
+        await save('listen_window');
       } catch (e) {
         debugPrint('PEEK rim: $e');
       }

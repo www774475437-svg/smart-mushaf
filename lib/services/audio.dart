@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show rootBundle, MethodChannel;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -23,6 +23,9 @@ import '../ui/app_icon.dart' show AppIconSwitch, kAppIcons;
 /// What is shown runs this many ms ahead of the file, as the sound reaches the ear a little after the
 /// player says it is there (as the Chroma site shows it).
 const int kSoundLead = 70;
+
+/// Said when the phone has no room left for what was asked to be kept on it.
+const String kNoRoom = 'مساحة الهاتف لا تكفي. احذف شيئًا من جهازك ثم حاول';
 
 class AudioCtl extends ChangeNotifier {
   AudioCtl._();
@@ -82,6 +85,15 @@ class AudioCtl extends ChangeNotifier {
     return s == null || r == null ? null : downloads['${r.id}|$s'];
   }
 
+  /// The way of listening is fixed: asked no more, and followed by itself.
+  bool get wayFixed => AppSettings.I.numOf('listenWayFixed', 0) == 1;
+
+  /// The way he chose last. 0: from the network, 1: brought to the phone first and heard from there.
+  int get way => AppSettings.I.numOf('listenWay', 0);
+
+  /// The playing now beginning follows the surah before it by itself: it asks nothing, and goes the way of that one.
+  bool _auto = false;
+
   /// The reciters whose listening was already asked about: from the network, or kept on the phone.
   Set<String>? _asked;
 
@@ -91,14 +103,24 @@ class AudioCtl extends ChangeNotifier {
   /// The next playing asks nothing (a sample heard while choosing a reciter).
   bool noAsk = false;
 
+  /// A recitation that is not on the phone has begun. With the way fixed (or when it only follows the
+  /// surah before it) his way is taken without a question; otherwise the two ways are put to him, each time.
   Future<void> _maybeAsk(Reciter r, int s, bool goesOn) async {
-    final skip = noAsk;
+    final skip = noAsk, auto = _auto;
     noAsk = false;
-    if (skip || !goesOn || _docs.isEmpty || isSurahDownloaded(r, s)) return;
+    _auto = false;
+    if (skip || !goesOn || kIsWeb || _docs.isEmpty || isSurahDownloaded(r, s)) return;
     final k = _open;
-    final p = await SharedPreferences.getInstance();
-    _asked ??= (p.getStringList('listenWays') ?? const <String>[]).toSet();
-    if (_asked!.contains(r.name) || k != _open || !active) return;
+    if (wayFixed || auto) {
+      if (way == 1) {
+        Future.microtask(() {
+          if (k == _open && active) bringThenPlay();
+        });
+      }
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (k != _open || !active) return;
     askWay = true;
     notifyListeners();
   }
@@ -125,7 +147,7 @@ class AudioCtl extends ChangeNotifier {
     if (k != _open) return;
     if (!isSurahDownloaded(r, s)) {
       _opening = false;
-      error ??= 'تعذّر تنزيل السورة، تأكد من الاتصال بالإنترنت';
+      error ??= 'تعذّر تنزيل السورة. حاول مرة أخرى بعد قليل';
       active = false;
       currentG = null;
       surahPlaying = null;
@@ -236,6 +258,80 @@ class AudioCtl extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// The room left on the phone, in bytes; null where it cannot be known.
+  Future<int?> freeRoom() async {
+    try {
+      if (kIsWeb) return null;
+      final ch = defaultTargetPlatform == TargetPlatform.android ? 'tibyan/icon' : (defaultTargetPlatform == TargetPlatform.iOS ? 'tibyan/mosques' : '');
+      if (ch.isEmpty) return null;
+      final n = await MethodChannel(ch).invokeMethod<num>('free');
+      return n == null || n < 0 ? null : n.toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _isFull(Object e) => e is FileSystemException && (e.osError?.errorCode == 28 || '$e'.contains('No space'));
+  static FileSystemException _full() => const FileSystemException('No space left on device', '', OSError('No space left on device', 28));
+
+  /// Whether the network answers now; true where that cannot be asked.
+  Future<bool> _online() async {
+    if (kIsWeb) return true;
+    try {
+      final l = await InternetAddress.lookup('cdn.mp3quran.net').timeout(const Duration(seconds: 5));
+      return l.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// What went wrong, said as it is: the phone is full, the network is away, or the recording did not open.
+  Future<String> _why(Object e, String what) async {
+    if (_isFull(e)) return kNoRoom;
+    if (!await _online()) return '$what، تأكد من الاتصال بالإنترنت';
+    return '$what. حاول مرة أخرى بعد قليل';
+  }
+
+  /// A playing that did not open: nothing is left as if it played, and its true reason is said.
+  Future<void> _failed(int k, Object e, String what, void Function() clear) async {
+    _opening = false;
+    active = false;
+    clear();
+    notifyListeners();
+    final w = await _why(e, what);
+    if (k != _open) return;
+    error = w;
+    notifyListeners();
+  }
+
+  /// A recording kept on the phone and whole enough to be one: a file left empty by a full phone is as none.
+  bool _kept(String path) {
+    try {
+      final f = File(path);
+      return f.existsSync() && f.lengthSync() > 1024;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Written whole or not at all: under another name first, then given its own.
+  Future<void> _put(File f, List<int> bytes) async {
+    final t = File('${f.path}.tmp');
+    try {
+      await t.writeAsBytes(bytes, flush: true);
+      await t.rename(f.path);
+    } catch (_) {
+      try {
+        if (await t.exists()) await t.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  /// Whether the recording's files are of a bitrate that changes: there a jump into the middle lands
+  /// seconds off unless the phone reads the file's real timing first (الشيخ يحيى الحجوري, and what the Chroma site keeps).
+  bool _loose(Reciter r) => r.id == Reciters.I.hajuri.id || (r.readId ?? 0) >= 90000;
+
   String _safe(String id) => id.replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');
   String _dir(Reciter r) => '$_docs/audio/${_safe(r.id)}';
   String localAyah(Reciter r, int s, int a) => '${_dir(r)}/${pad3(s)}${pad3(a)}.mp3';
@@ -248,12 +344,12 @@ class AudioCtl extends ChangeNotifier {
   /// [precise]: a whole surah whose words are lit by their times. Such files are of variable bitrate, and
   /// a phone that jumps into the middle of one only guesses where it landed (seconds off, deep in a long
   /// surah), so the lit word ran behind the voice. Here the phone reads the file's real timing instead:
-  /// the iPhone always, Android when the file is on the phone (from the network it would read the file
-  /// from its start before playing).
-  AudioSource _src(String local, String url, String title, String artist, {bool precise = false}) {
+  /// when the file is on the phone, always; from the network only on the iPhone and only for the files that
+  /// need it ([fromNet]), since it reads the whole file before the first sound and a long surah then waits long.
+  AudioSource _src(String local, String url, String title, String artist, {bool precise = false, bool fromNet = true}) {
     final tag = MediaItem(id: '${_tagN++}:$url', title: title, artist: artist, album: 'تبيان القرآن', artUri: _art);
-    final here = _docs.isNotEmpty && File(local).existsSync();
-    if (precise) {
+    final here = _docs.isNotEmpty && _kept(local);
+    if (precise && (here || fromNet)) {
       return ProgressiveAudioSource(here ? Uri.file(local) : Uri.parse(url),
           tag: tag,
           options: ProgressiveAudioSourceOptions(
@@ -270,9 +366,9 @@ class AudioCtl extends ChangeNotifier {
     if (_docs.isEmpty) return false;
     if (r.perAyah) {
       final q = QuranData.I;
-      return File(localAyah(r, s, q.surahCount[s])).existsSync() && File(localAyah(r, s, 1)).existsSync();
+      return _kept(localAyah(r, s, q.surahCount[s])) && _kept(localAyah(r, s, 1));
     }
-    return File(localSurah(r, s)).existsSync();
+    return _kept(localSurah(r, s));
   }
 
   /// Plays ayahs [fromG..toG] with the current reciter.
@@ -346,15 +442,11 @@ class AudioCtl extends ChangeNotifier {
       player.play();
     } catch (e) {
       if (k != _open) return;
-      _opening = false;
-      error = 'تعذّر تشغيل التلاوة، تأكد من الاتصال بالإنترنت';
-      active = false;
-      currentG = null;
-      notifyListeners();
+      await _failed(k, e, 'تعذّر تشغيل التلاوة', () => currentG = null);
     }
   }
 
-  Future<void> playSurah(int s, {Reciter? reciter}) async {
+  Future<void> playSurah(int s, {Reciter? reciter, bool again = false}) async {
     final r = reciter ?? Reciters.I.current;
     _selId = r.id;
     final q = QuranData.I;
@@ -383,18 +475,32 @@ class AudioCtl extends ChangeNotifier {
       await player.stop();
       await player.setLoopMode(AppSettings.I.repeatRange == 0 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(AppSettings.I.speed);
-      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: WordTiming.I.has(r)));
+      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: WordTiming.I.has(r), fromNet: _loose(r)));
       if (len != null) SurahDur.I.record(r, s, len);
       if (k != _open) return;
       _opening = false;
       player.play();
     } catch (e) {
       if (k != _open) return;
-      _opening = false;
-      error = 'تعذّر تشغيل السورة، تأكد من الاتصال بالإنترنت';
-      active = false;
-      surahPlaying = null;
-      notifyListeners();
+      if (!again && e is PlayerException && _dropBroken(r, s)) {
+        // the copy on the phone did not open: it is dropped, and the surah comes from the network
+        noAsk = true;
+        return playSurah(s, reciter: reciter, again: true);
+      }
+      await _failed(k, e, 'تعذّر تشغيل السورة', () => surahPlaying = null);
+    }
+  }
+
+  /// A whole surah kept on the phone that did not open is removed, so the next try takes it from the network.
+  bool _dropBroken(Reciter r, int s) {
+    try {
+      if (_docs.isEmpty || r.perAyah) return false;
+      final f = File(localSurah(r, s));
+      if (!f.existsSync()) return false;
+      f.deleteSync();
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -423,48 +529,54 @@ class AudioCtl extends ChangeNotifier {
     }
     File? f;
     if (_docs.isNotEmpty) f = File('$_docs/timing_${_safe(r.id)}_$s.json');
-    String? body;
-    try {
-      if (f != null && await f.exists()) body = await f.readAsString();
-    } catch (_) {}
-    if (body == null) {
+    List<List<int>>? read(String body) {
       try {
-        final res = await http
-            .get(Uri.parse((r.readId ?? 0) >= 90000
-                // a recitation the Chroma site keeps itself: its ayah times are there
-                ? 'https://chromaquran.com/rt/${r.id.split(':').last}/${pad3(s)}.json'
-                : 'https://mp3quran.net/api/v3/ayat_timing?surah=$s&read=${r.readId}'))
-            .timeout(const Duration(seconds: 25));
-        if (res.statusCode == 200) {
-          body = utf8.decode(res.bodyBytes);
-          try {
-            await f?.writeAsString(body);
-          } catch (_) {}
+        final j = jsonDecode(body);
+        final list = j is List ? j : ((j as Map)['data'] ?? j['timing'] ?? []) as List;
+        final out = <List<int>>[];
+        for (final e in list) {
+          final m = e as Map<String, dynamic>;
+          out.add([
+            (m['ayah'] as num).toInt(),
+            (m['start_time'] as num).toInt(),
+            (m['end_time'] as num).toInt(),
+          ]);
         }
-      } catch (_) {}
-    }
-    if (body == null) return null;
-    try {
-      final j = jsonDecode(body);
-      final list = j is List ? j : ((j as Map)['data'] ?? j['timing'] ?? []) as List;
-      final out = <List<int>>[];
-      for (final e in list) {
-        final m = e as Map<String, dynamic>;
-        out.add([
-          (m['ayah'] as num).toInt(),
-          (m['start_time'] as num).toInt(),
-          (m['end_time'] as num).toInt(),
-        ]);
+        return out.isEmpty ? null : out;
+      } catch (_) {
+        return null;
       }
-      if (out.isEmpty) return null;
-      _timingCache[key] = out;
-      return out;
+    }
+
+    try {
+      if (f != null && await f.exists()) {
+        final out = read(await f.readAsString());
+        if (out != null) return _timingCache[key] = out;
+        // what was kept is not whole (a phone that was full, a write cut short): it is dropped and brought again
+        await f.delete();
+      }
+    } catch (_) {}
+    try {
+      final res = await http
+          .get(Uri.parse((r.readId ?? 0) >= 90000
+              // a recitation the Chroma site keeps itself: its ayah times are there
+              ? 'https://chromaquran.com/rt/${r.id.split(':').last}/${pad3(s)}.json'
+              : 'https://mp3quran.net/api/v3/ayat_timing?surah=$s&read=${r.readId}'))
+          .timeout(const Duration(seconds: 25));
+      if (res.statusCode != 200) return null;
+      final body = utf8.decode(res.bodyBytes);
+      final out = read(body);
+      if (out == null) return null;
+      try {
+        if (f != null) await _put(f, utf8.encode(body));
+      } catch (_) {}
+      return _timingCache[key] = out;
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> _playTimed(Reciter r, int fromG, int toG, bool continueAfter, {bool fallback = false}) async {
+  Future<void> _playTimed(Reciter r, int fromG, int toG, bool continueAfter, {bool fallback = false, bool again = false}) async {
     final q = QuranData.I;
     final st = AppSettings.I;
     final s = q.ayahs[fromG].s;
@@ -486,11 +598,7 @@ class AudioCtl extends ChangeNotifier {
       return;
     }
     if (t == null) {
-      _opening = false;
-      error = 'تعذّر تحميل توقيت الآيات لهذا القارئ، تأكد من الإنترنت أو اختر قارئًا آخر';
-      active = false;
-      currentG = null;
-      notifyListeners();
+      await _failed(k, Exception('timing'), 'تعذّر تحميل توقيت الآيات لهذا القارئ', () => currentG = null);
       return;
     }
     _maybeAsk(r, s, continueAfter);
@@ -515,7 +623,7 @@ class AudioCtl extends ChangeNotifier {
       _timing = null;
       await player.setLoopMode(st.repeatRange == 0 && whole && a1 <= 1 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(st.speed);
-      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: true),
+      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: true, fromNet: _loose(r)),
           initialPosition: Duration(milliseconds: from));
       if (len != null) SurahDur.I.record(r, s, len);
       if (k != _open) return;
@@ -527,12 +635,14 @@ class AudioCtl extends ChangeNotifier {
       player.play();
     } catch (e) {
       if (k != _open) return;
-      _opening = false;
-      error = 'تعذّر تشغيل التلاوة، تأكد من الاتصال بالإنترنت';
-      active = false;
-      currentG = null;
-      _timing = null;
-      notifyListeners();
+      if (!again && e is PlayerException && _dropBroken(r, s)) {
+        noAsk = true;
+        return _playTimed(r, fromG, toG, continueAfter, fallback: fallback, again: true);
+      }
+      await _failed(k, e, 'تعذّر تشغيل التلاوة', () {
+        currentG = null;
+        _timing = null;
+      });
     }
   }
 
@@ -629,12 +739,14 @@ class AudioCtl extends ChangeNotifier {
           next++;
         }
         if (next <= 114) {
+          _auto = true;
           playSurah(next, reciter: r);
           return;
         }
       } else if (_lastG >= 0 && _lastG < 6235) {
         final nextG = _lastG + 1;
         final s = q.ayahs[nextG].s;
+        _auto = true;
         playRange(nextG, q.surahEndG(s), continueAfter: true);
         return;
       }
@@ -682,11 +794,7 @@ class AudioCtl extends ChangeNotifier {
       player.play();
     } catch (e) {
       if (k != _open) return;
-      _opening = false;
-      error = 'تعذّر تشغيل التسجيل، تأكد من الاتصال بالإنترنت';
-      active = false;
-      customTitle = null;
-      notifyListeners();
+      await _failed(k, e, 'تعذّر تشغيل التسجيل', () => customTitle = null);
     }
   }
 
@@ -866,62 +974,86 @@ class AudioCtl extends ChangeNotifier {
     downloads[key] = 0;
     notifyListeners();
     try {
+      // a phone nearly full is told so before anything is brought
+      final room = await freeRoom();
+      if (room != null && room < 30 * 1024 * 1024) throw _full();
       await Directory(_dir(r)).create(recursive: true);
       if (r.perAyah) {
         final n = QuranData.I.surahCount[s];
         for (var a = 1; a <= n; a++) {
           final f = File(localAyah(r, s, a));
-          if (!await f.exists()) {
+          if (!_kept(f.path)) {
             final res = await http.get(Uri.parse(r.ayahUrl(s, a))).timeout(const Duration(seconds: 60));
             if (res.statusCode != 200) throw Exception('http');
-            await f.writeAsBytes(res.bodyBytes);
+            await _put(f, res.bodyBytes);
           }
           downloads[key] = a / n;
           notifyListeners();
         }
         final b = File(localAyah(r, 1, 1));
-        if (!await b.exists()) {
+        if (!_kept(b.path)) {
           final res = await http.get(Uri.parse(r.ayahUrl(1, 1))).timeout(const Duration(seconds: 60));
-          if (res.statusCode == 200) await b.writeAsBytes(res.bodyBytes);
+          if (res.statusCode == 200) await _put(b, res.bodyBytes);
         }
       } else {
         final f = File(localSurah(r, s));
-        if (!await f.exists()) {
-          // written as it comes, so how far it has come is known; it takes its name only when whole
+        if (!_kept(f.path)) {
+          // written as it comes, so how far it has come is known; it takes its name only when whole.
+          // What came before a cut stays, and the next try goes on from there.
           final part = File('${f.path}.part');
+          var had = 0;
+          try {
+            if (await part.exists()) had = await part.length();
+          } catch (_) {}
           final client = http.Client();
           IOSink? out;
+          var keep = false;
           try {
-            final res = await client.send(http.Request('GET', Uri.parse(r.surahUrl(s)))).timeout(const Duration(seconds: 60));
-            if (res.statusCode != 200) throw Exception('http');
-            final all = res.contentLength ?? 0;
-            var got = 0, told = 0;
-            out = part.openWrite();
+            final req = http.Request('GET', Uri.parse(r.surahUrl(s)));
+            if (had > 0) req.headers['Range'] = 'bytes=$had-';
+            final res = await client.send(req).timeout(const Duration(seconds: 60));
+            if (res.statusCode != 200 && res.statusCode != 206) throw Exception('http');
+            final on = res.statusCode == 206 && had > 0;
+            if (!on) had = 0;
+            final rest = res.contentLength ?? 0;
+            final all = rest > 0 ? had + rest : 0;
+            if (room != null && rest > 0 && room < rest + 20 * 1024 * 1024) throw _full();
+            var got = had, told = -1;
+            out = part.openWrite(mode: on ? FileMode.append : FileMode.write);
+            keep = true;
             await for (final b in res.stream.timeout(const Duration(seconds: 60))) {
               out.add(b);
               got += b.length;
               final c = all > 0 ? got * 100 ~/ all : 0;
               if (c != told) {
                 told = c;
-                downloads[key] = (got / all).clamp(0.0, 1.0);
+                if (all > 0) downloads[key] = (got / all).clamp(0.0, 1.0);
                 notifyListeners();
               }
             }
+            await out.flush();
             await out.close();
             out = null;
             if (got == 0 || (all > 0 && got < all)) throw Exception('cut');
             await part.rename(f.path);
+            keep = false;
+          } catch (e) {
+            // a full phone keeps nothing half-brought: the room goes back to the reader
+            if (_isFull(e)) keep = false;
+            rethrow;
           } finally {
             try {
               await out?.close();
-              if (await part.exists()) await part.delete();
+            } catch (_) {}
+            try {
+              if (!keep && await part.exists()) await part.delete();
             } catch (_) {}
             client.close();
           }
         }
       }
-    } catch (_) {
-      error = 'تعذّر تنزيل السورة، تأكد من الاتصال بالإنترنت';
+    } catch (e) {
+      error = await _why(e, 'تعذّر تنزيل السورة');
     }
     downloads.remove(key);
     notifyListeners();

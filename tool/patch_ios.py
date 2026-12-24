@@ -248,6 +248,16 @@ class MosqueSearchChannel: NSObject, FlutterPlugin {
       result(mark())
       return
     }
+    if call.method == "free" {
+      // how much room is left on the phone for what the reader asks to keep, in bytes (-1: not known)
+      var n: Int64 = -1
+      if let v = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+         let c = v.volumeAvailableCapacityForImportantUsage {
+        n = c
+      }
+      result(NSNumber(value: n))
+      return
+    }
     if call.method == "route", let m = call.arguments as? [String: Any] {
       route(m, result)
       return
