@@ -1,0 +1,121 @@
+name: Alhashidi Android
+
+# Builds the Android version of «الشيخ فيصل الحاشدي» (its code lives in the alhashidi repository), signed with
+# its own key. The key is made here once and kept encrypted in signing/ (opened only by the KEY_PASSWORD
+# secret, like the Apple keys). With play=yes the bundle goes to Google Play through the play-upload account.
+on:
+  workflow_dispatch:
+    inputs:
+      play:
+        description: 'send to Google Play (yes/no)'
+        default: 'no'
+      track:
+        default: 'alpha'
+      status:
+        default: 'completed'
+      listing:
+        description: 'send the store page (yes/no)'
+        default: 'yes'
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: alhashidi-android
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            signing
+      - name: The app's code
+        run: |
+          git clone -q --depth 1 https://github.com/www774475437-svg/alhashidi app
+          git clone -q --depth 1 -b store-art https://github.com/www774475437-svg/alhashidi app/shots || mkdir app/shots
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: The signing key (made once, kept encrypted in this repository)
+        run: |
+          set -e
+          [ -n "$KEY_PASSWORD" ] || { echo "::error::no KEY_PASSWORD secret"; exit 1; }
+          mkdir -p ~/.alhashidi-key
+          F=signing/alhashidi_android.tar.enc
+          if [ -f "$F" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$F" -pass env:KEY_PASSWORD | tar -C ~/.alhashidi-key -xf -
+            echo "the kept key was opened"
+          else
+            PASS=$(openssl rand -hex 16)
+            echo -n "$PASS" > ~/.alhashidi-key/pass
+            keytool -genkeypair -keystore ~/.alhashidi-key/release.jks -storepass "$PASS" -keypass "$PASS" \
+              -alias alhashidi -keyalg RSA -keysize 2048 -validity 12000 \
+              -dname "CN=Abu Abdulrahman Al-Athari, O=Alhashidi, C=US"
+            tar -C ~/.alhashidi-key -cf "$RUNNER_TEMP/k.tar" release.jks pass
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -in "$RUNNER_TEMP/k.tar" -out "$F" -pass env:KEY_PASSWORD
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$F" -pass env:KEY_PASSWORD | cmp - "$RUNNER_TEMP/k.tar"
+            keytool -exportcert -rfc -keystore ~/.alhashidi-key/release.jks -storepass "$PASS" -alias alhashidi > signing/alhashidi_android.pem
+            rm -f "$RUNNER_TEMP/k.tar"
+            git config user.name "${{ github.repository_owner }}"
+            git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+            git add "$F" signing/alhashidi_android.pem
+            git commit -q -m "مفتاح توقيع أندرويد لتطبيق الشيخ فيصل الحاشدي محفوظ مشفّراً [skip ci]"
+            for i in 1 2 3 4; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
+            git log -1 --format=%s | grep -q "الحاشدي" && echo "a new key was made and kept"
+          fi
+          keytool -list -v -keystore ~/.alhashidi-key/release.jks -storepass "$(cat ~/.alhashidi-key/pass)" | grep -E "SHA1:|SHA256:"
+
+      - name: Build
+        working-directory: app
+        run: |
+          flutter create --org com.abualathari --project-name alhashidi --platforms android . > /dev/null
+          rm -rf test
+          pip install -q pillow
+          export KEY_PATH=$HOME/.alhashidi-key/release.jks
+          export KEY_PASS=$(cat ~/.alhashidi-key/pass)
+          python3 tool/patch_android.py | grep -v storePassword
+          flutter pub get > /dev/null
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib | tail -2
+          N=$((10 + ${{ github.run_number }}))
+          flutter build apk --release --target-platform android-arm,android-arm64 --build-number=$N --dart-define=BUILD=$N
+          flutter build appbundle --release --build-number=$N --dart-define=BUILD=$N
+          mkdir -p "$RUNNER_TEMP/out"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/out/alhashidi-$N.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/alhashidi-$N.aab"
+          ls -la "$RUNNER_TEMP/out"
+          echo "AAB=$RUNNER_TEMP/out/alhashidi-$N.aab" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alhashidi-android
+          path: ${{ runner.temp }}/out/
+          retention-days: 30
+
+      - uses: google-github-actions/auth@v2
+        if: inputs.play == 'yes'
+        with:
+          workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Send to Google Play
+        if: inputs.play == 'yes'
+        working-directory: app
+        env:
+          LISTING: ${{ inputs.listing }}
+          TRACK: ${{ inputs.track }}
+          STATUS: ${{ inputs.status }}
+          TESTERS_FROM: com.abualathari.sada
+        run: |
+          python3 -m pip install google-auth requests -q
+          python3 tool/play.py

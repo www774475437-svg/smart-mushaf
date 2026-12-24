@@ -1,0 +1,31 @@
+name: Alhashidi App Store page
+
+# The App Store page of «الشيخ فيصل الحاشدي» (its texts, pictures and script live in the alhashidi repository),
+# through this account's App Store Connect key, which is kept here.
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: look / prepare / submit / cancel
+        default: look
+      min_build:
+        description: the first build number that may be attached
+        required: false
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      PHONE: ${{ secrets.REVIEW_PHONE }}
+      DO: ${{ inputs.do }}
+      MIN_BUILD: ${{ inputs.min_build }}
+    steps:
+      - run: |
+          git clone -q --depth 1 https://github.com/www774475437-svg/alhashidi app
+          git clone -q --depth 1 -b store-art https://github.com/www774475437-svg/alhashidi app/shots || mkdir app/shots
+          pip install -q pyjwt cryptography
+          cd app && python3 tool/store.py
