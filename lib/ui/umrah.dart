@@ -167,6 +167,12 @@ class UmrahPeople {
   }
 }
 
+/// Whether the page of the prizes is in sight now: it stands in the bar as one of the sections, so the bar
+/// marks it, a second press opens no second page, and another section takes its place at once.
+final ValueNotifier<bool> umrahOpen = ValueNotifier<bool>(false);
+int umrahShown = 0;
+Route<dynamic>? umrahRoute;
+
 /// «مسابقة العمرة»: the page behind the developer's card at the head of «تصفح». At its head stands the
 /// House in a real picture; under it the reader's own card of taking part, made as the cloth of the Kaaba is made (black, its gold belt, its
 /// door), set in a niche of stone; it leans under the finger. Under it, on a sheet of the page's own
@@ -200,13 +206,24 @@ class _UmrahScreenState extends State<UmrahScreen> {
     super.initState();
     Cloud.I.addListener(_again);
     PromoStore.I.addListener(_again);
+    umrahShown++;
+    scheduleMicrotask(() => umrahOpen.value = umrahShown > 0);
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    umrahRoute = ModalRoute.of(context);
   }
 
   @override
   void dispose() {
     Cloud.I.removeListener(_again);
     PromoStore.I.removeListener(_again);
+    umrahShown = math.max(0, umrahShown - 1);
+    if (umrahShown == 0) umrahRoute = null;
+    scheduleMicrotask(() => umrahOpen.value = umrahShown > 0);
     _sc.dispose();
     _name.dispose();
     _land.dispose();
@@ -561,6 +578,11 @@ class _UmrahScreenState extends State<UmrahScreen> {
     return SoftCard(
       radius: 28,
       tint: _cInvite,
+      padding: EdgeInsets.zero,
+      child: Stack(children: [
+        // fine rings at the card's far corner, as the circling round the House
+        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Rings(brown.withValues(alpha: isDark(context) ? 0.16 : 0.11), const Alignment(-1.25, -1.5), 12, 0.13)))),
+        Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -601,6 +623,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
         // one thing to do: register first, then share
         GoldButton(label: tr(_done ? 'انشر رابطك' : 'سجّل مشاركتك'), icon: _done ? Sf.ios_share_rounded : Sf.check_rounded, onTap: _done ? _share : _toForm),
       ]),
+        ),
+      ]),
     );
   }
 
@@ -608,12 +632,12 @@ class _UmrahScreenState extends State<UmrahScreen> {
   Widget _streakCard() {
     final soft = softInk(context);
     final d = UmrahPts.streak;
-    final c = _cUse;
+    final c = brownOf(context);
     return SoftCard(
       radius: 24,
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _head(tr('مداومتك'), end: Text('${ar(d)} ${tr('يومًا متتاليًا')}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: isDark(context) ? Color.lerp(c, Colors.white, 0.45) : c))),
+        _head(tr('مداومتك'), end: Text('${ar(d)} ${tr('يومًا متتاليًا')}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: c))),
         const SizedBox(height: 12),
         Row(children: [
           for (var i = 1; i <= 7; i++) ...[
@@ -626,7 +650,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   color: i <= d ? c : c.withValues(alpha: isDark(context) ? 0.20 : 0.10),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(ar(i), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, height: 1.2, color: i <= d ? Colors.white : (isDark(context) ? Color.lerp(c, Colors.white, 0.45) : c))),
+                child: Text(ar(i), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, height: 1.2, color: i <= d ? (isDark(context) ? const Color(0xFF1B1408) : Colors.white) : c)),
               ),
             ),
             if (i < 7) const SizedBox(width: 6),
@@ -999,9 +1023,28 @@ class _LivePaint extends CustomPainter {
     }
 
     final k = dark ? 1.5 : 1.0;
-    light(const Color(0xFFB8862F), 0.18 + 0.16 * math.sin(a), 0.46 + 0.07 * math.cos(a * 2), 0.95, 0.17 * k);
-    light(const Color(0xFF3E7A66), 0.86 + 0.12 * math.cos(a), 0.66 + 0.09 * math.sin(a), 0.85, 0.11 * k);
-    light(const Color(0xFF8C3B6A), 0.52 + 0.22 * math.sin(a + 2.1), 0.94 + 0.05 * math.cos(a), 0.9, 0.08 * k);
+    // one family of colour: the app's gold and its warm kin
+    light(const Color(0xFFB8862F), 0.16 + 0.16 * math.sin(a), 0.44 + 0.07 * math.cos(a * 2), 0.95, 0.17 * k);
+    light(const Color(0xFFD9B36A), 0.88 + 0.12 * math.cos(a), 0.68 + 0.09 * math.sin(a), 0.85, 0.12 * k);
+    light(const Color(0xFF8A5E24), 0.50 + 0.22 * math.sin(a + 2.1), 0.96 + 0.05 * math.cos(a), 0.9, 0.09 * k);
+    // fine rings going out from where the House stands, as those who circle it: each a hair's width, fainter
+    // the farther it is, all of them drifting outward so slowly that the page is never still
+    final c = Offset(s.width * 0.5, s.width * 0.42);
+    final gold = dark ? const Color(0xFFE5C78A) : const Color(0xFF9A6B1F);
+    const n = 15;
+    final step = s.width * 0.115;
+    final drift = (t.value * 4) % 1.0;
+    for (var i = 0; i < n; i++) {
+      final r = step * (i + 1 + drift);
+      final far = (r / (step * (n + 1))).clamp(0.0, 1.0);
+      final near = (r / (step * 1.6)).clamp(0.0, 1.0);
+      final al = (dark ? 0.20 : 0.15) * (1 - far) * near;
+      if (al <= 0.004) continue;
+      canvas.drawOval(Rect.fromCenter(center: c, width: r * 2, height: r * 2 * 0.62), Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = gold.withValues(alpha: al));
+    }
   }
 
   @override
@@ -1041,15 +1084,16 @@ class _PrizeCardsState extends State<_PrizeCards> {
 
   @override
   Widget build(BuildContext context) {
-    final faces = <(String, String, IconData, Color, Color)>[
-      (tr('عمرة كاملة'), tr('لفائز واحد'), Sf.mosque_rounded, const Color(0xFF16130E), const Color(0xFF4A3A1C)),
-      (tr('تأشيرة عمرة'), tr('لفائز واحد، التأشيرة وحدها'), Sf.badge_outlined, const Color(0xFF12362F), const Color(0xFF2B6A5A)),
-      (tr('100 دولار'), tr('للفائز الثالث'), Sf.payments_rounded, const Color(0xFF5A3E14), const Color(0xFFB8862F)),
-      (tr('100 دولار'), tr('للفائز الرابع'), Sf.payments_rounded, const Color(0xFF3B2A4A), const Color(0xFF8C3B6A)),
+    // one family of colour, as the cloth of the House: near black warming toward bronze from the first prize to the last
+    final faces = <(String, String, int, Color, Color)>[
+      (tr('عمرة كاملة'), tr('لفائز واحد'), 0, const Color(0xFF100E0B), const Color(0xFF2E2414)),
+      (tr('تأشيرة عمرة'), tr('لفائز واحد، التأشيرة وحدها'), 1, const Color(0xFF17130D), const Color(0xFF3A2D18)),
+      (tr('100 دولار'), tr('للفائز الثالث'), 2, const Color(0xFF1E180F), const Color(0xFF47361B)),
+      (tr('100 دولار'), tr('للفائز الرابع'), 2, const Color(0xFF241C11), const Color(0xFF54401F)),
     ];
-    const cream = Color(0xFFF3E6C4);
+    const gold = Color(0xFFE3C489);
     return SizedBox(
-      height: 172,
+      height: 178,
       child: PageView.builder(
         controller: _pc,
         clipBehavior: Clip.none,
@@ -1059,7 +1103,7 @@ class _PrizeCardsState extends State<_PrizeCards> {
           builder: (context, child) {
             final page = _pc.hasClients && _pc.position.haveDimensions ? (_pc.page ?? 0.0) : 0.0;
             final v = (1 - (page - i).abs()).clamp(0.0, 1.0);
-            return Transform.scale(scale: 0.9 + 0.1 * v, child: Opacity(opacity: 0.6 + 0.4 * v, child: child));
+            return Transform.scale(scale: 0.9 + 0.1 * v, child: Opacity(opacity: 0.62 + 0.38 * v, child: child));
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
@@ -1067,28 +1111,34 @@ class _PrizeCardsState extends State<_PrizeCards> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(26),
                 gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [faces[i].$4, faces[i].$5]),
-                boxShadow: [BoxShadow(color: faces[i].$4.withValues(alpha: 0.30), blurRadius: 18, offset: const Offset(0, 8))],
+                boxShadow: [BoxShadow(color: const Color(0xFF100E0B).withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 8))],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(26),
                 child: Stack(children: [
-                  // a large faint mark of the prize, at the card's far corner
-                  PositionedDirectional(end: -18, bottom: -22, child: Icon(faces[i].$3, size: 128, color: Colors.white.withValues(alpha: 0.07))),
+                  // fine rings from the far corner, and a hairline of gold set in from the edge
+                  Positioned.fill(child: CustomPaint(painter: _Rings(gold.withValues(alpha: 0.20), const Alignment(-1.1, 1.5), 11, 0.14))),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.all(7),
+                      child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withValues(alpha: 0.34), width: 0.8))),
+                    ),
+                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
-                          child: Text('${tr('الجائزة')} ${ar(i + 1)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cream, height: 1.3)),
-                        ),
-                        const Spacer(),
-                        Icon(faces[i].$3, size: 24, color: cream),
-                      ]),
-                      const Spacer(),
-                      Text(faces[i].$1, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Colors.white, height: 1.3)),
-                      Text(faces[i].$2, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.72), height: 1.6)),
+                    padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${tr('الجائزة')} ${ar(i + 1)}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: gold.withValues(alpha: 0.85), height: 1.3)),
+                          const SizedBox(height: 5),
+                          Container(width: 26, height: 1, color: gold.withValues(alpha: 0.55)),
+                          const Spacer(),
+                          FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(faces[i].$1, maxLines: 1, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Color(0xFFFBF3DF), height: 1.3))),
+                          Text(faces[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: gold.withValues(alpha: 0.72), height: 1.7)),
+                        ]),
+                      ),
+                      const SizedBox(width: 10),
+                      CustomPaint(size: const Size(66, 66), painter: _LineMark(faces[i].$3, gold)),
                     ]),
                   ),
                 ]),
@@ -1099,6 +1149,92 @@ class _PrizeCardsState extends State<_PrizeCards> {
       ),
     );
   }
+}
+
+/// Fine rings going out from a point at or beyond a corner: the circling round the House, a hair's width each.
+class _Rings extends CustomPainter {
+  final Color color;
+  final Alignment from;
+  final int count;
+
+  /// The space between two rings, as a part of the width.
+  final double step;
+  _Rings(this.color, this.from, this.count, this.step);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final c = from.alongSize(s);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    for (var i = 1; i <= count; i++) {
+      p.color = color.withValues(alpha: color.a * (1 - (i - 1) / count));
+      canvas.drawCircle(c, s.width * step * i, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rings o) => o.color != color || o.from != from || o.count != count || o.step != step;
+}
+
+/// The marks of the prizes, drawn by hand in one fine line so they are of one family: the House seen from
+/// its corner (0), a traveller's paper with its seal (1), a note of money (2).
+class _LineMark extends CustomPainter {
+  final int kind;
+  final Color color;
+  _LineMark(this.kind, this.color);
+  @override
+  void paint(Canvas canvas, Size z) {
+    final s = z.width;
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.026
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final thin = Paint()
+      ..color = color.withValues(alpha: color.a * 0.7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.017
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    Path line(List<double> v, {bool close = false}) {
+      final p = Path()..moveTo(s * v[0], s * v[1]);
+      for (var i = 2; i < v.length; i += 2) {
+        p.lineTo(s * v[i], s * v[i + 1]);
+      }
+      if (close) p.close();
+      return p;
+    }
+
+    if (kind == 0) {
+      canvas.drawPath(line([0.50, 0.13, 0.86, 0.31, 0.86, 0.71, 0.50, 0.89, 0.14, 0.71, 0.14, 0.31], close: true), pen);
+      canvas.drawPath(line([0.14, 0.31, 0.50, 0.49, 0.86, 0.31]), pen);
+      canvas.drawLine(Offset(s * 0.50, s * 0.49), Offset(s * 0.50, s * 0.89), pen);
+      // the belt: two fine lines round both faces
+      canvas.drawPath(line([0.14, 0.415, 0.50, 0.595, 0.86, 0.415]), thin);
+      canvas.drawPath(line([0.14, 0.475, 0.50, 0.655, 0.86, 0.475]), thin);
+      // the door, on one face
+      canvas.drawPath(line([0.625, 0.827, 0.625, 0.70, 0.745, 0.64, 0.745, 0.767]), thin);
+    } else if (kind == 1) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(s * 0.22, s * 0.12, s * 0.78, s * 0.88), Radius.circular(s * 0.07)), pen);
+      // its seal: the round of the world, in three fine lines
+      final c = Offset(s * 0.50, s * 0.40);
+      canvas.drawCircle(c, s * 0.15, thin);
+      canvas.drawOval(Rect.fromCenter(center: c, width: s * 0.13, height: s * 0.30), thin);
+      canvas.drawLine(Offset(s * 0.35, s * 0.40), Offset(s * 0.65, s * 0.40), thin);
+      canvas.drawLine(Offset(s * 0.36, s * 0.67), Offset(s * 0.64, s * 0.67), thin);
+      canvas.drawLine(Offset(s * 0.42, s * 0.75), Offset(s * 0.58, s * 0.75), thin);
+    } else {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(s * 0.10, s * 0.27, s * 0.90, s * 0.73), Radius.circular(s * 0.06)), pen);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(s * 0.16, s * 0.33, s * 0.84, s * 0.67), Radius.circular(s * 0.03)), thin);
+      canvas.drawCircle(Offset(s * 0.50, s * 0.50), s * 0.105, thin);
+      canvas.drawLine(Offset(s * 0.24, s * 0.50), Offset(s * 0.31, s * 0.50), thin);
+      canvas.drawLine(Offset(s * 0.69, s * 0.50), Offset(s * 0.76, s * 0.50), thin);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LineMark o) => o.kind != kind || o.color != color;
 }
 
 /// Those who take part, passing one after another: three names in sight, the next rising from below.

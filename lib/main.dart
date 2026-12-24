@@ -62,7 +62,11 @@ Future<void> main() async {
   // before anything of the reader's is written: is this phone new to the app? (the Umrah contest counts only new phones)
   await Refs.stamp();
   await AppSettings.I.init();
-  onUmrahTab = () => BarRoutes.navKey.currentState?.push(MaterialPageRoute(builder: (_) => const UmrahScreen()));
+  onUmrahTab = () {
+    // already in sight: a second press opens no second page
+    if (umrahShown > 0) return;
+    BarRoutes.navKey.currentState?.push(_SectionRoute(builder: (_) => const UmrahScreen()));
+  };
   // The interface's language. On the very first opening it is the phone's own language (Arabic
   // and English are inside the app; another language waits a moment for its pack); he changes
   // it from the top of the welcome page. Store pictures are taken in Arabic unless UILANG says otherwise.
@@ -112,6 +116,18 @@ Future<void> main() async {
 }
 
 /// The phone went light or dark: the app follows when the reader asked it to.
+/// A page that stands in the bar as a section does («الجوائز»): it comes and goes in its place at once, as the
+/// sections do, with no growing, shrinking or dimming of what is under it.
+class _SectionRoute<T> extends MaterialPageRoute<T> {
+  _SectionRoute({required super.builder});
+  @override
+  Duration get transitionDuration => Duration.zero;
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => child;
+}
+
 class _Bright with WidgetsBindingObserver {
   @override
   void didChangePlatformBrightness() => AppSettings.I.poke();
@@ -583,12 +599,15 @@ class _WithBar extends StatelessWidget {
                                   valueListenable: rootTab,
                                   builder: (context, tab, _) => ValueListenableBuilder<bool>(
                                    valueListenable: b.solo,
-                                   builder: (context, solo, _) => NavPill(
+                                   // while the prizes' page is in sight the bar marks its place, as it does a section's
+                                   builder: (context, solo, _) => ValueListenableBuilder<bool>(
+                                    valueListenable: umrahOpen,
+                                    builder: (context, prizes, _) => NavPill(
                                     key: ValueKey(b.gen),
-                                    selected: tab,
+                                    selected: prizes ? kTabUmrah : tab,
                                     collapsed: small,
                                     solo: solo,
-                                    showSearch: tab == kTabMushaf,
+                                    showSearch: tab == kTabMushaf && !prizes,
                                     onExpand: () {
                                       b.small.value = false;
                                       // over a page with its own tools the bar opens for a moment, then folds again
@@ -612,6 +631,14 @@ class _WithBar extends StatelessWidget {
                                           return;
                                         }
                                       }
+                                      // from the prizes' page another section takes its place at once, as between two
+                                      // sections: the page does not shrink away over a dark ground
+                                      final pr = umrahRoute, nav = BarRoutes.navKey.currentState;
+                                      if (prizes && pr != null && nav != null && pr.isActive && pr.isCurrent) {
+                                        nav.removeRoute(pr);
+                                        navRequest.value = i;
+                                        return;
+                                      }
                                       if (i == tab && small) {
                                         b.small.value = false;
                                         return;
@@ -620,6 +647,7 @@ class _WithBar extends StatelessWidget {
                                     },
                                     onSearch: () => _push(const SearchScreen()),
                                     onMic: () => _push(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true)),
+                                   ),
                                    ),
                                   ),
                                 ),
