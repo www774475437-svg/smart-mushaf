@@ -41,30 +41,54 @@ void showAskTrial(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (c) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SheetHeader(title: tr('نسخة تجريبية'), onClose: () => Navigator.pop(c)),
-          for (final (icon, text) in [
-            (Sf.info_outline_rounded, 'مساعد تبيان في أول أمره: قد يخطئ في الجواب أو في مكان شيء من التطبيق.'),
-            (Sf.menu_book_rounded, 'يجيب من دليل التطبيق ومن كتبه، ويذكر الآية بموضعها والتطبيق يعرضها من مصحفه.'),
-            (Sf.school_rounded, 'هو للإرشاد والتيسير، لا للفتوى: في الأحكام ومسائل الخلاف ارجع إلى أهل العلم.'),
-            (Sf.person_outline_rounded, 'اسمك ومحادثاتك تبقى في هاتفك وحده، وتجدها في «محادثاتي»، وتمحو منها ما شئت.'),
-          ])
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TintSquare(icon, kAskTone, size: 34),
-                const SizedBox(width: 12),
-                Expanded(child: Text(tr(text), style: const TextStyle(fontSize: 14.5, height: 1.75))),
+    isScrollControlled: true,
+    builder: (c) {
+      const points = [
+        (Sf.info_outline_rounded, 'قد يخطئ', 'في الجواب، أو في مكان شيء من التطبيق. تحقّق مما يهمّك.'),
+        (Sf.menu_book_rounded, 'يجيب من كتب التطبيق', 'ومن دليله، ويذكر الآية بموضعها، والتطبيق يعرضها من مصحفه.'),
+        (Sf.school_rounded, 'للإرشاد لا للفتوى', 'في الأحكام ومسائل الخلاف ارجع إلى أهل العلم.'),
+        (Sf.person_outline_rounded, 'محادثاتك في هاتفك وحده', 'تجدها في «محادثاتي»، وتثبّت منها وتمحو ما شئت.'),
+      ];
+      final soft = softInk(c);
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SheetHeader(title: tr('مساعد تبيان'), sub: tr('نسخة تجريبية'), onClose: () => Navigator.pop(c)),
+            const SizedBox(height: 4),
+            SoftCard(
+              radius: 24,
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < points.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: Theme.of(c).colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(color: kAskTone.withValues(alpha: isDark(c) ? 0.26 : 0.11), shape: BoxShape.circle),
+                        child: Icon(points[i].$1, size: 20, color: isDark(c) ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr(points[i].$2), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5)),
+                          Text(tr(points[i].$3), style: TextStyle(fontSize: 13.5, height: 1.7, color: soft)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ],
               ]),
             ),
-          const SizedBox(height: 8),
-          SoftButton(label: tr('فهمت'), height: 48, onTap: () => Navigator.pop(c)),
-        ]),
-      ),
-    ),
+            const SizedBox(height: 14),
+            SoftButton(label: tr('فهمت'), height: 50, onTap: () => Navigator.pop(c)),
+          ]),
+        ),
+      );
+    },
   );
 }
 
@@ -198,124 +222,61 @@ class _AskScreenState extends State<AskScreen> {
     _g = null;
   }
 
-  /// «محادثاتي»: his talks kept on the phone, the newest first; a press goes back to one.
-  void _talks() {
+  /// «محادثاتي»: the page of his talks, as the great assistants keep theirs.
+  void _talks() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AskTalksScreen()));
+
+  /// A few questions to begin with, from the small lamp beside the place of writing.
+  void _ideas() {
     showModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => ListenableBuilder(
-        listenable: a,
-        builder: (ctx, _) {
-          final l = a.past;
-          final soft = softInk(ctx);
-          return SafeArea(
-            top: false,
+      builder: (c) => SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SheetHeader(title: tr('أسئلة للبدء')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              SheetHeader(title: tr('محادثاتي'), sub: l.isEmpty ? null : tr('تبقى في هاتفك وحده')),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-                child: SoftButton(
-                  label: tr('محادثة جديدة'),
-                  icon: Sf.edit_note_rounded,
-                  height: 48,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _new();
-                  },
-                ),
-              ),
-              if (l.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 30),
-                  child: Text(tr('لا محادثات بعد. اسأل سؤالك الأول، ويبقى هنا لتعود إليه.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.7, color: soft)),
-                )
-              else
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
-                    itemCount: l.length,
-                    itemBuilder: (ctx, i) {
-                      final t = l[i];
-                      final on = t.id == a.curId;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Material(
-                          color: on ? kAskTone.withValues(alpha: isDark(ctx) ? 0.26 : 0.11) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(18),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              a.openTalk(t.id);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 4, 9),
-                              child: Row(children: [
-                                Icon(Sf.question_answer_rounded, size: 20, color: on ? kAskTone : soft),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: on ? FontWeight.w800 : FontWeight.w600, height: 1.5)),
-                                    Text(tr(agoText(t.at)), style: TextStyle(fontSize: 12, color: soft)),
-                                  ]),
-                                ),
-                                IconButton(
-                                  tooltip: tr('حذف'),
-                                  icon: Icon(Sf.delete_outline_rounded, size: 20, color: soft),
-                                  onPressed: () async {
-                                    if (!await askSure(ctx, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف')) return;
-                                    a.removeTalk(t.id);
-                                    if (a.msgs.isEmpty) a.welcome();
-                                  },
-                                ),
-                              ]),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+              for (final s in _starts)
+                _StartRow(icon: s.$1, text: tr(s.$2), onTap: () {
+                  Navigator.pop(c);
+                  _send(tr(s.$2));
+                }),
             ]),
-          );
-        },
+          ),
+        ]),
       ),
     );
   }
 
-  /// The face of a talk before its first question, as in the great assistants: a greeting in the
-  /// middle of the page, and a few questions to begin with under it.
+  /// The face of a talk before its first question: a greeting in the middle of the page, large and
+  /// calm, and a few questions to begin with under it.
   Widget _hero(BuildContext context) {
     final soft = softInk(context);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 12),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const TintSquare(Sf.question_answer_rounded, kAskTone, size: 60),
-          const SizedBox(height: 16),
-          Text(a.name.isEmpty ? tr('السلام عليكم ورحمة الله') : '${tr('السلام عليكم يا')} ${a.name}',
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.5)),
-          const SizedBox(height: 4),
-          Text(tr(a.name.isEmpty ? 'أنا مساعد تبيان: أدلّك على ما في التطبيق، وأجيبك من كتبه. بماذا أناديك؟' : 'بماذا أعينك اليوم؟'),
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.7, color: soft)),
-          const SizedBox(height: 20),
-          for (final s in _starts)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: SoftCard(
-                radius: 18,
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 10, 11),
-                onTap: () => _send(tr(s.$2)),
-                child: Row(children: [
-                  Icon(s.$1, size: 20, color: kAskTone),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(tr(s.$2), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5))),
-                  FwdIcon(size: 18, color: soft),
-                ]),
-              ),
+          Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Theme.of(context).colorScheme.surface,
+              border: Border.all(color: kAskTone.withValues(alpha: 0.22), width: 1.5),
+              boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 14, offset: Offset(0, 5))],
             ),
+            child: const Icon(Sf.question_answer_rounded, color: kAskTone, size: 29),
+          ),
+          const SizedBox(height: 18),
+          Text(a.name.isEmpty ? tr('السلام عليكم ورحمة الله') : '${tr('السلام عليكم يا')} ${a.name}',
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, height: 1.45)),
+          const SizedBox(height: 6),
+          Text(tr(a.name.isEmpty ? 'أنا مساعد تبيان: أدلّك على ما في التطبيق، وأجيبك من كتبه. بماذا أناديك؟' : 'بماذا أعينك اليوم؟'),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, height: 1.75, color: soft)),
+          const SizedBox(height: 22),
+          for (final s in _starts) _StartRow(icon: s.$1, text: tr(s.$2), onTap: () => _send(tr(s.$2))),
         ]),
       ),
     );
@@ -324,6 +285,9 @@ class _AskScreenState extends State<AskScreen> {
   @override
   Widget build(BuildContext context) {
     final soft = softInk(context);
+    final dark = isDark(context);
+    final cs = Theme.of(context).colorScheme;
+    final sendFace = dark ? const Color(0xFFF1EEE7) : const Color(0xFF1F1B14);
     return ListenableBuilder(
       listenable: Listenable.merge([a, Cloud.I]),
       builder: (context, _) {
@@ -331,6 +295,7 @@ class _AskScreenState extends State<AskScreen> {
         final ay = _g == null ? null : QuranData.I.ayahs[_g!];
         // nothing asked yet: the greeting stands in the middle instead of a lone line at the foot
         final fresh = !a.busy && !l.any((m) => m.mine);
+        final note = a.left == null ? tr('مساعد تبيان تجريبي، وقد يخطئ. راجع أهل العلم في الأحكام.') : '${tr('بقي لك اليوم')} ${ar(a.left!)} • ${tr('مساعد تجريبي، وقد يخطئ')}';
         return Scaffold(
           appBar: GlassAppBar(
             title: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -349,15 +314,22 @@ class _AskScreenState extends State<AskScreen> {
                 child: fresh
                     ? _hero(context)
                     : ListView.builder(
-                  reverse: true,
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  itemCount: l.length + (a.busy ? 1 : 0),
-                  itemBuilder: (context, i) {
-                    if (a.busy && i == 0) return const Align(alignment: AlignmentDirectional.centerEnd, child: _Typing());
-                    final m = l[l.length - 1 - (i - (a.busy ? 1 : 0))];
-                    return _Bubble(m);
-                  },
-                ),
+                        reverse: true,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                        // the word about the assistant, then what is on its way, then the talk
+                        itemCount: l.length + 1 + (a.busy ? 1 : 0),
+                        itemBuilder: (context, i) {
+                          if (i == 0) {
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 14, bottom: 2),
+                              child: Text(note, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft, height: 1.6)),
+                            );
+                          }
+                          if (a.busy && i == 1) return const Align(alignment: AlignmentDirectional.centerStart, child: _Typing());
+                          final k = l.length - 1 - (i - 1 - (a.busy ? 1 : 0));
+                          return _Bubble(l[k], last: k == l.length - 1 && !a.busy, onRetry: a.retry);
+                        },
+                      ),
               ),
               if (!Cloud.I.signedIn)
                 Padding(
@@ -383,54 +355,58 @@ class _AskScreenState extends State<AskScreen> {
                     Expanded(child: Text('${tr('سؤالك عن')} ${surahName(ay.s)}: ${ar(ay.a)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft))),
                   ]),
                 ),
+              // the place of writing: one wide white pane with round ends, the lamp of ready questions
+              // at its start and the dark round button that sends at its end
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-                child: Glass(
-                  radius: 26,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 6, 2),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _c,
-                          focusNode: _focus,
-                          minLines: 1,
-                          maxLines: 5,
-                          maxLength: 900,
-                          textInputAction: TextInputAction.newline,
-                          decoration: InputDecoration(
-                            hintText: tr('اكتب سؤالك…'),
-                            counterText: '',
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
-                        child: Material(
-                          color: a.busy ? kAskTone.withValues(alpha: 0.4) : kAskTone,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: a.busy ? null : _send,
-                            child: const SizedBox(width: 38, height: 38, child: Icon(Sf.arrow_upward_rounded, color: Colors.white, size: 21)),
-                          ),
-                        ),
-                      ),
-                    ]),
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: cs.onSurface.withValues(alpha: dark ? 0.14 : 0.07)),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.30 : 0.07), blurRadius: 18, offset: const Offset(0, 6))],
                   ),
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 8, 6),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    _Round(
+                      icon: Sf.lightbulb_outline_rounded,
+                      tip: tr('أسئلة للبدء'),
+                      face: cs.onSurface.withValues(alpha: dark ? 0.10 : 0.055),
+                      ink: cs.onSurface,
+                      onTap: _ideas,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _c,
+                        focusNode: _focus,
+                        minLines: 1,
+                        maxLines: 5,
+                        maxLength: 900,
+                        textInputAction: TextInputAction.newline,
+                        style: const TextStyle(fontSize: 16.5, height: 1.5),
+                        decoration: InputDecoration(
+                          hintText: tr('اسأل تبيان'),
+                          counterText: '',
+                          filled: false,
+                          isDense: true,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _Round(
+                      icon: Sf.arrow_upward_rounded,
+                      tip: tr('أرسل'),
+                      face: a.busy ? sendFace.withValues(alpha: 0.35) : sendFace,
+                      ink: dark ? const Color(0xFF1F1B14) : Colors.white,
+                      onTap: a.busy ? null : _send,
+                    ),
+                  ]),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                    a.left == null ? tr('مساعد تجريبي، وقد يخطئ. راجع أهل العلم في الأحكام.') : '${tr('بقي لك اليوم')} ${ar(a.left!)} • ${tr('مساعد تجريبي، وقد يخطئ')}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: soft)),
               ),
             ]),
           ),
@@ -440,11 +416,282 @@ class _AskScreenState extends State<AskScreen> {
   }
 }
 
-/// One line of the talk: his own at the start side in the assistant's colour; the assistant's on the
-/// page's face, with its ayahs shown from the mushaf and the ways to copy and share under it.
+/// A round button of the place of writing.
+class _Round extends StatelessWidget {
+  final IconData icon;
+  final String tip;
+  final Color face, ink;
+  final VoidCallback? onTap;
+  const _Round({required this.icon, required this.tip, required this.face, required this.ink, this.onTap});
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tip,
+        child: Material(
+          color: face,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(width: 44, height: 44, child: Icon(icon, color: ink, size: 22)),
+          ),
+        ),
+      );
+}
+
+/// One ready question: its mark in a soft circle, and its words.
+class _StartRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final VoidCallback onTap;
+  const _StartRow({required this.icon, required this.text, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: SoftCard(
+          radius: 20,
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 9, 14, 9),
+          onTap: onTap,
+          child: Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: kAskTone.withValues(alpha: isDark(context) ? 0.26 : 0.11), shape: BoxShape.circle),
+              child: Icon(icon, size: 19, color: isDark(context) ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.5))),
+          ]),
+        ),
+      );
+}
+
+/// «محادثاتي»: the page of his talks with the assistant, kept on the phone. Those he pinned stand
+/// first under «المثبّتة», the rest under «الأخيرة», the newest first; a search looks through their
+/// names and what was said in them; the dark round button at the foot begins a new talk. A long press
+/// on a talk (or its three dots) pins it, names it, or deletes it.
+class AskTalksScreen extends StatefulWidget {
+  const AskTalksScreen({super.key});
+  @override
+  State<AskTalksScreen> createState() => _AskTalksScreenState();
+}
+
+class _AskTalksScreenState extends State<AskTalksScreen> {
+  AskStore get a => AskStore.I;
+  bool _search = false, _pinOpen = true;
+  String _q = '';
+
+  void _open(AskTalk t) {
+    a.openTalk(t.id);
+    Navigator.of(context).pop();
+  }
+
+  void _new() {
+    HapticFeedback.selectionClick();
+    a.newTalk();
+    a.welcome();
+    Navigator.of(context).pop();
+  }
+
+  void _more(AskTalk t) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SheetHeader(title: t.title),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+            child: GroupCard(children: [
+              GroupTile(
+                icon: t.pin ? Sf.push_pin_outlined : Sf.push_pin_rounded,
+                color: kAskTone,
+                title: tr(t.pin ? 'أزل التثبيت' : 'ثبّتها في الأعلى'),
+                onTap: () {
+                  Navigator.pop(c);
+                  a.pinTalk(t.id, !t.pin);
+                },
+              ),
+              GroupTile(
+                icon: Sf.edit_rounded,
+                color: kAskTone,
+                title: tr('غيّر اسمها'),
+                onTap: () async {
+                  Navigator.pop(c);
+                  final n = await askText(context, 'اسم المحادثة', initial: t.title);
+                  if (n != null) a.renameTalk(t.id, n);
+                },
+              ),
+              GroupTile(
+                icon: Sf.delete_outline_rounded,
+                color: Colors.red,
+                title: tr('احذفها'),
+                onTap: () async {
+                  Navigator.pop(c);
+                  if (!await askSure(context, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف')) return;
+                  a.removeTalk(t.id);
+                  if (a.msgs.isEmpty) a.welcome();
+                },
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _head(String t, {bool? open, VoidCallback? onTap}) => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 14, 8, 8),
+          child: Row(children: [
+            Expanded(child: Text(tr(t), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: softInk(context)))),
+            if (open != null) Icon(open ? Sf.keyboard_arrow_up_rounded : Sf.keyboard_arrow_down_rounded, size: 20, color: softInk(context)),
+          ]),
+        ),
+      );
+
+  Widget _row(AskTalk t, {bool mark = false}) {
+    final on = t.id == a.curId;
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
+        color: on ? cs.onSurface.withValues(alpha: isDark(context) ? 0.10 : 0.06) : Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _open(t),
+          onLongPress: () => _more(t),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 2, 5),
+            child: Row(children: [
+              if (mark) ...[Icon(Sf.forum_outlined, size: 21, color: cs.onSurface.withValues(alpha: 0.75)), const SizedBox(width: 12)],
+              Expanded(
+                child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: on ? FontWeight.w800 : FontWeight.w500, height: 1.6)),
+              ),
+              IconButton(tooltip: tr('المزيد'), icon: Icon(Sf.more_horiz_rounded, size: 20, color: softInk(context)), onPressed: () => _more(t)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final face = dark ? const Color(0xFFF1EEE7) : const Color(0xFF1F1B14);
+    return Scaffold(
+      appBar: GlassAppBar(actions: [
+        IconButton(
+          tooltip: tr('بحث'),
+          icon: Icon(_search ? Sf.close_rounded : Sf.search_rounded),
+          onPressed: () => setState(() {
+            _search = !_search;
+            if (!_search) _q = '';
+          }),
+        ),
+        const SizedBox(width: 4),
+      ]),
+      body: ListenableBuilder(
+        listenable: a,
+        builder: (context, _) {
+          final n = normalizeAr(_q.trim());
+          bool has(AskTalk t) => n.isEmpty || normalizeAr(t.title).contains(n) || t.msgs.any((m) => normalizeAr(m.text).contains(n));
+          final pins = [for (final t in a.pinned) if (has(t)) t];
+          final rest = [for (final t in a.recent) if (has(t)) t];
+          return Stack(children: [
+            ListView(
+              padding: EdgeInsets.fromLTRB(14, 0, 14, MediaQuery.of(context).padding.bottom + 110),
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 6),
+                  child: Row(children: [
+                    Flexible(child: Text(tr('اسأل تبيان'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, height: 1.4))),
+                    const SizedBox(width: 10),
+                    const AskTrialChip(),
+                  ]),
+                ),
+                if (_search)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
+                    child: TextField(
+                      autofocus: true,
+                      onChanged: (v) => setState(() => _q = v),
+                      decoration: InputDecoration(
+                        hintText: tr('ابحث في محادثاتك'),
+                        prefixIcon: const Icon(Sf.search_rounded),
+                        filled: true,
+                        fillColor: Theme.of(context).colorScheme.surface,
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                      ),
+                    ),
+                  ),
+                if (pins.isNotEmpty) ...[
+                  _head('المثبّتة', open: _pinOpen, onTap: () => setState(() => _pinOpen = !_pinOpen)),
+                  if (_pinOpen)
+                    for (final t in pins) _row(t, mark: true),
+                ],
+                if (rest.isNotEmpty) ...[
+                  _head('الأخيرة'),
+                  for (final t in rest) _row(t),
+                ],
+                if (pins.isEmpty && rest.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 70, 24, 0),
+                    child: Column(children: [
+                      Icon(Sf.forum_outlined, size: 40, color: softInk(context).withValues(alpha: 0.7)),
+                      const SizedBox(height: 14),
+                      Text(tr(n.isEmpty ? 'لا محادثات بعد. اسأل سؤالك الأول، ويبقى هنا لتعود إليه.' : 'لا محادثة فيها هذه الكلمة.'),
+                          textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.8, color: softInk(context))),
+                    ]),
+                  ),
+                if (pins.isNotEmpty || rest.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 18),
+                    child: Text(tr('تبقى محادثاتك في هاتفك وحده'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: softInk(context))),
+                  ),
+              ],
+            ),
+            // a new talk: the dark round button at the foot, as in the great assistants
+            PositionedDirectional(
+              end: 20,
+              bottom: MediaQuery.of(context).padding.bottom + 22,
+              child: Tooltip(
+                message: tr('محادثة جديدة'),
+                child: Material(
+                  color: face,
+                  shape: const CircleBorder(),
+                  elevation: 6,
+                  shadowColor: Colors.black.withValues(alpha: 0.35),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _new,
+                    child: SizedBox(width: 60, height: 60, child: Icon(Sf.edit_note_rounded, size: 27, color: dark ? const Color(0xFF1F1B14) : Colors.white)),
+                  ),
+                ),
+              ),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+/// One line of the talk. His own stands in a soft pane at the start side; the assistant's is written
+/// on the page itself with no pane round it, as in the great assistants, with the ayahs it names shown
+/// from the mushaf, and under it the small ways to copy it, share it, or ask again.
 class _Bubble extends StatelessWidget {
   final AskMsg m;
-  const _Bubble(this.m);
+  final bool last;
+  final VoidCallback? onRetry;
+  const _Bubble(this.m, {this.last = false, this.onRetry});
 
   static final _ref = RegExp(r'\[\[(\d{1,3}):(\d{1,3})\]\]');
 
@@ -466,70 +713,68 @@ class _Bubble extends StatelessWidget {
     final dark = isDark(context);
     final cs = Theme.of(context).colorScheme;
     final soft = softInk(context);
-    final gs = m.mine ? const <int>[] : _ayahs();
+    if (m.mine) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.80),
+          margin: const EdgeInsets.only(top: 14, bottom: 6),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: dark ? 0.12 : 0.065), borderRadius: BorderRadius.circular(22)),
+          child: Text(m.text, style: const TextStyle(fontSize: 16, height: 1.7)),
+        ),
+      );
+    }
+    final gs = _ayahs();
     final plain = m.text.replaceAllMapped(_ref, (x) {
       final s = int.parse(x.group(1)!);
       return s >= 1 && s <= 114 ? '(${surahName(s)}: ${x.group(2)})' : '';
     }).replaceAll('**', '');
-    return Align(
-      alignment: m.mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-      child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (m.mine ? 0.80 : 0.90)),
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.start : CrossAxisAlignment.end, children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(15, 10, 15, 10),
-            decoration: BoxDecoration(
-              color: m.mine ? kAskTone.withValues(alpha: dark ? 0.34 : 0.14) : cs.surface,
-              borderRadius: BorderRadiusDirectional.only(
-                topStart: const Radius.circular(20),
-                topEnd: const Radius.circular(20),
-                bottomStart: Radius.circular(m.mine ? 6 : 20),
-                bottomEnd: Radius.circular(m.mine ? 20 : 6),
-              ),
-              boxShadow: m.mine ? null : [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.2 : 0.04), blurRadius: 10, offset: const Offset(0, 3))],
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              _AskText(m.text),
-              for (final g in gs.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Material(
-                    color: kAskTone.withValues(alpha: dark ? 0.18 : 0.07),
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => MushafScreen.open(context, QuranData.I.ayahs[g].page, flashG: g),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          MushafAyah(g, size: 20, ink: cs.onSurface, dark: dark),
-                          const SizedBox(height: 4),
-                          Row(children: [
-                            Expanded(child: Text(QuranData.I.ayahs[g].ref, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: dark ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone))),
-                            Text(tr('افتح في المصحف'), style: TextStyle(fontSize: 11.5, color: soft)),
-                            FwdIcon(size: 16, color: soft),
-                          ]),
-                        ]),
-                      ),
-                    ),
-                  ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        _AskText(m.text),
+        for (final g in gs.take(3))
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Material(
+              color: kAskTone.withValues(alpha: dark ? 0.18 : 0.07),
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => MushafScreen.open(context, QuranData.I.ayahs[g].page, flashG: g),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    MushafAyah(g, size: 20, ink: cs.onSurface, dark: dark),
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      Expanded(child: Text(QuranData.I.ayahs[g].ref, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: dark ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone))),
+                      Text(tr('افتح في المصحف'), style: TextStyle(fontSize: 11.5, color: soft)),
+                      FwdIcon(size: 16, color: soft),
+                    ]),
+                  ]),
                 ),
-            ]),
+              ),
+            ),
           ),
-          if (!m.mine && !m.own)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(top: 2, end: 6),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (!m.own || last)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!m.own) ...[
                 _Small(Sf.copy_rounded, tr('نسخ'), () {
                   Clipboard.setData(ClipboardData(text: plain));
                   toast(context, tr('نُسخ الجواب'));
                 }),
                 _Small(Sf.ios_share_rounded, tr('مشاركة'), () => Share.share('$plain\n\n— ${tr('مساعد تبيان (تجريبي)')}')),
-              ]),
-            ),
-        ]),
-      ),
+                _Small(m.vote > 0 ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, tr('جواب نافع'), () => AskStore.I.vote(m, 1), on: m.vote > 0),
+                _Small(m.vote < 0 ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, tr('جواب غير نافع'), () => AskStore.I.vote(m, -1), on: m.vote < 0, down: true),
+              ],
+              if (last && onRetry != null && AskStore.I.msgs.any((x) => x.mine)) _Small(Sf.refresh_rounded, tr('أعد السؤال'), onRetry!),
+            ]),
+          ),
+      ]),
     );
   }
 }
@@ -538,17 +783,23 @@ class _Small extends StatelessWidget {
   final IconData icon;
   final String tip;
   final VoidCallback onTap;
-  const _Small(this.icon, this.tip, this.onTap);
+
+  /// Chosen (a liked answer), and turned over (the thumb that points down).
+  final bool on, down;
+  const _Small(this.icon, this.tip, this.onTap, {this.on = false, this.down = false});
   @override
-  Widget build(BuildContext context) => IconButton(
-        tooltip: tip,
-        visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 34, minHeight: 30),
-        padding: EdgeInsets.zero,
-        iconSize: 17,
-        onPressed: onTap,
-        icon: Icon(icon, color: softInk(context)),
-      );
+  Widget build(BuildContext context) {
+    final i = Icon(icon, color: on ? Theme.of(context).colorScheme.onSurface : softInk(context));
+    return IconButton(
+      tooltip: tip,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+      padding: EdgeInsets.zero,
+      iconSize: 19,
+      onPressed: onTap,
+      icon: down ? Transform.flip(flipY: true, child: i) : i,
+    );
+  }
 }
 
 /// An answer's words, set in order: its paragraphs, its points each on a line with a dot, what it

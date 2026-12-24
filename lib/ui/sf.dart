@@ -410,6 +410,12 @@ class Icon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i = icon;
+    // the three lines of a list or an index, wherever they stand: the app's own, each shorter than
+    // the one above it
+    if (i != null && i == Sf.menu_rounded) {
+      final t = IconTheme.of(context);
+      return MenuLines(size: size ?? t.size ?? 24, color: color ?? t.color ?? const Color(0xFF1F1B14));
+    }
     final sym = i == null ? null : SymAtlas.of(i);
     if (sym == null) {
       return m.Icon(i,
@@ -449,4 +455,37 @@ class Icon extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The mark of a list or an index: three lines with round ends, each shorter than the one above it,
+/// all ending at the same side, as lines of writing do.
+class MenuLines extends StatelessWidget {
+  final double size;
+  final Color color;
+  const MenuLines({super.key, this.size = 24, required this.color});
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _MenuLinesPaint(color)));
+}
+
+class _MenuLinesPaint extends CustomPainter {
+  final Color color;
+  const _MenuLinesPaint(this.color);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width;
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = w * 0.092
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final right = w * 0.88, full = w * 0.76;
+    const lens = [1.0, 0.70, 0.42];
+    for (var k = 0; k < 3; k++) {
+      final y = s.height * (0.27 + 0.23 * k);
+      canvas.drawLine(Offset(right, y), Offset(right - full * lens[k], y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MenuLinesPaint old) => old.color != color;
 }

@@ -280,7 +280,9 @@ void main() {
       await save('ask_talk_dark');
       // «محادثاتي»: his talks kept on the phone, opened from the head of the page
       a.talks.add(AskTalk('t2', 1, [const AskMsg(true, 'كيف أبدأ ختمة؟', 1)]));
-      expect(a.past.length, 2);
+      a.talks.add(AskTalk('t3', 2, [const AskMsg(true, 'ما معنى آية الكرسي؟', 2)], true));
+      expect(a.past.length, 3);
+      expect(a.pinned.length, 1);
       await open(const AskScreen());
       try {
         await t.tap(find.byTooltip('محادثاتي'));
@@ -290,7 +292,7 @@ void main() {
       } catch (e) {
         debugPrint('PEEK ask list: $e');
       }
-      a.talks.removeWhere((x) => x.id == 't2');
+      a.talks.removeWhere((x) => x.id == 't2' || x.id == 't3');
       a.newTalk();
       expect(a.msgs.isEmpty, isTrue);
       expect(a.past.length, 1);

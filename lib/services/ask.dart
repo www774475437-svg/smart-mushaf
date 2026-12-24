@@ -21,9 +21,13 @@ class AskMsg {
 
   /// Said by the app itself (the welcome, a word about the limit), not by the assistant.
   final bool own;
-  const AskMsg(this.mine, this.text, this.at, {this.own = false});
-  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true};
-  static AskMsg of(Map m) => AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(), own: m['o'] == true);
+
+  /// What he thought of this answer: 1 liked, -1 not, 0 nothing said.
+  final int vote;
+  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0});
+  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote};
+  static AskMsg of(Map m) =>
+      AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(), own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1));
 }
 
 /// One talk with the assistant, kept on the phone with the others: «محادثاتي».
@@ -31,13 +35,18 @@ class AskTalk {
   final String id;
   int at;
   final List<AskMsg> msgs;
-  AskTalk(this.id, this.at, [List<AskMsg>? m]) : msgs = m ?? [];
+
+  /// Kept at the head of his talks, and the name he gave it (else its first question names it).
+  bool pin;
+  String name;
+  AskTalk(this.id, this.at, [List<AskMsg>? m, this.pin = false, this.name = '']) : msgs = m ?? [];
 
   /// Nothing was asked in it yet (the welcome alone does not make a talk).
   bool get empty => !msgs.any((m) => m.mine);
 
   /// Its name in the list: his first question.
   String get title {
+    if (name.trim().isNotEmpty) return name.trim();
     for (final m in msgs) {
       if (m.mine) return m.text.replaceAll('\n', ' ').trim();
     }
@@ -47,9 +56,11 @@ class AskTalk {
   Map<String, dynamic> toJson() => {
         'id': id,
         'at': at,
+        if (pin) 'p': true,
+        if (name.trim().isNotEmpty) 'n': name.trim(),
         'm': [for (final m in (msgs.length > 80 ? msgs.sublist(msgs.length - 80) : msgs)) m.toJson()],
       };
-  static AskTalk of(Map j) => AskTalk('${j['id']}', (j['at'] as num? ?? 0).toInt(), [for (final m in (j['m'] as List? ?? const [])) AskMsg.of(m as Map)]);
+  static AskTalk of(Map j) => AskTalk('${j['id']}', (j['at'] as num? ?? 0).toInt(), [for (final m in (j['m'] as List? ?? const [])) AskMsg.of(m as Map)], j['p'] == true, '${j['n'] ?? ''}');
 }
 
 /// «اسأل تبيان»: the app's assistant. The question goes to the app's own server (which keeps the key
@@ -68,6 +79,10 @@ class AskStore extends ChangeNotifier {
 
   /// The talks that have a question in them, the newest first.
   List<AskTalk> get past => [for (final t in talks) if (!t.empty) t]..sort((a, b) => b.at.compareTo(a.at));
+
+  /// The talks he keeps at the head, and the rest.
+  List<AskTalk> get pinned => [for (final t in past) if (t.pin) t];
+  List<AskTalk> get recent => [for (final t in past) if (!t.pin) t];
   String name = '';
   bool busy = false;
 
@@ -189,6 +204,71 @@ class AskStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// His word on an answer (liked, or not); the same word again takes it back.
+  void vote(AskMsg m, int v) {
+    final i = msgs.indexOf(m);
+    if (i < 0) return;
+    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v);
+    _save();
+    notifyListeners();
+  }
+
+  /// Keeps a talk at the head of his talks, or lets it go back among the rest.
+  void pinTalk(String id, bool on) {
+    for (final t in talks) {
+      if (t.id == id) t.pin = on;
+    }
+    _save();
+    notifyListeners();
+  }
+
+  /// The name he gives a talk; empty gives it back its first question as its name.
+  void renameTalk(String id, String name) {
+    for (final t in talks) {
+      if (t.id == id) t.name = name.trim();
+    }
+    _save();
+    notifyListeners();
+  }
+
+  /// Asks the last question again: its answer did not come, or he wants another.
+  Future<void> retry() async {
+    if (busy) return;
+    final i = msgs.lastIndexWhere((m) => m.mine);
+    if (i < 0) return;
+    final q = msgs[i].text;
+    msgs.removeRange(i, msgs.length);
+    await send(q);
+  }
+
+  static final _hi = <(RegExp, String, bool)>[
+    (RegExp(r'^(السلام عليكم|سلام عليكم)'), 'وعليكم السلام ورحمة الله وبركاته', true),
+    (RegExp(r'^صباح (الخير|النور)'), 'صباح النور', true),
+    (RegExp(r'^مساء (الخير|النور)'), 'مساء النور', true),
+    (RegExp(r'^(جزاك الله خيرا|جزاكم الله خيرا|جزاك الله خير|جزاكم الله خير)'), 'وجزاك الله خيرًا', false),
+    (RegExp(r'^(بارك الله فيك|بارك الله فيكم|الله يبارك فيك)'), 'وفيك بارك الله', false),
+    (RegExp(r'^(شكرا لك|شكرا جزيلا|شكرا|مشكور)'), 'العفو، هذا من فضل الله', false),
+    (RegExp(r'^(يا هلا|هلا والله|هلا|اهلا وسهلا|اهلا|مرحبا|حياك الله|حياكم الله)'), 'أهلًا وسهلًا', true),
+  ];
+  static const _hiRest = {'ورحمه', 'الله', 'وبركاته', 'يا', 'تبيان', 'اخي', 'بك', 'بكم', 'وسهلا', 'جميعا', 'والله', 'كثيرا', 'لك'};
+
+  /// A greeting or a word of thanks is answered by the app itself, at once and with no server, as
+  /// people answer each other; anything more than that goes on to the assistant.
+  String? _greet(String q) {
+    final n = normalizeAr(q.replaceAll(RegExp(r'[.،,!؟?~]+'), ' ')).replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (n.isEmpty) return null;
+    for (final (re, answer, ask) in _hi) {
+      final m = re.firstMatch(n);
+      if (m == null) continue;
+      final rest = n.substring(m.end).trim();
+      if (rest.isNotEmpty && !rest.split(' ').every(_hiRest.contains)) return null;
+      final who = name.isEmpty ? '' : ' يا $name';
+      if (!ask) return '$answer$who.';
+      return '$answer$who.\n${name.isEmpty && _askedName ? 'بماذا أناديك؟' : 'بماذا أعينك؟'}';
+    }
+    return null;
+  }
+
   /// Wipes one talk from the phone.
   void removeTalk(String id) {
     if (busy) return;
@@ -299,6 +379,11 @@ class AskStore extends ChangeNotifier {
       _add(AskMsg(false, 'تشرّفت بك يا $name.\nاسألني عن أي شيء في التطبيق، أو عن معنى آية أو كلمة.', _now, own: true));
       return;
     }
+    final hi = g == null ? _greet(q) : null;
+    if (hi != null) {
+      _add(AskMsg(false, hi, _now, own: true));
+      return;
+    }
     busy = true;
     notifyListeners();
     String? answer;
@@ -325,7 +410,13 @@ class AskStore extends ChangeNotifier {
                   if (ctx.isNotEmpty) 'ctx': ctx,
                 }))
             .timeout(const Duration(seconds: 50));
-        final j = jsonDecode(utf8.decode(r.bodyBytes));
+        Object? j;
+        try {
+          j = jsonDecode(utf8.decode(r.bodyBytes));
+        } catch (_) {
+          // the server answered, but not as the assistant does: its part is not set up there yet
+          j = {'error': 'soon'};
+        }
         if (j is Map && j['a'] is String && (j['a'] as String).trim().isNotEmpty) {
           answer = (j['a'] as String).trim();
           left = (j['left'] as num?)?.toInt();
@@ -346,7 +437,8 @@ class AskStore extends ChangeNotifier {
     final why = switch (failed) {
       'auth' => 'ادخل بحسابك من «المزيد» ليجيبك المساعد الذكي.',
       'limit' => 'بلغتَ حدّ اليوم ($cap أسئلة). يتجدد غدًا إن شاء الله.',
-      'off' || 'soon' => 'المساعد الذكي متوقف الآن.',
+      'off' => 'المساعد الذكي متوقف الآن.',
+      'soon' => 'المساعد الذكي لم يُفعَّل بعد، وسيعمل قريبًا إن شاء الله. إلى ذلك الحين أدلّك من دليل التطبيق على ما فيه وأزراره.',
       _ => 'تعذّر الوصول إلى المساعد الذكي الآن. تأكد من الإنترنت ثم أعد المحاولة.',
     };
     final near = failed == 'limit' ? const <String>[] : guideFor(q);
