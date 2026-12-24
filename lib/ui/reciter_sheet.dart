@@ -13,7 +13,9 @@ import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import '../services/audio.dart';
 import '../services/tts.dart';
+import 'browse_kit.dart';
 import 'common.dart';
+import 'listen.dart' show ReciterMark;
 import 'watch_kit.dart' show ReciterDots, ReciterDotsKey;
 import 'hajuri.dart';
 import 'mukhtasar_audio.dart';
@@ -85,8 +87,8 @@ class AudioTafsirService {
   }
 }
 
-Color _bg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : const Color(0xFFF2F2F7);
-Color _card(BuildContext c) => isDark(c) ? const Color(0xFF111113) : const Color(0xFFFFFFFF);
+/// The face of a group of rows on the sheet's glass: the page's own white, a little see-through.
+Color _card(BuildContext c) => Theme.of(c).colorScheme.surface.withValues(alpha: isDark(c) ? 0.55 : 0.86);
 
 /// «اختيار التلاوة»: one tidy list to pick the reciter, plus audio tafsir.
 Future<void> showReciterSheet(BuildContext context, {int? page}) {
@@ -94,7 +96,7 @@ Future<void> showReciterSheet(BuildContext context, {int? page}) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.transparent,
+    showDragHandle: true,
     builder: (_) => _ReciterSheet(page: page),
   );
 }
@@ -154,21 +156,21 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
-      backgroundColor: _bg(context),
       builder: (ctx) => SafeArea(
         child: ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            Center(child: Text('${t.name} • سورة ${surahName(s)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+            Center(child: Text('${t.name} • سورة ${surahName(s)}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, height: 1.6))),
             const SizedBox(height: 10),
             Container(
-              decoration: BoxDecoration(color: _card(ctx), borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: _card(ctx), borderRadius: BorderRadius.circular(22)),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   for (final l in ls)
                     ListTile(
-                      leading: _mark(false),
+                      leading: _mark(false, Sf.play_arrow_rounded),
                       title: Text('${l['name'] ?? 'درس'}'),
                       onTap: () {
                         Tts.I.stop();
@@ -186,26 +188,27 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     );
   }
 
-  /// The round mark before a row: full when it is the one in use.
-  Widget _mark(bool on) {
-    final tone = Theme.of(context).colorScheme.primary;
+  /// The round mark before a row that is not a reciter (a recorded tafsir, a lesson), the same size
+  /// and colour as a reciter's own mark: full when it is the one in use.
+  Widget _mark(bool on, IconData icon) {
+    final tone = brownOf(context);
     return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: on ? tone : tone.withValues(alpha: 0.11)),
-      child: Icon(Sf.play_arrow_rounded, size: 22, color: on ? Colors.white : tone),
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: on ? tone : tone.withValues(alpha: 0.13)),
+      child: Icon(icon, size: 22, color: on ? (isDark(context) ? const Color(0xFF1B1408) : Colors.white) : tone),
     );
   }
 
   Widget _section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(10, 22, 10, 8),
-        child: Text(tr(t), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55))),
+        child: Text(tr(t), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: softInk(context))),
       );
 
   Widget _group(List<Widget> rows) {
     final items = <Widget>[];
     for (var i = 0; i < rows.length; i++) {
-      if (i > 0) items.add(Divider(height: 1, indent: 60, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)));
+      if (i > 0) items.add(Divider(height: 1, indent: 74, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)));
       items.add(rows[i]);
     }
     return Container(
@@ -227,9 +230,10 @@ class _ReciterSheetState extends State<_ReciterSheet> {
 
   Widget _reciter(Reciter r) {
     final sel = Reciters.I.currentId == r.id;
-    final green = Theme.of(context).colorScheme.primary;
+    final green = brownOf(context);
+    final soft = softInk(context);
     return ListTile(
-      leading: _mark(sel),
+      leading: r.id == kMukhtasarId ? _mark(sel, Sf.record_voice_over_rounded) : ReciterMark(r.name, on: sel),
       // the name, and after it, a little smaller, what kind of recitation it is: (مرتل) (مجود)…
       title: Text.rich(
         TextSpan(children: [
@@ -237,19 +241,19 @@ class _ReciterSheetState extends State<_ReciterSheet> {
           if (r.id != kMukhtasarId)
             TextSpan(
               text: ' (${_style(r)})',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: (sel ? green : Theme.of(context).hintColor)),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: (sel ? green : soft)),
             ),
         ]),
         style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, fontSize: 16.5, color: sel ? green : null),
       ),
       subtitle: r.id == kMukhtasarId
-          ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', style: const TextStyle(color: kGoldDeep))
-          : Text(tr(_kindOf(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
+          ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13))
+          : Text(tr(_kindOf(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13)),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         ReciterDots(r),
         IconButton(
           tooltip: tr('السور والتحميل'),
-          icon: Icon(Sf.info_outline_rounded, color: green),
+          icon: Icon(Sf.info_outline_rounded, color: sel ? green : soft),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
         ),
       ]),
@@ -262,8 +266,10 @@ class _ReciterSheetState extends State<_ReciterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final green = Theme.of(context).colorScheme.primary;
+    final green = brownOf(context);
+    final soft = softInk(context);
     return DraggableScrollableSheet(
+      controller: SheetGrip.of(context),
       initialChildSize: 1.0,
       maxChildSize: 1.0,
       expand: false,
@@ -271,8 +277,8 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       snap: true,
       snapSizes: const [0.5],
       snapAnimationDuration: const Duration(milliseconds: 260),
-      builder: (ctx, sc) => Container(
-        decoration: BoxDecoration(color: _bg(context), borderRadius: const BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx, sc) => Material(
+        type: MaterialType.transparency,
         child: ListenableBuilder(
           listenable: Reciters.I,
           builder: (context, _) {
@@ -303,28 +309,11 @@ class _ReciterSheetState extends State<_ReciterSheet> {
             final shown = list.where((r) => _m(r.name)).toList();
             return ListView(
               controller: sc,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
               children: [
-                Row(
-                  children: [
-                    const SizedBox(width: 40),
-                    Expanded(
-                      child: Text(tr('اختيار التلاوة'),
-                          textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-                    ),
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Glass(
-                        radius: 18,
-                        child: SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: Icon(Sf.close_rounded, size: 19, color: isDark(context) ? Colors.white : const Color(0xFF1F1B14))),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
+                // the head every sheet of the app has: its title in the middle, the way out in its glass circle
+                SheetHeader(title: tr('اختيار التلاوة')),
+                const SizedBox(height: 4),
                 TextField(
                   onChanged: (v) {
                     setState(() => q = v.trim());
@@ -333,7 +322,12 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                   decoration: InputDecoration(
                     hintText: tr('ابحث في جميع القرّاء'),
                     prefixIcon: const Icon(Sf.search_rounded),
-                    contentPadding: EdgeInsets.zero,
+                    filled: true,
+                    fillColor: _card(context),
+                    isDense: true,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                   ),
                 ),
                 if (q.isEmpty) ...[
@@ -343,19 +337,19 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                     builder: (context, snap) => _group([
                       _reciter(rs.mukhtasar),
                       ListTile(
-                        leading: _mark(false),
+                        leading: _mark(false, Sf.school_rounded),
                         title: Text(tr('تفسير ابن كثير — يحيى الحجوري'), style: TextStyle(fontSize: 16.5)),
-                        subtitle: Text('دروس مسجَّلة • سورة ${surahName(_surah)}', style: const TextStyle(color: kGoldDeep)),
-                        trailing: const FwdIcon(color: Colors.grey),
+                        subtitle: Text('دروس مسجَّلة • سورة ${surahName(_surah)}', style: TextStyle(color: soft, fontSize: 13)),
+                        trailing: FwdIcon(color: soft),
                         onTap: () => Navigator.of(context)
                             .push(MaterialPageRoute(builder: (_) => HajuriTafsirScreen(surah: _surah))),
                       ),
                       for (final t in snap.data ?? const <AudioTafsir>[])
                         ListTile(
-                          leading: _mark(false),
+                          leading: _mark(false, Sf.headphones_rounded),
                           title: Text(t.name, style: const TextStyle(fontSize: 16.5)),
-                          subtitle: Text(tr('تفسير مسجَّل بالصوت'), style: TextStyle(color: kGoldDeep)),
-                          trailing: const FwdIcon(color: Colors.grey),
+                          subtitle: Text(tr('تفسير مسجَّل بالصوت'), style: TextStyle(color: soft, fontSize: 13)),
+                          trailing: FwdIcon(color: soft),
                           onTap: () => _openTafsir(t),
                         ),
                     ]),
@@ -366,22 +360,22 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                   _group([
                     for (final r in rs.spoken)
                       ListTile(
-                        leading: _mark(rs.currentId == r.id),
+                        leading: _mark(rs.currentId == r.id, Sf.translate_rounded),
                         title: Text(r.name,
                             style: TextStyle(
                                 fontSize: 16.5,
                                 fontWeight: rs.currentId == r.id ? FontWeight.w700 : FontWeight.w500,
                                 color: rs.currentId == r.id ? green : null)),
-                        subtitle: Text('${r.sub} • يُقرأ معنى كل آية بالصوت', style: const TextStyle(color: kGoldDeep)),
+                        subtitle: Text('${r.sub} • يُقرأ معنى كل آية بالصوت', style: TextStyle(color: soft, fontSize: 13)),
                         onTap: () {
                           Reciters.I.select(r.id);
                           Navigator.pop(context);
                         },
                       ),
                     ListTile(
-                      leading: Icon(Sf.translate_rounded, color: green),
-                      title: Text(tr('تفاسير مكتوبة بثلاثين لغة'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
-                      trailing: const FwdIcon(color: Colors.grey),
+                      leading: _mark(false, Sf.menu_book_rounded),
+                      title: Text(tr('تفاسير مكتوبة بثلاثين لغة'), style: TextStyle(color: green, fontWeight: FontWeight.w700)),
+                      trailing: FwdIcon(color: soft),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
                     ),
                   ]),
@@ -393,9 +387,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 const SizedBox(height: 12),
                 _group([
                   ListTile(
-                    leading: Icon(Sf.record_voice_over_outlined, color: green),
-                    title: Text(tr('جميع القرّاء (أكثر من مئتي تلاوة)'), style: TextStyle(color: green, fontWeight: FontWeight.w600)),
-                    trailing: const FwdIcon(color: Colors.grey),
+                    leading: _mark(false, Sf.record_voice_over_rounded),
+                    title: Text(tr('جميع القرّاء (أكثر من مئتي تلاوة)'), style: TextStyle(color: green, fontWeight: FontWeight.w700)),
+                    trailing: FwdIcon(color: soft),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen(pick: true))),
                   ),
                 ]),

@@ -297,8 +297,12 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       // between the lines is set by the height, so the writing and the plate follow the width that step
       // belongs to: the page keeps the proportions of the upright one, and no line reaches into the next
       final ow = full ? w : math.min(w, lineH / 0.123);
+      // a reading written by its own font of the Complex (السوسي، البزي، قنبل، and the others until their
+      // printed pages come): its writing is given the room a line of the Madinah page has, so it stands as
+      // large on the page, and its thin strokes are drawn a little fuller, nearer the weight of the hand
+      final rw = lay.riwayaOn && !glyphs;
       var fs = w * 100 / maxW * 0.995;
-      fs = math.min(fs, lineH / (glyphs ? 1.45 : 1.72));
+      fs = math.min(fs, lineH / (glyphs ? 1.45 : (rw ? 1.52 : 1.72)));
       if (!full) fs = math.min(ow * 100 / maxW * 0.87, lineH / (glyphs ? 1.02 : 1.5));
       final lineH0 = lineH, fs0 = fs;
       if (zoomed) {
@@ -565,7 +569,13 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                       softWrap: false,
                       overflow: TextOverflow.visible,
                       style: TextStyle(
-                          fontFamily: taj && khHere ? lay.fam(page) : font, fontSize: fs, color: khHere ? Colors.white : fgs[k], height: glyphs ? 1.3 : 1.6)),
+                          fontFamily: taj && khHere ? lay.fam(page) : font,
+                          fontSize: fs,
+                          color: khHere ? Colors.white : fgs[k],
+                          height: glyphs ? 1.3 : (rw ? 1.5 : 1.6),
+                          shadows: rw && !khHere
+                              ? [Shadow(color: fgs[k], offset: Offset(fs * 0.011, 0)), Shadow(color: fgs[k], offset: Offset(-fs * 0.011, 0))]
+                              : null)),
                 ),
               ),
             ));

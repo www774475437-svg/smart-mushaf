@@ -47,7 +47,7 @@ void main() {
       for (final f in Directory('assets/fonts').listSync().whereType<File>()) {
         if (f.path.toLowerCase().contains('surah')) await _font('SurahNames', [f.path]);
       }
-      for (final id in ['warsh', 'qaloon', 'shouba']) {
+      for (final id in ['warsh', 'qaloon', 'shouba', 'bazzi']) {
         await _font('RW_$id', ['tool/riwaya/$id.ttf']);
         final b = parseRiwayaBook(<Object>[
           id,

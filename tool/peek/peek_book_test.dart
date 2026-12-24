@@ -18,6 +18,7 @@ import 'package:smart_mushaf/services/lesson_cloud.dart';
 import 'package:smart_mushaf/ui/ask.dart';
 import 'package:smart_mushaf/ui/majlis.dart' show askSure;
 import 'package:smart_mushaf/ui/mukhtasar_audio.dart';
+import 'package:smart_mushaf/ui/reciter_sheet.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
 import 'package:smart_mushaf/ui/majlis_family.dart';
@@ -283,6 +284,7 @@ void main() {
       await open(const AskScreen());
       try {
         await t.tap(find.byTooltip('محادثاتي'));
+        await t.pump();
         await t.pump(const Duration(milliseconds: 700));
         await save('ask_list');
       } catch (e) {
@@ -300,10 +302,22 @@ void main() {
       try {
         await open(Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => askSure(c, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف'), child: const Text('اسأل'))))));
         await t.tap(find.text('اسأل'));
+        await t.pump();
         await t.pump(const Duration(milliseconds: 700));
         await save('glass_dialog');
       } catch (e) {
         debugPrint('PEEK glass dialog: $e');
+      }
+      // «اختيار التلاوة»: on the app's glass, in its own colours
+      try {
+        await open(Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => showReciterSheet(c, page: 3), child: const Text('التلاوة'))))));
+        await t.tap(find.text('التلاوة'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 700));
+        await save('reciter_sheet');
+        await open(const SizedBox.shrink());
+      } catch (e) {
+        debugPrint('PEEK reciter sheet: $e');
       }
       // the recorded tafsir, as a reciter's page stands
       try {
