@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/audio.dart';
 import '../services/tr.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 import 'today.dart' show dayGreen;
 

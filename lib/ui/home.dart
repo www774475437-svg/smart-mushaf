@@ -30,7 +30,7 @@ import 'more_screen.dart';
 import 'fihris.dart';
 import 'memorize.dart';
 import 'prayer_screen.dart';
-import 'promo_dev.dart' show kPromoTone;
+import 'promo_dev.dart' show kPromoTone, PromoFace;
 import 'tasmee.dart';
 import 'reader.dart';
 import 'search.dart';
