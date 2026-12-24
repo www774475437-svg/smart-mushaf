@@ -4,15 +4,17 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'audio.dart';
 import 'cloud.dart';
 import 'promo.dart';
 
 /// The small points of the Umrah contest that a reader earns by his own use of the app, beside the
 /// thousand for each one he brings: a hundred for a day he truly used the app (five minutes before his
-/// eyes, not in and out), and ten for a day he recited half a page or more from memory. Each once a day;
+/// eyes, not in and out), twenty for a day he recited half a page or more from memory, and thirty for a
+/// day he listened to a reciter for ten minutes. Each once a day;
 /// the rules of the store hold that (umrahPts/{account}). Only for one who registered in the contest.
 class UmrahPts {
-  static const int attend = 100, recite = 10, useSeconds = 300;
+  static const int attend = 100, recite = 20, listen = 30, useSeconds = 300, hearSeconds = 600;
   static Timer? _t;
 
   /// For the pictures taken of the app's pages.
@@ -31,8 +33,15 @@ class UmrahPts {
       if ((p.getString('umrahName') ?? '').isEmpty) return;
       _t = Timer.periodic(const Duration(seconds: 30), (_) async {
         try {
-          if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
           final d = _day();
+          // listening goes on with the screen off too
+          if (AudioCtl.I.playing && p.getInt('umrahL') != d) {
+            final h = (p.getInt('umrahHearDay') == d ? (p.getInt('umrahHear') ?? 0) : 0) + 30;
+            await p.setInt('umrahHearDay', d);
+            await p.setInt('umrahHear', h);
+            if (h >= hearSeconds) await earn(listened: true);
+          }
+          if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
           if (p.getInt('umrahA') == d) return;
           final s = (p.getInt('umrahUseDay') == d ? (p.getInt('umrahUse') ?? 0) : 0) + 30;
           await p.setInt('umrahUseDay', d);
@@ -43,18 +52,29 @@ class UmrahPts {
     } catch (_) {}
   }
 
-  static Future<void> earn({bool attended = false, bool recited = false}) async {
+  /// What of today's three is done: a day of use, reciting, listening.
+  static Future<(bool, bool, bool)> today() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final d = _day();
+      return (p.getInt('umrahA') == d, p.getInt('umrahT') == d, p.getInt('umrahL') == d);
+    } catch (_) {
+      return (false, false, false);
+    }
+  }
+
+  static Future<void> earn({bool attended = false, bool recited = false, bool listened = false}) async {
     try {
       final p = await SharedPreferences.getInstance();
       if (!PromoStore.I.on || !PromoStore.I.umrah || (p.getString('umrahName') ?? '').isEmpty) return;
       final d = _day();
-      final a = attended && p.getInt('umrahA') != d, t = recited && p.getInt('umrahT') != d;
-      if (!a && !t) return;
+      final a = attended && p.getInt('umrahA') != d, t = recited && p.getInt('umrahT') != d, l = listened && p.getInt('umrahL') != d;
+      if (!a && !t && !l) return;
       if (!await Cloud.core() || !Cloud.I.signedIn) return;
       final ref = FirebaseFirestore.instance.collection('umrahPts').doc(Cloud.I.uid);
       final m = (await ref.get()).data();
       var pts = (m?['p'] as num?)?.toInt() ?? 0;
-      var ad = (m?['a'] as num?)?.toInt() ?? 0, td = (m?['t'] as num?)?.toInt() ?? 0;
+      var ad = (m?['a'] as num?)?.toInt() ?? 0, td = (m?['t'] as num?)?.toInt() ?? 0, ld = (m?['l'] as num?)?.toInt() ?? 0;
       if (a && ad < d) {
         ad = d;
         pts += attend;
@@ -63,9 +83,14 @@ class UmrahPts {
         td = d;
         pts += recite;
       }
-      await ref.set({'p': pts, 'a': ad, 't': td});
+      if (l && ld < d) {
+        ld = d;
+        pts += listen;
+      }
+      await ref.set({'p': pts, 'a': ad, 't': td, 'l': ld});
       await p.setInt('umrahA', ad);
       await p.setInt('umrahT', td);
+      await p.setInt('umrahL', ld);
       await p.setInt('umrahPts', pts);
     } catch (_) {}
   }

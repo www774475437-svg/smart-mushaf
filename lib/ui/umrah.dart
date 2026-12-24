@@ -13,12 +13,15 @@ import '../services/cloud.dart';
 import '../services/majlis_store.dart' show kSite;
 import '../services/promo.dart';
 import '../services/refs.dart';
+import '../services/store.dart';
 import '../services/umrah_pts.dart';
 import '../services/settings.dart';
 import 'account.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'page_route.dart';
+import 'reciters_screen.dart';
+import 'tasmee.dart';
 
 /// One who reached the draw: his name, his land, his chances, how many of those who joined by him did so with an account, how many joined by him, and his own points of use.
 typedef UmrahRow = (String, String, int, int, int, int);
@@ -224,10 +227,12 @@ class _UmrahScreenState extends State<UmrahScreen> {
     final n = UmrahPeople.peekCount ?? await Refs.mine();
     if (!mounted) return;
     final pts = await UmrahPts.mine();
+    final td = await UmrahPts.today();
     if (!mounted) return;
     setState(() {
       _count = n;
       _pts = pts;
+      _today = td;
       _loading = false;
     });
     if (_done && _score >= _per) UmrahPeople.mark();
@@ -314,6 +319,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     return '${m.group(1)} ${tr('الساعة')} ${h % 12 == 0 ? 12 : h % 12}:${m.group(3)} ${h < 12 ? tr('صباحًا') : tr('مساءً')}';
   }
   int _pts = 0;
+  (bool, bool, bool) _today = (false, false, false);
   int get _score => math.min(_top, (_count?.$2 ?? 0) * 1000 + _pts);
 
   /// 12500 as 12,500
@@ -401,6 +407,53 @@ class _UmrahScreenState extends State<UmrahScreen> {
     );
   }
 
+  /// «مهام اليوم»: what he can earn today by his own use; a press on one takes him to its place.
+  Widget _tasks() {
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    Widget row(String n, String title, bool done, VoidCallback? go) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: done ? null : go,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(children: [
+              Container(
+                width: 46,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: brown.withValues(alpha: done ? 0.07 : 0.13), borderRadius: BorderRadius.circular(15)),
+                child: Text(n, style: TextStyle(color: done ? soft : brown, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.2)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.5, color: done ? soft : null))),
+              if (done) Icon(Sf.check_rounded, size: 19, color: brown) else if (go != null) FwdIcon(size: 17, color: soft),
+            ]),
+          ),
+        );
+    Future<void> open(Widget w) async {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+      final td = await UmrahPts.today();
+      final pts = await UmrahPts.mine();
+      if (mounted) {
+        setState(() {
+          _today = td;
+          _pts = pts;
+        });
+      }
+    }
+
+    return SoftCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('مهام اليوم'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
+        row('100', tr('استعمل التطبيق 5 دقائق'), _today.$1, null),
+        row('30', tr('استمع إلى قارئ 10 دقائق'), _today.$3, () => open(const RecitersScreen())),
+        row('20', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
+      ]),
+    );
+  }
+
   /// How the score is counted, in plain words, so every reader knows the way of it.
   Widget _how() => SoftCard(
         radius: 24,
@@ -409,7 +462,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
           Text(tr('كيف تُحسب درجتك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
           _gain('1,000', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك، ثم استعمله يومين. الجهاز يُحسب مرة واحدة، ومن حذف التطبيق ثم عاد لا يُحسب ثانية.')),
           _gain('100', tr('لكل يوم تستعمل فيه التطبيق'), tr('تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.')),
-          _gain('10', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.')),
+          _gain('30', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.')),
+          _gain('20', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.')),
           const SizedBox(height: 4),
           Text('${tr('فتح الرابط وحده لا يُحسب.')} ${tr('عند {n} درجة تدخل السحب، وكل {n} بعدها تزيد فرصة فوزك.').replaceAll('{n}', _n(_per))} ${tr('ولا يرى أحد درجة غيره.')}', style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
         ]),
@@ -627,6 +681,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
               if (PromoStore.I.winnersShown) ...[_winners(), const SizedBox(height: 12)],
               _progress(),
               const SizedBox(height: 12),
+              if (_done) ...[_tasks(), const SizedBox(height: 12)],
               _how(),
               const SizedBox(height: 12),
               _prizes(),

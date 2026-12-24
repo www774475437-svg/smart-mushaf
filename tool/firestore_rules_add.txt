@@ -149,23 +149,26 @@ match /umrahFlag/{u} {
 
 // 2026-12-24 (8) NOT PUBLISHED YET: a phone is counted once for the one who invited it, even after the app is deleted and installed again
 // (the paper is named by a print of the phone's own mark, written once and never changed); and a reader's own points of use
-// (a hundred for a day of use, ten for a day of reciting; each once a day, the day held within one of the server's own):
+// (a hundred for a day of use, twenty for a day of reciting, thirty for a day of listening; each once a day, the day held within one of the server's own):
 match /umrahDev/{d} {
   allow read: if isDev();
   allow create: if request.resource.data.keys().hasOnly(['r', 'at'])
     && request.resource.data.r is string && request.resource.data.r.size() < 41;
 }
 match /umrahPts/{u} {
+  // a: the day of use (100), t: the day of reciting (20), l: the day of listening (30); p: the sum. Each day once.
   allow read: if isMe(u) || isDev();
-  allow create: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't'])
-    && request.resource.data.a is int && request.resource.data.t is int
+  allow create: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't', 'l'])
+    && request.resource.data.a is int && request.resource.data.t is int && request.resource.data.l is int
     && (request.resource.data.a == 0 || (request.resource.data.a >= request.time.toMillis() / 86400000 - 1 && request.resource.data.a <= request.time.toMillis() / 86400000 + 1))
     && (request.resource.data.t == 0 || (request.resource.data.t >= request.time.toMillis() / 86400000 - 1 && request.resource.data.t <= request.time.toMillis() / 86400000 + 1))
-    && request.resource.data.p == (request.resource.data.a > 0 ? 100 : 0) + (request.resource.data.t > 0 ? 10 : 0);
-  allow update: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't'])
-    && request.resource.data.a is int && request.resource.data.t is int
-    && request.resource.data.a >= resource.data.a && request.resource.data.t >= resource.data.t
+    && (request.resource.data.l == 0 || (request.resource.data.l >= request.time.toMillis() / 86400000 - 1 && request.resource.data.l <= request.time.toMillis() / 86400000 + 1))
+    && request.resource.data.p == (request.resource.data.a > 0 ? 100 : 0) + (request.resource.data.t > 0 ? 20 : 0) + (request.resource.data.l > 0 ? 30 : 0);
+  allow update: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't', 'l'])
+    && request.resource.data.a is int && request.resource.data.t is int && request.resource.data.l is int
+    && request.resource.data.a >= resource.data.a && request.resource.data.t >= resource.data.t && request.resource.data.l >= resource.data.get('l', 0)
     && (request.resource.data.a == resource.data.a || (request.resource.data.a >= request.time.toMillis() / 86400000 - 1 && request.resource.data.a <= request.time.toMillis() / 86400000 + 1))
     && (request.resource.data.t == resource.data.t || (request.resource.data.t >= request.time.toMillis() / 86400000 - 1 && request.resource.data.t <= request.time.toMillis() / 86400000 + 1))
-    && request.resource.data.p == resource.data.p + (request.resource.data.a > resource.data.a ? 100 : 0) + (request.resource.data.t > resource.data.t ? 10 : 0);
+    && (request.resource.data.l == resource.data.get('l', 0) || (request.resource.data.l >= request.time.toMillis() / 86400000 - 1 && request.resource.data.l <= request.time.toMillis() / 86400000 + 1))
+    && request.resource.data.p == resource.data.p + (request.resource.data.a > resource.data.a ? 100 : 0) + (request.resource.data.t > resource.data.t ? 20 : 0) + (request.resource.data.l > resource.data.get('l', 0) ? 30 : 0);
 }
