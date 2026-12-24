@@ -339,6 +339,12 @@ void main() {
         await t.drag(find.byType(ListView).first, const Offset(0, -430));
         await t.pump(const Duration(milliseconds: 600));
         await save('umrah2');
+        await t.drag(find.byType(ListView).first, const Offset(0, -700));
+        await t.pump(const Duration(milliseconds: 600));
+        await save('umrah3');
+        await t.drag(find.byType(ListView).first, const Offset(0, -760));
+        await t.pump(const Duration(milliseconds: 600));
+        await save('umrah4');
       } catch (e) {
         debugPrint('PEEK umrah2: $e');
       }
