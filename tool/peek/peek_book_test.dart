@@ -317,7 +317,7 @@ void main() {
         await save('reciter_sheet');
         await open(const SizedBox.shrink());
         // what the sheet asked the network for, and gave a time to, is let run out
-        await t.pump(const Duration(seconds: 70));
+        await t.pump(const Duration(minutes: 20));
       } catch (e) {
         debugPrint('PEEK reciter sheet: $e');
       }
