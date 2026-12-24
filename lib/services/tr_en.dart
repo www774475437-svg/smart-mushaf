@@ -2347,4 +2347,5 @@ const Map<String, String> kEnMore = {
   'بحث': 'Search',
   'لم أفهم، أرني صورة': "I didn't get it, show me a picture",
   'تعذّر جلب الصورة. تأكد من الإنترنت.': 'Could not load the picture. Check your internet.',
+  'اقتباسات القرّاء من القرآن وكتب أهل العلم بمصادرها': "Readers' quotes from the Quran and the scholars' books, with their sources",
 };

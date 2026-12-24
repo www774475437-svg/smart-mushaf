@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'package:flutter/services.dart';
@@ -173,11 +175,25 @@ class AskScreen extends StatefulWidget {
   State<AskScreen> createState() => _AskScreenState();
 }
 
-class _AskScreenState extends State<AskScreen> {
+class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMixin {
   final _c = TextEditingController();
   final _focus = FocusNode();
   AskStore get a => AskStore.I;
   late int? _g = widget.g;
+
+  /// «محادثاتي» lies under the talk, at the side the page begins from: the talk is drawn aside by the
+  /// finger (or by the three lines) and what was under it shows, the talk staying in sight at the edge
+  /// as a card with round corners. 0: closed; 1: open.
+  late final AnimationController _drawer = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+  bool _open = false;
+
+  void _openDrawer() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    HapticFeedback.selectionClick();
+    _drawer.animateTo(1, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+  }
+
+  void _closeDrawer() => _drawer.animateTo(0, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
 
   @override
   void initState() {
@@ -188,10 +204,15 @@ class _AskScreenState extends State<AskScreen> {
       final f = widget.first;
       if (f != null && f.trim().isNotEmpty) _send(f);
     });
+    _drawer.addStatusListener((st) {
+      final o = st != AnimationStatus.dismissed;
+      if (o != _open && mounted) setState(() => _open = o);
+    });
   }
 
   @override
   void dispose() {
+    _drawer.dispose();
     _c.dispose();
     _focus.dispose();
     super.dispose();
@@ -223,8 +244,8 @@ class _AskScreenState extends State<AskScreen> {
     _g = null;
   }
 
-  /// «محادثاتي»: the page of his talks, as the great assistants keep theirs.
-  void _talks() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AskTalksScreen()));
+  /// «محادثاتي»: his talks, shown beside the talk as the great assistants keep theirs.
+  void _talks() => _open ? _closeDrawer() : _openDrawer();
 
   /// A few questions to begin with, from the small lamp beside the place of writing.
   void _ideas() {
@@ -289,7 +310,12 @@ class _AskScreenState extends State<AskScreen> {
     final dark = isDark(context);
     final cs = Theme.of(context).colorScheme;
     final sendFace = dark ? const Color(0xFFF1EEE7) : const Color(0xFF1F1B14);
-    return ListenableBuilder(
+    final w = MediaQuery.sizeOf(context).width;
+    // the list takes most of the width, and the talk stays in sight beside it
+    final dw = math.min(w * 0.86, 430.0);
+    // the side the talk is drawn to: away from where the page begins
+    final sign = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+    final chat = ListenableBuilder(
       listenable: Listenable.merge([a, Cloud.I]),
       builder: (context, _) {
         final l = a.msgs;
@@ -414,6 +440,69 @@ class _AskScreenState extends State<AskScreen> {
         );
       },
     );
+    return PopScope(
+      canPop: !_open,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _closeDrawer();
+      },
+      child: ColoredBox(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: Stack(children: [
+          // under the talk: his talks, built only while they show
+          PositionedDirectional(
+            start: 0,
+            top: 0,
+            bottom: 0,
+            width: dw,
+            child: _open ? Material(type: MaterialType.transparency, child: AskTalksPane(onDone: _closeDrawer)) : const SizedBox.shrink(),
+          ),
+          // the talk itself: it moves aside as one card, its corners rounding as it goes
+          AnimatedBuilder(
+            animation: _drawer,
+            child: RepaintBoundary(child: chat),
+            builder: (context, child) {
+              final t = _drawer.value;
+              if (t == 0) return child!;
+              final r = BorderRadius.circular(40 * t);
+              return Transform.translate(
+                offset: Offset(sign * dw * t, 0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(borderRadius: r, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18 * t), blurRadius: 34, offset: const Offset(0, 6))]),
+                  child: ClipRRect(borderRadius: r, child: child),
+                ),
+              );
+            },
+          ),
+          // what shows of the talk while the list is open: a press on it brings the talk back
+          PositionedDirectional(
+            end: 0,
+            top: 0,
+            bottom: 0,
+            width: w - dw,
+            child: IgnorePointer(ignoring: !_open, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _closeDrawer)),
+          ),
+          // the finger draws the talk aside and back, from anywhere but the two edges of the screen
+          // (those stay the page's own way back); what lies under still takes its presses
+          Positioned(
+            left: 30,
+            right: 30,
+            top: 0,
+            bottom: 0,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              onHorizontalDragUpdate: (d) => _drawer.value = (_drawer.value + sign * d.delta.dx / dw).clamp(0.0, 1.0),
+              onHorizontalDragEnd: (d) {
+                final v = sign * d.velocity.pixelsPerSecond.dx;
+                final to = v.abs() > 320 ? (v > 0 ? 1.0 : 0.0) : (_drawer.value > 0.5 ? 1.0 : 0.0);
+                final far = (to - _drawer.value).abs();
+                _drawer.animateTo(to, duration: Duration(milliseconds: (220 * far + 90).round()), curve: Curves.easeOutCubic);
+              },
+            ),
+          ),
+        ]),
+      ),
+    );
   }
 }
 
@@ -470,27 +559,29 @@ class _StartRow extends StatelessWidget {
 /// first under «المثبّتة», the rest under «الأخيرة», the newest first; a search looks through their
 /// names and what was said in them; the dark round button at the foot begins a new talk. A long press
 /// on a talk (or its three dots) pins it, names it, or deletes it.
-class AskTalksScreen extends StatefulWidget {
-  const AskTalksScreen({super.key});
+class AskTalksPane extends StatefulWidget {
+  /// A talk was chosen or begun: the list gives way to it.
+  final VoidCallback onDone;
+  const AskTalksPane({super.key, required this.onDone});
   @override
-  State<AskTalksScreen> createState() => _AskTalksScreenState();
+  State<AskTalksPane> createState() => _AskTalksPaneState();
 }
 
-class _AskTalksScreenState extends State<AskTalksScreen> {
+class _AskTalksPaneState extends State<AskTalksPane> {
   AskStore get a => AskStore.I;
   bool _search = false, _pinOpen = true;
   String _q = '';
 
   void _open(AskTalk t) {
     a.openTalk(t.id);
-    Navigator.of(context).pop();
+    widget.onDone();
   }
 
   void _new() {
     HapticFeedback.selectionClick();
     a.newTalk();
     a.welcome();
-    Navigator.of(context).pop();
+    widget.onDone();
   }
 
   void _more(AskTalk t) {
@@ -584,19 +675,8 @@ class _AskTalksScreenState extends State<AskTalksScreen> {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     final face = dark ? const Color(0xFFF1EEE7) : const Color(0xFF1F1B14);
-    return Scaffold(
-      appBar: GlassAppBar(actions: [
-        IconButton(
-          tooltip: tr('بحث'),
-          icon: Icon(_search ? Sf.close_rounded : Sf.search_rounded),
-          onPressed: () => setState(() {
-            _search = !_search;
-            if (!_search) _q = '';
-          }),
-        ),
-        const SizedBox(width: 4),
-      ]),
-      body: ListenableBuilder(
+    return SafeArea(
+      child: ListenableBuilder(
         listenable: a,
         builder: (context, _) {
           final n = normalizeAr(_q.trim());
@@ -605,14 +685,24 @@ class _AskTalksScreenState extends State<AskTalksScreen> {
           final rest = [for (final t in a.recent) if (has(t)) t];
           return Stack(children: [
             ListView(
-              padding: EdgeInsets.fromLTRB(14, 0, 14, MediaQuery.of(context).padding.bottom + 110),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 110),
               children: [
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 6),
+                  padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 0, 6),
                   child: Row(children: [
-                    Flexible(child: Text(tr('اسأل تبيان'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, height: 1.4))),
+                    Flexible(child: Text(tr('اسأل تبيان'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.4))),
                     const SizedBox(width: 10),
                     const AskTrialChip(),
+                    const Spacer(),
+                    GlassCircle(
+                      _search ? Sf.close_rounded : Sf.search_rounded,
+                      size: 44,
+                      tip: tr('بحث'),
+                      onTap: () => setState(() {
+                        _search = !_search;
+                        if (!_search) _q = '';
+                      }),
+                    ),
                   ]),
                 ),
                 if (_search)
@@ -662,7 +752,7 @@ class _AskTalksScreenState extends State<AskTalksScreen> {
             // a new talk: the dark round button at the foot, as in the great assistants
             PositionedDirectional(
               end: 20,
-              bottom: MediaQuery.of(context).padding.bottom + 22,
+              bottom: 22,
               child: Tooltip(
                 message: tr('محادثة جديدة'),
                 child: Material(

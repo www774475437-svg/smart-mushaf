@@ -1401,6 +1401,10 @@ const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabS
 /// «درر» sits beside «المقرأة» and, like it, is only in the builds he tries himself.
 bool get kDurarOn => true;
 
+/// «درر» has no place of its own in the bar: it is entered from «المكتبة», whose books its quotes come
+/// from, and while it is open the bar marks «المكتبة».
+bool get kDurarInBar => false;
+
 /// The mark of «درر»: a paper plane, a word sent on to others; full like the other marks of the bar.
 class DurarIcon extends StatelessWidget {
   final double size;
@@ -1457,7 +1461,7 @@ class NavPill extends StatefulWidget {
 }
 
 class _NavPillState extends State<NavPill> {
-  int get selected => widget.selected;
+  int get selected => widget.selected == kTabDurar && !kDurarInBar ? kTabLibrary : widget.selected;
   ValueChanged<int> get onTap => widget.onTap;
   VoidCallback get onSearch => widget.onSearch;
   VoidCallback? get onMic => widget.onMic;
@@ -1516,7 +1520,7 @@ class _NavPillState extends State<NavPill> {
           )),
         );
 
-    final shown = [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || kDurarOn)) it];
+    final shown = [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || (kDurarOn && kDurarInBar))) it];
     final cur = shown.indexWhere((e) => e.$1 == selected);
     final live = _drag != null; // the drop is awake: under the finger, or on its way to a tapped place
     Widget item((int, IconData, String) it, int i) {

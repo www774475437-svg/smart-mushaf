@@ -605,6 +605,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ListCard([...audioHits, for (final t in hits) BookTile(t, key: ValueKey('h${t.id}'), onChanged: () => setState(() {}))]),
                 ] else ...[
                   _NowReading(lp: lp, books: books),
+                  // «درر»: what the readers quote from these books, entered from here
+                  if (kDurarOn && !kDurarInBar)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: SoftCard(
+                        radius: 22,
+                        tint: const Color(0xFF6B4FA0),
+                        padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 10, 12),
+                        onTap: () => navRequest.value = kTabDurar,
+                        child: Row(children: [
+                          const TintSquare(Sf.format_quote_rounded, Color(0xFF6B4FA0), size: 42, full: true),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(tr('درر'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.4)),
+                              Text(tr('اقتباسات القرّاء من القرآن وكتب أهل العلم بمصادرها'),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(context))),
+                            ]),
+                          ),
+                          const FwdIcon(size: 20),
+                        ]),
+                      ),
+                    ),
                   // the books he has been reading, where he left them
                   if (going.isNotEmpty) Shelf(title: 'أكمل القراءة', items: going),
                   Shelf(

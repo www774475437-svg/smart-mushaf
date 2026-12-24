@@ -443,7 +443,8 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     return PopScope(
       canPop: _i == _home,
       onPopInvokedWithResult: (did, _) {
-        if (!did) _show(_home);
+        // «درر» is entered from «المكتبة», and the way back from it leads there
+        if (!did) _show(_i == kTabDurar && !kDurarInBar ? kTabLibrary : _home);
       },
       child: Scaffold(
         extendBody: true,
