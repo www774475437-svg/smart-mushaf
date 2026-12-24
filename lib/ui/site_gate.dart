@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/cloud.dart';
 import '../services/majlis_store.dart' show kSite;
 import '../services/tr.dart';
+import 'browse_kit.dart';
 import 'common.dart';
 
 /// On the website the app is only looked at, not used: after a short look (twenty seconds) a card that
