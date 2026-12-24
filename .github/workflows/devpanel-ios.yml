@@ -89,6 +89,8 @@ jobs:
       - name: إنشاء مشروع الآيفون وتهيئته
         working-directory: app
         run: |
+          # إعدادات الربط تُقرأ من كود كل تطبيق وقت البناء، ولا تُحفظ في المستودع
+          python3 -I tool/gather_config.py web lib/generated/fb_config.g.dart
           flutter create --org com.abualathari --project-name devpanel --platforms ios .
           rm -rf test
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
@@ -104,6 +106,7 @@ jobs:
           d['CFBundleLocalizations'] = ['ar', 'en']
           d['ITSAppUsesNonExemptEncryption'] = False
           d['UIRequiresFullScreen'] = True
+          d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait']
           p.write_bytes(plistlib.dumps(d))
           pod = ios / 'Podfile'
           if pod.exists():
