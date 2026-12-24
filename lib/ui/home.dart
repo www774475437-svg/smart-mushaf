@@ -3,15 +3,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'package:url_launcher/url_launcher.dart';
 import 'page_route.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
+import '../services/promo.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import '../services/wird_run.dart';
 import 'adhkar.dart';
 import 'mushaf_ayah.dart';
+import 'ask.dart';
 import 'asma.dart';
 import 'ayah_day.dart';
 import 'books.dart';
@@ -27,6 +30,7 @@ import 'more_screen.dart';
 import 'fihris.dart';
 import 'memorize.dart';
 import 'prayer_screen.dart';
+import 'promo_dev.dart' show kPromoTone;
 import 'tasmee.dart';
 import 'reader.dart';
 import 'search.dart';
@@ -113,6 +117,8 @@ class HomeScreen extends StatelessWidget {
                 const PrayerCard(),
                 // what he set for himself today
                 const TodayCard(),
+                // «اسأل تبيان»: the app's assistant, in plain sight
+                const AskCard(),
                 // «أهدافي الأسبوعية» now lives in «التذكيرات» (الإعدادات), as he asked: nothing of it is lost
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
                 const TestsCard(),
@@ -267,10 +273,26 @@ class _PromoState extends State<_Promo> {
       if (!mounted || !_pc.hasClients || _n < 2) return;
       _pc.animateToPage((_i + 1) % _n, duration: const Duration(milliseconds: 520), curve: Curves.easeOutCubic);
     });
+    // the developer's own card (the Umrah offers, an announcement) comes first when he shows it
+    PromoStore.I.watch();
+    PromoStore.I.addListener(_again);
+  }
+
+  void _again() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openAd() async {
+    final link = PromoStore.I.link.trim();
+    if (!link.startsWith('https://')) return;
+    try {
+      await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    PromoStore.I.removeListener(_again);
     _t?.cancel();
     _pc.dispose();
     super.dispose();
@@ -279,7 +301,9 @@ class _PromoState extends State<_Promo> {
   @override
   Widget build(BuildContext context) {
     final brown = brownOf(context);
+    final ad = PromoStore.I;
     final items = <(int, IconData, Color, String, String, String)>[
+      if (ad.shown) (-1, Sf.mosque_rounded, kPromoTone, ad.title, ad.text, ad.button.isEmpty ? tr('التفاصيل') : ad.button),
       if (kDurarOn)
         (kTabDurar, Sf.format_quote_rounded, const Color(0xFF6B4FA0), tr('درر القرّاء'), tr('اقتباسات من القرآن وكتب أهل العلم بمصادرها: اقرأها، وانشر ما استوقفك'), tr('تصفّح درر')),
       (kTabListen, Sf.headphones_rounded, const Color(0xFF1F7F93), tr('استمع وشاهد'), tr('تلاوات القرّاء بالصوت والصورة، والآيات تتابع القارئ كلمة كلمة'), tr('افتح استمع')),
@@ -317,7 +341,7 @@ class _PromoState extends State<_Promo> {
                         ),
                       ),
                       child: InkWell(
-                        onTap: () => widget.onTab(it.$1),
+                        onTap: () => it.$1 < 0 ? _openAd() : widget.onTab(it.$1),
                         child: Stack(children: [
                           // the mark of the tab, large and faint, at the far corner
                           PositionedDirectional(end: -14, bottom: -22, child: Icon(it.$2, size: 124, color: Colors.white.withValues(alpha: 0.10))),

@@ -1,0 +1,261 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/quran.dart';
+import '../data/surah_names.dart';
+import '../data/tafsir.dart';
+import 'ask_guide.dart';
+import 'cloud.dart';
+import 'settings.dart';
+
+/// One line of the talk with «مساعد تبيان».
+class AskMsg {
+  final bool mine;
+  final String text;
+  final int at;
+
+  /// Said by the app itself (the welcome, a word about the limit), not by the assistant.
+  final bool own;
+  const AskMsg(this.mine, this.text, this.at, {this.own = false});
+  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true};
+  static AskMsg of(Map m) => AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(), own: m['o'] == true);
+}
+
+/// «اسأل تبيان»: the app's assistant. The question goes to the app's own server (which keeps the key
+/// and counts the day's questions); the talk and the reader's name stay on the phone. It is a trial:
+/// it explains the app and answers from the app's books, and gives no rulings.
+class AskStore extends ChangeNotifier {
+  AskStore._();
+  static final AskStore I = AskStore._();
+  static const _url = 'https://tibyanalquran.com/ask';
+
+  final List<AskMsg> msgs = [];
+  String name = '';
+  bool busy = false;
+
+  /// From the developer's box: stopped for everyone, hidden from «تصفح», and the day's questions.
+  bool off = false, hide = false;
+  int cap = 10;
+
+  /// What remains of today's questions, once the server has said.
+  int? left;
+
+  SharedPreferences? _p;
+  bool _askedName = false;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _conf;
+
+  Future<void> load() async {
+    if (_p != null) return;
+    final p = _p = await SharedPreferences.getInstance();
+    name = p.getString('askName') ?? '';
+    try {
+      final l = jsonDecode(p.getString('askTalk') ?? '[]') as List;
+      msgs
+        ..clear()
+        ..addAll([for (final m in l) AskMsg.of(m as Map)]);
+    } catch (_) {}
+    notifyListeners();
+    _watch();
+  }
+
+  /// The developer's word on the assistant, followed as it changes.
+  void _watch() {
+    if (_conf != null) return;
+    try {
+      _conf = FirebaseFirestore.instance.collection('config').doc('ask').snapshots().listen((d) {
+        final m = d.data() ?? const <String, dynamic>{};
+        off = m['off'] == true;
+        hide = m['hide'] == true;
+        cap = (m['cap'] as num?)?.toInt() ?? 10;
+        notifyListeners();
+      }, onError: (_) {});
+    } catch (_) {}
+  }
+
+  Future<void> setConf({bool? off, bool? hide, int? cap}) =>
+      FirebaseFirestore.instance.collection('config').doc('ask').set({if (off != null) 'off': off, if (hide != null) 'hide': hide, if (cap != null) 'cap': cap}, SetOptions(merge: true));
+
+  void _save() {
+    final keep = msgs.length > 80 ? msgs.sublist(msgs.length - 80) : msgs;
+    _p?.setString('askTalk', jsonEncode([for (final m in keep) m.toJson()]));
+  }
+
+  void _add(AskMsg m) {
+    msgs.add(m);
+    _save();
+    notifyListeners();
+  }
+
+  int get _now => DateTime.now().millisecondsSinceEpoch;
+
+  void setName(String n) {
+    name = n.trim();
+    _p?.setString('askName', name);
+    notifyListeners();
+  }
+
+  /// A new talk: what was said is forgotten, the name stays.
+  void clear() {
+    msgs.clear();
+    _askedName = false;
+    _save();
+    notifyListeners();
+  }
+
+  /// The first word of a talk, said by the app: a greeting by his name, or a question about it.
+  void welcome() {
+    if (msgs.isNotEmpty) return;
+    if (name.isEmpty) {
+      _askedName = true;
+      _add(AskMsg(false, 'السلام عليكم ورحمة الله وبركاته.\nأنا مساعد تبيان: أدلّك على ما في التطبيق وأزراره، وأجيبك من كتبه عن معاني الآيات والكلمات.\nبماذا أناديك؟', _now, own: true));
+    } else {
+      _add(AskMsg(false, 'السلام عليكم ورحمة الله يا $name.\nبماذا أعينك اليوم؟', _now, own: true));
+    }
+  }
+
+  static final _nameSaid = RegExp(r'^(?:انا )?(?:اسمي هو|اسمي|نادني|سمني|ادعني)\s+(.{2,30})$');
+
+  /// The name in what he wrote, when he is telling it («اسمي أحمد»، or a short answer to the question).
+  String? _nameIn(String q) {
+    final t = q.trim().replaceAll(RegExp(r'[.،!؟?]+$'), '').trim();
+    final m = _nameSaid.firstMatch(normalizeAr(t));
+    if (m != null) {
+      // the name as he wrote it, not as it was folded for the search
+      final words = t.split(RegExp(r'\s+'));
+      final n = normalizeAr(m.group(1)!).split(' ').length;
+      return words.sublist(words.length - n.clamp(1, words.length)).join(' ');
+    }
+    if (_askedName && name.isEmpty && !q.contains('؟') && !q.contains('?') && t.split(RegExp(r'\s+')).length <= 3 && t.length <= 30) {
+      const greet = ['السلام', 'سلام', 'مرحبا', 'اهلا', 'هلا', 'كيف', 'صباح', 'مساء', 'ما', 'ماذا', 'اين', 'هل', 'لماذا', 'متى', 'كم'];
+      final first = normalizeAr(t).split(' ').first;
+      if (!greet.contains(first)) return t;
+    }
+    return null;
+  }
+
+  /// The entries of the guide nearest to a question, best first.
+  List<String> guideFor(String q, {int most = 2}) {
+    final n = normalizeAr(q);
+    final hits = <(int, String)>[];
+    for (final e in kAskGuide) {
+      var score = 0;
+      for (final k in e.$1) {
+        if (n.contains(normalizeAr(k))) score += k.length;
+      }
+      if (score > 0) hits.add((score, e.$2));
+    }
+    hits.sort((a, b) => b.$1.compareTo(a.$1));
+    return [for (final h in hits.take(most)) h.$2];
+  }
+
+  /// The ayah a question names («البقرة 255»، «آية الكرسي»), if any.
+  int? ayahIn(String q) {
+    final n = normalizeAr(q);
+    final data = QuranData.I;
+    if (!data.loaded) return null;
+    if (n.contains('ايه الكرسي') || n.contains('اية الكرسي')) return data.gOf(2, 255);
+    final num = RegExp(r'(\d{1,3})').firstMatch(q.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m.group(0)!.codeUnitAt(0) - 0x660}'));
+    if (num == null) return null;
+    final a = int.parse(num.group(1)!);
+    // the longest name first, so «آل عمران» is not taken for another
+    final order = [for (var s = 1; s <= 114; s++) s]..sort((x, y) => kSurahNames[y - 1].length.compareTo(kSurahNames[x - 1].length));
+    for (final s in order) {
+      final name = normalizeAr(kSurahNames[s - 1]);
+      if (name.length >= 3 && n.contains(name)) {
+        if (a >= 1 && a <= data.surahCount[s]) return data.gOf(s, a);
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /// What the app's own books say of an ayah, to go with the question: its words, and its tafsir from
+  /// the tafsir he reads, shortened.
+  Future<String> _ctx(int g) async {
+    final data = QuranData.I;
+    final ay = data.ayahs[g];
+    final b = StringBuffer('الآية [[${ay.s}:${ay.a}]] من سورة ${surahName(ay.s)}: «${g < data.clean.length ? data.clean[g] : ay.text}».');
+    try {
+      final id = AppSettings.I.tafsirId;
+      final t = await TafsirService.I.get(id, g).timeout(const Duration(seconds: 8));
+      if (t.trim().isNotEmpty) {
+        final cut = t.length > 1800 ? '${t.substring(0, 1800)}…' : t;
+        b.write('\nمن «${TafsirService.I.byId(id).name}»: $cut');
+      }
+    } catch (_) {}
+    return b.toString();
+  }
+
+  /// Sends a question. [g]: the ayah it was asked from («اسأل عن هذه الآية»).
+  Future<void> send(String question, {int? g}) async {
+    final q = question.trim();
+    if (q.isEmpty || busy) return;
+    await load();
+    _add(AskMsg(true, q, _now));
+    // his name, when he tells it: kept on the phone and answered at once
+    final told = _nameIn(q);
+    if (told != null && g == null) {
+      setName(told);
+      _askedName = false;
+      _add(AskMsg(false, 'تشرّفت بك يا $name.\nاسألني عن أي شيء في التطبيق، أو عن معنى آية أو كلمة.', _now, own: true));
+      return;
+    }
+    busy = true;
+    notifyListeners();
+    String? answer;
+    var failed = '';
+    try {
+      final at = g ?? ayahIn(q);
+      final ctx = at == null ? '' : await _ctx(at);
+      final talk = [for (final m in msgs) if (!m.own) m];
+      final hist = talk.length > 9 ? talk.sublist(talk.length - 9, talk.length - 1) : talk.sublist(0, talk.length - 1);
+      final token = await Cloud.I.user?.getIdToken();
+      if (token == null) {
+        failed = 'auth';
+      } else if (off && !Cloud.I.isDev) {
+        failed = 'off';
+      } else {
+        final r = await http
+            .post(Uri.parse(_url),
+                headers: {'content-type': 'application/json', 'authorization': 'Bearer $token'},
+                body: jsonEncode({
+                  'q': q,
+                  'name': name,
+                  'hist': [for (final m in hist) {'r': m.mine ? 'u' : 'a', 'x': m.text}],
+                  'guide': askGuideText(),
+                  if (ctx.isNotEmpty) 'ctx': ctx,
+                }))
+            .timeout(const Duration(seconds: 50));
+        final j = jsonDecode(utf8.decode(r.bodyBytes));
+        if (j is Map && j['a'] is String && (j['a'] as String).trim().isNotEmpty) {
+          answer = (j['a'] as String).trim();
+          left = (j['left'] as num?)?.toInt();
+        } else {
+          failed = j is Map ? '${j['error'] ?? 'net'}' : 'net';
+          if (j is Map && j['cap'] is num) cap = (j['cap'] as num).toInt();
+        }
+      }
+    } catch (_) {
+      failed = 'net';
+    }
+    busy = false;
+    if (answer != null) {
+      _add(AskMsg(false, answer, _now));
+      return;
+    }
+    // the assistant could not be reached: a plain word why, and what the app's own guide says
+    final why = switch (failed) {
+      'auth' => 'ادخل بحسابك من «المزيد» ليجيبك المساعد الذكي.',
+      'limit' => 'بلغتَ حدّ اليوم ($cap أسئلة). يتجدد غدًا إن شاء الله.',
+      'off' || 'soon' => 'المساعد الذكي متوقف الآن.',
+      _ => 'تعذّر الوصول إلى المساعد الذكي الآن. تأكد من الإنترنت ثم أعد المحاولة.',
+    };
+    final near = failed == 'limit' ? const <String>[] : guideFor(q);
+    _add(AskMsg(false, near.isEmpty ? why : '$why\n\nومن دليل التطبيق:\n${near.map((e) => '- $e').join('\n')}', _now, own: true));
+  }
+}

@@ -12,7 +12,9 @@ import '../services/settings.dart';
 import '../services/use_time.dart';
 import 'durar_account.dart';
 import 'durar_more.dart';
+import 'ask.dart';
 import 'browse_kit.dart';
+import 'promo_dev.dart';
 import 'common.dart';
 
 String _ago(int ms) {
@@ -798,6 +800,16 @@ class DevBoxScreen extends StatelessWidget {
                       title: tr('البلاغات'),
                       subtitle: tr('الرسائل والدرر المبلّغ عنها'),
                       onTap: () => go(const ReportsScreen())),
+                ]),
+                // what everyone sees on «تصفح»: the assistant, and his own card at its head
+                const AskDevCard(),
+                GroupCard(title: tr('أعلى «تصفح»'), children: [
+                  GroupTile(
+                      icon: Sf.campaign_outlined,
+                      color: const Color(0xFF1E6B52),
+                      title: tr('بطاقة الإعلان'),
+                      subtitle: tr('إعلانات العمرة وغيرها: عنوان وسطر وزر ورابط، تظهرها وتخفيها'),
+                      onTap: () => go(const PromoDevScreen())),
                 ]),
                 GroupCard(title: tr('الإشراف'), children: [
                   GroupTile(

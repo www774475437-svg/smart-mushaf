@@ -8,10 +8,12 @@ import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
+import '../services/ask.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import '../services/tts.dart';
+import 'ask.dart';
 import 'common.dart';
 import 'mushaf_ayah.dart';
 import 'durar.dart' show publishDurra;
@@ -564,6 +566,21 @@ class _AyahSheetState extends State<AyahSheet> {
                     Expanded(child: Text(tr('أضف تفسيرًا آخر'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16))),
                   ]),
                 ),
+                // the assistant, asked about this very ayah: it answers from the tafsir he reads
+                if (!AskStore.I.hide) ...[
+                  const SizedBox(height: 10),
+                  _Tile(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AskScreen(g: ay.g, first: tr('ما معنى هذه الآية؟')))),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                    child: Row(children: [
+                      const Icon(Sf.question_answer_rounded, color: kAskTone),
+                      const SizedBox(width: 10),
+                      Flexible(child: Text(tr('اسأل تبيان عن هذه الآية'), style: const TextStyle(color: kAskTone, fontWeight: FontWeight.w600, fontSize: 16))),
+                      const SizedBox(width: 8),
+                      const AskTrialChip(),
+                    ]),
+                  ),
+                ],
                 const _Title('المشاركة'),
                 _Tile(
                   onTap: () => openChroma(context, surah: ay.s, ayah: ay.a),

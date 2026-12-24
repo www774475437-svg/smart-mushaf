@@ -9,12 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_mushaf/data/layout.dart';
 import 'package:smart_mushaf/data/quran.dart';
+import 'package:smart_mushaf/services/ask.dart';
 import 'package:smart_mushaf/services/majlis_cloud.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/services/lesson_cloud.dart';
+import 'package:smart_mushaf/ui/ask.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
+import 'package:smart_mushaf/ui/promo_dev.dart';
 import 'package:smart_mushaf/ui/majlis_family.dart';
 import 'package:smart_mushaf/ui/majlis_intro.dart';
 import 'package:smart_mushaf/ui/majlis_lesson.dart';
@@ -244,6 +247,37 @@ void main() {
       await save('st_tasmee');
       await open(const StatsScreen(kind: 2), dark: true);
       await save('st_adhkar_dark');
+    }
+
+    // «اسأل تبيان»: the way in on «تصفح», and a talk with an answer that names an ayah
+    {
+      final a = AskStore.I;
+      await t.runAsync(() => a.load());
+      await open(const Scaffold(body: SafeArea(child: AskCard())));
+      await save('ask_card');
+      a.clear();
+      a.setName('');
+      a.welcome();
+      await open(const AskScreen());
+      await save('ask_empty');
+      a.setName('أحمد');
+      a.msgs
+        ..clear()
+        ..addAll([
+          const AskMsg(false, 'السلام عليكم ورحمة الله يا أحمد.\nبماذا أعينك اليوم؟', 1, own: true),
+          const AskMsg(true, 'أين أجد معنى كلمة في المصحف؟', 2),
+          const AskMsg(false, 'اضغط على الكلمة **مرتين** في صفحة المصحف، فتظهر بطاقة «غريب القرآن» بمعناها.\n\n- للتفسير كاملًا: اضغط على الآية ضغطة مطوّلة.\n- ومن أعظم الآيات [[2:255]] فجرّب عليها.', 3),
+        ]);
+      expect(a.guideFor('كيف أبدأ ختمة؟').isNotEmpty, isTrue);
+      expect(a.ayahIn('ما معنى آية الكرسي'), QuranData.I.gOf(2, 255));
+      expect(a.ayahIn('تفسير البقرة 7'), QuranData.I.gOf(2, 7));
+      await open(const AskScreen());
+      await save('ask_talk');
+      await open(const AskScreen(), dark: true);
+      await save('ask_talk_dark');
+      a.clear();
+      await open(const PromoDevScreen());
+      await save('promo_dev');
     }
 
     t.takeException();
