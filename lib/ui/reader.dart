@@ -1276,22 +1276,17 @@ class _MushafScreenState extends State<MushafScreen> {
                             ),
                           ),
                         ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child: _sliding ? const SizedBox.shrink() : Text('${604}', style: TextStyle(color: ic, fontSize: 12, fontWeight: FontWeight.w700)),
-                      ),
                       Expanded(
                         child: SliderTheme(
                           data: SliderTheme.of(context).copyWith(
-                            trackHeight: 7,
+                            trackHeight: 10,
                             activeTrackColor: ic,
                             inactiveTrackColor: (st_night ? Colors.white : Colors.black).withValues(alpha: 0.10),
                             thumbColor: Colors.white,
                             // the handle itself carries the page's number; while it is dragged a glass
                             // word rises over it with the surah, the page and the juz it has reached
                             thumbShape: _PageThumb(page, st_night),
-                            trackShape: _GlassTrack(st_night),
+                            trackShape: _GlassTrack(st_night, _sliding),
                             overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
                             overlayColor: Colors.transparent,
                             showValueIndicator: ShowValueIndicator.onlyForContinuous,
@@ -1329,11 +1324,6 @@ class _MushafScreenState extends State<MushafScreen> {
                             },
                           )),
                         ),
-                      ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child: _sliding ? const SizedBox.shrink() : Text('1', style: TextStyle(color: ic, fontSize: 12, fontWeight: FontWeight.w700)),
                       ),
                     ],
                   ),
@@ -2113,13 +2103,15 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
 }
 
 
-/// The handle of the pages' slider: a small raised pill with the page's number written on it.
+/// The handle of the pages' slider: a dark capsule lying in the groove with the page's number written on
+/// it in white. Under the finger it grows a little and the number leaves it, for the card over it says
+/// where it is.
 class _PageThumb extends SliderComponentShape {
   final int page;
   final bool night;
   const _PageThumb(this.page, this.night);
   @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(48, 26);
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(46, 22);
   @override
   void paint(PaintingContext context, Offset center,
       {required Animation<double> activationAnimation,
@@ -2133,36 +2125,22 @@ class _PageThumb extends SliderComponentShape {
       required double textScaleFactor,
       required Size sizeWithOverflow}) {
     final c = context.canvas;
-    // it grows a little under the finger
-    final k = 1 + 0.12 * activationAnimation.value;
-    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: center, width: 48 * k, height: 26 * k), Radius.circular(13 * k));
-    c.drawRRect(r.shift(const Offset(0, 2)), Paint()..color = Colors.black.withValues(alpha: 0.18)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-    c.drawRRect(
-        r,
-        Paint()
-          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night
-                  ? const [Color(0xFFFFFFFF), Color(0xFFE6E6E6)]
-                  : const [Color(0xFFFFFFFF), Color(0xFFF3EFE7)])
-              .createShader(r.outerRect));
-    // a thin shine along the top edge, as on glass
-    c.drawRRect(
-        r.deflate(1.2),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: [Colors.white, Colors.white.withValues(alpha: 0)])
-              .createShader(r.outerRect));
-    c.drawRRect(
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = accentOf(night).withValues(alpha: 0.45));
-    final tp = TextPainter(
-        text: TextSpan(text: '$page', style: TextStyle(fontFamily: 'Tajawal', fontSize: 13.5 * k, fontWeight: FontWeight.w800, color: night ? Colors.black : accentOf(false), height: 1.1)),
-        textDirection: TextDirection.ltr)
-      ..layout();
-    tp.paint(c, center - Offset(tp.width / 2, tp.height / 2));
+    final a = activationAnimation.value.clamp(0.0, 1.0);
+    final w = 46 + 8 * a, h = 21 + 3 * a;
+    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: center, width: w, height: h), Radius.circular(h / 2));
+    final face = night ? const Color(0xFFF4F1EA) : const Color(0xFF15120E);
+    c.drawRRect(r.shift(const Offset(0, 1.5)), Paint()..color = Colors.black.withValues(alpha: 0.22)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    c.drawRRect(r, Paint()..color = face);
+    if (a < 0.98) {
+      final tp = TextPainter(
+          text: TextSpan(
+              text: '$page',
+              style: TextStyle(
+                  fontFamily: 'Tajawal', fontSize: 13, fontWeight: FontWeight.w800, color: (night ? const Color(0xFF15120E) : Colors.white).withValues(alpha: 1 - a), height: 1.1)),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      tp.paint(c, center - Offset(tp.width / 2, tp.height / 2 - 0.5));
+    }
   }
 }
 
@@ -2174,7 +2152,7 @@ class _PageBubble extends SliderComponentShape {
   final bool night;
   const _PageBubble(this.page, this.night);
   @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(170, 64);
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(200, 64);
   @override
   void paint(PaintingContext context, Offset center,
       {required Animation<double> activationAnimation,
@@ -2192,18 +2170,17 @@ class _PageBubble extends SliderComponentShape {
     final c = context.canvas;
     final q = QuranData.I;
     final ink = night ? const Color(0xFFF4F1EA) : const Color(0xFF1F1B14);
-    final soft = night ? const Color(0xB3F4F1EA) : const Color(0xFF7A6F5E);
     final name = TextPainter(
         text: TextSpan(text: surahName(q.surahOfPage(page)), style: TextStyle(fontFamily: 'Tajawal', fontSize: 17, fontWeight: FontWeight.w800, color: ink, height: 1.2)),
         textDirection: TextDirection.rtl)
       ..layout();
     final sub = TextPainter(
         text: TextSpan(
-            text: '${tr('الصفحة')} $page  ·  ${tr('الجزء')} ${q.juzOfPage(page)}  ·  ${tr('الحزب')} ${q.hizbOfPage(page)}',
-            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, fontWeight: FontWeight.w700, color: soft, height: 1.2)),
+            text: '${tr('الصفحة')} $page',
+            style: TextStyle(fontFamily: 'Tajawal', fontSize: 13.5, fontWeight: FontWeight.w700, color: ink, height: 1.2)),
         textDirection: TextDirection.rtl)
       ..layout();
-    final w = math.max(name.width, sub.width) + 34;
+    final w = math.max(math.max(name.width, sub.width) + 44, 200.0);
     const h = 58.0;
     // above the handle, kept inside the slider's box on both sides
     final box = parentBox.localToGlobal(Offset.zero);
@@ -2223,8 +2200,8 @@ class _PageBubble extends SliderComponentShape {
         r,
         Paint()
           ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night
-                  ? [const Color(0xF2323236), const Color(0xF2222225)]
-                  : [const Color(0xFAFFFFFF), const Color(0xF2F6F2EA)])
+                  ? [const Color(0xEB3A3A3E), const Color(0xEB26262A)]
+                  : [const Color(0xF2F1F0EE), const Color(0xF2E4E3E1)])
               .createShader(r.outerRect));
     c.drawRRect(
         r.deflate(0.8),
@@ -2241,11 +2218,12 @@ class _PageBubble extends SliderComponentShape {
   }
 }
 
-/// The page slider's groove, as glass: a soft frosted channel with a fine light rim, and the part already
-/// read filled with the accent, lighter at its start.
+/// The page slider's groove: one soft capsule in the app's own warm colour, the same from end to end.
+/// Under the finger it lightens toward its middle, as a pane that is being pressed.
 class _GlassTrack extends SliderTrackShape with BaseSliderTrackShape {
   final bool night;
-  const _GlassTrack(this.night);
+  final bool sliding;
+  const _GlassTrack(this.night, [this.sliding = false]);
   @override
   void paint(PaintingContext context, Offset offset,
       {required RenderBox parentBox,
@@ -2259,36 +2237,20 @@ class _GlassTrack extends SliderTrackShape with BaseSliderTrackShape {
       double additionalActiveTrackHeight = 0}) {
     final rect = getPreferredRect(parentBox: parentBox, offset: offset, sliderTheme: sliderTheme, isEnabled: isEnabled, isDiscrete: isDiscrete);
     final c = context.canvas;
-    final rad = Radius.circular(rect.height / 2);
-    final groove = RRect.fromRectAndRadius(rect, rad);
-    c.drawRRect(groove, Paint()..color = (night ? Colors.white : Colors.black).withValues(alpha: night ? 0.12 : 0.07));
-    // the inner shade at the top of the channel and its light rim make it read as set into glass
-    c.drawRRect(
-        groove,
-        Paint()
-          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
-            Colors.black.withValues(alpha: night ? 0.25 : 0.08),
-            Colors.transparent,
-          ]).createShader(rect));
-    c.drawRRect(
-        groove,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
-          ..color = Colors.white.withValues(alpha: night ? 0.18 : 0.7));
-    // the read part: from the start side (the right, in this mushaf) to the handle
-    final rtl = textDirection == TextDirection.rtl;
-    final filled = rtl ? Rect.fromLTRB(thumbCenter.dx, rect.top, rect.right, rect.bottom) : Rect.fromLTRB(rect.left, rect.top, thumbCenter.dx, rect.bottom);
-    if (filled.width > 0) {
-      final acc = sliderTheme.activeTrackColor ?? accentOf(night);
+    final groove = RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2));
+    final tone = night ? Colors.white : accentOf(false);
+    if (sliding) {
       c.drawRRect(
-          RRect.fromRectAndRadius(filled, rad),
+          groove,
           Paint()
-            ..shader = LinearGradient(
-              begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-              end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-              colors: [acc.withValues(alpha: 0.55), acc],
-            ).createShader(filled));
+            ..shader = LinearGradient(colors: [
+              tone.withValues(alpha: night ? 0.20 : 0.20),
+              tone.withValues(alpha: night ? 0.10 : 0.08),
+              tone.withValues(alpha: night ? 0.22 : 0.24),
+            ], stops: const [0, 0.55, 1])
+                .createShader(rect));
+    } else {
+      c.drawRRect(groove, Paint()..color = tone.withValues(alpha: night ? 0.16 : 0.22));
     }
   }
 }

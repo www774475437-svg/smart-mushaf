@@ -18,6 +18,7 @@ import 'package:smart_mushaf/services/lesson_cloud.dart';
 import 'package:smart_mushaf/ui/ask.dart';
 import 'package:smart_mushaf/ui/majlis.dart' show askSure;
 import 'package:smart_mushaf/ui/mukhtasar_audio.dart';
+import 'package:smart_mushaf/ui/reader.dart';
 import 'package:smart_mushaf/ui/reciter_sheet.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
@@ -307,6 +308,26 @@ void main() {
         await save('glass_dialog');
       } catch (e) {
         debugPrint('PEEK glass dialog: $e');
+      }
+      // the mushaf's page slider: as it rests, and under the finger
+      try {
+        await open(const MushafScreen(page: 3));
+        await t.pump(const Duration(milliseconds: 600));
+        await save('mushaf_bar');
+        final sl = find.byType(Slider);
+        if (sl.evaluate().isNotEmpty) {
+          final g = await t.startGesture(t.getCenter(sl.first));
+          await t.pump(const Duration(milliseconds: 100));
+          await g.moveBy(const Offset(-70, 0));
+          await t.pump(const Duration(milliseconds: 400));
+          await save('mushaf_bar_drag');
+          await g.up();
+          await t.pump(const Duration(milliseconds: 600));
+        }
+        await open(const SizedBox.shrink());
+        await t.pump(const Duration(seconds: 30));
+      } catch (e) {
+        debugPrint('PEEK mushaf bar: $e');
       }
       // «اختيار التلاوة»: on the app's glass, in its own colours
       try {

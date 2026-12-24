@@ -166,8 +166,10 @@ class GoldButton extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(height / 2),
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(fill, Colors.white, 0.10)!, fill]),
-          boxShadow: [BoxShadow(color: fill.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 5))],
+          gradient: LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(fill, Colors.white, 0.14)!.withValues(alpha: 0.90), fill.withValues(alpha: 0.80)]),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 0.8),
+          boxShadow: [BoxShadow(color: fill.withValues(alpha: 0.20), blurRadius: 12, offset: const Offset(0, 5))],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -387,8 +389,10 @@ class TintSquare extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.16)!, color]),
+        gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.24)!.withValues(alpha: 0.90), color.withValues(alpha: 0.80)]),
         borderRadius: BorderRadius.circular(size * 0.28),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 0.8),
       ),
       child: Icon(icon, color: Colors.white, size: size * 0.55),
     );

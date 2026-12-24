@@ -340,8 +340,10 @@ class IconSquare extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(c, Colors.white, 0.14)!, c]),
+        gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(c, Colors.white, 0.22)!.withValues(alpha: 0.90), c.withValues(alpha: 0.80)]),
         borderRadius: BorderRadius.circular(size * 0.27),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 0.8),
       ),
       child: Icon(icon, color: Colors.white, size: size * 0.58),
     );
@@ -391,7 +393,7 @@ class Glass extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: dark
                     ? [Colors.white.withValues(alpha: 0.12 * tint), Colors.white.withValues(alpha: 0.05 * tint)]
-                    : [Colors.white.withValues(alpha: 0.58 * tint), Colors.white.withValues(alpha: 0.40 * tint)],
+                    : [Colors.white.withValues(alpha: 0.50 * tint), Colors.white.withValues(alpha: 0.33 * tint)],
               ),
               border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.9), width: 1.2),
             ),
@@ -1804,11 +1806,11 @@ class SoftButton extends StatelessWidget {
     // a pane of glass: what lies behind shows through a little, blurred, with a bright edge
     final faces = soft
         ? (dark
-            ? [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.08)]
-            : [Colors.white.withValues(alpha: 0.58), Colors.white.withValues(alpha: 0.40)])
+            ? [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.07)]
+            : [Colors.white.withValues(alpha: 0.48), Colors.white.withValues(alpha: 0.31)])
         : (dark
-            ? [const Color(0xFFF6F4EF).withValues(alpha: 0.95), const Color(0xFFE6E2DA).withValues(alpha: 0.88)]
-            : [const Color(0xFF332B20).withValues(alpha: 0.93), const Color(0xFF1F1B14).withValues(alpha: 0.86)]);
+            ? [const Color(0xFFF6F4EF).withValues(alpha: 0.86), const Color(0xFFE6E2DA).withValues(alpha: 0.76)]
+            : [const Color(0xFF332B20).withValues(alpha: 0.82), const Color(0xFF1F1B14).withValues(alpha: 0.72)]);
     final edge = soft
         ? (dark ? Colors.white.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.95))
         : Colors.white.withValues(alpha: dark ? 0.55 : 0.16);
