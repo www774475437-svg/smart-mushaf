@@ -20,6 +20,17 @@ class PromoStore extends ChangeNotifier {
   /// The contest's conditions as the developer wrote them: the prize, its last day, how the winner
   /// is chosen.
   String terms = '';
+
+  /// The contest's last day as the developer wrote it (2027-01-31), or empty.
+  String ends = '';
+
+  /// Whole days left to the last day, that day counted; null when no day is set or it cannot be read.
+  int? get daysLeft {
+    final d = DateTime.tryParse(ends.trim());
+    if (d == null) return null;
+    final now = DateTime.now();
+    return DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays + 1;
+  }
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _sub;
 
   /// Whether there is a card to show.
@@ -37,15 +48,16 @@ class PromoStore extends ChangeNotifier {
         link = '${m['link'] ?? ''}';
         umrah = m['umrah'] == true;
         terms = '${m['terms'] ?? ''}';
+        ends = '${m['ends'] ?? ''}';
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {}
   }
 
-  Future<bool> save({required bool on, required String title, required String text, required String button, required String link, bool umrah = false, String terms = ''}) async {
+  Future<bool> save({required bool on, required String title, required String text, required String button, required String link, bool umrah = false, String terms = '', String ends = ''}) async {
     try {
       await FirebaseFirestore.instance.collection('config').doc('promo').set(
-          {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'umrah': umrah, 'terms': terms.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
+          {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'umrah': umrah, 'terms': terms.trim(), 'ends': ends.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
       return true;
     } catch (_) {
       return false;

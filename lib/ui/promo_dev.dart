@@ -4,6 +4,7 @@ import '../services/promo.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'umrah.dart' show KaabaMark;
 
 /// «بطاقة الإعلان» in the developer's box: the card that stands first at the head of «تصفح» for
 /// everyone (the Umrah offers, or any announcement). He writes its words and its link, and shows or
@@ -21,6 +22,7 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
   late final _button = TextEditingController(text: p.button);
   late final _link = TextEditingController(text: p.link);
   late final _terms = TextEditingController(text: p.terms);
+  late final _ends = TextEditingController(text: p.ends);
   late bool _on = p.on;
   late bool _umrah = p.umrah;
   bool _busy = false;
@@ -32,6 +34,7 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
     _button.dispose();
     _link.dispose();
     _terms.dispose();
+    _ends.dispose();
     super.dispose();
   }
 
@@ -41,12 +44,16 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
       toast(context, tr('اكتب عنوان الإعلان أولًا'));
       return;
     }
+    if (_umrah && _ends.text.trim().isNotEmpty && DateTime.tryParse(_ends.text.trim()) == null) {
+      toast(context, tr('اكتب آخر يوم هكذا: 2027-01-31'));
+      return;
+    }
     if (link.isNotEmpty && !link.startsWith('https://')) {
       toast(context, tr('الرابط يبدأ بـ https://'));
       return;
     }
     setState(() => _busy = true);
-    final ok = await p.save(on: _on, title: _title.text, text: _text.text, button: _button.text, link: link, umrah: _umrah, terms: _terms.text);
+    final ok = await p.save(on: _on, title: _title.text, text: _text.text, button: _button.text, link: link, umrah: _umrah, terms: _terms.text, ends: _ends.text);
     if (!mounted) return;
     setState(() => _busy = false);
     toast(context, tr(ok ? 'حُفظ، ويراه الجميع الآن' : 'تعذّر الحفظ، تأكد من الإنترنت'));
@@ -92,6 +99,7 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
           _field(_text, 'السطر تحته', hint: 'سطر أو سطران عن العرض', lines: 2, max: 110),
           _field(_button, 'كلمة الزر', hint: 'مثل: التفاصيل', max: 18),
           if (!_umrah) _field(_link, 'الرابط الذي يفتحه الزر', hint: 'https://', max: 300),
+          if (_umrah) _field(_ends, 'آخر يوم للمسابقة', hint: '2027-01-31', max: 10),
           if (_umrah) _field(_terms, 'شروط المسابقة', hint: 'الجائزة، وآخر يوم، وكيف يُختار الفائز', lines: 6, max: 900),
           if (_umrah)
             Padding(
@@ -101,7 +109,11 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
           const SizedBox(height: 4),
           Text(tr('كما ستظهر'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
           const SizedBox(height: 8),
-          PromoFace(title: _title.text.trim().isEmpty ? tr('العنوان') : _title.text.trim(), text: _text.text.trim(), button: _button.text.trim().isEmpty ? tr('التفاصيل') : _button.text.trim()),
+          PromoFace(
+              title: _title.text.trim().isEmpty ? tr('العنوان') : _title.text.trim(),
+              text: _text.text.trim(),
+              button: _button.text.trim().isEmpty ? tr('التفاصيل') : _button.text.trim(),
+              kaaba: _umrah),
           const SizedBox(height: 18),
           SoftButton(label: tr(_busy ? 'جارٍ الحفظ…' : 'احفظ'), icon: Sf.check_rounded, onTap: _busy ? null : _save),
         ]),
@@ -117,7 +129,11 @@ const kPromoTone = Color(0xFF1E6B52);
 class PromoFace extends StatelessWidget {
   final String title, text, button;
   final VoidCallback? onTap;
-  const PromoFace({super.key, required this.title, required this.text, required this.button, this.onTap});
+
+  /// The card of the Umrah contest: the Kaaba stands as its mark, and the days left beside its button.
+  final bool kaaba;
+  final String note;
+  const PromoFace({super.key, required this.title, required this.text, required this.button, this.onTap, this.kaaba = false, this.note = ''});
   @override
   Widget build(BuildContext context) {
     final tone = paneTone(context);
@@ -132,7 +148,7 @@ class PromoFace extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TintSquare(Sf.mosque_rounded, tone, size: 50),
+              kaaba ? const KaabaMark(size: 52) : TintSquare(Sf.mosque_rounded, tone, size: 50),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -141,6 +157,7 @@ class PromoFace extends StatelessWidget {
                   if (text.isNotEmpty) Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: softInk(context), fontSize: 12.5, height: 1.6)),
                   const Spacer(),
                   if (button.isNotEmpty)
+                    Row(children: [
                     Container(
                       padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 9, 6),
                       decoration: BoxDecoration(
@@ -154,6 +171,11 @@ class PromoFace extends StatelessWidget {
                         FwdIcon(color: on, size: 15),
                       ]),
                     ),
+                    if (note.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Flexible(child: Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: softInk(context)))),
+                    ],
+                    ]),
                 ]),
               ),
             ]),

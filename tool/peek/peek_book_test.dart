@@ -316,9 +316,13 @@ void main() {
         ..title = 'عمرة لمن ينشر التطبيق'
         ..text = 'انشر «تبيان القرآن» برابطك، وسجّل اسمك، لعلك تكون ضيف الرحمن.'
         ..terms = 'الجائزة: عمرة واحدة.\nآخر يوم: 30 رمضان.\nيُختار الفائز ممن سجّلوا ونشروا.';
+      PromoStore.I.ends = DateTime.now().add(const Duration(days: 20)).toIso8601String().substring(0, 10);
+      SharedPreferences.setMockInitialValues({'umrahName': 'أحمد الزوكري', 'refCode': 'k7m2x9qa'});
       await open(const UmrahScreen());
       await t.pump(const Duration(seconds: 3));
       await save('umrah');
+      await open(Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(16), child: PromoFace(title: PromoStore.I.title, text: PromoStore.I.text, button: 'شارك الآن', kaaba: true, note: 'بقي 20 يومًا')))));
+      await save('umrah_card');
       PromoStore.I
         ..on = false
         ..umrah = false;

@@ -330,7 +330,15 @@ class _PromoState extends State<_Promo> {
               if (it.$1 < 0) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Pulse(low: 0.98, child: PromoFace(title: it.$4, text: it.$5, button: it.$6, onTap: _openAd)),
+                  child: Pulse(
+                      low: 0.98,
+                      child: PromoFace(
+                          title: it.$4,
+                          text: it.$5,
+                          button: it.$6,
+                          onTap: _openAd,
+                          kaaba: ad.umrah,
+                          note: !ad.umrah || ad.daysLeft == null ? '' : (ad.daysLeft! > 0 ? '${tr('بقي')} ${ar(ad.daysLeft!)} ${tr('يومًا')}' : tr('انتهت المسابقة')))),
                 );
               }
               return Padding(
