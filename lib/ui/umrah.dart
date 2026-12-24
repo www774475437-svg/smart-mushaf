@@ -730,6 +730,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
         line(Sf.trending_up_rounded, tr('ليس الفوز لصاحب أعلى درجة: كل من دخل السحب قد يفوز، ومن زادت درجته زادت فرصه.'), strong: true),
         line(Sf.person_outline_rounded, tr('لكل شخص جائزة واحدة. ومن فاز ولم يردّ على رسالة المطوّر خلال 7 أيام أُعيد السحب على جائزته.')),
         line(Sf.event_repeat_rounded, tr('والجوائز مستمرة بإذن الله: بعد كل سحب تبدأ مسابقة جديدة.')),
+        // the stores ask that the rules themselves say they have no part in it: one fine line here, not at the page's foot
+        line(Sf.info_outline_rounded, tr('هذه المسابقة من مطوّر التطبيق وحده، وليست Apple ولا Google طرفًا فيها ولا راعية لها.')),
       ]),
     );
   }
@@ -927,14 +929,6 @@ class _UmrahScreenState extends State<UmrahScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [for (var i = 0; i < part.length; i++) _Rise(i + 2, child: part[i])],
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
-                  child: Text(tr('هذه المسابقة من مطوّر التطبيق وحده، وليست Apple ولا Google طرفًا فيها ولا راعية لها.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft, height: 1.7)),
-                ),
-                TextButton(
-                  onPressed: () => launchUrl(Uri.parse('https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj.jpg'), mode: LaunchMode.externalApplication).catchError((_) => false),
-                  child: Text('${tr('صورة الكعبة')}: Adli Wahid • CC BY-SA 4.0 • ${tr('معدّلة')}', style: TextStyle(fontSize: 10.5, color: soft.withValues(alpha: 0.75))),
                 ),
               ]),
             ),

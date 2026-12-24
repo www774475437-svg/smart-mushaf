@@ -2555,4 +2555,5 @@ const Map<String, String> kEnMore = {
   'أُصلح، احذفه من القائمة': 'Fixed, remove it from the list',
   'ما الذي تعطّل عند القرّاء، وأين، وعلى أي هاتف، وكم مرة': 'What failed at the readers, where, on which phone, and how many times',
   'توقف التطبيق وهو مفتوح': 'The app stopped while it was open',
+  'صورة الكعبة في صفحة الجوائز': 'The Kaaba photo on the prizes page',
 };

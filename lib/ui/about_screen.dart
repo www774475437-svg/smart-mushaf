@@ -57,6 +57,21 @@ class AboutScreen extends StatelessWidget {
               subtitle: tr('نص المصحف والتفاسير من مصادر مفتوحة (Tanzil، مجمع الملك فهد، Quran.com)، والتلاوات من EveryAyah و MP3Quran'),
               trailing: const SizedBox.shrink(),
             ),
+            // what stood at the foot of the contest's page: the picture's owner and licence, and whose the contest is
+            GroupTile(
+              icon: Sf.image_outlined,
+              color: const Color(0xFF8A5E24),
+              title: tr('صورة الكعبة في صفحة الجوائز'),
+              subtitle: 'Adli Wahid • CC BY-SA 4.0 • ${tr('معدّلة')}',
+              onTap: () => launchUrl(Uri.parse('https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj.jpg'), mode: LaunchMode.externalApplication).catchError((_) => false),
+            ),
+            GroupTile(
+              icon: Sf.emoji_events_outlined,
+              color: const Color(0xFF8A5E24),
+              title: tr('مسابقة العمرة'),
+              subtitle: tr('هذه المسابقة من مطوّر التطبيق وحده، وليست Apple ولا Google طرفًا فيها ولا راعية لها.'),
+              trailing: const SizedBox.shrink(),
+            ),
             GroupTile(
               icon: Sf.gavel_rounded,
               color: const Color(0xFF607D8B),
