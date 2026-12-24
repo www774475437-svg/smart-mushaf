@@ -235,9 +235,11 @@ class _UmrahScreenState extends State<UmrahScreen> {
 
   String get _link => '${kSite}go.html${_code.isEmpty ? '' : '?r=$_code'}';
   /// The ready message: what the app is, the prizes, the link, and his mark for one whose phone is not told of the link.
-  String get _words => 'تطبيق «تبيان القرآن»: مصحف وتسميع بالصوت وتفاسير وأذكار وأوقات الصلاة، بلا إعلانات.\n'
-      'وفيه مسابقة للعمرة: عمرة كاملة، وتأشيرة عمرة، وجائزتان كل واحدة 100 دولار.\n'
-      'نزّله من هذا الرابط${_code.isEmpty ? '' : '، وإن سألك عمّن دعاك فاكتب رمزي ${_code.toUpperCase()}'}:';
+  String get _words => 'السلام عليكم ورحمة الله.\n'
+      'في تطبيق قرآن اسمه «تبيان القرآن»: مصحف وتفاسير وتلاوات وأذكار وأوقات الصلاة، وتسمّع فيه حفظك فيصحّح لك، وكله بلا إعلانات.\n'
+      'وقريبًا إن شاء الله تتوفر فيه المقرأة، تقرأ فيها على شيخ.\n'
+      'وفيه الآن سحب على عمرة وجوائز.\n'
+      'حمّله من هذا الرابط${_code.isEmpty ? '' : '، وإن سألك عمّن دعاك فاكتب الرمز ${_code.toUpperCase()}'}:';
 
   void _share() => Share.share('$_words\n$_link');
 
