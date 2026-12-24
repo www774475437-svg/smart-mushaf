@@ -29,7 +29,7 @@ class Refs {
   }
 
   /// On the first open of the app on Android: if it came through someone's link, his mark is kept. It is
-  /// counted for him once this reader has truly used the app (opened it on two days), once for a phone;
+  /// counted for him at once, once for a phone (and only a phone new to the app);
   /// and where the reader has entered with his account, once for that account too.
   static Future<void> countInstall() async {
     try {
@@ -68,7 +68,7 @@ class Refs {
     try {
       final m = mark.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9_-]'), '');
       final p = await SharedPreferences.getInstance();
-      if (m.length < 4 || m.length > 40 || m == await code() || p.getBool('refCounted') == true) return false;
+      if (m.length < 4 || m.length > 40 || m == await code() || p.getBool('refCounted') == true || !await fresh()) return false;
       await p.setString('refFrom', m);
       return true;
     } catch (_) {
@@ -100,25 +100,44 @@ class Refs {
     return 'd${a.toRadixString(16).padLeft(8, '0')}${b.toRadixString(16).padLeft(8, '0')}${s.length}';
   }
 
-  /// A day of use is kept each day the app is opened; on the second, the kept mark is counted.
+  /// At the very start of the app, before anything of the reader's is written: is this phone new to the
+  /// app? One that had the app before (its reading already on it) is never counted for anyone, whatever
+  /// mark is written on it; so those who already have the app cannot count one another.
+  static Future<void> stamp() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (p.containsKey('refFresh')) return;
+      final had = p.containsKey('lastPage') || p.containsKey('refChecked') || p.containsKey('refCode') || p.getBool('seenWelcome') == true;
+      await p.setBool('refFresh', !had);
+      await p.setInt('refFirst', DateTime.now().millisecondsSinceEpoch);
+    } catch (_) {}
+  }
+
+  /// A phone new to the app, in its first week: only such a one can be counted for the one who invited it.
+  static Future<bool> fresh() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (p.getBool('refFresh') != true) return false;
+      final t = p.getInt('refFirst') ?? 0;
+      return DateTime.now().millisecondsSinceEpoch - t < 7 * 86400000;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Counts the kept mark at once (the moment the app is installed and opened), once for a phone.
   static Future<void> settle() async {
     try {
       final p = await SharedPreferences.getInstance();
-      final today = DateTime.now().toIso8601String().substring(0, 10);
-      var days = p.getStringList('refDays') ?? const <String>[];
-      if (!days.contains(today) && days.length < 4) {
-        days = [...days, today];
-        await p.setStringList('refDays', days);
-      }
       final f = p.getString('refFrom') ?? '';
-      if (f.isEmpty || days.length < 2 || p.getBool('refCounted') == true) return;
+      if (f.isEmpty || p.getBool('refCounted') == true || !await fresh()) return;
       if (f == await code() || !await Cloud.core()) return;
       final db = FirebaseFirestore.instance;
-      // with an account: the paper umrahBy/{account} can be written once and never changed (the rules hold
-      // that), so an account that was counted on another phone is not counted again
       // the phone's own paper, written once and never changed: a phone that deleted the app and came back is not counted again
       final mk = await _mark();
       if (mk.isNotEmpty) await db.collection('umrahDev').doc(_print(mk)).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
+      // with an account: the paper umrahBy/{account} can be written once and never changed, so an account
+      // that was counted on another phone is not counted again
       if (Cloud.I.signedIn) await db.collection('umrahBy').doc(Cloud.I.uid).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
       await db.collection('refs').doc(f).set({'j': FieldValue.increment(1)}, SetOptions(merge: true));
       await p.setBool('refCounted', true);

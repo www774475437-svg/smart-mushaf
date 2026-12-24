@@ -39,6 +39,8 @@ import 'ui/hifz_plan.dart';
 import 'ui/khatma.dart';
 import 'services/cloud.dart';
 import 'services/refs.dart';
+import 'ui/site_gate.dart';
+import 'ui/umrah.dart';
 import 'services/umrah_pts.dart';
 import 'services/use_time.dart';
 import 'services/notify.dart';
@@ -56,7 +58,10 @@ import 'ui/settings_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // before anything of the reader's is written: is this phone new to the app? (the Umrah contest counts only new phones)
+  await Refs.stamp();
   await AppSettings.I.init();
+  onUmrahTab = () => BarRoutes.navKey.currentState?.push(MaterialPageRoute(builder: (_) => const UmrahScreen()));
   // The interface's language. On the very first opening it is the phone's own language (Arabic
   // and English are inside the app; another language waits a moment for its pack); he changes
   // it from the top of the welcome page. Store pictures are taken in Arabic unless UILANG says otherwise.
@@ -139,7 +144,7 @@ class SmartMushafApp extends StatelessWidget {
               ? DemoFinger(child: RepaintBoundary(key: shotKey, child: _frame(context, nav)))
               : AppSettings.shots
                   ? RepaintBoundary(key: shotKey, child: _frame(context, nav))
-                  : _frame(context, nav),
+                  : SiteGate(child: _frame(context, nav)),
           home: const Boot(),
         );
       },

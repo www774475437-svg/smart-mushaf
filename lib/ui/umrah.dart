@@ -222,8 +222,9 @@ class _UmrahScreenState extends State<UmrahScreen> {
     });
     final f = await Refs.from();
     final was = await Refs.counted();
+    final fresh = await Refs.fresh();
     if (mounted && f.isNotEmpty && _by.text.isEmpty) _by.text = f;
-    if (mounted) setState(() => _askBy = f.isEmpty && !was);
+    if (mounted) setState(() => _askBy = f.isEmpty && !was && fresh);
     final n = UmrahPeople.peekCount ?? await Refs.mine();
     if (!mounted) return;
     final pts = await UmrahPts.mine();
@@ -460,7 +461,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('كيف تُحسب درجتك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(context))),
-          _gain('1,000', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك، ثم استعمله يومين. الجهاز يُحسب مرة واحدة، ومن حذف التطبيق ثم عاد لا يُحسب ثانية.')),
+          _gain('1,000', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.')),
           _gain('100', tr('لكل يوم تستعمل فيه التطبيق'), tr('تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.')),
           _gain('30', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.')),
           _gain('20', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.')),
@@ -510,7 +511,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(tr('هل دعاك أحد؟'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5)),
-          Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له بعد أن تستعمل التطبيق يومين.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+          Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
@@ -723,7 +724,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   Text(tr('كيف تشارك'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft)),
                   _step(1, tr('سجّل اسمك'), tr('مرة واحدة، فتُكتب البطاقة باسمك.')),
                   _step(2, tr('انشر رابطك'), tr('لك رابط خاص بك يفتح صفحة التطبيق في متجر كل هاتف.')),
-                  _step(3, tr('يُحسب لك كل من نزّل التطبيق برابطك أو كتب رمزك'), tr('بعد أن يستعمل التطبيق يومين، وكل جهاز مرة واحدة. ولك مثل أجر من قرأ بسببك بإذن الله.')),
+                  _step(3, tr('يُحسب لك كل من نزّل التطبيق برابطك أو كتب رمزك'), tr('من لحظة تنزيله، وكل هاتف مرة واحدة. ولك مثل أجر من قرأ بسببك بإذن الله.')),
                   _step(4, tr('ادخل السحب'), tr('إذا بلغت درجتك {n} دخلت السحب، وكلما زادت زادت فرصة فوزك.').replaceAll('{n}', _n(_per))),
                 ]),
               ),

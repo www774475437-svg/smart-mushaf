@@ -16,6 +16,7 @@ import 'chroma_page.dart';
 import 'sf.dart';
 export 'sf.dart';
 import '../services/majlis_store.dart' show majlisVisible;
+import '../services/promo.dart';
 import '../services/settings.dart';
 
 const kEmerald = Color(0xFF8A5E24); // once a green; the app's brown now, so nothing is left green
@@ -1396,7 +1397,41 @@ bool get kMajlisOn => majlisVisible.value;
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
 bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;
 
-const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5, kTabDurar = 6;
+const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5, kTabDurar = 6, kTabUmrah = 7;
+
+/// «الجوائز» in the bar, in the place «درر» once had: not a section of its own, a press opens the page of
+/// the Umrah contest above the sections. Shown while the developer's card is the contest and is on.
+bool get kUmrahOn => PromoStore.I.on && PromoStore.I.umrah;
+VoidCallback? onUmrahTab;
+
+/// The mark of «الجوائز»: the Kaaba in one full colour like the other marks of the bar, its belt and its door left open.
+class KaabaGlyph extends StatelessWidget {
+  final double size;
+  final Color color;
+  const KaabaGlyph({super.key, this.size = 28, required this.color});
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _KaabaGlyph(color)));
+}
+
+class _KaabaGlyph extends CustomPainter {
+  final Color color;
+  _KaabaGlyph(this.color);
+  @override
+  void paint(Canvas c, Size z) {
+    final s = z.width;
+    c.saveLayer(Offset.zero & z, Paint());
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(s * 0.15, s * 0.17, s * 0.85, s * 0.87), Radius.circular(s * 0.10)), Paint()..color = color);
+    final cut = Paint()..blendMode = BlendMode.clear;
+    // the belt
+    c.drawRect(Rect.fromLTRB(s * 0.15, s * 0.345, s * 0.85, s * 0.435), cut);
+    // the door, toward one side as it is
+    c.drawRRect(RRect.fromRectAndCorners(Rect.fromLTRB(s * 0.545, s * 0.56, s * 0.705, s * 0.87), topLeft: Radius.circular(s * 0.035), topRight: Radius.circular(s * 0.035)), cut);
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_KaabaGlyph o) => o.color != color;
+}
 
 /// «درر» sits beside «المقرأة» and, like it, is only in the builds he tries himself.
 bool get kDurarOn => true;
@@ -1462,7 +1497,23 @@ class NavPill extends StatefulWidget {
 
 class _NavPillState extends State<NavPill> {
   int get selected => widget.selected == kTabDurar && !kDurarInBar ? kTabLibrary : widget.selected;
-  ValueChanged<int> get onTap => widget.onTap;
+  ValueChanged<int> get onTap => (t) => t == kTabUmrah ? onUmrahTab?.call() : widget.onTap(t);
+
+  void _re() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    PromoStore.I.addListener(_re);
+  }
+
+  @override
+  void dispose() {
+    PromoStore.I.removeListener(_re);
+    super.dispose();
+  }
   VoidCallback get onSearch => widget.onSearch;
   VoidCallback? get onMic => widget.onMic;
   bool get showSearch => widget.showSearch;
@@ -1481,6 +1532,7 @@ class _NavPillState extends State<NavPill> {
     (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
     (kTabMajlis, Icons.groups_rounded, 'المقرأة'),
     (kTabDurar, Icons.send_rounded, 'درر'),
+    (kTabUmrah, Icons.card_giftcard_rounded, 'الجوائز'),
     (kTabListen, Icons.headphones_rounded, 'استمع'),
     (kTabLibrary, Icons.library_books_rounded, 'المكتبة'),
   ];
@@ -1520,7 +1572,7 @@ class _NavPillState extends State<NavPill> {
           )),
         );
 
-    final shown = [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || (kDurarOn && kDurarInBar))) it];
+    final shown = [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || (kDurarOn && kDurarInBar)) && (it.$1 != kTabUmrah || kUmrahOn)) it];
     final cur = shown.indexWhere((e) => e.$1 == selected);
     final live = _drag != null; // the drop is awake: under the finger, or on its way to a tapped place
     Widget item((int, IconData, String) it, int i) {
@@ -1557,7 +1609,7 @@ class _NavPillState extends State<NavPill> {
                   else if (it.$1 == kTabDurar)
                     DurarIcon(size: 28, color: on ? tone : idle)
                   else
-                    Icon(it.$2, size: 28, color: on ? tone : idle),
+                    if (it.$1 == kTabUmrah) KaabaGlyph(size: 28, color: on ? tone : idle) else Icon(it.$2, size: 28, color: on ? tone : idle),
                   const SizedBox(height: 2),
                   FittedBox(
                     fit: BoxFit.scaleDown,

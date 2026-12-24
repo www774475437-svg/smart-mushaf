@@ -22,6 +22,7 @@ import 'package:smart_mushaf/ui/reciter_sheet.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
+import 'package:smart_mushaf/ui/site_gate.dart';
 import 'package:smart_mushaf/ui/listen_way.dart';
 import 'package:smart_mushaf/ui/library.dart';
 import 'package:smart_mushaf/services/durar_store.dart';
@@ -354,6 +355,16 @@ void main() {
       UmrahPeople.peek = null;
       await open(Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(16), child: PromoFace(title: PromoStore.I.title, text: PromoStore.I.text, button: 'شارك الآن', kaaba: true, note: 'بقي 20 يومًا')))));
       await save('umrah_card');
+      // the bar with the place of the prizes, and the card that shuts the website
+      await open(Scaffold(body: Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.all(14), child: SizedBox(height: 74, child: NavPill(selected: kTabBrowse, onTap: (_) {}, onSearch: () {}))))));
+      await t.pump(const Duration(milliseconds: 400));
+      await save('bar');
+      SiteGate.peek = true;
+      await open(const SiteGate(child: Scaffold(body: Center(child: Text('تبيان القرآن')))));
+      await t.runAsync(() => precacheImage(const AssetImage('assets/images/logo.png'), t.element(find.byType(SiteGate))));
+      await t.pump(const Duration(milliseconds: 400));
+      await save('site_gate');
+      SiteGate.peek = false;
       PromoStore.I
         ..on = false
         ..umrah = false;
