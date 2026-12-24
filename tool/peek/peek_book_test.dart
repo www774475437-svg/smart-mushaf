@@ -282,10 +282,10 @@ void main() {
       expect(a.ayahIn('ما معنى آية الكرسي'), QuranData.I.gOf(2, 255));
       expect(a.ayahIn('تفسير البقرة 7'), QuranData.I.gOf(2, 7));
       // «لم أفهم، أرني»: the words of a question choose the picture of its page, with no assistant
-      expect(a.shotFor('كيف أسمّع حفظي؟')?.$1, '02_tasmee');
-      expect(a.shotFor('كيف أغيّر القارئ؟')?.$1, '05_listen');
+      expect(a.shotFor('كيف أسمّع حفظي؟')?.$1, 'tasmee');
+      expect(a.shotFor('كيف أغيّر القارئ؟')?.$1, 'listen');
       expect(a.shotFor('ما حكم كذا؟'), isNull);
-      expect(a.shotNow?.$1, '04_ayah');
+      expect(a.shotNow?.$1, 'ayah');
       await open(const AskScreen());
       await save('ask_talk');
       await open(const AskScreen(), dark: true);
