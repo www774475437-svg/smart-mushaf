@@ -2091,7 +2091,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                     if (v) return st.setNum('micShown', 1);
                     final ok = await showDialog<bool>(
                       context: ctx,
-                      builder: (d) => AlertDialog(
+                      builder: (d) => GlassDialog(
                         title: Text(tr('إخفاء زر التسميع؟')),
                         content: Text(tr('يختفي المايكروفون من أسفل الصفحة. ولإعادته اضغط مطوّلًا على مكانه نفسه، أو شغّله من هنا: خيارات المصحف ثم «زر التسميع».')),
                         actions: [

@@ -427,7 +427,7 @@ class _BookTileState extends State<BookTile> {
     if (!_has || t.bundled) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => GlassDialog(
         content: Text('حذف «${t.name}» من الجوال؟ يمكنك تنزيله مرة أخرى متى شئت.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),

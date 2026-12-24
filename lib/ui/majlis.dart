@@ -63,7 +63,7 @@ Future<String?> askText(BuildContext context, String title,
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => GlassDialog(
       title: Text(tr(title)),
       content: TextField(
           controller: c, autofocus: true, keyboardType: type, maxLines: lines, minLines: 1, decoration: InputDecoration(hintText: hint)),
@@ -78,7 +78,7 @@ Future<String?> askText(BuildContext context, String title,
 Future<bool> askSure(BuildContext context, String title, {String? body, String ok = 'نعم'}) async {
   final r = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => GlassDialog(
       title: Text(tr(title)),
       content: body == null ? null : Text(tr(body)),
       actions: [
@@ -128,7 +128,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
+        builder: (ctx, setD) => GlassDialog(
           title: Text(tr('إنشاء محفظة')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -502,7 +502,7 @@ class _DevDashboardState extends State<DevDashboard> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
+        builder: (ctx, setD) => GlassDialog(
           title: Text(tr('إدخال عضو مجانًا')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [

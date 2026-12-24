@@ -374,7 +374,7 @@ class _CorrectScreenState extends State<CorrectScreen> {
         if (did) return;
         final out = await showDialog<bool>(
           context: context,
-          builder: (c) => AlertDialog(title: Text(tr('تخرج دون إرسال الملاحظات؟')), actions: [
+          builder: (c) => GlassDialog(title: Text(tr('تخرج دون إرسال الملاحظات؟')), actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('ابقَ'))),
             FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('اخرج'))),
           ]),
@@ -664,9 +664,16 @@ class StudentFileScreen extends StatelessWidget {
     if (kind == 'sheikh') {
       final n = await showDialog<int>(
         context: context,
-        builder: (c) => SimpleDialog(title: Text(tr('كم يومًا تُضاف إلى اشتراكه؟')), children: [
-          for (final n in const [1, 2, 3, 7]) SimpleDialogOption(onPressed: () => Navigator.pop(c, n), child: Text(tr(n == 7 ? '7 أيام' : trialText(n)))),
-        ]),
+        builder: (c) => GlassDialog(
+          title: Text(tr('كم يومًا تُضاف إلى اشتراكه؟')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final n in const [1, 2, 3, 7])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: TextButton(onPressed: () => Navigator.pop(c, n), child: Text(tr(n == 7 ? '7 أيام' : trialText(n)))),
+              ),
+          ]),
+        ),
       );
       if (n == null || !context.mounted) return;
       days = n;

@@ -979,7 +979,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
     final c = TextEditingController(text: s.name);
     final v = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text(tr('اسمك في «درر»')),
         content: TextField(controller: c, autofocus: true, maxLength: 30, decoration: InputDecoration(hintText: tr('الاسم الذي يظهر فوق دررك'))),
         actions: [

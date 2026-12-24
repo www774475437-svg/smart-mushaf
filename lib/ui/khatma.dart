@@ -435,7 +435,7 @@ class KhatmaDetailScreen extends StatelessWidget {
 Future<bool> _sure(BuildContext context, String text) async {
   final ok = await showDialog<bool>(
     context: context,
-    builder: (c) => AlertDialog(
+    builder: (c) => GlassDialog(
       content: Text(text, style: const TextStyle(height: 1.7)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
@@ -451,7 +451,7 @@ Future<void> _readTo(BuildContext context) async {
   final c = TextEditingController();
   final v = await showDialog<int>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => GlassDialog(
       title: Text(tr('إلى أي صفحة وصلت؟'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
       content: TextField(
         controller: c,

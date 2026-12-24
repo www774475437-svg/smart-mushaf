@@ -60,7 +60,7 @@ Future<String?> _ask(BuildContext context, String title, {String initial = '', S
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
-    builder: (x) => AlertDialog(
+    builder: (x) => GlassDialog(
       title: Text(tr(title)),
       content: TextField(controller: c, autofocus: true, minLines: lines, maxLines: lines < 2 ? 1 : 14, decoration: InputDecoration(hintText: tr(hint))),
       actions: [
@@ -73,7 +73,7 @@ Future<String?> _ask(BuildContext context, String title, {String initial = '', S
 
 void showForumRules(BuildContext context) => showDialog<void>(
       context: context,
-      builder: (x) => AlertDialog(
+      builder: (x) => GlassDialog(
         title: Text(tr('قواعد المنتدى')),
         content: SingleChildScrollView(child: Text(Cloud.I.forumRules, style: const TextStyle(height: 1.9))),
         actions: [FilledButton(onPressed: () => Navigator.pop(x), child: Text(tr('حسنًا')))],

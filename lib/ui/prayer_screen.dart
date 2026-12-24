@@ -732,7 +732,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
     const kb = TextInputType.numberWithOptions(decimal: true, signed: true);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text(tr('إدخال الإحداثيات')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: a, keyboardType: kb, decoration: InputDecoration(labelText: tr('خط العرض (مثال: 42.39)'))),

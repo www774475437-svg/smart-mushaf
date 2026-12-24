@@ -1647,7 +1647,7 @@ class _WatchSetupState extends State<_WatchSetup> {
                     ? () async {
                         final ok = await showDialog<bool>(
                           context: context,
-                          builder: (x) => AlertDialog(
+                          builder: (x) => GlassDialog(
                             title: Text(tr('حذف هذه الخلفية؟')),
                             actions: [
                               TextButton(onPressed: () => Navigator.pop(x, false), child: Text(tr('إلغاء'))),
@@ -1804,7 +1804,7 @@ class _WatchBgDevScreenState extends State<WatchBgDevScreen> {
     final c = TextEditingController();
     return showDialog<String>(
       context: context,
-      builder: (x) => AlertDialog(
+      builder: (x) => GlassDialog(
         title: Text(tr(title)),
         content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: tr(hint))),
         actions: [
@@ -1948,7 +1948,7 @@ class _BgNetSearchScreenState extends State<BgNetSearchScreen> {
   Future<void> _take((String, String, String) e) async {
     final all = await showDialog<bool>(
       context: context,
-      builder: (x) => AlertDialog(
+      builder: (x) => GlassDialog(
         title: Text(tr('أضف هذه الخلفية')),
         content: Text(tr('انظر إليها جيدًا قبل إضافتها للجميع.')),
         actions: [

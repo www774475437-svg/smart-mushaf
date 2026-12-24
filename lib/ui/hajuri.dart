@@ -9,7 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/surah_names.dart';
 import '../services/audio.dart';
+import '../data/quran.dart' show normalizeAr;
 import 'common.dart';
+import 'listen_kit.dart';
 
 const String kStore = 'https://github.com/www774475437-svg/smart-mushaf-store/releases/download';
 const String _indexUrl = 'https://raw.githubusercontent.com/www774475437-svg/smart-mushaf-store/main/hajuri/tafsir.json';
@@ -38,6 +40,34 @@ class HajuriTafsir {
   }
 }
 
+/// The name every lesson of this series carries in the player.
+const String kHajuriSeries = 'تفسير ابن كثير — الحجوري';
+
+String _seriesName(Map e) {
+  final s = e['surah'] as int;
+  return s == 0 ? e['title'] as String : 'سورة ${surahName(s)}';
+}
+
+String _lessonName(String name, int i) => '$name • الدرس ${ar(i + 1)}';
+
+/// Plays lesson [i] of a series: the sheikh's site first; if it does not answer, the copy kept in the
+/// app's store. Where he is, is kept for «تابع».
+void _playLesson(Map e, int i) {
+  final l = ((e['lessons'] as List)[i] as Map);
+  final name = _seriesName(e);
+  HeardStore.I.played(kHajuriSeries, _lessonName(name, i));
+  AudioCtl.I.playUrl(l['u'] as String, kHajuriSeries, _lessonName(name, i), backup: '$kStore/hajuri-tafsir-${(e['surah'] as int).toString().padLeft(3, '0')}/${l['id']}.mp3');
+}
+
+int _heardIn(Map e) {
+  final name = _seriesName(e);
+  var n = 0;
+  for (var i = 0; i < (e['lessons'] as List).length; i++) {
+    if (HeardStore.I.heard(kHajuriSeries, _lessonName(name, i))) n++;
+  }
+  return n;
+}
+
 class HajuriTafsirScreen extends StatefulWidget {
   /// Opens straight on the lessons of this surah when it has some.
   final int? surah;
@@ -49,31 +79,50 @@ class HajuriTafsirScreen extends StatefulWidget {
 class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
   late Future<List<dynamic>> f;
   bool _jumped = false;
+  String _q = '';
 
   @override
   void initState() {
     super.initState();
     f = HajuriTafsir.load();
+    HeardStore.I.load();
   }
 
-  String _name(Map e) {
-    final s = e['surah'] as int;
-    return s == 0 ? e['title'] as String : 'سورة ${surahName(s)}';
-  }
+  void _open(Map e) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _LessonsScreen(e: e, name: _seriesName(e))));
 
-  void _open(Map e) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => _LessonsScreen(e: e, name: _name(e))));
+  /// The lesson he stopped at, if it is still in the list: its series and its place in it.
+  (Map<String, dynamic>, int)? _lastOf(List<Map<String, dynamic>> all) {
+    final last = HeardStore.I.last(kHajuriSeries);
+    if (last == null) return null;
+    for (final e in all) {
+      final name = _seriesName(e);
+      if (!last.startsWith('$name • ')) continue;
+      for (var i = 0; i < (e['lessons'] as List).length; i++) {
+        if (_lessonName(name, i) == last) return (e, i);
+      }
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GlassAppBar(title: Text(tr('تفسير ابن كثير — الحجوري'))),
+      appBar: GlassAppBar(),
       body: FutureBuilder<List<dynamic>>(
         future: f,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           if (snap.hasError) {
-            return Center(child: Padding(padding: EdgeInsets.all(30), child: Text(tr('تعذّر تحميل قائمة الدروس، تأكد من الإنترنت.'))));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(30),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(tr('تعذّر تحميل قائمة الدروس، تأكد من الإنترنت.'), textAlign: TextAlign.center, style: const TextStyle(height: 1.7)),
+                  const SizedBox(height: 14),
+                  SizedBox(width: 200, child: SoftButton(height: 48, soft: true, icon: Sf.replay_rounded, label: tr('أعد المحاولة'), onTap: () => setState(() => f = HajuriTafsir.load()))),
+                ]),
+              ),
+            );
           }
           final all = snap.data!.cast<Map<String, dynamic>>();
           if (!_jumped && widget.surah != null) {
@@ -81,37 +130,56 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
             final m = all.where((e) => e['surah'] == widget.surah).toList();
             if (m.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _open(m.first));
           }
-          final intro = all.where((e) => e['surah'] == 0).toList();
-          final rest = all.where((e) => e['surah'] != 0).toList();
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 30),
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(24, 14, 24, 6),
-                child: Text(tr('دروس الشيخ يحيى بن علي الحجوري في شرح «تفسير القرآن العظيم» لابن كثير رَحِمَهُ الله، من موقع الشيخ.'),
-                    textAlign: TextAlign.center, style: TextStyle(color: kGoldDeep, height: 1.8)),
-              ),
-              if (intro.isNotEmpty)
-                GroupCard(title: tr('المقدمات'), children: [
-                  for (final e in intro)
-                    GroupTile(
-                        icon: Sf.menu_book_rounded,
-                        color: kGoldDeep,
-                        title: e['title'] as String,
-                        subtitle: countAr((e['lessons'] as List).length, 'درس', 'درسان', 'دروس', 'درسًا'),
-                        onTap: () => _open(e)),
-                ]),
-              GroupCard(title: tr('السور'), children: [
-                for (final e in rest)
-                  ListTile(
-                    leading: SurahNumberBadge(e['surah'] as int),
-                    title: Text(_name(e), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(countAr((e['lessons'] as List).length, 'درس', 'درسان', 'دروس', 'درسًا'), style: const TextStyle(fontSize: 12.5)),
-                    trailing: const FwdIcon(),
+          return ListenableBuilder(
+            listenable: Listenable.merge([HeardStore.I, AudioCtl.I]),
+            builder: (context, _) {
+              final n = normalizeAr(_q.trim());
+              final list = n.isEmpty ? all : [for (final e in all) if (normalizeAr(_seriesName(e)).contains(n)) e];
+              var total = 0, heard = 0;
+              for (final e in all) {
+                total += (e['lessons'] as List).length;
+                heard += _heardIn(e);
+              }
+              final at = _lastOf(all);
+              return ListView.builder(
+                padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 30),
+                itemCount: list.length + 2,
+                itemBuilder: (context, i) {
+                  if (i == 0) {
+                    return ListenHead(
+                      title: tr('تفسير ابن كثير'),
+                      icon: Sf.school_rounded,
+                      sub: '${tr('شرح الشيخ يحيى بن علي الحجوري، من موقع الشيخ')}\n${countAr(total, 'درس', 'درسان', 'دروس', 'درسًا')}${heard > 0 ? ' • ${tr('سمعتَ')} ${ar(heard)}' : ''}',
+                      go: at == null ? tr('ابدأ من أول درس') : '${tr('تابع')}: ${_lessonName(_seriesName(at.$1), at.$2)}',
+                      onGo: all.isEmpty
+                          ? null
+                          : () {
+                              final to = at ?? (all.first, 0);
+                              _playLesson(to.$1, to.$2);
+                            },
+                    );
+                  }
+                  if (i == 1) return ListenSearch(hint: tr('ابحث عن سورة'), onChanged: (v) => setState(() => _q = v));
+                  final e = list[i - 2];
+                  final s = e['surah'] as int;
+                  final name = _seriesName(e);
+                  final count = (e['lessons'] as List).length;
+                  final done = _heardIn(e);
+                  final last = HeardStore.I.last(kHajuriSeries) ?? '';
+                  return ListenRow(
+                    first: i == 2,
+                    last: i == list.length + 1,
+                    lead: s == 0 ? const SizedBox(width: 40, height: 40, child: Icon(Sf.menu_book_rounded, color: kGoldDeep)) : SurahNumberBadge(s),
+                    title: name,
+                    sub: '${countAr(count, 'درس', 'درسان', 'دروس', 'درسًا')}${done > 0 && done < count ? ' • ${tr('سمعتَ')} ${ar(done)}' : ''}',
+                    now: AudioCtl.I.active && AudioCtl.I.surahPlaying == null && AudioCtl.I.customTitle == kHajuriSeries && last.startsWith('$name • '),
+                    heard: done == count && count > 0,
+                    trailing: const Padding(padding: EdgeInsetsDirectional.only(end: 8), child: SizedBox(height: 44, child: FwdIcon())),
                     onTap: () => _open(e),
-                  ),
-              ]),
-            ],
+                  );
+                },
+              );
+            },
           );
         },
       ),
@@ -128,35 +196,65 @@ class _LessonsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final ls = (e['lessons'] as List).cast<Map<String, dynamic>>();
     return Scaffold(
-      appBar: GlassAppBar(title: Text(name)),
-      // the lessons sit on one white card with rounded ends, like every list in the app
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
-        itemCount: ls.length,
-        itemBuilder: (context, i) {
-          final l = ls[i];
-          final mb = ((l['z'] as num? ?? 0) / 1048576).round();
-          const r = Radius.circular(22);
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.vertical(top: i == 0 ? r : Radius.zero, bottom: i == ls.length - 1 ? r : Radius.zero),
-            ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-            leading: SurahNumberBadge(i + 1),
-            title: Text(l['t'] as String, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.6)),
-            subtitle: mb > 0 ? Text('${ar(mb)} ميجابايت', style: const TextStyle(fontSize: 12)) : null,
-            trailing: Icon(Sf.play_circle_outline_rounded, color: accentOf(false)),
-            onTap: () {
-              // the sheikh's site first; if it does not answer, the copy kept in the app's store
-              AudioCtl.I.playUrl(l['u'] as String, 'تفسير ابن كثير — الحجوري', '$name • الدرس ${ar(i + 1)}',
-                  backup: '$kStore/hajuri-tafsir-${(e['surah'] as int).toString().padLeft(3, '0')}/${l['id']}.mp3');
-              toast(context, 'تشغيل الدرس ${ar(i + 1)}');
+      appBar: GlassAppBar(),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([HeardStore.I, AudioCtl.I]),
+        builder: (context, _) {
+          final h = HeardStore.I;
+          final done = _heardIn(e);
+          // where he stopped in this series, or its first lesson not heard yet
+          var at = 0;
+          final last = h.last(kHajuriSeries);
+          var found = false;
+          for (var i = 0; i < ls.length; i++) {
+            if (_lessonName(name, i) == last) {
+              at = i;
+              found = true;
+            }
+          }
+          if (!found) {
+            for (var i = 0; i < ls.length; i++) {
+              if (!h.heard(kHajuriSeries, _lessonName(name, i))) {
+                at = i;
+                break;
+              }
+            }
+          }
+          return ListView.builder(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 30),
+            itemCount: ls.length + 1,
+            itemBuilder: (context, k) {
+              if (k == 0) {
+                return ListenHead(
+                  title: name,
+                  icon: Sf.school_rounded,
+                  sub: '${tr(kHajuriSeries)}\n${countAr(ls.length, 'درس', 'درسان', 'دروس', 'درسًا')}${done > 0 ? ' • ${tr('سمعتَ')} ${ar(done)}' : ''}',
+                  go: found || done > 0 ? '${tr('تابع')}: ${tr('الدرس')} ${ar(at + 1)}' : tr('تشغيل'),
+                  onGo: ls.isEmpty ? null : () => _playLesson(e, at),
+                );
+              }
+              final i = k - 1;
+              final l = ls[i];
+              final mb = ((l['z'] as num? ?? 0) / 1048576).round();
+              final lesson = _lessonName(name, i);
+              final now = lessonNow(kHajuriSeries, lesson);
+              final heard = h.heard(kHajuriSeries, lesson);
+              return ListenRow(
+                first: i == 0,
+                last: i == ls.length - 1,
+                lead: SurahNumberBadge(i + 1),
+                title: l['t'] as String,
+                sub: mb > 0 ? '${ar(mb)} ${tr('ميجابايت')}' : null,
+                now: now,
+                heard: heard,
+                trailing: LessonPlay(now: now, onPlay: () => _playLesson(e, i)),
+                onTap: () => now ? AudioCtl.I.toggle() : _playLesson(e, i),
+                onLongPress: () {
+                  h.mark(kHajuriSeries, lesson, !heard);
+                  toast(context, tr(heard ? 'أُزيلت علامة السماع' : 'عُلّم مسموعًا'));
+                },
+              );
             },
-              ),
-              if (i < ls.length - 1) const Divider(height: 1, indent: 64),
-            ]),
           );
         },
       ),

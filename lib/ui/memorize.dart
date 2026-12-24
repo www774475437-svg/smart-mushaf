@@ -352,7 +352,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                       onPressed: () async {
                         final ok = await showDialog<bool>(
                           context: context,
-                          builder: (c) => AlertDialog(
+                          builder: (c) => GlassDialog(
                             content: Text(tr('مسح كل الأخطاء؟')),
                             actions: [
                               TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),

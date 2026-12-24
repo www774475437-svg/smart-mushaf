@@ -16,6 +16,8 @@ import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/services/lesson_cloud.dart';
 import 'package:smart_mushaf/ui/ask.dart';
+import 'package:smart_mushaf/ui/majlis.dart' show askSure;
+import 'package:smart_mushaf/ui/mukhtasar_audio.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
 import 'package:smart_mushaf/ui/majlis_family.dart';
@@ -275,9 +277,41 @@ void main() {
       await save('ask_talk');
       await open(const AskScreen(), dark: true);
       await save('ask_talk_dark');
-      a.clear();
+      // «محادثاتي»: his talks kept on the phone, opened from the head of the page
+      a.talks.add(AskTalk('t2', 1, [const AskMsg(true, 'كيف أبدأ ختمة؟', 1)]));
+      expect(a.past.length, 2);
+      await open(const AskScreen());
+      try {
+        await t.tap(find.byTooltip('محادثاتي'));
+        await t.pump(const Duration(milliseconds: 700));
+        await save('ask_list');
+      } catch (e) {
+        debugPrint('PEEK ask list: $e');
+      }
+      a.talks.removeWhere((x) => x.id == 't2');
+      a.newTalk();
+      expect(a.msgs.isEmpty, isTrue);
+      expect(a.past.length, 1);
+      a.removeTalk(a.past.first.id);
+      expect(a.past.isEmpty, isTrue);
       await open(const PromoDevScreen());
       await save('promo_dev');
+      // the app's own window of glass, in place of the old one, wherever a question is asked
+      try {
+        await open(Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => askSure(c, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف'), child: const Text('اسأل'))))));
+        await t.tap(find.text('اسأل'));
+        await t.pump(const Duration(milliseconds: 700));
+        await save('glass_dialog');
+      } catch (e) {
+        debugPrint('PEEK glass dialog: $e');
+      }
+      // the recorded tafsir, as a reciter's page stands
+      try {
+        await open(const MukhtasarAudioScreen());
+        await save('page_mukhtasar');
+      } catch (e) {
+        debugPrint('PEEK mukhtasar: $e');
+      }
     }
 
     t.takeException();

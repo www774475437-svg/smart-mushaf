@@ -12,7 +12,7 @@ import 'account.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'glass_sheet.dart';
-import 'majlis.dart' show askSure, askText;
+import 'majlis.dart' show agoText, askSure, askText;
 import 'mushaf_ayah.dart';
 import 'page_route.dart';
 import 'reader.dart';
@@ -50,7 +50,7 @@ void showAskTrial(BuildContext context) {
             (Sf.info_outline_rounded, 'مساعد تبيان في أول أمره: قد يخطئ في الجواب أو في مكان شيء من التطبيق.'),
             (Sf.menu_book_rounded, 'يجيب من دليل التطبيق ومن كتبه، ويذكر الآية بموضعها والتطبيق يعرضها من مصحفه.'),
             (Sf.school_rounded, 'هو للإرشاد والتيسير، لا للفتوى: في الأحكام ومسائل الخلاف ارجع إلى أهل العلم.'),
-            (Sf.person_outline_rounded, 'اسمك ومحادثتك يبقيان في هاتفك، وتمحوهما متى شئت من زر «محادثة جديدة».'),
+            (Sf.person_outline_rounded, 'اسمك ومحادثاتك تبقى في هاتفك وحده، وتجدها في «محادثاتي»، وتمحو منها ما شئت.'),
           ])
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
@@ -182,7 +182,144 @@ class _AskScreenState extends State<AskScreen> {
     a.send(t, g: g);
   }
 
-  static const _starts = ['كيف أبدأ ختمة؟', 'أين أجد معنى كلمة في المصحف؟', 'كيف أسمّع حفظي؟', 'ما معنى آية الكرسي؟', 'كيف أغيّر القارئ؟'];
+  static const _starts = [
+    (Sf.menu_book_rounded, 'كيف أبدأ ختمة؟'),
+    (Sf.search_rounded, 'أين أجد معنى كلمة في المصحف؟'),
+    (Sf.mic_rounded, 'كيف أسمّع حفظي؟'),
+    (Sf.lightbulb_outline_rounded, 'ما معنى آية الكرسي؟'),
+    (Sf.headphones_rounded, 'كيف أغيّر القارئ؟'),
+  ];
+
+  void _new() {
+    if (a.busy) return;
+    HapticFeedback.selectionClick();
+    a.newTalk();
+    a.welcome();
+    _g = null;
+  }
+
+  /// «محادثاتي»: his talks kept on the phone, the newest first; a press goes back to one.
+  void _talks() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => ListenableBuilder(
+        listenable: a,
+        builder: (ctx, _) {
+          final l = a.past;
+          final soft = softInk(ctx);
+          return SafeArea(
+            top: false,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SheetHeader(title: tr('محادثاتي'), sub: l.isEmpty ? null : tr('تبقى في هاتفك وحده')),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+                child: SoftButton(
+                  label: tr('محادثة جديدة'),
+                  icon: Sf.edit_note_rounded,
+                  height: 48,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _new();
+                  },
+                ),
+              ),
+              if (l.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 30),
+                  child: Text(tr('لا محادثات بعد. اسأل سؤالك الأول، ويبقى هنا لتعود إليه.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.7, color: soft)),
+                )
+              else
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                    itemCount: l.length,
+                    itemBuilder: (ctx, i) {
+                      final t = l[i];
+                      final on = t.id == a.curId;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Material(
+                          color: on ? kAskTone.withValues(alpha: isDark(ctx) ? 0.26 : 0.11) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(18),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              a.openTalk(t.id);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 4, 9),
+                              child: Row(children: [
+                                Icon(Sf.question_answer_rounded, size: 20, color: on ? kAskTone : soft),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: on ? FontWeight.w800 : FontWeight.w600, height: 1.5)),
+                                    Text(tr(agoText(t.at)), style: TextStyle(fontSize: 12, color: soft)),
+                                  ]),
+                                ),
+                                IconButton(
+                                  tooltip: tr('حذف'),
+                                  icon: Icon(Sf.delete_outline_rounded, size: 20, color: soft),
+                                  onPressed: () async {
+                                    if (!await askSure(ctx, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف')) return;
+                                    a.removeTalk(t.id);
+                                    if (a.msgs.isEmpty) a.welcome();
+                                  },
+                                ),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+
+  /// The face of a talk before its first question, as in the great assistants: a greeting in the
+  /// middle of the page, and a few questions to begin with under it.
+  Widget _hero(BuildContext context) {
+    final soft = softInk(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const TintSquare(Sf.question_answer_rounded, kAskTone, size: 60),
+          const SizedBox(height: 16),
+          Text(a.name.isEmpty ? tr('السلام عليكم ورحمة الله') : '${tr('السلام عليكم يا')} ${a.name}',
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.5)),
+          const SizedBox(height: 4),
+          Text(tr(a.name.isEmpty ? 'أنا مساعد تبيان: أدلّك على ما في التطبيق، وأجيبك من كتبه. بماذا أناديك؟' : 'بماذا أعينك اليوم؟'),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.7, color: soft)),
+          const SizedBox(height: 20),
+          for (final s in _starts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: SoftCard(
+                radius: 18,
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 10, 11),
+                onTap: () => _send(tr(s.$2)),
+                child: Row(children: [
+                  Icon(s.$1, size: 20, color: kAskTone),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(tr(s.$2), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.5))),
+                  FwdIcon(size: 18, color: soft),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -192,6 +329,8 @@ class _AskScreenState extends State<AskScreen> {
       builder: (context, _) {
         final l = a.msgs;
         final ay = _g == null ? null : QuranData.I.ayahs[_g!];
+        // nothing asked yet: the greeting stands in the middle instead of a lone line at the foot
+        final fresh = !a.busy && !l.any((m) => m.mine);
         return Scaffold(
           appBar: GlassAppBar(
             title: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -200,23 +339,16 @@ class _AskScreenState extends State<AskScreen> {
               const AskTrialChip(),
             ]),
             actions: [
-              IconButton(
-                tooltip: tr('محادثة جديدة'),
-                icon: const Icon(Sf.restart_alt_rounded),
-                onPressed: l.length < 2
-                    ? null
-                    : () async {
-                        if (!await askSure(context, 'بدء محادثة جديدة؟', body: 'تُمحى هذه المحادثة من هاتفك، ويبقى اسمك.')) return;
-                        a.clear();
-                        a.welcome();
-                      },
-              ),
+              IconButton(tooltip: tr('محادثاتي'), icon: const Icon(Sf.menu_rounded), onPressed: _talks),
+              IconButton(tooltip: tr('محادثة جديدة'), icon: const Icon(Sf.edit_note_rounded), onPressed: fresh ? null : _new),
             ],
           ),
           body: SafeArea(
             child: Column(children: [
               Expanded(
-                child: ListView.builder(
+                child: fresh
+                    ? _hero(context)
+                    : ListView.builder(
                   reverse: true,
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                   itemCount: l.length + (a.busy ? 1 : 0),
@@ -240,32 +372,6 @@ class _AskScreenState extends State<AskScreen> {
                       Expanded(child: Text(tr('ادخل بحسابك ليجيبك المساعد الذكي؛ وبدونه يجيبك دليل التطبيق.'), style: const TextStyle(fontSize: 13, height: 1.6))),
                       const FwdIcon(size: 20),
                     ]),
-                  ),
-                ),
-              if (l.length <= 2 && !a.busy)
-                SizedBox(
-                  height: 42,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: [
-                      for (final s in _starts)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                          child: Material(
-                            color: kAskTone.withValues(alpha: isDark(context) ? 0.24 : 0.10),
-                            borderRadius: BorderRadius.circular(18),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(18),
-                              onTap: () => _send(tr(s)),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
-                                child: Center(child: Text(tr(s), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
                 ),
               if (ay != null)

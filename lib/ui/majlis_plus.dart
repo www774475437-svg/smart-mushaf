@@ -252,7 +252,7 @@ class _TestScreenState extends State<TestScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         icon: const Icon(Sf.fact_check_rounded, color: kEmerald, size: 40),
         title: Text('${tr('النتيجة')}: ${ar(grade)} ${tr('من')} ${ar(100)}'),
         content: Text('${tr('أصاب')} ${ar(right)} ${tr('من')} ${ar(picks.length)}. ${tr('حُفظت في صفحة الطالب.')}', textAlign: TextAlign.center),
@@ -482,7 +482,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
+        builder: (ctx, setD) => GlassDialog(
           title: Text(public ? tr('درس عام لجميع المحافظ') : tr('درس جديد')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             Pills<String>(values: const ['قرآن', 'تجويد', 'تعليم'], selected: kind, label: tr, onChanged: (v) => setD(() => kind = v)),

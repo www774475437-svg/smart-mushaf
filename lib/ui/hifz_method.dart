@@ -674,7 +674,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
                 onPressed: () async {
                   final ok = await showDialog<bool>(
                     context: context,
-                    builder: (c) => AlertDialog(
+                    builder: (c) => GlassDialog(
                       title: Text(tr('ترك هذا المقطع؟')),
                       content: Text(tr('يُمحى ما عددتَه فيه، وتختار مقطعًا آخر.')),
                       actions: [

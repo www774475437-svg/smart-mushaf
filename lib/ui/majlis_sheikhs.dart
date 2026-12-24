@@ -1184,7 +1184,7 @@ class MajlisDevSwitches extends StatelessWidget {
             final c = TextEditingController(text: now);
             return showDialog<String>(
               context: context,
-              builder: (ctx) => AlertDialog(
+              builder: (ctx) => GlassDialog(
                 title: Text(tr(title)),
                 content: TextField(controller: c, keyboardType: type, maxLines: type == null ? 3 : 1, minLines: 1, decoration: InputDecoration(hintText: tr(hint))),
                 actions: [
@@ -1296,7 +1296,7 @@ class MajlisDevSwitches extends StatelessWidget {
                 final c = TextEditingController(text: mc.seatsCap == 0 ? '' : '${mc.seatsCap}');
                 final v = await showDialog<String>(
                   context: context,
-                  builder: (ctx) => AlertDialog(
+                  builder: (ctx) => GlassDialog(
                     title: Text(tr('حدّ المقاعد')),
                     content: TextField(controller: c, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: tr('اتركه فارغًا لبلا حدّ'))),
                     actions: [

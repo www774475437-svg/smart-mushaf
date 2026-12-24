@@ -850,7 +850,7 @@ Future<void> versionTap(BuildContext context) async {
   final c = TextEditingController();
   final code = await showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => GlassDialog(
       title: Text(tr('مفتاح المطوّر')),
       content: TextField(controller: c, autofocus: true, obscureText: true, keyboardType: TextInputType.number),
       actions: [

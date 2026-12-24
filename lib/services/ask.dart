@@ -26,6 +26,32 @@ class AskMsg {
   static AskMsg of(Map m) => AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(), own: m['o'] == true);
 }
 
+/// One talk with the assistant, kept on the phone with the others: «محادثاتي».
+class AskTalk {
+  final String id;
+  int at;
+  final List<AskMsg> msgs;
+  AskTalk(this.id, this.at, [List<AskMsg>? m]) : msgs = m ?? [];
+
+  /// Nothing was asked in it yet (the welcome alone does not make a talk).
+  bool get empty => !msgs.any((m) => m.mine);
+
+  /// Its name in the list: his first question.
+  String get title {
+    for (final m in msgs) {
+      if (m.mine) return m.text.replaceAll('\n', ' ').trim();
+    }
+    return '';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'at': at,
+        'm': [for (final m in (msgs.length > 80 ? msgs.sublist(msgs.length - 80) : msgs)) m.toJson()],
+      };
+  static AskTalk of(Map j) => AskTalk('${j['id']}', (j['at'] as num? ?? 0).toInt(), [for (final m in (j['m'] as List? ?? const [])) AskMsg.of(m as Map)]);
+}
+
 /// «اسأل تبيان»: the app's assistant. The question goes to the app's own server (which keeps the key
 /// and counts the day's questions); the talk and the reader's name stay on the phone. It is a trial:
 /// it explains the app and answers from the app's books, and gives no rulings.
@@ -34,7 +60,14 @@ class AskStore extends ChangeNotifier {
   static final AskStore I = AskStore._();
   static const _url = 'https://tibyanalquran.com/ask';
 
-  final List<AskMsg> msgs = [];
+  /// Every talk kept on the phone, and the one that is open now.
+  final List<AskTalk> talks = [];
+  AskTalk _cur = AskTalk('0', 0);
+  List<AskMsg> get msgs => _cur.msgs;
+  String get curId => _cur.id;
+
+  /// The talks that have a question in them, the newest first.
+  List<AskTalk> get past => [for (final t in talks) if (!t.empty) t]..sort((a, b) => b.at.compareTo(a.at));
   String name = '';
   bool busy = false;
 
@@ -53,12 +86,27 @@ class AskStore extends ChangeNotifier {
     if (_p != null) return;
     final p = _p = await SharedPreferences.getInstance();
     name = p.getString('askName') ?? '';
+    talks.clear();
     try {
-      final l = jsonDecode(p.getString('askTalk') ?? '[]') as List;
-      msgs
-        ..clear()
-        ..addAll([for (final m in l) AskMsg.of(m as Map)]);
+      final raw = p.getString('askTalks');
+      if (raw != null) {
+        for (final t in jsonDecode(raw) as List) {
+          talks.add(AskTalk.of(t as Map));
+        }
+      } else {
+        // the one talk of the first build becomes the first of his talks
+        final l = [for (final m in jsonDecode(p.getString('askTalk') ?? '[]') as List) AskMsg.of(m as Map)];
+        if (l.isNotEmpty) talks.add(AskTalk('${l.first.at}', l.last.at, l));
+      }
     } catch (_) {}
+    final last = p.getString('askCur');
+    AskTalk? open;
+    for (final t in talks) {
+      if (t.id == last) open = t;
+    }
+    if (open == null && talks.isNotEmpty) open = (talks.toList()..sort((a, b) => b.at.compareTo(a.at))).first;
+    if (open == null) talks.add(open = AskTalk('$_now', _now));
+    _cur = open;
     notifyListeners();
     _watch();
   }
@@ -81,8 +129,14 @@ class AskStore extends ChangeNotifier {
       FirebaseFirestore.instance.collection('config').doc('ask').set({if (off != null) 'off': off, if (hide != null) 'hide': hide, if (cap != null) 'cap': cap}, SetOptions(merge: true));
 
   void _save() {
-    final keep = msgs.length > 80 ? msgs.sublist(msgs.length - 80) : msgs;
-    _p?.setString('askTalk', jsonEncode([for (final m in keep) m.toJson()]));
+    if (msgs.isNotEmpty) _cur.at = msgs.last.at;
+    // the newest thirty talks are kept
+    final byAge = talks.toList()..sort((a, b) => b.at.compareTo(a.at));
+    for (final t in byAge.skip(30)) {
+      if (!identical(t, _cur)) talks.remove(t);
+    }
+    _p?.setString('askTalks', jsonEncode([for (final t in talks) if (!t.empty || identical(t, _cur)) t.toJson()]));
+    _p?.setString('askCur', _cur.id);
   }
 
   void _add(AskMsg m) {
@@ -99,10 +153,50 @@ class AskStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A new talk: what was said is forgotten, the name stays.
+  /// What was said in the open talk is forgotten, the name stays.
   void clear() {
     msgs.clear();
     _askedName = false;
+    _save();
+    notifyListeners();
+  }
+
+  /// A new talk beside the others: the open one stays in «محادثاتي» if anything was asked in it.
+  void newTalk() {
+    if (busy) return;
+    if (_cur.empty) {
+      _cur.msgs.clear();
+    } else {
+      talks.add(_cur = AskTalk('$_now', _now));
+    }
+    _askedName = false;
+    _save();
+    notifyListeners();
+  }
+
+  /// Goes back to one of his talks.
+  void openTalk(String id) {
+    if (busy || id == _cur.id) return;
+    AskTalk? to;
+    for (final t in talks) {
+      if (t.id == id) to = t;
+    }
+    if (to == null) return;
+    if (_cur.empty) talks.remove(_cur);
+    _cur = to;
+    _askedName = false;
+    _save();
+    notifyListeners();
+  }
+
+  /// Wipes one talk from the phone.
+  void removeTalk(String id) {
+    if (busy) return;
+    talks.removeWhere((t) => t.id == id);
+    if (_cur.id == id) {
+      talks.add(_cur = AskTalk('$_now', _now));
+      _askedName = false;
+    }
     _save();
     notifyListeners();
   }

@@ -883,7 +883,7 @@ class _StudentScreenState extends State<StudentScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
+        builder: (ctx, setD) => GlassDialog(
           title: Text(tr('ملاحظة خاصة')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             Pills<String>(

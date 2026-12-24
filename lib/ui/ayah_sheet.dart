@@ -198,7 +198,7 @@ class _AyahSheetState extends State<AyahSheet> {
     final c = TextEditingController(text: UserStore.I.notes[g] ?? '');
     final res = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text('ملاحظة على ${ay.ref}', style: const TextStyle(fontSize: 16)),
         content: TextField(
           controller: c,

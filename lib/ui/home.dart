@@ -324,6 +324,13 @@ class _PromoState extends State<_Promo> {
             onPageChanged: (i) => setState(() => _i = i),
             itemBuilder: (_, i) {
               final it = items[i];
+              // the developer's own card: in the app's own colour and with its own button
+              if (it.$1 < 0) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Pulse(low: 0.98, child: PromoFace(title: it.$4, text: it.$5, button: it.$6, onTap: _openAd)),
+                );
+              }
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Pulse(

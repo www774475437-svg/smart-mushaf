@@ -305,7 +305,7 @@ class MyBookingCard extends StatelessWidget {
                     onPressed: () async {
                       final sure = await showDialog<bool>(
                         context: context,
-                        builder: (ctx) => AlertDialog(
+                        builder: (ctx) => GlassDialog(
                           title: Text(tr('إلغاء الحجز؟')),
                           content: Text(tr('يعود موعدك أو مقعدك متاحًا لغيرك، ولم يُسحب منك شيء.')),
                           actions: [
@@ -347,7 +347,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Future<void> _start(Booking b) async {
     final sure = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text('${tr('تبدأ مع')} ${b.name.isEmpty ? tr('الطالب') : b.name}؟'),
         content: Text(b.via == 'stripe'
             ? tr('من الآن يُحسب شهره ويُسحب اشتراكه من بطاقته المحفوظة، ثم يتجدّد كل شهر حتى يلغي.')
@@ -378,7 +378,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final s = widget.s, cards = l.where((b) => b.via == 'stripe').length;
     final sure = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text('${tr('تبدأ الحلقة مع الجميع')} (${ar(l.length)})؟'),
         content: Text([
           if (seats < s.min) '${tr('لم يكتمل العدد بعد')}: ${ar(seats)} ${tr('من')} ${ar(s.min)}.',
@@ -408,7 +408,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Future<void> _other(Booking b, String state, String ask, String done) async {
     final sure = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text(ask),
         content: state == 'ended' && b.on && b.via == 'stripe' ? Text(tr('يتوقّف تجديد اشتراكه، فلا يُسحب منه بعد الشهر الذي دفعه.')) : null,
         actions: [

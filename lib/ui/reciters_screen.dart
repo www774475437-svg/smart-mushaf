@@ -350,7 +350,7 @@ class ReciterSurahsScreen extends StatelessWidget {
   Future<void> _all(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text(tr('تنزيل المصحف كاملًا')),
         content: Text(tr('تُنزَّل السور كلها واحدة بعد الأخرى لتسمعها بلا إنترنت. يأخذ ذلك وقتًا ومساحة كبيرة، فالأفضل أن يكون على الواي فاي. أبقِ التطبيق مفتوحًا حتى ينتهي.')),
         actions: [

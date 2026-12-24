@@ -200,7 +200,7 @@ Future<void> reportDurraSheet(BuildContext context, Durra d) async {
 Future<void> blockReader(BuildContext context, String uid, String by) async {
   final ok = await showDialog<bool>(
     context: context,
-    builder: (x) => AlertDialog(
+    builder: (x) => GlassDialog(
       title: Text('${tr('حجب')} $by'),
       content: Text(tr('لن يظهر لك شيء مما ينشره أو يكتبه. ترفع الحجب متى شئت من «الحساب والنسخ».')),
       actions: [
@@ -244,7 +244,7 @@ class BlockedScreen extends StatelessWidget {
 Future<void> deleteAccountFlow(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
-    builder: (x) => AlertDialog(
+    builder: (x) => GlassDialog(
       title: Text(tr('حذف الحساب نهائيًّا')),
       content: Text(tr('يُحذف حسابك وكل ما فيه: دررك المنشورة، واسمك وصورتك، ونسختك الاحتياطية. لا يمكن التراجع بعد الحذف. ما على هذا الهاتف من علامات وحفظ يبقى كما هو.')),
       actions: [

@@ -185,7 +185,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
     final c = TextEditingController(text: Kutub.I.noteOf(b.id, _i) ?? '');
     final v = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text('${tr('ملاحظة على')} ${b.refOf(_i)}'),
         content: TextField(controller: c, autofocus: true, maxLines: 6, minLines: 3, decoration: InputDecoration(hintText: tr('فائدة أو تعليق'))),
         actions: [
@@ -204,7 +204,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
     final c = TextEditingController();
     final v = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text(tr('اذهب إلى صفحة')),
         content: TextField(controller: c, autofocus: true, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: '1 – ${b.count}')),
         actions: [

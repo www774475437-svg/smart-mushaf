@@ -82,55 +82,65 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
           const SizedBox(height: 4),
           Text(tr('كما ستظهر'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
           const SizedBox(height: 8),
-          PromoFace(title: _title.text.trim().isEmpty ? tr('العنوان') : _title.text.trim(), text: _text.text.trim(), button: _button.text.trim()),
+          PromoFace(title: _title.text.trim().isEmpty ? tr('العنوان') : _title.text.trim(), text: _text.text.trim(), button: _button.text.trim().isEmpty ? tr('التفاصيل') : _button.text.trim()),
           const SizedBox(height: 18),
           SoftButton(label: tr(_busy ? 'جارٍ الحفظ…' : 'احفظ'), icon: Sf.check_rounded, onTap: _busy ? null : _save),
         ]),
       );
 }
 
-/// The colour of the developer's card.
+/// The colour the developer's card had at first; kept for what still names it.
 const kPromoTone = Color(0xFF1E6B52);
 
-/// The developer's card as it stands at the head of «تصفح».
+/// The developer's card as it stands at the head of «تصفح»: a pane in the app's own colour, the same
+/// as the heads of its pages, with the app's own button on it. The look under the fields and the card
+/// itself are this one widget, so what he sees is what everyone gets.
 class PromoFace extends StatelessWidget {
   final String title, text, button;
-  const PromoFace({super.key, required this.title, required this.text, required this.button});
+  final VoidCallback? onTap;
+  const PromoFace({super.key, required this.title, required this.text, required this.button, this.onTap});
   @override
-  Widget build(BuildContext context) => Container(
-        height: 148,
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-        decoration: BoxDecoration(
+  Widget build(BuildContext context) {
+    final tone = paneTone(context);
+    final on = ThemeData.estimateBrightnessForColor(tone) == Brightness.dark ? Colors.white : const Color(0xFF1F1B14);
+    return SizedBox(
+      height: 148,
+      child: DarkHead(
+        padding: EdgeInsets.zero,
+        child: InkWell(
           borderRadius: BorderRadius.circular(26),
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [Color.lerp(kPromoTone, Colors.white, 0.10)!, Color.lerp(kPromoTone, Colors.black, 0.30)!],
-          ),
-        ),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.4)),
-              if (text.isNotEmpty)
-                Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.86), fontSize: 13, height: 1.6)),
-              if (button.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-                  child: Text(button, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
-                ),
-              ],
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TintSquare(Sf.mosque_rounded, tone, size: 50),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneInk(context), fontSize: 18, fontWeight: FontWeight.w800, height: 1.4)),
+                  const SizedBox(height: 2),
+                  if (text.isNotEmpty) Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: softInk(context), fontSize: 12.5, height: 1.6)),
+                  const Spacer(),
+                  if (button.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 9, 6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone, Colors.white, 0.10)!, tone]),
+                        boxShadow: [BoxShadow(color: tone.withValues(alpha: 0.24), blurRadius: 10, offset: const Offset(0, 4))],
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(button, style: TextStyle(color: on, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        const SizedBox(width: 2),
+                        FwdIcon(color: on, size: 15),
+                      ]),
+                    ),
+                ]),
+              ),
             ]),
           ),
-          const SizedBox(width: 12),
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), shape: BoxShape.circle),
-            child: const Icon(Sf.mosque_rounded, color: Colors.white, size: 30),
-          ),
-        ]),
-      );
+        ),
+      ),
+    );
+  }
 }

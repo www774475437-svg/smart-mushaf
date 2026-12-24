@@ -36,7 +36,7 @@ Future<String?> _askText(BuildContext context, String title, {String initial = '
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
-    builder: (x) => AlertDialog(
+    builder: (x) => GlassDialog(
       title: Text(tr(title)),
       content: TextField(controller: c, autofocus: true, minLines: lines, maxLines: lines < 2 ? 1 : 12, decoration: InputDecoration(hintText: tr(hint))),
       actions: [

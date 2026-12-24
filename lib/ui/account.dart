@@ -58,7 +58,7 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     final ok = await showDialog<bool>(
       context: context,
-      builder: (x) => AlertDialog(
+      builder: (x) => GlassDialog(
         title: Text(tr('استرجاع النسخة')),
         content: Text('${tr('النسخة المحفوظة في حسابك بتاريخ')} ${_when(at)}.\n${tr('ستحلّ محلّ ما في هذا الهاتف من علامات وإحصائيات وحفظ.')}'),
         actions: [

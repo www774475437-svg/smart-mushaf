@@ -404,7 +404,7 @@ Future<void> verifyCert(BuildContext context) async {
   if (hit == null) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         icon: const Icon(Sf.gpp_bad_outlined, color: Color(0xFFC62828), size: 40),
         title: Text(tr('لا شهادة بهذا الرقم')),
         content: Text(tr('لم نجد شهادة صادرة بهذا الرقم. تأكد من الرقم المكتوب أسفل الشهادة.'), textAlign: TextAlign.center),

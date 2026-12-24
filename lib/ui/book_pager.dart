@@ -517,20 +517,24 @@ class _BookPdfState extends State<BookPdf> {
                 if (widget.urls.length > 1)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: PopupMenuButton<int>(
-                      tooltip: tr('الجزء'),
-                      onSelected: (v) {
+                    child: Builder(
+                      builder: (bc) => GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      // the parts of the book in the app's own glass list
+                      onTap: () async {
+                        final box = bc.findRenderObject() as RenderBox;
+                        final v = await showGlassPick<int>(bc, box.localToGlobal(Offset.zero) & box.size, [for (var v = 0; v < widget.urls.length; v++) (v, '${tr('الجزء')} ${v + 1}')], _vol);
+                        if (v == null || v == _vol) return;
                         _vol = v;
                         _get();
                       },
-                      itemBuilder: (_) => [for (var v = 0; v < widget.urls.length; v++) PopupMenuItem(value: v, child: Text('${tr('الجزء')} ${v + 1}'))],
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                         decoration: BoxDecoration(color: brown, borderRadius: BorderRadius.circular(16)),
                         child: Text('${tr('الجزء')} ${_vol + 1}',
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isDark(context) ? const Color(0xFF1B1408) : Colors.white)),
                       ),
-                    ),
+                    )),
                   ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),

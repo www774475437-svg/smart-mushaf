@@ -418,6 +418,97 @@ class Glass extends StatelessWidget {
   }
 }
 
+/// A question or a word to the reader in the middle of the screen, on the same frosted glass as the
+/// app's sheets and lists: its title, what it says, and its answers as the app's own round buttons.
+/// It takes what the old dialog took, so every such window in the app is this one.
+class GlassDialog extends StatelessWidget {
+  final Widget? icon, title, content;
+  final List<Widget>? actions;
+  const GlassDialog({super.key, this.icon, this.title, this.content, this.actions});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final th = Theme.of(context);
+    final ink = dark ? Colors.white : const Color(0xFF1F1B14);
+    final fill = dark ? const Color(0xFFF1EEE7) : const Color(0xFF2B241B);
+    final onFill = dark ? const Color(0xFF1F1B14) : Colors.white;
+    const r = BorderRadius.all(Radius.circular(30));
+    const shape = StadiumBorder();
+    const pad = EdgeInsets.symmetric(horizontal: 20, vertical: 12);
+    const label = TextStyle(fontSize: 15, fontWeight: FontWeight.w800);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: r,
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.45 : 0.16), blurRadius: 34, offset: const Offset(0, 12))],
+          ),
+          child: ClipRRect(
+            borderRadius: r,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: r,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: dark ? const [Color(0xE62A2A2E), Color(0xEB1C1C1F)] : const [Color(0xEBFBFBFD), Color(0xF0F2F2F7)],
+                  ),
+                  border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.14 : 0.85), width: 1),
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Theme(
+                    data: th.copyWith(
+                      filledButtonTheme: FilledButtonThemeData(
+                          style: FilledButton.styleFrom(backgroundColor: fill, foregroundColor: onFill, shape: shape, padding: pad, textStyle: label, elevation: 0)),
+                      textButtonTheme: TextButtonThemeData(
+                          style: TextButton.styleFrom(
+                              foregroundColor: ink, backgroundColor: ink.withValues(alpha: dark ? 0.10 : 0.06), shape: shape, padding: pad, textStyle: label)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (icon != null) ...[
+                          IconTheme.merge(data: IconThemeData(size: 30, color: ink), child: Center(child: icon!)),
+                          const SizedBox(height: 10),
+                        ],
+                        if (title != null)
+                          DefaultTextStyle.merge(
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, height: 1.5, color: ink),
+                            child: title!,
+                          ),
+                        if (title != null && content != null) const SizedBox(height: 8),
+                        if (content != null)
+                          Flexible(
+                            child: DefaultTextStyle.merge(
+                              style: TextStyle(fontSize: 15, height: 1.7, color: ink.withValues(alpha: 0.82)),
+                              child: content!,
+                            ),
+                          ),
+                        if (actions != null && actions!.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          OverflowBar(alignment: MainAxisAlignment.end, overflowAlignment: OverflowBarAlignment.end, spacing: 8, overflowSpacing: 8, children: actions!),
+                        ],
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A round crystal button, one size everywhere.
 class GlassCircle extends StatelessWidget {
   final IconData icon;
@@ -1240,7 +1331,7 @@ String quranFont() => AppFonts.available.contains('UthmanicHafs') ? 'UthmanicHaf
 Future<void> showSoon(BuildContext context, {String? title}) {
   return showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => GlassDialog(
       icon: const Icon(Sf.lightbulb_rounded, color: kGold, size: 40),
       title: Text(title ?? tr('الذكاء الاصطناعي')),
       content: Text(tr('هذه الميزة قريبًا بإذن الله.'), textAlign: TextAlign.center),

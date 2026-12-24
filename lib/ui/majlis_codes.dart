@@ -138,7 +138,7 @@ class _CodeCard extends StatelessWidget {
             _act(context, Sf.delete_outline_rounded, tr('احذف'), const Color(0xFFC62828), () async {
               final ok = await showDialog<bool>(
                 context: context,
-                builder: (ctx) => AlertDialog(
+                builder: (ctx) => GlassDialog(
                   title: Text(tr('حذف الرمز؟')),
                   content: Text(tr(used ? 'يُحذف من القائمة فقط، ولا يتغيّر اشتراك من استعمله.' : 'لن يستطيع أحد استعماله بعد الحذف.')),
                   actions: [
