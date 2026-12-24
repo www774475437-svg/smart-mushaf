@@ -277,7 +277,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
               child: Center(
                 child: _Tilt(
                   child: KiswahCard(
-                    width: math.min(w * 0.74, 330),
+                    width: math.min(w * 0.64, 300),
                     name: _done ? _as : tr('اسمك هنا'),
                     code: _code.toUpperCase(),
                     faint: !_done,
@@ -736,7 +736,7 @@ class _Niche extends CustomPainter {
     final deep = night ? const [Color(0xFF14110D), Color(0xFF2A251E), Color(0xFF3B352C)] : const [Color(0xFFA2937E), Color(0xFFCDBFAB), Color(0xFFE4DACA)];
     canvas.drawRect(Offset.zero & s, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), wall));
     // the arch: straight sides, then rising to a soft point
-    final l = w * 0.085, r = w - w * 0.085, t = top + 14, spring = t + (r - l) * 0.56, foot = h;
+    final l = w * 0.06, r = w - w * 0.06, t = top + 14, spring = t + (r - l) * 0.56, foot = h;
     final arch = Path()
       ..moveTo(l, foot)
       ..lineTo(l, spring)

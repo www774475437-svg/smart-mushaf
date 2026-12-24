@@ -5,6 +5,7 @@ import '../data/browse_data.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
+import '../services/durar_store.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import 'adhkar.dart';
@@ -604,30 +605,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   else
                     ListCard([...audioHits, for (final t in hits) BookTile(t, key: ValueKey('h${t.id}'), onChanged: () => setState(() {}))]),
                 ] else ...[
+                  // «درر» stands first, large, with one of its quotes in it; the mushaf under it, lower
+                  if (kDurarOn && !kDurarInBar) const _DurarFace(),
                   _NowReading(lp: lp, books: books),
-                  // «درر»: what the readers quote from these books, entered from here
-                  if (kDurarOn && !kDurarInBar)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      child: SoftCard(
-                        radius: 22,
-                        tint: const Color(0xFF6B4FA0),
-                        padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 10, 12),
-                        onTap: () => navRequest.value = kTabDurar,
-                        child: Row(children: [
-                          const TintSquare(Sf.format_quote_rounded, Color(0xFF6B4FA0), size: 42, full: true),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(tr('درر'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.4)),
-                              Text(tr('اقتباسات القرّاء من القرآن وكتب أهل العلم بمصادرها'),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(context))),
-                            ]),
-                          ),
-                          const FwdIcon(size: 20),
-                        ]),
-                      ),
-                    ),
                   // the books he has been reading, where he left them
                   if (going.isNotEmpty) Shelf(title: 'أكمل القراءة', items: going),
                   Shelf(
@@ -1145,89 +1125,196 @@ class _NowReading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final q = QuranData.I;
-    const cream = Color(0xFFF6E3B8), goldSoft = Color(0xFFF1D9A6);
+    final brown = brownOf(context);
+    final soft = softInk(context);
     final rw = mushafEditionLabel();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
-          gradient: const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF16130F)],
+    Widget chip(String t, VoidCallback f, {IconData? icon}) => Pulse(
+          low: 0.95,
+          child: Material(
+            color: brown.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: f,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(13, 0, 9, 0),
+                child: SizedBox(
+                  height: 42,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(t, style: TextStyle(color: brown, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    if (icon != null) Icon(icon, color: brown, size: 17) else const SizedBox(width: 4),
+                  ]),
+                ),
+              ),
+            ),
           ),
-          border: Border.all(color: const Color(0x40D9BC70)),
-          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 8))],
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // the mushaf, and beside it the arrow to its readings
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => showRiwayaChoice(context),
-            child: Column(children: [
-              MushafCover(size: 132, riwaya: AppSettings.I.riwaya),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(tr('الرواية'), style: const TextStyle(color: cream, fontSize: 12, fontWeight: FontWeight.w700)),
-                  const Icon(Sf.expand_more_rounded, color: cream, size: 16),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: DarkHead(
+        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => showRiwayaChoice(context), child: MushafCover(size: 62, riwaya: AppSettings.I.riwaya)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('تقرأ الآن'), style: TextStyle(color: soft, fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(bookLabel(books), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneInk(context), fontSize: 17.5, fontWeight: FontWeight.w800, height: 1.45)),
+                InkWell(
+                  onTap: () => showRiwayaChoice(context),
+                  child: Text(rw, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brown, fontSize: 12, height: 1.5, fontWeight: FontWeight.w700)),
+                ),
+                Text('سورة ${surahName(q.surahOfPage(lp))} • صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 12, height: 1.6)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 9),
+          // how far into the mushaf the place is
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(value: lp / 604, minHeight: 4, backgroundColor: brown.withValues(alpha: 0.12), color: brown),
+          ),
+          const SizedBox(height: 11),
+          Row(children: [
+            Expanded(child: GoldButton(label: tr('متابعة القراءة'), height: 42, onTap: () => MushafScreen.open(context, lp))),
+            const SizedBox(width: 8),
+            chip(tr('تغيير'), () => showBookPicker(context)),
+            const SizedBox(width: 8),
+            chip(tr('الرواية'), () => showRiwayaChoice(context), icon: Sf.expand_more_rounded),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// «درر» at the head of the library, in the place the mushaf's card had and of its size: not a mark
+/// alone but one of the quotes themselves, with its source, and the way in.
+class _DurarFace extends StatefulWidget {
+  const _DurarFace();
+  @override
+  State<_DurarFace> createState() => _DurarFaceState();
+}
+
+class _DurarFaceState extends State<_DurarFace> {
+  static const tone = Color(0xFF6B4FA0);
+
+  @override
+  void initState() {
+    super.initState();
+    DurarStore.I.addListener(_again);
+  }
+
+  @override
+  void dispose() {
+    DurarStore.I.removeListener(_again);
+    super.dispose();
+  }
+
+  void _again() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final face = Theme.of(context).colorScheme.surface;
+    final soft = softInk(context);
+    final all = DurarStore.I.all;
+    // one quote for the day, the same until tomorrow
+    final d = all.isEmpty ? null : all[DateTime.now().day % all.length];
+    final ink = dark ? Color.lerp(tone, Colors.white, 0.45)! : tone;
+    void open() => navRequest.value = kTabDurar;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Pulse(
+        low: 0.985,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              stops: const [0, 0.5, 1],
+              colors: [
+                Color.alphaBlend(tone.withValues(alpha: dark ? 0.34 : 0.20), face),
+                Color.alphaBlend(tone.withValues(alpha: dark ? 0.16 : 0.08), face),
+                Color.alphaBlend(const Color(0xFFC9A24A).withValues(alpha: dark ? 0.10 : 0.07), face),
+              ],
+            ),
+            border: Border.all(color: tone.withValues(alpha: dark ? 0.30 : 0.16)),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06), blurRadius: 18, offset: const Offset(0, 8))],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(30),
+              onTap: open,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    const TintSquare(Sf.format_quote_rounded, tone, size: 50, full: true),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('درر'), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.35)),
+                        Text(tr('اقتباسات القرّاء من القرآن وكتب أهل العلم بمصادرها'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+                      ]),
+                    ),
+                    if (all.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
+                        child: Text('${ar(all.length)} ${tr('درّة')}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: ink)),
+                      ),
+                  ]),
+                  const SizedBox(height: 13),
+                  // one of the quotes themselves
+                  Container(
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 14, 11),
+                    decoration: BoxDecoration(
+                      color: face.withValues(alpha: dark ? 0.35 : 0.72),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: tone.withValues(alpha: 0.10)),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(d == null ? tr('اقرأ ما استوقف القرّاء من كتب أهل العلم، وانشر ما استوقفك: ظلّل نصًّا في أي كتاب، ثم اضغط «درّة».') : '«${d.text.trim()}»',
+                          maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.85, fontWeight: FontWeight.w600)),
+                      if (d != null && (d.title.isNotEmpty || d.author.isNotEmpty)) ...[
+                        const SizedBox(height: 4),
+                        Text([if (d.title.isNotEmpty) d.title, if (d.author.isNotEmpty) d.author].join(' • '),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
+                      ],
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Container(
+                      height: 42,
+                      padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 12, 0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(21),
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone, Colors.white, 0.14)!, tone]),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 0.8),
+                        boxShadow: [BoxShadow(color: tone.withValues(alpha: 0.26), blurRadius: 12, offset: const Offset(0, 5))],
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(tr('تصفّح درر'), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                        const SizedBox(width: 2),
+                        const FwdIcon(color: Colors.white, size: 17),
+                      ]),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(tr('تتجدّد كل يوم'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: soft))),
+                  ]),
                 ]),
               ),
-            ]),
+            ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('تقرأ الآن'), style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w700)),
-              Text(bookLabel(books),
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1.4)),
-              const SizedBox(height: 2),
-              InkWell(
-                onTap: () => showRiwayaChoice(context),
-                child: Text(rw, maxLines: 2, style: const TextStyle(color: goldSoft, fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w600)),
-              ),
-              const SizedBox(height: 8),
-              Text('سورة ${surahName(q.surahOfPage(lp))} • صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5)),
-              const SizedBox(height: 6),
-              // how far into the mushaf the place is
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(value: lp / 604, minHeight: 4, backgroundColor: Colors.white12, color: const Color(0xFFD9BC70)),
-              ),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFD9BC70),
-                      foregroundColor: const Color(0xFF231C10),
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                    ),
-                    onPressed: () => MushafScreen.open(context, lp),
-                    child: Text(tr('متابعة القراءة'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: cream,
-                    backgroundColor: Colors.white.withValues(alpha: 0.10),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                  ),
-                  onPressed: () => showBookPicker(context),
-                  child: Text(tr('تغيير'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                ),
-              ]),
-            ]),
-          ),
-        ]),
+        ),
       ),
     );
   }

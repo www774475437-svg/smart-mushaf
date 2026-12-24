@@ -122,11 +122,11 @@ class _AskCardState extends State<AskCard> {
             child: SoftCard(
               tint: kAskTone,
               radius: 24,
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
               onTap: open,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  const AskMark(size: 46),
+                  const AskMark(size: 42),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -139,22 +139,25 @@ class _AskCardState extends State<AskCard> {
                     ]),
                   ),
                 ]),
-                const SizedBox(height: 12),
+                const SizedBox(height: 9),
                 Container(
-                  height: 46,
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 6, 0),
+                  height: 40,
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 5, 0),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surface.withValues(alpha: isDark(context) ? 0.4 : 0.85),
-                    borderRadius: BorderRadius.circular(23),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: kAskTone.withValues(alpha: 0.18)),
                   ),
                   child: Row(children: [
                     Expanded(child: Text(a.name.isEmpty ? tr('اكتب سؤالك…') : '${tr('بماذا أعينك يا')} ${a.name}؟', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: softInk(context)))),
                     Container(
-                      width: 34,
-                      height: 34,
-                      decoration: const BoxDecoration(color: kAskTone, shape: BoxShape.circle),
-                      child: const Icon(Sf.arrow_upward_rounded, color: Colors.white, size: 19),
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kAskTone.withValues(alpha: 0.62), kAskTone.withValues(alpha: 0.90)]),
+                      ),
+                      child: const Icon(Sf.arrow_upward_rounded, color: Colors.white, size: 17),
                     ),
                   ]),
                 ),
@@ -522,11 +525,12 @@ class AskMark extends StatelessWidget {
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
-            colors: [Color.lerp(kAskTone, Colors.white, 0.30)!, kAskTone, Color.lerp(kAskTone, Colors.black, 0.16)!],
-            stops: const [0, 0.55, 1],
+            // graded and see-through, as glass tinted with the assistant's colour
+            colors: [kAskTone.withValues(alpha: 0.30), kAskTone.withValues(alpha: 0.58), kAskTone.withValues(alpha: 0.82)],
+            stops: const [0, 0.5, 1],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.42), width: 0.9),
-          boxShadow: [BoxShadow(color: kAskTone.withValues(alpha: 0.26), blurRadius: 12, offset: const Offset(0, 5))],
+          border: Border.all(color: Colors.white.withValues(alpha: 0.60), width: 1),
+          boxShadow: [BoxShadow(color: kAskTone.withValues(alpha: 0.16), blurRadius: 12, offset: const Offset(0, 5))],
         ),
         child: CustomPaint(painter: _AskMarkPaint()),
       );
