@@ -171,7 +171,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ]),
               ),
             ),
-      if (v.length >= 2 && !listening)
+      if (v.length >= 2 && !listening && !AskStore.I.hide)
         // the assistant: the same words put to it as a question
         () => Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -243,7 +243,7 @@ class _SearchScreenState extends State<SearchScreen> {
       if (v.isNotEmpty && !busy && results.isEmpty)
         () => Padding(
               padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
-              child: Text(tr('لا نتائج بهذه الكلمات. جرّب كلمة أقصر، أو اسأل تبيان.'), style: TextStyle(fontSize: 13.5, height: 1.8, color: soft)),
+              child: Text(tr(AskStore.I.hide ? 'لا نتائج بهذه الكلمات. جرّب كلمة أقصر.' : 'لا نتائج بهذه الكلمات. جرّب كلمة أقصر، أو اسأل تبيان.'), style: TextStyle(fontSize: 13.5, height: 1.8, color: soft)),
             ),
     ];
     final top = rows.length;

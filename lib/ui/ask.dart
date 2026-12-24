@@ -912,7 +912,7 @@ class _Bubble extends StatelessWidget {
               ),
             ),
           ),
-        if (!m.own || last)
+        if (!m.own)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -925,7 +925,6 @@ class _Bubble extends StatelessWidget {
                 _Small(m.vote > 0 ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, tr('جواب نافع'), () => AskStore.I.vote(m, 1), on: m.vote > 0),
                 _Small(m.vote < 0 ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, tr('جواب غير نافع'), () => AskStore.I.vote(m, -1), on: m.vote < 0, down: true),
               ],
-              if (last && onRetry != null && AskStore.I.msgs.any((x) => x.mine)) _Small(Sf.refresh_rounded, tr('أعد السؤال'), onRetry!),
             ]),
           ),
       ]),
@@ -961,13 +960,13 @@ class _Shot extends StatelessWidget {
                 body: SafeArea(child: Center(child: InteractiveViewer(maxScale: 4, child: _pic(context, fit: BoxFit.contain)))),
               ))),
       child: Container(
-        width: 190,
-        height: 190 * 2868 / 1320,
+        width: 264,
+        height: 264 * 1350 / 1080,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: cs.surface,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: cs.onSurface.withValues(alpha: 0.12), width: 1.2),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: cs.onSurface.withValues(alpha: 0.10), width: 1),
           boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, 6))],
         ),
         child: _pic(context),
@@ -1122,7 +1121,8 @@ class AskDevCard extends StatelessWidget {
             ),
             SwitchListTile(
               secondary: const IconSquare(Sf.visibility_rounded, kAskTone),
-              title: Text(tr('يظهر في «تصفح»'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(tr('يظهر في التطبيق'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(tr('إخفاؤه يزيل بطاقته من «تصفح» وزرّه من البحث ومن لوح الآية، عند الجميع')),
               value: !a.hide,
               onChanged: (v) => a.setConf(hide: !v),
             ),

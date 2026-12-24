@@ -270,13 +270,33 @@ class _UmrahScreenState extends State<UmrahScreen> {
         SizedBox(
           height: math.min(w * 0.98, 430.0) + top * 0.5,
           width: double.infinity,
-          child: Image.asset('assets/images/kaaba.webp',
-              fit: BoxFit.cover,
-              alignment: Alignment.bottomCenter,
-              filterQuality: FilterQuality.medium,
-              color: dark ? const Color(0xFF8A8480) : null,
-              colorBlendMode: dark ? BlendMode.modulate : null,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          child: Stack(fit: StackFit.expand, children: [
+            // the photograph as it was taken: only cut to the place
+            Image.asset('assets/images/kaaba.webp',
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                filterQuality: FilterQuality.medium,
+                color: dark ? const Color(0xFFB4AEA8) : null,
+                colorBlendMode: dark ? BlendMode.modulate : null,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 120,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.72),
+                      Theme.of(context).scaffoldBackgroundColor,
+                    ], stops: const [0, 0.62, 1]),
+                  ),
+                ),
+              ),
+            ),
+          ]),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -380,8 +400,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft, height: 1.7)),
               ),
               TextButton(
-                onPressed: () => launchUrl(Uri.parse('https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj.jpg'), mode: LaunchMode.externalApplication).catchError((_) => false),
-                child: Text('${tr('صورة الكعبة')}: Adli Wahid • CC BY-SA 4.0 • ${tr('معدّلة')}', style: TextStyle(fontSize: 11, color: soft)),
+                onPressed: () => launchUrl(Uri.parse('https://commons.wikimedia.org/wiki/File:Closeup_of_a_side_of_the_Ka%27ba_in_the_Great_Mosque_of_Mecca,_Saudi_Arabia.jpg'), mode: LaunchMode.externalApplication).catchError((_) => false),
+                child: Text('${tr('صورة الكعبة')}: Richard Mortel • CC BY 2.0 • ${tr('مقصوصة')}', style: TextStyle(fontSize: 11, color: soft)),
               ),
             ]),
           ),
@@ -602,32 +622,50 @@ class KiswahCard extends StatelessWidget {
     final h = width / 1.586;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     const cream = Color(0xFFF3E6C4);
+    final r = BorderRadius.circular(width * 0.052);
     return SizedBox(
       width: width,
       height: h,
-      child: CustomPaint(
-        painter: _Kiswah(rtl),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(width * 0.065, h * 0.085, width * 0.065, h * 0.09),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text('تبيان القرآن', style: TextStyle(fontSize: width * 0.040, fontWeight: FontWeight.w800, color: cream.withValues(alpha: 0.92), height: 1.2)),
-              const Spacer(),
-              Text(tr('مسابقة العمرة'), style: TextStyle(fontSize: width * 0.036, fontWeight: FontWeight.w700, color: cream.withValues(alpha: 0.66), height: 1.2)),
-            ]),
-            const Spacer(),
-            SizedBox(
-              width: width * 0.58,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(name, maxLines: 1, style: TextStyle(fontSize: width * 0.066, fontWeight: FontWeight.w800, color: cream.withValues(alpha: faint ? 0.45 : 1), height: 1.5)),
-              ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: Stack(fit: StackFit.expand, children: [
+          // the face of the card is the cloth itself: a photograph of the belt of the Kaaba, as it was taken
+          Image.asset('assets/images/kiswah.webp',
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => CustomPaint(painter: _Kiswah(rtl))),
+          // a little shade at the head, for the words on it
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+                Colors.black.withValues(alpha: 0.30),
+                Colors.black.withValues(alpha: 0),
+              ], stops: const [0, 0.5]),
             ),
-            if (code.isNotEmpty)
-              Text(code, textDirection: TextDirection.ltr, style: TextStyle(fontSize: width * 0.036, fontWeight: FontWeight.w700, color: cream.withValues(alpha: 0.62), letterSpacing: width * 0.006, height: 1.4)),
-          ]),
-        ),
+          ),
+          DecoratedBox(decoration: BoxDecoration(borderRadius: r, border: Border.all(color: const Color(0xFFD9B766).withValues(alpha: 0.75), width: math.max(0.8, width * 0.0042)))),
+          Padding(
+            padding: EdgeInsets.fromLTRB(width * 0.065, h * 0.085, width * 0.065, h * 0.50),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('تبيان القرآن', style: TextStyle(fontSize: width * 0.040, fontWeight: FontWeight.w800, color: cream.withValues(alpha: 0.92), height: 1.2)),
+                const Spacer(),
+                Text(tr('مسابقة العمرة'), style: TextStyle(fontSize: width * 0.036, fontWeight: FontWeight.w700, color: cream.withValues(alpha: 0.70), height: 1.2)),
+              ]),
+              const Spacer(),
+              SizedBox(
+                width: width * 0.80,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(name, maxLines: 1, style: TextStyle(fontSize: width * 0.066, fontWeight: FontWeight.w800, color: cream.withValues(alpha: faint ? 0.45 : 1), height: 1.4)),
+                ),
+              ),
+              if (code.isNotEmpty)
+                Text(code, textDirection: TextDirection.ltr, style: TextStyle(fontSize: width * 0.034, fontWeight: FontWeight.w700, color: cream.withValues(alpha: 0.66), letterSpacing: width * 0.006, height: 1.3)),
+            ]),
+          ),
+        ]),
       ),
     );
   }

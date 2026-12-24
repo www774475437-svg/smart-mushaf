@@ -2417,4 +2417,8 @@ const Map<String, String> kEnMore = {
   'لم يُعثر على طريق، تأكد من الإنترنت أو افتحه في الخرائط.': 'No route found. Check your connection or open it in Maps.',
   'ماشيًا': 'Walking',
   'بالسيارة': 'Driving',
+  'يظهر في التطبيق': 'Shown in the app',
+  'إخفاؤه يزيل بطاقته من «تصفح» وزرّه من البحث ومن لوح الآية، عند الجميع': 'Hiding it removes its card from Browse and its button from search and the ayah sheet, for everyone',
+  'لا نتائج بهذه الكلمات. جرّب كلمة أقصر.': 'No results for these words. Try a shorter word.',
+  'مقصوصة': 'cropped',
 };

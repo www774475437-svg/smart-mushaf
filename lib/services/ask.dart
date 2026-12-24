@@ -241,7 +241,7 @@ class AskStore extends ChangeNotifier {
   void showMe() {
     final s = shotNow;
     if (s == null) return;
-    _add(AskMsg(false, 'هذه صفحة «${s.$2}» كما هي في التطبيق. اضغط الصورة لتكبيرها.', _now, own: true, pic: s.$1));
+    _add(AskMsg(false, 'هذه خطوات «${s.$2}» من التطبيق نفسه. اضغط البطاقة لتكبيرها.', _now, own: true, pic: s.$1));
   }
 
   /// His word on an answer (liked, or not); the same word again takes it back.
