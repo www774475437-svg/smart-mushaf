@@ -232,6 +232,12 @@ class MiniPlayer extends StatelessWidget {
                         ),
                       ),
                     ),
+                  // how much has come, beside the line that runs
+                  if (a.waiting && a.bringing != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text('${ar((a.bringing! * 100).round())}%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: brownOf(context))),
+                    ),
                   if (!a.waiting) btn(CupertinoIcons.forward_fill, a.previous, tip: 'الآية السابقة'),
                   btn(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, a.toggle, size: 25, w: 40),
                   if (!a.waiting) btn(CupertinoIcons.backward_fill, a.next, tip: 'الآية التالية'),

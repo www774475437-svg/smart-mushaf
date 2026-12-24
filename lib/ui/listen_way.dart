@@ -132,7 +132,7 @@ class _WaitTextState extends State<WaitText> {
       final n = DateTime.now().difference(_from!).inMilliseconds;
       final got = a.bringing;
       if (got != null) {
-        words = '${tr('جارٍ التنزيل')} ${ar((got * 100).round())}%';
+        words = '${tr('جارٍ التنزيل')}…';
       } else if (n > 600 && a.fromNet) {
         words = tr(n > 9000 ? 'الإنترنت ضعيف، ما زال يُحمَّل…' : 'جارٍ التحميل من الإنترنت…');
       }
@@ -206,7 +206,7 @@ class _RimPaint extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    final tone = dark ? const Color(0xFFF0D08A) : const Color(0xFFB07D2B);
+    final tone = dark ? const Color(0xFFF0D08A) : const Color(0xFFB98835);
     Paint pen(double w, Color c, [double blur = 0]) => Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round

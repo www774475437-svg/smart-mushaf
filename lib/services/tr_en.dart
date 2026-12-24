@@ -2410,4 +2410,6 @@ const Map<String, String> kEnMore = {
   'الإنترنت ضعيف، ما زال يُحمَّل…': 'Weak connection, still loading…',
   'جارٍ التحميل من الإنترنت…': 'Loading from the internet…',
   'تُنزَّل السورة ثم تبدأ وحدها': 'The surah is downloaded, then starts by itself',
+  'صورة الكعبة': 'Picture of the Kaaba',
+  'معدّلة': 'edited',
 };

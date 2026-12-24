@@ -327,6 +327,7 @@ void main() {
       });
       UmrahPeople.peek = const [('عبد الله الحاشدي', 'اليمن'), ('محمد العتيبي', 'السعودية'), ('يوسف بن علي', 'المغرب'), ('أنس الخطيب', 'مصر'), ('سالم الكثيري', 'عُمان')];
       await open(const UmrahScreen());
+      await t.runAsync(() => precacheImage(const AssetImage('assets/images/kaaba.webp'), t.element(find.byType(UmrahScreen))));
       await t.pump(const Duration(seconds: 3));
       await save('umrah');
       try {

@@ -460,7 +460,7 @@ class ReciterSurahsScreen extends StatelessWidget {
                             // listening over the network, with no download
                             IconButton(
                               tooltip: tr('استماع'),
-                              icon: Icon(now && a.playing ? Sf.pause_rounded : Sf.play_arrow_rounded, color: now ? brown : soft, size: 30),
+                              icon: WaitRim(on: now && a.waiting, got: now ? a.bringing : null, radius: 18, dark: isDark(context), child: Padding(padding: const EdgeInsets.all(2), child: Icon(now && a.playing ? Sf.pause_rounded : Sf.play_arrow_rounded, color: now ? brown : soft, size: 30))),
                               onPressed: () {
                                 if (now) {
                                   a.toggle();

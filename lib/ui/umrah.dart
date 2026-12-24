@@ -49,7 +49,7 @@ class UmrahPeople {
 }
 
 /// «مسابقة العمرة»: the page behind the developer's card at the head of «تصفح». At its head stands the
-/// reader's own card of taking part, made as the cloth of the Kaaba is made (black, its gold belt, its
+/// House in a real picture; under it the reader's own card of taking part, made as the cloth of the Kaaba is made (black, its gold belt, its
 /// door), set in a niche of stone; it leans under the finger. Under it, on a sheet of the page's own
 /// face: what came of his link, the ways of sharing, the steps of sharing, those who take part passing
 /// one after another, his registration, and the conditions the developer wrote.
@@ -170,17 +170,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
               f();
             },
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark(context) ? Colors.white.withValues(alpha: 0.08) : Colors.white,
-                  border: Border.all(color: brownOf(context).withValues(alpha: 0.10)),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.07), blurRadius: 12, offset: const Offset(0, 5))],
-                ),
-                child: Icon(icon, color: isDark(context) ? Colors.white : const Color(0xFF1F1B14), size: 23),
-              ),
+              IgnorePointer(child: GlassCircle(icon, size: 54)),
               const SizedBox(height: 7),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: softInk(context))),
             ]),
@@ -261,82 +251,78 @@ class _UmrahScreenState extends State<UmrahScreen> {
     final title = ad.title.trim().isEmpty ? tr('مسابقة العمرة') : ad.title.trim();
     final w = MediaQuery.sizeOf(context).width;
     final top = MediaQuery.paddingOf(context).top;
-    final nicheH = math.min(w * 1.02, 440.0) + top;
     final days = ad.daysLeft;
+    final dark = isDark(context);
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final n = _count?.$1 ?? 0;
+    Widget stat(String v, String label) => Expanded(
+          child: Column(children: [
+            Text(v, maxLines: 1, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.25, color: ink)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: soft, height: 1.5)),
+          ]),
+        );
+    final hair = Container(width: 0.6, height: 34, color: ink.withValues(alpha: 0.12));
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassAppBar(backgroundColor: Colors.transparent, surfaceTintColor: Colors.transparent, elevation: 0),
       body: ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 24), children: [
-        // the niche of stone, and in it his card
+        // the House itself: a real picture, melting at its foot into the page
         SizedBox(
-          height: nicheH,
-          child: Stack(fit: StackFit.expand, children: [
-            CustomPaint(painter: _Niche(isDark(context), top)),
-            Padding(
-              padding: EdgeInsets.only(top: top + 64, bottom: 54),
-              child: Center(
-                child: _Tilt(
-                  child: KiswahCard(
-                    width: math.min(w * 0.64, 300),
-                    name: _done ? _as : tr('اسمك هنا'),
-                    code: _code.toUpperCase(),
-                    faint: !_done,
-                  ),
-                ),
-              ),
-            ),
-          ]),
+          height: math.min(w * 0.98, 430.0) + top * 0.5,
+          width: double.infinity,
+          child: Image.asset('assets/images/kaaba.webp',
+              fit: BoxFit.cover,
+              alignment: Alignment.bottomCenter,
+              filterQuality: FilterQuality.medium,
+              color: dark ? const Color(0xFF8A8480) : null,
+              colorBlendMode: dark ? BlendMode.modulate : null,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         ),
-        // the sheet over the foot of the niche
-        Transform.translate(
-          offset: const Offset(0, -30),
-          child: Container(
-            decoration: BoxDecoration(
-              color: face,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 24, offset: const Offset(0, -8))],
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Transform.translate(
+            offset: const Offset(0, -14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.5))),
-                    if (days != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                        decoration: BoxDecoration(color: brown.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(14)),
-                        child: Text(days > 0 ? '${tr('بقي')} ${ar(days)} ${tr('يومًا')}' : tr('انتهت المسابقة'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
-                      ),
-                  ]),
-                  if (ad.text.trim().isNotEmpty) Text(ad.text.trim(), style: TextStyle(color: soft, fontSize: 14, height: 1.8)),
-                  const SizedBox(height: 16),
-                  // what came of his link, said large
-                  Text(tr('فتحوا رابطك'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
-                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text(_loading ? ' ' : (_count == null ? '-' : ar(_count!.$1)), style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -1)),
-                    const SizedBox(width: 12),
-                    if (!_loading && _count != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 9),
-                        child: Text('${tr('وانضمّ')} ${ar(_count!.$2)}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: soft)),
-                      ),
-                  ]),
+              Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, height: 1.4)),
+              if (ad.text.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Text(ad.text.trim(), textAlign: TextAlign.center, style: TextStyle(color: soft, fontSize: 14.5, height: 1.75)),
+                ),
+              if (days != null) ...[
+                const SizedBox(height: 4),
+                Text(days > 0 ? '${tr('بقي')} ${ar(days)} ${tr('يومًا')}' : tr('انتهت المسابقة'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brown)),
+              ],
+              const SizedBox(height: 16),
+              // one thing to do: register first, then share
+              GoldButton(label: tr(_done ? 'انشر رابطك' : 'سجّل مشاركتك'), icon: _done ? Sf.ios_share_rounded : Sf.check_rounded, onTap: _done ? _share : _toForm),
+              const SizedBox(height: 14),
+              SoftCard(
+                radius: 24,
+                padding: const EdgeInsets.fromLTRB(8, 14, 8, 14),
+                child: Row(children: [
+                  stat(_loading ? ' ' : (_count == null ? '0' : ar(n)), tr('فتحوا رابطك')),
+                  hair,
+                  stat(_loading ? ' ' : ar(_count?.$2 ?? 0), tr('انضموا')),
+                  hair,
+                  stat('${ar(_marks.where((m) => m <= n).length)}/${ar(_marks.length)}', tr('درجة النشر')),
                 ]),
               ),
-              const SizedBox(height: 16),
-              Row(children: [
-                _way(Sf.question_answer_rounded, tr('واتساب'), () => _to('wa')),
-                _way(Sf.send_rounded, tr('تيليجرام'), () => _to('tg')),
-                _way(Sf.copy_rounded, tr('نسخ الرابط'), _copy),
-                _way(Sf.ios_share_rounded, tr('غير ذلك'), _share),
-              ]),
+              const SizedBox(height: 12),
+              SoftCard(
+                radius: 24,
+                padding: const EdgeInsets.fromLTRB(10, 16, 10, 14),
+                child: Row(children: [
+                  _way(Sf.question_answer_rounded, tr('واتساب'), () => _to('wa')),
+                  _way(Sf.send_rounded, tr('تيليجرام'), () => _to('tg')),
+                  _way(Sf.copy_rounded, tr('نسخ الرابط'), _copy),
+                  _way(Sf.ios_share_rounded, tr('غير ذلك'), _share),
+                ]),
+              ),
               const SizedBox(height: 18),
-              if (!_done) ...[
-                GoldButton(label: tr('سجّل مشاركتك'), icon: Sf.check_rounded, onTap: _toForm),
-                const SizedBox(height: 12),
-              ],
+              // his card of taking part, which leans under the finger
+              Center(child: _Tilt(child: KiswahCard(width: math.min(w - 56, 350), name: _done ? _as : tr('اسمك هنا'), code: _code.toUpperCase(), faint: !_done))),
+              const SizedBox(height: 26),
               _progress(),
               const SizedBox(height: 12),
               const _People(),
@@ -392,6 +378,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
                 padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
                 child: Text(tr('هذه المسابقة من مطوّر التطبيق وحده، وليست Apple ولا Google طرفًا فيها ولا راعية لها.'),
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft, height: 1.7)),
+              ),
+              TextButton(
+                onPressed: () => launchUrl(Uri.parse('https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj.jpg'), mode: LaunchMode.externalApplication).catchError((_) => false),
+                child: Text('${tr('صورة الكعبة')}: Adli Wahid • CC BY-SA 4.0 • ${tr('معدّلة')}', style: TextStyle(fontSize: 11, color: soft)),
               ),
             ]),
           ),
@@ -798,70 +788,6 @@ class _Kiswah extends CustomPainter {
 
   @override
   bool shouldRepaint(_Kiswah o) => o.rtl != rtl;
-}
-
-/// The niche of stone the card stands in: a wall, an arch cut into it that deepens toward its top, and
-/// a floor that takes the light.
-class _Niche extends CustomPainter {
-  final bool night;
-  final double top;
-  _Niche(this.night, this.top);
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width, h = s.height;
-    final wall = night ? const [Color(0xFF3A342C), Color(0xFF2B2620)] : const [Color(0xFFE9E1D4), Color(0xFFDCD1C0)];
-    final deep = night ? const [Color(0xFF14110D), Color(0xFF2A251E), Color(0xFF3B352C)] : const [Color(0xFFA2937E), Color(0xFFCDBFAB), Color(0xFFE4DACA)];
-    canvas.drawRect(Offset.zero & s, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), wall));
-    // the arch: straight sides, then rising to a soft point
-    final l = w * 0.06, r = w - w * 0.06, t = top + 14, spring = t + (r - l) * 0.56, foot = h;
-    final arch = Path()
-      ..moveTo(l, foot)
-      ..lineTo(l, spring)
-      ..cubicTo(l, spring - (r - l) * 0.40, w / 2 - (r - l) * 0.24, t + 4, w / 2, t)
-      ..cubicTo(w / 2 + (r - l) * 0.24, t + 4, r, spring - (r - l) * 0.40, r, spring)
-      ..lineTo(r, foot)
-      ..close();
-    canvas.save();
-    canvas.clipPath(arch);
-    canvas.drawRect(Offset.zero & s, Paint()..shader = ui.Gradient.linear(Offset(0, t), Offset(0, foot), deep, const [0, 0.55, 1]));
-    // the shade its own edge throws inward, heavier at the side the light leaves
-    canvas.drawPath(
-        arch,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w * 0.11
-          ..color = Colors.black.withValues(alpha: night ? 0.42 : 0.20)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.06));
-    canvas.drawPath(
-        arch.shift(Offset(w * 0.03, w * 0.02)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w * 0.05
-          ..color = Colors.black.withValues(alpha: night ? 0.30 : 0.13)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.035));
-    // the floor of the niche
-    final fy = foot - h * 0.20;
-    final floor = Path()
-      ..moveTo(l, foot)
-      ..lineTo(l + (r - l) * 0.09, fy)
-      ..lineTo(r - (r - l) * 0.09, fy)
-      ..lineTo(r, foot)
-      ..close();
-    canvas.drawPath(floor, Paint()..shader = ui.Gradient.linear(Offset(0, fy), Offset(0, foot), night ? const [Color(0xFF39332A), Color(0xFF4A4338)] : const [Color(0xFFD9CEBC), Color(0xFFF0E8DA)]));
-    canvas.drawLine(Offset(l + (r - l) * 0.09, fy), Offset(r - (r - l) * 0.09, fy), Paint()..strokeWidth = 1..color = Colors.black.withValues(alpha: night ? 0.35 : 0.10));
-    canvas.restore();
-    // the lip of the arch, where the wall turns in
-    canvas.drawPath(
-        arch,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4
-          ..color = Colors.white.withValues(alpha: night ? 0.10 : 0.65));
-  }
-
-  @override
-  bool shouldRepaint(_Niche o) => o.night != night || o.top != top;
 }
 
 /// The Kaaba as the mark of the contest: its black cloth, the gold band round its upper part and its

@@ -9,6 +9,7 @@ import '../services/audio.dart';
 import '../services/tr.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'listen_way.dart';
 import 'today.dart' show dayGreen;
 
 /// What he has heard of the recorded lessons (ابن كثير بشرح الحجوري، المختصر الصوتي): a lesson is
@@ -214,7 +215,7 @@ class LessonPlay extends StatelessWidget {
     final a = AudioCtl.I;
     return IconButton(
       tooltip: tr('استماع'),
-      icon: Icon(now && a.playing ? Sf.pause_rounded : Sf.play_arrow_rounded, color: now ? brownOf(context) : softInk(context), size: 30),
+      icon: WaitRim(on: now && a.waiting, got: now ? a.bringing : null, radius: 18, dark: isDark(context), child: Padding(padding: const EdgeInsets.all(2), child: Icon(now && a.playing ? Sf.pause_rounded : Sf.play_arrow_rounded, color: now ? brownOf(context) : softInk(context), size: 30))),
       onPressed: () => now ? a.toggle() : onPlay(),
     );
   }
