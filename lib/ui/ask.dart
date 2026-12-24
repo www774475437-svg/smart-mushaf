@@ -126,7 +126,7 @@ class _AskCardState extends State<AskCard> {
               onTap: open,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  const TintSquare(Sf.question_answer_rounded, kAskTone, size: 42, full: true),
+                  const AskMark(size: 46),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -504,6 +504,60 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
       ),
     );
   }
+}
+
+/// The mark of «اسأل تبيان» on its card: a square in the assistant's own graded colour, glassy at its
+/// top, with one clean bubble of speech drawn on it and three dots in the bubble, as of one writing.
+class AskMark extends StatelessWidget {
+  final double size;
+  const AskMark({super.key, this.size = 46});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.31),
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [Color.lerp(kAskTone, Colors.white, 0.30)!, kAskTone, Color.lerp(kAskTone, Colors.black, 0.16)!],
+            stops: const [0, 0.55, 1],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.42), width: 0.9),
+          boxShadow: [BoxShadow(color: kAskTone.withValues(alpha: 0.26), blurRadius: 12, offset: const Offset(0, 5))],
+        ),
+        child: CustomPaint(painter: _AskMarkPaint()),
+      );
+}
+
+class _AskMarkPaint extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width;
+    // a soft light across the top half
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.07, w * 0.06, w * 0.86, w * 0.40), Radius.circular(w * 0.26)),
+      Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: 0.20), Colors.white.withValues(alpha: 0)]).createShader(Rect.fromLTWH(0, 0, w, w * 0.46)),
+    );
+    // the bubble, with its small tail at the lower corner
+    final b = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.20, w * 0.25, w * 0.60, w * 0.41), Radius.circular(w * 0.165));
+    final tail = Path()
+      ..moveTo(w * 0.30, w * 0.60)
+      ..quadraticBezierTo(w * 0.29, w * 0.74, w * 0.21, w * 0.79)
+      ..quadraticBezierTo(w * 0.37, w * 0.78, w * 0.46, w * 0.655)
+      ..close();
+    final face = Paint()..color = Colors.white.withValues(alpha: 0.96);
+    canvas.drawShadow(Path()..addRRect(b), Colors.black.withValues(alpha: 0.35), w * 0.035, false);
+    canvas.drawPath(tail, face);
+    canvas.drawRRect(b, face);
+    // three dots, fading as they go
+    for (var k = 0; k < 3; k++) {
+      canvas.drawCircle(Offset(w * (0.375 + 0.125 * k), w * 0.455), w * 0.041, Paint()..color = kAskTone.withValues(alpha: 1 - 0.27 * k));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AskMarkPaint o) => false;
 }
 
 /// A round button of the place of writing.

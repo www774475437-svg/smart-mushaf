@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:apple_maps_flutter/apple_maps_flutter.dart' as am;
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -144,10 +146,138 @@ Future<bool> _online() async {
 String _dist(double km) => km < 1 ? '${ar((km * 1000).round())} م' : '${km.toStringAsFixed(1)} كم';
 
 /// Opens the way to a mosque in the phone's own maps.
-void _goTo(_Mosque m) {
+void _goTo(_Mosque m, [String by = '']) {
   final la = m.at.latitude, lo = m.at.longitude;
-  final u = _apple ? 'https://maps.apple.com/?daddr=$la,$lo' : 'https://www.google.com/maps/dir/?api=1&destination=$la,$lo';
-  launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+  final u = switch (by) {
+    'apple' => 'https://maps.apple.com/?daddr=$la,$lo&dirflg=d',
+    'google' => 'https://www.google.com/maps/dir/?api=1&destination=$la,$lo',
+    'waze' => 'https://waze.com/ul?ll=$la,$lo&navigate=yes',
+    _ => _apple ? 'https://maps.apple.com/?daddr=$la,$lo' : 'https://www.google.com/maps/dir/?api=1&destination=$la,$lo',
+  };
+  launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication).catchError((_) => false);
+}
+
+/// A mosque was pressed, on the map or in the list: its name and how far it is, and the maps that can
+/// lead to it; the reader picks the one he uses.
+Future<void> _ways(BuildContext context, _Mosque m) => showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final brown = brownOf(ctx);
+        Widget way(String by, IconData icon, String name) => GroupTile(
+              icon: icon,
+              color: brown,
+              title: name,
+              subtitle: tr('يفتح الطريق إلى المسجد'),
+              trailing: const FwdIcon(size: 18),
+              onTap: () {
+                Navigator.pop(ctx);
+                _goTo(m, by);
+              },
+            );
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SheetHeader(title: m.name, sub: '${tr('يبعد')} ${_dist(m.km)}'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+              child: GroupCard(children: [
+                if (_apple) way('apple', Sf.near_me_rounded, tr('خرائط Apple')),
+                way('google', Sf.directions_rounded, tr('خرائط Google')),
+                way('waze', Sf.directions_car_rounded, 'Waze'),
+              ]),
+            ),
+          ]),
+        );
+      },
+    );
+
+/// The mark of a mosque on the map: a pin in the app's own colour, rimmed in white so it stands on any
+/// photo, with a mosque drawn on it (a dome between two minarets) rather than a stock pin.
+class _MosquePin extends CustomPainter {
+  final Color tone;
+  const _MosquePin(this.tone);
+
+  /// Its size on the page.
+  static const size = Size(40, 48);
+
+  static final _made = <String, Uint8List>{};
+
+  /// The same mark as a picture, for the maps that take their marks as pictures.
+  static Future<Uint8List?> png(Color tone, double dpr) async {
+    final key = '${tone.toARGB32()}@$dpr';
+    final had = _made[key];
+    if (had != null) return had;
+    try {
+      final rec = ui.PictureRecorder();
+      final canvas = Canvas(rec)..scale(dpr);
+      _MosquePin(tone).paint(canvas, size);
+      final img = await rec.endRecording().toImage((size.width * dpr).ceil(), (size.height * dpr).ceil());
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) return null;
+      return _made[key] = data.buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final k = s.width / 40;
+    canvas.save();
+    canvas.scale(k);
+    const c = Offset(20, 20);
+    // the pin: a disc with a short point under it
+    final body = Path()
+      ..addOval(Rect.fromCircle(center: c, radius: 18.5))
+      ..moveTo(13.2, 36.6)
+      ..quadraticBezierTo(18.6, 40.2, 20, 46.6)
+      ..quadraticBezierTo(21.4, 40.2, 26.8, 36.6)
+      ..close();
+    canvas.drawPath(body.shift(const Offset(0, 1.2)), Paint()..color = Colors.black.withValues(alpha: 0.30)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.8));
+    canvas.drawPath(body, Paint()..color = Colors.white);
+    canvas.drawCircle(
+        c,
+        16.1,
+        Paint()
+          ..shader = ui.Gradient.linear(const Offset(20, 4), const Offset(20, 36), [Color.lerp(tone, Colors.white, 0.16)!, Color.lerp(tone, Colors.black, 0.14)!]));
+    final w = Paint()..color = Colors.white;
+    // the hall
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(11.6, 22.2, 28.4, 28.2), const Radius.circular(0.9)), w);
+    // the dome, drawn to a point, and what stands on it
+    canvas.drawPath(
+        Path()
+          ..moveTo(14.4, 22.6)
+          ..cubicTo(13.2, 17.6, 18.5, 16.9, 20, 13.6)
+          ..cubicTo(21.5, 16.9, 26.8, 17.6, 25.6, 22.6)
+          ..close(),
+        w);
+    canvas.drawLine(const Offset(20, 13.8), const Offset(20, 11.4), Paint()..color = Colors.white..strokeWidth = 0.9..strokeCap = StrokeCap.round);
+    canvas.drawCircle(const Offset(20, 10.9), 0.95, w);
+    // the two minarets, each with its gallery and its cap
+    for (final x in const [9.2, 30.8]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(x - 1.25, 16.2, x + 1.25, 28.2), const Radius.circular(0.5)), w);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(x - 1.9, 18.9, x + 1.9, 20.0), const Radius.circular(0.4)), w);
+      canvas.drawPath(
+          Path()
+            ..moveTo(x - 1.45, 16.4)
+            ..lineTo(x, 12.9)
+            ..lineTo(x + 1.45, 16.4)
+            ..close(),
+          w);
+    }
+    // the door
+    canvas.drawPath(
+        Path()
+          ..moveTo(18.3, 28.3)
+          ..lineTo(18.3, 25.6)
+          ..quadraticBezierTo(20, 23.2, 21.7, 25.6)
+          ..lineTo(21.7, 28.3)
+          ..close(),
+        Paint()..color = Color.lerp(tone, Colors.black, 0.08)!);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_MosquePin o) => o.tone != tone;
 }
 
 /// The heading of the phone from its compass, where it has one. [turned] goes on past 360 and below 0,
@@ -240,12 +370,18 @@ class _DialPainter extends CustomPainter {
     final qa = qibla - heading;
     final tip = c + dir(qa) * r;
     if (ok) {
-      canvas.drawLine(c, tip, Paint()..strokeWidth = 16..strokeCap = StrokeCap.round..color = _okGold.withValues(alpha: 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      canvas.drawLine(c, tip, Paint()..strokeWidth = 12..strokeCap = StrokeCap.round..color = _okGold.withValues(alpha: 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
     }
-    // a strong line of gold to Makkah, edged in white so it stands out over any map
-    canvas.drawLine(c, tip, Paint()..strokeWidth = 12..strokeCap = StrokeCap.round..color = Colors.black.withValues(alpha: 0.18)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-    canvas.drawLine(c, tip, Paint()..strokeWidth = 11..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: 0.9));
-    canvas.drawLine(c, tip, Paint()..strokeWidth = 6.5..strokeCap = StrokeCap.round..color = ok ? _okGold : const Color(0xFFC9A24A));
+    // a fine line of gold to Makkah, edged in white so it stands out over any map; it does not end at
+    // the ring but goes on past it toward Makkah, fading as it leaves
+    final gold = ok ? _okGold : const Color(0xFFC9A24A);
+    final far = c + dir(qa) * (r + 1500);
+    final fade = c + dir(qa) * (r + 560);
+    canvas.drawLine(tip, far, Paint()..strokeWidth = 5.2..strokeCap = StrokeCap.round..shader = ui.Gradient.linear(tip, fade, [Colors.white.withValues(alpha: 0.85), Colors.white.withValues(alpha: 0.30)]));
+    canvas.drawLine(tip, far, Paint()..strokeWidth = 2.6..strokeCap = StrokeCap.round..shader = ui.Gradient.linear(tip, fade, [gold, gold.withValues(alpha: 0.55)]));
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 8.5..strokeCap = StrokeCap.round..color = Colors.black.withValues(alpha: 0.18)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 7.4..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: 0.92));
+    canvas.drawLine(c, tip, Paint()..strokeWidth = 3.8..strokeCap = StrokeCap.round..color = gold);
 
     // the four directions on the ring
     for (var i = 0; i < 4; i++) {
@@ -263,12 +399,23 @@ class _DialPainter extends CustomPainter {
       tp.paint(canvas, p - Offset(tp.width / 2, tp.height / 2));
     }
 
-    // the Kaaba where the line meets the ring
-    canvas.drawCircle(tip, 19, Paint()..color = ok ? _okGold : Colors.white);
-    canvas.drawCircle(tip, 19, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = col);
-    final box = RRect.fromRectAndRadius(Rect.fromCenter(center: tip, width: 17, height: 17), const Radius.circular(2.5));
-    canvas.drawRRect(box, Paint()..color = const Color(0xFF17140F));
-    canvas.drawRect(Rect.fromLTWH(tip.dx - 8.5, tip.dy - 4, 17, 2.8), Paint()..color = const Color(0xFFD6B55E));
+    // the Kaaba where the line meets the ring: a white disc rimmed in gold, and on it the Kaaba drawn
+    // as it stands, its black cloth, the gold band round its upper part, and its door
+    canvas.drawCircle(tip + const Offset(0, 1.5), 21.5, Paint()..color = Colors.black.withValues(alpha: 0.28)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawCircle(tip, 21.5, Paint()..color = ok ? const Color(0xFFFFF4D6) : Colors.white);
+    canvas.drawCircle(tip, 21.5, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.2..color = gold);
+    final kb = Rect.fromCenter(center: tip + const Offset(0, 0.4), width: 21, height: 22);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(kb, const Radius.circular(2.2)),
+        Paint()..shader = ui.Gradient.linear(kb.topLeft, kb.bottomRight, const [Color(0xFF2B2720), Color(0xFF0E0C09)]));
+    const band = Color(0xFFD9B759);
+    canvas.drawRect(Rect.fromLTWH(kb.left, kb.top + 5.2, kb.width, 3.1), Paint()..color = band);
+    canvas.drawRect(Rect.fromLTWH(kb.left, kb.top + 6.35, kb.width, 0.8), Paint()..color = const Color(0xFF8A6A1E));
+    for (var i = 0; i < 4; i++) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(kb.left + 2.4 + i * 4.45, kb.top + 10.2, 2.9, 1.5), const Radius.circular(0.5)), Paint()..color = band.withValues(alpha: 0.85));
+    }
+    canvas.drawRRect(RRect.fromRectAndCorners(Rect.fromLTWH(kb.right - 8.4, kb.bottom - 8.6, 4.6, 7.2), topLeft: const Radius.circular(0.9), topRight: const Radius.circular(0.9)), Paint()..color = band);
+    canvas.drawRect(Rect.fromLTWH(kb.left + 0.6, kb.bottom - 1.5, kb.width - 1.2, 0.9), Paint()..color = Colors.white.withValues(alpha: 0.22));
 
     // the reader himself
     canvas.drawCircle(c, 11, Paint()..color = Colors.white);
@@ -299,6 +446,32 @@ class _QiblaMapState extends State<_QiblaMap> {
   final _osm = MapController();
   Set<am.Annotation> _ann = const {};
   List<_Mosque>? _annFor;
+  Uint8List? _pin;
+  bool _pinAsked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_apple || _pinAsked) return;
+    _pinAsked = true;
+    _MosquePin.png(brownOf(context), MediaQuery.devicePixelRatioOf(context)).then((b) {
+      if (!mounted || b == null) return;
+      setState(() {
+        _pin = b;
+        _annFor = null;
+      });
+    });
+  }
+
+  /// A mosque's mark was pressed: its ways open, and the mark is let go after, so it can be pressed again.
+  void _pressed(_Mosque m, am.AnnotationId id) {
+    HapticFeedback.selectionClick();
+    _ways(context, m).whenComplete(() {
+      try {
+        _ac?.hideMarkerInfoWindow(id);
+      } catch (_) {}
+    });
+  }
   double _sentH = -999, _sentZ = -1;
   DateTime _sentAt = DateTime(2000);
 
@@ -340,7 +513,10 @@ class _QiblaMapState extends State<_QiblaMap> {
             am.Annotation(
               annotationId: am.AnnotationId('m$i'),
               position: am.LatLng(m.at.latitude, m.at.longitude),
-              infoWindow: am.InfoWindow(title: m.name, snippet: _dist(m.km), onTap: () => _goTo(m)),
+              // the app's own mark of a mosque; the stock pin only until it is drawn
+              icon: _pin == null ? am.BitmapDescriptor.defaultAnnotation : am.BitmapDescriptor.fromBytes(_pin!),
+              infoWindow: _pin == null ? am.InfoWindow(title: m.name, snippet: _dist(m.km), onTap: () => _ways(context, m)) : am.InfoWindow.noText,
+              onTap: _pin == null ? null : () => _pressed(m, am.AnnotationId('m$i')),
             ),
         };
       }
@@ -393,11 +569,10 @@ class _QiblaMapState extends State<_QiblaMap> {
                         angle: -a,
                         child: Center(
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(color: brown, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                              child: const Icon(Sf.mosque_rounded, color: Colors.white, size: 17),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: widget.names ? () => _ways(context, m) : null,
+                              child: CustomPaint(size: const Size(32, 38.4), painter: _MosquePin(brown)),
                             ),
                             if (widget.names) ...[
                               const SizedBox(width: 4),
@@ -673,6 +848,34 @@ class _QiblaScreenState extends State<QiblaScreen> {
   bool _loading = true;
   double _zoom = 16;
 
+  // two fingers on the map bring it nearer and farther; the fingers are only watched, so a press on a
+  // mosque still reaches the map
+  final _fingers = <int, Offset>{};
+  double? _span0, _zoom0;
+
+  void _finger(PointerEvent e, {bool up = false}) {
+    if (up) {
+      _fingers.remove(e.pointer);
+      _span0 = null;
+      return;
+    }
+    _fingers[e.pointer] = e.position;
+    if (_fingers.length != 2) {
+      _span0 = null;
+      return;
+    }
+    final p = _fingers.values.toList();
+    final span = (p[0] - p[1]).distance;
+    if (span < 24) return;
+    if (_span0 == null) {
+      _span0 = span;
+      _zoom0 = _zoom;
+      return;
+    }
+    final z = ((_zoom0! + math.log(span / _span0!) / math.ln2).clamp(12.0, 18.5) * 20).round() / 20;
+    if (z != _zoom) setState(() => _zoom = z);
+  }
+
   LatLng get me => LatLng(widget.lat, widget.lng);
   double get _q => PrayerTimes.qibla(widget.lat, widget.lng);
 
@@ -731,7 +934,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
             trailing: Icon(Sf.directions_rounded, color: brownOf(ctx)),
             onTap: () {
               Navigator.pop(ctx);
-              _goTo(m);
+              _ways(context, m);
             },
           ),
       ]),
@@ -763,7 +966,13 @@ class _QiblaScreenState extends State<QiblaScreen> {
         Positioned.fill(
           child: LayoutBuilder(builder: (context, box) {
             final pad = math.max(18.0, (box.maxWidth - math.min(box.maxWidth, box.maxHeight * 0.62)) / 2);
-            return _QiblaView(me: me, qibla: q, zoom: _zoom, compass: _compass, mosques: _m, names: true, dialPad: pad);
+            return Listener(
+              onPointerDown: _finger,
+              onPointerMove: _finger,
+              onPointerUp: (e) => _finger(e, up: true),
+              onPointerCancel: (e) => _finger(e, up: true),
+              child: _QiblaView(me: me, qibla: q, zoom: _zoom, compass: _compass, mosques: _m, names: true, dialPad: pad),
+            );
           }),
         ),
         Positioned(
@@ -842,6 +1051,27 @@ class _QiblaScreenState extends State<QiblaScreen> {
             left: 6,
             child: Text('© OpenStreetMap', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 9.5, color: Colors.black.withValues(alpha: 0.6))),
           ),
+      ]),
+    );
+  }
+}
+
+/// For the pictures taken of the app's pages: the dial with its line and its Kaaba, and the mark of a
+/// mosque, over a ground like the map's.
+class QiblaPeek extends StatelessWidget {
+  const QiblaPeek({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    return ColoredBox(
+      color: const Color(0xFF46564A),
+      child: Stack(fit: StackFit.expand, children: [
+        Padding(
+          padding: const EdgeInsets.all(40),
+          child: CustomPaint(painter: _DialPainter(qibla: 52, heading: 38, live: true, ok: false, tone: brown, marks: _marks())),
+        ),
+        for (final (i, o) in const [Offset(90, 300), Offset(250, 520), Offset(120, 610)].indexed)
+          Positioned(left: o.dx, top: o.dy, child: CustomPaint(size: i == 0 ? _MosquePin.size * 2 : _MosquePin.size, painter: _MosquePin(brown))),
       ]),
     );
   }

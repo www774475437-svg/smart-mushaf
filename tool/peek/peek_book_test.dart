@@ -21,6 +21,9 @@ import 'package:smart_mushaf/ui/mukhtasar_audio.dart';
 import 'package:smart_mushaf/ui/reciter_sheet.dart';
 import 'package:smart_mushaf/ui/majlis_book.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
+import 'package:smart_mushaf/ui/umrah.dart';
+import 'package:smart_mushaf/ui/qibla.dart';
+import 'package:smart_mushaf/services/promo.dart';
 import 'package:smart_mushaf/ui/majlis_family.dart';
 import 'package:smart_mushaf/ui/majlis_intro.dart';
 import 'package:smart_mushaf/ui/majlis_lesson.dart';
@@ -305,6 +308,21 @@ void main() {
       expect(a.past.isEmpty, isTrue);
       await open(const PromoDevScreen());
       await save('promo_dev');
+      // the Umrah contest behind the developer's card, and the dial of the qibla with its marks
+      PromoStore.I
+        ..on = true
+        ..umrah = true
+        ..title = 'عمرة لمن ينشر التطبيق'
+        ..text = 'انشر «تبيان القرآن» برابطك، وسجّل اسمك، لعلك تكون ضيف الرحمن.'
+        ..terms = 'الجائزة: عمرة واحدة.\nآخر يوم: 30 رمضان.\nيُختار الفائز ممن سجّلوا ونشروا.';
+      await open(const UmrahScreen());
+      await t.pump(const Duration(seconds: 3));
+      await save('umrah');
+      PromoStore.I
+        ..on = false
+        ..umrah = false;
+      await open(const Scaffold(body: QiblaPeek()));
+      await save('qibla_dial');
       // the app's own window of glass, in place of the old one, wherever a question is asked
       try {
         await open(Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => askSure(c, 'حذف هذه المحادثة؟', body: 'تُمحى من هاتفك ولا تعود.', ok: 'احذف'), child: const Text('اسأل'))))));

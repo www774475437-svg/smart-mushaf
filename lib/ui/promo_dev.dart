@@ -20,7 +20,9 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
   late final _text = TextEditingController(text: p.text);
   late final _button = TextEditingController(text: p.button);
   late final _link = TextEditingController(text: p.link);
+  late final _terms = TextEditingController(text: p.terms);
   late bool _on = p.on;
+  late bool _umrah = p.umrah;
   bool _busy = false;
 
   @override
@@ -29,6 +31,7 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
     _text.dispose();
     _button.dispose();
     _link.dispose();
+    _terms.dispose();
     super.dispose();
   }
 
@@ -43,7 +46,7 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
       return;
     }
     setState(() => _busy = true);
-    final ok = await p.save(on: _on, title: _title.text, text: _text.text, button: _button.text, link: link);
+    final ok = await p.save(on: _on, title: _title.text, text: _text.text, button: _button.text, link: link, umrah: _umrah, terms: _terms.text);
     if (!mounted) return;
     setState(() => _busy = false);
     toast(context, tr(ok ? 'حُفظ، ويراه الجميع الآن' : 'تعذّر الحفظ، تأكد من الإنترنت'));
@@ -74,11 +77,27 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
               onChanged: (v) => setState(() => _on = v),
             ),
           ),
+          const SizedBox(height: 10),
+          SoftCard(
+            padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
+            child: SwitchListTile(
+              title: Text(tr('البطاقة لمسابقة العمرة'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(tr('زرّها يفتح صفحة المسابقة داخل التطبيق: التسجيل، ورابط كل مشارك وعدد من جاء عن طريقه')),
+              value: _umrah,
+              onChanged: (v) => setState(() => _umrah = v),
+            ),
+          ),
           const SizedBox(height: 14),
           _field(_title, 'العنوان', hint: 'مثل: عمرة رمضان مع مكتب …', max: 40),
           _field(_text, 'السطر تحته', hint: 'سطر أو سطران عن العرض', lines: 2, max: 110),
           _field(_button, 'كلمة الزر', hint: 'مثل: التفاصيل', max: 18),
-          _field(_link, 'الرابط الذي يفتحه الزر', hint: 'https://', max: 300),
+          if (!_umrah) _field(_link, 'الرابط الذي يفتحه الزر', hint: 'https://', max: 300),
+          if (_umrah) _field(_terms, 'شروط المسابقة', hint: 'الجائزة، وآخر يوم، وكيف يُختار الفائز', lines: 6, max: 900),
+          if (_umrah)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Text(tr('من يسجّل يصلك اسمه وبلده ووسيلة التواصل ورمز رابطه رسالةً في «الرسائل» عندك.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+            ),
           const SizedBox(height: 4),
           Text(tr('كما ستظهر'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
           const SizedBox(height: 8),

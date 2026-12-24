@@ -31,6 +31,7 @@ import 'fihris.dart';
 import 'memorize.dart';
 import 'prayer_screen.dart';
 import 'promo_dev.dart' show kPromoTone, PromoFace;
+import 'umrah.dart';
 import 'tasmee.dart';
 import 'reader.dart';
 import 'search.dart';
@@ -69,7 +70,9 @@ class HomeScreen extends StatelessWidget {
                 (Sf.settings_outlined, tr('الإعدادات'), () => onTab(4)),
               ]),
               children: [
-                // what the other tabs hold, announced one wide card at a time
+                // «اسأل تبيان»: the app's assistant, first on the page
+                const AskCard(),
+                // the developer's own card (the Umrah contest, an announcement), when he shows it
                 _Promo(onTab: onTab),
                 AppSettings.I.hintSeen('home_mic')
                     ? const SizedBox.shrink()
@@ -117,8 +120,6 @@ class HomeScreen extends StatelessWidget {
                 const PrayerCard(),
                 // what he set for himself today
                 const TodayCard(),
-                // «اسأل تبيان»: the app's assistant, in plain sight
-                const AskCard(),
                 // «أهدافي الأسبوعية» now lives in «التذكيرات» (الإعدادات), as he asked: nothing of it is lost
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
                 const TestsCard(),
@@ -283,6 +284,11 @@ class _PromoState extends State<_Promo> {
   }
 
   Future<void> _openAd() async {
+    // the Umrah contest has its own page inside the app
+    if (PromoStore.I.umrah) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UmrahScreen()));
+      return;
+    }
     final link = PromoStore.I.link.trim();
     if (!link.startsWith('https://')) return;
     try {
@@ -304,15 +310,11 @@ class _PromoState extends State<_Promo> {
     final ad = PromoStore.I;
     final items = <(int, IconData, Color, String, String, String)>[
       if (ad.shown) (-1, Sf.mosque_rounded, kPromoTone, ad.title, ad.text, ad.button.isEmpty ? tr('التفاصيل') : ad.button),
-      if (kDurarOn)
-        (kTabDurar, Sf.format_quote_rounded, const Color(0xFF6B4FA0), tr('درر القرّاء'), tr('اقتباسات من القرآن وكتب أهل العلم بمصادرها: اقرأها، وانشر ما استوقفك'), tr('تصفّح درر')),
-      (kTabListen, Sf.headphones_rounded, const Color(0xFF1F7F93), tr('استمع وشاهد'), tr('تلاوات القرّاء بالصوت والصورة، والآيات تتابع القارئ كلمة كلمة'), tr('افتح استمع')),
-      (kTabLibrary, Sf.library_books_rounded, const Color(0xFF8A5E24), tr('مكتبة أهل العلم'), tr('التفاسير وكتب الحديث وغيرها: تُحمَّل مرة، وتُقرأ بلا إنترنت'), tr('افتح المكتبة')),
-      if (kMajlisOn)
-        (kTabMajlis, Sf.groups_rounded, const Color(0xFF26386B), tr('المقرأة'), tr('سمِّع على شيخ متقن في حلقة صوتية، ولكل طالب مقعده عند شيخه'), tr('ادخل المقرأة')),
     ];
     _n = items.length;
     if (_i >= _n) _i = 0;
+    // nothing of his to show: the page begins with what is under it
+    if (items.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(children: [
@@ -393,8 +395,8 @@ class _PromoState extends State<_Promo> {
             },
           ),
         ),
-        const SizedBox(height: 8),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (items.length > 1) const SizedBox(height: 8),
+        if (items.length > 1) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (var k = 0; k < items.length; k++)
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),

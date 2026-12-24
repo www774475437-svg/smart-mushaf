@@ -12,6 +12,14 @@ class PromoStore extends ChangeNotifier {
 
   bool on = false;
   String title = '', text = '', button = '', link = '';
+
+  /// The card is the Umrah contest: its button opens the contest's page inside the app (how to take
+  /// part, the reader's own link and what came of it, and his registration) rather than a link.
+  bool umrah = false;
+
+  /// The contest's conditions as the developer wrote them: the prize, its last day, how the winner
+  /// is chosen.
+  String terms = '';
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _sub;
 
   /// Whether there is a card to show.
@@ -27,15 +35,17 @@ class PromoStore extends ChangeNotifier {
         text = '${m['text'] ?? ''}';
         button = '${m['button'] ?? ''}';
         link = '${m['link'] ?? ''}';
+        umrah = m['umrah'] == true;
+        terms = '${m['terms'] ?? ''}';
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {}
   }
 
-  Future<bool> save({required bool on, required String title, required String text, required String button, required String link}) async {
+  Future<bool> save({required bool on, required String title, required String text, required String button, required String link, bool umrah = false, String terms = ''}) async {
     try {
       await FirebaseFirestore.instance.collection('config').doc('promo').set(
-          {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
+          {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'umrah': umrah, 'terms': terms.trim(), 'at': DateTime.now().millisecondsSinceEpoch});
       return true;
     } catch (_) {
       return false;

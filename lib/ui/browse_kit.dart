@@ -708,12 +708,38 @@ class _PullMarkState extends State<_PullMark> with SingleTickerProviderStateMixi
             child: Glass(
               radius: size / 2,
               tint: 1.15,
-              child: AnimatedBuilder(
-                animation: _spin,
-                builder: (_, __) => CustomPaint(
-                  painter: _PullInk(t: done ? 1 : widget.t, turn: _turning ? _spin.value : null, done: done, ink: brown, gold: Color.lerp(brown, const Color(0xFFC9A24A), 0.65)!),
+              child: Stack(fit: StackFit.expand, children: [
+                // the app's own icon, as it was, seen through the glass rather than laid over it
+                Padding(
+                  padding: EdgeInsets.all(size * 0.19),
+                  child: Opacity(
+                    opacity: 0.72,
+                    child: ClipOval(
+                      child: Image.asset('assets/images/logo.png',
+                          fit: BoxFit.cover, cacheWidth: 160, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    ),
+                  ),
                 ),
-              ),
+                // a thin light over it, so it reads as crystal
+                Padding(
+                  padding: EdgeInsets.all(size * 0.19),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: 0.34), Colors.white.withValues(alpha: 0.0)], stops: const [0, 0.62]),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 0.8),
+                    ),
+                  ),
+                ),
+                AnimatedBuilder(
+                  animation: _spin,
+                  builder: (_, __) => CustomPaint(
+                    painter: _PullInk(
+                        t: done ? 1 : widget.t, turn: _turning ? _spin.value : null, done: done, book: false, ink: brown, gold: Color.lerp(brown, const Color(0xFFC9A24A), 0.65)!),
+                  ),
+                ),
+              ]),
             ),
           ),
         ),
@@ -726,14 +752,18 @@ class _PullInk extends CustomPainter {
   final double t;
   final double? turn;
   final bool done;
+
+  /// Whether the drawn mushaf stands in the middle; without it only the ring is drawn, around the
+  /// app's icon.
+  final bool book;
   final Color ink, gold;
-  _PullInk({required this.t, required this.turn, required this.done, required this.ink, required this.gold});
+  _PullInk({required this.t, required this.turn, required this.done, required this.ink, required this.gold, this.book = true});
 
   @override
   void paint(Canvas canvas, Size s) {
     final c = s.center(Offset.zero);
-    final r = s.width / 2 - s.width * 0.11;
-    final sw = s.width * 0.062;
+    final r = s.width / 2 - s.width * (book ? 0.11 : 0.095);
+    final sw = s.width * (book ? 0.062 : 0.052);
     final rect = Rect.fromCircle(center: c, radius: r);
     canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = sw..color = ink.withValues(alpha: 0.13));
     final arc = Paint()
@@ -752,6 +782,7 @@ class _PullInk extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..color = ink;
+    if (!book) return;
     if (done) {
       // refreshed: a tick
       final u = s.width * 0.11;
