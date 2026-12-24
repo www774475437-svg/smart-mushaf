@@ -25,6 +25,9 @@ class UmrahPeople {
   /// Names laid in by hand, for the pictures taken of the app's pages.
   static List<(String, String)>? peek;
 
+  /// For the pictures only: how many opened and joined.
+  static (int, int)? peekCount;
+
   static Stream<List<(String, String)>> watch() {
     final p = peek;
     if (p != null) return Stream.value(p);
@@ -100,7 +103,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
       _as = p.getString('umrahName') ?? '';
       _done = _as.isNotEmpty;
     });
-    final n = await Refs.mine();
+    final n = UmrahPeople.peekCount ?? await Refs.mine();
     if (!mounted) return;
     setState(() {
       _count = n;
@@ -157,7 +160,21 @@ class _UmrahScreenState extends State<UmrahScreen> {
   }
 
   /// The steps of sharing: each a number of people reached through his link.
-  static const _marks = [1, 5, 10, 25, 50, 100];
+  /// The score of spreading, out of a million: a hundred for each who opened his link, a thousand for each who joined by it.
+  static const _top = 1000000;
+  static const _marks = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, _top];
+  int get _score => math.min(_top, (_count?.$1 ?? 0) * 100 + (_count?.$2 ?? 0) * 1000);
+
+  /// 12500 as 12,500
+  static String _n(int v) {
+    final t = v.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < t.length; i++) {
+      if (i > 0 && (t.length - i) % 3 == 0) b.write(',');
+      b.write(t[i]);
+    }
+    return b.toString();
+  }
 
   /// One way of sharing: a round button of the app's own make, its word under it.
   Widget _way(IconData icon, String label, VoidCallback f) => Expanded(
@@ -181,11 +198,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
   /// How far his sharing has gone: the people who opened his link against the next step.
   Widget _progress() {
     final brown = brownOf(context);
-    final n = _count?.$1 ?? 0;
+    final n = _score;
     final next = _marks.firstWhere((m) => m > n, orElse: () => _marks.last);
     final prev = _marks.lastWhere((m) => m <= n, orElse: () => 0);
     final t = next == prev ? 1.0 : ((n - prev) / (next - prev)).clamp(0.0, 1.0);
-    final at = _marks.where((m) => m <= n).length;
     return SoftCard(
       radius: 22,
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
@@ -193,8 +209,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
         Row(children: [
           Container(width: 4, height: 16, decoration: BoxDecoration(color: brown, borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 8),
-          Expanded(child: Text('${tr('درجة النشر')} ${ar(at)} ${tr('من')} ${ar(_marks.length)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
-          Text(n >= _marks.last ? tr('بلغتَ أعلى درجة') : '${tr('بقي')} ${ar(next - n)} ${tr('لتبلغ')} ${ar(next)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+          Expanded(child: Text('${tr('درجة النشر')} ${_n(n)} ${tr('من')} ${_n(_top)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
+          Text(n >= _marks.last ? tr('بلغتَ أعلى درجة') : '${tr('بقي')} ${_n(next - n)} ${tr('لتبلغ')} ${_n(next)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
         ]),
         const SizedBox(height: 11),
         ClipRRect(
@@ -204,6 +220,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
             FractionallySizedBox(widthFactor: _loading ? 0 : math.max(t, n > 0 ? 0.04 : 0.0), child: Container(height: 5, color: brown)),
           ]),
         ),
+        const SizedBox(height: 9),
+        Text(tr('100 درجة لكل من فتح رابطك، و1,000 لكل من انضمّ به'), style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context))),
       ]),
     );
   }
@@ -257,7 +275,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     final n = _count?.$1 ?? 0;
     Widget stat(String v, String label) => Expanded(
           child: Column(children: [
-            Text(v, maxLines: 1, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.25, color: ink)),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: FittedBox(fit: BoxFit.scaleDown, child: Text(v, maxLines: 1, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.25, color: ink)))),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: soft, height: 1.5)),
           ]),
         );
@@ -325,7 +343,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   hair,
                   stat(_loading ? ' ' : ar(_count?.$2 ?? 0), tr('انضموا')),
                   hair,
-                  stat('${ar(_marks.where((m) => m <= n).length)}/${ar(_marks.length)}', tr('درجة النشر')),
+                  stat(_loading ? ' ' : _n(_score), tr('درجتك من مليون')),
                 ]),
               ),
               const SizedBox(height: 12),

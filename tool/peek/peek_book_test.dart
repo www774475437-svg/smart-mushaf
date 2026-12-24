@@ -325,6 +325,7 @@ void main() {
         await sp.setString('umrahName', 'أحمد الزوكري');
         await sp.setString('refCode', 'k7m2x9qa');
       });
+      UmrahPeople.peekCount = (34, 9);
       UmrahPeople.peek = const [('عبد الله الحاشدي', 'اليمن'), ('محمد العتيبي', 'السعودية'), ('يوسف بن علي', 'المغرب'), ('أنس الخطيب', 'مصر'), ('سالم الكثيري', 'عُمان')];
       await open(const UmrahScreen());
       await t.runAsync(() => precacheImage(const AssetImage('assets/images/kaaba.webp'), t.element(find.byType(UmrahScreen))));
