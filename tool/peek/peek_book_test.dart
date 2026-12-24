@@ -63,6 +63,9 @@ void main() {
       } catch (_) {}
       await _font('Tajawal', ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Medium.ttf', 'assets/fonts/Tajawal-Bold.ttf']);
       try {
+        await _font('Scheherazade', ['assets/fonts/Scheherazade-Regular.ttf']);
+      } catch (_) {}
+      try {
         final cfg = jsonDecode(File('.dart_tool/package_config.json').readAsStringSync()) as Map;
         for (final p in cfg['packages'] as List) {
           if ((p as Map)['name'] == 'cupertino_icons') {

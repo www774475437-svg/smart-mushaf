@@ -1924,7 +1924,7 @@ Future<String?> _pickLand(BuildContext context) {
               final v = Curves.easeOutBack.transform(x);
               return Opacity(opacity: x, child: Transform.scale(scale: 0.6 + 0.4 * v, child: child));
             },
-            child: Glass(radius: 30, tint: 1.6, child: Directionality(textDirection: dir, child: const _LandPick())),
+            child: Glass(radius: 30, tint: 1.75, child: Directionality(textDirection: dir, child: const _LandPick())),
           ),
         ),
       ]);
