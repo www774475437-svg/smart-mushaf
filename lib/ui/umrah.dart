@@ -20,6 +20,7 @@ import 'account.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'page_route.dart';
+import 'quiz.dart';
 import 'reciters_screen.dart';
 import 'tasmee.dart';
 
@@ -320,7 +321,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     return '${m.group(1)} ${tr('الساعة')} ${h % 12 == 0 ? 12 : h % 12}:${m.group(3)} ${h < 12 ? tr('صباحًا') : tr('مساءً')}';
   }
   int _pts = 0;
-  (bool, bool, bool, bool) _today = (false, false, false, false);
+  (bool, bool, bool, bool, bool) _today = (false, false, false, false, false);
   int get _score => math.min(_top, (_count?.$2 ?? 0) * UmrahPts.invite + _pts);
 
   /// 12500 as 12,500
@@ -409,7 +410,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
   }
 
   /// The four ways of earning, each in a colour of the app's own (those of the cards of «تصفح»).
-  static const _cInvite = Color(0xFFB8862F), _cUse = Color(0xFF4E5BA6), _cHear = Color(0xFF3E7A66), _cRecite = Color(0xFFFF2D55);
+  static const _cInvite = Color(0xFFB8862F), _cUse = Color(0xFF4E5BA6), _cHear = Color(0xFF3E7A66), _cRecite = Color(0xFFFF2D55), _cTest = Color(0xFF34C759);
 
   /// «مهام اليوم»: what he can earn today by his own use; a press on one takes him to its place.
   Widget _tasks() {
@@ -462,6 +463,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         row(Sf.headphones_rounded, _cHear, '50', tr('استمع إلى قارئ 10 دقائق'), _today.$3, () => open(const RecitersScreen())),
         row(Sf.mic_rounded, _cRecite, '30', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
         row(Sf.mic_rounded, _cRecite, '100', tr('سمّع 10 صفحات متتالية من حفظك'), _today.$4, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
+        row(Sf.school_rounded, _cTest, '150', tr('أجب 10 أجوبة صحيحة في اختبار الحفظ'), _today.$5, () => open(const QuizScreen(kind: 2))),
       ]),
     );
   }
@@ -477,6 +479,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
           _gain('50', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.'), _cHear),
           _gain('30', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.'), _cRecite),
           _gain('100', tr('لكل يوم تسمّع فيه 10 صفحات'), tr('متتالية في جلسة واحدة، نصف كل صفحة صحيح أو أكثر. مرة في اليوم.'), _cRecite),
+          _gain('150', tr('لكل يوم تجتاز فيه اختبار الحفظ'), tr('10 أجوبة صحيحة في جلسة واحدة. مرة في اليوم.'), _cTest),
           const SizedBox(height: 4),
           Text('${tr('فتح الرابط وحده لا يُحسب.')} ${tr('عند {n} درجة تدخل السحب، وكل {n} بعدها تزيد فرصة فوزك.').replaceAll('{n}', _n(_per))} ${tr('ولا يرى أحد درجة غيره.')}', style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
         ]),

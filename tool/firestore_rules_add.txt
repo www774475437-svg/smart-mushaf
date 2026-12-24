@@ -174,24 +174,28 @@ match /umrahPts/{u} {
 }
 
 // 2026-12-24 (9) NOT PUBLISHED YET: the points of use with their new numbers, in place of umrahPts above
-// (a: a day of use 100, t: a day of reciting 30, l: a day of listening 50, q: a day of ten pages recited in a row 100):
+// (a: a day of use 100, t: a day of reciting 30, l: a day of listening 50, q: a day of ten pages recited in a row 100, x: a day of ten right answers in the test of memory 150):
 match /umrahPts/{u} {
   allow read: if isMe(u) || isDev();
-  allow create: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't', 'l', 'q'])
-    && request.resource.data.a is int && request.resource.data.t is int && request.resource.data.l is int && request.resource.data.q is int
+  allow create: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't', 'l', 'q', 'x'])
+    && request.resource.data.a is int && request.resource.data.t is int && request.resource.data.l is int && request.resource.data.q is int && request.resource.data.x is int
     && (request.resource.data.a == 0 || (request.resource.data.a >= request.time.toMillis() / 86400000 - 1 && request.resource.data.a <= request.time.toMillis() / 86400000 + 1))
     && (request.resource.data.t == 0 || (request.resource.data.t >= request.time.toMillis() / 86400000 - 1 && request.resource.data.t <= request.time.toMillis() / 86400000 + 1))
     && (request.resource.data.l == 0 || (request.resource.data.l >= request.time.toMillis() / 86400000 - 1 && request.resource.data.l <= request.time.toMillis() / 86400000 + 1))
     && (request.resource.data.q == 0 || (request.resource.data.q >= request.time.toMillis() / 86400000 - 1 && request.resource.data.q <= request.time.toMillis() / 86400000 + 1))
-    && request.resource.data.p == (request.resource.data.a > 0 ? 100 : 0) + (request.resource.data.t > 0 ? 30 : 0) + (request.resource.data.l > 0 ? 50 : 0) + (request.resource.data.q > 0 ? 100 : 0);
-  allow update: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't', 'l', 'q'])
-    && request.resource.data.a is int && request.resource.data.t is int && request.resource.data.l is int && request.resource.data.q is int
+    && (request.resource.data.x == 0 || (request.resource.data.x >= request.time.toMillis() / 86400000 - 1 && request.resource.data.x <= request.time.toMillis() / 86400000 + 1))
+    && request.resource.data.p == (request.resource.data.a > 0 ? 100 : 0) + (request.resource.data.t > 0 ? 30 : 0) + (request.resource.data.l > 0 ? 50 : 0)
+      + (request.resource.data.q > 0 ? 100 : 0) + (request.resource.data.x > 0 ? 150 : 0);
+  allow update: if isMe(u) && request.resource.data.keys().hasOnly(['p', 'a', 't', 'l', 'q', 'x'])
+    && request.resource.data.a is int && request.resource.data.t is int && request.resource.data.l is int && request.resource.data.q is int && request.resource.data.x is int
     && request.resource.data.a >= resource.data.a && request.resource.data.t >= resource.data.t
-    && request.resource.data.l >= resource.data.get('l', 0) && request.resource.data.q >= resource.data.get('q', 0)
+    && request.resource.data.l >= resource.data.get('l', 0) && request.resource.data.q >= resource.data.get('q', 0) && request.resource.data.x >= resource.data.get('x', 0)
     && (request.resource.data.a == resource.data.a || (request.resource.data.a >= request.time.toMillis() / 86400000 - 1 && request.resource.data.a <= request.time.toMillis() / 86400000 + 1))
     && (request.resource.data.t == resource.data.t || (request.resource.data.t >= request.time.toMillis() / 86400000 - 1 && request.resource.data.t <= request.time.toMillis() / 86400000 + 1))
     && (request.resource.data.l == resource.data.get('l', 0) || (request.resource.data.l >= request.time.toMillis() / 86400000 - 1 && request.resource.data.l <= request.time.toMillis() / 86400000 + 1))
     && (request.resource.data.q == resource.data.get('q', 0) || (request.resource.data.q >= request.time.toMillis() / 86400000 - 1 && request.resource.data.q <= request.time.toMillis() / 86400000 + 1))
+    && (request.resource.data.x == resource.data.get('x', 0) || (request.resource.data.x >= request.time.toMillis() / 86400000 - 1 && request.resource.data.x <= request.time.toMillis() / 86400000 + 1))
     && request.resource.data.p == resource.data.p + (request.resource.data.a > resource.data.a ? 100 : 0) + (request.resource.data.t > resource.data.t ? 30 : 0)
-      + (request.resource.data.l > resource.data.get('l', 0) ? 50 : 0) + (request.resource.data.q > resource.data.get('q', 0) ? 100 : 0);
+      + (request.resource.data.l > resource.data.get('l', 0) ? 50 : 0) + (request.resource.data.q > resource.data.get('q', 0) ? 100 : 0)
+      + (request.resource.data.x > resource.data.get('x', 0) ? 150 : 0);
 }

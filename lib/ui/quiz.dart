@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart' hide Icon;
 
+import '../services/umrah_pts.dart';
 import '../services/settings.dart';
 import 'package:flutter/services.dart';
 
@@ -326,6 +327,8 @@ class _QuizScreenState extends State<QuizScreen> {
       if (ok) right++;
     });
     UserStore.I.logQuiz(ok);
+    // the Umrah contest: ten right answers in the test of memory, in one sitting
+    if (widget.kind == 2 && ok && right >= 10) UmrahPts.earn(tested: true);
     if (ok) {
       HapticFeedback.lightImpact();
       SystemSound.play(SystemSoundType.click);

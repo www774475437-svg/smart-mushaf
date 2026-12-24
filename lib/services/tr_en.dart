@@ -2498,4 +2498,7 @@ const Map<String, String> kEnMore = {
   'سمّع 10 صفحات متتالية من حفظك': 'Recite 10 pages in a row from memory',
   'لكل يوم تسمّع فيه 10 صفحات': 'For each day you recite 10 pages',
   'متتالية في جلسة واحدة، نصف كل صفحة صحيح أو أكثر. مرة في اليوم.': 'In a row in one sitting, half of each page right or more. Once a day.',
+  'أجب 10 أجوبة صحيحة في اختبار الحفظ': 'Give 10 right answers in the memory test',
+  'لكل يوم تجتاز فيه اختبار الحفظ': 'For each day you pass the memory test',
+  '10 أجوبة صحيحة في جلسة واحدة. مرة في اليوم.': '10 right answers in one sitting. Once a day.',
 };
