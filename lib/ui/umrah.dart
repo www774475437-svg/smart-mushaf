@@ -868,11 +868,21 @@ class _UmrahScreenState extends State<UmrahScreen> {
     final prev = ch * _per;
     final next = math.min(_top, prev + _per);
     final t = n >= _top ? 1.0 : ((n - prev) / math.max(1, next - prev)).clamp(0.0, 1.0);
-    Widget chip(String v, String label) => Container(
+    // the nearer he comes, the greener: the ring, and the line that says how many people are left
+    const green = Color(0xFF2FA85A);
+    final near = Color.lerp(brown, green, _loading ? 0 : math.pow(t, 0.6).toDouble())!;
+    // what is left counted in people, the way most of a score comes
+    final need = n >= _top ? 0 : ((next - n) / UmrahPts.invite).ceil();
+    String people(int k) => k == 1
+        ? tr('شخص واحد ينضمّ برابطك')
+        : k == 2
+            ? tr('شخصان ينضمّان برابطك')
+            : (k <= 10 ? tr('{n} أشخاص ينضمّون برابطك') : tr('{n} شخصًا ينضمّون برابطك')).replaceAll('{n}', _n(k));
+    Widget chip(String v, String label, {bool lit = false}) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.20 : 0.09), borderRadius: BorderRadius.circular(13)),
+          decoration: BoxDecoration(color: (lit ? green : brown).withValues(alpha: isDark(context) ? 0.20 : (lit ? 0.12 : 0.09)), borderRadius: BorderRadius.circular(13)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(v, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: ink, height: 1.3)),
+            Text(v, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: lit ? (isDark(context) ? const Color(0xFF6FD08F) : const Color(0xFF1F8A47)) : ink, height: 1.3)),
             const SizedBox(width: 5),
             Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: soft, height: 1.3)),
           ]),
@@ -892,7 +902,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
             value: _loading ? 0 : t.toDouble(),
             size: 92,
             stroke: 8,
-            color: brown,
+            color: near,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(ch == 0 ? '${(t * 100).round()}%' : ar(ch), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink, height: 1.2)),
               Text(ch == 0 ? tr('إلى السحب') : tr('فرصك'), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: soft, height: 1.3)),
@@ -912,12 +922,13 @@ class _UmrahScreenState extends State<UmrahScreen> {
                       ? tr('بلغتَ أعلى درجة')
                       : (ch == 0 ? '${tr('بقي')} ${_n(next - n)} ${tr('لتدخل السحب')}' : '${tr('أنت في السحب')} • ${tr('بقي')} ${_n(next - n)} ${tr('لفرصة أخرى')}'),
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brown, height: 1.5)),
+              if (!_loading && need > 0) Text('${tr('أي')} ${people(need)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: near, height: 1.5)),
             ]),
           ),
         ]),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          chip(_loading ? ' ' : ar(_count?.$2 ?? 0), tr('انضموا برابطك')),
+          chip(_loading ? ' ' : ar(_count?.$2 ?? 0), tr('انضموا برابطك'), lit: !_loading && (_count?.$2 ?? 0) > 0),
           chip(_loading ? ' ' : ar(_count?.$1 ?? 0), tr('فتحوا رابطك')),
           if (_done && UmrahPts.streak > 0) chip(ar(UmrahPts.streak), tr('يومًا متتاليًا')),
         ]),

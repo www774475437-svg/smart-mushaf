@@ -3036,3 +3036,8 @@
 احسب من جديد	Compute again
 تعذّر الحساب الآن، وهذه آخر أرقام حُسبت.	Could not compute now; these are the last numbers computed.
 الأرقام تُحسب حين تفتح الصفحة وتبقى 10 دقائق. كل حساب يقرأ نحو 3 قراءات عن كل مشارك من حصة Firebase اليومية.	The numbers are computed when you open the page and kept for 10 minutes. Each computation uses about 3 reads per participant from the daily Firebase quota.
+أي	that is
+شخص واحد ينضمّ برابطك	one person joining through your link
+شخصان ينضمّان برابطك	two people joining through your link
+{n} أشخاص ينضمّون برابطك	{n} people joining through your link
+{n} شخصًا ينضمّون برابطك	{n} people joining through your link
