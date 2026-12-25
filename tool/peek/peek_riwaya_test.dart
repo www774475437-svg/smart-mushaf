@@ -1,3 +1,4 @@
+import 'package:smart_mushaf/ui/reader.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -107,7 +108,7 @@ void main() {
               key: key,
               child: ColoredBox(
                 color: col.bg,
-                child: SafeArea(child: MushafLinesPage(key: ValueKey(name), page: page, selectedG: selected, onLongPress: (_) {})),
+                child: SafeArea(child: PaperEdge(page: page, child: MushafLinesPage(key: ValueKey(name), page: page, selectedG: selected, onLongPress: (_) {}))),
               ),
             ),
           ),
@@ -130,6 +131,10 @@ void main() {
       });
     }
 
+    AppSettings.I.showPageFrame = true;
+    await shot('paper_3', 3);
+    await shot('paper_300', 300);
+    AppSettings.I.showPageFrame = false;
     await shot('mushaf_hafs_3', 3);
     // the two opening pages, upright and with the phone on its side: the lines must not reach into each other
     for (final p in [1, 2]) {

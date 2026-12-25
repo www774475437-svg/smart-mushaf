@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'page_route.dart';
@@ -1488,6 +1490,60 @@ class _DialPainter extends CustomPainter {
   bool shouldRepaint(covariant _DialPainter o) => o.v != v || o.paused != paused || o.tone != tone;
 }
 
+/// «إطار الصفحة»: the leaves of the book seen at the outer edge of the page, and the soft fold at its inner
+/// one, as a mushaf lying open: the right edge for an odd page, the left for an even one. Off unless he
+/// turns it on.
+class PaperEdge extends StatelessWidget {
+  final int page;
+  final Widget child;
+  const PaperEdge({super.key, required this.page, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    if (!AppSettings.I.showPageFrame) return child;
+    final col = pageColors(AppSettings.I.theme);
+    return Stack(fit: StackFit.passthrough, children: [
+      child,
+      Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _PaperPaint(page.isOdd, page, col.bg)))),
+    ]);
+  }
+}
+
+class _PaperPaint extends CustomPainter {
+  final bool right;
+  final int page;
+  final Color bg;
+  _PaperPaint(this.right, this.page, this.bg);
+  @override
+  void paint(Canvas canvas, Size s) {
+    canvas.save();
+    // drawn for the right edge, and turned over for the left
+    if (!right) {
+      canvas.translate(s.width, 0);
+      canvas.scale(-1, 1);
+    }
+    final night = ThemeData.estimateBrightnessForColor(bg) == Brightness.dark;
+    final shade = night ? Colors.white : const Color(0xFF6B5433);
+    // the leaves under this one are more on the side with more of the book left
+    final left = right ? page / 604 : 1 - page / 604;
+    final n = 3 + (4 * left).round();
+    const step = 1.7;
+    final from = s.width - n * step;
+    // the shadow the page throws on the leaves under it
+    canvas.drawRect(Rect.fromLTRB(from - 7, 0, from, s.height), Paint()..shader = ui.Gradient.linear(Offset(from - 7, 0), Offset(from, 0), [shade.withValues(alpha: 0), shade.withValues(alpha: night ? 0.07 : 0.13)]));
+    for (var i = 0; i < n; i++) {
+      final x = from + i * step;
+      canvas.drawRect(Rect.fromLTRB(x, 0, x + step, s.height), Paint()..color = Color.alphaBlend(shade.withValues(alpha: (night ? 0.05 : 0.05) + 0.018 * i), bg));
+      canvas.drawRect(Rect.fromLTRB(x, 0, x + 0.6, s.height), Paint()..color = shade.withValues(alpha: night ? 0.22 : 0.34));
+    }
+    // the fold in the middle of the open book
+    canvas.drawRect(Rect.fromLTRB(0, 0, 15, s.height), Paint()..shader = ui.Gradient.linear(Offset.zero, const Offset(15, 0), [shade.withValues(alpha: night ? 0.10 : 0.17), shade.withValues(alpha: 0)]));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PaperPaint o) => o.right != right || o.page != page || o.bg != bg;
+}
+
 /// One page of the mushaf.
 class MushafPage extends StatefulWidget {
   final int page;
@@ -1603,10 +1659,10 @@ class _MushafPageState extends State<MushafPage> {
           headLink: true,
           onLongPress: widget.onLongPress,
           onWordDoubleTap: widget.onWordDoubleTap);
-      if (widget.expand || AppSettings.I.numOf('zoom', 100) > 104) return pg;
+      if (widget.expand || AppSettings.I.numOf('zoom', 100) > 104) return PaperEdge(page: widget.page, child: pg);
       // vertical scrolling: the very same page with its lines the same size, the pages close together
       final mq = MediaQuery.of(context);
-      return SizedBox(height: mq.size.height - mq.padding.vertical - 2, child: pg);
+      return SizedBox(height: mq.size.height - mq.padding.vertical - 2, child: PaperEdge(page: widget.page, child: pg));
     }
     final q = QuranData.I;
     final st = AppSettings.I;
@@ -2088,6 +2144,7 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('إطار الصفحة')),
+                  subtitle: Text(tr('حافة أوراق المصحف على طرف الصفحة'), style: const TextStyle(fontSize: 11.5)),
                   value: st.showPageFrame,
                   onChanged: (v) => st.showPageFrame = v,
                 ),

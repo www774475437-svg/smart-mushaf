@@ -9,6 +9,8 @@ import '../services/settings.dart';
 import '../services/store.dart';
 import 'ayah_sheet.dart' show kFasilColors, kFasilNames;
 import 'books.dart';
+import '../data/layout.dart';
+import 'covers.dart';
 import 'common.dart';
 
 /// The index opened from the three lines of the mushaf: surahs, parts, notes and marks,
@@ -126,8 +128,9 @@ class _FihrisState extends State<_Fihris> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
               child: Row(children: [
-                Icon(Sf.menu_book_rounded, color: brown, size: 24),
-                const SizedBox(width: 10),
+                // the mushaf he reads in, as it looks
+                if (AppSettings.I.books.isEmpty) MushafCover(size: 34, riwaya: MushafLayout.I.riwayaOn ? MushafLayout.I.rwId : 'hafs') else Icon(Sf.menu_book_rounded, color: brown, size: 24),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Text(bookLabel(AppSettings.I.books),

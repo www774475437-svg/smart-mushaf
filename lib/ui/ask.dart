@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import '../services/share.dart';
 
@@ -10,7 +13,9 @@ import '../data/surah_names.dart';
 import '../services/ask.dart';
 import '../services/ask_guide.dart' show kAskShotsBase;
 import '../services/cloud.dart';
+import '../services/notify.dart';
 import '../services/settings.dart';
+import '../services/store.dart' show UserStore;
 import 'account.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -20,8 +25,8 @@ import 'mushaf_ayah.dart';
 import 'page_route.dart';
 import 'reader.dart';
 
-/// The assistant's own calm colour, wherever it shows.
-const kAskTone = Color(0xFF2F6C8A);
+/// The assistant wears the app's own brown in its small marks: it is a part of the app, not a guest in it.
+const kAskTone = Color(0xFF82602E);
 
 /// «تجريبي»: the small mark beside the assistant's name; a press says what that means.
 class AskTrialChip extends StatelessWidget {
@@ -118,8 +123,7 @@ class _AskCardState extends State<AskCard> {
           if (a.hide && !Cloud.I.isDev) return const SizedBox.shrink();
           void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AskScreen()));
           final dark = isDark(context);
-          // white first, with only a breath of the assistant's blue in it
-          final face = Color.alphaBlend(kAskTone.withValues(alpha: dark ? 0.10 : 0.035), Theme.of(context).colorScheme.surface);
+          final face = Theme.of(context).colorScheme.surface;
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
             child: SoftCard(
@@ -147,9 +151,8 @@ class _AskCardState extends State<AskCard> {
                   height: 36,
                   padding: const EdgeInsetsDirectional.fromSTEB(15, 0, 4, 0),
                   decoration: BoxDecoration(
-                    color: kAskTone.withValues(alpha: dark ? 0.14 : 0.05),
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: dark ? 0.10 : 0.045),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: kAskTone.withValues(alpha: dark ? 0.22 : 0.12)),
                   ),
                   child: Row(children: [
                     Expanded(child: Text(a.name.isEmpty ? tr('اكتب سؤالك…') : '${tr('بماذا أعينك يا')} ${a.name}؟', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: softInk(context)))),
@@ -158,9 +161,9 @@ class _AskCardState extends State<AskCard> {
                       height: 28,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kAskTone.withValues(alpha: 0.62), kAskTone.withValues(alpha: 0.90)]),
+                        color: dark ? const Color(0xFFF1EEE7) : const Color(0xFF1F1B14),
                       ),
-                      child: const Icon(Sf.arrow_upward_rounded, color: Colors.white, size: 16),
+                      child: Icon(Sf.arrow_upward_rounded, color: dark ? const Color(0xFF1F1B14) : Colors.white, size: 16),
                     ),
                   ]),
                 ),
@@ -181,7 +184,7 @@ class AskScreen extends StatefulWidget {
   State<AskScreen> createState() => _AskScreenState();
 }
 
-class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMixin {
+class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _c = TextEditingController();
   final _focus = FocusNode();
   AskStore get a => AskStore.I;
@@ -192,6 +195,13 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
   /// as a card with round corners. 0: closed; 1: open.
   late final AnimationController _drawer = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
   bool _open = false;
+
+  bool _inSight() => mounted && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed && _inSight()) a.seen();
+  }
 
   void _openDrawer() {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -204,11 +214,17 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    a.looking.add(_inSight);
+    WidgetsBinding.instance.addObserver(this);
     a.load().then((_) {
       if (!mounted) return;
-      a.welcome();
       final f = widget.first;
-      if (f != null && f.trim().isNotEmpty) _send(f);
+      final asks = f != null && f.trim().isNotEmpty;
+      // a question sent while another is still being answered begins a talk of its own
+      if (asks && a.busy) a.newTalk();
+      a.seen();
+      a.welcome();
+      if (asks) _send(f);
     });
     // open is how far the talk has moved, not which way it last went: a closed list must take no
     // press meant for the talk's own buttons
@@ -220,6 +236,8 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    a.looking.remove(_inSight);
+    WidgetsBinding.instance.removeObserver(this);
     _drawer.dispose();
     _c.dispose();
     _focus.dispose();
@@ -236,16 +254,108 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     a.send(t, g: g);
   }
 
-  static const _starts = [
-    (Sf.menu_book_rounded, 'كيف أبدأ ختمة؟'),
-    (Sf.search_rounded, 'أين أجد معنى كلمة في المصحف؟'),
-    (Sf.mic_rounded, 'كيف أسمّع حفظي؟'),
-    (Sf.lightbulb_outline_rounded, 'ما معنى آية الكرسي؟'),
-    (Sf.headphones_rounded, 'كيف أغيّر القارئ؟'),
-  ];
+  /// Ready questions, others each time the page opens: of the surah he stopped at, of the ayahs and their
+  /// causes and words, and of the app itself.
+  late final List<String> _starts = () {
+    final r = math.Random();
+    final data = QuranData.I;
+    final here = <String>[];
+    if (data.loaded) {
+      final p = UserStore.I.lastPage.clamp(1, 604);
+      final s = data.surahOfPage(p);
+      final n = surahName(s);
+      here.addAll(['عمّ تتحدث سورة $n؟', 'اشرح لي غريب سورة $n']);
+      if ([for (final g in data.asbab.keys) if (data.ayahs[g].s == s) g].isNotEmpty) here.add('ما أسباب النزول في سورة $n؟');
+      final ids = data.pageAyahs[p];
+      if (ids.isNotEmpty) here.add('ما تفسير الآية ${data.ayahs[ids[r.nextInt(ids.length)]].a} من سورة $n؟');
+    }
+    here.shuffle(r);
+    final ayat = [
+      'ما معنى آية الكرسي؟', 'ما معنى «الصمد»؟', 'ما تفسير الفاتحة 6؟', 'ما معنى «غاسق إذا وقب»؟', 'ما تفسير البقرة 286؟', 'ما معنى «ويل للمطففين»؟',
+    ]..shuffle(r);
+    final app = [
+      'كيف أبدأ ختمة؟', 'أين أجد معنى كلمة في المصحف؟', 'كيف أسمّع حفظي؟', 'كيف أغيّر القارئ؟', 'كيف أحمّل سورة بلا إنترنت؟', 'كيف أغيّر الرواية؟',
+    ]..shuffle(r);
+    return [...here.take(2), ayat[0], app[0], ...here.skip(2), app[1], ayat[1]];
+  }();
+
+  static final _refs = RegExp(r'\[\[(\d{1,3}):(\d{1,3})\]\]');
+
+  /// What may be asked next, from the last answer: of the ayah it named.
+  List<(String, int?)> _next() {
+    final l = a.msgs;
+    final wide = a.wide;
+    if (l.isNotEmpty && !l.last.mine && l.last.own && wide != null) return [('أريد جوابًا أوسع', -7)];
+    if (l.isEmpty || l.last.mine || l.last.own) return const [];
+    final m = _refs.firstMatch(l.last.text);
+    if (m == null) return const [];
+    final data = QuranData.I;
+    final s = int.parse(m.group(1)!), n = int.parse(m.group(2)!);
+    if (s < 1 || s > 114 || n < 1 || n > data.surahCount[s]) return const [];
+    final g = data.gOf(s, n);
+    return [
+      if (data.asbab[g] != null) ('ما سبب نزول هذه الآية؟', g),
+      ('ما معاني كلماتها؟', g),
+      ('وما تفسيرها عند ابن كثير؟', g),
+      ('وما تفسيرها عند الطبري؟', g),
+      if (n < data.surahCount[s]) ('وما تفسير الآية التي بعدها؟', data.gOf(s, n + 1)),
+    ];
+  }
+
+  /// The ayah a line has over it already: a question on the same ayah as the one before does not show it
+  /// again, nor does the answer under it.
+  static int _over(List<AskMsg> l, int k) {
+    for (var i = k - 1; i >= 0; i--) {
+      if (l[i].mine) return l[i].g;
+    }
+    return -1;
+  }
+
+  static AskMsg? _askOf(List<AskMsg> l, int k) {
+    if (l[k].mine) return null;
+    for (var i = k - 1; i >= 0; i--) {
+      if (l[i].mine) return l[i];
+    }
+    return null;
+  }
+
+  Widget _chips(bool fresh) {
+    final list = fresh ? [for (final s in _starts) (s, null as int?)] : _next();
+    if (list.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 46,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 3, 14, 5),
+        itemCount: list.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) => Pulse(
+          low: 0.96,
+          child: Glass(
+            radius: 19,
+            near: true,
+            child: InkWell(
+              onTap: () {
+                if (list[i].$2 == -7) {
+                  final w = a.wide;
+                  if (w != null) a.send(w, deep: true);
+                  return;
+                }
+                if (list[i].$2 != null) _g = list[i].$2;
+                _send(tr(list[i].$1));
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Center(widthFactor: 1, child: Text(tr(list[i].$1), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _new() {
-    if (a.busy) return;
     HapticFeedback.selectionClick();
     a.newTalk();
     a.welcome();
@@ -255,30 +365,6 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
   /// «محادثاتي»: his talks, shown beside the talk as the great assistants keep theirs.
   void _talks() => _open ? _closeDrawer() : _openDrawer();
 
-  /// A few questions to begin with, from the small lamp beside the place of writing.
-  void _ideas() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SheetHeader(title: tr('أسئلة للبدء')),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (final s in _starts)
-                _StartRow(icon: s.$1, text: tr(s.$2), onTap: () {
-                  Navigator.pop(c);
-                  _send(tr(s.$2));
-                }),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
   /// The face of a talk before its first question: a greeting in the middle of the page, large and
   /// calm, and a few questions to begin with under it.
   Widget _hero(BuildContext context) {
@@ -287,26 +373,11 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Theme.of(context).colorScheme.surface,
-              border: Border.all(color: kAskTone.withValues(alpha: 0.22), width: 1.5),
-              boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 14, offset: Offset(0, 5))],
-            ),
-            child: const Icon(Sf.question_answer_rounded, color: kAskTone, size: 29),
-          ),
-          const SizedBox(height: 18),
           Text(a.name.isEmpty ? tr('السلام عليكم ورحمة الله') : '${tr('السلام عليكم يا')} ${a.name}',
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, height: 1.45)),
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, height: 1.45)),
           const SizedBox(height: 6),
           Text(tr(a.name.isEmpty ? 'أنا مساعد تبيان: أدلّك على ما في التطبيق، وأجيبك من كتبه. بماذا أناديك؟' : 'بماذا أعينك اليوم؟'),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, height: 1.75, color: soft)),
-          const SizedBox(height: 22),
-          for (final s in _starts) _StartRow(icon: s.$1, text: tr(s.$2), onTap: () => _send(tr(s.$2))),
         ]),
       ),
     );
@@ -339,7 +410,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
               const AskTrialChip(),
             ]),
             actions: [
-              IconButton(tooltip: tr('محادثاتي'), icon: const Icon(Sf.menu_rounded), onPressed: _talks),
+              IconButton(tooltip: tr('محادثاتي'), icon: Stack(clipBehavior: Clip.none, children: [const Icon(Sf.menu_rounded), if (a.news) const PositionedDirectional(top: -2, end: -3, child: AskNew())]), onPressed: _talks),
               IconButton(tooltip: tr('محادثة جديدة'), icon: const Icon(Sf.edit_note_rounded), onPressed: fresh ? null : _new),
             ],
           ),
@@ -362,7 +433,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                           }
                           if (a.busy && i == 1) return const Align(alignment: AlignmentDirectional.centerStart, child: _Typing());
                           final k = l.length - 1 - (i - 1 - (a.busy ? 1 : 0));
-                          return _Bubble(l[k], last: k == l.length - 1 && !a.busy, onRetry: a.retry);
+                          return _Bubble(l[k], ask: _askOf(l, k), over: _over(l, k), last: k == l.length - 1 && !a.busy, onRetry: a.retry);
                         },
                       ),
               ),
@@ -390,8 +461,9 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                     Expanded(child: Text('${tr('سؤالك عن')} ${surahName(ay.s)}: ${ar(ay.a)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft))),
                   ]),
                 ),
-              // the place of writing: one wide white pane with round ends, the lamp of ready questions
-              // at its start and the dark round button that sends at its end
+              // ready questions over the place of writing: to begin with, or to go on from the last answer
+              if (!a.busy) _chips(fresh),
+              // the place of writing: one wide pane with round ends, and the dark round button that sends
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
                 child: Container(
@@ -403,13 +475,6 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                   ),
                   padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 8, 6),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    _Round(
-                      icon: Sf.lightbulb_outline_rounded,
-                      tip: tr('أسئلة للبدء'),
-                      face: cs.onSurface.withValues(alpha: dark ? 0.10 : 0.055),
-                      ink: cs.onSurface,
-                      onTap: _ideas,
-                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
@@ -528,12 +593,9 @@ class AskMark extends StatelessWidget {
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
-            // graded and see-through, as glass tinted with the assistant's colour
-            colors: [kAskTone.withValues(alpha: 0.30), kAskTone.withValues(alpha: 0.58), kAskTone.withValues(alpha: 0.82)],
-            stops: const [0, 0.5, 1],
+            // the dark of the app's chief button
+            colors: const [Color(0xFF4A4136), Color(0xFF1F1B14)],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.60), width: 1),
-          boxShadow: [BoxShadow(color: kAskTone.withValues(alpha: 0.16), blurRadius: 12, offset: const Offset(0, 5))],
         ),
         child: CustomPaint(painter: _AskMarkPaint()),
       );
@@ -569,6 +631,268 @@ class _AskMarkPaint extends CustomPainter {
   bool shouldRepaint(_AskMarkPaint o) => false;
 }
 
+/// A question and its answer on one page, to be sent as a picture or as text.
+class AskShareScreen extends StatefulWidget {
+  final AskMsg? ask;
+  final AskMsg answer;
+  final String plain;
+  const AskShareScreen({super.key, required this.ask, required this.answer, required this.plain});
+  @override
+  State<AskShareScreen> createState() => _AskShareScreenState();
+}
+
+class _AskShareScreenState extends State<AskShareScreen> {
+  final _key = GlobalKey();
+  bool _busy = false;
+
+  Future<void> _picture() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final b = _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      // a long answer is drawn less finely, so the picture is not too great to send
+      final img = await b.toImage(pixelRatio: math.min(3, 9000 / b.size.height));
+      final d = await img.toByteData(format: ui.ImageByteFormat.png);
+      await Share.shareXFiles([XFile.fromData(d!.buffer.asUint8List(), mimeType: 'image/png', name: 'tibyan.png')], text: 'https://tibyanalquran.com');
+    } catch (_) {
+      if (mounted) toast(context, tr('تعذّرت المشاركة'));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.ask;
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('مشاركة الجواب'))),
+      body: Column(children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: RepaintBoundary(
+                key: _key,
+                child: Theme(data: ThemeData(brightness: Brightness.light, fontFamily: 'Tajawal', colorScheme: const ColorScheme.light(onSurface: Color(0xFF1F1B14), surface: Colors.white)), child: AskPaper(ask: q, answer: widget.answer)),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, 6, 16, barRoom(context) + 10),
+          child: Row(children: [
+            Expanded(flex: 3, child: SoftButton(label: tr(_busy ? 'لحظة…' : 'شاركه صورة'), icon: Sf.image_outlined, onTap: _busy ? null : _picture)),
+            const SizedBox(width: 10),
+            Expanded(flex: 2, child: SoftButton(label: tr('نصًّا'), icon: Sf.article_outlined, soft: true, onTap: () => Share.share('${q == null ? '' : '${q.text}\n\n'}${widget.plain}\n\n— تبيان القرآن\nhttps://tibyanalquran.com'))),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The page itself: the app's name, the question, the ayah, the answer, and where it is from.
+class AskPaper extends StatelessWidget {
+  final AskMsg? ask;
+  final AskMsg answer;
+  const AskPaper({super.key, required this.ask, required this.answer});
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF1F1B14);
+    final q = ask;
+    final has = q != null && q.g >= 0 && q.g < QuranData.I.ayahs.length;
+    return Material(
+      color: const Color(0xFFFBF8F1),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/images/logo.png', width: 34, height: 34)),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('تبيان القرآن', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink))),
+            const Text('اسأل تبيان', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kAskTone)),
+          ]),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider(height: 1, color: Color(0x33826030))),
+          if (has) ...[
+            MushafAyah(q.g, size: 21, ink: ink, dark: false),
+            Text(QuranData.I.ayahs[q.g].ref, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kAskTone, height: 1.8)),
+            const SizedBox(height: 10),
+          ],
+          if (q != null) ...[
+            Text(q.text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.7, color: ink)),
+            const SizedBox(height: 8),
+          ],
+          _AskText(answer.text),
+          const Padding(padding: EdgeInsets.only(top: 16, bottom: 10), child: Divider(height: 1, color: Color(0x33826030))),
+          const Text('tibyanalquran.com', textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kAskTone)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A small yellow mark: an answer he has not seen yet.
+class AskNew extends StatelessWidget {
+  const AskNew({super.key});
+  @override
+  Widget build(BuildContext context) => Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFF5B400), shape: BoxShape.circle));
+}
+
+/// An ayah in the talk, in the mushaf's own letters; a press opens it in the mushaf and lights it there.
+class _AskAyah extends StatelessWidget {
+  final int g;
+  const _AskAyah(this.g);
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final soft = softInk(context);
+    return Material(
+      color: kAskTone.withValues(alpha: dark ? 0.18 : 0.07),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => MushafScreen.open(context, QuranData.I.ayahs[g].page, flashG: g),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            MushafAyah(g, size: 20, ink: Theme.of(context).colorScheme.onSurface, dark: dark),
+            const SizedBox(height: 4),
+            Row(children: [
+              Expanded(child: Text(QuranData.I.ayahs[g].ref, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: dark ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone))),
+              Text(tr('افتح في المصحف'), style: TextStyle(fontSize: 11.5, color: soft)),
+              FwdIcon(size: 16, color: soft),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens «اسأل تبيان» on one of his talks, from wherever he is in the app.
+Future<void> openAsk(String id) async {
+  final a = AskStore.I;
+  await a.load();
+  a.openTalk(id);
+  if (a.looking.any((f) => f())) return;
+  BarRoutes.navKey.currentState?.push(MaterialPageRoute(builder: (_) => const AskScreen()));
+}
+
+/// Answers that come while he is elsewhere are told of, and a press on the word opens their talk.
+void wireAsk() {
+  Notify.onAsk = openAsk;
+  AskStore.I.onAway = (t, text) {
+    final o = BarRoutes.navKey.currentState?.overlay;
+    if (o != null) _askNotice(o, t.id, text);
+  };
+}
+
+OverlayEntry? _noticeEntry;
+
+void _askNotice(OverlayState o, String id, String text) {
+  _noticeEntry?.remove();
+  final plain = text
+      .replaceAllMapped(RegExp(r'\[\[(\d{1,3}):(\d{1,3})\]\]'), (x) {
+        final s = int.parse(x.group(1)!);
+        return s >= 1 && s <= 114 ? '${surahName(s)}: ${x.group(2)}' : '';
+      })
+      .replaceAll('**', '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  late final OverlayEntry e;
+  void close() {
+    if (_noticeEntry != e) return;
+    e.remove();
+    _noticeEntry = null;
+  }
+
+  e = OverlayEntry(builder: (_) => AskNotice(text: plain, onClose: close, onOpen: () {
+        close();
+        openAsk(id);
+      }));
+  _noticeEntry = e;
+  o.insert(e);
+}
+
+/// The word that an answer came, at the top of the page he is on: its beginning, cut. It is pressed to
+/// open the talk, pushed up to send it away, and leaves by itself after a while.
+class AskNotice extends StatefulWidget {
+  final String text;
+  final VoidCallback onOpen, onClose;
+  const AskNotice({super.key, required this.text, required this.onOpen, required this.onClose});
+  @override
+  State<AskNotice> createState() => _AskNoticeState();
+}
+
+class _AskNoticeState extends State<AskNotice> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))..forward();
+  late final Timer _t = Timer(const Duration(seconds: 7), _leave);
+
+  @override
+  void initState() {
+    super.initState();
+    _t.isActive;
+    HapticFeedback.lightImpact();
+  }
+
+  Future<void> _leave() async {
+    _t.cancel();
+    if (!mounted) return;
+    await _a.reverse();
+    if (mounted) widget.onClose();
+  }
+
+  @override
+  void dispose() {
+    _t.cancel();
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+        top: MediaQuery.paddingOf(context).top + 6,
+        left: 12,
+        right: 12,
+        child: AnimatedBuilder(
+          animation: _a,
+          builder: (_, child) {
+            final v = Curves.easeOutCubic.transform(_a.value);
+            return Opacity(opacity: v, child: Transform.translate(offset: Offset(0, -40 * (1 - v)), child: child));
+          },
+          child: Material(
+            type: MaterialType.transparency,
+            child: GestureDetector(
+              onTap: widget.onOpen,
+              onVerticalDragEnd: (d) {
+                if ((d.primaryVelocity ?? 0) < -60) _leave();
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.97),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark(context) ? 0.5 : 0.16), blurRadius: 24, offset: const Offset(0, 8))],
+                ),
+                padding: const EdgeInsets.fromLTRB(12, 11, 14, 11),
+                child: Row(children: [
+                  const AskMark(size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(tr('أجابك تبيان'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.5)),
+                      Text(widget.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, height: 1.55, color: softInk(context))),
+                    ]),
+                  ),
+                  const SizedBox(width: 6),
+                  const FwdIcon(size: 18),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 /// A round button of the place of writing.
 class _Round extends StatelessWidget {
   final IconData icon;
@@ -587,33 +911,6 @@ class _Round extends StatelessWidget {
             onTap: onTap,
             child: SizedBox(width: 44, height: 44, child: Icon(icon, color: ink, size: 22)),
           ),
-        ),
-      );
-}
-
-/// One ready question: its mark in a soft circle, and its words.
-class _StartRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final VoidCallback onTap;
-  const _StartRow({required this.icon, required this.text, required this.onTap});
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: SoftCard(
-          radius: 20,
-          padding: const EdgeInsetsDirectional.fromSTEB(10, 9, 14, 9),
-          onTap: onTap,
-          child: Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: kAskTone.withValues(alpha: isDark(context) ? 0.26 : 0.11), shape: BoxShape.circle),
-              child: Icon(icon, size: 19, color: isDark(context) ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.5))),
-          ]),
         ),
       );
 }
@@ -704,6 +1001,7 @@ class _AskTalksPaneState extends State<AskTalksPane> {
               Expanded(
                 child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: on ? FontWeight.w800 : FontWeight.w500, height: 1.6)),
               ),
+              if (t.busy) SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.8, color: softInk(context))) else if (t.fresh) const AskNew(),
               Builder(builder: (bc) => IconButton(key: _dots.putIfAbsent(t.id, () => GlobalKey()), tooltip: tr('المزيد'), icon: Icon(Sf.more_horiz_rounded, size: 20, color: softInk(context)), onPressed: () => _more(t, bc))),
             ]),
           ),
@@ -823,7 +1121,11 @@ class _Bubble extends StatelessWidget {
   final AskMsg m;
   final bool last;
   final VoidCallback? onRetry;
-  const _Bubble(this.m, {this.last = false, this.onRetry});
+  final int over;
+
+  /// The question this line answers.
+  final AskMsg? ask;
+  const _Bubble(this.m, {this.last = false, this.onRetry, this.over = -1, this.ask});
 
   static final _ref = RegExp(r'\[\[(\d{1,3}):(\d{1,3})\]\]');
 
@@ -846,15 +1148,21 @@ class _Bubble extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final soft = softInk(context);
     if (m.mine) {
-      return Align(
+      final said = Align(
         alignment: AlignmentDirectional.centerStart,
         child: Container(
           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.80),
-          margin: const EdgeInsets.only(top: 14, bottom: 6),
+          margin: EdgeInsets.only(top: m.g >= 0 && m.g != over ? 8 : 14, bottom: 6),
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: dark ? 0.12 : 0.065), borderRadius: BorderRadius.circular(22)),
           child: Text(m.text, style: const TextStyle(fontSize: 16, height: 1.7)),
         ),
+      );
+      if (m.g < 0 || m.g == over || m.g >= QuranData.I.ayahs.length) return said;
+      // the ayah he asks of stands over his question
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [_AskAyah(m.g), said]),
       );
     }
     final gs = _ayahs();
@@ -867,29 +1175,10 @@ class _Bubble extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         _AskText(m.text),
         if (m.pic.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _Shot(m.pic)),
-        for (final g in gs.take(3))
+        for (final g in gs.where((g) => g != over).take(3))
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Material(
-              color: kAskTone.withValues(alpha: dark ? 0.18 : 0.07),
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => MushafScreen.open(context, QuranData.I.ayahs[g].page, flashG: g),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    MushafAyah(g, size: 20, ink: cs.onSurface, dark: dark),
-                    const SizedBox(height: 4),
-                    Row(children: [
-                      Expanded(child: Text(QuranData.I.ayahs[g].ref, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: dark ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone))),
-                      Text(tr('افتح في المصحف'), style: TextStyle(fontSize: 11.5, color: soft)),
-                      FwdIcon(size: 16, color: soft),
-                    ]),
-                  ]),
-                ),
-              ),
-            ),
+            child: _AskAyah(g),
           ),
         // «لم أفهم، أرني»: under the answer to a question about a place in the app
         if (last && AskStore.I.shotNow != null)
@@ -924,7 +1213,7 @@ class _Bubble extends StatelessWidget {
                   Clipboard.setData(ClipboardData(text: plain));
                   toast(context, tr('نُسخ الجواب'));
                 }),
-                _Small(Sf.ios_share_rounded, tr('مشاركة'), () => Share.share('$plain\n\n— ${tr('مساعد تبيان (تجريبي)')}')),
+                _Small(Sf.ios_share_rounded, tr('مشاركة'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AskShareScreen(ask: ask, answer: m, plain: plain)))),
                 _Small(m.vote > 0 ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, tr('جواب نافع'), () => AskStore.I.vote(m, 1), on: m.vote > 0),
                 _Small(m.vote < 0 ? Sf.thumb_up_alt_rounded : Sf.thumb_up_alt_outlined, tr('جواب غير نافع'), () => AskStore.I.vote(m, -1), on: m.vote < 0, down: true),
               ],

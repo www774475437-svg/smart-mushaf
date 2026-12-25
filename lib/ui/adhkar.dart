@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
@@ -39,6 +41,76 @@ const _explained = <int, String>{
   81: 'ما يقال عند الغضب',
   84: 'كفارة المجلس',
   95: 'أذكار ركوب الدابة والسفر',
+};
+
+/// The page of «فقه الأدعية والأذكار» on which each dhikr stands by its own words (the chapter, the dhikr's
+/// place in it, the page), found by matching the two books word for word.
+const _explainedAt = <int, Map<int, int>>{
+  0: {2: 595, 3: 599, 4: 578, 8: 597, 9: 603, 10: 601, 11: 588, 16: 597, 17: 784, 18: 595, 19: 617, 20: 613, 22: 589},
+  1: {2: 633, 3: 644, 4: 644, 5: 644, 8: 647, 9: 652, 10: 601, 12: 638},
+  2: {0: 600, 1: 656, 2: 660},
+  3: {0: 685},
+  6: {0: 866, 1: 691, 2: 881},
+  7: {0: 672, 1: 675},
+  10: {0: 695},
+  11: {0: 695},
+  12: {1: 701, 3: 702},
+  14: {0: 875},
+  17: {0: 704, 1: 705, 2: 706, 3: 712, 5: 711},
+  18: {1: 714, 2: 714, 3: 716, 4: 715},
+  19: {1: 721, 2: 719},
+  20: {1: 714, 2: 714, 3: 716, 4: 715, 5: 725, 6: 724},
+  21: {0: 726},
+  23: {0: 727},
+  24: {0: 702, 1: 730},
+  25: {0: 731, 1: 732, 2: 577, 3: 577, 4: 745, 6: 733, 7: 734},
+  26: {1: 742, 2: 742, 3: 743, 6: 879, 7: 613},
+  27: {0: 751},
+  29: {0: 664},
+  31: {0: 746, 1: 724},
+  33: {0: 761},
+  34: {0: 756, 1: 756, 2: 759, 3: 756},
+  35: {0: 766},
+  40: {0: 775},
+  48: {0: 796, 1: 798},
+  50: {0: 579},
+  51: {0: 800},
+  52: {0: 772},
+  54: {0: 806, 1: 808, 3: 809},
+  56: {0: 811},
+  57: {0: 810},
+  59: {0: 813},
+  60: {1: 822},
+  61: {0: 823},
+  62: {0: 818},
+  65: {0: 817},
+  66: {0: 831},
+  67: {0: 852},
+  69: {0: 851, 1: 852},
+  71: {0: 853},
+  72: {0: 853},
+  75: {0: 876},
+  76: {0: 861},
+  78: {0: 867},
+  79: {0: 868},
+  80: {0: 868},
+  81: {0: 872},
+  82: {0: 878},
+  84: {0: 881},
+  91: {0: 793},
+  95: {0: 840},
+  96: {0: 846},
+  97: {0: 879},
+  99: {0: 843},
+  100: {0: 842},
+  103: {0: 589},
+  106: {0: 702},
+  107: {0: 855, 2: 855},
+  108: {0: 858},
+  109: {0: 879},
+  123: {0: 787},
+  128: {0: 576, 4: 724, 5: 576},
+  129: {0: 607, 3: 658, 11: 658},
 };
 
 /// The big slanted card that opens the book «فقه الأدعية والأذكار».
@@ -264,6 +336,15 @@ class _DhikrScreenState extends State<DhikrScreen> {
     if (mounted) toast(context, tr('تمّت الأذكار، ووُضعت علامتها في «اليوم»'));
   }
 
+  /// The chapters beside this one in the book.
+  List<DhikrCat> _near() {
+    final all = AdhkarData.I.cats;
+    final at = all.indexWhere((c) => c.id == widget.cat.id);
+    if (at < 0) return const [];
+    final from = (at - 2).clamp(0, all.length);
+    return [for (var i = from; i < all.length && i <= from + 5; i++) if (i != at) all[i]];
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = widget.cat.items;
@@ -286,7 +367,7 @@ class _DhikrScreenState extends State<DhikrScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: SoftCard(
-                    tint: finished == items.length ? const Color(0xFF2E8B63) : brownOf(context),
+                    tint: finished == items.length ? const Color(0xFF2E8B63) : null,
                     radius: 24,
                     padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
                     child: Row(children: [
@@ -343,12 +424,27 @@ class _DhikrScreenState extends State<DhikrScreen> {
                     at: items.length > 1 ? i + 1 : 0,
                     of: items.length,
                     chapter: chapter,
+                    page: _explainedAt[widget.cat.id]?[i],
+                    open: items.length <= 2,
                     done: _done[i] ?? 0,
                     size: size,
                     onTap: () => _tap(i),
                     onReset: () => setState(() => _done.remove(i)),
                   ),
                 ),
+              // the book it is from, and, under a chapter of one or two, the chapters beside it in the book
+              if (items.length <= 2) ...[
+                for (final (i, p) in [for (var i = 0; i < items.length; i++) (i, _explainedAt[widget.cat.id]?[i])])
+                  if (p != null) Padding(padding: const EdgeInsets.only(bottom: 14), child: FiqhHere(page: p, text: items[i].text, size: math.max(15, size - 6))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+                  child: Text(tr('من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.'), style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.7)),
+                ),
+                const SectionTitle('أبواب قريبة'),
+                RowsCard(tone: brownOf(context), [
+                  for (final c in _near()) (c.title, null, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DhikrScreen(cat: c)))),
+                ]),
+              ],
             ],
           ),
         );
@@ -368,7 +464,10 @@ class _DhikrCard extends StatelessWidget {
 
   /// Its place in its chapter (0 when the chapter is this one alone), and how many the chapter holds.
   final int at, of;
-  const _DhikrCard({required this.d, required this.done, required this.size, required this.onTap, required this.onReset, this.chapter, this.at = 0, this.of = 0});
+  /// The page of the book on which this very dhikr is explained; and whether that is already shown under it.
+  final int? page;
+  final bool open;
+  const _DhikrCard({this.page, this.open = false, required this.d, required this.done, required this.size, required this.onTap, required this.onReset, this.chapter, this.at = 0, this.of = 0});
 
   static final Map<String, List<int>> _found = {};
 
@@ -393,7 +492,11 @@ class _DhikrCard extends StatelessWidget {
   void _explain(BuildContext context) {
     final gs = ayahsOf(d.text);
     if (gs.isEmpty) {
-      if (chapter != null) openFiqhChapter(context, chapter!);
+      if (page != null) {
+        openFiqhPage(context, page!);
+      } else if (chapter != null) {
+        openFiqhChapter(context, chapter!);
+      }
       return;
     }
     final q = QuranData.I;
@@ -459,7 +562,7 @@ class _DhikrCard extends StatelessWidget {
     final full = done >= d.count;
     final brown = brownOf(context);
     final ayah = ayahsOf(d.text).isNotEmpty;
-    final canExplain = ayah || chapter != null;
+    final canExplain = ayah || ((page != null || chapter != null) && !(open && page != null));
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
       onTap: onTap,
@@ -507,19 +610,7 @@ class _DhikrCard extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: d.count == 1 && canExplain
                   // said once: nothing to count, so the place gives the explanation instead
-                  ? InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => _explain(context),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(border: Border.all(color: brown.withValues(alpha: 0.45)), borderRadius: BorderRadius.circular(20)),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Sf.auto_stories_outlined, size: 16, color: brown),
-                          const SizedBox(width: 6),
-                          Text(tr('الشرح'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brown)),
-                        ]),
-                      ),
-                    )
+                  ? SizedBox(width: 112, child: SoftButton(label: tr('الشرح'), soft: true, height: 34, onTap: () => _explain(context)))
                   : Text(full ? tr('تمّ') : times(d.count),
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: full ? const Color(0xFF2E8B63) : softInk(context))),
             ),

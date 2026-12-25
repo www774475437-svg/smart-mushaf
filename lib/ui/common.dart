@@ -365,9 +365,13 @@ class Glass extends StatelessWidget {
   final double tint;
   final bool lifted;
 
+  /// A short shadow, for a pane in a page's top line: the line cuts what falls under it, and a long shadow
+  /// showed there as a pale square round the pane.
+  final bool near;
+
   /// Over the mushaf page the glass follows the page's own day or night, not the app's.
   final bool? dark;
-  const Glass({super.key, required this.child, this.radius = 28, this.tint = 1, this.lifted = true, this.dark});
+  const Glass({super.key, required this.child, this.radius = 28, this.tint = 1, this.lifted = true, this.near = false, this.dark});
   @override
   Widget build(BuildContext context) {
     final dark = this.dark ?? isDark(context);
@@ -377,7 +381,9 @@ class Glass extends StatelessWidget {
         borderRadius: r,
         boxShadow: lifted
             ? [
-                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 22, offset: const Offset(0, 8)),
+                near
+                    ? BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.07), blurRadius: 6, offset: const Offset(0, 1.5))
+                    : BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 22, offset: const Offset(0, 8)),
                 BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.2 : 0.04), blurRadius: 3, offset: const Offset(0, 1)),
               ]
             : null,
@@ -1404,39 +1410,38 @@ const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabS
 bool get kUmrahOn => PromoStore.I.on && PromoStore.I.umrah;
 VoidCallback? onUmrahTab;
 
-/// The mark of «الجوائز»: the Kaaba as he drew it himself, in fine lines, taking the one colour of the
-/// bar's other marks (its outer lines made a little heavier so it reads at this size).
+/// The Kaaba as the app draws it, one mark in every place that needs it (the bar whole and small, the
+/// qibla): seen from the front in one even line, with its belt, the band's small panels, and its door.
 class KaabaGlyph extends StatelessWidget {
   final double size;
   final Color color;
   const KaabaGlyph({super.key, this.size = 28, required this.color});
   @override
-  Widget build(BuildContext context) => Image.asset('assets/images/kaaba_line.png',
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      color: color,
-      colorBlendMode: BlendMode.srcIn,
-      filterQuality: FilterQuality.medium,
-      // the earlier drawn mark, should the picture not be found
-      errorBuilder: (_, __, ___) => SizedBox(width: size, height: size, child: CustomPaint(painter: _KaabaGlyph(color))));
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _KaabaGlyph(color)));
+}
+
+void paintKaaba(Canvas c, Rect box, Color color) {
+  final s = box.width;
+  Rect r(double a, double b, double d, double e) => Rect.fromLTRB(box.left + s * a, box.top + s * b, box.left + s * d, box.top + s * e);
+  final cutOut = Paint()..blendMode = BlendMode.clear;
+  c.saveLayer(box.inflate(1), Paint());
+  final face = Paint()..color = color;
+  // the House, full, and the low stone it stands on
+  c.drawRRect(RRect.fromRectAndRadius(r(0.15, 0.10, 0.85, 0.83), Radius.circular(s * 0.06)), face);
+  c.drawRRect(RRect.fromRectAndRadius(r(0.08, 0.86, 0.92, 0.93), Radius.circular(s * 0.035)), face);
+  // the belt, one band with its writing running through it
+  c.drawRect(r(0.15, 0.27, 0.85, 0.31), cutOut);
+  c.drawRect(r(0.15, 0.41, 0.85, 0.45), cutOut);
+  // the door, raised from the ground and toward one side
+  c.drawRRect(RRect.fromRectAndRadius(r(0.56, 0.54, 0.71, 0.77), Radius.circular(s * 0.02)), cutOut);
+  c.restore();
 }
 
 class _KaabaGlyph extends CustomPainter {
   final Color color;
   _KaabaGlyph(this.color);
   @override
-  void paint(Canvas c, Size z) {
-    final s = z.width;
-    c.saveLayer(Offset.zero & z, Paint());
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(s * 0.15, s * 0.17, s * 0.85, s * 0.87), Radius.circular(s * 0.10)), Paint()..color = color);
-    final cut = Paint()..blendMode = BlendMode.clear;
-    // the belt
-    c.drawRect(Rect.fromLTRB(s * 0.15, s * 0.345, s * 0.85, s * 0.435), cut);
-    // the door, toward one side as it is
-    c.drawRRect(RRect.fromRectAndCorners(Rect.fromLTRB(s * 0.545, s * 0.56, s * 0.705, s * 0.87), topLeft: Radius.circular(s * 0.035), topRight: Radius.circular(s * 0.035)), cut);
-    c.restore();
-  }
+  void paint(Canvas c, Size z) => paintKaaba(c, Offset.zero & z, color);
 
   @override
   bool shouldRepaint(_KaabaGlyph o) => o.color != color;
@@ -1567,7 +1572,7 @@ class _NavPillState extends State<NavPill> {
     // see-through like frosted glass: the page shows faintly behind the bar
     Widget glass(Widget child, double r) => Glass(radius: r, tint: 0.8, child: child);
 
-    Widget circle(IconData icon, VoidCallback? f, String tip, {Color? color}) => Tooltip(
+    Widget circle(IconData icon, VoidCallback? f, String tip, {Color? color, Widget? mark}) => Tooltip(
           message: tip,
           child: Pulse(
             low: 0.9,
@@ -1575,7 +1580,7 @@ class _NavPillState extends State<NavPill> {
             InkWell(
               customBorder: const CircleBorder(),
               onTap: f,
-              child: SizedBox(width: 56, height: 56, child: Icon(icon, size: 25, color: color ?? idle)),
+              child: SizedBox(width: 56, height: 56, child: mark == null ? Icon(icon, size: 25, color: color ?? idle) : Center(child: mark)),
             ),
             28,
           )),
@@ -1748,7 +1753,7 @@ class _NavPillState extends State<NavPill> {
             ),
           )
         else
-          circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone),
+          circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone, mark: selected == kTabUmrah ? KaabaGlyph(size: 27, color: tone) : null),
         const Spacer(),
         if (!widget.solo) circle(Sf.search_rounded, onSearch, tr('البحث')),
       ]),
@@ -1906,7 +1911,7 @@ class SoftButton extends StatelessWidget {
                     if (icon != null) ...[Icon(icon, color: ink, size: 21), const SizedBox(width: 8)],
                     Flexible(
                         child: Text(label,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink))),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: height < 44 ? 14 : 15.5, fontWeight: FontWeight.w800, color: ink))),
                   ]),
                 ),
               ),
@@ -2034,16 +2039,13 @@ class _RingPainter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final c = s.center(Offset.zero);
     final r = s.width / 2 - stroke / 2 - 2;
-    final a = t * 2 * math.pi;
-    // a soft breath round it
-    canvas.drawCircle(c, r + stroke / 2 + 1.5 * (math.sin(a) + 1) / 2, Paint()..color = tone.withValues(alpha: 0.06));
     canvas.drawCircle(
         c,
         r,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke
-          ..color = tone.withValues(alpha: dark ? 0.22 : 0.13));
+          ..color = (dark ? Colors.white : Colors.black).withValues(alpha: dark ? 0.12 : 0.07));
     final sweep = 2 * math.pi * v;
     if (v > 0) {
       canvas.drawArc(
@@ -2055,14 +2057,10 @@ class _RingPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = stroke
             ..strokeCap = StrokeCap.round
-            ..color = tone);
+            ..shader = SweepGradient(transform: const GradientRotation(-math.pi / 2 - 0.12), colors: [Color.lerp(tone, Colors.white, 0.28)!, tone, tone], stops: const [0, 0.7, 1]).createShader(Rect.fromCircle(center: c, radius: r)));
     }
-    // the point of light: along what is done, or all the way round while nothing is done yet
-    final run = v > 0 ? sweep : 2 * math.pi;
-    final at = -math.pi / 2 + run * t;
-    final p = c + Offset(math.cos(at), math.sin(at)) * r;
-    canvas.drawCircle(p, stroke * 0.62, Paint()..color = Colors.white.withValues(alpha: v > 0 ? 0.55 : 0.0));
-    if (v <= 0) canvas.drawCircle(p, stroke * 0.5, Paint()..color = tone.withValues(alpha: 0.55));
+    // nothing done yet: a still point at the top, where the ring begins
+    if (v <= 0) canvas.drawCircle(c - Offset(0, r), stroke / 2, Paint()..color = tone);
   }
 
   @override
@@ -2407,6 +2405,7 @@ class _ActionPane extends StatelessWidget {
         child: _BarShade(
           child: Glass(
           radius: kTopH / 2,
+          near: true,
           child: SizedBox(
             height: kTopH,
             child: Row(mainAxisSize: MainAxisSize.min, children: [

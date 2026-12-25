@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +14,7 @@ import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import 'ask_guide.dart';
 import 'cloud.dart';
+import 'notify.dart';
 import 'settings.dart';
 
 /// One line of the talk with «مساعد تبيان».
@@ -27,10 +31,13 @@ class AskMsg {
 
   /// A picture of one of the app's pages shown with this line («لم أفهم، أرني»): its name, or nothing.
   final String pic;
-  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0, this.pic = ''});
-  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote, if (pic.isNotEmpty) 'p': pic};
+
+  /// The ayah a question was asked of, shown over it; -1: none.
+  final int g;
+  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0, this.pic = '', this.g = -1});
+  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote, if (pic.isNotEmpty) 'p': pic, if (g >= 0) 'g': g};
   static AskMsg of(Map m) => AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(),
-      own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1), pic: '${m['p'] ?? ''}');
+      own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1), pic: '${m['p'] ?? ''}', g: (m['g'] as num? ?? -1).toInt());
 }
 
 /// One talk with the assistant, kept on the phone with the others: «محادثاتي».
@@ -42,7 +49,11 @@ class AskTalk {
   /// Kept at the head of his talks, and the name he gave it (else its first question names it).
   bool pin;
   String name;
-  AskTalk(this.id, this.at, [List<AskMsg>? m, this.pin = false, this.name = '']) : msgs = m ?? [];
+
+  /// An answer came in it that he has not seen yet; and whether one is on its way now.
+  bool fresh;
+  bool busy = false;
+  AskTalk(this.id, this.at, [List<AskMsg>? m, this.pin = false, this.name = '', this.fresh = false]) : msgs = m ?? [];
 
   /// Nothing was asked in it yet (the welcome alone does not make a talk).
   bool get empty => !msgs.any((m) => m.mine);
@@ -60,10 +71,11 @@ class AskTalk {
         'id': id,
         'at': at,
         if (pin) 'p': true,
+        if (fresh) 'f': true,
         if (name.trim().isNotEmpty) 'n': name.trim(),
         'm': [for (final m in (msgs.length > 80 ? msgs.sublist(msgs.length - 80) : msgs)) m.toJson()],
       };
-  static AskTalk of(Map j) => AskTalk('${j['id']}', (j['at'] as num? ?? 0).toInt(), [for (final m in (j['m'] as List? ?? const [])) AskMsg.of(m as Map)], j['p'] == true, '${j['n'] ?? ''}');
+  static AskTalk of(Map j) => AskTalk('${j['id']}', (j['at'] as num? ?? 0).toInt(), [for (final m in (j['m'] as List? ?? const [])) AskMsg.of(m as Map)], j['p'] == true, '${j['n'] ?? ''}', j['f'] == true);
 }
 
 /// «اسأل تبيان»: the app's assistant. The question goes to the app's own server (which keeps the key
@@ -87,14 +99,47 @@ class AskStore extends ChangeNotifier {
   List<AskTalk> get pinned => [for (final t in past) if (t.pin) t];
   List<AskTalk> get recent => [for (final t in past) if (!t.pin) t];
   String name = '';
-  bool busy = false;
+  bool get busy => _cur.busy;
+
+  /// Some other talk holds an answer he has not seen: a small yellow mark on the three lines.
+  bool get news => talks.any((t) => t.fresh && !identical(t, _cur));
+
+  /// The talk's page tells whether it is in sight; and who is told of an answer that came while it was not.
+  final Set<bool Function()> looking = {};
+  void Function(AskTalk t, String text)? onAway;
+  bool get _here => WidgetsBinding.instance.lifecycleState == null || WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  /// The open talk is in sight now: what came in it is seen.
+  void seen() {
+    if (!_cur.fresh) return;
+    _cur.fresh = false;
+    _save();
+    notifyListeners();
+  }
 
   /// From the developer's box: stopped for everyone, hidden from «تصفح», and the day's questions.
   bool off = false, hide = false;
-  int cap = 10;
+  int cap = 30;
 
   /// What remains of today's questions, once the server has said.
-  int? left;
+  int? _left;
+
+  /// How many of today's questions remain: what the server says, and never more than the phone itself has
+  /// counted. Answers taken straight from the books are not counted.
+  int? get left {
+    final n = _usedToday;
+    if (_left == null && n == 0) return null;
+    final own = math.max(0, cap - n);
+    return _left == null ? own : math.min(_left!, own);
+  }
+
+  int get _day => DateTime.now().difference(DateTime(2026)).inDays;
+  int get _usedToday => _p?.getInt('askDay') == _day ? (_p?.getInt('askN') ?? 0) : 0;
+  void _countOne() {
+    final n = _usedToday + 1;
+    _p?.setInt('askDay', _day);
+    _p?.setInt('askN', n);
+  }
 
   SharedPreferences? _p;
   bool _askedName = false;
@@ -104,6 +149,8 @@ class AskStore extends ChangeNotifier {
     if (_p != null) return;
     final p = _p = await SharedPreferences.getInstance();
     name = p.getString('askName') ?? '';
+    // a word of prayer once taken for a name is let go
+    if (name.isNotEmpty && !_isName(name)) p.setString('askName', name = '');
     talks.clear();
     try {
       final raw = p.getString('askTalks');
@@ -137,7 +184,7 @@ class AskStore extends ChangeNotifier {
         final m = d.data() ?? const <String, dynamic>{};
         off = m['off'] == true;
         hide = m['hide'] == true;
-        cap = (m['cap'] as num?)?.toInt() ?? 10;
+        cap = (m['cap'] as num?)?.toInt() ?? 30;
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {}
@@ -181,7 +228,6 @@ class AskStore extends ChangeNotifier {
 
   /// A new talk beside the others: the open one stays in «محادثاتي» if anything was asked in it.
   void newTalk() {
-    if (busy) return;
     if (_cur.empty) {
       _cur.msgs.clear();
     } else {
@@ -194,7 +240,10 @@ class AskStore extends ChangeNotifier {
 
   /// Goes back to one of his talks.
   void openTalk(String id) {
-    if (busy || id == _cur.id) return;
+    if (id == _cur.id) {
+      seen();
+      return;
+    }
     AskTalk? to;
     for (final t in talks) {
       if (t.id == id) to = t;
@@ -202,6 +251,7 @@ class AskStore extends ChangeNotifier {
     if (to == null) return;
     if (_cur.empty) talks.remove(_cur);
     _cur = to;
+    to.fresh = false;
     _askedName = false;
     _save();
     notifyListeners();
@@ -248,7 +298,7 @@ class AskStore extends ChangeNotifier {
   void vote(AskMsg m, int v) {
     final i = msgs.indexOf(m);
     if (i < 0) return;
-    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v, pic: m.pic);
+    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v, pic: m.pic, g: m.g);
     _save();
     notifyListeners();
   }
@@ -276,9 +326,73 @@ class AskStore extends ChangeNotifier {
     if (busy) return;
     final i = msgs.lastIndexWhere((m) => m.mine);
     if (i < 0) return;
-    final q = msgs[i].text;
+    final q = msgs[i].text, g = msgs[i].g;
     msgs.removeRange(i, msgs.length);
-    await send(q);
+    await send(q, g: g < 0 ? null : g);
+  }
+
+  /// The question the app answered from its own guide: the assistant may still be asked it, for more.
+  String? wide;
+
+  static final _known = <(RegExp, String)>[
+    (RegExp(r'^(ما|وش|ايش|شو) ?(هو )?اسمك|^من انت|^من تكون|^عرف(ني)? (بنفسك|نفسك|عليك)|^انت مين|^مين انت'), 'أنا «مساعد تبيان»: أدلّك على ما في التطبيق، وأنقل لك من كتبه تفسير الآيات وأسباب نزولها ومعاني كلماتها.'),
+    (RegExp(r'(من|مين) (الذي )?(هو )?(طورك|صنعك|برمجك|عملك|انشاك|سواك|صممك|مطورك|مبرمجك|صاحبك)|(من|مين) (الذي )?(هو )?(طور|صنع|برمج|عمل|انشا|صمم|صاحب|مطور|مبرمج) (هذا )?(التطبيق|تطبيق|تبيان)|^من المطور'), 'طوّر تطبيق «تبيان القرآن» ومساعده: أبو عبد الرحمن أحمد الأثري. وتراسله من «المساعدة» ثم «تواصل معنا».'),
+    (RegExp(r'^(كيف حالك|كيفك|كيف الحال|شلونك|اخبارك|ما اخبارك|كيف انت)'), 'الحمد لله على كل حال. بماذا أعينك؟'),
+    (RegExp(r'^(ماذا|ايش|وش|ما الذي|ما) (تستطيع|تقدر|يمكنك|تعمل|تفعل|تعرف|فائدتك|عملك|وظيفتك|دورك)|^بماذا تفيد|^كيف تساعدني'), 'أستطيع أن:\n- أنقل لك تفسير أي آية من كتب التفسير في التطبيق، وسبب نزولها.\n- أدلّك على مكان أي شيء في التطبيق وكيف تستعمله.\n- أجيبك عن سور القرآن: عدد آياتها وموضعها.\nولا أفتي في الأحكام، ففيها يُرجع إلى أهل العلم.'),
+    (RegExp(r'^(هل )?(انت|انك) (انسان|بشر|حقيقي|روبوت|ذكاء)'), 'لست إنسانًا، بل مساعد آلي داخل التطبيق. أنقل لك من كتبه، وقد أخطئ فتحقّق مما يهمّك.'),
+    (RegExp(r'^(هل )?(تفتي|يمكنك ان تفتي|تستطيع ان تفتي|تفتيني)|^(اريد|ابي|ابغى) فتوى'), 'لا أفتي. في الأحكام ارجع إلى أهل العلم، وأنا أنقل لك تفسير الآيات من كتبها وأدلّك على ما في التطبيق.'),
+    (RegExp(r'^(من اين|ما) (تاتي ب|مصدر|مصادر|معلومات|كتب)'), 'أنقل من كتب التطبيق: التفسير الميسر، والسعدي، وابن كثير، والبغوي، والطبري، والقرطبي، و«الصحيح المسند من أسباب النزول» للوادعي، وأذكر لك اسم الكتاب عند كل نقل.'),
+    (RegExp(r'^(مع السلامه|في امان الله|وداعا|الى اللقاء|استودعك الله|باي)'), 'في أمان الله وحفظه.'),
+    (RegExp(r'^(امين|اللهم امين)$'), 'آمين.'),
+    (RegExp(r'^(طيب|تمام|حسنا|ممتاز|احسنت|جميل|رائع|ماشاء الله|ما شاء الله|اوكي|فهمت|الحمد لله)( جدا| بارك الله فيك| شكرا| عليك)*$'), 'وفّقك الله. إن احتجت شيئًا آخر فاسألني.'),
+    (RegExp(r'^كم (عدد )?(سور|سوره) (في )?(القران|المصحف)|^كم سوره'), 'سور القرآن 114 سورة.'),
+    (RegExp(r'^كم (عدد )?(ايات|ايه) (في )?(القران|المصحف)'), 'آيات القرآن 6236 آية في العدّ الكوفي، وهو المعتمد في مصحف المدينة النبوية برواية حفص.'),
+    (RegExp(r'^كم (عدد )?(اجزاء|جزء) '), 'أجزاء القرآن 30 جزءًا، وأحزابه 60 حزبًا.'),
+    (RegExp(r'^كم (عدد )?(صفحات|صفحه) (في )?(القران|المصحف)'), 'صفحات مصحف المدينة النبوية 604 صفحات.'),
+  ];
+
+  static final _howIs = RegExp(r'^(كيف|اين|وين|فين|هل يوجد|هل فيه|هل في|من اين|ممكن|اريد ان|ابغى|ابي|دلني|كيفيه|طريقه)( |$)');
+
+  /// What the app knows by itself.
+  String? _quick(String q) {
+    final n = normalizeAr(q.replaceAll(RegExp(r'[.،,!؟?~]+'), ' ')).replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (n.isEmpty || n.length > 90) return null;
+    for (final (re, a) in _known) {
+      if (re.hasMatch(n)) return a;
+    }
+    final data = QuranData.I;
+    // a surah's count of ayahs, and its page
+    if (data.loaded && n.split(' ').length <= 8 && !n.contains('تفسير') && !n.contains('معن')) {
+      final count = RegExp(r'(كم|عدد) .*(ايه|ايات|اياتها)').hasMatch(n) || n.startsWith('كم ايه') || n.startsWith('كم ايات');
+      final where = RegExp(r'(صفحه|جزء|اي مكان|موضع)').hasMatch(n) && RegExp(r'(اي|كم|اين|ما|رقم)').hasMatch(n);
+      if (count || where) {
+        final order = [for (var s = 1; s <= 114; s++) s]..sort((x, y) => kSurahNames[y - 1].length.compareTo(kSurahNames[x - 1].length));
+        for (final s in order) {
+          if (!' $n '.contains(' ${normalizeAr(kSurahNames[s - 1])} ')) continue;
+          return 'سورة ${surahName(s)}: آياتها ${data.surahCount[s]}، ورقمها في المصحف $s، وتبدأ من صفحة ${data.surahPage(s)}.\n[[$s:1]]';
+        }
+      }
+    }
+    // where a thing is in the app, or how it is done: from the app's own guide, when one entry fits plainly
+    if (!_howIs.hasMatch(n) || ayahIn(q) != null) return null;
+    var best = 0, next = 0;
+    var text = '';
+    for (final e in kAskGuide) {
+      var score = 0;
+      for (final k in e.$1) {
+        if (n.contains(normalizeAr(k))) score += k.length;
+      }
+      if (score > best) {
+        next = best;
+        best = score;
+        text = e.$2;
+      } else if (score > next) {
+        next = score;
+      }
+    }
+    if (best < 4 || best <= next) return null;
+    wide = q;
+    return text;
   }
 
   static final _hi = <(RegExp, String, bool)>[
@@ -311,7 +425,7 @@ class AskStore extends ChangeNotifier {
 
   /// Wipes one talk from the phone.
   void removeTalk(String id) {
-    if (busy) return;
+    if (talks.any((t) => t.id == id && t.busy)) return;
     talks.removeWhere((t) => t.id == id);
     if (_cur.id == id) {
       talks.add(_cur = AskTalk('$_now', _now));
@@ -334,6 +448,18 @@ class AskStore extends ChangeNotifier {
 
   static final _nameSaid = RegExp(r'^(?:انا )?(?:اسمي هو|اسمي|نادني|سمني|ادعني)\s+(.{2,30})$');
 
+  static const _notNames = {'بارك', 'فيك', 'فيكم', 'جزاك', 'جزاكم', 'خير', 'خيرا', 'شكرا', 'نعم', 'لا', 'طيب', 'تمام', 'ممتاز', 'من', 'الى', 'عن', 'اشرح', 'فسر', 'تفسير', 'معنى', 'معني', 'سوره', 'ايه', 'اذكار', 'دعاء', 'اريد', 'ابغى', 'ابي', 'لماذا', 'انت', 'امين', 'حسنا', 'حياك', 'رحمك', 'حفظك', 'وفقك', 'احسنت', 'بطيء', 'قران', 'القران', 'التطبيق', 'المصحف'};
+
+  /// Whether a short word may be a name: words of prayer, thanks and asking are not («عبد الله» is one).
+  static bool _isName(String t) {
+    final w = normalizeAr(t).split(RegExp(r'\s+'));
+    for (var i = 0; i < w.length; i++) {
+      if (_notNames.contains(w[i])) return false;
+      if (w[i] == 'الله' && (i == 0 || !const {'عبد', 'امه', 'عطا', 'نصر', 'سعد', 'فتح', 'خير', 'سيف', 'فضل', 'جار', 'هبه', 'عبيد', 'نعمه', 'رزق', 'ضيف'}.contains(w[i - 1]))) return false;
+    }
+    return true;
+  }
+
   /// The name in what he wrote, when he is telling it («اسمي أحمد»، or a short answer to the question).
   String? _nameIn(String q) {
     final t = q.trim().replaceAll(RegExp(r'[.،!؟?]+$'), '').trim();
@@ -344,6 +470,7 @@ class AskStore extends ChangeNotifier {
       final n = normalizeAr(m.group(1)!).split(' ').length;
       return words.sublist(words.length - n.clamp(1, words.length)).join(' ');
     }
+    if (!_isName(t)) return null;
     if (_askedName && name.isEmpty && !q.contains('؟') && !q.contains('?') && t.split(RegExp(r'\s+')).length <= 3 && t.length <= 30) {
       const greet = ['السلام', 'سلام', 'مرحبا', 'اهلا', 'هلا', 'كيف', 'صباح', 'مساء', 'ما', 'ماذا', 'اين', 'هل', 'لماذا', 'متى', 'كم'];
       final first = normalizeAr(t).split(' ').first;
@@ -388,51 +515,210 @@ class AskStore extends ChangeNotifier {
     return null;
   }
 
+  static String _short(String t, int n) => t.length > n ? '${t.substring(0, n)}…' : t;
+
+  /// What the book of the causes says in a surah asked about as a whole.
+  String _surahCtx(String q) {
+    final n = normalizeAr(q);
+    final data = QuranData.I;
+    if (!data.loaded || !n.contains('نزول')) return '';
+    final order = [for (var s = 1; s <= 114; s++) s]..sort((x, y) => kSurahNames[y - 1].length.compareTo(kSurahNames[x - 1].length));
+    for (final s in order) {
+      if (!n.contains('سوره ${normalizeAr(kSurahNames[s - 1])}')) continue;
+      final gs = [for (final g in data.asbab.keys) if (data.ayahs[g].s == s) g]..sort();
+      if (gs.isEmpty) return 'ليس في «الصحيح المسند من أسباب النزول» للوادعي شيء في سورة ${surahName(s)}.';
+      return 'من «الصحيح المسند من أسباب النزول» للوادعي في سورة ${surahName(s)}:\n${[for (final g in gs.take(6)) '[[$s:${data.ayahs[g].a}]] ${_short(data.asbab[g]!, 700)}'].join('\n')}';
+    }
+    return '';
+  }
+
   /// What the app's own books say of an ayah, to go with the question: its words, and its tafsir from
   /// the tafsir he reads, shortened.
-  Future<String> _ctx(int g) async {
+  Future<String> _ctx(int g, String q) async {
     final data = QuranData.I;
     final ay = data.ayahs[g];
     final b = StringBuffer('الآية [[${ay.s}:${ay.a}]] من سورة ${surahName(ay.s)}: «${g < data.clean.length ? data.clean[g] : ay.text}».');
-    try {
-      final id = AppSettings.I.tafsirId;
-      final t = await TafsirService.I.get(id, g).timeout(const Duration(seconds: 8));
-      if (t.trim().isNotEmpty) {
-        final cut = t.length > 1800 ? '${t.substring(0, 1800)}…' : t;
-        b.write('\nمن «${TafsirService.I.byId(id).name}»: $cut');
-      }
-    } catch (_) {}
+    // the cause of its coming down, when the book has one for it
+    final why = data.asbab[g];
+    if (why != null) b.write('\nمن «الصحيح المسند من أسباب النزول» للوادعي: ${_short(why, 1500)}');
+    // two tafsirs, his own first: what one passes over the other may say
+    final mine = AppSettings.I.tafsirId;
+    final n = normalizeAr(q);
+    final named = _named(n);
+    // the book he named, alone; another when he asked for another; else his own and the two short ones
+    final other = n.startsWith('نعم') || n.contains('تفسير اخر') || n.contains('كتاب اخر');
+    final ids = named.isNotEmpty ? named.take(2).toList() : (other ? ['ibnkathir', 'saadi'] : {mine, 'muyassar', 'saadi'}.take(3).toList());
+    final room = named.length == 1 ? 3600 : 1500;
+    final got = await Future.wait([
+      for (final id in ids) TafsirService.I.get(id, g).timeout(const Duration(seconds: 7)).then((t) => t.trim()).catchError((_) => ''),
+    ]);
+    for (var i = 0; i < ids.length; i++) {
+      if (got[i].isNotEmpty) b.write('\nمن «${TafsirService.I.byId(ids[i]).name}»: ${_short(got[i], room)}');
+    }
     return b.toString();
   }
 
+  /// An answer (or a word on why it did not come) set in its own talk. If he is not looking at that talk
+  /// it is marked as not seen, and he is told: inside the app by a small pane at the top, outside it by
+  /// the phone's own alert, which does not say what the answer is.
+  void _came(AskTalk t, AskMsg m) {
+    t.msgs.add(m);
+    t.at = m.at;
+    final sees = identical(t, _cur) && _here && looking.any((f) => f());
+    if (!sees) t.fresh = true;
+    _save();
+    notifyListeners();
+    if (sees || !talks.contains(t)) return;
+    if (_here) {
+      onAway?.call(t, m.text);
+    } else if (!m.own) {
+      Notify.answered(t.id);
+    }
+  }
+
+  Future<void> _resend(AskTalk t, String q, int? g) async {
+    final open = _cur;
+    if (!talks.contains(t)) return;
+    _cur = t;
+    final f = send(q, g: g, again: true);
+    // the talk he has open stays his: the question has already taken its place in its own
+    await Future<void>.delayed(Duration.zero);
+    if (!identical(open, t)) {
+      _cur = open;
+      notifyListeners();
+    }
+    await f;
+  }
+
+  /// Waits until the app is in front again.
+  Future<void> _back() async {
+    while (!_here) {
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+  }
+
+  /// The iPhone puts an app to sleep as soon as it is left: it is asked for the half minute it grants,
+  /// so an answer on its way arrives.
+  static void _hold(bool on) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    const MethodChannel('tibyan/mosques').invokeMethod(on ? 'hold' : 'release').catchError((_) => null);
+  }
+
+  /// A greeting is answered only when there was one.
+  static String _clean(String q, String a) {
+    if (normalizeAr(q).contains('سلام')) return a;
+    final t = a.replaceFirst(RegExp(r'^\s*(?:و?عليكم السلام)(?:\s+ورحمة الله)?(?:\s+(?:تعالى\s+)?وبركاته)?\s*[.،,!:]*\s*'), '').trim();
+    return t.isEmpty ? a : t;
+  }
+
+  /// The ayah the talk is on, for a question that goes on from it («نعم»، «ومن تفسير الطبري؟»).
+  int? _same(AskTalk t, String q) {
+    final n = normalizeAr(q);
+    final said = [for (final m in t.msgs) if (!m.mine) m];
+    if (!((n.startsWith('نعم') && said.isNotEmpty && said.last.text.contains('هل تريد تفسيرها')) || _named(n).isNotEmpty || n.contains('هذه الايه') || n.contains('كلماتها') || n.contains('سبب نزولها') || n.contains('تفسير اخر') || n.contains('كتاب اخر'))) return null;
+    for (final m in t.msgs.reversed) {
+      if (m.g >= 0) return m.g;
+      if (!m.mine && !m.own) {
+        final x = RegExp(r'\[\[(\d{1,3}):(\d{1,3})\]\]').firstMatch(m.text);
+        if (x == null) continue;
+        final s = int.parse(x.group(1)!), a = int.parse(x.group(2)!);
+        if (s >= 1 && s <= 114 && a >= 1 && a <= QuranData.I.surahCount[s]) return QuranData.I.gOf(s, a);
+      }
+    }
+    return null;
+  }
+
+  static const _books = {'ميسر': 'muyassar', 'سعدي': 'saadi', 'ابن كثير': 'ibnkathir', 'طبري': 'tabari', 'بغوي': 'baghawi', 'قرطبي': 'qurtubi', 'جلالين': 'jalalayn', 'وسيط': 'waseet'};
+
+  /// The tafsirs a question names.
+  static List<String> _named(String n) => [for (final e in _books.entries) if (n.contains(e.key)) e.value];
+
+  /// The books' own words on an ayah, when that is what he asks for; null for any other question.
+  Future<String?> _fromBook(AskTalk t, int g, String q) async {
+    final n = normalizeAr(q);
+    final ay = QuranData.I.ayahs[g];
+    final place = '[[${ay.s}:${ay.a}]]';
+    final hi = t.msgs.where((m) => !m.mine && !m.own).isEmpty ? 'أهلًا بك.\n' : '';
+    if (n.contains('نزول') || n.contains('نزلت')) {
+      final why = QuranData.I.asbab[g];
+      if (why == null) return '${hi}ليس في «الصحيح المسند من أسباب النزول» للوادعي سبب نزول للآية $place.\n\nهل تريد تفسيرها؟';
+      return '${hi}سبب نزول الآية $place من «الصحيح المسند من أسباب النزول» للشيخ مقبل الوادعي:\n\n${_cutAt(why, 2600)}\n\nهل تريد تفسيرها؟';
+    }
+    final named = _named(n);
+    final more = n.startsWith('نعم') || n.contains('تفسير اخر') || n.contains('كتاب اخر');
+    final asks = named.isNotEmpty || more || ((n.contains('معن') || n.contains('تفسير') || n.contains('فسر') || n.contains('شرح')) && !n.contains('كلم') && !n.contains('غريب') && !n.contains('معاني'));
+    if (!asks) return null;
+    // what was already given of this ayah in the talk is not given again when he asks for another
+    bool given(String id) => t.msgs.any((m) => !m.mine && m.text.contains('«${TafsirService.I.byId(id).name}»') && m.text.contains(place));
+    const order = ['muyassar', 'saadi', 'ibnkathir', 'baghawi', 'tabari', 'qurtubi'];
+    final ids = named.isNotEmpty ? named.take(1).toList() : (more ? [for (final id in order) if (!given(id)) id] : [AppSettings.I.tafsirId, 'muyassar', 'saadi']);
+    for (final id in ids) {
+      try {
+        final x = (await TafsirService.I.get(id, g).timeout(const Duration(seconds: 14))).trim();
+        if (x.isEmpty) continue;
+        return '${hi}معنى الآية $place من «${TafsirService.I.byId(id).name}»:\n\n${_cutAt(x, 2600)}\n\nهل تريد تفسيرها من كتاب آخر، كابن كثير أو الطبري؟';
+      } catch (_) {}
+    }
+    if (named.isNotEmpty) return '${hi}لم أستطع فتح «${TafsirService.I.byId(named.first).name}» الآن. تأكد من الإنترنت، أو اختر تفسيرًا آخر.';
+    return null;
+  }
+
+  /// A long passage ends at the end of a sentence, and says there is more in the book.
+  static String _cutAt(String t, int n) {
+    if (t.length <= n) return t;
+    var i = t.lastIndexOf(RegExp(r'[.؟!\n]'), n);
+    if (i < n ~/ 2) i = t.lastIndexOf(' ', n);
+    return '${t.substring(0, i + 1).trim()} …\n(تتمّته في بطاقة الآية)';
+  }
+
   /// Sends a question. [g]: the ayah it was asked from («اسأل عن هذه الآية»).
-  Future<void> send(String question, {int? g}) async {
+  Future<void> send(String question, {int? g, bool again = false, bool deep = false}) async {
     final q = question.trim();
     if (q.isEmpty || busy) return;
     await load();
-    _add(AskMsg(true, q, _now));
+    // the talk it was asked in: the answer comes to it even if he has gone to another by then
+    final talk = _cur;
+    _add(AskMsg(true, q, _now, g: g ?? -1));
+    // a greeting, thanks, who the assistant is, a plain fact of the mushaf, or where a thing is in the app:
+    // answered by the app itself at once, with no server and out of no count
+    if (g == null && !deep) {
+      final hi = _greet(q) ?? _quick(q);
+      if (hi != null) {
+        _add(AskMsg(false, hi, _now, own: true));
+        return;
+      }
+    }
     // his name, when he tells it: kept on the phone and answered at once
-    final told = _nameIn(q);
+    final told = deep ? null : _nameIn(q);
     if (told != null && g == null) {
       setName(told);
       _askedName = false;
       _add(AskMsg(false, 'تشرّفت بك يا $name.\nاسألني عن أي شيء في التطبيق، أو عن معنى آية أو كلمة.', _now, own: true));
       return;
     }
-    final hi = g == null ? _greet(q) : null;
-    if (hi != null) {
-      _add(AskMsg(false, hi, _now, own: true));
+    // the question of his name was passed over for another: a later short word is not taken for a name
+    _askedName = false;
+    wide = null;
+    talk.busy = true;
+    notifyListeners();
+    _hold(true);
+    final at = g ?? ayahIn(q) ?? _same(talk, q);
+    // the meaning of an ayah, or the cause of its coming down, is given from the book itself, word for word:
+    // no assistant writes it, so nothing is added to what the scholars said
+    final book = at == null ? null : await _fromBook(talk, at, q);
+    if (book != null) {
+      talk.busy = false;
+      _came(talk, AskMsg(false, book, _now));
+      _hold(false);
       return;
     }
-    busy = true;
-    notifyListeners();
     String? answer;
     var failed = '';
     try {
-      final at = g ?? ayahIn(q);
-      final ctx = at == null ? '' : await _ctx(at);
-      final talk = [for (final m in msgs) if (!m.own) m];
-      final hist = talk.length > 9 ? talk.sublist(talk.length - 9, talk.length - 1) : talk.sublist(0, talk.length - 1);
+      final ctx = at == null ? _surahCtx(q) : await _ctx(at, q);
+      final said = [for (final m in talk.msgs) if (!m.own) m];
+      final hist = said.length > 9 ? said.sublist(said.length - 9, said.length - 1) : said.sublist(0, said.length - 1);
       final token = await Cloud.I.user?.getIdToken();
       if (token == null) {
         failed = 'auth';
@@ -446,10 +732,11 @@ class AskStore extends ChangeNotifier {
                   'q': q,
                   'name': name,
                   'hist': [for (final m in hist) {'r': m.mine ? 'u' : 'a', 'x': m.text}],
-                  'guide': askGuideText(),
+                  'guide': '$kAskRules\n\n${askGuideText()}',
                   if (ctx.isNotEmpty) 'ctx': ctx,
                 }))
             .timeout(const Duration(seconds: 50));
+
         Object? j;
         try {
           j = jsonDecode(utf8.decode(r.bodyBytes));
@@ -458,8 +745,9 @@ class AskStore extends ChangeNotifier {
           j = {'error': 'soon'};
         }
         if (j is Map && j['a'] is String && (j['a'] as String).trim().isNotEmpty) {
-          answer = (j['a'] as String).trim();
-          left = (j['left'] as num?)?.toInt();
+          answer = _clean(q, (j['a'] as String).trim());
+          _left = (j['left'] as num?)?.toInt();
+          _countOne();
         } else {
           failed = j is Map ? '${j['error'] ?? 'net'}' : 'net';
           if (j is Map && j['cap'] is num) cap = (j['cap'] as num).toInt();
@@ -468,11 +756,22 @@ class AskStore extends ChangeNotifier {
     } catch (_) {
       failed = 'net';
     }
-    busy = false;
-    if (answer != null) {
-      _add(AskMsg(false, answer, _now));
+    // cut off because he left the app while it was on its way: asked once more when he is back
+    if (failed == 'net' && !again && !_here) {
+      await _back();
+      if (talk.msgs.isNotEmpty && talk.msgs.last.mine) talk.msgs.removeLast();
+      talk.busy = false;
+      _hold(false);
+      await _resend(talk, q, g);
       return;
     }
+    talk.busy = false;
+    if (answer != null) {
+      _came(talk, AskMsg(false, answer, _now));
+      _hold(false);
+      return;
+    }
+    _hold(false);
     // the assistant could not be reached: a plain word why, and what the app's own guide says
     final why = switch (failed) {
       'auth' => 'ادخل بحسابك من «المزيد» ليجيبك المساعد الذكي.',
@@ -484,6 +783,15 @@ class AskStore extends ChangeNotifier {
       _ => 'تعذّر الوصول إلى المساعد الذكي الآن. تأكد من الإنترنت ثم أعد المحاولة.',
     };
     final near = failed == 'limit' ? const <String>[] : guideFor(q);
-    _add(AskMsg(false, near.isEmpty ? why : '$why\n\nومن دليل التطبيق:\n${near.map((e) => '- $e').join('\n')}', _now, own: true));
+    _came(talk, AskMsg(false, near.isEmpty ? why : '$why\n\nومن دليل التطبيق:\n${near.map((e) => '- $e').join('\n')}', _now, own: true));
   }
 }
+
+/// How the assistant answers, sent with every question before the app's guide.
+const String kAskRules = '''تعليمات الجواب (تُقدَّم على غيرها):
+- لا تردّ السلام إلا إن سلّم القارئ في سؤاله هذا نفسه. وفي أول جواب في المحادثة ابدأ بـ«أهلًا بك» ثم الجواب مباشرة، ولا تكرّرها بعد ذلك.
+- معنى الآية أو تفسيرها أو سبب نزولها أو غريبها: انقله من نصوص الكتب المرفقة مع السؤال وحدها، بلفظها أو باختصار لا يزيد عليها شيئًا، واذكر اسم الكتاب قبل ما تنقله منه.
+- لا تفسّر من عندك، ولا تفتِ، ولا ترجّح، ولا تستنبط حكمًا أو فائدة ليست في النص المرفق. وإن لم يكن الجواب في النص المرفق فقل: «لم أجده فيما بين يديّ من كتب التطبيق»، وفي الأحكام أحِل إلى أهل العلم.
+- بعد معنى الآية اختم بسؤال قصير واحد تعرض فيه المزيد، مثل: «هل تريد تفسيرها من كتاب آخر، كابن كثير أو الطبري؟» أو «هل تريد سبب نزولها؟» إن كان مرفقًا.
+- لا تشرح طريقة استعمال التطبيق إلا إن سأل عنها.
+- كن ودودًا واضح العبارة، قصير الجمل.''';

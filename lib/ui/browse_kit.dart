@@ -112,14 +112,15 @@ class DarkHead extends StatelessWidget {
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
           stops: const [0, 0.55, 1],
+          // plain as the other cards, with only a breath of the app's colour at one corner
           colors: [
-            Color.alphaBlend(t.withValues(alpha: dark ? 0.28 : 0.17), face),
-            Color.alphaBlend(t.withValues(alpha: dark ? 0.12 : 0.06), face),
+            Color.alphaBlend(t.withValues(alpha: dark ? 0.10 : 0.045), face),
+            Color.alphaBlend(t.withValues(alpha: dark ? 0.04 : 0.012), face),
             face,
           ],
         ),
-        border: Border.all(color: t.withValues(alpha: dark ? 0.24 : 0.15)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06), blurRadius: 18, offset: const Offset(0, 8))],
+        border: Border.all(color: t.withValues(alpha: dark ? 0.14 : 0.07)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.05), blurRadius: 18, offset: const Offset(0, 8))],
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
@@ -158,43 +159,12 @@ class GoldButton extends StatelessWidget {
   final double height;
   const GoldButton({super.key, required this.label, this.icon, this.onTap, this.height = 52});
   @override
-  Widget build(BuildContext context) {
-    final fill = brownOf(context);
-    final on = ThemeData.estimateBrightnessForColor(fill) == Brightness.dark ? Colors.white : const Color(0xFF1F1B14);
-    return Pulse(
-      low: 0.97,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(height / 2),
-          gradient: LinearGradient(
-              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(fill, Colors.white, 0.14)!.withValues(alpha: 0.90), fill.withValues(alpha: 0.80)]),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 0.8),
-          boxShadow: [BoxShadow(color: fill.withValues(alpha: 0.20), blurRadius: 12, offset: const Offset(0, 5))],
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(height / 2),
-            onTap: onTap == null
-                ? null
-                : () {
-                    HapticFeedback.selectionClick();
-                    onTap!();
-                  },
-            child: SizedBox(
-              height: height,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (icon != null) ...[Icon(icon, size: 21, color: on), const SizedBox(width: 8)],
-                Flexible(
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: on)),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SoftButton(label: label, icon: icon, height: height, onTap: onTap == null
+      ? null
+      : () {
+          HapticFeedback.selectionClick();
+          onTap!();
+        });
 }
 
 /// What tells one test from another wherever it shows: its own mark and colour, its name, and a line

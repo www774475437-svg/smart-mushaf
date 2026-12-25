@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
@@ -267,10 +268,56 @@ Future<void> openDurraSource(BuildContext context, Durra d) async {
 
 /// A piece of this page made small, as if a picture had been taken of it: its own rows in its own colours,
 /// shrunk, and melting away at the foot. It is only looked at; a press on it belongs to what holds it.
-class DurarMini extends StatelessWidget {
+class DurarMini extends StatefulWidget {
   final List<Durra> items;
   final double height;
   const DurarMini(this.items, {super.key, this.height = 196});
+  @override
+  State<DurarMini> createState() => _DurarMiniState();
+}
+
+/// The quotes turn under the finger, one after another; at the last (or the first) the pull goes on to the
+/// page the card stands in. Left alone it rises a hair and settles, so it is seen that more lies under it;
+/// it stops once he has turned it himself.
+class _DurarMiniState extends State<DurarMini> {
+  final _pc = PageController();
+  Timer? _beat;
+  int _nods = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _beat = Timer.periodic(const Duration(seconds: 5), (_) => _nod());
+  }
+
+  Future<void> _nod() async {
+    if (!mounted || widget.items.length < 2 || !_pc.hasClients) return;
+    if (!TickerMode.of(context) || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (_nods++ >= 3) {
+      _beat?.cancel();
+      return;
+    }
+    if (_pc.offset != 0) return;
+    await _pc.animateTo(13, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
+    if (mounted && _pc.hasClients && _pc.offset < 20) await _pc.animateTo(0, duration: const Duration(milliseconds: 420), curve: Curves.easeOutBack);
+  }
+
+  @override
+  void dispose() {
+    _beat?.cancel();
+    _pc.dispose();
+    super.dispose();
+  }
+
+  /// What is pulled past the ends moves the page round the card.
+  bool _past(OverscrollNotification n) {
+    final p = Scrollable.maybeOf(context)?.position;
+    if (p != null && p.hasContentDimensions) {
+      p.jumpTo((p.pixels + n.overscroll).clamp(p.minScrollExtent, p.maxScrollExtent));
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     const k = 0.72;
@@ -279,26 +326,38 @@ class DurarMini extends StatelessWidget {
     return LayoutBuilder(builder: (c, box) {
       final w = box.maxWidth / k;
       return Container(
-        height: height,
+        height: widget.height,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: bg, borderRadius: r, border: Border.all(color: _line(c))),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: r,
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg.withValues(alpha: 0), bg.withValues(alpha: 0), bg.withValues(alpha: 0.96)], stops: const [0, 0.66, 1]),
-        ),
-        child: IgnorePointer(
-          child: OverflowBox(
-            alignment: Alignment.topCenter,
-            minWidth: w,
-            maxWidth: w,
-            minHeight: 0,
-            maxHeight: double.infinity,
-            child: Transform.scale(
-              scale: k,
-              alignment: Alignment.topCenter,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [for (final d in items) DurraRow(d, open: false)]),
+        child: NotificationListener<OverscrollNotification>(
+          onNotification: _past,
+          child: Listener(
+            onPointerDown: (_) => _beat?.cancel(),
+            child: PageView.builder(
+              controller: _pc,
+              scrollDirection: Axis.vertical,
+              physics: const ClampingScrollPhysics(),
+              itemCount: widget.items.length,
+              itemBuilder: (c, i) => Container(
+                clipBehavior: Clip.hardEdge,
+                decoration: BoxDecoration(color: bg),
+                foregroundDecoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg.withValues(alpha: 0), bg.withValues(alpha: 0), bg.withValues(alpha: 0.96)], stops: const [0, 0.72, 1]),
+                ),
+                child: IgnorePointer(
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minWidth: w,
+                    maxWidth: w,
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    child: Transform.scale(
+                      scale: k,
+                      alignment: Alignment.topCenter,
+                      child: Material(type: MaterialType.transparency, child: DurraRow(widget.items[i], open: false)),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

@@ -243,7 +243,27 @@ class MosqueSearchChannel: NSObject, FlutterPlugin {
     return s
   }
 
+  // the half minute the system grants an app that was left, so an answer on its way arrives
+  private var held: UIBackgroundTaskIdentifier = .invalid
+  private func letGo() {
+    if held != .invalid {
+      UIApplication.shared.endBackgroundTask(held)
+      held = .invalid
+    }
+  }
+
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    if call.method == "hold" {
+      letGo()
+      held = UIApplication.shared.beginBackgroundTask(withName: "ask") { [weak self] in self?.letGo() }
+      result(nil)
+      return
+    }
+    if call.method == "release" {
+      letGo()
+      result(nil)
+      return
+    }
     if call.method == "mark" {
       result(mark())
       return

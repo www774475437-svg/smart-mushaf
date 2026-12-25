@@ -116,8 +116,33 @@ class Notify {
     5: '﴿وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ وَإِنَّهَا لَكَبِيرَةٌ إِلَّا عَلَى الْخَاشِعِينَ﴾',
   };
 
+  /// Opens the talk whose answer an alert told of.
+  static void Function(String id)? onAsk;
+
+  /// «اسأل تبيان» answered while the app was not in front: only that it answered, not what it said.
+  static Future<void> answered(String id) async {
+    if (!supported || !_ready) return;
+    try {
+      await _plugin.show(
+        72,
+        tr('اسأل تبيان'),
+        tr('أُجيب عن سؤالك. اضغط هنا لعرض الإجابة.'),
+        const NotificationDetails(
+          android: AndroidNotificationDetails('ask', 'اسأل تبيان', channelDescription: 'وصول جواب سؤالك', importance: Importance.high, priority: Priority.high),
+          iOS: DarwinNotificationDetails(),
+        ),
+        payload: 'ask:$id',
+      );
+    } catch (_) {}
+  }
+
   /// The alert carries only the first half minute of the adhan; a touch on it plays it whole.
   static void _tapped(String? payload) {
+    if (payload != null && payload.startsWith('ask:')) {
+      final id = payload.substring(4);
+      Future.delayed(const Duration(milliseconds: 900), () => onAsk?.call(id));
+      return;
+    }
     if (payload == null || !payload.startsWith('adhan:')) return;
     final id = payload.substring(6);
     final name = kAlertSounds[id];

@@ -1,3 +1,9 @@
+import 'package:smart_mushaf/ui/about_screen.dart';
+import 'package:smart_mushaf/ui/reader.dart';
+import 'package:smart_mushaf/data/browse_data.dart';
+import 'package:smart_mushaf/services/prayer_ctl.dart';
+import 'package:smart_mushaf/ui/adhkar.dart';
+import 'package:smart_mushaf/ui/prayer_screen.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -284,6 +290,26 @@ void main() {
           const AskMsg(false, 'اضغط على الكلمة **مرتين** في صفحة المصحف، فتظهر بطاقة «غريب القرآن» بمعناها.\n\n- للتفسير كاملًا: اضغط على الآية ضغطة مطوّلة.\n- ومن أعظم الآيات [[2:255]] فجرّب عليها.', 3),
         ]);
       expect(a.guideFor('كيف أبدأ ختمة؟').isNotEmpty, isTrue);
+      // what the app answers by itself, at once
+      {
+        final keep = a.msgs.toList();
+        final was = a.name;
+        for (final (q, has) in const [
+          ('بارك الله فيك', 'وفيك بارك الله'), ('ما اسمك', 'مساعد تبيان'), ('من طورك', 'الأثري'), ('كيف أبدأ ختمة؟', 'ختمة'), ('كم آيات سورة الكهف؟', '110'), ('السلام عليكم', 'وعليكم السلام'), ('كيف حالك', 'الحمد لله'),
+        ]) {
+          a.setName('');
+          a.msgs.clear();
+          a.welcome();
+          await t.runAsync(() => a.send(q));
+          if (!a.msgs.last.text.contains(has) || a.name.isNotEmpty) debugPrint('PEEK quick: $q => ${a.msgs.last.text} (${a.name})');
+        }
+        a.msgs.clear();
+        a.welcome();
+        a.setName(was);
+        a.msgs
+          ..clear()
+          ..addAll(keep);
+      }
       expect(a.ayahIn('ما معنى آية الكرسي'), QuranData.I.gOf(2, 255));
       expect(a.ayahIn('تفسير البقرة 7'), QuranData.I.gOf(2, 7));
       // «لم أفهم، أرني»: the words of a question choose the picture of its page, with no assistant
@@ -295,6 +321,32 @@ void main() {
       await save('ask_talk');
       await open(const AskScreen(), dark: true);
       await save('ask_talk_dark');
+      // a question on an ayah: the ayah over it, and the book's own words under it
+      try {
+        final g = QuranData.I.gOf(2, 19);
+        final keep = a.msgs.toList();
+        a.msgs
+          ..clear()
+          ..addAll([
+            AskMsg(true, 'ما معنى هذه الآية؟', 2, g: g),
+            const AskMsg(false, 'أهلًا بك.\nمعنى الآية [[2:19]] من «التفسير الميسر»:\n\n(هنا نص التفسير كما هو في الكتاب، بلا زيادة ولا نقص.)\n\nهل تريد تفسيرها من كتاب آخر، كابن كثير أو الطبري؟', 3),
+          ]);
+        a.talks.add(AskTalk('t9', 1, [const AskMsg(true, 'كيف أبدأ ختمة؟', 1)], false, '', true));
+        await open(const AskScreen());
+        await save('ask_ayah');
+        await open(Scaffold(body: SingleChildScrollView(child: AskPaper(ask: a.msgs[0], answer: a.msgs[1]))));
+        await save('ask_paper');
+        await open(Scaffold(body: Stack(children: [AskNotice(text: 'معنى الآية البقرة: 19 من «التفسير الميسر»: هنا بداية الجواب، ثم يُقطع الكلام ليضغط عليها فيرى بقيته كاملة في محادثتها', onOpen: () {}, onClose: () {})])));
+        await save('ask_notice');
+        await t.pump(const Duration(seconds: 8));
+        await t.pump(const Duration(seconds: 1));
+        a.talks.removeWhere((x) => x.id == 't9');
+        a.msgs
+          ..clear()
+          ..addAll(keep);
+      } catch (e) {
+        debugPrint('PEEK ask ayah: $e');
+      }
       // «محادثاتي»: his talks kept on the phone, opened from the head of the page
       a.talks.add(AskTalk('t2', 1, [const AskMsg(true, 'كيف أبدأ ختمة؟', 1)]));
       a.talks.add(AskTalk('t3', 2, [const AskMsg(true, 'ما معنى آية الكرسي؟', 2)], true));
@@ -510,6 +562,41 @@ void main() {
       } catch (e) {
         debugPrint('PEEK rim: $e');
       }
+      try {
+        qiblaStill = true;
+        PrayerCtl.I.setPlace(42.39, -83.05, 'هامترامك');
+        for (final i in const [0, 2, 3, 5]) {
+          PrayerCtl.I.alert[i] = true;
+        }
+        PrayerCtl.I.alert[4] = false;
+        AppSettings.I.setText('notifOk', '1');
+        await open(const PrayerScreen());
+        await save('prayer');
+      } catch (e) {
+        debugPrint('PEEK prayer: $e');
+      }
+      try {
+        await t.runAsync(() => AdhkarData.I.load());
+        await t.runAsync(() => FiqhBook.I.load());
+        await open(DhikrScreen(cat: AdhkarData.I.cats[0]));
+        await save('dhikr');
+        await open(DhikrScreen(cat: AdhkarData.I.cats.firstWhere((c) => c.items.length == 1)));
+        await save('dhikr_one');
+      } catch (e) {
+        debugPrint('PEEK dhikr: $e');
+      }
+      try {
+        AppSettings.I.showPageFrame = true;
+        await open(Scaffold(body: SafeArea(child: MushafPage(page: 1, expand: true, onLongPress: (_) {}))));
+        await save('paper');
+        AppSettings.I.showPageFrame = false;
+      } catch (e) {
+        debugPrint('PEEK paper: $e');
+      }
+      await open(const Scaffold(body: Center(child: SprigMark(size: 260))));
+      await save('sprig');
+      await open(const Scaffold(body: Column(mainAxisAlignment: MainAxisAlignment.center, children: [KaabaGlyph(size: 150, color: Color(0xFF1F1B14)), SizedBox(height: 40), KaabaGlyph(size: 28, color: Color(0xFF82602E))])));
+      await save('kaaba_mark');
       await open(const Scaffold(body: QiblaPeek()));
       await save('qibla_dial');
       // the search: the assistant's row, the ayah named outright, the surahs and the ayahs

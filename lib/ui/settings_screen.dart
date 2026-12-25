@@ -406,7 +406,7 @@ class SettingsScreen extends StatelessWidget {
           icon: Sf.crop_square_rounded,
           color: kGold,
           title: tr('إطار الصفحة'),
-          subtitle: tr('الزخرفة حول صفحة المصحف'),
+          subtitle: tr('حافة أوراق المصحف على طرف الصفحة'),
           trailing: Switch(value: st.showPageFrame, onChanged: (v) => st.showPageFrame = v),
           onTap: () => st.showPageFrame = !st.showPageFrame,
         ),

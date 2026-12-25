@@ -427,7 +427,7 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                       ),
                       const SizedBox(width: 8),
                       Material(
-                        color: paneInk(context).withValues(alpha: 0.10),
+                        color: paneInk(context).withValues(alpha: 0.055),
                         borderRadius: BorderRadius.circular(16),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
@@ -435,7 +435,7 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(Sf.near_me_rounded, size: 13, color: paneTone(context)),
+                              Icon(Sf.near_me_rounded, size: 13, color: paneInk(context)),
                               const SizedBox(width: 5),
                               ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 132),
@@ -460,19 +460,19 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                             height: 94,
                             child: CircularProgressIndicator(
                               value: gone,
-                              strokeWidth: 7,
+                              strokeWidth: 5,
                               strokeCap: StrokeCap.round,
-                              color: paneTone(context),
-                              backgroundColor: paneInk(context).withValues(alpha: 0.12),
+                              color: paneInk(context),
+                              backgroundColor: paneInk(context).withValues(alpha: 0.08),
                             ),
                           ),
-                          Icon(kPrayerIcons[ni], color: paneTone(context), size: 30),
+                          PrayerMark(ni, size: 34, color: paneInk(context)),
                         ]),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(tr('الصلاة القادمة'), style: TextStyle(color: paneTone(context), fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.4)),
+                          Text(tr('الصلاة القادمة'), style: TextStyle(color: softInk(context), fontSize: 13, fontWeight: FontWeight.w700, height: 1.4)),
                           Text(tr(PrayerTimes.names[ni]),
                               style: TextStyle(color: paneInk(context), fontSize: 24, fontWeight: FontWeight.w800, height: 1.4)),
                           FittedBox(
@@ -481,8 +481,8 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                             child: Text(_left(nx.$2.difference(now)),
                                 textDirection: TextDirection.ltr,
                                 style: TextStyle(
-                                    color: paneTone(context),
-                                    fontSize: 40,
+                                    color: paneInk(context),
+                                    fontSize: 42,
                                     fontWeight: FontWeight.w800,
                                     height: 1.25,
                                     fontFeatures: [FontFeature.tabularFigures()])),
@@ -505,20 +505,20 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                           margin: const EdgeInsets.symmetric(horizontal: 2),
                           padding: const EdgeInsets.only(top: 8),
                           decoration: BoxDecoration(
-                            color: today && i == ni ? brown.withValues(alpha: 0.12) : null,
-                            borderRadius: BorderRadius.circular(12),
+                            color: today && i == ni ? paneInk(context).withValues(alpha: 0.055) : null,
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           child: Column(children: [
-                            Icon(kPrayerIcons[i], size: 19, color: today && i == ni ? brown : softInk(context)),
+                            PrayerMark(i, size: 22, color: today && i == ni ? paneInk(context) : softInk(context)),
                             const SizedBox(height: 4),
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(PrayerTimes.names[i],
                                   style: TextStyle(
                                       fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: today && i == ni ? FontWeight.w800 : FontWeight.w600,
                                       // what has passed today is quieter than what is to come
-                                      color: today && i == ni ? brown : (today && i < ni ? softInk(context) : null))),
+                                      color: today && i < ni ? softInk(context) : null)),
                             ),
                             const SizedBox(height: 2),
                             FittedBox(
@@ -527,7 +527,7 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                                   style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,
-                                      color: today && i == ni ? brown : (today && i < ni ? softInk(context) : null),
+                                      color: today && i < ni ? softInk(context) : null,
                                       fontFeatures: const [FontFeature.tabularFigures()])),
                             ),
                             if (i == 1)
@@ -548,18 +548,12 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                                           HapticFeedback.selectionClick();
                                           c.setAlert(i, !c.alert[i]);
                                         },
-                                        child: AnimatedContainer(
-                                          duration: const Duration(milliseconds: 220),
-                                          curve: Curves.easeOutCubic,
-                                          width: 32,
-                                          height: 32,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: c.alert[i] ? brown : (isDark(context) ? Colors.white : Colors.black).withValues(alpha: 0.06),
-                                            boxShadow: c.alert[i] ? [BoxShadow(color: brown.withValues(alpha: 0.28), blurRadius: 8, offset: const Offset(0, 3))] : null,
-                                          ),
+                                        // a bell alone, no plate under it: dark when it will sound, crossed and pale when not
+                                        child: SizedBox(
+                                          width: 44,
+                                          height: 40,
                                           child: Icon(c.alert[i] ? Sf.notifications_active_rounded : Sf.notifications_off_outlined,
-                                              color: c.alert[i] ? (isDark(context) ? Colors.black : Colors.white) : softInk(context), size: 16),
+                                              color: c.alert[i] ? paneInk(context) : softInk(context).withValues(alpha: 0.7), size: 18),
                                         ),
                                       ),
                                     ),
@@ -590,6 +584,71 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
       ),
     );
   }
+}
+
+/// The mark of a prayer's hour, a different one for each: the first light on the horizon, the sun rising out
+/// of it, the sun full at noon, the sun leaning in the afternoon, the sun gone under, and the crescent.
+class PrayerMark extends StatelessWidget {
+  final int i;
+  final double size;
+  final Color color;
+  const PrayerMark(this.i, {super.key, this.size = 22, required this.color});
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _HourPaint(i, color)));
+}
+
+class _HourPaint extends CustomPainter {
+  final int i;
+  final Color color;
+  _HourPaint(this.i, this.color);
+  @override
+  void paint(Canvas c, Size z) {
+    final s = z.width;
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.075
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final full = Paint()..color = color;
+    Offset o(double x, double y) => Offset(s * x, s * y);
+    void rays(Offset m, double a, double b, Iterable<double> degs) {
+      for (final d in degs) {
+        final u = Offset(math.cos(d * math.pi / 180), math.sin(d * math.pi / 180));
+        c.drawLine(m + u * (s * a), m + u * (s * b), pen);
+      }
+    }
+
+    void ground() => c.drawLine(o(0.10, 0.74), o(0.90, 0.74), pen);
+    switch (i) {
+      case 0: // the first light: a low bow over the horizon
+        ground();
+        c.drawArc(Rect.fromCircle(center: o(0.5, 0.74), radius: s * 0.20), math.pi, math.pi, false, pen);
+        c.drawArc(Rect.fromCircle(center: o(0.5, 0.74), radius: s * 0.37), math.pi * 1.12, math.pi * 0.76, false, pen);
+      case 1: // rising
+        ground();
+        c.drawArc(Rect.fromCircle(center: o(0.5, 0.74), radius: s * 0.20), math.pi, math.pi, true, full);
+        rays(o(0.5, 0.74), 0.33, 0.45, const [200, 235, 270, 305, 340]);
+      case 2: // noon
+        c.drawCircle(o(0.5, 0.5), s * 0.19, full);
+        rays(o(0.5, 0.5), 0.32, 0.44, [for (var k = 0; k < 8; k++) k * 45.0]);
+      case 3: // the afternoon: the sun leaning, its shadow long
+        c.drawCircle(o(0.62, 0.36), s * 0.17, pen);
+        c.drawLine(o(0.10, 0.84), o(0.60, 0.84), pen);
+        c.drawLine(o(0.40, 0.62), o(0.14, 0.84), pen);
+      case 4: // gone under
+        ground();
+        c.drawArc(Rect.fromCircle(center: o(0.5, 0.74), radius: s * 0.20), math.pi, math.pi, true, full);
+        c.drawLine(o(0.5, 0.14), o(0.5, 0.40), pen);
+        c.drawPath(Path()..moveTo(s * 0.38, s * 0.29)..lineTo(s * 0.5, s * 0.41)..lineTo(s * 0.62, s * 0.29), pen);
+      default: // night
+        c.drawPath(
+            Path.combine(PathOperation.difference, Path()..addOval(Rect.fromCircle(center: o(0.48, 0.52), radius: s * 0.36)), Path()..addOval(Rect.fromCircle(center: o(0.64, 0.38), radius: s * 0.31))), full);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HourPaint o) => o.i != i || o.color != color;
 }
 
 /// A small dial: north on top, and a hand toward the qibla.

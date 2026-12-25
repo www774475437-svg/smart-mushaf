@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide MaterialPageRoute;
+import 'ui/ask.dart' show wireAsk;
 import 'ui/page_route.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -306,6 +307,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     AudioCtl.I.addListener(_onAudio);
     majlisVisible.addListener(_onMajlis);
     MajlisStore.I.load();
+    wireAsk();
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (Demo.on) {

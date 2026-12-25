@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
@@ -663,7 +664,8 @@ class DmScreen extends StatelessWidget {
           child: StreamBuilder(
             stream: c.dmStream(who),
             builder: (context, sn) {
-              final docs = sn.data?.docs ?? const [];
+              // a registration in the contest is no message: it stands in its own part of the developer's inbox
+              final docs = [for (final d in sn.data?.docs ?? const []) if (!'${d.data()['text'] ?? ''}'.startsWith(_regHead)) d];
               if (docs.isEmpty) {
                 return Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('اكتب اقتراحك أو ملاحظتك، وتصل إلى المطوّر.'), textAlign: TextAlign.center, style: TextStyle(color: softInk(context)))));
               }
@@ -704,58 +706,140 @@ class DmScreen extends StatelessWidget {
   }
 }
 
-/// The developer's inbox: every reader who wrote, the waiting ones marked.
-class InboxScreen extends StatelessWidget {
+/// The developer's inbox, in three parts: what readers wrote to him, those who registered in the contest
+/// (each with his land, his mark and when), and the winners who sent the way to reach them.
+class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
   @override
-  Widget build(BuildContext context) {
-    final c = Cloud.I;
-    return Scaffold(
-      appBar: GlassAppBar(title: Text(tr('الرسائل'))),
-      body: StreamBuilder(
-        stream: c.inboxStream(),
+  State<InboxScreen> createState() => _InboxScreenState();
+}
+
+const _regHead = 'تسجيل في مسابقة العمرة', _winHead = 'فائز في مسابقة العمرة';
+
+class _InboxScreenState extends State<InboxScreen> {
+  int _tab = 0;
+  final _c = Cloud.I;
+  late final _inbox = _c.inboxStream();
+  late final _people = FirebaseFirestore.instance.collection('umrah').orderBy('at', descending: true).limit(200).snapshots();
+
+  // in the first days a registration came as a message: such a talk is not among the messages unless
+  // something else was written in it
+  final _other = <String, Future<String?>>{};
+  Future<String?> _said(String who) => _other.putIfAbsent(who, () async {
+        try {
+          for (final d in (await _c.dmStream(who).first).docs) {
+            final t = '${d.data()['text'] ?? ''}';
+            if (d.data()['dev'] != true && !t.startsWith(_regHead) && !t.startsWith(_winHead)) return t;
+          }
+        } catch (_) {}
+        return null;
+      });
+
+  Widget _talk(BuildContext context, String id, Map<String, dynamic> m, {String? last}) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: SoftCard(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DmScreen(who: id, name: '${m['name'] ?? 'قارئ'}'))),
+          child: Row(children: [
+            DurarAvatarLite('${m['name'] ?? 'ق'}'),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${m['name'] ?? 'قارئ'}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                Text(last ?? '${m['last'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: softInk(context))),
+              ]),
+            ),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(tr(_ago((m['at'] as num?)?.toInt() ?? 0)), style: TextStyle(fontSize: 11.5, color: softInk(context))),
+              if (m['wait'] == true && last == null)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(color: brownOf(context).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                  child: Text(tr('ينتظر ردّك'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: brownOf(context))),
+                ),
+            ]),
+          ]),
+        ),
+      );
+
+  Widget _none(String t) => Padding(padding: const EdgeInsets.only(top: 80), child: Center(child: Text(tr(t), style: TextStyle(color: softInk(context)))));
+
+  Widget _registered() => StreamBuilder(
+        stream: _people,
         builder: (context, sn) {
           final docs = sn.data?.docs ?? const [];
-          if (docs.isEmpty) return Center(child: Text(tr('لا رسائل بعد.'), style: TextStyle(color: softInk(context))));
-          final wait = docs.where((d) => d.data()['wait'] == true).length;
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 40), children: [
+          if (docs.isEmpty) return _none(sn.hasData ? 'لم يسجّل أحد بعد.' : 'جارٍ التحميل…');
+          final n = DateTime.now();
+          final day0 = DateTime(n.year, n.month, n.day).millisecondsSinceEpoch;
+          final today = docs.where((d) => ((d.data()['at'] as num?)?.toInt() ?? 0) >= day0).length;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
-              child: Text('${docs.length} ${tr('محادثة')} • $wait ${tr('تنتظر ردّك')}', style: TextStyle(color: softInk(context))),
+              child: Text('${ar(docs.length)} ${tr('مسجّل')} • ${tr('اليوم')} ${ar(today)}', style: TextStyle(color: softInk(context))),
             ),
-            for (final d in docs)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: SoftCard(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DmScreen(who: d.id, name: '${d.data()['name'] ?? 'قارئ'}'))),
-                  child: Row(children: [
-                    DurarAvatarLite('${d.data()['name'] ?? 'ق'}'),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${d.data()['name'] ?? 'قارئ'}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                        Text('${d.data()['last'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: softInk(context))),
+            SoftCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(children: [
+                for (final (i, d) in docs.indexed) ...[
+                  if (i > 0) Divider(height: 1, indent: 70, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DmScreen(who: d.id, name: '${d.data()['n'] ?? 'قارئ'}'))),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+                      child: Row(children: [
+                        DurarAvatarLite('${d.data()['n'] ?? 'ق'}'),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${d.data()['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                            Text(['${d.data()['c'] ?? ''}'.trim(), '${d.data()['r'] ?? ''}'.toUpperCase()].where((x) => x.isNotEmpty).join(' • '), style: TextStyle(fontSize: 12.5, color: softInk(context))),
+                          ]),
+                        ),
+                        Text(tr(_ago((d.data()['at'] as num?)?.toInt() ?? 0)), style: TextStyle(fontSize: 11.5, color: softInk(context))),
                       ]),
                     ),
-                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text(tr(_ago((d.data()['at'] as num?)?.toInt() ?? 0)), style: TextStyle(fontSize: 11.5, color: softInk(context))),
-                      if (d.data()['wait'] == true)
-                        Container(
-                          margin: const EdgeInsets.only(top: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                          decoration: BoxDecoration(color: brownOf(context).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
-                          child: Text(tr('ينتظر ردّك'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: brownOf(context))),
-                        ),
-                    ]),
-                  ]),
-                ),
-              ),
+                  ),
+                ],
+              ]),
+            ),
           ]);
         },
-      ),
-    );
-  }
+      );
+
+  Widget _talks({required bool winners}) => StreamBuilder(
+        stream: _inbox,
+        builder: (context, sn) {
+          final all = sn.data?.docs ?? const [];
+          bool head(Map<String, dynamic> m, String h) => '${m['last'] ?? ''}'.startsWith(h);
+          final docs = [for (final d in all) if (winners == head(d.data(), _winHead)) d];
+          if (docs.isEmpty) return _none(winners ? 'لم يرسل فائز وسيلة التواصل معه بعد.' : 'لا رسائل بعد.');
+          final plain = [for (final d in docs) if (winners || !head(d.data(), _regHead)) d];
+          final wait = plain.where((d) => d.data()['wait'] == true).length;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (plain.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+                child: Text('${plain.length} ${tr('محادثة')} • $wait ${tr('تنتظر ردّك')}', style: TextStyle(color: softInk(context))),
+              ),
+            for (final d in plain) _talk(context, d.id, d.data()),
+            if (!winners)
+              for (final d in docs)
+                if (head(d.data(), _regHead))
+                  FutureBuilder<String?>(future: _said(d.id), builder: (context, x) => x.data == null ? const SizedBox.shrink() : _talk(context, d.id, d.data(), last: x.data)),
+          ]);
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: GlassAppBar(title: Text(tr('الرسائل'))),
+        body: ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 40), children: [
+          Seg<int>(values: const [0, 1, 2], selected: _tab, label: (i) => const ['الرسائل', 'المسجّلون', 'الفائزون'][i], onChanged: (i) => setState(() => _tab = i)),
+          const SizedBox(height: 14),
+          if (_tab == 1) _registered() else _talks(winners: _tab == 2),
+        ]),
+      );
 }
 
 class DurarAvatarLite extends StatelessWidget {
@@ -792,7 +876,7 @@ class DevBoxScreen extends StatelessWidget {
                       icon: Sf.mark_email_unread_outlined,
                       color: const Color(0xFF2F6C8A),
                       title: tr('الرسائل'),
-                      subtitle: tr('رسائل القرّاء واقتراحاتهم، وردّك عليها'),
+                      subtitle: tr('رسائل القرّاء، والمسجّلون في المسابقة، والفائزون'),
                       onTap: () => go(const InboxScreen())),
                   GroupTile(
                       icon: Sf.flag_outlined,

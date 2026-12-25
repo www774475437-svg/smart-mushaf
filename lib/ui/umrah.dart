@@ -19,11 +19,13 @@ import '../services/umrah_pts.dart';
 import '../services/settings.dart';
 import 'account.dart';
 import 'browse_kit.dart';
+import 'durar_account.dart' show SignInPane;
 import 'common.dart';
 import 'adhkar.dart';
 import 'page_route.dart';
 import 'quiz.dart';
 import 'reciters_screen.dart';
+import 'search.dart';
 import 'tasmee.dart';
 
 /// One who reached the draw: his name, his land, his chances, how many of those who joined by him did so with an account, how many joined by him, and his own points of use.
@@ -52,7 +54,7 @@ class UmrahStats {
 }
 
 /// The prizes, in the order the draw gives them.
-const List<String> kUmrahPrizes = ['عمرة كاملة', 'تأشيرة عمرة', '100 دولار', '100 دولار'];
+const List<String> kUmrahPrizes = ['عمرة كاملة', 'تأشيرة عمرة', '100 دولار'];
 
 /// Those who take part in the contest, as everyone sees them: a name and a land, nothing else. What
 /// the developer needs to reach a winner goes to him alone, by a message.
@@ -230,16 +232,19 @@ class UmrahPeople {
     }
   }
 
-  static Future<void> add(String name, String land, String code) async {
+  static Future<String?> add(String name, String land, String code) async {
     // his own name is among the last now: they are read anew the next time
     _lateAt = 0;
     try {
       (await SharedPreferences.getInstance()).setInt('umrahLateAt', 0);
     } catch (_) {}
     try {
-      if (!Cloud.I.signedIn) return;
-      await FirebaseFirestore.instance.collection('umrah').doc(Cloud.I.uid).set({'n': name, 'c': land, 'r': code, 'at': DateTime.now().millisecondsSinceEpoch});
-    } catch (_) {}
+      if (!Cloud.I.signedIn) return 'ادخل بحسابك أولًا';
+      await FirebaseFirestore.instance.collection('umrah').doc(Cloud.I.uid).set({'n': name, 'c': land, 'r': code, 'at': DateTime.now().millisecondsSinceEpoch}).timeout(const Duration(seconds: 20));
+      return null;
+    } catch (_) {
+      return 'تعذّر الإرسال. تحقّق من الإنترنت.';
+    }
   }
 
   /// His score has reached the draw: his name stands among «دخلوا السحب».
@@ -411,12 +416,30 @@ class _UmrahScreenState extends State<UmrahScreen> {
     super.dispose();
   }
 
+  bool _asking = false;
   void _again() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // he has just entered with his account: if he registered before, his place comes back
+    if (!_done && !_asking && Cloud.I.signedIn) _bring();
+  }
+
+  Future<bool> _bring() async {
+    _asking = true;
+    final back = await Refs.restore();
+    if (!mounted) return back;
+    _asking = back;
+    if (back) {
+      await _load();
+      UmrahPts.watchUse();
+      if (mounted) toast(context, tr('عاد تسجيلك السابق ودرجتك'));
+    }
+    return back;
   }
 
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
+    if ((p.getString('umrahName') ?? '').isEmpty && UmrahPeople.peek == null) await Refs.restore();
     final c = await Refs.code();
     if (!mounted) return;
     setState(() {
@@ -485,13 +508,17 @@ class _UmrahScreenState extends State<UmrahScreen> {
     if (!Cloud.I.signedIn) return toast(context, tr('ادخل بحسابك أولًا'));
     final by = _by.text.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9_-]'), '');
     setState(() => _busy = true);
-    final err = await Cloud.I.dmSend(Cloud.I.uid, 'تسجيل في مسابقة العمرة\nالاسم: $name\nالبلد: $land\nرمز رابطه: $_code${by.length >= 4 ? '\nدعاه: $by' : ''}');
+    // registered before with this account: that place comes back, and no second one is made
+    if (await _bring()) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    final err = await UmrahPeople.add(name, land, _code);
     if (!mounted) return;
     if (err != null) {
       setState(() => _busy = false);
       return toast(context, tr(err));
     }
-    await UmrahPeople.add(name, land, _code);
     if (by.length >= 4) await Refs.setFrom(by);
     await Refs.settle();
     UmrahPts.watchUse();
@@ -635,7 +662,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         if (DateTime.tryParse(ad.ends.trim()) != null) '${tr('آخر يوم للمشاركة')}: ${ad.ends.trim()}',
         if (ad.drawTime != null) '${tr('إعلان الفائزين')}: ${_when(ad.drawAt)} ${tr('بتوقيت مكة المكرمة')}',
         tr('المشاركة مجانية ولا يُشترط فيها شراء شيء، وهي لكل من نزّل التطبيق وسجّل اسمه وبلده.'),
-        tr('الجوائز أربع: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار لكل من الفائزَين الثالث والرابع.'),
+        tr('الجوائز ثلاث: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار للفائز الثالث.'),
         tr('يراسل المطوّر الفائز من داخل التطبيق، ويضيف الفائز عند جائزته وسيلة التواصل معه.'),
         tr('من تحايل لزيادة درجته، كتكرار التسجيل أو التسجيل بأسماء وهمية، أُخرج من المسابقة.'),
       ];
@@ -900,19 +927,16 @@ class _UmrahScreenState extends State<UmrahScreen> {
         );
     return SoftCard(
       radius: 28,
-      tint: _cInvite,
       padding: EdgeInsets.zero,
       child: Stack(children: [
-        // fine rings at the card's far corner, as the circling round the House
-        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Rings(brown.withValues(alpha: isDark(context) ? 0.16 : 0.11), const Alignment(-1.25, -1.5), 12, 0.13)))),
         Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           ProgressRing(
             value: _loading ? 0 : t.toDouble(),
-            size: 92,
-            stroke: 8,
+            size: 96,
+            stroke: 9,
             color: near,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(ch == 0 ? '${(t * 100).round()}%' : ar(ch), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink, height: 1.2)),
@@ -932,7 +956,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   n >= _top
                       ? tr('بلغتَ أعلى درجة')
                       : (ch == 0 ? '${tr('بقي')} ${_n(next - n)} ${tr('لتدخل السحب')}' : '${tr('أنت في السحب')} • ${tr('بقي')} ${_n(next - n)} ${tr('لفرصة أخرى')}'),
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brown, height: 1.5)),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink, height: 1.5)),
               if (!_loading && need > 0) Text('${tr('أي')} ${people(need)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: near, height: 1.5)),
             ]),
           ),
@@ -1028,34 +1052,26 @@ class _UmrahScreenState extends State<UmrahScreen> {
     final brown = brownOf(context);
     final at = ad.drawTime;
     final left = at == null ? null : at.difference(DateTime.now());
-    Widget line(IconData icon, String text, {bool strong = false}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.only(top: 3), child: Icon(icon, size: 17, color: brown)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(text, style: TextStyle(fontSize: 13, height: 1.7, fontWeight: strong ? FontWeight.w700 : FontWeight.w500, color: strong ? null : soft))),
-          ]),
+    Widget line(String text) => Padding(
+          padding: const EdgeInsets.only(top: 9),
+          child: Text(text, style: TextStyle(fontSize: 14, height: 1.7, color: soft)),
         );
     return SoftCard(
       radius: 24,
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _head(tr('السحب'),
             end: (!ad.winnersShown && left != null && !left.isNegative)
-                ? Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.22 : 0.10), borderRadius: BorderRadius.circular(12)),
-                    child: Text(left.inDays >= 1 ? '${tr('بعد')} ${ar(left.inDays)} ${tr('يومًا')}' : '${tr('بعد')} ${ar(math.max(1, left.inHours))} ${tr('ساعة')}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brown, height: 1.3)),
-                  )
+                ? Text(left.inDays >= 1 ? '${tr('بعد')} ${ar(left.inDays)} ${tr('يومًا')}' : '${tr('بعد')} ${ar(math.max(1, left.inHours))} ${tr('ساعة')}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brown, height: 1.3))
                 : null),
-        const SizedBox(height: 6),
-        if (!ad.winnersShown && at != null) line(Sf.schedule_rounded, '${tr('إعلان الفائزين')}: ${_when(ad.drawAt)} ${tr('بتوقيت مكة المكرمة')}', strong: true),
-        line(Sf.verified_outlined, tr('يدخل السحب من بلغت درجته {n}، وكلما زادت درجته زادت فرصة فوزه. يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا.').replaceAll('{n}', _n(_per))),
-        line(Sf.trending_up_rounded, tr('ليس الفوز لصاحب أعلى درجة: كل من دخل السحب قد يفوز، ومن زادت درجته زادت فرصه.'), strong: true),
-        line(Sf.person_outline_rounded, tr('لكل شخص جائزة واحدة. ومن فاز ولم يردّ على رسالة المطوّر خلال 7 أيام أُعيد السحب على جائزته.')),
-        line(Sf.event_repeat_rounded, tr('والجوائز مستمرة بإذن الله: بعد كل سحب تبدأ مسابقة جديدة.')),
-        // the stores ask that the rules themselves say they have no part in it: one fine line here, not at the page's foot
-        line(Sf.info_outline_rounded, tr('هذه المسابقة من مطوّر التطبيق وحده، وليست Apple ولا Google طرفًا فيها ولا راعية لها.')),
+        if (!ad.winnersShown && at != null) ...[
+          const SizedBox(height: 10),
+          Text(_when(ad.drawAt), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.4)),
+          Text('${tr('إعلان الفائزين')} ${tr('بتوقيت مكة المكرمة')}', style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+        ],
+        line(tr('يدخل السحب من بلغت درجته {n}، وكلما زادت زادت فرصه.').replaceAll('{n}', _n(_per))),
+        line(tr('ليس الفوز لصاحب أعلى درجة: كل من دخل السحب قد يفوز.')),
+        line(tr('لكل شخص جائزة واحدة.')),
       ]),
     );
   }
@@ -1075,6 +1091,23 @@ class _UmrahScreenState extends State<UmrahScreen> {
           ]),
         ]),
       );
+
+  /// Under his card: his score is bound to his account; if he has left the account, the two ways back in.
+  Widget _safeCard() {
+    if (Cloud.I.signedIn) {
+      const green = Color(0xFF2E8B63);
+      return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Sf.check_circle_rounded, size: 17, color: green),
+        const SizedBox(width: 6),
+        Flexible(child: Text(tr('درجتك محفوظة في حسابك، وتعود إن غيّرت هاتفك'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.6, color: green))),
+      ]);
+    }
+    return SoftCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      child: SignInPane(line: tr('احفظ درجتك حتى لا تضيع إن حذفت التطبيق أو غيّرت هاتفك')),
+    );
+  }
 
   Widget _formCard() {
     final soft = softInk(context);
@@ -1107,9 +1140,13 @@ class _UmrahScreenState extends State<UmrahScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        if (!Cloud.I.signedIn)
-          SoftButton(label: tr('ادخل بحسابك لتسجّل'), icon: Sf.person_outline_rounded, soft: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())))
-        else
+        if (!Cloud.I.signedIn) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(tr('سجّلت من قبل؟ ادخل بالحساب نفسه فيعود اسمك ورمزك ودرجتك.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+          ),
+          SoftButton(label: tr('ادخل بحسابك لتسجّل'), icon: Sf.person_outline_rounded, soft: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()))),
+        ] else
           SoftButton(label: tr(_busy ? 'جارٍ التسجيل…' : 'سجّل مشاركتي'), icon: Sf.check_rounded, onTap: _busy ? null : _register),
       ]),
     );
@@ -1169,6 +1206,13 @@ class _UmrahScreenState extends State<UmrahScreen> {
               else
                 // he has written none of his own: the contest's conditions as agreed, its days read from his card
                 for (final l in _readyTerms(ad)) Padding(padding: const EdgeInsets.only(bottom: 7), child: Text(l, style: const TextStyle(fontSize: 14, height: 1.8))),
+              // these stand whatever he writes: the draw again, what comes after, and the stores' word
+              for (final l in [
+                tr('يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا. ومن فاز ولم يردّ على رسالة المطوّر خلال 7 أيام أُعيد السحب على جائزته.'),
+                tr('والجوائز مستمرة بإذن الله: بعد كل سحب تبدأ مسابقة جديدة.'),
+                tr('هذه المسابقة من مطوّر التطبيق وحده، وليست Apple ولا Google طرفًا فيها ولا راعية لها.'),
+              ])
+                Padding(padding: const EdgeInsets.only(top: 7), child: Text(l, style: TextStyle(fontSize: 13.5, height: 1.8, color: softInk(context)))),
             ]),
           ),
         ];
@@ -1180,7 +1224,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
           // his card of taking part, which leans under the finger
           Center(child: _Tilt(child: KiswahCard(width: math.min(w - 56, 350), name: _done ? _as : tr('اسمك هنا'), code: _code.toUpperCase(), faint: !_done))),
           const SizedBox(height: 30),
-          if (_done) _shareCard() else _formCard(),
+          if (_done) ...[_shareCard(), gap, _safeCard()] else _formCard(),
           if (_askBy && _done) ...[gap, _invited()],
         ];
     }
@@ -1200,7 +1244,27 @@ class _UmrahScreenState extends State<UmrahScreen> {
     final part = _part(w);
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(backgroundColor: Colors.transparent, surfaceTintColor: Colors.transparent, elevation: 0),
+      // a place of the bar like the others, so its top has what theirs has, not a way back
+      appBar: GlassAppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        leadingWidth: 110,
+        leading: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14),
+            child: HeadPane([
+              (Sf.search_rounded, tr('البحث'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
+              (Sf.settings_outlined, tr('الإعدادات'), () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                navRequest.value = kTabSettings;
+              }),
+            ]),
+          ),
+        ),
+      ),
       body: Stack(children: [
         // behind everything: soft colours of the app's own, moving slowly
         Positioned.fill(child: RepaintBoundary(child: _LiveBack(dark: dark))),
@@ -1219,8 +1283,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
             child: ClipRect(
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
-                shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, 0.58, 1]).createShader(r),
-                child: _Hero(scroll: _sc, height: heroH, dark: dark),
+                shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, 0.58, 0.97]).createShader(r),
+                child: ClipRect(child: _Hero(scroll: _sc, height: heroH, dark: dark)),
               ),
             ),
           ),
@@ -1573,88 +1637,59 @@ class _Rise extends StatelessWidget {
       );
 }
 
-/// The prizes as cards held in a row: the one in the middle stands forward, and a pull brings the next.
-class _PrizeCards extends StatefulWidget {
+/// The three prizes: the Umrah wide, over the real picture of the House; the two others under it, side by
+/// side, plain and white, each said in large words with no drawn mark.
+class _PrizeCards extends StatelessWidget {
   final double width;
   const _PrizeCards({required this.width});
-  @override
-  State<_PrizeCards> createState() => _PrizeCardsState();
-}
-
-class _PrizeCardsState extends State<_PrizeCards> {
-  late final PageController _pc = PageController(viewportFraction: 0.74);
-  @override
-  void dispose() {
-    _pc.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    // one family of colour, as the cloth of the House: near black warming toward bronze from the first prize to the last
-    final faces = <(String, String, int, Color, Color)>[
-      (tr('عمرة كاملة'), tr('لفائز واحد'), 0, const Color(0xFF100E0B), const Color(0xFF2E2414)),
-      (tr('تأشيرة عمرة'), tr('لفائز واحد، التأشيرة وحدها'), 1, const Color(0xFF17130D), const Color(0xFF3A2D18)),
-      (tr('100 دولار'), tr('للفائز الثالث'), 2, const Color(0xFF1E180F), const Color(0xFF47361B)),
-      (tr('100 دولار'), tr('للفائز الرابع'), 2, const Color(0xFF241C11), const Color(0xFF54401F)),
-    ];
-    const gold = Color(0xFFE3C489);
-    return SizedBox(
-      height: 178,
-      child: PageView.builder(
-        controller: _pc,
-        clipBehavior: Clip.none,
-        itemCount: faces.length,
-        itemBuilder: (context, i) => AnimatedBuilder(
-          animation: _pc,
-          builder: (context, child) {
-            final page = _pc.hasClients && _pc.position.haveDimensions ? (_pc.page ?? 0.0) : 0.0;
-            final v = (1 - (page - i).abs()).clamp(0.0, 1.0);
-            return Transform.scale(scale: 0.9 + 0.1 * v, child: Opacity(opacity: 0.62 + 0.38 * v, child: child));
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [faces[i].$4, faces[i].$5]),
-                boxShadow: [BoxShadow(color: const Color(0xFF100E0B).withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 8))],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(26),
-                child: Stack(children: [
-                  // fine rings from the far corner, and a hairline of gold set in from the edge
-                  Positioned.fill(child: CustomPaint(painter: _Rings(gold.withValues(alpha: 0.20), const Alignment(-1.1, 1.5), 11, 0.14))),
-                  Positioned.fill(
-                    child: Padding(
-                      padding: const EdgeInsets.all(7),
-                      child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withValues(alpha: 0.34), width: 0.8))),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${tr('الجائزة')} ${ar(i + 1)}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: gold.withValues(alpha: 0.85), height: 1.3)),
-                          const SizedBox(height: 5),
-                          Container(width: 26, height: 1, color: gold.withValues(alpha: 0.55)),
-                          const Spacer(),
-                          FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(faces[i].$1, maxLines: 1, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Color(0xFFFBF3DF), height: 1.3))),
-                          Text(faces[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: gold.withValues(alpha: 0.72), height: 1.7)),
-                        ]),
-                      ),
-                      const SizedBox(width: 10),
-                      CustomPaint(size: const Size(66, 66), painter: _LineMark(faces[i].$3, gold)),
-                    ]),
-                  ),
-                ]),
-              ),
+    final soft = softInk(context);
+    final dark = isDark(context);
+    Widget small(String no, String big, String under) => SoftCard(
+          radius: 24,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(no, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: brownOf(context), height: 1.3)),
+            const SizedBox(height: 12),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(big, maxLines: 1, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.3))),
+            Text(under, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+          ]),
+        );
+    return Column(children: [
+      Container(
+        height: 196,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xFF14110D),
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.30 : 0.14), blurRadius: 20, offset: const Offset(0, 8))],
+        ),
+        child: Stack(fit: StackFit.expand, children: [
+          Image.asset('assets/images/kaaba.webp', fit: BoxFit.cover, alignment: const Alignment(0, -0.1), filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0x26000000), Color(0xD9000000)], stops: [0, 0.42, 1]),
             ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+              Text('${tr('الجائزة')} ${ar(1)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.82), height: 1.3)),
+              Text(tr('عمرة كاملة'), style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800, color: Colors.white, height: 1.35)),
+              Text(tr('لفائز واحد'), style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.82), height: 1.5)),
+            ]),
+          ),
+        ]),
       ),
-    );
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: small('${tr('الجائزة')} ${ar(2)}', tr('تأشيرة عمرة'), tr('التأشيرة وحدها'))),
+        const SizedBox(width: 12),
+        Expanded(child: small('${tr('الجائزة')} ${ar(3)}', tr('100 دولار'), tr('للفائز الثالث'))),
+      ]),
+    ]);
   }
 }
 

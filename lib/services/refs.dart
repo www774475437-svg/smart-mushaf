@@ -30,6 +30,31 @@ class Refs {
     return _code = c;
   }
 
+  /// He registered before (the app was deleted, or this is another phone): his name, his land and his own
+  /// mark come back from his account's paper, so his score goes on and he does not register twice.
+  static Future<bool> restore() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!await Cloud.core()) return false;
+      await Cloud.I.init();
+      if (!Cloud.I.signedIn) return false;
+      final who = Cloud.I.uid;
+      if ((p.getString('umrahName') ?? '').isNotEmpty) return false;
+      final m = (await FirebaseFirestore.instance.collection('umrah').doc(who).get()).data();
+      final n = '${m?['n'] ?? ''}'.trim(), r = '${m?['r'] ?? ''}'.trim();
+      if (n.isEmpty) return false;
+      if (r.length >= 4) {
+        await p.setString('refCode', r);
+        _code = r;
+      }
+      await p.setString('umrahLand', '${m?['c'] ?? ''}'.trim());
+      await p.setString('umrahName', n);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// On the first open of the app on Android: if it came through someone's link, his mark is kept. It is
   /// counted for him once the phone has used the app three minutes, once for a phone (and only a phone new to the app);
   /// and where the reader has entered with his account, once for that account too.
@@ -44,6 +69,7 @@ class Refs {
         if (m != null && m.group(1) != await code()) await p.setString('refFrom', m.group(1)!);
       }
     } catch (_) {}
+    await restore();
     await settle();
     await watch();
   }

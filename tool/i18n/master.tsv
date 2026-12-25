@@ -3046,3 +3046,37 @@
 الجوائز أربع: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار لكل من الفائزَين الثالث والرابع.	There are four prizes: a full Umrah, an Umrah visa alone, and 100 US dollars each for the third and fourth winners.
 يراسل المطوّر الفائز من داخل التطبيق، ويضيف الفائز عند جائزته وسيلة التواصل معه.	The developer writes to each winner inside the app, and the winner adds a way to reach him at his prize.
 من تحايل لزيادة درجته، كتكرار التسجيل أو التسجيل بأسماء وهمية، أُخرج من المسابقة.	Anyone who cheats to raise a score, such as registering more than once or under false names, is removed from the contest.
+الجوائز ثلاث: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار للفائز الثالث.	There are three prizes: a full Umrah, an Umrah visa alone, and 100 US dollars for the third winner.
+التأشيرة وحدها	The visa alone
+يدخل السحب من بلغت درجته {n}، وكلما زادت زادت فرصه.	Whoever reaches a score of {n} enters the draw, and a higher score gives more chances.
+ليس الفوز لصاحب أعلى درجة: كل من دخل السحب قد يفوز.	The prize is not for the highest score: anyone in the draw may win.
+لكل شخص جائزة واحدة.	One prize per person.
+يجري السحب مطوّر التطبيق ثم تُعلن الأسماء هنا. ومن فاز ولم يردّ على رسالة المطوّر خلال 7 أيام أُعيد السحب على جائزته.	The app's developer holds the draw, then the names are announced here. If a winner does not answer the developer's message within 7 days, his prize is drawn again.
+خريطة العالم	World map
+مكانك	Your place
+أبواب قريبة	Nearby chapters
+حافة أوراق المصحف على طرف الصفحة	The edge of the mushaf's leaves at the side of the page
+أُجيب عن سؤالك. اضغط هنا لعرض الإجابة.	Your question has been answered. Press here to see the answer.
+أجابك تبيان	Tibyan answered you
+عاد تسجيلك السابق ودرجتك	Your earlier registration and score are back
+سجّلت من قبل؟ ادخل بالحساب نفسه فيعود اسمك ورمزك ودرجتك.	Registered before? Sign in with the same account and your name, code and score come back.
+درجتك محفوظة في حسابك، وتعود إن غيّرت هاتفك	Your score is kept in your account and comes back if you change your phone
+احفظ درجتك حتى لا تضيع إن حذفت التطبيق أو غيّرت هاتفك	Save your score so it is not lost if you delete the app or change your phone
+المسجّلون	Registered
+لم يسجّل أحد بعد.	No one has registered yet.
+مسجّل	registered
+لم يرسل فائز وسيلة التواصل معه بعد.	No winner has sent a way to reach him yet.
+رسائل القرّاء، والمسجّلون في المسابقة، والفائزون	Readers' messages, those registered in the contest, and the winners
+مشاركة الجواب	Share the answer
+شاركه صورة	Share as a picture
+نصًّا	As text
+ما المشكلة؟	What is the problem?
+ما اقتراحك؟	What do you suggest?
+مشكلة أخرى؟ اكتبها هنا	Another problem? Write it here
+اكتب اقتراحك	Write your suggestion
+اختر مشكلة أو اكتبها	Choose a problem or write it
+اكتب اقتراحك أولًا	Write your suggestion first
+جارٍ الإرسال…	Sending…
+وصلت رسالتك، وتجد الردّ في «راسل المطوّر»	Your message has arrived; you will find the reply in “Write to the developer”
+أكمل القراءة في الكتاب	Go on reading in the book
+أريد جوابًا أوسع	I want a fuller answer

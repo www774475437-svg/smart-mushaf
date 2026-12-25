@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
 
@@ -1129,27 +1130,6 @@ class _NowReading extends StatelessWidget {
     final brown = brownOf(context);
     final soft = softInk(context);
     final rw = mushafEditionLabel();
-    Widget chip(String t, VoidCallback f, {IconData? icon}) => Pulse(
-          low: 0.95,
-          child: Material(
-            color: brown.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: f,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(13, 0, 9, 0),
-                child: SizedBox(
-                  height: 42,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(t, style: TextStyle(color: brown, fontSize: 13.5, fontWeight: FontWeight.w800)),
-                    if (icon != null) Icon(icon, color: brown, size: 17) else const SizedBox(width: 4),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: DarkHead(
@@ -1179,11 +1159,11 @@ class _NowReading extends StatelessWidget {
           ),
           const SizedBox(height: 11),
           Row(children: [
-            Expanded(child: GoldButton(label: tr('متابعة القراءة'), height: 42, onTap: () => MushafScreen.open(context, lp))),
+            Expanded(flex: 6, child: SoftButton(label: tr('متابعة القراءة'), height: 38, onTap: () => MushafScreen.open(context, lp))),
             const SizedBox(width: 8),
-            chip(tr('تغيير'), () => showBookPicker(context)),
+            Expanded(flex: 4, child: SoftButton(label: tr('تغيير'), soft: true, height: 38, onTap: () => showBookPicker(context))),
             const SizedBox(width: 8),
-            chip(tr('الرواية'), () => showRiwayaChoice(context), icon: Sf.expand_more_rounded),
+            Expanded(flex: 4, child: SoftButton(label: tr('الرواية'), soft: true, height: 38, onTap: () => showRiwayaChoice(context))),
           ]),
         ]),
       ),
@@ -1218,12 +1198,11 @@ class _DurarFaceState extends State<_DurarFace> {
 
   @override
   Widget build(BuildContext context) {
-    final brown = brownOf(context);
     final soft = softInk(context);
     final all = DurarStore.I.all;
     // a piece of the page itself, small: the quote of the day and the one after it, as they stand there
     final at = all.isEmpty ? 0 : DateTime.now().day % all.length;
-    final shown = [if (all.isNotEmpty) all[at], if (all.length > 1) all[(at + 1) % all.length]];
+    final shown = [for (var i = 0; i < math.min(8, all.length); i++) all[(at + i) % all.length]];
     void open() => navRequest.value = kTabDurar;
     // the same pane and the same colours as the mushaf's card under it
     return Padding(
@@ -1251,12 +1230,7 @@ class _DurarFaceState extends State<_DurarFace> {
               else
                 DurarMini(shown),
               const SizedBox(height: 12),
-              Container(
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: brown.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(21)),
-                child: Text(tr('تصفّح درر'), style: TextStyle(color: brown, fontSize: 14.5, fontWeight: FontWeight.w800)),
-              ),
+              SoftButton(label: tr('تصفّح درر'), soft: true, height: 38, onTap: open),
             ]),
           ),
         ),

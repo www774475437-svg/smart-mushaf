@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
 
 import '../data/browse_data.dart';
+import '../data/quran.dart' show normalizeAr;
 import '../services/settings.dart';
 import '../data/kutub.dart';
 import 'book_pager.dart';
@@ -19,6 +20,77 @@ Future<void> openFiqhChapter(BuildContext context, String part) async {
     return;
   }
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => FiqhPageScreen(start: p)));
+}
+
+/// Opens the book at a page of it.
+Future<void> openFiqhPage(BuildContext context, int page) async {
+  await FiqhBook.I.load();
+  if (!context.mounted || page < 0 || page >= FiqhBook.I.pages.length) return;
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => FiqhPageScreen(start: page)));
+}
+
+/// What the book says of a dhikr, in the book's own words, from the paragraph that names it on.
+class FiqhHere extends StatelessWidget {
+  final int page;
+  final String text;
+  final double size;
+  const FiqhHere({super.key, required this.page, required this.text, required this.size});
+
+  static List<String> _words(String t) => normalizeAr(t.replaceAll(RegExp(r'[^\u0600-\u06FF ]'), ' ')).split(RegExp(r'\s+')).where((w) => w.length > 1).toList();
+
+  List<String> _paras() {
+    final b = FiqhBook.I;
+    final all = <String>[for (var p = page; p < b.pages.length && p < page + 2; p++) ...b.pages[p].paras];
+    final w = _words(text);
+    var at = 0;
+    if (w.length >= 3) {
+      find:
+      for (var i = 0; i < all.length; i++) {
+        final t = _words(all[i]).join(' ');
+        for (var k = 0; k + 3 <= w.length; k++) {
+          if (t.contains(w.sublist(k, k + 3).join(' '))) {
+            at = i;
+            break find;
+          }
+        }
+      }
+    }
+    final out = <String>[];
+    var n = 0;
+    for (final p in all.skip(at)) {
+      // the next chapter of the book is not part of this one
+      if (p.startsWith('\u0001')) {
+        if (out.isNotEmpty) break;
+        continue;
+      }
+      out.add(p);
+      n += p.length;
+      if (n > 1500) break;
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
+        future: FiqhBook.I.load(),
+        builder: (context, _) {
+          if (FiqhBook.I.pages.length <= page) return const SizedBox.shrink();
+          final l = _paras();
+          if (l.isEmpty) return const SizedBox.shrink();
+          final pg = FiqhBook.I.pages[page];
+          return SoftCard(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(tr('الشرح'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text('فقه الأدعية والأذكار، عبد الرزاق البدر (${pg.vol}/${pg.no})', style: TextStyle(fontSize: 12.5, height: 1.8, color: softInk(context))),
+              const SizedBox(height: 6),
+              for (final p in l) Padding(padding: const EdgeInsets.only(top: 6), child: Text(p, textAlign: TextAlign.justify, style: TextStyle(fontSize: size, height: 1.95))),
+              const SizedBox(height: 12),
+              SoftButton(label: tr('أكمل القراءة في الكتاب'), soft: true, height: 42, onTap: () => openFiqhPage(context, page)),
+            ]),
+          );
+        },
+      );
 }
 
 /// The book's front: its card, where the reader stopped, and its chapters under the three volumes.

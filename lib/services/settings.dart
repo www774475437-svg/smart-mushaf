@@ -165,8 +165,8 @@ class AppSettings extends ChangeNotifier {
   bool get showTranslation => _p.getBool('showTranslation') ?? false;
   set showTranslation(bool v) => _set('showTranslation', v);
 
-  bool get showPageFrame => _p.getBool('showPageFrame') ?? true;
-  set showPageFrame(bool v) => _set('showPageFrame', v);
+  bool get showPageFrame => _p.getBool('paperEdge') ?? false;
+  set showPageFrame(bool v) => _set('paperEdge', v);
 
   String get quranFont => _p.getString('quranFont') ?? 'AmiriQuran';
   set quranFont(String v) => _set('quranFont', v);

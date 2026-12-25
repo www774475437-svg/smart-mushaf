@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
 import 'package:flutter/services.dart';
@@ -150,12 +152,7 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
           tint: kGold,
           padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
           child: Column(children: [
-            Container(
-              width: 74,
-              height: 74,
-              decoration: BoxDecoration(color: brown.withValues(alpha: 0.13), shape: BoxShape.circle),
-              child: Icon(Sf.volunteer_activism_rounded, color: brown, size: 36),
-            ),
+            const SprigMark(size: 92),
             const SizedBox(height: 14),
             Text(tr('«مَن دَلَّ على خيرٍ فله مثلُ أجرِ فاعلِه»'),
                 textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.8)),
@@ -230,4 +227,92 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
       ]),
     );
   }
+}
+
+/// A sprig of leaves as a printer's cut would leave it on paper: one ink, the leaves full on one side of
+/// their rib and lined on the other, with fine breaks where the ink did not take.
+class SprigMark extends StatelessWidget {
+  final double size;
+  const SprigMark({super.key, this.size = 90});
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _Sprig(isDark(context) ? const Color(0xFFE6DCC6) : const Color(0xFF2B241A))));
+}
+
+class _Sprig extends CustomPainter {
+  final Color ink;
+  _Sprig(this.ink);
+
+  void _leaf(Canvas c, Offset at, double angle, double len) {
+    c.save();
+    c.translate(at.dx, at.dy);
+    c.rotate(angle);
+    final w = len * 0.27;
+    // the leaf lies along x: its upper half full of ink, its lower half cut in lines
+    final up = Path()
+      ..moveTo(0, 0)
+      ..cubicTo(len * 0.22, -w * 1.15, len * 0.66, -w * 1.05, len, 0)
+      ..quadraticBezierTo(len * 0.5, -len * 0.035, 0, 0)
+      ..close();
+    final low = Path()
+      ..moveTo(0, 0)
+      ..cubicTo(len * 0.22, w * 1.15, len * 0.66, w * 1.05, len, 0)
+      ..quadraticBezierTo(len * 0.5, -len * 0.035, 0, 0)
+      ..close();
+    c.drawPath(up, Paint()..color = ink);
+    final line = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = len * 0.034
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    c.drawPath(low, line);
+    c.save();
+    c.clipPath(low);
+    for (var i = 1; i < 9; i++) {
+      final x = len * (0.02 + i * 0.105);
+      c.drawLine(Offset(x, 0), Offset(x + len * 0.17, w * 1.1), line..strokeWidth = len * 0.026);
+    }
+    c.restore();
+    c.restore();
+  }
+
+  @override
+  void paint(Canvas canvas, Size z) {
+    final s = z.width;
+    // the stem, rising in a slow bend
+    Offset at(double t) {
+      final a = Offset(s * 0.40, s * 0.96), b = Offset(s * 0.42, s * 0.55), d = Offset(s * 0.58, s * 0.16);
+      final u = 1 - t;
+      return a * (u * u) + b * (2 * u * t) + d * (t * t);
+    }
+
+    final stem = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i <= 24; i++) {
+      final o = at(i / 24);
+      stem.lineTo(o.dx, o.dy);
+    }
+    canvas.drawPath(
+        stem,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.022
+          ..strokeCap = StrokeCap.round);
+    // the leaves in pairs, smaller as they rise, and one at the head
+    const rows = [(0.30, 0.38), (0.50, 0.36), (0.70, 0.31), (0.87, 0.24)];
+    for (final (t, l) in rows) {
+      _leaf(canvas, at(t), -math.pi * 0.17, s * l);
+      canvas.save();
+      final o = at(t);
+      canvas.translate(o.dx, o.dy);
+      canvas.scale(-1, 1);
+      canvas.translate(-o.dx, -o.dy);
+      _leaf(canvas, o, -math.pi * 0.25, s * l);
+      canvas.restore();
+    }
+    _leaf(canvas, at(0.98), -math.pi * 0.42, s * 0.24);
+  }
+
+  @override
+  bool shouldRepaint(_Sprig o) => o.ink != ink;
 }

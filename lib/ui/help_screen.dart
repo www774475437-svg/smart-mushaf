@@ -4,12 +4,10 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, Material
 import 'page_route.dart';
 import 'glass_sheet.dart';
 import '../services/cloud.dart';
-import '../services/durar_store.dart';
 import '../services/settings.dart';
 import '../services/tr.dart';
 import 'browse_kit.dart' show softInk;
 import 'common.dart';
-import 'durar_forum.dart' show DmScreen, InboxScreen;
 
 /// One question of «المساعدة» and its answer.
 class _Q {
@@ -214,8 +212,101 @@ Future<void> _contact(BuildContext context) async {
     if (!ok || !context.mounted) return;
   }
   if (!context.mounted) return;
-  Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => cl.isDev ? const InboxScreen() : DmScreen(who: cl.uid, name: DurarStore.I.shownName, kind: kind)));
+  await showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => _TellPane(kind: kind));
+}
+
+/// A fault (or a suggestion) written and sent here, with no other page: the faults readers meet most, each
+/// chosen by a press, and a place at the foot for what is not among them.
+class _TellPane extends StatefulWidget {
+  final String kind;
+  const _TellPane({required this.kind});
+  @override
+  State<_TellPane> createState() => _TellPaneState();
+}
+
+class _TellPaneState extends State<_TellPane> {
+  static const _faults = [
+    'التطبيق يتوقف أو يخرج وحده',
+    'الصوت لا يعمل أو يتقطع',
+    'التسميع لا يسمعني أو يخطئ',
+    'التحميل لا يكتمل',
+    'تنبيهات الصلاة لا تصل',
+    'أوقات الصلاة أو القبلة غير دقيقة',
+    'خطأ في كلمة أو صفحة',
+    'زر لا يعمل',
+  ];
+  final _on = <String>{};
+  final _c = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final own = _c.text.trim();
+    if (_on.isEmpty && own.isEmpty) return toast(context, tr(widget.kind == 'مشكلة' ? 'اختر مشكلة أو اكتبها' : 'اكتب اقتراحك أولًا'));
+    setState(() => _busy = true);
+    final e = await Cloud.I.dmSend(Cloud.I.uid, ['«${widget.kind}»', for (final f in _on) '• $f', if (own.isNotEmpty) own].join('\n'));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (e != null) return toast(context, tr(e));
+    toast(context, tr('وصلت رسالتك، وتجد الردّ في «راسل المطوّر»'));
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fault = widget.kind == 'مشكلة';
+    final ink = Theme.of(context).colorScheme.onSurface;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr(fault ? 'ما المشكلة؟' : 'ما اقتراحك؟'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            if (fault)
+              Material(
+                color: ink.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: [
+                  for (final (i, f) in _faults.indexed) ...[
+                    if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: ink.withValues(alpha: 0.07)),
+                    InkWell(
+                      onTap: () => setState(() => _on.contains(f) ? _on.remove(f) : _on.add(f)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        child: Row(children: [
+                          Expanded(child: Text(tr(f), style: TextStyle(fontSize: 15.5, height: 1.4, fontWeight: _on.contains(f) ? FontWeight.w800 : FontWeight.w500))),
+                          Icon(_on.contains(f) ? Sf.check_circle_rounded : Sf.radio_button_unchecked_rounded, size: 21, color: _on.contains(f) ? ink : ink.withValues(alpha: 0.25)),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ]),
+              ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _c,
+              minLines: fault ? 1 : 3,
+              maxLines: 5,
+              maxLength: 1200,
+              autofocus: !fault,
+              decoration: InputDecoration(labelText: tr(fault ? 'مشكلة أخرى؟ اكتبها هنا' : 'اكتب اقتراحك'), counterText: '', alignLabelWithHint: true),
+            ),
+            const SizedBox(height: 14),
+            SoftButton(label: tr(_busy ? 'جارٍ الإرسال…' : 'أرسل'), icon: Sf.send_rounded, onTap: _busy ? null : _send),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 /// The message reaches the developer under the reader's own account, so his answer comes back to him.
