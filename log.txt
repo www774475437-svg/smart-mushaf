@@ -1,0 +1,23 @@
+phone_ ended at: end
+DEMO 01_mushaf
+DEMO tap "تخط" NOT FOUND
+DEMO tap "Skip" at 142,733
+DEMO 02_tasmee
+DEMO 03_browse
+DEMO 04_ayah
+DEMO 05_listen
+DEMO 06_library
+DEMO 07_prayer
+DEMO 08_adhkar
+DEMO 09_durar
+DEMO 13_tafsir
+DEMO 14_riwaya
+DEMO 15_riwaya_page
+DEMO tap "مشاهدة" at 68,590
+DEMO 12_watch
+DEMO 10_night
+DEMO 11_night_browse
+DEMO end
+DEMO"' '--style' 'compact'
+ipad_ ended at: end
+DEMO"' '--style' 'compact'
