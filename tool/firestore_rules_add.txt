@@ -203,7 +203,7 @@ match /umrahPts/{u} {
       + (request.resource.data.t > resource.data.get('t', 0) ? 30 : 0) + (request.resource.data.l > resource.data.get('l', 0) ? 50 : 0) + (request.resource.data.q > resource.data.get('q', 0) ? 100 : 0) + (request.resource.data.x > resource.data.get('x', 0) ? 150 : 0) + (request.resource.data.z > resource.data.get('z', 0) ? 20 : 0);
 }
 
-    // 2026-12-24 (10) NOT PUBLISHED YET: the app's own faults, sent by the app for the developer alone to read:
+    // 2026-12-24 (10) PUBLISHED: the app's own faults, sent by the app for the developer alone to read:
     // m what failed, w where, d the kind of phone, v the version, u the account (or empty), n how many times, at when last.
     // Anyone's app may add one or count one more on it; nothing else of it may be changed, and only the developer reads or removes.
     match /errs/{k} {
@@ -224,7 +224,7 @@ match /umrahPts/{u} {
         && request.resource.data.n == resource.data.n + 1 && request.resource.data.at is int;
     }
 
-// 2026-12-25 (11) NOT PUBLISHED YET: how much each copy of the app is used (days and minutes alone). The paper is named by a
+// 2026-12-25 (11) PUBLISHED 2026-12-25: how much each copy of the app is used (days and minutes alone). The paper is named by a
 // mark made at random on the phone; written by the phone itself, with an account or without; read by the developer alone.
 match /use/{id} {
   allow read: if isDev();
