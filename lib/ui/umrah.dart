@@ -629,6 +629,17 @@ class _UmrahScreenState extends State<UmrahScreen> {
   int get _per => PromoStore.I.gate * 1000;
 
   /// 2027-01-15 21:00 as «2027-01-15 الساعة 9:00 مساءً»
+  /// The conditions the page writes when the developer has written none: its last day and the hour the
+  /// names are told come from his card, so they change with it.
+  static List<String> _readyTerms(PromoStore ad) => [
+        if (DateTime.tryParse(ad.ends.trim()) != null) '${tr('آخر يوم للمشاركة')}: ${ad.ends.trim()}',
+        if (ad.drawTime != null) '${tr('إعلان الفائزين')}: ${_when(ad.drawAt)} ${tr('بتوقيت مكة المكرمة')}',
+        tr('المشاركة مجانية ولا يُشترط فيها شراء شيء، وهي لكل من نزّل التطبيق وسجّل اسمه وبلده.'),
+        tr('الجوائز أربع: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار لكل من الفائزَين الثالث والرابع.'),
+        tr('يراسل المطوّر الفائز من داخل التطبيق، ويضيف الفائز عند جائزته وسيلة التواصل معه.'),
+        tr('من تحايل لزيادة درجته، كتكرار التسجيل أو التسجيل بأسماء وهمية، أُخرج من المسابقة.'),
+      ];
+
   static String _when(String s) {
     final m = RegExp(r'^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})').firstMatch(s.trim());
     if (m == null) return s.trim();
@@ -1146,18 +1157,20 @@ class _UmrahScreenState extends State<UmrahScreen> {
               _step(4, tr('ادخل السحب'), tr('إذا بلغت درجتك {n} دخلت السحب، وكلما زادت زادت فرصة فوزك.').replaceAll('{n}', _n(_per))),
             ]),
           ),
-          if (ad.terms.trim().isNotEmpty) ...[
-            gap,
-            SoftCard(
-              radius: 24,
-              padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _head(tr('شروط المسابقة')),
-                const SizedBox(height: 8),
-                Text(ad.terms.trim(), style: const TextStyle(fontSize: 14, height: 1.9)),
-              ]),
-            ),
-          ],
+          gap,
+          SoftCard(
+            radius: 24,
+            padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _head(tr('شروط المسابقة')),
+              const SizedBox(height: 8),
+              if (ad.terms.trim().isNotEmpty)
+                Text(ad.terms.trim(), style: const TextStyle(fontSize: 14, height: 1.9))
+              else
+                // he has written none of his own: the contest's conditions as agreed, its days read from his card
+                for (final l in _readyTerms(ad)) Padding(padding: const EdgeInsets.only(bottom: 7), child: Text(l, style: const TextStyle(fontSize: 14, height: 1.8))),
+            ]),
+          ),
         ];
       case 3:
         return const [_People(inDraw: true), _People()];
@@ -1340,23 +1353,22 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
   }
 
   Widget _chip((String, String) e) {
-    final dark = widget.dark;
-    final ink = dark ? Colors.white : const Color(0xFF2B241B);
+    // a thin smoked glass with light words: it sits on the picture without covering it with a white plate
+    const ink = Color(0xFFFFFCF5);
     final land = _land(e.$2);
     return Container(
-      height: _h - 5,
+      height: _h - 6,
       padding: const EdgeInsets.symmetric(horizontal: 11),
       decoration: BoxDecoration(
-        color: dark ? Colors.black.withValues(alpha: 0.44) : Colors.white.withValues(alpha: 0.80),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.14 : 0.92), width: 0.8),
-        boxShadow: dark ? null : const [BoxShadow(color: Color(0x12000000), blurRadius: 8, offset: Offset(0, 2))],
+        color: const Color(0xFF241D14).withValues(alpha: widget.dark ? 0.40 : 0.34),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.13), width: 0.6),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Flexible(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: ink, height: 1.3))),
+        Flexible(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink, height: 1.3))),
         if (land.isNotEmpty) ...[
           const SizedBox(width: 6),
-          Text(land, maxLines: 1, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: ink.withValues(alpha: 0.62), height: 1.3)),
+          Text(land, maxLines: 1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: ink.withValues(alpha: 0.70), height: 1.3)),
         ],
       ]),
     );
@@ -1366,7 +1378,7 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
         top: y,
         left: 0,
         right: 0,
-        height: _h - 5,
+        height: _h - 6,
         child: Opacity(opacity: o.clamp(0.0, 1.0), child: Align(alignment: AlignmentDirectional.centerEnd, child: _chip(e))),
       );
 

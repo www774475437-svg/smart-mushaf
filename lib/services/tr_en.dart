@@ -2598,4 +2598,9 @@ const Map<String, String> kEnMore = {
   'شخصان ينضمّان برابطك': 'two people joining through your link',
   '{n} أشخاص ينضمّون برابطك': '{n} people joining through your link',
   '{n} شخصًا ينضمّون برابطك': '{n} people joining through your link',
+  'آخر يوم للمشاركة': 'Last day to take part',
+  'المشاركة مجانية ولا يُشترط فيها شراء شيء، وهي لكل من نزّل التطبيق وسجّل اسمه وبلده.': 'Taking part is free and no purchase is needed. It is open to anyone who installs the app and registers a name and country.',
+  'الجوائز أربع: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار لكل من الفائزَين الثالث والرابع.': 'There are four prizes: a full Umrah, an Umrah visa alone, and 100 US dollars each for the third and fourth winners.',
+  'يراسل المطوّر الفائز من داخل التطبيق، ويضيف الفائز عند جائزته وسيلة التواصل معه.': 'The developer writes to each winner inside the app, and the winner adds a way to reach him at his prize.',
+  'من تحايل لزيادة درجته، كتكرار التسجيل أو التسجيل بأسماء وهمية، أُخرج من المسابقة.': 'Anyone who cheats to raise a score, such as registering more than once or under false names, is removed from the contest.',
 };

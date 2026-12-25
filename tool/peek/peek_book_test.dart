@@ -359,6 +359,30 @@ void main() {
       } catch (e) {
         debugPrint('PEEK umrah2: $e');
       }
+      // the contest's own conditions and days, as they stand until he writes his own
+      final keptTerms = PromoStore.I.terms, keptEnds = PromoStore.I.ends, keptAt = PromoStore.I.drawAt;
+      try {
+        PromoStore.I
+          ..terms = ''
+          ..ends = kUmrahEnds
+          ..drawAt = kUmrahDrawAt;
+        await open(const UmrahScreen());
+        await t.pump(const Duration(seconds: 2));
+        await t.drag(find.byType(ListView).first, const Offset(0, -470));
+        await t.pump(const Duration(milliseconds: 900));
+        await t.tap(find.text('الجوائز').first);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 1200));
+        await t.drag(find.byType(ListView).first, const Offset(0, -2500));
+        await t.pump(const Duration(milliseconds: 1200));
+        await save('umrah_terms');
+      } catch (e) {
+        debugPrint('PEEK umrah terms: $e');
+      }
+      PromoStore.I
+        ..terms = keptTerms
+        ..ends = keptEnds
+        ..drawAt = keptAt;
       await open(const UmrahScreen(), dark: true);
       await t.pump(const Duration(seconds: 2));
       await save('umrah_dark');

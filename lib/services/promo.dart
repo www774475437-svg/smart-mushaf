@@ -6,6 +6,14 @@ import 'package:flutter/foundation.dart';
 /// The developer's own card at the head of «تصفح» (an announcement, such as the Umrah offers): its
 /// title, its line, the word on its button and where the button leads. He writes it from his box and
 /// shows or hides it; every reader sees it as it changes. Kept in config/promo.
+/// The contest's days as they stand until the developer writes his own in his box: 64 days from its
+/// first day, and the names two days after the last one, at nine in the evening by the clock of Makkah.
+const String kUmrahEnds = '2027-02-27';
+const String kUmrahDrawAt = '2027-03-01 21:00';
+
+/// The line that once stood where the conditions are: a card saved with it has no conditions of its own.
+const String _kOldTerms = 'تُعلن هنا الجائزة وآخر يوم وطريقة اختيار الفائز قبل بدء المسابقة.';
+
 class PromoStore extends ChangeNotifier {
   PromoStore._();
   static final PromoStore I = PromoStore._();
@@ -21,14 +29,15 @@ class PromoStore extends ChangeNotifier {
 
   /// The contest's conditions as the developer wrote them: the prize, its last day, how the winner
   /// is chosen.
-  String terms = 'تُعلن هنا الجائزة وآخر يوم وطريقة اختيار الفائز قبل بدء المسابقة.';
+  /// Empty means the ready conditions the contest's page writes by itself.
+  String terms = '';
 
   /// The contest's last day as the developer wrote it (2027-01-31), or empty.
-  String ends = '';
+  String ends = kUmrahEnds;
 
   /// The winners as the developer approved them after his draw, a line for each; and the time they are
   /// shown to everyone, by the clock of Makkah (2027-01-31 21:00). Before that time no reader sees them.
-  String winners = '', drawAt = '';
+  String winners = '', drawAt = kUmrahDrawAt;
 
   /// How many must join by a reader's link for him to enter the draw; each such number again is one more chance.
   int gate = 25;
@@ -66,10 +75,14 @@ class PromoStore extends ChangeNotifier {
         button = '${m['button'] ?? ''}';
         link = '${m['link'] ?? ''}';
         umrah = m['umrah'] == true;
-        terms = '${m['terms'] ?? ''}';
-        ends = '${m['ends'] ?? ''}';
+        // what he left empty keeps the contest's own days and conditions, so its page is never without them
+        final t = '${m['terms'] ?? ''}'.trim();
+        terms = t == _kOldTerms ? '' : t;
+        final e = '${m['ends'] ?? ''}'.trim();
+        ends = e.isEmpty ? kUmrahEnds : e;
         winners = '${m['winners'] ?? ''}';
-        drawAt = '${m['drawAt'] ?? ''}';
+        final a = '${m['drawAt'] ?? ''}'.trim();
+        drawAt = a.isEmpty ? kUmrahDrawAt : a;
         gate = ((m['gate'] as num?)?.toInt() ?? 25).clamp(1, 1000);
         notifyListeners();
       }, onError: (_) {});
