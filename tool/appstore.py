@@ -3,14 +3,24 @@ import json, os, time, urllib.request, urllib.error
 import jwt
 
 e = os.environ
-tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
-                 e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
+_tok = {'v': None, 'at': 0}
+
+
+def token():
+    # Apple's token lives twenty minutes: a long run makes a new one every ten, so nothing fails midway
+    now = int(time.time())
+    if _tok['v'] is None or now - _tok['at'] > 600:
+        _tok['v'] = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': now, 'exp': now + 1100, 'aud': 'appstoreconnect-v1'},
+                               e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
+        _tok['at'] = now
+    return _tok['v']
+
 
 
 def api(method, path, body=None):
     req = urllib.request.Request('https://api.appstoreconnect.apple.com' + path, method=method,
                                  data=json.dumps(body).encode() if body else None,
-                                 headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+                                 headers={'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'})
     try:
         r = urllib.request.urlopen(req, timeout=60).read()
         return json.loads(r) if r else {}
@@ -113,7 +123,7 @@ if ar:
     left = [k for k, v in ar['attributes'].items() if v is None and k not in skip]
     # each answer is either a yes/no or a level; a trial with a level tells which, then all go in one request
     U = f"https://api.appstoreconnect.apple.com/v1/ageRatingDeclarations/{ar['id']}"
-    H = {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'}
+    H = {'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'}
     ans = {}
     for k in left:
         req = urllib.request.Request(U, method='PATCH', headers=H,
@@ -198,11 +208,15 @@ if os.path.exists('tool/store/name.txt'):
         if (i2['attributes'].get('state') or i2['attributes'].get('appStoreState') or '') in ('READY_FOR_DISTRIBUTION', 'READY_FOR_SALE'):
             continue
         for l in api('GET', f"/v1/appInfos/{i2['id']}/appInfoLocalizations").get('data', []):
+            if not l['attributes']['locale'].startswith('ar'):
+                continue  # the other languages have their own name and line, written by world.yml
             ok(api('PATCH', f"/v1/appInfoLocalizations/{l['id']}", {'data': {'type': 'appInfoLocalizations', 'id': l['id'],
                'attributes': {'name': rd('name.txt'), 'subtitle': rd('subtitle.txt')}}}), 'name and subtitle ' + l['attributes']['locale'])
 
 for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations').get('data', []):
     lid = l['id']
+    if not l['attributes']['locale'].startswith('ar'):
+        continue  # the Arabic page only: every other language's words and pictures are world.yml's
     ok(api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': {
         'description': rd('description.txt'), 'keywords': rd('keywords.txt'), 'promotionalText': rd('promo.txt'),
         'supportUrl': SITE + 'support.html', 'marketingUrl': SITE}}}), 'page texts ' + l['attributes']['locale'])
