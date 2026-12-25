@@ -3,7 +3,7 @@ import 'page_route.dart';
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/kutub.dart';

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, Material
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/cloud.dart';

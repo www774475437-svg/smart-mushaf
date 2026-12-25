@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 
 import '../data/book_marks.dart';
 import '../data/kutub.dart';

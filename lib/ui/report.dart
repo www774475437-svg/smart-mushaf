@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Icon;
 
 import '../services/settings.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 
 import '../services/store.dart';
 import 'common.dart';

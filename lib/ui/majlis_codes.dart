@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 
 import '../services/majlis_cloud.dart';
 import '../services/tr.dart';

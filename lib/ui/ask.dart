@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';

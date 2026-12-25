@@ -8,7 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 
 import '../services/majlis_store.dart';
 import '../services/settings.dart';

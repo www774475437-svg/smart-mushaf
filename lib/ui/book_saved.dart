@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 
 import '../data/book_marks.dart';
 import '../services/tr.dart';

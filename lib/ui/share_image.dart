@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/settings.dart';
 import 'package:flutter/rendering.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';

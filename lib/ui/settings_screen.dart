@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/quran.dart' show normalizeAr;

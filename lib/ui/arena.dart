@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
-import 'package:share_plus/share_plus.dart';
+import '../services/share.dart';
 import 'page_route.dart';
 import 'glass_sheet.dart';
 
