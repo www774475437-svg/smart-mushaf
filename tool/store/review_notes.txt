@@ -8,8 +8,8 @@ HOW TO USE
 
 UMRAH CONTEST ("الجوائز" tab)
 - A free promotional contest run and paid for by the developer alone. Apple is not a sponsor and is not involved in any way; the rules in the app say so.
-- The official rules are in the app: "الجوائز" tab > the "الجوائز" segment > the cards "السحب" (draw) and "شروط المسابقة" (terms): who may take part, no purchase needed, the last day (27 February 2027), the prizes (a full Umrah, an Umrah visa, two prizes of 100 US dollars), how winners are chosen (a draw among those who reached the entry score) and when they are announced (1 March 2027, 9:00 pm Makkah time).
-- A reader registers a name and a country and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked; it is not gambling. Winners are written to inside the app.
+- The official rules are in the app: "الجوائز" tab > the "الجوائز" segment > the cards "السحب" (draw) and "شروط المسابقة" (terms): who may take part, no purchase needed, the last day (27 February 2027), the three prizes (a full Umrah, an Umrah visa, 100 US dollars), how winners are chosen (a draw among those who reached the entry score) and when they are announced (1 March 2027, 9:00 pm Makkah time).
+- A reader signs in, registers a name (country optional) and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked; it is not gambling. Winners are written to inside the app.
 
 ACCOUNT AND USER CONTENT ("درر")
 - Readers publish short quotes from the Quran and the scholars' books in the app, each with its source, and may write in one forum page.
@@ -26,7 +26,7 @@ TEACHERS' CIRCLES ("المقرأة")
 EXTERNAL SERVICES
 - Recitation audio: everyayah.com, mp3quran.net. Tafsir audio: islamhouse.com. Translations: api.alquran.cloud and files on jsDelivr/GitHub.
 - Accounts, quotes, backup and the contest: Google Firebase.
-- "اسأل تبيان" (Ask Tibyan, a card in "تصفح", marked experimental): the typed question goes to our own server (a Cloudflare Worker), which gets the answer from Google Gemini or Cloudflare Workers AI. The conversation is kept on the device only.
+- "اسأل تبيان" (Ask Tibyan, a card in "تصفح", marked experimental): the typed question goes to our own server (a Cloudflare Worker), which gets the answer from Google Gemini or Cloudflare Workers AI; the meaning of a verse is quoted from the tafsir books in the app. Conversations stay on the device.
 - On an unexpected error the app sends a short technical report (error text, app version, device model) to our Firestore. For the contest each phone is counted once by a device mark kept there.
 - Prayer times are calculated on the device; location is used only for that and the qibla.
 - No analytics, no advertising, no tracking. No payment can be made in this version.
