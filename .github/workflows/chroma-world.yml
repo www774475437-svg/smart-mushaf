@@ -5,6 +5,7 @@ name: Chroma store pages in all languages
 #   do=texts  تقرير فقط: أي اللغات اكتملت نصوصها (لا يرفع شيئاً)
 #   do=pics   يصنع الصور ويحفظها مرفقاً للمعاينة (لا يرفع شيئاً)
 #   do=apple | mac | play | all   يرفع إلى المتجر. pics_run = رقم تشغيل سابق صُنعت فيه الصور وروجعت، فتُرفع هي نفسها
+#   do=news | news-mac   جديد الإصدار وحده بكل اللغات (docs/store/news.json) على النسخة المفتوحة، وينتهي في دقيقة
 on:
   workflow_dispatch:
     inputs:
@@ -49,9 +50,10 @@ jobs:
             docs/store
             web/icon-512.png
       - name: Texts
+        if: ${{ !startsWith(inputs.do, 'news') }}
         run: python3 chroma/docs/store/tools/texts.py "$RUNNER_TEMP/texts.json" $(echo "$LANGS" | tr ',' ' ')
       - name: Pictures from an earlier run
-        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        if: ${{ !startsWith(inputs.do, 'news') && inputs.do != 'texts' && inputs.pics_run != '' }}
         uses: actions/download-artifact@v4
         with:
           name: chroma-store-pictures
@@ -59,7 +61,7 @@ jobs:
           run-id: ${{ inputs.pics_run }}
           github-token: ${{ github.token }}
       - name: Texts of that earlier run
-        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        if: ${{ !startsWith(inputs.do, 'news') && inputs.do != 'texts' && inputs.pics_run != '' }}
         uses: actions/download-artifact@v4
         with:
           name: chroma-store-sheets
@@ -67,13 +69,13 @@ jobs:
           run-id: ${{ inputs.pics_run }}
           github-token: ${{ github.token }}
       - name: Use the texts the pictures were made with
-        if: ${{ inputs.do != 'texts' && inputs.pics_run != '' }}
+        if: ${{ !startsWith(inputs.do, 'news') && inputs.do != 'texts' && inputs.pics_run != '' }}
         run: |
           # الصور كُتبت عناوينها بنصوص ذلك التشغيل: تُرفع معها النصوص نفسها، فلا تختلف صورة عن وصفها
           cp "$(find "$RUNNER_TEMP/old" -name texts.json | head -1)" "$RUNNER_TEMP/texts.json"
           ls "$RUNNER_TEMP/out" | wc -l
       - name: Make the pictures
-        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        if: ${{ !startsWith(inputs.do, 'news') && inputs.do != 'texts' && inputs.pics_run == '' }}
         run: |
           set -e
           sudo apt-get update -q >/dev/null
@@ -98,20 +100,32 @@ jobs:
           python3 sheets.py "$RUNNER_TEMP/out" "$RUNNER_TEMP/sheets"
           ls "$RUNNER_TEMP/out" | wc -l; du -sh "$RUNNER_TEMP/out" | cut -f1
       - uses: actions/upload-artifact@v4
-        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        if: ${{ !startsWith(inputs.do, 'news') && inputs.do != 'texts' && inputs.pics_run == '' }}
         with:
           name: chroma-store-pictures
           path: ${{ runner.temp }}/out
           retention-days: 5
           compression-level: 0
       - uses: actions/upload-artifact@v4
-        if: ${{ inputs.do != 'texts' && inputs.pics_run == '' }}
+        if: ${{ !startsWith(inputs.do, 'news') && inputs.do != 'texts' && inputs.pics_run == '' }}
         with:
           name: chroma-store-sheets
           path: |
             ${{ runner.temp }}/sheets
             ${{ runner.temp }}/texts.json
           retention-days: 5
+      - name: What's new in every language
+        if: ${{ startsWith(inputs.do, 'news') }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAT: ${{ inputs.do == 'news-mac' && 'MAC_OS' || 'IOS' }}
+          AR: ${{ inputs.do == 'news-mac' && '1' || '' }}
+          NEWS_ONLY: '1'
+        run: |
+          python3 -m pip install -q pyjwt cryptography
+          python3 chroma/docs/store/tools/apple_world.py
       - name: App Store (iPhone and iPad)
         if: ${{ inputs.do == 'apple' || inputs.do == 'all' }}
         env:
