@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -60,7 +61,54 @@ class UmrahPeople {
     }
   }
 
+  static List<(String, String)>? _late;
+  static int _lateAt = 0;
+
+  /// The last to register, for the names that pass at the head of the page: enough of them that they
+  /// seldom come round twice while a reader looks. Read once and kept on the phone a while, so the page
+  /// costs a few reads however often it is opened.
+  static Future<List<(String, String)>> latest() async {
+    final p = peek;
+    if (p != null) return p;
+    const keep = 20 * 60000;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (_late != null && now - _lateAt < keep) return _late!;
+    SharedPreferences? sp;
+    try {
+      sp = await SharedPreferences.getInstance();
+      if (_late == null) {
+        final raw = sp.getString('umrahLate');
+        if (raw != null) {
+          final l = [for (final e in jsonDecode(raw) as List) ('${(e as List)[0]}', '${e[1]}')];
+          if (l.isNotEmpty) {
+            _late = l;
+            _lateAt = sp.getInt('umrahLateAt') ?? 0;
+            if (now - _lateAt < keep) return l;
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      final q = await FirebaseFirestore.instance.collection('umrah').orderBy('at', descending: true).limit(40).get();
+      final l = [for (final d in q.docs) ('${d.data()['n'] ?? ''}'.trim(), '${d.data()['c'] ?? ''}'.trim())]..removeWhere((e) => e.$1.isEmpty);
+      _late = l;
+      _lateAt = now;
+      try {
+        await sp?.setString('umrahLate', jsonEncode([for (final e in l) [e.$1, e.$2]]));
+        await sp?.setInt('umrahLateAt', now);
+      } catch (_) {}
+      return l;
+    } catch (_) {
+      return _late ?? const [];
+    }
+  }
+
   static Future<void> add(String name, String land, String code) async {
+    // his own name is among the last now: they are read anew the next time
+    _lateAt = 0;
+    try {
+      (await SharedPreferences.getInstance()).setInt('umrahLateAt', 0);
+    } catch (_) {}
     try {
       if (!Cloud.I.signedIn) return;
       await FirebaseFirestore.instance.collection('umrah').doc(Cloud.I.uid).set({'n': name, 'c': land, 'r': code, 'at': DateTime.now().millisecondsSinceEpoch});
@@ -1027,8 +1075,18 @@ class _UmrahScreenState extends State<UmrahScreen> {
           ),
         ),
         ListView(controller: _sc, padding: EdgeInsets.only(bottom: barRoom(context) + 24), children: [
-          // the room of the picture, which stands behind the page
-          SizedBox(height: heroH),
+          // the room of the picture, which stands behind the page; over its corner pass the names of those
+          // who have joined
+          SizedBox(
+            height: heroH,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(top: top + 6, end: 14),
+                child: IgnorePointer(child: RepaintBoundary(child: _Joiners(dark: dark, width: math.min(190.0, w * 0.44)))),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Transform.translate(
@@ -1071,6 +1129,131 @@ class _UmrahScreenState extends State<UmrahScreen> {
             ),
           ),
         ]),
+      ]),
+    );
+  }
+}
+
+/// Those who have joined, passing over the corner of the picture: five names, the newest above. When one
+/// comes it drops in from above, the rest step down, and the last fades away; each is fainter than the one
+/// over it. They are the names registered, whatever their score; nothing here says when each joined.
+class _Joiners extends StatefulWidget {
+  final bool dark;
+  final double width;
+  const _Joiners({required this.dark, required this.width});
+  @override
+  State<_Joiners> createState() => _JoinersState();
+}
+
+class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin {
+  static const _rows = 5;
+  static const _h = 33.0;
+  static const _op = [1.0, 0.80, 0.58, 0.38, 0.20];
+
+  /// An even beat, unhurried, however many have joined: one name each time, without end; when the last
+  /// has passed they begin again.
+  late final AnimationController _beat = AnimationController(vsync: this, duration: const Duration(milliseconds: 1900));
+
+  /// Oldest first, so they come in the order they joined.
+  List<(String, String)> _l = const [];
+  int _i = _rows - 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _beat.addStatusListener((s) {
+      if (s != AnimationStatus.completed || !mounted || _l.isEmpty) return;
+      setState(() => _i = (_i + 1) % _l.length);
+      _beat.forward(from: 0);
+    });
+    UmrahPeople.latest().then((l) {
+      if (!mounted || l.isEmpty) return;
+      setState(() => _l = l.reversed.toList());
+      if (l.length > _rows) _beat.forward(from: 0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _beat.dispose();
+    super.dispose();
+  }
+
+  double _opAt(int k) => k < 0 || k >= _rows ? 0 : _op[k];
+
+  /// The land as its flag alone where it has one, to keep the name short.
+  String _land(String c) {
+    if (c.isEmpty) return '';
+    final first = c.characters.first;
+    final r = first.runes.toList();
+    if (r.isNotEmpty && r.first >= 0x1F1E6 && r.first <= 0x1F1FF) return first;
+    return c.characters.take(12).toString();
+  }
+
+  Widget _chip((String, String) e) {
+    final dark = widget.dark;
+    final ink = dark ? Colors.white : const Color(0xFF2B241B);
+    final land = _land(e.$2);
+    return Container(
+      height: _h - 5,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      decoration: BoxDecoration(
+        color: dark ? Colors.black.withValues(alpha: 0.44) : Colors.white.withValues(alpha: 0.80),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.14 : 0.92), width: 0.8),
+        boxShadow: dark ? null : const [BoxShadow(color: Color(0x12000000), blurRadius: 8, offset: Offset(0, 2))],
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: ink, height: 1.3))),
+        if (land.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(land, maxLines: 1, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: ink.withValues(alpha: 0.62), height: 1.3)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _at((String, String) e, double y, double o) => Positioned(
+        top: y,
+        left: 0,
+        right: 0,
+        height: _h - 5,
+        child: Opacity(opacity: o.clamp(0.0, 1.0), child: Align(alignment: AlignmentDirectional.centerEnd, child: _chip(e))),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final n = _l.length;
+    if (n == 0) return const SizedBox.shrink();
+    final ink = widget.dark ? Colors.white : const Color(0xFF2B241B);
+    return SizedBox(
+      width: widget.width,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 6, bottom: 6),
+          child: Text(tr('انضمّوا إلى المسابقة'),
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  height: 1.3,
+                  color: ink.withValues(alpha: 0.78),
+                  shadows: [Shadow(color: (widget.dark ? Colors.black : Colors.white).withValues(alpha: 0.7), blurRadius: 6)])),
+        ),
+        SizedBox(
+          height: _rows * _h,
+          width: widget.width,
+          child: n <= _rows
+              // few names: they stand as they are, nothing made to move
+              ? Stack(clipBehavior: Clip.none, children: [for (var k = 0; k < n; k++) _at(_l[n - 1 - k], k * _h, _op[k])])
+              : AnimatedBuilder(
+                  animation: _beat,
+                  builder: (context, _) {
+                    final t = Curves.easeOutCubic.transform((_beat.value / 0.28).clamp(0.0, 1.0));
+                    return Stack(clipBehavior: Clip.none, children: [
+                      for (var k = 0; k <= _rows; k++) _at(_l[((_i - k) % n + n) % n], (k - 1 + t) * _h, _opAt(k - 1) + (_opAt(k) - _opAt(k - 1)) * t),
+                    ]);
+                  }),
+        ),
       ]),
     );
   }

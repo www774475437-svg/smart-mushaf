@@ -2566,4 +2566,5 @@ const Map<String, String> kEnMore = {
   'يظهر الاسم الذي تكتبه بين المشاركين، والبلد إن اخترته.': 'The name you write appears among the participants, and the country if you choose one.',
   'ما استوقف القرّاء من كتب أهل العلم': 'What readers paused at in the scholars\' books',
   'لا نتائج': 'No results',
+  'انضمّوا إلى المسابقة': 'Joined the contest',
 };

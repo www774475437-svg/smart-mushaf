@@ -333,7 +333,7 @@ void main() {
       UmrahPeople.peekCount = (120, 40);
       UmrahPts.peek = 1300;
       PromoStore.I.drawAt = '2027-01-15 21:00';
-      UmrahPeople.peek = const [('عبد الله الحاشدي', 'اليمن'), ('محمد العتيبي', 'السعودية'), ('يوسف بن علي', 'المغرب'), ('أنس الخطيب', 'مصر'), ('سالم الكثيري', 'عُمان')];
+      UmrahPeople.peek = const [('عبد الله الحاشدي', 'اليمن'), ('محمد العتيبي', 'السعودية'), ('يوسف بن علي', 'المغرب'), ('أنس الخطيب', 'مصر'), ('سالم الكثيري', 'عُمان'), ('خالد المطيري', 'الكويت'), ('إبراهيم بن صالح', 'تونس'), ('عمر الشهري', 'السعودية')];
       await open(const UmrahScreen());
       await t.runAsync(() => precacheImage(const AssetImage('assets/images/kaaba.webp'), t.element(find.byType(UmrahScreen))));
       await t.runAsync(() => precacheImage(const AssetImage('assets/images/kiswah.webp'), t.element(find.byType(UmrahScreen))));
