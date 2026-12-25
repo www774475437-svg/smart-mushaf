@@ -153,6 +153,7 @@ jobs:
             MARKETING_VERSION=$QC_VER CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40 )
           fi
           codesign -d --entitlements - "$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app" 2>&1 | grep -A2 applesignin || echo "::warning::applesignin entitlement not found"
+          codesign -d --entitlements - "$RUNNER_TEMP/QC.xcarchive/Products/Applications/QuranChroma.app" 2>&1 | grep -A2 aps-environment || echo "::warning::push entitlement not found"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QC.xcarchive" -exportOptionsPlist eo.plist -exportPath "$RUNNER_TEMP/ipa"
           ls -la "$RUNNER_TEMP/ipa"
           xcrun altool --upload-app -f "$RUNNER_TEMP"/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
