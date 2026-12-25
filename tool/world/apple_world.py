@@ -16,7 +16,7 @@ import jwt
 e = os.environ
 BID = 'com.abualathari.smartMushaf'
 PLAT = e.get('PLAT', 'IOS')
-SITE = 'https://www774475437-svg.github.io/smart-mushaf/'
+SITE = 'https://tibyanalquran.com/'
 HERE = os.path.dirname(os.path.abspath(__file__))
 L = json.load(open(HERE + '/locales.json', encoding='utf-8'))
 T = json.load(open(e['TEXTS'], encoding='utf-8'))

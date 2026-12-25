@@ -41,7 +41,7 @@ class DurarTermsScreen extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
-                onPressed: () => launchUrl(Uri.parse('https://www774475437-svg.github.io/smart-mushaf/privacy.html'), mode: LaunchMode.externalApplication),
+                onPressed: () => launchUrl(Uri.parse('https://tibyanalquran.com/privacy.html'), mode: LaunchMode.externalApplication),
                 child: Text(tr('سياسة الخصوصية')),
               ),
             ),

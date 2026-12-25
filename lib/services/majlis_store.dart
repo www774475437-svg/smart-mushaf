@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Whether the «المقرأة» tab shows in the bottom bar on this phone.
 final ValueNotifier<bool> majlisVisible = ValueNotifier(true);
 
-const kSite = 'https://www774475437-svg.github.io/smart-mushaf/';
+const kSite = 'https://tibyanalquran.com/';
 
 /// Who a person is inside one circle. The developer owns everything; the sheikh teaches and
 /// broadcasts; the supervisor watches the messages; the student recites; a guest only looks.

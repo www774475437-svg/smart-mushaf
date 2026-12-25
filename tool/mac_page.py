@@ -6,7 +6,7 @@ import jwt
 e = os.environ
 tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
                  e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID'], 'typ': 'JWT'})
-SITE = e.get('SITE', 'https://www774475437-svg.github.io/smart-mushaf/')
+SITE = e.get('SITE', 'https://tibyanalquran.com/')
 BID = e.get('BID', 'com.abualathari.smartMushaf')
 STORE = e.get('STORE_DIR', 'tool/store/')
 DO = e.get('DO', 'prepare')

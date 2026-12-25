@@ -79,7 +79,7 @@ import glob, hashlib, sys
 DO = e.get('DO', 'look')
 if DO not in ('prepare', 'submit'):
     sys.exit(0)
-SITE = 'https://www774475437-svg.github.io/smart-mushaf/'
+SITE = 'https://tibyanalquran.com/'
 
 
 def rd(name):
