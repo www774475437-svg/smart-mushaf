@@ -1276,6 +1276,15 @@ class _UmrahScreenState extends State<UmrahScreen> {
 /// small green light beside them that glows each time a name comes; and under it four names, the newest
 /// above. When one comes it drops in from above, the rest step down, and the last fades away; each is
 /// fainter than the one over it. They are the names registered, whatever their score; nothing here says when each joined.
+/// Cuts only at the top edge: the sides and the foot stay open for the soft edges of the names.
+class _TopClip extends CustomClipper<Rect> {
+  const _TopClip();
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-60, 0, size.width + 60, size.height + 60);
+  @override
+  bool shouldReclip(_TopClip oldClipper) => false;
+}
+
 class _Joiners extends StatefulWidget {
   final bool dark;
   final double width;
@@ -1416,9 +1425,13 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
                   animation: _beat,
                   builder: (context, _) {
                     final t = Curves.easeOutCubic.transform((_beat.value / 0.28).clamp(0.0, 1.0));
-                    return Stack(clipBehavior: Clip.none, children: [
-                      for (var k = 0; k <= _rows; k++) _at(_l[((_i - k) % n + n) % n], (k - 1 + t) * _h, _opAt(k - 1) + (_opAt(k) - _opAt(k - 1)) * t),
-                    ]);
+                    // the name coming in rises from under the count, and never passes over its words
+                    return ClipRect(
+                      clipper: const _TopClip(),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        for (var k = 0; k <= _rows; k++) _at(_l[((_i - k) % n + n) % n], (k - 1 + t) * _h, _opAt(k - 1) + (_opAt(k) - _opAt(k - 1)) * t),
+                      ]),
+                    );
                   }),
         ),
       ]),
