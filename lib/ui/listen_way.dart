@@ -344,8 +344,8 @@ class WaitRim extends StatefulWidget {
   final bool dark;
   final Widget child;
 
-  /// On the bar of the small player the light does not go round: it is a gleam along the foot only, where
-  /// it also settles when the sound comes.
+  /// The sound is on the phone already: nothing is waited for, so the light does not go round; one gleam
+  /// passes along the foot, once, and that is all. From the network, or while it is brought, it goes round.
   final bool foot;
   const WaitRim({super.key, required this.on, this.got, required this.radius, required this.dark, required this.child, this.foot = false});
   @override
@@ -355,11 +355,25 @@ class WaitRim extends StatefulWidget {
 class _WaitRimState extends State<WaitRim> with TickerProviderStateMixin {
   late final AnimationController _run = AnimationController(vsync: this, duration: const Duration(milliseconds: 2100));
   late final AnimationController _sink = AnimationController(vsync: this, duration: const Duration(milliseconds: 620), value: 1);
+  late final AnimationController _once = AnimationController(vsync: this, duration: const Duration(milliseconds: 850), value: 1);
+
+  /// How this wait began: with the sound on the phone, or not. It keeps to that until it ends.
+  bool _here = false;
+
+  void _begin() {
+    _here = widget.foot;
+    _sink.value = 1;
+    if (_here) {
+      if (!_once.isAnimating) _once.forward(from: 0);
+    } else {
+      _run.repeat();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    if (widget.on) _run.repeat();
+    if (widget.on) _begin();
   }
 
   @override
@@ -367,9 +381,8 @@ class _WaitRimState extends State<WaitRim> with TickerProviderStateMixin {
     super.didUpdateWidget(o);
     if (widget.on == o.on) return;
     if (widget.on) {
-      _sink.value = 1;
-      _run.repeat();
-    } else {
+      _begin();
+    } else if (!_here) {
       _run.stop();
       _sink.forward(from: 0);
     }
@@ -379,22 +392,23 @@ class _WaitRimState extends State<WaitRim> with TickerProviderStateMixin {
   void dispose() {
     _run.dispose();
     _sink.dispose();
+    _once.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        foregroundPainter: _RimPaint(run: _run, sink: _sink, on: widget.on, got: widget.got, radius: widget.radius, dark: widget.dark, foot: widget.foot),
+        foregroundPainter: _RimPaint(run: _run, sink: _sink, once: _once, on: widget.on, got: widget.got, radius: widget.radius, dark: widget.dark, foot: _here),
         child: widget.child,
       );
 }
 
 class _RimPaint extends CustomPainter {
-  final Animation<double> run, sink;
+  final Animation<double> run, sink, once;
   final bool on, dark, foot;
   final double? got;
   final double radius;
-  _RimPaint({required this.run, required this.sink, required this.on, required this.got, required this.radius, required this.dark, this.foot = false}) : super(repaint: Listenable.merge([run, sink]));
+  _RimPaint({required this.run, required this.sink, required this.once, required this.on, required this.got, required this.radius, required this.dark, this.foot = false}) : super(repaint: Listenable.merge([run, sink, once]));
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -405,29 +419,16 @@ class _RimPaint extends CustomPainter {
       ..strokeWidth = w
       ..color = c
       ..maskFilter = blur == 0 ? null : MaskFilter.blur(BlurStyle.normal, blur);
-    if (!on) {
-      if (sink.value >= 1) return;
-      final t = Curves.easeOutCubic.transform(sink.value), f = 1 - sink.value;
-      final half = (s.width / 2 - radius * 0.8).clamp(6.0, s.width / 2) * (0.35 + 0.65 * t);
-      final y = s.height - 1 + 9 * t;
-      final l = Offset(s.width / 2 - half, y), r = Offset(s.width / 2 + half, y);
-      canvas.drawLine(l, r, pen(5, tone.withValues(alpha: 0.30 * f), 3));
-      canvas.drawLine(l, r, pen(1.6, tone.withValues(alpha: 0.95 * f)));
-      return;
-    }
     if (foot) {
-      // along the foot only: a faint bed, what has come of the sound lit on it, and a gleam that runs
-      // over it from one end to the other, soft where it comes in and where it goes out
+      // one gleam along the foot, from one end to the other, once
+      if (once.value >= 1) return;
       final x0 = (radius * 0.8).clamp(6.0, s.width / 2), x1 = s.width - x0, y = s.height - 1;
       final span = x1 - x0;
       if (span <= 0) return;
       double inX(double x) => x < x0 ? x0 : (x > x1 ? x1 : x);
-      canvas.drawLine(Offset(x0, y), Offset(x1, y), pen(1.2, tone.withValues(alpha: 0.20)));
-      final g = got;
-      if (g != null && g > 0) canvas.drawLine(Offset(x1, y), Offset(x1 - span * g.clamp(0.0, 1.0), y), pen(1.8, tone.withValues(alpha: 0.75)));
       const n = 16;
       final long = span * 0.34;
-      final hx = x1 + long * 0.1 - (span + long * 1.1) * run.value;
+      final hx = x1 + long * 0.1 - (span + long * 1.1) * once.value;
       final ga = inX(hx), gb = inX(hx + long * 0.5);
       if (gb - ga > 0.5) canvas.drawLine(Offset(ga, y), Offset(gb, y), pen(5.5, tone.withValues(alpha: 0.26), 3.5));
       for (var i = 0; i < n; i++) {
@@ -439,6 +440,16 @@ class _RimPaint extends CustomPainter {
         canvas.drawCircle(Offset(hx, y), 3.2, Paint()..color = tone.withValues(alpha: 0.5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
         canvas.drawCircle(Offset(hx, y), 1.5, Paint()..color = Colors.white);
       }
+      return;
+    }
+    if (!on) {
+      if (sink.value >= 1) return;
+      final t = Curves.easeOutCubic.transform(sink.value), f = 1 - sink.value;
+      final half = (s.width / 2 - radius * 0.8).clamp(6.0, s.width / 2) * (0.35 + 0.65 * t);
+      final y = s.height - 1 + 9 * t;
+      final l = Offset(s.width / 2 - half, y), r = Offset(s.width / 2 + half, y);
+      canvas.drawLine(l, r, pen(5, tone.withValues(alpha: 0.30 * f), 3));
+      canvas.drawLine(l, r, pen(1.6, tone.withValues(alpha: 0.95 * f)));
       return;
     }
     final m = (Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(0.9), Radius.circular(radius)))).computeMetrics().first;
@@ -469,7 +480,7 @@ class _RimPaint extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RimPaint o) => o.on != on || o.got != got || o.dark != dark || o.radius != radius;
+  bool shouldRepaint(_RimPaint o) => o.on != on || o.foot != foot || o.got != got || o.dark != dark || o.radius != radius;
 }
 
 /// The mark of the way the recitation comes by (the network, or the phone); a long press opens the two ways.

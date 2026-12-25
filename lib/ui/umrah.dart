@@ -29,6 +29,28 @@ import 'tasmee.dart';
 /// One who reached the draw: his name, his land, his chances, how many of those who joined by him did so with an account, how many joined by him, and his own points of use.
 typedef UmrahRow = (String, String, int, int, int, int);
 
+/// 12500 as 12,500
+String umrahNum(int v) {
+  final t = v.abs().toString();
+  final b = StringBuffer(v < 0 ? '-' : '');
+  for (var i = 0; i < t.length; i++) {
+    if (i > 0 && (t.length - i) % 3 == 0) b.write(',');
+    b.write(t[i]);
+  }
+  return b.toString();
+}
+
+/// The contest as a whole, for the developer alone: how many joined and when, how far they have come
+/// toward the draw, what came of their links, and where they are from.
+class UmrahStats {
+  final int all, today, week, inDraw, opens, joins, sharers, unopened, zero, median, gate;
+
+  /// By how far toward the draw: under 10%, 10 to 30, 30 to 60, 60 to 100, reached.
+  final List<int> steps;
+  final List<(String, int)> lands;
+  const UmrahStats({required this.all, required this.today, required this.week, required this.inDraw, required this.opens, required this.joins, required this.sharers, required this.unopened, required this.zero, required this.median, required this.gate, required this.steps, required this.lands});
+}
+
 /// The prizes, in the order the draw gives them.
 const List<String> kUmrahPrizes = ['عمرة كاملة', 'تأشيرة عمرة', '100 دولار', '100 دولار'];
 
@@ -64,12 +86,111 @@ class UmrahPeople {
   static List<(String, String)>? _late;
   static int _lateAt = 0;
 
+  /// How many have registered in all (read with the names below); and the same for the pictures.
+  static int? total;
+  static int? peekAll;
+
+  /// For the pictures only: the developer's numbers.
+  static UmrahStats? peekStats;
+  static UmrahStats? _stats;
+  static int _statsAt = 0;
+
+  /// The developer's numbers, counted from everyone's papers: about three reads for each one registered,
+  /// so they are kept a while and counted anew only when he asks.
+  static Future<UmrahStats?> stats({bool fresh = false}) async {
+    if (peekStats != null) return peekStats;
+    final now = DateTime.now();
+    if (!fresh && _stats != null && now.millisecondsSinceEpoch - _statsAt < 10 * 60000) return _stats;
+    try {
+      final db = FirebaseFirestore.instance;
+      final gate = PromoStore.I.gate;
+      final per = gate * 1000;
+      final q = await db.collection('umrah').get();
+      final docs = [for (final d in q.docs) if ('${d.data()['n'] ?? ''}'.trim().isNotEmpty) d];
+      final pts = <String, int>{};
+      try {
+        final pq = await db.collection('umrahPts').get();
+        for (final d in pq.docs) {
+          pts[d.id] = (d.data()['p'] as num?)?.toInt() ?? 0;
+        }
+      } catch (_) {}
+      // what came of one's link: how many opened it and how many joined by it
+      Future<Map<String, dynamic>?> seenOf(String r) async {
+        if (r.isEmpty) return null;
+        try {
+          return (await db.collection('refs').doc(r).get()).data();
+        } catch (_) {
+          return null;
+        }
+      }
+
+      final day0 = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+      final week0 = now.millisecondsSinceEpoch - 7 * 86400000;
+      var today = 0, week = 0, inDraw = 0, opens = 0, joins = 0, sharers = 0, unopened = 0, zero = 0;
+      final steps = [0, 0, 0, 0, 0];
+      final lands = <String, int>{};
+      final scores = <int>[];
+      for (var i = 0; i < docs.length; i += 20) {
+        final part = docs.skip(i).take(20).toList();
+        final seen = await Future.wait([for (final d in part) seenOf('${d.data()['r'] ?? ''}')]);
+        for (var k = 0; k < part.length; k++) {
+          final m = part[k].data();
+          final at = (m['at'] as num?)?.toInt() ?? 0;
+          if (at >= day0) today++;
+          if (at >= week0) week++;
+          final o = (seen[k]?['o'] as num?)?.toInt() ?? 0;
+          final j = (seen[k]?['j'] as num?)?.toInt() ?? 0;
+          opens += o;
+          joins += j;
+          if (j > 0) sharers++;
+          if (o == 0 && j == 0) unopened++;
+          final score = j * UmrahPts.invite + (pts[part[k].id] ?? 0);
+          scores.add(score);
+          if (score == 0) zero++;
+          final f = per <= 0 ? 0.0 : score / per;
+          if (f >= 1) {
+            inDraw++;
+            steps[4]++;
+          } else {
+            steps[f < 0.1 ? 0 : (f < 0.3 ? 1 : (f < 0.6 ? 2 : 3))]++;
+          }
+          final land = '${m['c'] ?? ''}'.trim();
+          lands[land] = (lands[land] ?? 0) + 1;
+        }
+      }
+      scores.sort();
+      final top = lands.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+      _stats = UmrahStats(
+        all: docs.length,
+        today: today,
+        week: week,
+        inDraw: inDraw,
+        opens: opens,
+        joins: joins,
+        sharers: sharers,
+        unopened: unopened,
+        zero: zero,
+        median: scores.isEmpty ? 0 : scores[scores.length ~/ 2],
+        gate: gate,
+        steps: steps,
+        lands: [for (final e in top.take(10)) (e.key, e.value)],
+      );
+      _statsAt = now.millisecondsSinceEpoch;
+      return _stats;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// The last to register, for the names that pass at the head of the page: enough of them that they
   /// seldom come round twice while a reader looks. Read once and kept on the phone a while, so the page
   /// costs a few reads however often it is opened.
   static Future<List<(String, String)>> latest() async {
     final p = peek;
-    if (p != null) return p;
+    if (p != null) {
+      total = peekAll;
+      return p;
+    }
     const keep = 20 * 60000;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (_late != null && now - _lateAt < keep) return _late!;
@@ -83,6 +204,7 @@ class UmrahPeople {
           if (l.isNotEmpty) {
             _late = l;
             _lateAt = sp.getInt('umrahLateAt') ?? 0;
+            total = sp.getInt('umrahLateN');
             if (now - _lateAt < keep) return l;
           }
         }
@@ -94,8 +216,13 @@ class UmrahPeople {
       _late = l;
       _lateAt = now;
       try {
+        // how many in all: one count, not a read of each
+        total = (await FirebaseFirestore.instance.collection('umrah').count().get()).count ?? total;
+      } catch (_) {}
+      try {
         await sp?.setString('umrahLate', jsonEncode([for (final e in l) [e.$1, e.$2]]));
         await sp?.setInt('umrahLateAt', now);
+        if (total != null) await sp?.setInt('umrahLateN', total!);
       } catch (_) {}
       return l;
     } catch (_) {
@@ -1134,9 +1261,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
   }
 }
 
-/// Those who have joined, passing over the corner of the picture: five names, the newest above. When one
-/// comes it drops in from above, the rest step down, and the last fades away; each is fainter than the one
-/// over it. They are the names registered, whatever their score; nothing here says when each joined.
+/// Those who have joined, over the corner of the picture: how many they are, in plain strong figures with a
+/// small green light beside them that glows each time a name comes; and under it four names, the newest
+/// above. When one comes it drops in from above, the rest step down, and the last fades away; each is
+/// fainter than the one over it. They are the names registered, whatever their score; nothing here says when each joined.
 class _Joiners extends StatefulWidget {
   final bool dark;
   final double width;
@@ -1146,9 +1274,10 @@ class _Joiners extends StatefulWidget {
 }
 
 class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin {
-  static const _rows = 5;
+  static const _rows = 4;
   static const _h = 33.0;
-  static const _op = [1.0, 0.80, 0.58, 0.38, 0.20];
+  static const _op = [1.0, 0.78, 0.54, 0.30];
+  static const _green = Color(0xFF2FA85A);
 
   /// An even beat, unhurried, however many have joined: one name each time, without end; when the last
   /// has passed they begin again.
@@ -1221,6 +1350,42 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
         child: Opacity(opacity: o.clamp(0.0, 1.0), child: Align(alignment: AlignmentDirectional.centerEnd, child: _chip(e))),
       );
 
+  /// How many have joined, with the light of life beside the number; while they are few, the words alone.
+  Widget _head(Color ink) {
+    final all = UmrahPeople.total ?? 0;
+    final shade = [Shadow(color: (widget.dark ? Colors.black : Colors.white).withValues(alpha: 0.75), blurRadius: 8)];
+    final words = Text(tr('انضمّوا إلى المسابقة'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, height: 1.3, color: ink.withValues(alpha: 0.84), shadows: shade));
+    if (all < 10) return Padding(padding: const EdgeInsetsDirectional.only(end: 6, bottom: 6), child: words);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 6, bottom: 8),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          AnimatedBuilder(
+            animation: _beat,
+            builder: (_, __) {
+              final g = _beat.isAnimating ? 1 - (_beat.value / 0.5).clamp(0.0, 1.0) : 0.0;
+              return Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: _green, boxShadow: [BoxShadow(color: _green.withValues(alpha: 0.22 + 0.45 * g), blurRadius: 4 + 8 * g, spreadRadius: 1 + 2.5 * g)]),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: all.toDouble()),
+            duration: const Duration(milliseconds: 1100),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, __) => Text(umrahNum(v.round()),
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15, color: ink, shadows: shade, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+          ),
+        ]),
+        words,
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = _l.length;
@@ -1229,16 +1394,7 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
     return SizedBox(
       width: widget.width,
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 6, bottom: 6),
-          child: Text(tr('انضمّوا إلى المسابقة'),
-              style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  height: 1.3,
-                  color: ink.withValues(alpha: 0.78),
-                  shadows: [Shadow(color: (widget.dark ? Colors.black : Colors.white).withValues(alpha: 0.7), blurRadius: 6)])),
-        ),
+        _head(ink),
         SizedBox(
           height: _rows * _h,
           width: widget.width,

@@ -3010,3 +3010,29 @@
 يظهر الاسم الذي تكتبه بين المشاركين، والبلد إن اخترته.	The name you write appears among the participants, and the country if you choose one.
 ما استوقف القرّاء من كتب أهل العلم	What readers paused at in the scholars' books
 انضمّوا إلى المسابقة	Joined the contest
+إحصاءات المسابقة	Contest statistics
+من يسجّل يصلك اسمه وبلده ورمز رابطه رسالةً في «الرسائل» عندك، والفائز يرسل رقمه بعد إعلان الأسماء.	Whoever registers, you get his name, country and link code as a message in your "Messages"; a winner sends his number after the names are announced.
+تعذّر حساب الإحصاءات	Could not compute the statistics
+حاول مرة أخرى	Try again
+المسجّلون في المسابقة	Registered in the contest
+آخر 7 أيام	Last 7 days
+الطريق إلى السحب	The way to the draw
+أقل من 10%	Under 10%
+من 10% إلى 30%	10% to 30%
+من 30% إلى 60%	30% to 60%
+من 60% إلى 100%	60% to 100%
+درجة دخول السحب الآن	The score to enter the draw is now
+نصف المشاركين عند	Half of the participants are at
+درجة أو أقل	points or less
+أكثرهم ما زالوا في أول الطريق. إن أردت التخفيف عنهم فصغّر «درجة دخول السحب» في صفحة بطاقة الإعلان.	Most are still at the start. To make it easier for them, lower the "score to enter the draw" on the announcement card page.
+النشر	Sharing
+مرات فتح الروابط	Link opens
+انضمّوا بالروابط	Joined through links
+مشاركون انضمّ برابطهم أحد	Participants someone joined through
+مشاركون لم يُفتح رابطهم	Participants whose link was never opened
+مشاركون درجتهم 0	Participants with a score of 0
+البلدان	Countries
+جارٍ الحساب…	Computing…
+احسب من جديد	Compute again
+تعذّر الحساب الآن، وهذه آخر أرقام حُسبت.	Could not compute now; these are the last numbers computed.
+الأرقام تُحسب حين تفتح الصفحة وتبقى 10 دقائق. كل حساب يقرأ نحو 3 قراءات عن كل مشارك من حصة Firebase اليومية.	The numbers are computed when you open the page and kept for 10 minutes. Each computation uses about 3 reads per participant from the daily Firebase quota.

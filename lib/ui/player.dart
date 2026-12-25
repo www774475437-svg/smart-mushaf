@@ -139,7 +139,7 @@ class MiniPlayer extends StatelessWidget {
         got: a.bringing,
         radius: 21,
         dark: dark,
-        foot: true,
+        foot: !a.fromNet,
         child: Glass(
         dark: dark,
         radius: 21,
@@ -184,7 +184,7 @@ class MiniPlayer extends StatelessWidget {
           got: a.bringing,
           radius: 26,
           dark: dark,
-          foot: true,
+          foot: !a.fromNet,
           child: Glass(
           dark: dark,
           radius: 26,
@@ -240,9 +240,9 @@ class MiniPlayer extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Text('${ar((a.bringing! * 100).round())}%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: brownOf(context))),
                     ),
-                  if (!a.waiting) btn(CupertinoIcons.forward_fill, a.previous, tip: 'الآية السابقة'),
+                  if (!a.waiting || !a.fromNet) btn(CupertinoIcons.forward_fill, a.previous, tip: 'الآية السابقة'),
                   btn(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, a.toggle, size: 25, w: 40),
-                  if (!a.waiting) btn(CupertinoIcons.backward_fill, a.next, tip: 'الآية التالية'),
+                  if (!a.waiting || !a.fromNet) btn(CupertinoIcons.backward_fill, a.next, tip: 'الآية التالية'),
                   btn(Icons.smart_display_rounded, () => openNowPlaying(context, watch: true), size: 20, tip: 'المشاهدة'),
                   Tooltip(
                     message: tr('إيقاف'),
@@ -268,7 +268,7 @@ class MiniPlayer extends StatelessWidget {
                 right: 24,
                 bottom: 3,
                 // while the sound is waited for, the same line shows how far it has come
-                child: a.waiting
+                child: a.waiting && a.fromNet
                     ? LoadLine(ink: ink, dark: dark)
                     : StreamBuilder<Duration>(
                   stream: a.player.positionStream,

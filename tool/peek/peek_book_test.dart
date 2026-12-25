@@ -331,6 +331,7 @@ void main() {
         await sp.setString('refCode', 'k7m2x9qa');
       });
       UmrahPeople.peekCount = (120, 40);
+      UmrahPeople.peekAll = 1240;
       UmrahPts.peek = 1300;
       PromoStore.I.drawAt = '2027-01-15 21:00';
       UmrahPeople.peek = const [('عبد الله الحاشدي', 'اليمن'), ('محمد العتيبي', 'السعودية'), ('يوسف بن علي', 'المغرب'), ('أنس الخطيب', 'مصر'), ('سالم الكثيري', 'عُمان'), ('خالد المطيري', 'الكويت'), ('إبراهيم بن صالح', 'تونس'), ('عمر الشهري', 'السعودية')];
@@ -361,6 +362,15 @@ void main() {
       await open(const UmrahScreen(), dark: true);
       await t.pump(const Duration(seconds: 2));
       await save('umrah_dark');
+      // the developer's numbers of the contest
+      UmrahPeople.peekStats = const UmrahStats(all: 1240, today: 86, week: 410, inDraw: 37, opens: 5230, joins: 1890, sharers: 312, unopened: 540, zero: 190, median: 1300, gate: 25, steps: [742, 268, 131, 62, 37], lands: [('اليمن', 402), ('السعودية', 288), ('مصر', 171), ('', 120), ('الجزائر', 96), ('المغرب', 74)]);
+      await open(const UmrahStatsScreen());
+      await t.pump(const Duration(milliseconds: 600));
+      await save('umrah_stats');
+      await open(const UmrahStatsScreen(), dark: true);
+      await t.pump(const Duration(milliseconds: 600));
+      await save('umrah_stats_dark');
+      UmrahPeople.peekStats = null;
       // the winners told, his own name among them; then one who has not registered: the form, the lands, who invited him
       try {
         PromoStore.I
@@ -434,11 +444,15 @@ void main() {
       try {
         Widget row(double? got, bool dark) => Padding(
               padding: const EdgeInsets.all(16),
-              child: WaitRim(on: true, got: got, radius: 26, dark: dark, foot: true, child: Glass(dark: dark, radius: 26, child: const SizedBox(height: 52, width: double.infinity))),
+              child: WaitRim(on: true, got: got, radius: 26, dark: dark, foot: dark, child: Glass(dark: dark, radius: 26, child: const SizedBox(height: 52, width: double.infinity))),
             );
         await open(Scaffold(body: SafeArea(child: Column(children: [row(null, false), row(0.62, false), const Padding(padding: EdgeInsets.all(20), child: KiswahCard(width: 330, name: 'أحمد الزوكري', code: 'K7M2X9QA'))]))));
         await t.pump(const Duration(milliseconds: 900));
         await save('wait_rim');
+        await open(Scaffold(body: SafeArea(child: Column(children: [row(null, true), row(null, false)]))));
+        await save('wait_once');
+        await t.pump(const Duration(milliseconds: 700));
+        await save('wait_after');
         await open(Scaffold(body: Builder(builder: (c) => Center(child: TextButton(onPressed: () => showListenWays(c, title: 'الشيخ يحيى الحجوري', sub: 'سورة البقرة', keepNote: 'تُنزَّل السورة ثم تبدأ وحدها', onNet: () {}, onKeep: () {}), child: const Text('x'))))));
         await t.tap(find.text('x'));
         await t.pump();

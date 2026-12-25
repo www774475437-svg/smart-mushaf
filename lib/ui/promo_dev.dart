@@ -5,7 +5,8 @@ import '../services/promo.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
-import 'umrah.dart' show KiswahCard, UmrahPeople, kUmrahPrizes;
+import 'page_route.dart';
+import 'umrah.dart' show KiswahCard, UmrahPeople, UmrahStats, kUmrahPrizes, umrahNum;
 
 /// «بطاقة الإعلان» in the developer's box: the card that stands first at the head of «تصفح» for
 /// everyone (the Umrah offers, or any announcement). He writes its words and its link, and shows or
@@ -138,6 +139,15 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
           if (_umrah) _field(_ends, 'آخر يوم للمسابقة', hint: '2027-01-31', max: 10),
           if (_umrah) _field(_terms, 'شروط المسابقة', hint: 'الجائزة، وآخر يوم، وكيف يُختار الفائز', lines: 6, max: 900),
           if (_umrah) _field(_gate, 'درجة دخول السحب، بالآلاف', hint: '25', max: 4),
+          if (_umrah)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SoftButton(
+                  label: tr('إحصاءات المسابقة'),
+                  icon: Sf.bar_chart_rounded,
+                  soft: true,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UmrahStatsScreen()))),
+            ),
           if (_umrah) _field(_drawAt, 'وقت إعلان الفائزين بتوقيت مكة', hint: '2027-01-31 21:00', max: 16),
           if (_umrah)
             Padding(
@@ -158,7 +168,7 @@ class _PromoDevScreenState extends State<PromoDevScreen> {
           if (_umrah)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              child: Text(tr('من يسجّل يصلك اسمه وبلده ووسيلة التواصل ورمز رابطه رسالةً في «الرسائل» عندك.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+              child: Text(tr('من يسجّل يصلك اسمه وبلده ورمز رابطه رسالةً في «الرسائل» عندك، والفائز يرسل رقمه بعد إعلان الأسماء.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
             ),
           const SizedBox(height: 4),
           Text(tr('كما ستظهر'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
@@ -413,6 +423,178 @@ class _ErrsScreenState extends State<ErrsScreen> {
                     ]),
                   ),
                 ),
+            ]),
+    );
+  }
+}
+
+/// «إحصاءات المسابقة», for the developer alone: how many joined, how far they have come toward the draw,
+/// what came of their links and where they are from, so he can tell whether the gate is too high for them.
+class UmrahStatsScreen extends StatefulWidget {
+  const UmrahStatsScreen({super.key});
+  @override
+  State<UmrahStatsScreen> createState() => _UmrahStatsScreenState();
+}
+
+class _UmrahStatsScreenState extends State<UmrahStatsScreen> {
+  UmrahStats? _s;
+  bool _busy = true, _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(false);
+  }
+
+  Future<void> _load(bool fresh) async {
+    setState(() => _busy = true);
+    final v = await UmrahPeople.stats(fresh: fresh);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _failed = v == null;
+      if (v != null) _s = v;
+    });
+  }
+
+  static const _green = Color(0xFF2FA85A);
+
+  Widget _title(String t) => Row(children: [
+        Container(width: 4, height: 16, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
+        const SizedBox(width: 8),
+        Expanded(child: Text(t, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.4))),
+      ]);
+
+  /// One line of a count: its name, a bar of its share, the number and the share in a hundred.
+  Widget _bar(String label, int n, int of, {Color? tone}) {
+    final soft = softInk(context);
+    final c = tone ?? brownOf(context);
+    final f = of <= 0 ? 0.0 : (n / of).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 11),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.4))),
+          Text(umrahNum(n), textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.4)),
+          const SizedBox(width: 8),
+          SizedBox(width: 40, child: Text('${(f * 100).round()}%', textDirection: TextDirection.ltr, textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft, height: 1.4))),
+        ]),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: SizedBox(
+            height: 6,
+            child: Stack(children: [
+              Positioned.fill(child: ColoredBox(color: c.withValues(alpha: isDark(context) ? 0.20 : 0.11))),
+              FractionallySizedBox(widthFactor: f == 0 ? 0 : f.clamp(0.015, 1.0), heightFactor: 1, alignment: AlignmentDirectional.centerStart, child: ColoredBox(color: c)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _pair(String label, String value) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.5))),
+          Text(value, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, height: 1.5)),
+        ]),
+      );
+
+  Widget _chip(String t) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(color: brownOf(context).withValues(alpha: isDark(context) ? 0.22 : 0.10), borderRadius: BorderRadius.circular(13)),
+        child: Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brownOf(context), height: 1.3)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final s = _s;
+    const gap = SizedBox(height: 12);
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('إحصاءات المسابقة'))),
+      body: s == null
+          ? Center(
+              child: _busy
+                  ? const CircularProgressIndicator()
+                  : Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(tr('تعذّر حساب الإحصاءات'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.6)),
+                        const SizedBox(height: 12),
+                        SoftButton(label: tr('حاول مرة أخرى'), soft: true, height: 46, onTap: () => _load(true)),
+                      ]),
+                    ))
+          : ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, barRoom(context) + 24), children: [
+              // how many, first and large
+              SoftCard(
+                radius: 24,
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('المسجّلون في المسابقة'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft, height: 1.4)),
+                  Text(umrahNum(s.all), textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800, height: 1.25)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    _chip('${tr('اليوم')} +${umrahNum(s.today)}'),
+                    _chip('${tr('آخر 7 أيام')} +${umrahNum(s.week)}'),
+                    _chip('${tr('دخلوا السحب')} ${umrahNum(s.inDraw)}'),
+                  ]),
+                ]),
+              ),
+              gap,
+              // how far they have come toward the draw
+              SoftCard(
+                radius: 24,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _title(tr('الطريق إلى السحب')),
+                  _bar(tr('أقل من 10%'), s.steps[0], s.all),
+                  _bar(tr('من 10% إلى 30%'), s.steps[1], s.all),
+                  _bar(tr('من 30% إلى 60%'), s.steps[2], s.all),
+                  _bar(tr('من 60% إلى 100%'), s.steps[3], s.all),
+                  _bar(tr('دخلوا السحب'), s.steps[4], s.all, tone: _green),
+                  const SizedBox(height: 12),
+                  Text('${tr('درجة دخول السحب الآن')} ${umrahNum(s.gate * 1000)}. ${tr('نصف المشاركين عند')} ${umrahNum(s.median)} ${tr('درجة أو أقل')}.', style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+                  if (s.all >= 10 && s.steps[0] * 10 >= s.all * 6)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(tr('أكثرهم ما زالوا في أول الطريق. إن أردت التخفيف عنهم فصغّر «درجة دخول السحب» في صفحة بطاقة الإعلان.'), style: TextStyle(fontSize: 12.5, height: 1.7, fontWeight: FontWeight.w700, color: brownOf(context))),
+                    ),
+                ]),
+              ),
+              gap,
+              // what came of their links
+              SoftCard(
+                radius: 24,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _title(tr('النشر')),
+                  _pair(tr('مرات فتح الروابط'), umrahNum(s.opens)),
+                  _pair(tr('انضمّوا بالروابط'), umrahNum(s.joins)),
+                  _bar(tr('مشاركون انضمّ برابطهم أحد'), s.sharers, s.all, tone: _green),
+                  _bar(tr('مشاركون لم يُفتح رابطهم'), s.unopened, s.all),
+                  _bar(tr('مشاركون درجتهم 0'), s.zero, s.all),
+                ]),
+              ),
+              gap,
+              if (s.lands.isNotEmpty) ...[
+                SoftCard(
+                  radius: 24,
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    _title(tr('البلدان')),
+                    for (final e in s.lands) _bar(e.$1.isEmpty ? tr('بلا بلد') : e.$1, e.$2, s.all),
+                  ]),
+                ),
+                gap,
+              ],
+              SoftButton(label: _busy ? tr('جارٍ الحساب…') : tr('احسب من جديد'), icon: Sf.refresh_rounded, soft: true, height: 48, onTap: _busy ? null : () => _load(true)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                child: Text(_failed ? tr('تعذّر الحساب الآن، وهذه آخر أرقام حُسبت.') : tr('الأرقام تُحسب حين تفتح الصفحة وتبقى 10 دقائق. كل حساب يقرأ نحو 3 قراءات عن كل مشارك من حصة Firebase اليومية.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+              ),
             ]),
     );
   }
