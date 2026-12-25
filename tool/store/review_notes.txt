@@ -12,10 +12,10 @@ UMRAH CONTEST ("الجوائز" tab)
 - A reader signs in, registers a name (country optional) and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked. Winners are written to inside the app.
 
 ACCOUNT AND USER CONTENT ("درر")
-- Readers publish short quotes from the Quran and the scholars' books in the app, each with its source, and may write in one forum page.
-- Sign-in is optional: Sign in with Apple and Google (Settings > "الحساب والنسخ"). Please sign in with any Apple ID; no demo account is needed.
-- Terms of use are accepted before the first sign-in; no tolerance for objectionable content or abusive users.
-- Report: the "..." menu on every quote ("بلّغ عن الدرّة") and on forum messages ("بلاغ"). Block: the same menus ("احجب"). Reports reach the developer and moderators; offending content is removed and its user banned within 24 hours.
+- Readers publish short sourced quotes from the Quran and the books in the app, and may write in one forum page.
+- Sign-in is optional: Sign in with Apple and Google (Settings > "الحساب والنسخ"). Any Apple ID works; no demo account is needed.
+- Terms (no tolerance for objectionable content or abusive users) are accepted before the first sign-in.
+- Report: the "..." menu on every quote ("بلّغ عن الدرّة") and on forum messages ("بلاغ"). Block: the same menus ("احجب"). Offending content is removed and its user banned within 24 hours.
 - Account deletion in the app: Settings > "الحساب والنسخ" > "حذف الحساب". Contact: https://t.me/alhsaar4
 
 TEACHERS' CIRCLES ("المقرأة")
@@ -24,12 +24,12 @@ TEACHERS' CIRCLES ("المقرأة")
 - "معي رمز دعوة": a 6-digit code we give by hand, used once, for a teacher or a student we invited.
 
 EXTERNAL SERVICES
-- Recitation audio: everyayah.com, mp3quran.net. Tafsir audio: islamhouse.com. Translations: api.alquran.cloud and files on jsDelivr/GitHub.
+- Audio and texts: everyayah.com, mp3quran.net, islamhouse.com, api.alquran.cloud, jsDelivr/GitHub.
 - Accounts, quotes, backup and the contest: Google Firebase.
 - "اسأل تبيان" (Ask Tibyan, a card in "تصفح", marked experimental): the typed question goes to our own server (a Cloudflare Worker), which gets the answer from Google Gemini or Cloudflare Workers AI; the meaning of a verse is quoted from the tafsir books in the app. Conversations stay on the device.
-- On an unexpected error the app sends a short technical report (error text, app version, device model) to our Firestore. For the contest each phone is counted once by a device mark kept there.
+- On an unexpected error a short technical report (error text, app version, device model) goes to our Firestore. For the contest each phone is counted once by a device mark.
 - Prayer times are calculated on the device; location is used only for that and the qibla.
-- Usage totals: days of use, minutes of reading and listening, recitation checks, phone model and app version go to our own Firestore under a random number made on the phone (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" turns it off and erases it. See the privacy policy.
+- Usage totals: days of use, minutes of reading and listening, recitation checks, phone model and app version go to our own Firestore under a random number made on the phone (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" turns it off and erases it. 
 - No third-party analytics, no advertising, no tracking. No payment can be made in this version.
 
 The app is free, with no in-app purchases. Not offered in mainland China.
