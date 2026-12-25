@@ -16,6 +16,7 @@ import 'durar_more.dart';
 import 'ask.dart';
 import 'browse_kit.dart';
 import 'promo_dev.dart';
+import 'readers_dev.dart';
 import 'common.dart';
 
 String _ago(int ms) {
@@ -870,6 +871,14 @@ class DevBoxScreen extends StatelessWidget {
             ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
             : ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 40), children: [
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: _DevNumbers()),
+                GroupCard(title: tr('الاستعمال'), children: [
+                  GroupTile(
+                      icon: Sf.groups_rounded,
+                      color: const Color(0xFF82602E),
+                      title: tr('القرّاء'),
+                      subtitle: tr('كل من يستعمل التطبيق، سجّل أو لم يسجّل: أيامه ودقائق قراءته واستماعه'),
+                      onTap: () => go(const ReadersScreen())),
+                ]),
                 // what waits for him first
                 GroupCard(title: tr('ما ينتظرك'), children: [
                   GroupTile(

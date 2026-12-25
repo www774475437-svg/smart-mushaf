@@ -35,6 +35,13 @@ class UseTime extends ChangeNotifier {
   int sentDay = 0;
   Map<String, dynamic>? pending;
 
+  /// The last fourteen days: the minutes of reading and listening, and the recitations of each.
+  Map<String, dynamic> _past = {};
+  Map<String, dynamic> get lately => {
+        ..._past,
+        if (day > 0) 'd$day': {'r': rdDay ~/ 60, 'l': lsDay ~/ 60, 't': tsDay},
+      };
+
   Future<void> start() async {
     if (_p != null) return;
     final p = _p = await SharedPreferences.getInstance();
@@ -47,6 +54,9 @@ class UseTime extends ChangeNotifier {
     lsDay = p.getInt('utLsD') ?? 0;
     tsDay = p.getInt('utTsD') ?? 0;
     sentDay = p.getInt('utSent') ?? 0;
+    try {
+      _past = Map<String, dynamic>.from(jsonDecode(p.getString('utPast') ?? '{}') as Map);
+    } catch (_) {}
     final pd = p.getString('utPend');
     if (pd != null && pd.isNotEmpty) {
       try {
@@ -60,6 +70,13 @@ class UseTime extends ChangeNotifier {
   void _roll() {
     final d = arenaDay();
     if (d == day) return;
+    if (day > 0) {
+      _past = {
+        for (final e in lately.entries)
+          if ((int.tryParse(e.key.substring(1)) ?? 0) > d - 14) e.key: e.value,
+      };
+      _p?.setString('utPast', jsonEncode(_past));
+    }
     // the day that ended, if it was never sent, waits for the next opening
     if (day > sentDay && day > 0) {
       pending = {'d': day, 'rd': rdDay ~/ 60, 'ls': lsDay ~/ 60, 'ts': tsDay};

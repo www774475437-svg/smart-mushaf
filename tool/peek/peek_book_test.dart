@@ -1,3 +1,6 @@
+import 'package:smart_mushaf/services/use_time.dart';
+import 'package:smart_mushaf/services/readers.dart';
+import 'package:smart_mushaf/ui/readers_dev.dart';
 import 'package:smart_mushaf/ui/about_screen.dart';
 import 'package:smart_mushaf/ui/reader.dart';
 import 'package:smart_mushaf/data/browse_data.dart';
@@ -592,6 +595,22 @@ void main() {
         AppSettings.I.showPageFrame = false;
       } catch (e) {
         debugPrint('PEEK paper: $e');
+      }
+      try {
+        final d = arenaDay();
+        ReadersSum.peek = const ReadersSum(all: 3820, today: 412, known: 96, yesterday: 388, days: [120, 134, 150, 148, 190, 210, 260, 240, 295, 310, 342, 360, 388, 412], now: [2310, 1845, 128], before: [2205, 1760, 119]);
+        ReadersSum.peekList = [
+          for (final (i, n) in const ['أحمد', '', 'أم سلمة', '', '', 'خالد', ''].indexed)
+            ReaderUse(id: 'abcdefghij012345678$i', uid: n.isEmpty ? '' : 'u$i', name: n, os: 'ios', phone: 'iPhone16,2 • iOS 26.1', ver: '2026.12.46', first: d - 20 + i, last: d, at: DateTime.now().millisecondsSinceEpoch - i * 5400000, days: 14 - i, read: 640 - i * 71, listen: 312 - i * 28, recite: 22 - i, lately: {for (var k = 0; k < 14; k++) d - k: [30 + (k * 7) % 40, 12 + (k * 5) % 25, 1]}),
+        ];
+        await open(const ReadersScreen());
+        await save('readers');
+        await t.tap(find.text('أحمد'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 700));
+        await save('readers_one');
+      } catch (e) {
+        debugPrint('PEEK readers: $e');
       }
       await open(const Scaffold(body: Center(child: SprigMark(size: 260))));
       await save('sprig');

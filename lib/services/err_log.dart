@@ -108,6 +108,9 @@ class ErrLog with WidgetsBindingObserver {
     return 'e${h.toRadixString(16).padLeft(8, '0')}';
   }
 
+  /// The kind of phone and its system.
+  static Future<String> phone() => _dev();
+
   static Future<String> _dev() async {
     if (_device.isNotEmpty) return _device;
     try {

@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'durar_store.dart';
 import 'store.dart';
+import 'readers.dart';
 import 'use_time.dart';
 
 const String kForumRules = '1. الكلام بأدب واحترام، فلا سبّ ولا سخرية من أحد.\n'
@@ -386,6 +387,7 @@ class Cloud extends ChangeNotifier {
           await FirebaseAuth.instance.revokeTokenWithAuthorizationCode(code);
         } catch (_) {}
       }
+      await Readers.forget();
       await u.delete();
       try {
         if (!kIsWeb) await GoogleSignIn().signOut();

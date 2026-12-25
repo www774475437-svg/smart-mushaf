@@ -39,6 +39,7 @@ import 'ui/library.dart';
 import 'ui/hifz_plan.dart';
 import 'ui/khatma.dart';
 import 'services/cloud.dart';
+import 'services/readers.dart';
 import 'services/refs.dart';
 import 'services/err_log.dart';
 import 'ui/site_gate.dart';
@@ -112,6 +113,8 @@ Future<void> main() async {
   Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));
   // a reader who came through someone's link is counted for him, once
   Future.delayed(const Duration(seconds: 6), Refs.countInstall);
+  // how much the app is used, for its developer (days and minutes alone; a switch in the settings stops it)
+  Future.delayed(const Duration(seconds: 12), Readers.start);
   // the Umrah contest: a day of true use is counted for one who registered in it
   Future.delayed(const Duration(seconds: 9), UmrahPts.watchUse);
 }

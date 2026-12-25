@@ -2,14 +2,14 @@ Tibyan Al-Quran is a Quran reader and memorization aid: the Quran, tafsir, recit
 
 HOW TO USE
 1. The app opens on the Quran. Swipe to turn pages; tap once to show or hide the bars.
-2. Long-press a verse: tafsir, play, copy/share, bookmark, highlight, note.
+2. Long-press a verse: tafsir, play, share, bookmark, note.
 3. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: prayer times, adhkar, tools, the recitation check), "المقرأة" (teachers' circles), "الجوائز" (Prizes: the Umrah contest), "استمع" (Listen), "المكتبة" (Library). "درر" (community quotes) opens from its card at the top of "المكتبة".
 4. Recitation check (تسميع), in "تصفح": tap the microphone and recite from memory; the app follows the words and marks errors, on the device.
 
 UMRAH CONTEST ("الجوائز" tab)
-- A free promotional contest run and paid for by the developer alone. Apple is not a sponsor and is not involved in any way; the rules in the app say so.
+- A free contest run and paid for by the developer alone. Apple is not a sponsor and is not involved; the rules in the app say so.
 - The official rules are in the app: "الجوائز" tab > the "الجوائز" segment > the cards "السحب" (draw) and "شروط المسابقة" (terms): who may take part, no purchase needed, the last day (27 February 2027), the three prizes (a full Umrah, an Umrah visa, 100 US dollars), how winners are chosen (a draw among those who reached the entry score) and when they are announced (1 March 2027, 9:00 pm Makkah time).
-- A reader signs in, registers a name (country optional) and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked; it is not gambling. Winners are written to inside the app.
+- A reader signs in, registers a name (country optional) and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked. Winners are written to inside the app.
 
 ACCOUNT AND USER CONTENT ("درر")
 - Readers publish short quotes from the Quran and the scholars' books in the app, each with its source, and may write in one forum page.
@@ -21,7 +21,7 @@ ACCOUNT AND USER CONTENT ("درر")
 TEACHERS' CIRCLES ("المقرأة")
 - A directory of Quran teachers with a follow button (asks for sign-in).
 - Enrolment is closed in this version: "اشترك" only answers "الاشتراك يُفتح قريبًا" (opening soon). Nothing in the app can be bought, and no content is locked.
-- "معي رمز دعوة": a 6-digit code we give by hand, used once, for a teacher or a student we invited. It opens no part of the app itself.
+- "معي رمز دعوة": a 6-digit code we give by hand, used once, for a teacher or a student we invited.
 
 EXTERNAL SERVICES
 - Recitation audio: everyayah.com, mp3quran.net. Tafsir audio: islamhouse.com. Translations: api.alquran.cloud and files on jsDelivr/GitHub.
@@ -29,7 +29,8 @@ EXTERNAL SERVICES
 - "اسأل تبيان" (Ask Tibyan, a card in "تصفح", marked experimental): the typed question goes to our own server (a Cloudflare Worker), which gets the answer from Google Gemini or Cloudflare Workers AI; the meaning of a verse is quoted from the tafsir books in the app. Conversations stay on the device.
 - On an unexpected error the app sends a short technical report (error text, app version, device model) to our Firestore. For the contest each phone is counted once by a device mark kept there.
 - Prayer times are calculated on the device; location is used only for that and the qibla.
-- No analytics, no advertising, no tracking. No payment can be made in this version.
+- Usage totals: days of use, minutes of reading and listening, recitation checks, phone model and app version go to our own Firestore under a random number made on the phone (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" turns it off and erases it. See the privacy policy.
+- No third-party analytics, no advertising, no tracking. No payment can be made in this version.
 
 The app is free, with no in-app purchases. Not offered in mainland China.
 PERMISSIONS: Microphone (recitation check only). Location (optional). Photos (optional: profile picture). Background audio.

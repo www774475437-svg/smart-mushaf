@@ -223,3 +223,21 @@ match /umrahPts/{u} {
         && request.resource.data.u is string && request.resource.data.u.size() <= 40
         && request.resource.data.n == resource.data.n + 1 && request.resource.data.at is int;
     }
+
+// 2026-12-25 (11) NOT PUBLISHED YET: how much each copy of the app is used (days and minutes alone). The paper is named by a
+// mark made at random on the phone; written by the phone itself, with an account or without; read by the developer alone.
+match /use/{id} {
+  allow read: if isDev();
+  allow create, update: if id.matches('^[a-z0-9]{20}$')
+    && request.resource.data.keys().hasOnly(['u', 'n', 'o', 'm', 'v', 'f', 'l', 'at', 'dy', 'rd', 'ls', 'ts', 'h'])
+    && request.resource.data.u is string && (request.resource.data.u == '' || (request.auth != null && request.resource.data.u == request.auth.uid))
+    && request.resource.data.n is string && request.resource.data.n.size() < 41 && (request.resource.data.u != '' || request.resource.data.n == '')
+    && request.resource.data.o is string && request.resource.data.o.size() < 20
+    && request.resource.data.m is string && request.resource.data.m.size() < 81
+    && request.resource.data.v is string && request.resource.data.v.size() < 25
+    && request.resource.data.f is int && request.resource.data.l is int && request.resource.data.at is int
+    && request.resource.data.l <= request.time.toMillis() / 86400000 + 1 && request.resource.data.at <= request.time.toMillis() + 86400000
+    && request.resource.data.dy is int && request.resource.data.rd is int && request.resource.data.ls is int && request.resource.data.ts is int
+    && request.resource.data.h is map && request.resource.data.h.size() < 16;
+  allow delete: if isDev();
+}

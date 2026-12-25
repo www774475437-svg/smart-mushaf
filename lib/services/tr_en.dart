@@ -2637,4 +2637,7 @@ const Map<String, String> kEnMore = {
   'وصلت رسالتك، وتجد الردّ في «راسل المطوّر»': 'Your message has arrived; you will find the reply in “Write to the developer”',
   'أكمل القراءة في الكتاب': 'Go on reading in the book',
   'أريد جوابًا أوسع': 'I want a fuller answer',
+  'الخصوصية': 'Privacy',
+  'أرسل مدة استعمالي إلى المطوّر': 'Send my time of use to the developer',
+  'أيام الاستعمال ودقائق القراءة والاستماع وعدد التسميع ونوع الهاتف، ليُحسَّن التطبيق. لا يصله ما تقرؤه ولا مكانك.': 'The days of use, minutes of reading and listening, number of recitation checks and phone model, to improve the app. He does not receive what you read or where you are.',
 };
