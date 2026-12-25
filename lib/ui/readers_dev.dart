@@ -12,7 +12,7 @@ import 'durar_forum.dart' show DmScreen;
 import 'glass_sheet.dart';
 import 'page_route.dart';
 
-String _mins(int m) => m < 60 ? '${ar(m)} د' : '${ar(m ~/ 60)} س${m % 60 == 0 ? '' : ' ${ar(m % 60)} د'}';
+String _mins(int m) => m < 0 ? '—' : m < 60 ? '${ar(m)} د' : '${ar(m ~/ 60)} س${m % 60 == 0 ? '' : ' ${ar(m % 60)} د'}';
 
 String _when(int ms) {
   final d = DateTime.now().millisecondsSinceEpoch - ms;
@@ -38,7 +38,7 @@ class ReadersScreen extends StatefulWidget {
 class _ReadersScreenState extends State<ReadersScreen> {
   ReadersSum? _s;
   final _l = <ReaderUse>[];
-  bool _busy = true, _more = true, _bad = false;
+  bool _busy = true, _more = true, _bad = false, _got = false;
   int _tab = 0;
 
   @override
@@ -52,18 +52,21 @@ class _ReadersScreenState extends State<ReadersScreen> {
       _busy = true;
       _bad = false;
     });
-    try {
-      final r = await Future.wait([ReadersSum.read(), ReadersSum.page()]);
-      if (!mounted) return;
-      _s = r[0] as ReadersSum;
+    // the numbers and the names are brought apart, so one that fails does not hide the other
+    final a = ReadersSum.read().then<ReadersSum?>((v) => v).catchError((Object _) => null);
+    final b = ReadersSum.page().then<List<ReaderUse>?>((v) => v).catchError((Object _) => null);
+    final s = await a, l = await b;
+    if (!mounted) return;
+    if (s != null) _s = s;
+    if (l != null) {
       _l
         ..clear()
-        ..addAll(r[1] as List<ReaderUse>);
+        ..addAll(l);
       _more = _l.length >= 40;
-    } catch (_) {
-      _bad = true;
+      _got = true;
     }
-    if (mounted) setState(() => _busy = false);
+    _bad = s == null || l == null;
+    setState(() => _busy = false);
   }
 
   Future<void> _next() async {
@@ -110,7 +113,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
           _row3([
             _tile(_mins(s.now[0]), 'قراءة اليوم', sub: '${tr('أمس')} ${_mins(s.before[0])}'),
             _tile(_mins(s.now[1]), 'استماع اليوم', sub: '${tr('أمس')} ${_mins(s.before[1])}'),
-            _tile(ar(s.now[2]), 'تسميع اليوم', sub: '${tr('أمس')} ${ar(s.before[2])}'),
+            _tile(s.now[2] < 0 ? '—' : ar(s.now[2]), 'تسميع اليوم', sub: '${tr('أمس')} ${s.before[2] < 0 ? '—' : ar(s.before[2])}'),
           ]),
           const SizedBox(height: 10),
           SoftCard(
@@ -126,7 +129,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
         ],
         if (_bad)
           Padding(padding: const EdgeInsets.all(24), child: Text(tr('تعذّر إحضار الأرقام. تأكد من الإنترنت، ومن نشر قاعدة «القرّاء» في Firebase.'), textAlign: TextAlign.center, style: TextStyle(height: 1.8, color: soft))),
-        if (s != null) ...[
+        if (_got) ...[
           Seg<int>(values: const [0, 1, 2, 3], selected: _tab, label: (i) => const ['الكل', 'اليوم', 'بحساب', 'بلا حساب'][i], onChanged: (i) => setState(() => _tab = i)),
           const SizedBox(height: 12),
           if (list.isNotEmpty)
@@ -148,7 +151,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
             child: Text(tr('من لا حساب له يظهر برقم. لا يصل إليك ما قرأه أحد ولا مكانه، بل المدة والعدد وحدهما. ومن حذف التطبيق ثم أعاده يُعدّ قارئًا جديدًا إلا أن يدخل بحسابه.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
           ),
         ],
-        if (_busy && s == null) const Padding(padding: EdgeInsets.all(50), child: Center(child: CircularProgressIndicator())),
+        if (_busy && s == null && !_got) const Padding(padding: EdgeInsets.all(50), child: Center(child: CircularProgressIndicator())),
       ]),
     );
   }

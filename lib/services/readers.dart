@@ -63,12 +63,20 @@ class Readers with WidgetsBindingObserver {
     try {
       await UseTime.I.start();
       final id = await _id();
-      if (!await Cloud.core()) return;
+      if (!await Cloud.core()) {
+        _at = was;
+        return;
+      }
       final p = await SharedPreferences.getInstance();
       final first = p.getInt('useFirst') ?? arenaDay();
       await p.setInt('useFirst', first);
       const ver = String.fromEnvironment('VER', defaultValue: '');
-      String cut(String s, int n) => s.length > n ? s.substring(0, n) : s;
+      // never cut a letter in two (a face or a sign made of two halves)
+      String cut(String s, int n) {
+        if (s.length <= n) return s;
+        final c = s.codeUnitAt(n - 1);
+        return s.substring(0, c >= 0xD800 && c <= 0xDBFF ? n - 1 : n);
+      }
       final inn = Cloud.I.signedIn;
       final t = UseTime.I.totals;
       await FirebaseFirestore.instance.collection('use').doc(id).set({
@@ -100,6 +108,7 @@ class Readers with WidgetsBindingObserver {
         'u': '', 'n': '', 'o': '', 'm': '', 'v': '', 'f': 0, 'l': 0, 'at': 0, 'dy': 0, 'rd': 0, 'ls': 0, 'ts': 0, 'h': <String, dynamic>{},
       });
       (await SharedPreferences.getInstance()).remove('useId');
+      I._at = 0;
     } catch (_) {}
   }
 }
@@ -121,7 +130,8 @@ class ReaderUse {
     return 10000 + h % 90000;
   }
 
-  static int _i(Object? v) => (v as num?)?.toInt() ?? 0;
+  static int _n(Object? v) => v is num ? v.toInt() : 0;
+  static int _i(Object? v) => _n(v);
   static ReaderUse of(String id, Map<String, dynamic> m) => ReaderUse(
         id: id,
         uid: '${m['u'] ?? ''}',
@@ -137,8 +147,9 @@ class ReaderUse {
         listen: _i(m['ls']),
         recite: _i(m['ts']),
         lately: {
-          for (final e in (m['h'] as Map? ?? const {}).entries)
-            if (e.value is Map) (int.tryParse('${e.key}'.substring(1)) ?? 0): [_i((e.value as Map)['r']), _i((e.value as Map)['l']), _i((e.value as Map)['t'])],
+          if (m['h'] is Map)
+            for (final e in (m['h'] as Map).entries)
+              if (e.value is Map && '${e.key}'.length > 1) (int.tryParse('${e.key}'.substring(1)) ?? 0): [_n((e.value as Map)['r']), _n((e.value as Map)['l']), _n((e.value as Map)['t'])],
         },
       );
 }
@@ -161,7 +172,14 @@ class ReadersSum {
     final d = arenaDay();
     Query<Map<String, dynamic>> on(int day, String k) => c.where('h.d$day.$k', isGreaterThanOrEqualTo: 0);
     Future<int> n(Query<Map<String, dynamic>> q) async => (await q.count().get()).count ?? 0;
-    Future<int> s(int day, String k) async => (await on(day, k).aggregate(sum('h.d$day.$k')).get()).getSum('h.d$day.$k')?.round() ?? 0;
+    // a sum that could not be brought is shown as a dash, and does not hide the rest of the page
+    Future<int> s(int day, String k) async {
+      try {
+        return (await on(day, k).aggregate(sum('h.d$day.$k')).get()).getSum('h.d$day.$k')?.round() ?? 0;
+      } catch (_) {
+        return -1;
+      }
+    }
     final r = await Future.wait([
       n(c.where('l', isGreaterThan: 0)),
       n(c.where('l', isEqualTo: d).where('u', isEqualTo: '')),

@@ -42,7 +42,11 @@ class UseTime extends ChangeNotifier {
         if (day > 0) 'd$day': {'r': rdDay ~/ 60, 'l': lsDay ~/ 60, 't': tsDay},
       };
 
-  Future<void> start() async {
+  /// Started once, whoever asks and however close together they ask.
+  Future<void>? _started;
+  Future<void> start() => _started ??= _start();
+
+  Future<void> _start() async {
     if (_p != null) return;
     final p = _p = await SharedPreferences.getInstance();
     rd = p.getInt('utRd') ?? 0;
@@ -73,7 +77,7 @@ class UseTime extends ChangeNotifier {
     if (day > 0) {
       _past = {
         for (final e in lately.entries)
-          if ((int.tryParse(e.key.substring(1)) ?? 0) > d - 14) e.key: e.value,
+          if (e.key.length > 1 && (int.tryParse(e.key.substring(1)) ?? 0) > d - 14) e.key: e.value,
       };
       _p?.setString('utPast', jsonEncode(_past));
     }
