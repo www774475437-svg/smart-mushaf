@@ -256,7 +256,7 @@ class _WatchCardState extends State<_WatchCard> {
                     const SizedBox(width: 8),
                     pill(Icon(CupertinoIcons.fullscreen, size: 21, color: ink), 'الشاشة الكاملة', () => openWatchFull(context, from: _stageKey)),
                     const SizedBox(width: 8),
-                    pill(Icon(CupertinoIcons.music_albums, size: 21, color: ink), 'المشغّل الكامل', () {
+                    pill(Icon(CupertinoIcons.play_circle, size: 21, color: ink), 'المشغّل الكامل', () {
                       final nav = Navigator.of(context);
                       nav.maybePop();
                       openNowPlaying(nav.context, watch: true);
