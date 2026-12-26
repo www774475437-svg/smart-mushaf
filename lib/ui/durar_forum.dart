@@ -15,6 +15,7 @@ import 'durar_account.dart';
 import 'durar_more.dart';
 import 'ask.dart';
 import 'browse_kit.dart';
+import 'dev_link.dart';
 import 'promo_dev.dart';
 import 'readers_dev.dart';
 import 'common.dart';
@@ -878,6 +879,12 @@ class DevBoxScreen extends StatelessWidget {
                       title: tr('القرّاء'),
                       subtitle: tr('كل من يستعمل التطبيق، سجّل أو لم يسجّل: أيامه ودقائق قراءته واستماعه'),
                       onTap: () => go(const ReadersScreen())),
+                  GroupTile(
+                      icon: Sf.touch_app_rounded,
+                      color: const Color(0xFF2F6C8A),
+                      title: tr('رابط المطوّر'),
+                      subtitle: tr('رابطك أنت خارج المسابقة: كم ضُغط، وفي أي ساعة'),
+                      onTap: () => go(const DevLinkScreen())),
                 ]),
                 // what waits for him first
                 GroupCard(title: tr('ما ينتظرك'), children: [

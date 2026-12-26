@@ -184,6 +184,7 @@ class Refs {
     try {
       final p = await SharedPreferences.getInstance();
       final f = p.getString('refFrom') ?? '';
+      if (f.isNotEmpty && p.getBool('refCounted') == true) await _sign(p, f);
       if (f.isEmpty || p.getBool('refCounted') == true || !await fresh()) return;
       if ((p.getInt('refUse') ?? 0) < useSeconds) return;
       if (f == await code() || !await Cloud.core()) return;
@@ -196,6 +197,22 @@ class Refs {
       if (Cloud.I.signedIn) await db.collection('umrahBy').doc(Cloud.I.uid).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
       await db.collection('refs').doc(f).set({'j': FieldValue.increment(1)}, SetOptions(merge: true));
       await p.setBool('refCounted', true);
+      if (Cloud.I.signedIn) await p.setBool('refSigned', true);
+    } catch (_) {}
+  }
+
+  /// This phone was counted before its reader entered with his account: when he enters, his account's
+  /// paper is written too (once, nothing is counted again), so that the developer knows by whom he came.
+  static Future<void> _sign(SharedPreferences p, String f) async {
+    try {
+      if (p.getBool('refSigned') == true || !await Cloud.core()) return;
+      await Cloud.I.init();
+      if (!Cloud.I.signedIn) return;
+      await FirebaseFirestore.instance.collection('umrahBy').doc(Cloud.I.uid).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
+      await p.setBool('refSigned', true);
+    } on FirebaseException catch (e) {
+      // the paper is there already: it is written once and never changed
+      if (e.code == 'permission-denied') await p.setBool('refSigned', true);
     } catch (_) {}
   }
 

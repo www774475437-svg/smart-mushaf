@@ -1,0 +1,342 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/services.dart';
+
+import '../services/majlis_store.dart' show kSite;
+import '../services/settings.dart';
+import '../services/share.dart';
+import 'browse_kit.dart';
+import 'common.dart';
+
+/// One who registered in the contest: his name, his land, his mark, when he came by another's link
+/// (or registered, where he came by none), and the mark he came by.
+class LinkGuest {
+  final String id, name, land, mark, by;
+  final int at;
+  const LinkGuest(this.id, this.name, this.land, this.mark, this.by, this.at);
+}
+
+/// Who came by whom, from the papers the contest already keeps (umrah and umrahBy); for the developer alone.
+class LinkTree {
+  /// Each mark, and those with a name who came by it, the newest first.
+  final Map<String, List<LinkGuest>> kids;
+
+  /// Those with a name who came by no one's link, or by one whose name is not known.
+  final List<LinkGuest> roots;
+
+  /// Accounts that came by a mark and wrote no name in the contest.
+  final Map<String, int> nameless;
+  const LinkTree(this.kids, this.roots, this.nameless);
+
+  static LinkTree build(List<(String, Map<String, dynamic>)> people, List<(String, Map<String, dynamic>)> by, String dev) {
+    int at(Map<String, dynamic> m) => (m['at'] as num?)?.toInt() ?? 0;
+    final via = {for (final b in by) b.$1: b.$2};
+    final named = <String>{}, marks = <String>{dev};
+    final all = <LinkGuest>[];
+    for (final (id, m) in people) {
+      final n = '${m['n'] ?? ''}'.trim();
+      if (n.isEmpty) continue;
+      named.add(id);
+      final b = via[id];
+      final mark = '${m['r'] ?? ''}'.trim();
+      if (mark.isNotEmpty) marks.add(mark);
+      all.add(LinkGuest(id, n, '${m['c'] ?? ''}'.trim(), mark, '${b?['r'] ?? ''}'.trim(), b == null ? at(m) : at(b)));
+    }
+    all.sort((a, b) => b.at.compareTo(a.at));
+    final kids = <String, List<LinkGuest>>{};
+    final roots = <LinkGuest>[];
+    for (final g in all) {
+      if (g.by.isNotEmpty && g.by != g.mark && marks.contains(g.by)) {
+        (kids[g.by] ??= []).add(g);
+      } else {
+        roots.add(g);
+      }
+    }
+    final nameless = <String, int>{};
+    for (final (id, m) in by) {
+      final r = '${m['r'] ?? ''}'.trim();
+      if (!named.contains(id) && r.isNotEmpty) nameless[r] = (nameless[r] ?? 0) + 1;
+    }
+    // those who brought the most stand first
+    roots.sort((a, b) => (kids[b.mark]?.length ?? 0).compareTo(kids[a.mark]?.length ?? 0));
+    return LinkTree(kids, roots, nameless);
+  }
+}
+
+/// The developer's own link, outside the contest: the page it opens (tool/site/go.html) counts each
+/// press of it, all together and by its hour. This page, in his box alone, shows him the numbers.
+class DevLinkScreen extends StatefulWidget {
+  const DevLinkScreen({super.key});
+
+  /// For the pictures only.
+  static (LinkTree, Map<DateTime, int>, int)? peek;
+  @override
+  State<DevLinkScreen> createState() => _DevLinkScreenState();
+}
+
+class _DevLinkScreenState extends State<DevLinkScreen> {
+  static const _mark = 'mutawwir';
+  static const _days = 14;
+  int _tab = 0;
+  LinkTree? _tree;
+  final _open = <String>{};
+  int _people = 0, _joined = 0, _all = 0, _back = 0;
+
+  /// The presses of the last two weeks: the beginning of the hour (his own time) and how many.
+  Map<DateTime, int> _hours = const {};
+  bool _loading = true, _failed = false;
+
+  String get _link => '${kSite}go.html?r=$_mark';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+  static int _num(Map<String, dynamic>? m, String k) => (m?[k] as num?)?.toInt() ?? 0;
+
+  Future<void> _load() async {
+    final k = DevLinkScreen.peek;
+    if (k != null) {
+      _tree = k.$1;
+      _hours = k.$2;
+      _tab = k.$3;
+      _all = 128;
+      _people = 97;
+      _joined = 14;
+      _loading = false;
+      return;
+    }
+    try {
+      final refs = FirebaseFirestore.instance.collection('refs');
+      final from = DateTime.now().toUtc().subtract(const Duration(days: _days));
+      final head = '$_mark-${from.year}${_two(from.month)}${_two(from.day)}00';
+      const fresh = GetOptions(source: Source.server);
+      final a = (await refs.doc(_mark).get(fresh)).data();
+      final b = (await refs.doc('$_mark-all').get(fresh)).data();
+      final q = await refs.where(FieldPath.documentId, isGreaterThanOrEqualTo: head).where(FieldPath.documentId, isLessThan: '$_mark-:').get(fresh);
+      final h = <DateTime, int>{};
+      for (final d in q.docs) {
+        final t = d.id.substring(_mark.length + 1);
+        if (t.length != 10 || int.tryParse(t) == null) continue;
+        final at = DateTime.utc(int.parse(t.substring(0, 4)), int.parse(t.substring(4, 6)), int.parse(t.substring(6, 8)), int.parse(t.substring(8))).toLocal();
+        h[at] = _num(d.data(), 'o');
+      }
+      final db = FirebaseFirestore.instance;
+      final us = await db.collection('umrah').get(fresh), bs = await db.collection('umrahBy').get(fresh);
+      final tree = LinkTree.build([for (final d in us.docs) (d.id, d.data())], [for (final d in bs.docs) (d.id, d.data())], _mark);
+      if (!mounted) return;
+      setState(() {
+        _tree = tree;
+        _people = _num(a, 'o');
+        _joined = _num(a, 'j');
+        _all = _num(b, 'o');
+        _hours = h;
+        _loading = _failed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+      toast(context, tr('تعذّر إحضار العدد. تأكد من اتصال الشبكة.'));
+    }
+  }
+
+  String _hour(DateTime t) => '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${_two(t.minute)} ${tr(t.hour < 12 ? 'ص' : 'م')}';
+
+  String _when(int ms) {
+    if (ms <= 0) return '';
+    final t = DateTime.fromMillisecondsSinceEpoch(ms);
+    final n = DateTime.now();
+    final days = DateTime(n.year, n.month, n.day).difference(DateTime(t.year, t.month, t.day)).inHours;
+    return '${days <= 1 ? tr('اليوم') : (days <= 25 ? tr('أمس') : '${t.year}/${t.month}/${t.day}')} ${_hour(t)}';
+  }
+
+  /// One person, and under him those who came by his link when his row is touched.
+  List<Widget> _person(BuildContext context, LinkGuest g, int depth, Set<String> above) {
+    final kids = above.contains(g.mark) ? const <LinkGuest>[] : (_tree?.kids[g.mark] ?? const <LinkGuest>[]);
+    final more = above.contains(g.mark) ? 0 : (_tree?.nameless[g.mark] ?? 0);
+    final n = kids.length + more;
+    final open = _open.contains(g.id);
+    final brown = brownOf(context), soft = softInk(context);
+    return [
+      InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: n == 0 ? null : () => setState(() => open ? _open.remove(g.id) : _open.add(g.id)),
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(10.0 + (depth > 5 ? 5 : depth) * 20, 8, 10, 8),
+          child: Row(children: [
+            if (depth > 0) Container(width: 3, height: 34, margin: const EdgeInsetsDirectional.only(end: 10), decoration: BoxDecoration(color: brown.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(2))),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                Text([g.land, _when(g.at)].where((x) => x.isNotEmpty).join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
+              ]),
+            ),
+            if (n > 0) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(color: brown.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                child: Text('${tr('جاء به')} ${ar(n)}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brown)),
+              ),
+              const SizedBox(width: 4),
+              Icon(open ? Sf.keyboard_arrow_up_rounded : Sf.keyboard_arrow_down_rounded, size: 20, color: soft),
+            ],
+          ]),
+        ),
+      ),
+      if (open) ...[
+        for (final k in kids) ..._person(context, k, depth + 1, {...above, g.mark}),
+        if (more > 0) _rest(context, more, depth + 1),
+      ],
+    ];
+  }
+
+  Widget _rest(BuildContext context, int n, int depth) => Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(10.0 + (depth > 5 ? 5 : depth) * 20, 6, 10, 8),
+        child: Align(alignment: AlignmentDirectional.centerStart, child: Text('${tr('بلا اسم في المسابقة')}: ${ar(n)}', style: TextStyle(fontSize: 12.5, color: softInk(context)))),
+      );
+
+  List<Widget> _names(BuildContext context) {
+    final t = _tree;
+    final soft = softInk(context);
+    Widget none(String x) => Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child: Text(tr(x), textAlign: TextAlign.center, style: TextStyle(color: soft))));
+    if (t == null) return [none(_loading ? 'جارٍ التحميل…' : 'تعذّر إحضار العدد. تأكد من اتصال الشبكة.')];
+    final mine = t.kids[_mark] ?? const <LinkGuest>[];
+    final more = t.nameless[_mark] ?? 0;
+    Widget card(String title, List<Widget> rows) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: SoftCard(
+            radius: 24,
+            padding: const EdgeInsets.fromLTRB(6, 12, 6, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 4), child: Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brownOf(context)))),
+              ...rows,
+            ]),
+          ),
+        );
+    return [
+      card('${tr('جاؤوا برابطك أنت')} (${ar(mine.length + more)})', [
+        if (mine.isEmpty && more == 0) none('لم يسجّل أحد برابطك بعد.'),
+        for (final g in mine) ..._person(context, g, 0, const {_mark}),
+        if (more > 0) _rest(context, more, 0),
+      ]),
+      card('${tr('بقية المسجّلين')} (${ar(t.roots.length)})', [
+        if (t.roots.isEmpty) none('لم يسجّل أحد بعد.'),
+        for (final g in t.roots) ..._person(context, g, 0, const {}),
+      ]),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Text(tr('المس الاسم الذي بجانبه «جاء به» ليظهر تحته من جاء برابطه، ومن جاء برابط كل واحد منهم. ولا يُعرف إلا من دخل بحسابه؛ لذلك قد يكون عدد المنضمّين أكبر من الأسماء.'), style: TextStyle(fontSize: 12, color: soft, height: 1.7)),
+      ),
+    ];
+  }
+
+  Widget _box(IconData icon, int n, String label) => Expanded(
+        child: SoftCard(
+          radius: 22,
+          padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+          child: Column(children: [
+            Icon(icon, color: brownOf(context), size: 22),
+            const SizedBox(height: 6),
+            Text(_loading ? ' ' : (_failed ? '-' : ar(n)), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2)),
+            const SizedBox(height: 2),
+            Text(tr(label), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context), soft = softInk(context);
+    final n = DateTime.now();
+    final day = DateTime(n.year, n.month, n.day - _back);
+    final rows = [
+      for (final e in _hours.entries)
+        if (e.key.year == day.year && e.key.month == day.month && e.key.day == day.day) e
+    ]..sort((x, y) => y.key.compareTo(x.key));
+    final sum = rows.fold(0, (s, e) => s + e.value);
+    final top = rows.fold(1, (s, e) => e.value > s ? e.value : s);
+    final name = _back == 0 ? tr('اليوم') : (_back == 1 ? tr('أمس') : '${day.year}/${day.month}/${day.day}');
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('رابط المطوّر'))),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
+          Row(children: [
+            _box(Sf.touch_app_rounded, _all, 'ضغطة'),
+            const SizedBox(width: 10),
+            _box(Sf.groups_rounded, _people, 'فتحوه'),
+            const SizedBox(width: 10),
+            _box(Sf.group_add_rounded, _joined, 'انضموا'),
+          ]),
+          const SizedBox(height: 14),
+          SoftCard(
+            radius: 24,
+            padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
+            child: Row(children: [
+              Expanded(child: Text(_link, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 13))),
+              IconButton(
+                tooltip: tr('نسخ'),
+                icon: const Icon(Sf.copy_rounded),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: _link));
+                  if (context.mounted) toast(context, tr('تم النسخ'));
+                },
+              ),
+              IconButton(tooltip: tr('مشاركة'), icon: const Icon(Sf.ios_share_rounded), onPressed: () => Share.share(_link)),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Seg<int>(values: const [0, 1], selected: _tab, label: (i) => const ['الضغطات', 'من جاء بمن'][i], onChanged: (i) => setState(() => _tab = i)),
+          const SizedBox(height: 14),
+          if (_tab == 1) ..._names(context),
+          if (_tab == 0) ...[
+          SoftCard(
+            radius: 24,
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
+            child: Column(children: [
+              Row(children: [
+                IconButton(tooltip: tr('اليوم السابق'), icon: const Icon(Sf.chevron_left_rounded), onPressed: _back >= _days - 1 ? null : () => setState(() => _back++)),
+                Expanded(
+                  child: Column(children: [
+                    Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    Text('${ar(sum)} ${tr('ضغطة')}', style: TextStyle(fontSize: 12.5, color: soft)),
+                  ]),
+                ),
+                IconButton(tooltip: tr('اليوم التالي'), icon: const Icon(Sf.chevron_right_rounded), onPressed: _back == 0 ? null : () => setState(() => _back--)),
+              ]),
+              if (rows.isEmpty)
+                Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: Text(tr(_loading ? 'جارٍ التحميل…' : (_failed ? 'تعذّر إحضار العدد. تأكد من اتصال الشبكة.' : 'لم يضغطه أحد في هذا اليوم.')), style: TextStyle(color: soft))),
+              for (final e in rows)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+                  child: Row(children: [
+                    SizedBox(width: 78, child: Text(_hour(e.key), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(value: e.value / top, minHeight: 9, color: brown, backgroundColor: brown.withValues(alpha: 0.12)),
+                      ),
+                    ),
+                    SizedBox(width: 48, child: Text(ar(e.value), textAlign: TextAlign.end, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+                  ]),
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+            child: Text(tr('كل سطر ساعة كاملة تبدأ من الوقت المكتوب، بتوقيت هاتفك. اسحب إلى أسفل لتحديث الأعداد.'), style: TextStyle(fontSize: 12, color: soft, height: 1.7)),
+          ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
