@@ -72,7 +72,8 @@ class Readers with WidgetsBindingObserver {
       await p.setInt('useFirst', first);
       const ver = String.fromEnvironment('VER', defaultValue: '');
       // came by the developer's own link and was counted for it: said before the version, so he knows his guests
-      final guest = p.getBool('refCounted') == true && p.getString('refFrom') == kDevMark;
+      final from = p.getString('refFrom') ?? '';
+      final guest = p.getBool('refCounted') == true && isDevMark(from);
       // never cut a letter in two (a face or a sign made of two halves)
       String cut(String s, int n) {
         if (s.length <= n) return s;
@@ -86,7 +87,7 @@ class Readers with WidgetsBindingObserver {
         'n': inn ? cut(DurarStore.I.shownName, 40) : '',
         'o': kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase(),
         'm': cut(await ErrLog.phone(), 80),
-        'v': cut(guest ? '@$kDevMark $ver' : ver, 24),
+        'v': cut(guest ? '@$from $ver' : ver, 24),
         'f': first,
         'l': arenaDay(),
         'at': now,
@@ -115,22 +116,94 @@ class Readers with WidgetsBindingObserver {
   }
 }
 
-/// The mark in the developer's own link.
+/// The mark in the developer's own link; his named links (one for each place he publishes in) begin with
+/// it and have three letters or digits more.
 const String kDevMark = 'mutawwir';
+final RegExp _devMark = RegExp('^$kDevMark(?:[a-z0-9]{3})?\$');
+bool isDevMark(String m) => _devMark.hasMatch(m);
 
-/// Those who came by the developer's own link: known to him alone, by their accounts (the paper umrahBy)
+/// The developer's named links: «مجموعة كذا», each with its own mark, so he knows who came from where.
+/// Their names are kept where he alone may read (a paper of his own among «use», with no day and no
+/// hour in it, so it is never among the readers nor in their count).
+class DevLinks extends ChangeNotifier {
+  DevLinks._();
+  static final DevLinks I = DevLinks._();
+
+  /// Mark and name, the newest first.
+  List<(String, String)> all = const [];
+  static List<(String, String)>? peek;
+
+  static String _id(String mark) => 'link$mark'.padRight(20, '0');
+  static CollectionReference<Map<String, dynamic>> get _c => FirebaseFirestore.instance.collection('use');
+
+  String nameOf(String mark) => all.where((e) => e.$1 == mark).firstOrNull?.$2 ?? '';
+
+  Future<void> load() async {
+    if (peek != null) {
+      all = peek!;
+      return;
+    }
+    if (!Cloud.I.isDev) return;
+    final q = await _c.where('o', isEqualTo: 'link').get();
+    final l = [for (final d in q.docs) (d.data()['f'] as num? ?? 0, '${d.data()['m'] ?? ''}', '${d.data()['n'] ?? ''}')]..sort((a, b) => b.$1.compareTo(a.$1));
+    all = [for (final e in l) if (isDevMark(e.$2)) (e.$2, e.$3)];
+    notifyListeners();
+  }
+
+  /// A new link under this name; or the name of the one that has [mark] is changed. Null when it could not be kept.
+  Future<String?> save(String name, {String? mark}) async {
+    final n = name.trim();
+    if (n.isEmpty || !Cloud.I.isDev) return null;
+    var m = mark ?? '';
+    if (m.isEmpty) {
+      const a = 'abcdefghjkmnpqrstuvwxyz23456789';
+      final r = Random.secure();
+      do {
+        m = kDevMark + List.generate(3, (_) => a[r.nextInt(a.length)]).join();
+      } while (nameOf(m).isNotEmpty);
+    }
+    try {
+      final old = mark == null ? null : (await _c.doc(_id(m)).get()).data();
+      await _c.doc(_id(m)).set({
+        'u': Cloud.I.uid, 'n': n.length > 40 ? n.substring(0, 40) : n, 'o': 'link', 'm': m, 'v': '',
+        'f': (old?['f'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        'l': 0, 'at': 0, 'dy': 0, 'rd': 0, 'ls': 0, 'ts': 0, 'h': <String, dynamic>{},
+      });
+      await load();
+      return m;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Takes the link out of his list; what was counted for it stays as it is.
+  Future<bool> remove(String mark) async {
+    try {
+      await _c.doc(_id(mark)).delete();
+      await load();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/// Those who came by the developer's own links: known to him alone, by their accounts (the paper umrahBy)
 /// or by what their copy of the app says of itself. Brought once and kept a while, to spare the reads.
 class DevGuests extends ChangeNotifier {
   DevGuests._();
   static final DevGuests I = DevGuests._();
 
-  /// The accounts of those who came by it.
-  Set<String> uids = {};
+  /// The accounts of those who came by one of them, and by which.
+  Map<String, String> uids = {};
   int _at = 0;
   Future<void>? _f;
 
-  bool has(String uid) => uid.isNotEmpty && uids.contains(uid);
+  bool has(String uid) => uid.isNotEmpty && uids.containsKey(uid);
   bool of(ReaderUse r) => r.guest || has(r.uid);
+
+  /// The mark of the link he came by.
+  String via(ReaderUse r) => r.via.isNotEmpty ? r.via : (uids[r.uid] ?? '');
 
   Future<void> load({bool fresh = false}) {
     if (!Cloud.I.isDev) return Future.value();
@@ -140,29 +213,32 @@ class DevGuests extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
-      final q = await FirebaseFirestore.instance.collection('umrahBy').where('r', isEqualTo: kDevMark).get();
-      uids = {for (final d in q.docs) d.id};
+      final q = await FirebaseFirestore.instance.collection('umrahBy').where('r', isGreaterThanOrEqualTo: kDevMark).where('r', isLessThan: '$kDevMark~').get();
+      uids = {for (final d in q.docs) if (isDevMark('${d.data()['r'] ?? ''}')) d.id: '${d.data()['r']}'};
       _at = DateTime.now().millisecondsSinceEpoch;
       notifyListeners();
     } catch (_) {}
+    try {
+      await DevLinks.I.load();
+    } catch (_) {}
   }
 
-  /// All of them that can be named or numbered, the last seen first.
+  /// All who came by the link of this mark and can be named or numbered, the last seen first.
   static List<ReaderUse>? peek;
-  Future<List<ReaderUse>> list() async {
+  Future<List<ReaderUse>> list(String mark) async {
     if (peek != null) return peek!;
     await load(fresh: true);
     final c = FirebaseFirestore.instance.collection('use');
     final out = <String, ReaderUse>{};
-    final q = await c.where('v', isGreaterThanOrEqualTo: '@$kDevMark').where('v', isLessThan: '@$kDevMark~').get();
+    final q = await c.where('v', isGreaterThanOrEqualTo: '@$mark ').where('v', isLessThan: '@$mark!').get();
     for (final d in q.docs) {
       out[d.id] = ReaderUse.of(d.id, d.data());
     }
-    final ids = uids.toList();
+    final ids = [for (final e in uids.entries) if (e.value == mark) e.key];
     for (var i = 0; i < ids.length; i += 30) {
       final part = ids.sublist(i, min(ids.length, i + 30));
       for (final d in (await c.where('u', whereIn: part).get()).docs) {
-        out[d.id] = ReaderUse.of(d.id, d.data());
+        if (d.data()['o'] != 'link') out[d.id] = ReaderUse.of(d.id, d.data());
       }
     }
     return out.values.toList()..sort((a, b) => b.at.compareTo(a.at));
@@ -173,12 +249,13 @@ class DevGuests extends ChangeNotifier {
 class ReaderUse {
   final String id, uid, name, os, phone, ver;
 
-  /// His copy of the app says that he came by the developer's own link.
-  final bool guest;
+  /// The mark of the developer's link he came by, where his copy of the app says it.
+  final String via;
+  bool get guest => via.isNotEmpty;
   final int first, last, at, days, read, listen, recite;
   final Map<int, List<int>> lately;
   const ReaderUse(
-      {required this.id, this.uid = '', this.name = '', this.os = '', this.phone = '', this.ver = '', this.first = 0, this.last = 0, this.at = 0, this.days = 0, this.read = 0, this.listen = 0, this.recite = 0, this.lately = const {}, this.guest = false});
+      {required this.id, this.uid = '', this.name = '', this.os = '', this.phone = '', this.ver = '', this.first = 0, this.last = 0, this.at = 0, this.days = 0, this.read = 0, this.listen = 0, this.recite = 0, this.lately = const {}, this.via = ''});
 
   /// How many days one after another he has opened it, up to today or yesterday (as far as the last fourteen days tell).
   int streak(int today) {
@@ -207,14 +284,15 @@ class ReaderUse {
 
   static int _n(Object? v) => v is num ? v.toInt() : 0;
   static int _i(Object? v) => _n(v);
+  static final _v = RegExp(r'^@([a-z0-9]+)\s?(.*)$');
   static ReaderUse of(String id, Map<String, dynamic> m) => ReaderUse(
         id: id,
         uid: '${m['u'] ?? ''}',
         name: '${m['n'] ?? ''}',
         os: '${m['o'] ?? ''}',
         phone: '${m['m'] ?? ''}',
-        ver: '${m['v'] ?? ''}'.replaceFirst('@$kDevMark', '').trim(),
-        guest: '${m['v'] ?? ''}'.startsWith('@$kDevMark'),
+        ver: _v.firstMatch('${m['v'] ?? ''}')?.group(2) ?? '${m['v'] ?? ''}',
+        via: _v.firstMatch('${m['v'] ?? ''}')?.group(1) ?? '',
         first: _i(m['f']),
         last: _i(m['l']),
         at: _i(m['at']),

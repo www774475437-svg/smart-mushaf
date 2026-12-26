@@ -98,9 +98,13 @@ void main() {
     expect(tree.nameless['mutawwir'], 1);
     final n = DateTime.now();
     final hours = {for (final (i, v) in [3, 12, 41, 27, 8].indexed) DateTime(n.year, n.month, n.day, i): v};
+    DevLinks.peek = [('mutawwirk7x', 'مجموعة الهدى'), ('mutawwirp3m', 'قناة الفوائد')];
+    await DevLinks.I.load();
     DevLinkScreen.peek = (tree, hours, 0);
     await open(const DevLinkScreen());
     await save('devlink_presses');
+    await open(const DevLinkScreen(mark: 'mutawwirk7x'));
+    await save('devlink_named');
     DevLinkScreen.peek = (tree, hours, 1);
     await open(const DevLinkScreen());
     await t.tap(find.text('اسم أول'));
@@ -117,13 +121,17 @@ void main() {
         {'u': n.isEmpty ? '' : 'u$n', 'n': n, 'o': 'android', 'm': 'هاتف', 'v': v, 'f': first, 'l': last, 'at': ago((day - last) * 24 + 1), 'dy': days, 'rd': rd, 'ls': ls, 'ts': ts,
           'h': {for (final d in on) 'd$d': {'r': 3, 'l': 2, 't': 0}}};
     final l = [
-      ReaderUse.of('aaaaaaaaaaaaaaaaaaaa', use(day - 2, day, 3, [day, day - 1, day - 2], v: '@mutawwir 1.0.22', rd: 94, ls: 117, ts: 5)),
+      ReaderUse.of('aaaaaaaaaaaaaaaaaaaa', use(day - 2, day, 3, [day, day - 1, day - 2], v: '@mutawwirk7x 1.0.22', rd: 94, ls: 117, ts: 5)),
       ReaderUse.of('bbbbbbbbbbbbbbbbbbbb', use(day, day, 1, [day], v: '@mutawwir 1.0.22', n: 'اسم أول', rd: 4)),
       ReaderUse.of('cccccccccccccccccccc', use(day - 1, day, 6, [day], rd: 31, ls: 22, ts: 19)),
       ReaderUse.of('dddddddddddddddddddd', use(day - 12, day - 4, 5, [day - 4, day - 5, day - 7], rd: 20, ls: 2)),
     ];
     expect(l[0].guest, isTrue);
     expect(l[0].ver, '1.0.22');
+    expect(l[0].via, 'mutawwirk7x');
+    expect(l[2].ver, '1.0.22');
+    expect(isDevMark('mutawwirk7x'), isTrue);
+    expect(isDevMark('mutawwirk7'), isFalse);
     expect(l[0].streak(day), 3);
     expect(l[2].streak(day), 1);
     expect(l[2].began(day), (5, true));

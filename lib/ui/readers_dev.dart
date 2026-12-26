@@ -38,12 +38,15 @@ String readerName(ReaderUse r) => r.name.isNotEmpty ? r.name : '${tr('قارئ')
 
 /// «من رابطك»: the little green word beside such a one.
 class GuestTag extends StatelessWidget {
-  const GuestTag({super.key});
+  /// The mark of the link he came by: a named link shows its name.
+  final String mark;
+  const GuestTag(this.mark, {super.key});
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
         decoration: BoxDecoration(color: kGuestGreen.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(10)),
-        child: Text(tr('من رابطك'), style: const TextStyle(fontSize: 11, height: 1.6, fontWeight: FontWeight.w800, color: kGuestGreen)),
+        child: Text(DevLinks.I.nameOf(mark).isEmpty ? tr('من رابطك') : DevLinks.I.nameOf(mark),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.6, fontWeight: FontWeight.w800, color: kGuestGreen)),
       );
 }
 
@@ -78,7 +81,7 @@ class ReaderRow extends StatelessWidget {
                 Flexible(
                     child: Text(readerName(r),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5, color: mine ? kGuestGreen : null))),
-                if (mine) ...[const SizedBox(width: 8), const GuestTag()],
+                if (mine) ...[const SizedBox(width: 8), Flexible(child: GuestTag(DevGuests.I.via(r)))],
               ]),
             ),
             const SizedBox(width: 8),
@@ -258,7 +261,7 @@ Future<void> openReader(BuildContext context, ReaderUse r) => showModalBottomShe
                 line('قراءة', _mins(r.read)),
                 line('استماع', _mins(r.listen)),
                 line('تسميع', ar(r.recite)),
-                if (DevGuests.I.of(r)) line('جاء من', tr('رابطك أنت')),
+                if (DevGuests.I.of(r)) line('جاء من', DevLinks.I.nameOf(DevGuests.I.via(r)).isEmpty ? tr('رابطك أنت') : DevLinks.I.nameOf(DevGuests.I.via(r))),
                 line('أيام الاستعمال', ar(r.days)),
                 line('الأيام المتتابعة', r.streak(day) >= 14 ? '${ar(14)}+' : ar(r.streak(day))),
                 line('أول يوم', _dayName(r.first)),

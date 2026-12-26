@@ -69,7 +69,9 @@ class LinkTree {
 /// The developer's own link, outside the contest: the page it opens (tool/site/go.html) counts each
 /// press of it, all together and by its hour. This page, in his box alone, shows him the numbers.
 class DevLinkScreen extends StatefulWidget {
-  const DevLinkScreen({super.key});
+  /// The link shown: his own one, or one of those he named.
+  final String mark;
+  const DevLinkScreen({super.key, this.mark = kDevMark});
 
   /// For the pictures only.
   static (LinkTree, Map<DateTime, int>, int)? peek;
@@ -78,7 +80,11 @@ class DevLinkScreen extends StatefulWidget {
 }
 
 class _DevLinkScreenState extends State<DevLinkScreen> {
-  static const _mark = kDevMark;
+  String get _mark => widget.mark;
+  bool get _main => _mark == kDevMark;
+
+  /// The presses, the phones and those who joined, for each of his named links.
+  Map<String, (int, int, int)> _of = const {};
   static const _days = 14;
   int _tab = 0;
   LinkTree? _tree;
@@ -109,6 +115,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
       _all = 128;
       _people = 97;
       _joined = 14;
+      _of = {for (final (i, e) in DevLinks.I.all.indexed) e.$1: (40 - i * 13, 31 - i * 11, 6 - i * 2)};
       _loading = false;
       return;
     }
@@ -124,14 +131,29 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
       for (final d in q.docs) {
         final t = d.id.substring(_mark.length + 1);
         if (t.length != 10 || int.tryParse(t) == null) continue;
-        final at = DateTime.utc(int.parse(t.substring(0, 4)), int.parse(t.substring(4, 6)), int.parse(t.substring(6, 8)), int.parse(t.substring(8))).toLocal();
-        h[at] = _num(d.data(), 'o');
+        var at = DateTime.utc(int.parse(t.substring(0, 4)), int.parse(t.substring(4, 6)), int.parse(t.substring(6, 8)), int.parse(t.substring(8))).toLocal();
+        // a phone whose clock runs ahead wrote an hour that has not come: it is of this hour
+        final now = DateTime.now();
+        if (at.isAfter(now)) at = DateTime(now.year, now.month, now.day, now.hour);
+        h[at] = (h[at] ?? 0) + _num(d.data(), 'o');
       }
       final db = FirebaseFirestore.instance;
       final us = await db.collection('umrah').get(fresh), bs = await db.collection('umrahBy').get(fresh);
       final tree = LinkTree.build([for (final d in us.docs) (d.id, d.data())], [for (final d in bs.docs) (d.id, d.data())], _mark);
+      final of = <String, (int, int, int)>{};
+      if (_main) {
+        await DevLinks.I.load();
+        await Future.wait([
+          for (final e in DevLinks.I.all)
+            () async {
+              final x = (await refs.doc(e.$1).get(fresh)).data(), y = (await refs.doc('${e.$1}-all').get(fresh)).data();
+              of[e.$1] = (_num(y, 'o'), _num(x, 'o'), _num(x, 'j'));
+            }(),
+        ]);
+      }
       if (!mounted) return;
       setState(() {
+        _of = of;
         _tree = tree;
         _people = _num(a, 'o');
         _joined = _num(a, 'j');
@@ -176,8 +198,8 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
             if (depth > 0) Container(width: 3, height: 34, margin: const EdgeInsetsDirectional.only(end: 10), decoration: BoxDecoration(color: brown.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(2))),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: g.by == _mark ? kGuestGreen : null)),
-                Text([g.land, _when(g.at)].where((x) => x.isNotEmpty).join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
+                Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: isDevMark(g.by) ? kGuestGreen : null)),
+                Text([if (g.by != _mark) DevLinks.I.nameOf(g.by), g.land, _when(g.at)].where((x) => x.isNotEmpty).join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
               ]),
             ),
             if (n > 0) ...[
@@ -223,12 +245,12 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
           ),
         );
     return [
-      card('${tr('جاؤوا برابطك أنت')} (${ar(mine.length + more)})', [
+      card('${tr(_main ? 'جاؤوا برابطك أنت' : 'جاؤوا بهذا الرابط')} (${ar(mine.length + more)})', [
         if (mine.isEmpty && more == 0) none('لم يسجّل أحد برابطك بعد.'),
-        for (final g in mine) ..._person(context, g, 0, const {_mark}),
+        for (final g in mine) ..._person(context, g, 0, {_mark}),
         if (more > 0) _rest(context, more, 0),
       ]),
-      card('${tr('بقية المسجّلين')} (${ar(t.roots.length)})', [
+      if (_main) card('${tr('بقية المسجّلين')} (${ar(t.roots.length)})', [
         if (t.roots.isEmpty) none('لم يسجّل أحد بعد.'),
         for (final g in t.roots) ..._person(context, g, 0, const {}),
       ]),
@@ -257,6 +279,117 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
         ),
       );
 
+  /// Asks for the name of a link: a new one, or another name for this one.
+  Future<String?> _ask(String title, String now) async {
+    final c = TextEditingController(text: now);
+    final r = await showDialog<String>(
+      context: context,
+      builder: (x) => GlassDialog(
+        title: Text(tr(title)),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          maxLength: 40,
+          decoration: InputDecoration(labelText: tr('اسم الرابط'), hintText: tr('مثل: مجموعة الهدى'), counterText: ''),
+          onSubmitted: (v) => Navigator.pop(x, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(x, c.text), child: Text(tr('احفظ'))),
+        ],
+      ),
+    );
+    final n = (r ?? '').trim();
+    return n.isEmpty ? null : n;
+  }
+
+  void _openLink(String mark) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevLinkScreen(mark: mark))).then((_) {
+        if (mounted) setState(() {});
+      });
+
+  Future<void> _add() async {
+    final n = await _ask('رابط جديد', '');
+    if (n == null) return;
+    final m = await DevLinks.I.save(n);
+    if (!mounted) return;
+    if (m == null) return toast(context, tr('تعذّر الحفظ. تأكد من اتصال الشبكة.'));
+    setState(() => _of = {..._of, m: (0, 0, 0)});
+    _openLink(m);
+  }
+
+  Future<void> _rename() async {
+    final n = await _ask('اسم الرابط', DevLinks.I.nameOf(_mark));
+    if (n == null) return;
+    final m = await DevLinks.I.save(n, mark: _mark);
+    if (!mounted) return;
+    if (m == null) return toast(context, tr('تعذّر الحفظ. تأكد من اتصال الشبكة.'));
+    setState(() {});
+  }
+
+  Future<void> _remove() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (x) => GlassDialog(
+        title: Text(tr('حذف الرابط من قائمتك؟')),
+        content: Text(tr('يبقى الرابط يعمل عند من وصله، لكن لا تعود ترى اسمه ولا أرقامه هنا.'), textAlign: TextAlign.center),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(tr('احذف'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final done = await DevLinks.I.remove(_mark);
+    if (!mounted) return;
+    done ? Navigator.of(context).pop() : toast(context, tr('تعذّر الحذف. تأكد من اتصال الشبكة.'));
+  }
+
+  /// His named links, each with its three numbers; a touch opens the same page for it.
+  Widget _links(BuildContext context) {
+    final soft = softInk(context), brown = brownOf(context);
+    return SoftCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 4, 0),
+          child: Row(children: [
+            Expanded(child: Text(tr('روابط بأسماء'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: brown))),
+            TextButton.icon(onPressed: _loading ? null : _add, icon: const Icon(Sf.add_rounded, size: 18), label: Text(tr('أضف رابطًا'), style: const TextStyle(fontWeight: FontWeight.w800))),
+          ]),
+        ),
+        if (DevLinks.I.all.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
+            child: Text(tr('اجعل لكل مجموعة أو قناة رابطًا باسمها، فتعرف كم ضغطه أهلها ومن انضم منهم.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+          ),
+        for (final e in DevLinks.I.all)
+          InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => _openLink(e.$1),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(e.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    Text('${ar(_of[e.$1]?.$1 ?? 0)} ${tr('ضغطة')} • ${ar(_of[e.$1]?.$2 ?? 0)} ${tr('فتحوه')}', style: TextStyle(fontSize: 12.5, color: soft)),
+                  ]),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(color: kGuestGreen.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(14)),
+                  child: Text('${tr('انضموا')} ${ar(_of[e.$1]?.$3 ?? 0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: kGuestGreen)),
+                ),
+                const SizedBox(width: 4),
+                Icon(Sf.chevron_left_rounded, size: 18, color: soft),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final brown = brownOf(context), soft = softInk(context);
@@ -270,7 +403,14 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
     final top = rows.fold(1, (s, e) => e.value > s ? e.value : s);
     final name = _back == 0 ? tr('اليوم') : (_back == 1 ? tr('أمس') : '${day.year}/${day.month}/${day.day}');
     return Scaffold(
-      appBar: GlassAppBar(title: Text(tr('رابط المطوّر'))),
+      appBar: GlassAppBar(
+          title: Text(_main ? tr('رابط المطوّر') : DevLinks.I.nameOf(_mark), maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: _main
+              ? null
+              : [
+                  IconButton(tooltip: tr('تغيير الاسم'), icon: const Icon(Sf.edit_rounded), onPressed: _rename),
+                  IconButton(tooltip: tr('حذف'), icon: const Icon(Sf.delete_outline_rounded), onPressed: _remove),
+                ]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
@@ -279,7 +419,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
             const SizedBox(width: 10),
             _box(Sf.groups_rounded, _people, 'فتحوه'),
             const SizedBox(width: 10),
-            _box(Sf.group_add_rounded, _joined, 'انضموا', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevGuestsScreen(joined: _joined)))),
+            _box(Sf.group_add_rounded, _joined, 'انضموا', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevGuestsScreen(joined: _joined, mark: _mark)))),
           ]),
           const SizedBox(height: 14),
           SoftCard(
@@ -299,6 +439,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
             ]),
           ),
           const SizedBox(height: 14),
+          if (_main) ...[_links(context), const SizedBox(height: 14)],
           Seg<int>(values: const [0, 1], selected: _tab, label: (i) => const ['الضغطات', 'من جاء بمن'][i], onChanged: (i) => setState(() => _tab = i)),
           const SizedBox(height: 14),
           if (_tab == 1) ..._names(context),
@@ -352,7 +493,8 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
 /// in «القرّاء», with what he read and his days. For the developer alone.
 class DevGuestsScreen extends StatefulWidget {
   final int joined;
-  const DevGuestsScreen({super.key, required this.joined});
+  final String mark;
+  const DevGuestsScreen({super.key, required this.joined, this.mark = kDevMark});
   @override
   State<DevGuestsScreen> createState() => _DevGuestsScreenState();
 }
@@ -369,7 +511,7 @@ class _DevGuestsScreenState extends State<DevGuestsScreen> {
 
   Future<void> _load() async {
     try {
-      final l = await DevGuests.I.list();
+      final l = await DevGuests.I.list(widget.mark);
       if (mounted) {
         setState(() {
           _l = l;
