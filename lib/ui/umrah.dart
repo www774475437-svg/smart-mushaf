@@ -551,7 +551,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
           title: Text(tr('هل دعاك أحد؟')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له بعد أن تستعمل التطبيق 3 دقائق.'), textAlign: TextAlign.center),
+              Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له في الحال.'), textAlign: TextAlign.center),
               const SizedBox(height: 12),
               TextField(
                 controller: _by,
@@ -823,7 +823,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(tr('هل دعاك أحد؟'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5)),
-          Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له بعد أن تستعمل التطبيق 3 دقائق.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
+          Text(tr('اكتب رمزه المكتوب على بطاقته، فيُحسب له في الحال.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(context))),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
@@ -1034,7 +1034,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
       );
 
   Widget _howBody() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _gain('1,500', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك، واستعمله 3 دقائق. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.'), _cInvite),
+        _gain('1,500', tr('لكل شخص جديد'), tr('نزّل التطبيق برابطك أو كتب رمزك، فيُحسب لك حين يفتحه. الهاتف يُحسب مرة واحدة، ومن كان عنده التطبيق من قبل أو حذفه ثم عاد لا يُحسب.'), _cInvite),
         _gain('100', tr('لكل يوم تستعمل فيه التطبيق'), tr('تقرأ أو تستمع 5 دقائق أو أكثر، لا دخول وخروج. مرة في اليوم.'), _cUse),
         _gain('50', tr('لكل يوم تستمع فيه'), tr('10 دقائق أو أكثر لأحد القرّاء. مرة في اليوم.'), _cHear),
         _gain('30', tr('لكل يوم تسمّع فيه'), tr('نصف صفحة صحيحة أو أكثر من حفظك. مرة في اليوم.'), _cRecite),
@@ -1192,7 +1192,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
               const SizedBox(height: 4),
               _step(1, tr('سجّل اسمك'), tr('مرة واحدة، فتُكتب البطاقة باسمك.')),
               _step(2, tr('انشر رابطك'), tr('لك رابط خاص بك يفتح صفحة التطبيق في متجر كل هاتف.')),
-              _step(3, tr('يُحسب لك كل من نزّل التطبيق برابطك أو كتب رمزك'), tr('بعد أن يستعمل التطبيق 3 دقائق، وكل هاتف مرة واحدة. ولك مثل أجر من قرأ بسببك بإذن الله.')),
+              _step(3, tr('يُحسب لك كل من نزّل التطبيق برابطك أو كتب رمزك'), tr('حين يفتح التطبيق أول مرة، وكل هاتف مرة واحدة. ولك مثل أجر من قرأ بسببك بإذن الله.')),
               _step(4, tr('ادخل السحب'), tr('إذا بلغت درجتك {n} دخلت السحب، وكلما زادت زادت فرصة فوزك.').replaceAll('{n}', _n(_per))),
             ]),
           ),

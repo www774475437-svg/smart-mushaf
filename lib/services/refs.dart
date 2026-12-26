@@ -56,7 +56,7 @@ class Refs {
   }
 
   /// On the first open of the app on Android: if it came through someone's link, his mark is kept. It is
-  /// counted for him once the phone has used the app three minutes, once for a phone (and only a phone new to the app);
+  /// counted for him at the first opening of the app, once for a phone (and only a phone new to the app);
   /// and where the reader has entered with his account, once for that account too.
   static Future<void> countInstall() async {
     try {
@@ -155,10 +155,11 @@ class Refs {
   }
 
   static Timer? _t;
-  static const int useSeconds = 180;
+  // he asked that it be counted at once, at the first opening (2026-12-26); it was three minutes of use before
+  static const int useSeconds = 0;
 
-  /// A new phone is counted for the one who invited it once it has truly used the app: three minutes
-  /// with the app before the eyes (not in and out). The time is gathered here.
+  /// A new phone that could not be counted at its first opening (no network) is tried again here, while
+  /// the app is before the eyes.
   static Future<void> watch() async {
     try {
       if (_t != null) return;
@@ -179,8 +180,12 @@ class Refs {
     } catch (_) {}
   }
 
-  /// Counts the kept mark once the phone has used the app three minutes, once for a phone.
+  /// Counts the kept mark, once for a phone.
+  static bool _busy = false;
   static Future<void> settle() async {
+    // two callers at one moment never count the same phone twice
+    if (_busy) return;
+    _busy = true;
     try {
       final p = await SharedPreferences.getInstance();
       final f = p.getString('refFrom') ?? '';
@@ -198,7 +203,10 @@ class Refs {
       await db.collection('refs').doc(f).set({'j': FieldValue.increment(1)}, SetOptions(merge: true));
       await p.setBool('refCounted', true);
       if (Cloud.I.signedIn) await p.setBool('refSigned', true);
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _busy = false;
+    }
   }
 
   /// This phone was counted before its reader entered with his account: when he enters, his account's
