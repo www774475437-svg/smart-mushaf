@@ -11,11 +11,21 @@ h1{color:#8a5e24;font-size:28px;margin:0 0 8px}
 p{color:#6b6558;line-height:1.9}
 a.b{display:block;margin:14px 0;padding:16px;border-radius:30px;background:#2a2318;color:#fff;text-decoration:none;font-weight:700;font-size:17px}
 a.b.s{background:#fff;color:#2a2318;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+#wait{display:none;background:#fff;border-radius:26px;padding:26px 20px 14px;margin:26px 0 8px;box-shadow:0 2px 14px rgba(0,0,0,.07)}
+#wait h2{color:#8a5e24;font-size:21px;margin:0 0 6px}
+#wait p{margin:8px 0;font-size:16.5px}
+#wait b{color:#2a2318}
 </style>
 </head>
 <body><main>
 <h1>تبيان القرآن</h1>
 <p>مصحف وتسميع وتفاسير وأذكار، بلا إعلانات.</p>
+<div id="wait">
+<h2>المسابقة على الآيفون قريبًا</h2>
+<p>تحديث المسابقة لم ينزل في App Store بعد. سينزل قريبًا إن شاء الله، وعندها تستطيع التسجيل في المسابقة.</p>
+<p id="by" style="display:none">ولا يُحسب لمن دعاك إلا من نزّل التطبيق أول مرة بعد التحديث. رمز من دعاك: <b id="mark" dir="ltr"></b></p>
+<p>تنتقل إلى App Store تلقائيًا بعد <b id="sec">10</b></p>
+</div>
 <a class="b" id="ios" href="https://apps.apple.com/app/id6840276566">التنزيل للآيفون من App Store</a>
 <a class="b s" id="and" href="https://play.google.com/store/apps/details?id=com.abualathari.smart_mushaf">التنزيل للأندرويد من Google Play</a>
 <p><a href="./" style="color:#8a5e24">أو افتح التطبيق في المتصفح</a></p>
@@ -38,12 +48,33 @@ a.b.s{background:#fff;color:#2a2318;box-shadow:0 2px 10px rgba(0,0,0,.08)}
     }).catch(function(){});
   }catch(e){}}
   if(isAnd){setTimeout(function(){location.replace(play);},350);return;}
+  // the contest came to the iPhone in this version: until Apple shows it, the visitor is told so for
+  // ten seconds, then moves on by himself or by his own press (a phone that had the older app is not counted for the one who invited it).
+  // Once the version is out this message goes by itself and the page moves on at once, as before.
+  var FROM=[2026,12,45];
+  function older(v){
+    var a=String(v||'').split('.');
+    if(a.length<3)return false;
+    for(var i=0;i<3;i++){var n=parseInt(a[i],10)||0;if(n!==FROM[i])return n<FROM[i];}
+    return false;
+  }
+  function tell(){
+    document.getElementById('wait').style.display='block';
+    ios.textContent='انتقل الآن إلى App Store';
+    if(r){document.getElementById('mark').textContent=r.toUpperCase();document.getElementById('by').style.display='block';}
+    var n=10,t=setInterval(function(){
+      n--;
+      if(n>=0)document.getElementById('sec').textContent=n;
+      if(n<=0){clearInterval(t);location.replace(ios.href);}
+    },1000);
+    ios.addEventListener('click',function(){clearInterval(t);});
+  }
   // the App Store address is asked from Apple by the app's own identifier
   window.__app=function(d){
-    try{var u=d.results[0].trackViewUrl;if(u){ios.href=u;if(isIos)location.replace(u);}}catch(e){}
+    try{var u=d.results[0].trackViewUrl;if(u){ios.href=u;if(isIos){if(older(d.results[0].version))tell();else location.replace(u);}}}catch(e){}
   };
   var s=document.createElement('script');
-  s.src='https://itunes.apple.com/lookup?bundleId=com.abualathari.smartMushaf&callback=__app';
+  s.src='https://itunes.apple.com/lookup?bundleId=com.abualathari.smartMushaf&callback=__app&_='+Math.floor(Date.now()/3600000);
   document.head.appendChild(s);
 })();
 </script>
