@@ -386,6 +386,22 @@ class Notify {
     } catch (_) {}
   }
 
+  /// A word shown at once (the developer's round numbers).
+  static Future<void> now(int id, String title, String body) async {
+    if (!supported || !_ready) return;
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails('dev', 'أرقام التطبيق', channelDescription: 'للمطوّر وحده', importance: Importance.high, priority: Priority.high),
+          iOS: DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentList: true, presentSound: true),
+        ),
+      );
+    } catch (_) {}
+  }
+
   static Future<void> drop(int id) async {
     if (!supported || !_ready) return;
     try {

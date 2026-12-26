@@ -39,6 +39,7 @@ import 'ui/library.dart';
 import 'ui/hifz_plan.dart';
 import 'ui/khatma.dart';
 import 'services/cloud.dart';
+import 'services/dev_alerts.dart';
 import 'services/readers.dart';
 import 'services/refs.dart';
 import 'services/err_log.dart';
@@ -115,6 +116,10 @@ Future<void> main() async {
   Future.delayed(const Duration(seconds: 6), Refs.countInstall);
   // how much the app is used, for its developer (days and minutes alone; a switch in the settings stops it)
   Future.delayed(const Duration(seconds: 12), Readers.start);
+  // round numbers reached by the contest and the app, for the developer's own account and no other
+  Future.delayed(const Duration(seconds: 15), () {
+    if (Cloud.I.isDev) DevAlerts.start();
+  });
   // the Umrah contest: a day of true use is counted for one who registered in it
   Future.delayed(const Duration(seconds: 9), UmrahPts.watchUse);
 }

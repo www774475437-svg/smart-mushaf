@@ -2602,7 +2602,7 @@ const Map<String, String> kEnMore = {
   'المشاركة مجانية ولا يُشترط فيها شراء شيء، وهي لكل من نزّل التطبيق وسجّل اسمه وبلده.': 'Taking part is free and no purchase is needed. It is open to anyone who installs the app and registers a name and country.',
   'الجوائز أربع: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار لكل من الفائزَين الثالث والرابع.': 'There are four prizes: a full Umrah, an Umrah visa alone, and 100 US dollars each for the third and fourth winners.',
   'يراسل المطوّر الفائز من داخل التطبيق، ويضيف الفائز عند جائزته وسيلة التواصل معه.': 'The developer writes to each winner inside the app, and the winner adds a way to reach him at his prize.',
-  'من تحايل لزيادة درجته، كتكرار التسجيل أو التسجيل بأسماء وهمية، أُخرج من المسابقة.': 'Anyone who cheats to raise a score, such as registering more than once or under false names, is removed from the contest.',
+  'من تحايل لزيادة درجته، كتكرار التسجيل بحسابات كثيرة، أُخرج من المسابقة.': 'Anyone who cheats to raise a score, such as registering with many accounts, is removed from the contest.',
   'الجوائز ثلاث: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار للفائز الثالث.': 'There are three prizes: a full Umrah, an Umrah visa alone, and 100 US dollars for the third winner.',
   'التأشيرة وحدها': 'The visa alone',
   'يدخل السحب من بلغت درجته {n}، وكلما زادت زادت فرصه.': 'Whoever reaches a score of {n} enters the draw, and a higher score gives more chances.',
@@ -2640,4 +2640,8 @@ const Map<String, String> kEnMore = {
   'الخصوصية': 'Privacy',
   'أرسل مدة استعمالي إلى المطوّر': 'Send my time of use to the developer',
   'أيام الاستعمال ودقائق القراءة والاستماع وعدد التسميع ونوع الهاتف، ليُحسَّن التطبيق. لا يصله ما تقرؤه ولا مكانك.': 'The days of use, minutes of reading and listening, number of recitation checks and phone model, to improve the app. He does not receive what you read or where you are.',
+  'اكتب اسمك لتشارك': 'Write your name to take part',
+  'سجّلت من قبل؟': 'Registered before?',
+  'تستطيع كتابة أي اسم، والأفضل اسمك الحقيقي، حتى إذا فزت بالعمرة بإذن الله عرفناك وسلّمناك جائزتك. ويظهر الاسم بين المشاركين.': 'You may write any name; your real name is better, so that if you win the Umrah, by the leave of Allah, we know you and give you your prize. The name is shown among those taking part.',
+  'ادخل بحسابك فيُحفظ اسمك ودرجتك، وإن سجّلت من قبل عاد إليك تسجيلك.': 'Sign in so your name and score are kept; if you registered before, your place comes back.',
 };

@@ -9,6 +9,8 @@ import '../services/cloud.dart';
 import '../services/durar_store.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/quran.dart' show normalizeAr;
+import '../services/dev_alerts.dart';
 import '../services/readers.dart' show DevGuests;
 import '../services/settings.dart';
 import '../services/use_time.dart';
@@ -19,6 +21,7 @@ import 'browse_kit.dart';
 import 'dev_link.dart';
 import 'promo_dev.dart';
 import 'readers_dev.dart';
+import 'umrah.dart' show umrahNum;
 import 'common.dart';
 
 String _ago(int ms) {
@@ -868,168 +871,321 @@ class DurarAvatarLite extends StatelessWidget {
       );
 }
 
-/// «خانة المطوّر»: opened by fifteen touches on the version, and only for the developer's account.
-class DevBoxScreen extends StatelessWidget {
+/// «خانة المطوّر»: opened by fifteen touches on the version, and only for the developer's account. At its head
+/// what is so now and what waits for him, then the round numbers coming near, then his tools in groups,
+/// with a box that finds any of them by a word.
+class DevBoxScreen extends StatefulWidget {
   const DevBoxScreen({super.key});
+
+  /// For the pictures only: opened without the developer's account.
+  static bool peek = false;
   @override
-  Widget build(BuildContext context) {
-    final c = Cloud.I;
-    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    return ListenableBuilder(
-      listenable: c,
-      builder: (context, _) => Scaffold(
-        appBar: GlassAppBar(title: Text(tr('خانة المطوّر'))),
-        body: !c.isDev
-            ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
-            : ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 40), children: [
-                const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: _DevNumbers()),
-                GroupCard(title: tr('الاستعمال'), children: [
-                  GroupTile(
-                      icon: Sf.groups_rounded,
-                      color: const Color(0xFF82602E),
-                      title: tr('القرّاء'),
-                      subtitle: tr('كل من يستعمل التطبيق، سجّل أو لم يسجّل: أيامه ودقائق قراءته واستماعه'),
-                      onTap: () => go(const ReadersScreen())),
-                  GroupTile(
-                      icon: Sf.touch_app_rounded,
-                      color: const Color(0xFF2F6C8A),
-                      title: tr('رابط المطوّر'),
-                      subtitle: tr('رابطك أنت خارج المسابقة: كم ضُغط، وفي أي ساعة'),
-                      onTap: () => go(const DevLinkScreen())),
-                ]),
-                // what waits for him first
-                GroupCard(title: tr('ما ينتظرك'), children: [
-                  GroupTile(
-                      icon: Sf.mark_email_unread_outlined,
-                      color: const Color(0xFF2F6C8A),
-                      title: tr('الرسائل'),
-                      subtitle: tr('رسائل القرّاء، والمسجّلون في المسابقة، والفائزون'),
-                      onTap: () => go(const InboxScreen())),
-                  GroupTile(
-                      icon: Sf.flag_outlined,
-                      color: const Color(0xFFC0453A),
-                      title: tr('البلاغات'),
-                      subtitle: tr('الرسائل والدرر المبلّغ عنها'),
-                      onTap: () => go(const ReportsScreen())),
-                ]),
-                // what everyone sees on «تصفح»: the assistant, and his own card at its head
-                const AskDevCard(),
-                GroupCard(title: tr('أعلى «تصفح»'), children: [
-                  GroupTile(
-                      icon: Sf.campaign_outlined,
-                      color: const Color(0xFF1E6B52),
-                      title: tr('بطاقة الإعلان'),
-                      subtitle: tr('إعلانات العمرة وغيرها: عنوان وسطر وزر ورابط، تظهرها وتخفيها'),
-                      onTap: () => go(const PromoDevScreen())),
-                  GroupTile(
-                      icon: Sf.flag_outlined,
-                      color: const Color(0xFF8A5E24),
-                      title: tr('بلاغات أسماء المسابقة'),
-                      subtitle: tr('كل اسم وكم بلّغوا عنه، تحذفه أو تبقيه'),
-                      onTap: () => go(const UmrahFlagsScreen())),
-                  GroupTile(
-                      icon: Sf.error_outline_rounded,
-                      color: const Color(0xFFB3261E),
-                      title: tr('أعطال التطبيق'),
-                      subtitle: tr('ما الذي تعطّل عند القرّاء، وأين، وعلى أي هاتف، وكم مرة'),
-                      onTap: () => go(const ErrsScreen())),
-                ]),
-                GroupCard(title: tr('الإشراف'), children: [
-                  GroupTile(
-                      icon: Sf.admin_panel_settings_outlined,
-                      color: const Color(0xFF6B4FA0),
-                      title: tr('المشرفون'),
-                      subtitle: '${ar(c.mods.length)} • ${tr('أضفهم وحدّد صلاحياتهم')}',
-                      onTap: () => go(const ModsScreen())),
-                  GroupTile(
-                      icon: Sf.gpp_bad_outlined,
-                      color: const Color(0xFFA8433A),
-                      title: tr('المخالفون'),
-                      subtitle: '${tr('الموقوفون')}: ${ar(c.bans.length)}',
-                      onTap: () => go(const BansScreen())),
-                  GroupTile(
-                      icon: Sf.forum_outlined,
-                      color: const Color(0xFF8A5E24),
-                      title: tr('إشراف المنتدى'),
-                      subtitle: tr('من يكتب، والفاصل، والحدّ اليومي، والقواعد'),
-                      onTap: () => go(const ForumAdminScreen())),
-                ]),
-                GroupCard(title: tr('درر'), children: [
-                  GroupTile(
-                      icon: Sf.campaign_outlined,
-                      color: const Color(0xFFB07A2A),
-                      title: tr('إعلان للجميع'),
-                      subtitle: c.notice.isEmpty ? tr('سطر فوق «درر»، تفتحه وتغلقه') : c.notice,
-                      onTap: () async {
-                        final v = await _ask(context, 'إعلان للجميع', initial: c.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
-                        if (v != null) c.announce(v);
-                      }),
-                  GroupTile(
-                      icon: Sf.auto_stories_outlined,
-                      color: const Color(0xFF2E7D5B),
-                      title: tr('درر والتحديات'),
-                      subtitle: tr('التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات'),
-                      onTap: () => go(const DevToolsScreen())),
-                  GroupTile(
-                      icon: Sf.edit_note_rounded,
-                      color: const Color(0xFF2E7D5B),
-                      title: tr('نشر الأعضاء الدرر'),
-                      subtitle: tr('إذا أوقفته لا ينشر أحد درّة'),
-                      trailing: Switch(value: c.publishOn, onChanged: (v) => c.setConfig({'publish': v})),
-                      onTap: () => c.setConfig({'publish': !c.publishOn})),
-                  GroupTile(
-                      icon: Sf.forum_outlined,
-                      color: const Color(0xFF2F6C8A),
-                      title: tr('المنتدى ظاهر للجميع'),
-                      trailing: Switch(value: !c.forumHidden, onChanged: (v) => c.setConfig({'hidden': !v})),
-                      onTap: () => c.setConfig({'hidden': !c.forumHidden})),
-                ]),
-                GroupCard(title: tr('المتاجر والخادم'), children: [
-                  GroupTile(
-                      icon: Sf.local_fire_department_outlined,
-                      color: const Color(0xFFE8772E),
-                      title: tr('استهلاك Firebase'),
-                      subtitle: tr('القراءات والكتابات اليوم'),
-                      onTap: () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication)),
-                  GroupTile(
-                      icon: Sf.shop_outlined,
-                      color: const Color(0xFF34A853),
-                      title: 'Google Play',
-                      subtitle: tr('التنزيلات والتقييمات'),
-                      onTap: () => launchUrl(Uri.parse('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/app-dashboard'),
-                          mode: LaunchMode.externalApplication)),
-                  GroupTile(
-                      icon: Sf.apple,
-                      color: const Color(0xFF1C1C1E),
-                      title: 'App Store Connect',
-                      subtitle: tr('التنزيلات و TestFlight'),
-                      onTap: () => launchUrl(Uri.parse('https://appstoreconnect.apple.com/apps'), mode: LaunchMode.externalApplication)),
-                ]),
-                GroupCard(title: tr('أدوات'), children: [
-                  GroupTile(
-                      icon: Sf.inventory_2_outlined,
-                      color: const Color(0xFF8E8E93),
-                      title: tr('انقل الدرر القديمة إلى الحِزم'),
-                      subtitle: tr('مرة واحدة: لتُقرأ كل مئة درّة بقراءة واحدة'),
-                      onTap: () async {
-                        toast(context, 'جارٍ النقل…');
-                        final m = await c.migratePacks();
-                        if (context.mounted) toast(context, m);
-                      }),
-                  GroupTile(
-                      icon: Sf.visibility_off_outlined,
-                      color: const Color(0xFF8E8E93),
-                      title: tr('أخفِ الخانة من الإعدادات'),
-                      subtitle: tr('تعود بخمس عشرة ضغطة على رقم الإصدار'),
-                      onTap: () {
-                        AppSettings.I.setNum('devBox', 0);
-                        Navigator.of(context).maybePop();
-                      }),
-                ]),
+  State<DevBoxScreen> createState() => _DevBoxScreenState();
+}
+
+/// One tool of the box.
+class _Tool {
+  final IconData icon;
+  final Color color;
+  final String title, sub;
+  final VoidCallback onTap;
+  final Widget? trailing;
+  final int wait;
+  const _Tool(this.icon, this.color, this.title, this.sub, this.onTap, {this.trailing, this.wait = 0});
+}
+
+class _DevBoxScreenState extends State<DevBoxScreen> {
+  final _q = TextEditingController();
+  DevNow? _n;
+  List<DevWord> _words = const [];
+  bool _busy = true;
+  static const _green = Color(0xFF2E7D5B), _red = Color(0xFFC0453A), _blue = Color(0xFF2F6C8A), _gold = Color(0xFFB07A2A), _brown = Color(0xFF82602E), _plum = Color(0xFF6B4FA0), _grey = Color(0xFF8E8E93);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!Cloud.I.isDev && !DevBoxScreen.peek) return;
+    setState(() => _busy = true);
+    final n = await DevNow.read();
+    // what was just reached is told and written before the list of words is read
+    if (n.contest >= 0 && n.app >= 0 && DevNow.peek == null) await DevAlerts.take(n.contest, n.app);
+    final w = await DevAlerts.words();
+    if (!mounted) return;
+    setState(() {
+      _n = n;
+      _words = w;
+      _busy = false;
+    });
+  }
+
+  String _v(int? n) => n == null ? '…' : (n < 0 ? '-' : umrahNum(n));
+
+  void _go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) {
+        if (mounted) setState(() {});
+      });
+
+  /// The day in a few lines, to keep or to send.
+  Future<void> _copyDay() async {
+    final n = _n;
+    if (n == null) return;
+    final d = DateTime.now();
+    await Clipboard.setData(ClipboardData(
+        text: 'تبيان القرآن ${d.year}/${d.month}/${d.day}\n'
+            'يستعملون التطبيق: ${_v(n.app)}، واليوم ${_v(n.appDay)}\n'
+            'المسابقة: ${_v(n.contest)}، واليوم ${_v(n.contestDay)}\n'
+            'رابط المطوّر: ${_v(n.presses)} ضغطة، وانضم ${_v(n.joined)}\n'
+            'رسائل تنتظر: ${_v(n.inbox)}، وبلاغات: ${_v(n.reports)}'));
+    if (mounted) toast(context, tr('نُسخ ملخّص اليوم'));
+  }
+
+  Widget _cell(IconData i, String v, String label, Color c, {String? sub, VoidCallback? onTap}) => Expanded(
+        child: SoftCard(
+          radius: 22,
+          onTap: onTap,
+          padding: const EdgeInsets.fromLTRB(14, 13, 12, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: c.withValues(alpha: isDark(context) ? 0.26 : 0.13)),
+                child: Icon(i, size: 17, color: isDark(context) ? Color.lerp(c, Colors.white, 0.45) : c),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context)))),
+            ]),
+            const SizedBox(height: 6),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(v, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, height: 1.2))),
+            if (sub != null) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark(context) ? Color.lerp(c, Colors.white, 0.45) : c)),
+          ]),
+        ),
+      );
+
+  /// How near the next round number is.
+  Widget _road(String label, int n, Color c) {
+    final st = DevAlerts.step == 0 ? 100 : DevAlerts.step;
+    final next = (math.max(0, n) ~/ st + 1) * st;
+    final from = next - st;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(tr(label), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+          Text('${_v(n)} / ${umrahNum(next)}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+        ]),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: LinearProgressIndicator(value: ((n - from) / st).clamp(0.02, 1.0), minHeight: 8, color: c, backgroundColor: c.withValues(alpha: isDark(context) ? 0.22 : 0.12)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _alerts() {
+    final soft = softInk(context);
+    String ago(int ms) {
+      final t = DateTime.fromMillisecondsSinceEpoch(ms);
+      return '${t.month}/${t.day}';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: SoftCard(
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const IconSquare(Sf.notifications_active_rounded, _gold),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('تنبيه عند كل'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.4)),
+                Text(tr('يصلك إشعار إذا بلغ العدد رقمًا جديدًا'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.5)),
               ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Seg<int>(
+            values: const [0, 50, 100, 500, 1000],
+            selected: DevAlerts.steps.contains(DevAlerts.step) ? DevAlerts.step : 0,
+            label: (v) => v == 0 ? 'أوقفه' : umrahNum(v),
+            onChanged: (v) => setState(() => AppSettings.I.setNum('devStep', v)),
+          ),
+          _road('المسابقة', _n?.contest ?? 0, _green),
+          _road('التطبيق', _n?.app ?? 0, _blue),
+          if (_words.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            for (final w in _words.take(3))
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Row(children: [
+                  const Icon(Sf.check_rounded, size: 15, color: _green),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(w.$2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+                  Text(ago(w.$1), textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: soft)),
+                ]),
+              ),
+          ],
+        ]),
       ),
     );
   }
+
+  Widget _badge(int n) => Container(
+        constraints: const BoxConstraints(minWidth: 24),
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: _red, borderRadius: BorderRadius.circular(12)),
+        child: Text(umrahNum(n), style: const TextStyle(fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white)),
+      );
+
+  List<(String, List<_Tool>)> _groups(Cloud c) => [
+        ('ينتظر ردّك', [
+          _Tool(Sf.mark_email_unread_outlined, _blue, 'الرسائل', 'رسائل القرّاء، والمسجّلون في المسابقة، والفائزون', () => _go(const InboxScreen()), wait: _n?.inbox ?? 0),
+          _Tool(Sf.flag_outlined, _red, 'البلاغات', 'الرسائل والدرر المبلّغ عنها', () => _go(const ReportsScreen()), wait: _n?.reports ?? 0),
+          _Tool(Sf.error_outline_rounded, const Color(0xFFB3261E), 'أعطال التطبيق', 'ما الذي تعطّل عند القرّاء، وأين، وعلى أي هاتف، وكم مرة', () => _go(const ErrsScreen()), wait: _n?.errs ?? 0),
+        ]),
+        ('الناس', [
+          _Tool(Sf.groups_rounded, _brown, 'القرّاء', 'كل من يستعمل التطبيق، سجّل أو لم يسجّل: أيامه ودقائق قراءته واستماعه', () => _go(const ReadersScreen())),
+          _Tool(Sf.touch_app_rounded, _blue, 'رابط المطوّر', 'رابطك وروابطك المسمّاة: كم ضُغطت ومن انضم', () => _go(const DevLinkScreen())),
+          _Tool(Sf.bar_chart_rounded, _green, 'كل الأرقام', 'المسجَّلون والنشاط والدرر والمنتدى في 14 يومًا', () => _go(const _DevNumbersScreen())),
+        ]),
+        ('مسابقة العمرة', [
+          _Tool(Sf.trending_up_rounded, _green, 'إحصاءات المسابقة', 'كم سجّلوا، وكم اقتربوا من السحب، ومن أين هم', () => _go(const UmrahStatsScreen())),
+          _Tool(Sf.campaign_outlined, _gold, 'بطاقة الإعلان والسحب', 'العنوان والأيام والشروط ودرجة السحب والفائزون', () => _go(const PromoDevScreen())),
+          _Tool(Sf.flag_outlined, const Color(0xFF8A5E24), 'بلاغات أسماء المسابقة', 'كل اسم وكم بلّغوا عنه، تحذفه أو تبقيه', () => _go(const UmrahFlagsScreen())),
+        ]),
+        ('درر والمنتدى', [
+          _Tool(Sf.campaign_outlined, _gold, 'إعلان للجميع', c.notice.isEmpty ? 'سطر فوق «درر»، تفتحه وتغلقه' : c.notice, () async {
+            final v = await _ask(context, 'إعلان للجميع', initial: c.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
+            if (v != null) c.announce(v);
+          }),
+          _Tool(Sf.auto_stories_outlined, _green, 'درر والتحديات', 'التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات', () => _go(const DevToolsScreen())),
+          _Tool(Sf.edit_note_rounded, _green, 'نشر الأعضاء الدرر', 'إذا أوقفته لا ينشر أحد درّة', () => c.setConfig({'publish': !c.publishOn}), trailing: Switch(value: c.publishOn, onChanged: (v) => c.setConfig({'publish': v}))),
+          _Tool(Sf.forum_outlined, _blue, 'المنتدى ظاهر للجميع', 'إظهاره وإخفاؤه', () => c.setConfig({'hidden': !c.forumHidden}), trailing: Switch(value: !c.forumHidden, onChanged: (v) => c.setConfig({'hidden': !v}))),
+        ]),
+        ('الإشراف', [
+          _Tool(Sf.admin_panel_settings_outlined, _plum, 'المشرفون', '${ar(c.mods.length)} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => _go(const ModsScreen())),
+          _Tool(Sf.gpp_bad_outlined, const Color(0xFFA8433A), 'المخالفون', '${tr('الموقوفون')}: ${ar(c.bans.length)}', () => _go(const BansScreen())),
+          _Tool(Sf.forum_outlined, const Color(0xFF8A5E24), 'إشراف المنتدى', 'من يكتب، والفاصل، والحدّ اليومي، والقواعد', () => _go(const ForumAdminScreen())),
+        ]),
+        ('المتاجر والخادم', [
+          _Tool(Sf.local_fire_department_outlined, const Color(0xFFE8772E), 'استهلاك Firebase', 'القراءات والكتابات اليوم', () => launchUrl(Uri.parse('https://console.firebase.google.com/project/tibyan-quran/usage'), mode: LaunchMode.externalApplication)),
+          _Tool(Sf.shop_outlined, const Color(0xFF34A853), 'Google Play', 'التنزيلات والتقييمات',
+              () => launchUrl(Uri.parse('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/app-dashboard'), mode: LaunchMode.externalApplication)),
+          _Tool(Sf.apple, const Color(0xFF1C1C1E), 'App Store Connect', 'التنزيلات و TestFlight', () => launchUrl(Uri.parse('https://appstoreconnect.apple.com/apps'), mode: LaunchMode.externalApplication)),
+        ]),
+        ('أدوات', [
+          _Tool(Sf.copy_rounded, _brown, 'انسخ ملخّص اليوم', 'أرقام اليوم في أسطر، تحفظها أو ترسلها', _copyDay),
+          _Tool(Sf.inventory_2_outlined, _grey, 'انقل الدرر القديمة إلى الحِزم', 'مرة واحدة: لتُقرأ كل مئة درّة بقراءة واحدة', () async {
+            toast(context, 'جارٍ النقل…');
+            final m = await c.migratePacks();
+            if (mounted) toast(context, m);
+          }),
+          _Tool(Sf.visibility_off_outlined, _grey, 'أخفِ الخانة من الإعدادات', 'تعود بخمس عشرة ضغطة على رقم الإصدار', () {
+            AppSettings.I.setNum('devBox', 0);
+            Navigator.of(context).maybePop();
+          }),
+        ]),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Cloud.I;
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) {
+        if (!c.isDev && !DevBoxScreen.peek) {
+          return Scaffold(appBar: GlassAppBar(title: Text(tr('خانة المطوّر'))), body: Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.'))));
+        }
+        final n = _n;
+        final q = normalizeAr(_q.text.trim());
+        final groups = [
+          for (final (t, l) in _groups(c))
+            (t, [for (final x in l) if (q.isEmpty || normalizeAr('$t ${x.title} ${x.sub}').contains(q)) x]),
+        ];
+        final any = groups.any((g) => g.$2.isNotEmpty);
+        return Scaffold(
+          appBar: GlassAppBar(title: Text(tr('خانة المطوّر')), actions: [IconButton(tooltip: tr('حدّث الأرقام'), icon: const Icon(Sf.refresh_rounded), onPressed: _busy ? null : _load)]),
+          body: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(0, 8, 0, barRoom(context) + 24), children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _q,
+                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: tr('ابحث في الخانة'),
+                    prefixIcon: const Icon(Sf.search_rounded),
+                    suffixIcon: _q.text.isEmpty ? null : IconButton(icon: const Icon(Sf.close_rounded), onPressed: () => setState(_q.clear)),
+                  ),
+                ),
+              ),
+              if (q.isEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Column(children: [
+                    Row(children: [
+                      _cell(Sf.groups_rounded, _v(n?.app), 'يستعملون التطبيق', _blue, sub: n == null ? ' ' : '${tr('اليوم')} ${_v(n.appDay)}', onTap: () => _go(const ReadersScreen())),
+                      const SizedBox(width: 10),
+                      _cell(Sf.group_add_rounded, _v(n?.contest), 'المسابقة', _green, sub: n == null ? ' ' : '${tr('اليوم')} +${_v(n.contestDay)}', onTap: () => _go(const UmrahStatsScreen())),
+                    ]),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      _cell(Sf.touch_app_rounded, _v(n?.presses), 'ضغطوا رابطك', _gold, sub: n == null ? ' ' : '${tr('انضموا')} ${_v(n.joined)}', onTap: () => _go(const DevLinkScreen())),
+                      const SizedBox(width: 10),
+                      _cell(Sf.mark_email_unread_outlined, _v(n == null ? null : math.max(0, n.waits)), 'ينتظر ردّك', (n?.waits ?? 0) > 0 ? _red : _grey,
+                          sub: n == null ? ' ' : '${tr('أعطال')} ${_v(n.errs)}', onTap: () => _go(const InboxScreen())),
+                    ]),
+                  ]),
+                ),
+                _alerts(),
+              ],
+              for (final (t, l) in groups)
+                if (l.isNotEmpty)
+                  GroupCard(title: tr(t), children: [
+                    for (final x in l)
+                      GroupTile(
+                          icon: x.icon,
+                          color: x.color,
+                          title: tr(x.title),
+                          subtitle: tr(x.sub),
+                          trailing: x.trailing ?? (x.wait > 0 ? _badge(x.wait) : null),
+                          onTap: x.onTap),
+                  ]),
+              if (q.isEmpty || normalizeAr('مساعد تبيان اسأل').contains(q)) const AskDevCard(),
+              if (!any && q.isNotEmpty) Padding(padding: const EdgeInsets.all(40), child: Text(tr('لا شيء بهذه الكلمة.'), textAlign: TextAlign.center, style: TextStyle(color: softInk(context)))),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// All the numbers, on a page of their own: they are read only when he opens it.
+class _DevNumbersScreen extends StatelessWidget {
+  const _DevNumbersScreen();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: GlassAppBar(title: Text(tr('كل الأرقام'))),
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, barRoom(context) + 24), children: const [_DevNumbers()]),
+      );
 }
 
 /// The developer's numbers, as tiles: who signed up and when, who was active, how long they read and

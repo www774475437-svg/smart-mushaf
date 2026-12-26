@@ -234,6 +234,27 @@ class UmrahPeople {
     }
   }
 
+  /// How many joined in a minute, by the last of them: the names pass by it, quicker when many come.
+  static double rate = 0;
+
+  /// While the page is before the eyes: how many are registered now (one read), and, where they have grown,
+  /// the names that came since (as many as came, twenty at most).
+  static Future<List<(String, String)>?> live() async {
+    if (peek != null) return null;
+    try {
+      final c = FirebaseFirestore.instance.collection('umrah');
+      final was = total ?? 0;
+      final n = (await c.count().get()).count;
+      if (n == null) return null;
+      total = n;
+      if (n <= was || was == 0) return const [];
+      final q = await c.orderBy('at', descending: true).limit(math.min(20, n - was)).get();
+      return [for (final d in q.docs.reversed) if ('${d.data()['n'] ?? ''}'.trim().isNotEmpty) ('${d.data()['n']}'.trim(), '${d.data()['c'] ?? ''}'.trim())];
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<String?> add(String name, String land, String code) async {
     // his own name is among the last now: they are read anew the next time
     _lateAt = 0;
@@ -378,7 +399,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
   final _formKey = GlobalKey();
   String _code = '';
   (int, int)? _count;
-  bool _loading = true, _busy = false, _done = false;
+  bool _loading = true, _busy = false, _done = false, _known = false;
+
+  /// The developer alone may pass the pane of registering without a name.
+  bool _pass = false;
   String _as = '', _myLand = '';
   bool _reachSent = false;
 
@@ -441,7 +465,26 @@ class _UmrahScreenState extends State<UmrahScreen> {
 
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
-    if ((p.getString('umrahName') ?? '').isEmpty && UmrahPeople.peek == null) await Refs.restore();
+    if (!mounted) return;
+    // one registered on this phone finds his page at once, without waiting for the net
+    if ((p.getString('umrahName') ?? '').isNotEmpty && !_known) {
+      setState(() {
+        _as = p.getString('umrahName') ?? '';
+        _done = true;
+        _known = true;
+      });
+    } else if (UmrahPeople.peek == null) {
+      // his place is asked for by his account; a slow net does not hold the page
+      await Refs.restore().timeout(const Duration(seconds: 5), onTimeout: () => false).catchError((_) => false);
+      if (!mounted) return;
+      if (!_known) {
+        setState(() {
+          _as = p.getString('umrahName') ?? '';
+          _done = _as.isNotEmpty;
+          _known = true;
+        });
+      }
+    }
     final c = await Refs.code();
     if (!mounted) return;
     setState(() {
@@ -450,6 +493,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
       _myLand = p.getString('umrahLand') ?? '';
       _reachSent = p.getBool('umrahReach') == true;
       _done = _as.isNotEmpty;
+      _known = true;
     });
     final f = await Refs.from();
     final was = await Refs.counted();
@@ -666,7 +710,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         tr('المشاركة مجانية ولا يُشترط فيها شراء شيء، وهي لكل من نزّل التطبيق وسجّل اسمه وبلده.'),
         tr('الجوائز ثلاث: عمرة كاملة، وتأشيرة عمرة وحدها، و100 دولار للفائز الثالث.'),
         tr('يراسل المطوّر الفائز من داخل التطبيق، ويضيف الفائز عند جائزته وسيلة التواصل معه.'),
-        tr('من تحايل لزيادة درجته، كتكرار التسجيل أو التسجيل بأسماء وهمية، أُخرج من المسابقة.'),
+        tr('من تحايل لزيادة درجته، كتكرار التسجيل بحسابات كثيرة، أُخرج من المسابقة.'),
       ];
 
   static String _when(String s) {
@@ -1154,6 +1198,110 @@ class _UmrahScreenState extends State<UmrahScreen> {
     );
   }
 
+  /// Before he registers, the page is one thing: the House in its picture, and over it a pane of crystal
+  /// that asks his name. The rest of the page comes when his name is down. The bar below stays his.
+  bool get _gate => _known && !_done && !_pass && !AppSettings.shots && (PromoStore.I.daysLeft ?? 1) > 0;
+
+  Future<void> _terms() => showDialog<void>(
+        context: context,
+        builder: (x) => GlassDialog(
+          title: Text(tr('شروط المسابقة')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (PromoStore.I.terms.trim().isNotEmpty)
+                Text(PromoStore.I.terms.trim(), style: const TextStyle(fontSize: 14, height: 1.9))
+              else
+                for (final l in _readyTerms(PromoStore.I)) Padding(padding: const EdgeInsets.only(bottom: 7), child: Text(l, style: const TextStyle(fontSize: 14, height: 1.8))),
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Text(tr('هذه المسابقة من مطوّر التطبيق وحده، وليست Apple ولا Google طرفًا فيها ولا راعية لها.'), style: TextStyle(fontSize: 13, height: 1.8, color: softInk(x))),
+              ),
+            ]),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(x), child: Text(tr('حسنًا')))],
+        ),
+      );
+
+  /// His account, in a small pane over this one. One who registered before gets his place back by it.
+  Future<bool> _enter() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await showDialog<void>(
+      context: context,
+      builder: (x) => GlassDialog(
+        content: SignInPane(
+            line: tr('ادخل بحسابك فيُحفظ اسمك ودرجتك، وإن سجّلت من قبل عاد إليك تسجيلك.'),
+            onDone: () {
+              if (x.mounted) Navigator.pop(x);
+            }),
+      ),
+    );
+    return Cloud.I.signedIn;
+  }
+
+  /// The one button of the pane: the name first, then his account where he has not entered, then he is registered.
+  Future<void> _gateGo() async {
+    if (_name.text.trim().length < 3) return toast(context, tr('اكتب اسمك'));
+    if (!Cloud.I.signedIn && !await _enter()) return;
+    if (mounted && !_done) await _register();
+  }
+
+  Widget _gatePane(String title) {
+    final dark = isDark(context), brown = brownOf(context), soft = softInk(context);
+    final days = PromoStore.I.daysLeft;
+    Widget chip(String t) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+          decoration: BoxDecoration(color: brown.withValues(alpha: dark ? 0.24 : 0.12), borderRadius: BorderRadius.circular(13)),
+          child: Text(tr(t), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown, height: 1.5)),
+        );
+    return Glass(
+      radius: 32,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.4)),
+          if (days != null) Text('${tr('بقي')} ${ar(days)} ${tr('يومًا')}', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft, height: 1.5)),
+          const SizedBox(height: 9),
+          Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7, children: [for (final p in kUmrahPrizes) chip(p)]),
+          const SizedBox(height: 15),
+          TextField(
+            controller: _name,
+            maxLength: 40,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(labelText: tr('اكتب اسمك لتشارك'), counterText: ''),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 7, 6, 12),
+            child: Text(tr('تستطيع كتابة أي اسم، والأفضل اسمك الحقيقي، حتى إذا فزت بالعمرة بإذن الله عرفناك وسلّمناك جائزتك. ويظهر الاسم بين المشاركين.'),
+                style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () async {
+              FocusManager.instance.primaryFocus?.unfocus();
+              final v = await _pickLand(context);
+              if (v != null && mounted) setState(() => _land.text = v);
+            },
+            child: InputDecorator(
+              decoration: InputDecoration(labelText: tr('البلد، اختياري')),
+              child: Row(children: [
+                Expanded(child: Text(_land.text.isEmpty ? tr('اختر بلدك إن شئت') : _land.text, style: TextStyle(fontSize: 15, height: 1.4, color: _land.text.isEmpty ? soft : null))),
+                FwdIcon(size: 16, color: soft),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 14),
+          GoldButton(label: tr(_busy ? 'جارٍ التسجيل…' : 'سجّل مشاركتي'), icon: Sf.check_rounded, onTap: _busy ? () {} : _gateGo),
+          const SizedBox(height: 4),
+          Wrap(alignment: WrapAlignment.center, children: [
+            TextButton(onPressed: _terms, child: Text(tr('شروط المسابقة'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft))),
+            if (!Cloud.I.signedIn) TextButton(onPressed: _enter, child: Text(tr('سجّلت من قبل؟'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft))),
+            if (Cloud.I.isDev) TextButton(onPressed: () => setState(() => _pass = true), child: Text(tr('تخطَّ (لك وحدك)'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brown))),
+          ]),
+        ]),
+      ),
+    );
+  }
+
   /// The four parts of the page.
   List<Widget> _part(double w) {
     final ad = PromoStore.I;
@@ -1244,6 +1392,45 @@ class _UmrahScreenState extends State<UmrahScreen> {
     final dark = isDark(context);
     final heroH = math.min(w * 0.94, 410.0) + top * 0.5;
     final part = _part(w);
+    final gate = _gate || (!_known && !AppSettings.shots && (PromoStore.I.daysLeft ?? 1) > 0);
+    // nothing of the page is shown before it is known whether he has registered
+    if (gate) {
+      final h = MediaQuery.sizeOf(context).height;
+      final picH = h * 0.54;
+      return Scaffold(
+        extendBodyBehindAppBar: true,
+        body: Stack(children: [
+          Positioned.fill(child: RepaintBoundary(child: _LiveBack(dark: dark))),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: picH,
+            child: IgnorePointer(
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, 0.72, 1]).createShader(r),
+                child: ClipRect(child: _Hero(scroll: _sc, height: picH, dark: dark)),
+              ),
+            ),
+          ),
+          PositionedDirectional(top: top + 6, end: 14, child: IgnorePointer(child: RepaintBoundary(child: _Joiners(dark: dark, width: math.min(190.0, w * 0.44))))),
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                reverse: true,
+                physics: const ClampingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(14, 0, 14, MediaQuery.viewInsetsOf(context).bottom > 0 ? 14 : barRoom(context) + 10),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - barRoom(context) - 10)),
+                  child: Align(alignment: Alignment.bottomCenter, child: _known ? ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: _gatePane(title)) : const SizedBox()),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
     return Scaffold(
       extendBodyBehindAppBar: true,
       // a place of the bar like the others, so its top has what theirs has, not a way back
@@ -1386,6 +1573,53 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
   List<(String, String)> _l = const [];
   int _i = _rows - 1;
 
+  /// The number shown, how long it takes to climb there, and the asking for the new number.
+  int _shown = 0;
+  Duration _climb = const Duration(milliseconds: 1100);
+  static const _every = 45;
+  Timer? _poll;
+  int _still = 0;
+  bool _eyes = true;
+
+  /// So many in a minute make the names pass so much quicker: one or none, at ease; thirty and more, one
+  /// after another.
+  void _pace() {
+    final r = UmrahPeople.rate.clamp(0.0, 30.0);
+    final ms = 1900 - 1420 * (math.log(1 + r) / math.log(31));
+    _beat.duration = Duration(milliseconds: ms.round());
+  }
+
+  Future<void> _ask() async {
+    // not in sight, or the app is behind another: nothing is asked
+    if (!mounted || !_eyes || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    // where nobody has come for a while it is asked once in four turns
+    if (_still > 6 && _still % 4 != 0) {
+      _still++;
+      return;
+    }
+    final was = UmrahPeople.total ?? 0;
+    final l = await UmrahPeople.live();
+    if (!mounted || l == null) return;
+    final now = UmrahPeople.total ?? was;
+    final more = math.max(0, now - was);
+    _still = more == 0 ? _still + 1 : 0;
+    UmrahPeople.rate = was == 0 ? 0 : more * 60 / _every;
+    _pace();
+    setState(() {
+      // the number climbs through the whole wait, one after another, and stands only where it truly is
+      _climb = Duration(milliseconds: more == 0 ? 600 : (more * 900).clamp(900, (_every - 5) * 1000));
+      _shown = now;
+      if (l.isNotEmpty) _l = [..._l, ...l].skip(math.max(0, _l.length + l.length - 60)).toList();
+    });
+    if (_l.length > _rows && !_beat.isAnimating) _beat.forward(from: 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _eyes = TickerMode.of(context);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1396,13 +1630,21 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
     });
     UmrahPeople.latest().then((l) {
       if (!mounted || l.isEmpty) return;
-      setState(() => _l = l.reversed.toList());
+      setState(() {
+        _l = l.reversed.toList();
+        _shown = UmrahPeople.total ?? 0;
+      });
       if (l.length > _rows) _beat.forward(from: 0);
+      if (UmrahPeople.peek == null) {
+        _poll = Timer.periodic(const Duration(seconds: _every), (_) => _ask());
+        Timer(const Duration(seconds: 3), _ask);
+      }
     });
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _beat.dispose();
     super.dispose();
   }
@@ -1450,10 +1692,10 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
 
   /// How many have joined, with the light of life beside the number; while they are few, the words alone.
   Widget _head(Color ink) {
-    final all = UmrahPeople.total ?? 0;
+    final all = _shown;
     final shade = [Shadow(color: (widget.dark ? Colors.black : Colors.white).withValues(alpha: 0.75), blurRadius: 8)];
     final words = Text(tr('انضمّوا إلى المسابقة'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, height: 1.3, color: ink.withValues(alpha: 0.84), shadows: shade));
-    if (all < 10) return Padding(padding: const EdgeInsetsDirectional.only(end: 6, bottom: 6), child: words);
+    if (all < 1) return Padding(padding: const EdgeInsetsDirectional.only(end: 6, bottom: 6), child: words);
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 6, bottom: 8),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1463,8 +1705,8 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
             builder: (_, __) {
               final g = _beat.isAnimating ? 1 - (_beat.value / 0.5).clamp(0.0, 1.0) : 0.0;
               return Container(
-                width: 9,
-                height: 9,
+                width: 7,
+                height: 7,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: _green, boxShadow: [BoxShadow(color: _green.withValues(alpha: 0.22 + 0.45 * g), blurRadius: 4 + 8 * g, spreadRadius: 1 + 2.5 * g)]),
               );
             },
@@ -1472,11 +1714,11 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
           const SizedBox(width: 8),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: all.toDouble()),
-            duration: const Duration(milliseconds: 1100),
-            curve: Curves.easeOutCubic,
+            duration: _climb,
+            curve: _climb.inSeconds > 2 ? Curves.linear : Curves.easeOutCubic,
             builder: (_, v, __) => Text(umrahNum(v.round()),
                 textDirection: TextDirection.ltr,
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15, color: ink, shadows: shade, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.15, color: ink, shadows: shade, fontFeatures: const [ui.FontFeature.tabularFigures()])),
           ),
         ]),
         words,
