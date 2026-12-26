@@ -1420,6 +1420,24 @@ class KaabaGlyph extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _KaabaGlyph(color)));
 }
 
+/// «الجوائز» in the bar, whole and shrunk: the Kaaba as he drew it himself, in fine lines, taking the one
+/// colour of the bar's other marks. He chose it for the bar; the qibla keeps the drawn mark above.
+class KaabaLine extends StatelessWidget {
+  final double size;
+  final Color color;
+  const KaabaLine({super.key, this.size = 28, required this.color});
+  @override
+  Widget build(BuildContext context) => Image.asset('assets/images/kaaba_line.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      color: color,
+      colorBlendMode: BlendMode.srcIn,
+      filterQuality: FilterQuality.medium,
+      // the drawn mark, should the picture not be found
+      errorBuilder: (_, __, ___) => KaabaGlyph(size: size, color: color));
+}
+
 void paintKaaba(Canvas c, Rect box, Color color) {
   final s = box.width;
   Rect r(double a, double b, double d, double e) => Rect.fromLTRB(box.left + s * a, box.top + s * b, box.left + s * d, box.top + s * e);
@@ -1623,7 +1641,7 @@ class _NavPillState extends State<NavPill> {
                   else if (it.$1 == kTabDurar)
                     DurarIcon(size: 28, color: on ? tone : idle)
                   else
-                    if (it.$1 == kTabUmrah) KaabaGlyph(size: 28, color: on ? tone : idle) else Icon(it.$2, size: 28, color: on ? tone : idle),
+                    if (it.$1 == kTabUmrah) KaabaLine(size: 28, color: on ? tone : idle) else Icon(it.$2, size: 28, color: on ? tone : idle),
                   const SizedBox(height: 2),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -1753,7 +1771,7 @@ class _NavPillState extends State<NavPill> {
             ),
           )
         else
-          circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone, mark: selected == kTabUmrah ? KaabaGlyph(size: 27, color: tone) : null),
+          circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone, mark: selected == kTabUmrah ? KaabaLine(size: 27, color: tone) : null),
         const Spacer(),
         if (!widget.solo) circle(Sf.search_rounded, onSearch, tr('البحث')),
       ]),
