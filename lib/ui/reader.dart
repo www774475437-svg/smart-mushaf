@@ -410,6 +410,9 @@ class _MushafScreenState extends State<MushafScreen> {
     if (AppSettings.I.books.isEmpty && (ask || !readWayFixed())) {
       final v = await askReadWay(context);
       if (v == null || !mounted) return;
+      // where the way of reading has just changed the page is drawn anew first, or the drawing would stop what starts here
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
     }
     setState(() {
       autoOn = true;

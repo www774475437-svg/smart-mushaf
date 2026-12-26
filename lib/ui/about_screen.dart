@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../services/share.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/readers.dart' show Readers;
 import '../services/refs.dart';
 import '../services/majlis_store.dart' show kSite;
 import '../services/settings.dart';
@@ -29,21 +30,85 @@ class AboutScreen extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
         child: ListView(padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20), children: [
           GroupCard(title: tr('المطوّر'), children: [
-            GroupTile(
-              icon: Sf.person_rounded,
-              color: const Color(0xFF8A5E24),
-              title: tr('أبو عبد الرحمن الأثري'),
-              subtitle: tr('عفا الله عنه'),
-              trailing: const SizedBox.shrink(),
-            ),
+            // his name and the way to him, one button
             GroupTile(
               icon: Sf.send_rounded,
               color: const Color(0xFF229ED9),
-              title: tr('تواصل مع المطوّر'),
-              subtitle: tr('تيليجرام'),
+              title: tr('أبو عبد الرحمن الأثري'),
+              subtitle: '${tr('عفا الله عنه')}\n${tr('راسل المطوّر على تيليجرام')}',
               onTap: () => launchUrl(Uri.parse('https://t.me/alhsaar4'), mode: LaunchMode.externalApplication),
             ),
+            GroupTile(
+              icon: Sf.lock_outline_rounded,
+              color: const Color(0xFF6B7280),
+              title: tr('الخصوصية والمصادر والتراخيص'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LegalScreen())),
+            ),
           ]),
+          const SizedBox(height: 10),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => versionTap(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text('${tr('تبيان القرآن')} • ${tr('الإصدار')} ${const String.fromEnvironment('VER', defaultValue: '') == '' ? '1.0.${const String.fromEnvironment('BUILD', defaultValue: '0')}' : const String.fromEnvironment('VER')}',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// «الخصوصية والمصادر والتراخيص»: all of it behind one button: what goes to the developer, in words, the
+/// policy, whose the texts and the picture are, and the licences.
+class LegalScreen extends StatefulWidget {
+  const LegalScreen({super.key});
+  @override
+  State<LegalScreen> createState() => _LegalScreenState();
+}
+
+class _LegalScreenState extends State<LegalScreen> {
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final off = Readers.off;
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('الخصوصية والمصادر'))),
+      body: ListTileTheme(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
+        child: ListView(padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20), children: [
+          GroupCard(title: tr('الخصوصية'), children: [
+            GroupTile(
+              icon: Sf.lock_outline_rounded,
+              color: const Color(0xFF6B7280),
+              title: tr('سياسة الخصوصية'),
+              onTap: () => launchUrl(Uri.parse('https://tibyanalquran.com/privacy.html'), mode: LaunchMode.externalApplication),
+            ),
+          ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(26, 10, 26, 0),
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '${tr('يصل إلى المطوّر: أيام الاستعمال ودقائق القراءة والاستماع وعدد التسميع ونوع الهاتف، ليُحسَّن التطبيق. ولا يصله ما تقرؤه ولا مكانك.')} '),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: GestureDetector(
+                    onTap: () {
+                      AppSettings.I.setNum('useOff', off ? 0 : 1);
+                      off ? Readers.I.beat() : Readers.forget();
+                      setState(() {});
+                      toast(context, tr(off ? 'عاد الإرسال' : 'أُوقف الإرسال وحُذف ما أُرسل'));
+                    },
+                    child: Text(tr(off ? 'الإرسال موقوف، أعده' : 'أوقف ذلك'), style: TextStyle(fontSize: 12.5, height: 1.8, color: soft, decoration: TextDecoration.underline)),
+                  ),
+                ),
+              ]),
+              style: TextStyle(fontSize: 12.5, height: 1.8, color: soft),
+            ),
+          ),
           GroupCard(title: tr('المصادر والتراخيص'), children: [
             GroupTile(
               icon: Sf.mail_outline_rounded,
@@ -82,16 +147,6 @@ class AboutScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LicensesScreen())),
             ),
           ]),
-          const SizedBox(height: 10),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => versionTap(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text('${tr('تبيان القرآن')} • ${tr('الإصدار')} ${const String.fromEnvironment('VER', defaultValue: '') == '' ? '1.0.${const String.fromEnvironment('BUILD', defaultValue: '0')}' : const String.fromEnvironment('VER')}',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w600)),
-            ),
-          ),
         ]),
       ),
     );

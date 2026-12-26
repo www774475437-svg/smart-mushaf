@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'audio.dart';
 import 'cloud.dart';
 import 'promo.dart';
+import 'refs.dart';
 
 /// The small points of the Umrah contest that a reader earns by his own use of the app, beside the
 /// fifteen hundred for each one he brings: a hundred for a day he truly used the app (five minutes before his
@@ -34,7 +35,7 @@ class UmrahPts {
     try {
       if (_t != null) return;
       final p = await SharedPreferences.getInstance();
-      if ((p.getString('umrahName') ?? '').isEmpty) return;
+      if (!Refs.joined(p)) return;
       _t = Timer.periodic(const Duration(seconds: 30), (_) async {
         try {
           final d = _day();
@@ -70,12 +71,14 @@ class UmrahPts {
   static Future<void> earn({bool attended = false, bool recited = false, bool listened = false, bool tenInRow = false, bool tested = false, bool adhkarSaid = false}) async {
     try {
       final p = await SharedPreferences.getInstance();
-      if (!PromoStore.I.on || !PromoStore.I.umrah || (p.getString('umrahName') ?? '').isEmpty) return;
+      if (!PromoStore.I.on || !PromoStore.I.umrah || !Refs.joined(p)) return;
       final d = _day();
       final a = attended && p.getInt('umrahA') != d, t = recited && p.getInt('umrahT') != d, l = listened && p.getInt('umrahL') != d, q = tenInRow && p.getInt('umrahQ') != d, x = tested && p.getInt('umrahX') != d, z = adhkarSaid && p.getInt('umrahZ') != d;
       if (!a && !t && !l && !q && !x && !z) return;
-      if (!await Cloud.core() || !Cloud.I.signedIn) return;
-      final ref = FirebaseFirestore.instance.collection('umrahPts').doc(Cloud.I.uid);
+      if (!await Cloud.core()) return;
+      await Cloud.I.init();
+      if (Cloud.I.part.isEmpty) return;
+      final ref = FirebaseFirestore.instance.collection('umrahPts').doc(Cloud.I.part);
       final m = (await ref.get()).data();
       var pts = (m?['p'] as num?)?.toInt() ?? 0;
       var ad = (m?['a'] as num?)?.toInt() ?? 0, td = (m?['t'] as num?)?.toInt() ?? 0, ld = (m?['l'] as num?)?.toInt() ?? 0, qd = (m?['q'] as num?)?.toInt() ?? 0, xd = (m?['x'] as num?)?.toInt() ?? 0, zd = (m?['z'] as num?)?.toInt() ?? 0;
@@ -129,8 +132,8 @@ class UmrahPts {
     if (peek != null) return peek!;
     try {
       final p = await SharedPreferences.getInstance();
-      if (await Cloud.core() && Cloud.I.signedIn) {
-        final m = (await FirebaseFirestore.instance.collection('umrahPts').doc(Cloud.I.uid).get()).data();
+      if (await Cloud.core() && Cloud.I.part.isNotEmpty) {
+        final m = (await FirebaseFirestore.instance.collection('umrahPts').doc(Cloud.I.part).get()).data();
         final v = (m?['p'] as num?)?.toInt() ?? 0;
         await p.setInt('umrahPts', v);
         streak = (m?['s'] as num?)?.toInt() ?? 0;

@@ -241,3 +241,35 @@ match /use/{id} {
     && request.resource.data.h is map && request.resource.data.h.size() < 16;
   allow delete: if isDev();
 }
+
+// 2026-12-26 (12) PUBLISHED 2026-12-26 6:47 pm, by his word on the call (added as one line under isMe, nothing old touched): joining the contest by one press, without an account (the anonymous way in is turned on in Authentication).
+// umrah/{u} takes one more key, 'k' (his number among those who joined), and its delete is also open to the one its place went over to.
+// umrahPhone/{d}: the phone's own paper of its place (d: a print of the phone's own mark, known to that phone alone), so that one who
+// deleted the app finds it again; g true: the place had no account, and only such a place may go over to another.
+// umrahSeat/{u}: which phone a place is of (d), and whose place came to it (o).
+function umrahWas(o) {
+  return exists(/databases/$(database)/documents/umrahSeat/$(o))
+    && get(/databases/$(database)/documents/umrahPhone/$(get(/databases/$(database)/documents/umrahSeat/$(o)).data.d)).data.u == request.auth.uid;
+}
+match /umrahPhone/{d} {
+  allow get: if true;
+  allow create, update: if request.auth != null && d.size() > 16 && request.resource.data.keys().hasOnly(['u', 'n', 'c', 'k', 'g', 'at'])
+    && request.resource.data.u == request.auth.uid
+    && request.resource.data.n is string && request.resource.data.n.size() < 41
+    && request.resource.data.c is string && request.resource.data.c.size() < 41
+    && request.resource.data.k is int && request.resource.data.g is bool && request.resource.data.at is int
+    && (resource == null || resource.data.u == request.auth.uid || resource.data.g == true);
+  allow delete: if request.auth != null && resource.data.u == request.auth.uid;
+}
+match /umrahSeat/{u} {
+  allow read, delete: if isMe(u);
+  allow create, update: if isMe(u) && request.resource.data.keys().hasOnly(['d', 'o'])
+    && request.resource.data.d is string && request.resource.data.d.size() < 60
+    && request.resource.data.get('o', '') is string && request.resource.data.get('o', '').size() < 60;
+}
+// and beside the rules of umrah/{u}:      allow delete: if umrahWas(u);
+// and beside the rules of umrahPts/{u}:
+//   allow get, delete: if isMe(u) || umrahWas(u);
+//   allow create: if isMe(u) && umrahWas(get(/databases/$(database)/documents/umrahSeat/$(u)).data.o)
+//     && request.resource.data == get(/databases/$(database)/documents/umrahPts/$(get(/databases/$(database)/documents/umrahSeat/$(u)).data.o)).data
+//     && !existsAfter(/databases/$(database)/documents/umrahPts/$(get(/databases/$(database)/documents/umrahSeat/$(u)).data.o));

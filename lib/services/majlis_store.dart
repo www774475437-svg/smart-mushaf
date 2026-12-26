@@ -515,7 +515,7 @@ class MajlisStore extends ChangeNotifier {
   /// The developer's key opens the management of every circle on this phone.
   bool unlock(String code) {
     final c = code.trim();
-    if (_h(c, 1000000007, 31) != 589783114 || _h(c, 998244353, 131) != 585778110) return false;
+    if (_h(c, 1000000007, 31) != 700685379 || _h(c, 998244353, 131) != 620616466) return false;
     dev = true;
     viewAs = Role.dev;
     _p?.setBool('majlisDev', true);

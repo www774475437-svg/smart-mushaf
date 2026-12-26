@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/cloud.dart';
@@ -64,7 +63,7 @@ class DurarTermsScreen extends StatelessWidget {
   }
 }
 
-/// Entry with an account: the terms once, then the choice of account.
+/// Entry with an account: the choice of account.
 Future<void> durarSignIn(BuildContext context, {String? line}) async {
   if (Cloud.I.signedIn) return;
   await showModalBottomSheet<void>(
@@ -80,16 +79,9 @@ Future<void> durarSignIn(BuildContext context, {String? line}) async {
   );
 }
 
-/// Signing in by one of the two ways, after the terms are accepted (once).
+/// Signing in by one of the two ways. No page stands before it: the terms are one line under the buttons.
 Future<void> signInWith(BuildContext context, String how) async {
   final c = Cloud.I;
-  final p = await SharedPreferences.getInstance();
-  if (!context.mounted) return;
-  if (p.getBool('durarTermsOk') != true) {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const DurarTermsScreen(ask: true)));
-    if (ok != true || !context.mounted) return;
-    p.setBool('durarTermsOk', true);
-  }
   final err = how == 'apple' ? await c.signInApple() : await c.signIn();
   if (err != null && context.mounted) toast(context, err);
 }
@@ -118,40 +110,20 @@ class _SignInPaneState extends State<SignInPane> {
     if (Cloud.I.signedIn) widget.onDone?.call();
   }
 
-  Widget _way({required bool darkFace, required IconData icon, required double iconSize, required String label, required VoidCallback onTap}) {
-    final dark = isDark(context);
-    // Apple's button is black on a light page and white on a dark one; Google's is the page's own face with a fine edge
-    final face = darkFace ? (dark ? Colors.white : Colors.black) : Theme.of(context).colorScheme.surface;
-    final ink = darkFace ? (dark ? Colors.black : Colors.white) : (dark ? Colors.white : const Color(0xFF1F1B14));
-    return Pulse(
-      low: 0.97,
-      child: Material(
-        color: face,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(27),
-          side: darkFace ? BorderSide.none : BorderSide(color: (dark ? Colors.white : Colors.black).withValues(alpha: 0.14)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: _busy ? null : onTap,
-          child: SizedBox(
-            height: 54,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: iconSize, color: ink),
-              const SizedBox(width: 8),
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink))),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final soft = softInk(context);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(tr('تسجيل الدخول'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.4)),
+      Center(
+        child: Container(
+          width: 74,
+          height: 74,
+          decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 22, offset: const Offset(0, 8))]),
+          child: ClipOval(child: Image.asset('assets/images/logo.png', fit: BoxFit.cover)),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text(tr('تسجيل الدخول'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.4)),
       if (widget.line != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
@@ -159,19 +131,108 @@ class _SignInPaneState extends State<SignInPane> {
         ),
       const SizedBox(height: 16),
       if (Cloud.onApple) ...[
-        _way(darkFace: true, icon: Sf.apple, iconSize: 23, label: tr('المتابعة بحساب أبل'), onTap: () => _go('apple')),
-        const SizedBox(height: 10),
+        SignInButton(apple: true, label: tr('المتابعة بحساب أبل'), onTap: _busy ? null : () => _go('apple')),
+        const SizedBox(height: 11),
       ],
-      _way(darkFace: false, icon: Sf.g_mobiledata_rounded, iconSize: 28, label: tr('المتابعة بحساب جوجل'), onTap: () => _go('google')),
+      SignInButton(apple: false, label: tr('المتابعة بحساب جوجل'), onTap: _busy ? null : () => _go('google')),
       const SizedBox(height: 12),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(Sf.lock_outline_rounded, size: 14, color: soft),
         const SizedBox(width: 6),
         Flexible(child: Text(tr('لا نأخذ من حسابك غير الاسم والبريد'), style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600))),
       ]),
+      const SizedBox(height: 4),
+      const TermsLine(),
       if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(minHeight: 3)),
     ]);
   }
+}
+
+/// «بدخولك توافق على شروط الاستخدام»: one line, and the terms open by a press on it for whoever would read them.
+class TermsLine extends StatelessWidget {
+  const TermsLine({super.key});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DurarTermsScreen())),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Text.rich(
+            TextSpan(text: '${tr('بدخولك توافق على')} ', children: [TextSpan(text: tr('شروط الاستخدام'), style: const TextStyle(decoration: TextDecoration.underline))]),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11.5, height: 1.5, color: softInk(context)),
+          ),
+        ),
+      );
+}
+
+/// One way in: Apple's black (white on a dark page), and Google's own mark in its colours on a clear face.
+class SignInButton extends StatelessWidget {
+  final bool apple;
+  final String label;
+  final VoidCallback? onTap;
+  final double height;
+  const SignInButton({super.key, required this.apple, required this.label, required this.onTap, this.height = 56});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final face = apple ? (dark ? Colors.white : const Color(0xFF0A0A0C)) : (dark ? const Color(0xFF1F1F22) : Colors.white);
+    final ink = apple ? (dark ? Colors.black : Colors.white) : (dark ? Colors.white : const Color(0xFF1F1B14));
+    return Pulse(
+      low: 0.97,
+      child: Material(
+        color: face,
+        shape: StadiumBorder(side: apple ? BorderSide.none : BorderSide(color: (dark ? Colors.white : Colors.black).withValues(alpha: 0.13), width: 1.2)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: height,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (apple) Icon(Sf.apple, size: 24, color: ink) else Image.asset('assets/images/google_g.png', width: 21, height: 21, filterQuality: FilterQuality.medium),
+              const SizedBox(width: 10),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The two ways side by side, each half the width: for the end of a page, where a whole pane would be too much.
+class SignInMarks extends StatefulWidget {
+  const SignInMarks({super.key});
+
+  /// For the pictures only: Apple's too, wherever they are drawn.
+  static bool peekApple = false;
+  @override
+  State<SignInMarks> createState() => _SignInMarksState();
+}
+
+class _SignInMarksState extends State<SignInMarks> {
+  bool _busy = false;
+  Future<void> _go(String how) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await signInWith(context, how);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Expanded(child: SignInButton(apple: false, height: 52, label: Cloud.onApple || SignInMarks.peekApple ? 'Google' : tr('المتابعة بحساب جوجل'), onTap: () => _go('google'))),
+          if (Cloud.onApple || SignInMarks.peekApple) ...[
+            const SizedBox(width: 10),
+            Expanded(child: SignInButton(apple: true, height: 52, label: 'Apple', onTap: () => _go('apple'))),
+          ],
+        ]),
+        const SizedBox(height: 4),
+        const TermsLine(),
+        if (_busy) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator(minHeight: 3)),
+      ]);
 }
 
 /// «بلّغ عن الدرّة»: the reason, then it leaves his pages and goes to the moderators.

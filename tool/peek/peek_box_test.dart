@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -11,7 +12,11 @@ import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/services/dev_alerts.dart';
+import 'package:smart_mushaf/ui/durar_account.dart';
 import 'package:smart_mushaf/ui/durar_forum.dart';
+import 'package:smart_mushaf/services/refs.dart';
+import 'package:smart_mushaf/ui/about_screen.dart';
+import 'package:smart_mushaf/ui/invite.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
 
 /// Draws the page of the developer's own link with made-up names, to be looked at before it goes out.
@@ -79,6 +84,7 @@ void main() {
     UmrahPeople.peek = [('اسم أول', 'اليمن'), ('اسم ثان', 'مصر'), ('اسم ثالث', 'المغرب'), ('اسم رابع', ''), ('اسم خامس', 'العراق'), ('اسم سادس', 'السعودية')];
     UmrahPeople.peekAll = 7;
     UmrahPeople.peekCount = (0, 0);
+    SignInMarks.peekApple = true;
     Future<void> umrah(String name, {bool dark = false}) async {
       await open(const UmrahScreen(), dark: dark);
       await t.runAsync(() async {
@@ -92,15 +98,56 @@ void main() {
 
     await umrah('gate');
     await umrah('gate_dark', dark: true);
-    expect(find.text('سجّل مشاركتك'), findsNothing);
     UmrahPeople.peekAll = 1284;
-    await umrah('gate_many');
-    await t.tap(find.text('سجّلت من قبل؟'));
+    Refs.peekInviter = 'أحمد';
+    await umrah('gate_by');
+    Refs.peekInviter = null;
+    Refs.peekOld = const Old('x', 'أحمد', 'اليمن', 25, true);
+    await umrah('gate_old');
+    Refs.peekOld = null;
+    // he has just joined from the invitation: his number, and his name to add or pass
+    SharedPreferences.setMockInitialValues({'umrahJoined': true, 'umrahNo': 25, 'refFresh': true, 'refFirst': DateTime.now().millisecondsSinceEpoch});
+    umrahJustJoined = true;
+    await umrah('fill');
+    expect(find.text('أنت المشارك رقم 25'), findsOneWidget);
+    await t.tap(find.text('تخطَّ'));
+    for (var k = 0; k < 8; k++) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await save('joined');
+    // opened again: his page, and no asking of the name
+    await umrah('joined_again');
+    expect(find.text('تخطَّ'), findsNothing);
+    await t.drag(find.byType(ListView).first, const Offset(0, -900));
+    await t.pump(const Duration(milliseconds: 500));
+    await save('joined_low');
+    await t.pump(const Duration(milliseconds: 200));
+    await t.drag(find.byType(ListView).first, const Offset(0, 300));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('أضف اسمك وبلدك إن شئت'), warnIfMissed: false);
     for (var k = 0; k < 6; k++) {
       await t.pump(const Duration(milliseconds: 150));
     }
-    expect(find.byType(Dialog), findsWidgets);
-    await save('gate_enter');
+    await save('name_edit');
+    await open(const AboutScreen());
+    await save('about');
+    await open(const LegalScreen());
+    await save('legal');
+    await open(const Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(20), child: SignInPane(line: 'ادخل بحسابك فيُحفظ تقدّمك.')))));
+    await t.runAsync(() async {
+      for (final a in ['assets/images/logo.png', 'assets/images/google_g.png']) {
+        await precacheImage(AssetImage(a), t.element(find.byType(SignInPane)));
+      }
+    });
+    await t.pump(const Duration(milliseconds: 300));
+    await save('signin');
+    await open(const Scaffold(body: SizedBox.expand()));
+    unawaited(showInvite(t.element(find.byType(Scaffold).first), 'أحمد الزوقري'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    for (var k = 0; k < 6; k++) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await save('invite');
     // one who has registered sees the whole page
     SharedPreferences.setMockInitialValues({'umrahName': 'اسم أول', 'umrahBySkip': true});
     DevBoxScreen.peek = true;

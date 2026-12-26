@@ -57,6 +57,7 @@ import 'services/wird_run.dart';
 import 'ui/search.dart';
 import 'ui/tasmee.dart';
 import 'services/widget_bridge.dart';
+import 'ui/invite.dart';
 import 'ui/memorize.dart';
 import 'ui/settings_screen.dart';
 
@@ -113,7 +114,7 @@ Future<void> main() async {
   // the books he reads are read into memory while the app is idle, so opening them never stutters
   Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));
   // a reader who came through someone's link is counted for him, once
-  Future.delayed(const Duration(seconds: 6), Refs.countInstall);
+  Future.delayed(const Duration(seconds: 6), () => Refs.countInstall().then((_) => maybeInvite(() => BarRoutes.navKey.currentContext)));
   // how much the app is used, for its developer (days and minutes alone; a switch in the settings stops it)
   Future.delayed(const Duration(seconds: 12), Readers.start);
   // round numbers reached by the contest and the app, for the developer's own account and no other

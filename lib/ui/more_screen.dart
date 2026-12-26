@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart' hide MaterialPageRoute;
 import 'page_route.dart';
+import 'quran_counts.dart';
 
 import '../services/settings.dart';
 
@@ -79,6 +80,12 @@ class MoreScreen extends StatelessWidget {
                 title: tr('تفسير ابن كثير بصوت الحجوري'),
                 subtitle: tr('دروس مسجَّلة مرتبة على السور'),
                 onTap: () => go(const HajuriTafsirScreen())),
+            GroupTile(
+                icon: Sf.pin_rounded,
+                color: const Color(0xFF2F6C8A),
+                title: tr('أعداد القرآن'),
+                subtitle: tr('كم وردت كل كلمة ومواضعها'),
+                onTap: () => go(const QuranCountsScreen())),
             if (kUnfinishedOn || QuranData.I.asbab.isNotEmpty)
               GroupTile(icon: Sf.history_edu_rounded, color: const Color(0xFF6D4C41), title: tr('أسباب النزول'), onTap: () => go(const AsbabScreen())),
           ]),

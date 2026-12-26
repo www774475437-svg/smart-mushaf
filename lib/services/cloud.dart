@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'durar_store.dart';
 import 'store.dart';
+import 'refs.dart';
 import 'readers.dart';
 import 'use_time.dart';
 
@@ -79,6 +80,58 @@ class Cloud extends ChangeNotifier {
   bool get signedIn => ready && user != null;
   String get uid => user?.uid ?? '';
   String get email => user?.email ?? '';
+
+  /// One who joined the contest by one press and has no account: the service gives his copy of the app a
+  /// place of its own, with no name and no mail. Everywhere but in the contest he is as one not signed in.
+  User? guest;
+
+  /// Whose place in the contest is it: his account's, or that of his copy of the app.
+  String get part => signedIn ? uid : (ready ? guest?.uid ?? '' : '');
+
+  /// Makes the place of one who has no account, once. False when it could not be made.
+  Future<bool> asGuest() async {
+    await init();
+    if (!ready) return false;
+    final now = FirebaseAuth.instance.currentUser;
+    if (now != null) {
+      if (now.isAnonymous) guest = now;
+      return true;
+    }
+    try {
+      final c = await FirebaseAuth.instance.signInAnonymously().timeout(const Duration(seconds: 20));
+      guest = c.user;
+      notifyListeners();
+      return guest != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// One who joined without an account enters with one now: the account is tied to the place he has, so
+  /// nothing of his is lost. False when that account has a place of its own already (then he enters with it).
+  Future<bool> _tie(Future<UserCredential> Function(User u) link) async {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null || !u.isAnonymous) return false;
+    try {
+      await link(u);
+      await FirebaseAuth.instance.currentUser?.reload();
+      final n = FirebaseAuth.instance.currentUser;
+      if (n == null || n.isAnonymous) return false;
+      await n.getIdToken(true);
+      guest = null;
+      // the service says nothing of itself when an account is tied to a place
+      unawaited(_onUser(n));
+      return true;
+    } on FirebaseAuthException catch (e) {
+      if (const {'credential-already-in-use', 'email-already-in-use', 'account-exists-with-different-credential', 'provider-already-linked'}.contains(e.code)) {
+        _taken = e.credential;
+        return false;
+      }
+      rethrow;
+    }
+  }
+
+  AuthCredential? _taken;
   bool get isOwner => signedIn && email == ownerEmail;
 
   /// The developer: his own verified account, and no other.
@@ -214,8 +267,9 @@ class Cloud extends ChangeNotifier {
   Future<String?> dmSend(String who, String text, {String name = ''}) async {
     final t = text.trim();
     if (t.isEmpty) return 'اكتب رسالتك أولًا.';
-    if (!signedIn) return 'ادخل بحسابك أولًا.';
-    final mine = who == uid;
+    final place = !signedIn && part.isNotEmpty && who == part;
+    if (!signedIn && !place) return 'ادخل بحسابك أولًا.';
+    final mine = place || who == uid;
     if (!mine && !isDev) return 'لا يمكن.';
     try {
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -262,6 +316,13 @@ class Cloud extends ChangeNotifier {
   }
 
   Future<void> _onUser(User? u) async {
+    if (u != null && u.isAnonymous) {
+      guest = u;
+      user = null;
+      notifyListeners();
+      return;
+    }
+    guest = null;
     user = u;
     notifyListeners();
     if (u == null) return;
@@ -278,7 +339,11 @@ class Cloud extends ChangeNotifier {
     notifyListeners();
     try {
       if (kIsWeb) {
-        await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'}));
+        if (!await _tie((u) => u.linkWithPopup(GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'})))) {
+          final t = _taken;
+          _taken = null;
+          t != null ? await FirebaseAuth.instance.signInWithCredential(t) : await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'}));
+        }
       } else {
         final g = GoogleSignIn(clientId: onApple ? _iosClient : null, serverClientId: _webClient, scopes: const ['email']);
         try {
@@ -287,7 +352,11 @@ class Cloud extends ChangeNotifier {
         final acc = await g.signIn();
         if (acc == null) return 'أُلغي الدخول.';
         final a = await acc.authentication;
-        await FirebaseAuth.instance.signInWithCredential(GoogleAuthProvider.credential(idToken: a.idToken, accessToken: a.accessToken));
+        final cred = GoogleAuthProvider.credential(idToken: a.idToken, accessToken: a.accessToken);
+        if (!await _tie((u) => u.linkWithCredential(cred))) {
+          _taken = null;
+          await FirebaseAuth.instance.signInWithCredential(cred);
+        }
       }
       user = FirebaseAuth.instance.currentUser;
       return user == null ? 'لم يكتمل الدخول.' : null;
@@ -307,9 +376,21 @@ class Cloud extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
-      await FirebaseAuth.instance.signInWithProvider(AppleAuthProvider()
+      AppleAuthProvider apple() => AppleAuthProvider()
         ..addScope('email')
-        ..addScope('name'));
+        ..addScope('name');
+      if (!await _tie((u) => u.linkWithProvider(apple()))) {
+        final t = _taken;
+        _taken = null;
+        var inn = false;
+        if (t != null) {
+          try {
+            await FirebaseAuth.instance.signInWithCredential(t);
+            inn = true;
+          } catch (_) {}
+        }
+        if (!inn) await FirebaseAuth.instance.signInWithProvider(apple());
+      }
       user = FirebaseAuth.instance.currentUser;
       return user == null ? 'لم يكتمل الدخول.' : null;
     } catch (e) {
@@ -377,6 +458,10 @@ class Cloud extends ChangeNotifier {
         _db.collection('private').doc(id).collection('data').doc('main'),
         _db.collection('inbox').doc(id),
         _db.collection('users').doc(id),
+        // his place in the contest goes with his account
+        _db.collection('umrah').doc(id),
+        _db.collection('umrahPts').doc(id),
+        _db.collection('umrahSeat').doc(id),
       ]) {
         try {
           await ref.delete();
@@ -387,6 +472,7 @@ class Cloud extends ChangeNotifier {
           await FirebaseAuth.instance.revokeTokenWithAuthorizationCode(code);
         } catch (_) {}
       }
+      await Refs.forget();
       await Readers.forget();
       await u.delete();
       try {
@@ -419,7 +505,7 @@ class Cloud extends ChangeNotifier {
       final d = await ref.get();
       var name = '${d.data()?['name'] ?? ''}'.trim();
       if (name.isEmpty) {
-        name = isOwner ? ownerName : (s.name.trim().isNotEmpty ? s.name.trim() : (user?.displayName ?? '').trim());
+        name = isOwner ? ownerName : (s.name.trim().isNotEmpty ? s.name.trim() : _shown());
         if (name.length > 40) name = name.substring(0, 40);
         if (name.isEmpty) name = 'قارئ';
         await ref.set({'name': name, 'at': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
@@ -443,6 +529,17 @@ class Cloud extends ChangeNotifier {
       final f = await ref.collection('follows').limit(300).get();
       s.mergeFollows([for (final x in f.docs) '${x.data()['name'] ?? ''}']);
     } catch (_) {}
+  }
+
+  /// The name his account carries (where the account was tied to a place, only the account's own part has it).
+  String _shown() {
+    final a = (user?.displayName ?? '').trim();
+    if (a.isNotEmpty) return a;
+    for (final x in user?.providerData ?? const <UserInfo>[]) {
+      final n = (x.displayName ?? '').trim();
+      if (n.isNotEmpty) return n;
+    }
+    return '';
   }
 
   Future<void> saveName(String name) async {

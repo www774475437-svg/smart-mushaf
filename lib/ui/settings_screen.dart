@@ -303,7 +303,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Sf.info_outline_rounded,
             color: const Color(0xFF607D8B),
             title: tr('عن التطبيق'),
-            subtitle: tr('المطوّر، المصادر والتراخيص'),
+            subtitle: tr('المطوّر، والخصوصية والمصادر'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
           ),
         ];
@@ -520,24 +520,6 @@ class SettingsScreen extends StatelessWidget {
             subtitle: kLangNative[st.lang] ?? st.lang,
             onTap: () => open('اللغة والمصحف الموضوعي', const ['lang'])),
         ...part(context, 'about'),
-      ]),
-      // what goes to the developer, said plainly, with its switch
-      GroupCard(title: tr('الخصوصية'), children: [
-        SwitchListTile(
-          secondary: const IconSquare(Sf.bar_chart_rounded, Color(0xFF6B7280)),
-          title: Text(tr('أرسل مدة استعمالي إلى المطوّر'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(tr('أيام الاستعمال ودقائق القراءة والاستماع وعدد التسميع ونوع الهاتف، ليُحسَّن التطبيق. لا يصله ما تقرؤه ولا مكانك.')),
-          value: st.numOf('useOff') == 0,
-          onChanged: (v) {
-            st.setNum('useOff', v ? 0 : 1);
-            v ? Readers.I.beat() : Readers.forget();
-          },
-        ),
-        GroupTile(
-            icon: Sf.lock_outline_rounded,
-            color: const Color(0xFF6B7280),
-            title: tr('سياسة الخصوصية'),
-            onTap: () => launchUrl(Uri.parse('https://tibyanalquran.com/privacy.html'), mode: LaunchMode.externalApplication)),
       ]),
     ];
   }

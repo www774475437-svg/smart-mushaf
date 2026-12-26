@@ -10,6 +10,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 
+/// The place this phone had in the contest: whose, his name and land where he gave them, his number, and whether
+/// it was without an account.
+class Old {
+  final String uid, name, land;
+  final int no;
+  final bool guest;
+  const Old(this.uid, this.name, this.land, this.no, this.guest);
+}
+
 /// «الأجر بالنشر»: every reader has his own short mark in his link. Whoever opens the link is
 /// counted on the page of the link; whoever installs the app on Android from it is counted when
 /// the app first opens (Google Play hands the mark to the app). Nothing about the person is kept.
@@ -30,28 +39,244 @@ class Refs {
     return _code = c;
   }
 
-  /// He registered before (the app was deleted, or this is another phone): his name, his land and his own
-  /// mark come back from his account's paper, so his score goes on and he does not register twice.
+  /// Whether this reader is in the contest: he pressed «انضم», and his name is his to add or not.
+  static bool joined(SharedPreferences p) => p.getBool('umrahJoined') == true || (p.getString('umrahName') ?? '').isNotEmpty;
+
+  /// The word that stands for one who gave no name: his number among those who joined.
+  static String label(String n, int k) => n.trim().isNotEmpty ? n.trim() : (k > 0 ? 'المشارك $k' : 'مشارك');
+
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static DocumentReference<Map<String, dynamic>> _place(String u) => _db.collection('umrah').doc(u);
+  static DocumentReference<Map<String, dynamic>> _pts(String u) => _db.collection('umrahPts').doc(u);
+  static DocumentReference<Map<String, dynamic>> _seat(String u) => _db.collection('umrahSeat').doc(u);
+
+  /// What this phone knows of the place it had, before the app was deleted: found by the phone's own mark.
+  static Old? peekOld;
+  static Future<Old?> old() async {
+    if (peekOld != null) return peekOld;
+    try {
+      if (!await Cloud.core()) return null;
+      final mk = await _mark();
+      if (mk.isEmpty) return null;
+      final m = (await _db.collection('umrahPhone').doc(_print(mk)).get().timeout(const Duration(seconds: 8))).data();
+      final u = '${m?['u'] ?? ''}';
+      if (m == null || u.isEmpty) return null;
+      return Old(u, '${m['n'] ?? ''}'.trim(), '${m['c'] ?? ''}'.trim(), (m['k'] as num?)?.toInt() ?? 0, m['g'] == true);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The phone's own paper of its place, so that it is found again if the app is deleted. Where the paper is
+  /// another account's it is left as it is.
+  static Future<void> _keep(String n, String c, int k) async {
+    try {
+      final me = Cloud.I.part, mk = await _mark();
+      if (me.isEmpty || mk.isEmpty) return;
+      final d = _print(mk);
+      final b = _db.batch()
+        ..set(_db.collection('umrahPhone').doc(d), {'u': me, 'n': n, 'c': c, 'k': k, 'g': !Cloud.I.signedIn, 'at': DateTime.now().millisecondsSinceEpoch})
+        ..set(_seat(me), {'d': d}, SetOptions(merge: true));
+      await b.commit();
+    } catch (_) {}
+  }
+
+  static Future<void> _learn(Map<String, dynamic> m) async {
+    final p = await SharedPreferences.getInstance();
+    final r = '${m['r'] ?? ''}'.trim();
+    if (r.length >= 4) {
+      await p.setString('refCode', r);
+      _code = r;
+    }
+    await p.setString('umrahLand', '${m['c'] ?? ''}'.trim());
+    await p.setString('umrahName', '${m['n'] ?? ''}'.trim());
+    await p.setInt('umrahNo', (m['k'] as num?)?.toInt() ?? 0);
+    await p.setBool('umrahJoined', true);
+  }
+
+  /// One press and he is in: no name, no land and no account asked. Returns an Arabic word of what went
+  /// wrong, or null when he is in.
+  static Future<String?> join() async {
+    const bad = 'تعذّر الانضمام. تحقّق من الإنترنت ثم أعد المحاولة.';
+    try {
+      if (!await Cloud.core()) return bad;
+      if (!await Cloud.I.asGuest()) return bad;
+      final me = Cloud.I.part;
+      if (me.isEmpty) return bad;
+      // he is in already: his place comes back and no second one is made
+      final had = (await _place(me).get().timeout(const Duration(seconds: 20))).data();
+      if (had != null) {
+        await _learn(had);
+        return null;
+      }
+      final k = ((await _db.collection('umrah').count().get().timeout(const Duration(seconds: 20))).count ?? 0) + 1;
+      final m = <String, dynamic>{'n': '', 'c': '', 'r': await code(), 'k': k, 'at': DateTime.now().millisecondsSinceEpoch};
+      await _place(me).set(m).timeout(const Duration(seconds: 20));
+      await _learn(m);
+      await _keep('', '', k);
+      return null;
+    } catch (_) {
+      return bad;
+    }
+  }
+
+  /// His name and land, whenever he wishes to add, change or take them away. With a name he comes among the
+  /// names once more, by it.
+  static Future<bool> rename(String n, String c) async {
+    try {
+      final me = Cloud.I.part;
+      if (me.isEmpty) return false;
+      final p = await SharedPreferences.getInstance();
+      final was = p.getString('umrahName') ?? '';
+      await _place(me).set({'n': n, 'c': c, if (n.isNotEmpty && n != was) 'at': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true)).timeout(const Duration(seconds: 20));
+      await p.setString('umrahName', n);
+      await p.setString('umrahLand', c);
+      await _keep(n, c, p.getInt('umrahNo') ?? 0);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// He leaves the contest: his place, his name and his points of use are taken away.
+  static Future<bool> leave() async {
+    try {
+      final me = Cloud.I.part;
+      if (me.isNotEmpty) {
+        await _place(me).delete().timeout(const Duration(seconds: 20));
+        try {
+          await _pts(me).delete();
+        } catch (_) {}
+        await _drop();
+      }
+      await forget();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> _drop() async {
+    try {
+      final mk = await _mark();
+      if (mk.isNotEmpty) await _db.collection('umrahPhone').doc(_print(mk)).delete();
+    } catch (_) {}
+  }
+
+  /// Nothing of the contest stays on this phone (what this phone was counted for stays counted).
+  static Future<void> forget() async {
+    await _drop();
+    final p = await SharedPreferences.getInstance();
+    for (final k in ['umrahJoined', 'umrahName', 'umrahLand', 'umrahNo', 'umrahPts', 'umrahS', 'umrahIn', 'umrahA', 'umrahT', 'umrahL', 'umrahQ', 'umrahX', 'umrahZ', 'umrahReach']) {
+      await p.remove(k);
+    }
+  }
+
+  /// The place this phone had without an account goes over to the one who holds the phone now: his number,
+  /// his name, his link and his points. Where he has a place already by his account, that one stays and
+  /// the other is taken away, so no one stands twice.
+  static Future<bool> take(Old o) async {
+    try {
+      if (!await Cloud.I.asGuest()) return false;
+      final me = Cloud.I.part, mk = await _mark();
+      if (me.isEmpty || mk.isEmpty || !o.guest) return false;
+      if (o.uid != me) {
+        final d = _print(mk);
+        final a = _db.batch()
+          ..set(_db.collection('umrahPhone').doc(d), {'u': me, 'n': o.name, 'c': o.land, 'k': o.no, 'g': !Cloud.I.signedIn, 'at': DateTime.now().millisecondsSinceEpoch})
+          ..set(_seat(me), {'d': d, 'o': o.uid});
+        await a.commit().timeout(const Duration(seconds: 20));
+      }
+      return await _move();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The second half of it, also done again by itself if the first time was cut short.
+  static Future<bool> _move() async {
+    final me = Cloud.I.part;
+    final from = '${(await _seat(me).get()).data()?['o'] ?? ''}';
+    final mine = (await _place(me).get()).data();
+    if (from.isEmpty || from == me) return mine != null;
+    final was = (await _place(from).get()).data();
+    if (was == null) return mine != null;
+    Map<String, dynamic>? pts;
+    try {
+      pts = (await _pts(from).get()).data();
+    } catch (_) {}
+    final has = (await _pts(me).get()).exists;
+    final b = _db.batch();
+    if (mine == null) b.set(_place(me), was);
+    if (pts != null) {
+      if (!has && mine == null) b.set(_pts(me), pts);
+      b.delete(_pts(from));
+    }
+    b.delete(_place(from));
+    await b.commit().timeout(const Duration(seconds: 20));
+    await _learn(mine ?? was);
+    final m = mine ?? was;
+    await _keep('${m['n'] ?? ''}', '${m['c'] ?? ''}', (m['k'] as num?)?.toInt() ?? 0);
+    return true;
+  }
+
+  /// His place comes back by itself where it can: by his account, or by the place his copy of the app has
+  /// (the iPhone keeps it when the app is deleted). True only when it has just come back.
   static Future<bool> restore() async {
     try {
       final p = await SharedPreferences.getInstance();
       if (!await Cloud.core()) return false;
       await Cloud.I.init();
-      if (!Cloud.I.signedIn) return false;
-      final who = Cloud.I.uid;
-      if ((p.getString('umrahName') ?? '').isNotEmpty) return false;
-      final m = (await FirebaseFirestore.instance.collection('umrah').doc(who).get()).data();
-      final n = '${m?['n'] ?? ''}'.trim(), r = '${m?['r'] ?? ''}'.trim();
-      if (n.isEmpty) return false;
-      if (r.length >= 4) {
-        await p.setString('refCode', r);
-        _code = r;
+      // the service tells who is here a moment after it starts
+      for (var i = 0; i < 10 && Cloud.I.part.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
       }
-      await p.setString('umrahLand', '${m?['c'] ?? ''}'.trim());
-      await p.setString('umrahName', n);
+      final me = Cloud.I.part;
+      if (me.isEmpty) return false;
+      final inn = joined(p);
+      // he entered with an account after he had joined without one, and the account had a place of its own
+      // to go to: his place goes with him
+      if (Cloud.I.signedIn && p.getString('umrahOf') != me) {
+        final o = await old();
+        if (o != null && o.guest && o.uid != me) {
+          final ok = await take(o);
+          if (ok) await p.setString('umrahOf', me);
+          return ok;
+        }
+      }
+      if (inn) {
+        // one who joined before the numbers were given, or whose account was tied just now
+        if (Cloud.I.signedIn && p.getString('umrahOf') != me && (await _place(me).get()).exists) {
+          await p.setString('umrahOf', me);
+          await _keep(p.getString('umrahName') ?? '', p.getString('umrahLand') ?? '', p.getInt('umrahNo') ?? 0);
+        }
+        return false;
+      }
+      final m = (await _place(me).get()).data();
+      if (m == null) return false;
+      await _learn(m);
+      if (Cloud.I.signedIn) await p.setString('umrahOf', me);
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Who invited him, by the mark in the link: his name as it stands in the contest, or his number.
+  static String? peekInviter;
+  static Future<String> inviter() async {
+    if (peekInviter != null) return peekInviter!;
+    try {
+      final f = await from();
+      if (f.isEmpty) return '';
+      if (f.startsWith('mutawwir')) return 'أبو عبد الرحمن الأثري';
+      if (!await Cloud.core()) return '';
+      final q = await _db.collection('umrah').where('r', isEqualTo: f).limit(1).get().timeout(const Duration(seconds: 10));
+      if (q.docs.isEmpty) return '';
+      final m = q.docs.first.data();
+      return label('${m['n'] ?? ''}', (m['k'] as num?)?.toInt() ?? 0);
+    } catch (_) {
+      return '';
     }
   }
 
