@@ -27,6 +27,78 @@ String _dayName(int day) {
   return '${ar(t.day)}/${ar(t.month)}';
 }
 
+/// The green of those who came by the developer's own link: seen by him alone.
+const Color kGuestGreen = Color(0xFF2FA85A);
+
+/// So many days, as it is said in Arabic.
+String _daysAr(int n) => n == 1 ? 'يوم' : n == 2 ? 'يومان' : n <= 10 ? '${ar(n)} أيام' : '${ar(n)} يومًا';
+String _agoDays(int n) => n <= 0 ? 'اليوم' : n == 1 ? 'أمس' : n == 2 ? 'قبل يومين' : 'قبل ${_daysAr(n)}';
+
+String readerName(ReaderUse r) => r.name.isNotEmpty ? r.name : '${tr('قارئ')} ${ar(r.no)}';
+
+/// «من رابطك»: the little green word beside such a one.
+class GuestTag extends StatelessWidget {
+  const GuestTag({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        decoration: BoxDecoration(color: kGuestGreen.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(10)),
+        child: Text(tr('من رابطك'), style: const TextStyle(fontSize: 11, height: 1.6, fontWeight: FontWeight.w800, color: kGuestGreen)),
+      );
+}
+
+/// One reader in a list: his name, what he read, when he began, his days and how they follow one another.
+class ReaderRow extends StatelessWidget {
+  final ReaderUse r;
+  const ReaderRow(this.r, {super.key});
+
+  Widget _pill(String t, Color c, bool dark) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+        decoration: BoxDecoration(color: c.withValues(alpha: dark ? 0.24 : 0.12), borderRadius: BorderRadius.circular(11)),
+        child: Text(t, style: TextStyle(fontSize: 11.5, height: 1.6, fontWeight: FontWeight.w700, color: dark ? Color.lerp(c, Colors.white, 0.45) : c)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context), dark = isDark(context);
+    final day = arenaDay();
+    final mine = DevGuests.I.of(r);
+    final (ago, more) = r.began(day);
+    final run = r.streak(day);
+    final off = r.last > 0 ? day - r.last : 0;
+    return InkWell(
+      onTap: () => openReader(context, r),
+      child: Container(
+        color: mine ? kGuestGreen.withValues(alpha: dark ? 0.12 : 0.07) : null,
+        padding: const EdgeInsets.fromLTRB(16, 10, 14, 11),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: Row(children: [
+                Flexible(
+                    child: Text(readerName(r),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5, color: mine ? kGuestGreen : null))),
+                if (mine) ...[const SizedBox(width: 8), const GuestTag()],
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Text(_when(r.at), style: TextStyle(fontSize: 12, color: soft)),
+          ]),
+          Text('${tr('قراءة')} ${_mins(r.read)} • ${tr('استماع')} ${_mins(r.listen)} • ${tr('تسميع')} ${ar(r.recite)}',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.6, color: soft)),
+          const SizedBox(height: 5),
+          Wrap(spacing: 6, runSpacing: 5, children: [
+            _pill('${tr('بدأ')} ${_agoDays(ago)}${more ? ' ${tr('أو أكثر')}' : ''}', const Color(0xFF2F6C8A), dark),
+            _pill('${tr('فتحه')} ${r.days == 1 ? 'يومًا واحدًا' : r.days == 2 ? 'يومين' : _daysAr(r.days)}', const Color(0xFF82602E), dark),
+            if (run > 1) _pill('${tr('متتابعة')} ${run >= 14 ? '${ar(14)}+' : _daysAr(run)}', const Color(0xFFC26A12), dark),
+            if (off > 1) _pill('${tr('غاب')} ${off == 2 ? 'يومين' : _daysAr(off)}', const Color(0xFFC0453A), dark),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
 /// «القرّاء» in the developer's box: how many use the app each day, those with an account and those without,
 /// what they read and heard, and each of them with his own days.
 class ReadersScreen extends StatefulWidget {
@@ -54,6 +126,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
     });
     // the numbers and the names are brought apart, so one that fails does not hide the other
     final a = ReadersSum.read().then<ReadersSum?>((v) => v).catchError((Object _) => null);
+    await DevGuests.I.load();
     final b = ReadersSum.page().then<List<ReaderUse>?>((v) => v).catchError((Object _) => null);
     final s = await a, l = await b;
     if (!mounted) return;
@@ -139,7 +212,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
               child: Column(children: [
                 for (final (i, r) in list.indexed) ...[
                   if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07)),
-                  _reader(r),
+                  ReaderRow(r),
                 ],
               ]),
             )
@@ -155,33 +228,10 @@ class _ReadersScreenState extends State<ReadersScreen> {
       ]),
     );
   }
+}
 
-  String _name(ReaderUse r) => r.name.isNotEmpty ? r.name : '${tr('قارئ')} ${ar(r.no)}';
-
-  Widget _reader(ReaderUse r) {
-    final soft = softInk(context);
-    return InkWell(
-      onTap: () => _open(r),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5)),
-              Text('${tr('قراءة')} ${_mins(r.read)} • ${tr('استماع')} ${_mins(r.listen)} • ${tr('تسميع')} ${ar(r.recite)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.6, color: soft)),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(_when(r.at), style: TextStyle(fontSize: 12, color: soft)),
-            Text('${ar(r.days)} ${tr('أيام استعمال')}', style: TextStyle(fontSize: 11.5, height: 1.7, color: soft)),
-          ]),
-        ]),
-      ),
-    );
-  }
-
-  void _open(ReaderUse r) => showModalBottomSheet<void>(
+/// One reader opened: his fourteen days and all that is known of him.
+Future<void> openReader(BuildContext context, ReaderUse r) => showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
@@ -199,7 +249,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(_name(r), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                Text(readerName(r), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 14),
                 Text(tr('دقائق القراءة والاستماع في 14 يومًا'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: softInk(c))),
                 const SizedBox(height: 10),
@@ -208,7 +258,9 @@ class _ReadersScreenState extends State<ReadersScreen> {
                 line('قراءة', _mins(r.read)),
                 line('استماع', _mins(r.listen)),
                 line('تسميع', ar(r.recite)),
+                if (DevGuests.I.of(r)) line('جاء من', tr('رابطك أنت')),
                 line('أيام الاستعمال', ar(r.days)),
+                line('الأيام المتتابعة', r.streak(day) >= 14 ? '${ar(14)}+' : ar(r.streak(day))),
                 line('أول يوم', _dayName(r.first)),
                 line('آخر دخول', _when(r.at)),
                 if (r.phone.isNotEmpty) line('الهاتف', r.phone),
@@ -220,7 +272,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
                       icon: Sf.send_rounded,
                       onTap: () {
                         Navigator.pop(c);
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => DmScreen(who: r.uid, name: _name(r))));
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => DmScreen(who: r.uid, name: readerName(r))));
                       }),
                 ],
               ]),
@@ -228,7 +280,6 @@ class _ReadersScreenState extends State<ReadersScreen> {
           );
         },
       );
-}
 
 /// Fourteen days as bars, each with its number over it and its date under it.
 class UseBars extends StatelessWidget {

@@ -1,12 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'package:flutter/services.dart';
 
 import '../services/majlis_store.dart' show kSite;
+import '../services/readers.dart';
 import '../services/settings.dart';
 import '../services/share.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'page_route.dart';
+import 'readers_dev.dart';
 
 /// One who registered in the contest: his name, his land, his mark, when he came by another's link
 /// (or registered, where he came by none), and the mark he came by.
@@ -75,7 +78,7 @@ class DevLinkScreen extends StatefulWidget {
 }
 
 class _DevLinkScreenState extends State<DevLinkScreen> {
-  static const _mark = 'mutawwir';
+  static const _mark = kDevMark;
   static const _days = 14;
   int _tab = 0;
   LinkTree? _tree;
@@ -173,7 +176,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
             if (depth > 0) Container(width: 3, height: 34, margin: const EdgeInsetsDirectional.only(end: 10), decoration: BoxDecoration(color: brown.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(2))),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: g.by == _mark ? kGuestGreen : null)),
                 Text([g.land, _when(g.at)].where((x) => x.isNotEmpty).join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
               ]),
             ),
@@ -236,16 +239,20 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
     ];
   }
 
-  Widget _box(IconData icon, int n, String label) => Expanded(
+  Widget _box(IconData icon, int n, String label, {VoidCallback? onTap}) => Expanded(
         child: SoftCard(
           radius: 22,
+          onTap: onTap,
           padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
           child: Column(children: [
-            Icon(icon, color: brownOf(context), size: 22),
+            Icon(icon, color: onTap == null ? brownOf(context) : kGuestGreen, size: 22),
             const SizedBox(height: 6),
-            Text(_loading ? ' ' : (_failed ? '-' : ar(n)), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2)),
+            Text(_loading ? ' ' : (_failed ? '-' : ar(n)), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2, color: onTap == null ? null : kGuestGreen)),
             const SizedBox(height: 2),
-            Text(tr(label), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: softInk(context), fontWeight: FontWeight.w600)),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Flexible(child: Text(tr(label), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: onTap == null ? softInk(context) : kGuestGreen, fontWeight: FontWeight.w600))),
+              if (onTap != null) const Icon(Sf.chevron_left_rounded, size: 15, color: kGuestGreen),
+            ]),
           ]),
         ),
       );
@@ -272,7 +279,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
             const SizedBox(width: 10),
             _box(Sf.groups_rounded, _people, 'فتحوه'),
             const SizedBox(width: 10),
-            _box(Sf.group_add_rounded, _joined, 'انضموا'),
+            _box(Sf.group_add_rounded, _joined, 'انضموا', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevGuestsScreen(joined: _joined)))),
           ]),
           const SizedBox(height: 14),
           SoftCard(
@@ -335,6 +342,75 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
             child: Text(tr('كل سطر ساعة كاملة تبدأ من الوقت المكتوب، بتوقيت هاتفك. اسحب إلى أسفل لتحديث الأعداد.'), style: TextStyle(fontSize: 12, color: soft, height: 1.7)),
           ),
           ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Those who joined by the developer's own link: each by his name, or by the number that stands for him
+/// in «القرّاء», with what he read and his days. For the developer alone.
+class DevGuestsScreen extends StatefulWidget {
+  final int joined;
+  const DevGuestsScreen({super.key, required this.joined});
+  @override
+  State<DevGuestsScreen> createState() => _DevGuestsScreenState();
+}
+
+class _DevGuestsScreenState extends State<DevGuestsScreen> {
+  List<ReaderUse>? _l;
+  bool _bad = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await DevGuests.I.list();
+      if (mounted) {
+        setState(() {
+          _l = l;
+          _bad = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _bad = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final l = _l;
+    final rest = l == null ? 0 : widget.joined - l.length;
+    Widget say(String t) => Padding(padding: const EdgeInsets.fromLTRB(8, 14, 8, 0), child: Text(t, style: TextStyle(fontSize: 12.5, height: 1.8, color: soft)));
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('انضموا من رابطك'))),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
+          if (l == null)
+            Padding(padding: const EdgeInsets.all(50), child: Center(child: _bad ? Text(tr('تعذّر إحضار العدد. تأكد من اتصال الشبكة.'), textAlign: TextAlign.center, style: TextStyle(color: soft)) : const CircularProgressIndicator())),
+          if (l != null && l.isNotEmpty)
+            SoftCard(
+              radius: 24,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Column(children: [
+                  for (final (i, r) in l.indexed) ...[
+                    if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07)),
+                    ReaderRow(r),
+                  ],
+                ]),
+              ),
+            ),
+          if (l != null && l.isEmpty && rest <= 0) Padding(padding: const EdgeInsets.all(40), child: Text(tr('لم ينضم أحد برابطك بعد.'), textAlign: TextAlign.center, style: TextStyle(color: soft))),
+          if (rest > 0) say('${tr('انضموا ولم يُعرف رقمهم بعد')}: ${ar(rest)}. ${tr('يظهر الواحد منهم هنا حين يدخل بحسابه، أو حين يحدّث التطبيق إلى نسخة فيها هذه الميزة.')}'),
+          if (l != null && l.isNotEmpty) say(tr('المس أي واحد منهم لترى أيامه الأربعة عشر وكل أرقامه. واللون الأخضر لا يراه أحد غيرك.')),
         ]),
       ),
     );

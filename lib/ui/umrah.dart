@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/cloud.dart';
 import '../services/majlis_store.dart' show kSite;
 import '../services/promo.dart';
+import '../services/readers.dart' show DevGuests;
 import '../services/refs.dart';
 import '../services/store.dart';
 import '../services/umrah_pts.dart';
@@ -24,6 +25,7 @@ import 'common.dart';
 import 'adhkar.dart';
 import 'page_route.dart';
 import 'quiz.dart';
+import 'readers_dev.dart' show kGuestGreen;
 import 'reciters_screen.dart';
 import 'search.dart';
 import 'tasmee.dart';
@@ -1798,6 +1800,9 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    // for the developer alone: those who came by his own link stand out in green
+    DevGuests.I.addListener(_guests);
+    unawaited(DevGuests.I.load());
     _sub = UmrahPeople.watch(inDraw: widget.inDraw).listen((l) {
       if (!mounted) return;
       setState(() => _l = l);
@@ -1810,8 +1815,13 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     });
   }
 
+  void _guests() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    DevGuests.I.removeListener(_guests);
     _sub?.cancel();
     _beat.dispose();
     super.dispose();
@@ -1832,7 +1842,8 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   Widget _row((String, String, String) e) => Builder(builder: (c) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _flag(e, c), child: _rowFace(e)));
 
   Widget _rowFace((String, String, String) e) {
-    final brown = brownOf(context);
+    final mine = Cloud.I.isDev && DevGuests.I.has(e.$3);
+    final brown = mine ? kGuestGreen : brownOf(context);
     final first = e.$1.characters.isEmpty ? '' : e.$1.characters.first;
     return SizedBox(
       height: 46,
@@ -1845,7 +1856,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
           child: Text(first, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: brown, height: 1.2)),
         ),
         const SizedBox(width: 11),
-        Expanded(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+        Expanded(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: mine ? kGuestGreen : null))),
         if (e.$2.isNotEmpty) Text(e.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: softInk(context))),
       ]),
     );

@@ -9,6 +9,7 @@ import '../services/cloud.dart';
 import '../services/durar_store.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/readers.dart' show DevGuests;
 import '../services/settings.dart';
 import '../services/use_time.dart';
 import 'durar_account.dart';
@@ -721,6 +722,15 @@ const _regHead = 'تسجيل في مسابقة العمرة', _winHead = 'فائ
 class _InboxScreenState extends State<InboxScreen> {
   int _tab = 0;
   final _c = Cloud.I;
+
+  @override
+  void initState() {
+    super.initState();
+    DevGuests.I.load().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   late final _inbox = _c.inboxStream();
   late final _people = FirebaseFirestore.instance.collection('umrah').orderBy('at', descending: true).limit(200).snapshots();
 
@@ -794,7 +804,8 @@ class _InboxScreenState extends State<InboxScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('${d.data()['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                            Text('${d.data()['n'] ?? ''}',
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: DevGuests.I.has(d.id) ? kGuestGreen : null)),
                             Text(['${d.data()['c'] ?? ''}'.trim(), '${d.data()['r'] ?? ''}'.toUpperCase()].where((x) => x.isNotEmpty).join(' • '), style: TextStyle(fontSize: 12.5, color: softInk(context))),
                           ]),
                         ),

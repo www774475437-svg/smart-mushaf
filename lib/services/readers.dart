@@ -71,6 +71,8 @@ class Readers with WidgetsBindingObserver {
       final first = p.getInt('useFirst') ?? arenaDay();
       await p.setInt('useFirst', first);
       const ver = String.fromEnvironment('VER', defaultValue: '');
+      // came by the developer's own link and was counted for it: said before the version, so he knows his guests
+      final guest = p.getBool('refCounted') == true && p.getString('refFrom') == kDevMark;
       // never cut a letter in two (a face or a sign made of two halves)
       String cut(String s, int n) {
         if (s.length <= n) return s;
@@ -84,7 +86,7 @@ class Readers with WidgetsBindingObserver {
         'n': inn ? cut(DurarStore.I.shownName, 40) : '',
         'o': kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase(),
         'm': cut(await ErrLog.phone(), 80),
-        'v': cut(ver, 24),
+        'v': cut(guest ? '@$kDevMark $ver' : ver, 24),
         'f': first,
         'l': arenaDay(),
         'at': now,
@@ -113,13 +115,86 @@ class Readers with WidgetsBindingObserver {
   }
 }
 
+/// The mark in the developer's own link.
+const String kDevMark = 'mutawwir';
+
+/// Those who came by the developer's own link: known to him alone, by their accounts (the paper umrahBy)
+/// or by what their copy of the app says of itself. Brought once and kept a while, to spare the reads.
+class DevGuests extends ChangeNotifier {
+  DevGuests._();
+  static final DevGuests I = DevGuests._();
+
+  /// The accounts of those who came by it.
+  Set<String> uids = {};
+  int _at = 0;
+  Future<void>? _f;
+
+  bool has(String uid) => uid.isNotEmpty && uids.contains(uid);
+  bool of(ReaderUse r) => r.guest || has(r.uid);
+
+  Future<void> load({bool fresh = false}) {
+    if (!Cloud.I.isDev) return Future.value();
+    if (!fresh && DateTime.now().millisecondsSinceEpoch - _at < 10 * 60000) return Future.value();
+    return _f ??= _load().whenComplete(() => _f = null);
+  }
+
+  Future<void> _load() async {
+    try {
+      final q = await FirebaseFirestore.instance.collection('umrahBy').where('r', isEqualTo: kDevMark).get();
+      uids = {for (final d in q.docs) d.id};
+      _at = DateTime.now().millisecondsSinceEpoch;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// All of them that can be named or numbered, the last seen first.
+  static List<ReaderUse>? peek;
+  Future<List<ReaderUse>> list() async {
+    if (peek != null) return peek!;
+    await load(fresh: true);
+    final c = FirebaseFirestore.instance.collection('use');
+    final out = <String, ReaderUse>{};
+    final q = await c.where('v', isGreaterThanOrEqualTo: '@$kDevMark').where('v', isLessThan: '@$kDevMark~').get();
+    for (final d in q.docs) {
+      out[d.id] = ReaderUse.of(d.id, d.data());
+    }
+    final ids = uids.toList();
+    for (var i = 0; i < ids.length; i += 30) {
+      final part = ids.sublist(i, min(ids.length, i + 30));
+      for (final d in (await c.where('u', whereIn: part).get()).docs) {
+        out[d.id] = ReaderUse.of(d.id, d.data());
+      }
+    }
+    return out.values.toList()..sort((a, b) => b.at.compareTo(a.at));
+  }
+}
+
 /// One reader, as the developer sees him.
 class ReaderUse {
   final String id, uid, name, os, phone, ver;
+
+  /// His copy of the app says that he came by the developer's own link.
+  final bool guest;
   final int first, last, at, days, read, listen, recite;
   final Map<int, List<int>> lately;
   const ReaderUse(
-      {required this.id, this.uid = '', this.name = '', this.os = '', this.phone = '', this.ver = '', this.first = 0, this.last = 0, this.at = 0, this.days = 0, this.read = 0, this.listen = 0, this.recite = 0, this.lately = const {}});
+      {required this.id, this.uid = '', this.name = '', this.os = '', this.phone = '', this.ver = '', this.first = 0, this.last = 0, this.at = 0, this.days = 0, this.read = 0, this.listen = 0, this.recite = 0, this.lately = const {}, this.guest = false});
+
+  /// How many days one after another he has opened it, up to today or yesterday (as far as the last fourteen days tell).
+  int streak(int today) {
+    var d = lately.containsKey(today) ? today : today - 1, n = 0;
+    while (lately.containsKey(d)) {
+      n++;
+      d--;
+    }
+    return n;
+  }
+
+  /// How many days ago he began, by the first day written, or by his days of use where they reach further back.
+  (int, bool) began(int today) {
+    final a = first > 0 ? today - first : 0, b = last > 0 && days > 0 ? today - last + days - 1 : 0;
+    return b > a ? (b, true) : (a, false);
+  }
 
   /// The number that stands for one who has no account: always the same for the same copy of the app.
   int get no {
@@ -138,7 +213,8 @@ class ReaderUse {
         name: '${m['n'] ?? ''}',
         os: '${m['o'] ?? ''}',
         phone: '${m['m'] ?? ''}',
-        ver: '${m['v'] ?? ''}',
+        ver: '${m['v'] ?? ''}'.replaceFirst('@$kDevMark', '').trim(),
+        guest: '${m['v'] ?? ''}'.startsWith('@$kDevMark'),
         first: _i(m['f']),
         last: _i(m['l']),
         at: _i(m['at']),

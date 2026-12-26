@@ -10,7 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
+import 'package:smart_mushaf/services/readers.dart';
+import 'package:smart_mushaf/services/use_time.dart';
 import 'package:smart_mushaf/ui/dev_link.dart';
+import 'package:smart_mushaf/ui/readers_dev.dart';
 
 /// Draws the page of the developer's own link with made-up names, to be looked at before it goes out.
 Future<void> _font(String family, List<String> files) async {
@@ -108,5 +111,34 @@ void main() {
     await save('devlink_names');
     await open(const DevLinkScreen(), dark: true);
     await save('devlink_dark');
+    // those who came by his link, among the readers and by themselves
+    final day = arenaDay();
+    Map<String, dynamic> use(int first, int last, int days, List<int> on, {String v = '1.0.22', String n = '', int rd = 0, int ls = 0, int ts = 0}) =>
+        {'u': n.isEmpty ? '' : 'u$n', 'n': n, 'o': 'android', 'm': 'هاتف', 'v': v, 'f': first, 'l': last, 'at': ago((day - last) * 24 + 1), 'dy': days, 'rd': rd, 'ls': ls, 'ts': ts,
+          'h': {for (final d in on) 'd$d': {'r': 3, 'l': 2, 't': 0}}};
+    final l = [
+      ReaderUse.of('aaaaaaaaaaaaaaaaaaaa', use(day - 2, day, 3, [day, day - 1, day - 2], v: '@mutawwir 1.0.22', rd: 94, ls: 117, ts: 5)),
+      ReaderUse.of('bbbbbbbbbbbbbbbbbbbb', use(day, day, 1, [day], v: '@mutawwir 1.0.22', n: 'اسم أول', rd: 4)),
+      ReaderUse.of('cccccccccccccccccccc', use(day - 1, day, 6, [day], rd: 31, ls: 22, ts: 19)),
+      ReaderUse.of('dddddddddddddddddddd', use(day - 12, day - 4, 5, [day - 4, day - 5, day - 7], rd: 20, ls: 2)),
+    ];
+    expect(l[0].guest, isTrue);
+    expect(l[0].ver, '1.0.22');
+    expect(l[0].streak(day), 3);
+    expect(l[2].streak(day), 1);
+    expect(l[2].began(day), (5, true));
+    expect(l[3].streak(day), 0);
+    expect(l[2].guest, isFalse);
+    ReadersSum.peek = const ReadersSum(all: 4, today: 3, known: 1, yesterday: 2, days: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3], now: [30, 12, 2], before: [10, 5, 1]);
+    ReadersSum.peekList = l;
+    DevGuests.peek = l.take(2).toList();
+    for (final dark in [false, true]) {
+      await open(const ReadersScreen(), dark: dark);
+      await t.drag(find.byType(ListView), const Offset(0, -520));
+      await t.pump(const Duration(milliseconds: 400));
+      await save('guests_readers${dark ? '_dark' : ''}');
+      await open(const DevGuestsScreen(joined: 4), dark: dark);
+      await save('guests_list${dark ? '_dark' : ''}');
+    }
   });
 }
