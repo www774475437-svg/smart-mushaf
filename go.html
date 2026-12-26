@@ -41,10 +41,14 @@ a.b.s{background:#fff;color:#2a2318;box-shadow:0 2px 10px rgba(0,0,0,.08)}
   var isAnd=/Android/i.test(ua);
   // one more who opened this reader's link
   var seen=false;try{seen=localStorage.getItem('o_'+r)==='1';localStorage.setItem('o_'+r,'1');}catch(e){}
-  if(r&&!seen){try{
+  // the developer's own link (it is in no contest): every press is counted too, all together and by its hour (UTC)
+  var dev=r==='mutawwir',one=function(id){return {transform:{document:'projects/tibyan-quran/databases/(default)/documents/refs/'+id,fieldTransforms:[{fieldPath:'o',increment:{integerValue:'1'}}]}};};
+  var w=r&&!seen?[one(r)]:[];
+  if(dev)w.push(one(r+'-all'),one(r+'-'+new Date().toISOString().slice(0,13).replace(/[^0-9]/g,'')));
+  if(w.length){try{
     fetch('https://firestore.googleapis.com/v1/projects/tibyan-quran/databases/(default)/documents:commit?key=AIzaSyAMdpM7sjVDEj9tjxpRjG3jANXYzbjkAsE',{
       method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
-      body:JSON.stringify({writes:[{transform:{document:'projects/tibyan-quran/databases/(default)/documents/refs/'+r,fieldTransforms:[{fieldPath:'o',increment:{integerValue:'1'}}]}}]})
+      body:JSON.stringify({writes:w})
     }).catch(function(){});
   }catch(e){}}
   if(isAnd){setTimeout(function(){location.replace(play);},350);return;}
@@ -61,7 +65,7 @@ a.b.s{background:#fff;color:#2a2318;box-shadow:0 2px 10px rgba(0,0,0,.08)}
   function tell(){
     document.getElementById('wait').style.display='block';
     ios.textContent='انتقل الآن إلى App Store';
-    if(r){document.getElementById('mark').textContent=r.toUpperCase();document.getElementById('by').style.display='block';}
+    if(r&&!dev){document.getElementById('mark').textContent=r.toUpperCase();document.getElementById('by').style.display='block';}
     var n=10,t=setInterval(function(){
       n--;
       if(n>=0)document.getElementById('sec').textContent=n;
