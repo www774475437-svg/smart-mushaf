@@ -132,6 +132,7 @@ begin
     'NSLocationAlwaysAndWhenInUseUsageDescription' => 'Your location is used to calculate prayer times and the qibla direction.',
     'NSLocationAlwaysUsageDescription' => 'Your location is used to calculate prayer times and the qibla direction.',
     'NSPhotoLibraryUsageDescription' => 'Your photos are used when you choose a picture for your account in Durar.',
+    'NSMotionUsageDescription' => 'The phone\'s movement is used to open the page for reporting a fault when you shake it.',
     'NSPhotoLibraryAddUsageDescription' => 'The Quran clip you make in the app is saved to your photos.',
   }
   ar = { 'CFBundleDisplayName' => 'تبيان القرآن' }
@@ -148,6 +149,41 @@ begin
   puts 'name under the icon: ar, en'
 rescue StandardError => e
   puts "name under the icon not set by language: #{e.class} #{e.message}"
+end
+
+# what is said to Siri, in both languages. A failure here leaves the app as it was.
+begin
+  runner = proj.main_group['Runner'] or raise('no Runner group')
+  app_ = '${applicationName}'
+  say = [
+    ["Play ${surah} in #{app_}", "شغّل ${surah} في #{app_}"],
+    ["Play surah ${surah} in #{app_}", "شغّل سورة ${surah} في #{app_}"],
+    ["Recite ${surah} in #{app_}", "اقرأ ${surah} في #{app_}"],
+    ["Recite surah ${surah} in #{app_}", "اقرأ سورة ${surah} في #{app_}"],
+    ["Play surah ${surah} #{app_}", "شغّل سورة ${surah} من #{app_}"],
+    ["Play a surah in #{app_}", "شغّل سورة في #{app_}"],
+    ["Continue in #{app_}", "أكمل التلاوة في #{app_}"],
+    ["Play #{app_}", "شغّل #{app_}"],
+    ["Continue the Quran in #{app_}", "شغّل القرآن في #{app_}"],
+  ]
+  words = [
+    ['Surah', 'السورة'], ['Play a surah', 'شغّل سورة'], ['Continue the Quran', 'أكمل من حيث وقفت'],
+    ['Recites the surah you name, with the reciter you chose.', 'تُتلى السورة التي تسمّيها بصوت القارئ الذي اخترته.'],
+    ['Recites from where you stopped.', 'تُكمل التلاوة من حيث وقفت.'],
+  ]
+  { 'AppShortcuts.strings' => say, 'Localizable.strings' => words }.each do |file, pairs|
+    g = runner.new_variant_group(file)
+    %w[en ar].each_with_index do |lang, i|
+      FileUtils.mkdir_p("ios/Runner/#{lang}.lproj")
+      File.write("ios/Runner/#{lang}.lproj/#{file}", pairs.map { |p| "\"#{p[0]}\" = \"#{p[i]}\";\n" }.join)
+      ref = g.new_reference("#{lang}.lproj/#{file}")
+      ref.name = lang
+    end
+    app.resources_build_phase.add_file_reference(g)
+  end
+  puts 'words of Siri: ar, en'
+rescue StandardError => e
+  puts "words of Siri not set: #{e.class} #{e.message}"
 end
 
 proj.save

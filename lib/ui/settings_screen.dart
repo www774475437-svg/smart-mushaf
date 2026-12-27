@@ -11,6 +11,7 @@ import '../data/tafsir.dart';
 import '../services/lang_pack.dart';
 import '../services/readers.dart';
 import '../services/settings.dart';
+import '../services/shake.dart';
 import 'about_screen.dart';
 import 'help_screen.dart';
 import 'account.dart';
@@ -519,6 +520,15 @@ class SettingsScreen extends StatelessWidget {
             title: tr('اللغة والمصحف الموضوعي'),
             subtitle: kLangNative[st.lang] ?? st.lang,
             onTap: () => open('اللغة والمصحف الموضوعي', const ['lang'])),
+        StatefulBuilder(
+          builder: (_, set) => SwitchListTile(
+            secondary: const IconSquare(Sf.phone_iphone_rounded, Color(0xFF8A5E24)),
+            title: Text(tr('هزّ الهاتف للإبلاغ عن خطأ')),
+            subtitle: Text(tr('خمس هزات وأنت داخل التطبيق')),
+            value: Shake.on,
+            onChanged: (v) => set(() => Shake.on = v),
+          ),
+        ),
         ...part(context, 'about'),
       ]),
     ];

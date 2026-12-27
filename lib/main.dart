@@ -42,6 +42,8 @@ import 'services/cloud.dart';
 import 'services/dev_alerts.dart';
 import 'services/readers.dart';
 import 'services/refs.dart';
+import 'services/say.dart';
+import 'services/shake.dart';
 import 'services/err_log.dart';
 import 'ui/site_gate.dart';
 import 'ui/umrah.dart';
@@ -58,6 +60,7 @@ import 'ui/search.dart';
 import 'ui/tasmee.dart';
 import 'services/widget_bridge.dart';
 import 'ui/invite.dart';
+import 'ui/help_screen.dart' show tellByShake;
 import 'ui/memorize.dart';
 import 'ui/settings_screen.dart';
 
@@ -92,6 +95,8 @@ Future<void> main() async {
       androidNotificationOngoing: true,
     );
   } catch (_) {}
+  JustAudioBackground.canStep = AudioCtl.I.canStepSurah;
+  JustAudioBackground.onStep = AudioCtl.I.stepSurah;
   await AudioCtl.I.init();
   WordTiming.I.init();
   await TafsirService.I.init();
@@ -103,6 +108,7 @@ Future<void> main() async {
   } catch (_) {}
   CarWatch.start();
   WirdRun.I.load();
+  Say.init();
   // the language kept on the device is read by now; a new one is given a moment to arrive
   await pack.timeout(Duration(milliseconds: forced.isNotEmpty ? 9000 : firstOpen ? 3500 : 400), onTimeout: () {});
   UseTime.I.start().then((_) {
@@ -111,6 +117,11 @@ Future<void> main() async {
   // the app's own faults are told to its developer (what failed and where; nothing of the reader's)
   ErrLog.init();
   runApp(const SmartMushafApp());
+  // the phone shaken five times: the pane that tells the developer of a fault
+  Shake.start(() {
+    final c = BarRoutes.navKey.currentContext;
+    if (c != null) tellByShake(c);
+  });
   // the books he reads are read into memory while the app is idle, so opening them never stutters
   Future.delayed(const Duration(seconds: 3), () => TafsirService.I.warm(AppSettings.I.books));
   // a reader who came through someone's link is counted for him, once

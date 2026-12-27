@@ -919,6 +919,33 @@ class AudioCtl extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Two presses on the earphones (or the arrows of the locked screen): the next surah of the same reciter;
+  /// three presses: the one before. While a few ayat alone are heard, to be memorized, it moves by the ayah.
+  bool canStepSurah(int d) => active && customTitle == null && playingReciter != null && _stepTo(d) != null;
+
+  bool get _part => surahPlaying == null && !_reqCont;
+
+  int? _stepTo(int d) {
+    final s = nowSurah, r = playingReciter;
+    if (s == null || r == null) return null;
+    if (_part) return s;
+    var n = s + d;
+    while (n >= 1 && n <= 114 && !r.hasSurah(n)) {
+      n += d;
+    }
+    return n >= 1 && n <= 114 ? n : null;
+  }
+
+  Future<void> stepSurah(int d) async {
+    final n = canStepSurah(d) ? _stepTo(d) : null;
+    if (n == null) return;
+    if (_part) return d > 0 ? next() : previous();
+    final q = QuranData.I;
+    _auto = true;
+    if (surahPlaying != null) return playSurah(n, reciter: playingReciter);
+    await playRange(q.surahStart[n], q.surahEndG(n), continueAfter: true);
+  }
+
   Future<void> next() async {
     if (_timing != null) {
       await _seekAyah(1);

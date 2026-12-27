@@ -14,7 +14,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   video_player: ^2.9.2
   just_audio: ^0.9.42
-  just_audio_background: ^0.0.1-beta.13
+  just_audio_background:
+    path: packages/just_audio_background
   shared_preferences: ^2.3.2
   in_app_review: ^2.0.10
   http: ^1.2.2
@@ -51,6 +52,7 @@ dependencies:
   webview_flutter_wkwebview: ^3.16.0
   webview_flutter_android: ^4.0.0
   gal: ^2.3.0
+  sensors_plus: ^6.1.1
 
 flutter:
   uses-material-design: true

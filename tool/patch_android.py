@@ -285,10 +285,17 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : AudioServiceActivity() {{
     private val icons = listOf({names})
 
+    override fun onNewIntent(intent: android.content.Intent) {{
+        super.onNewIntent(intent)
+        TibyanExtra.heard(intent, true)
+    }}
+
     private fun comp(n: String) = ComponentName(packageName, "{pkg}." + n)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
+        TibyanExtra.wire(applicationContext, flutterEngine)
+        TibyanExtra.heard(intent, false)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tibyan/icon").setMethodCallHandler {{ call, result ->
             when (call.method) {{
                 "supported" -> result.success(true)
@@ -373,3 +380,24 @@ if 'IconMain' not in m:
     assert 'android:name=".MainActivity"' in m, 'main screen is not .MainActivity'
     man.write_text(m)
 print('icons ready:', pkg)
+
+# ---------------- the web page's guard, the reason of the last end, and what is asked by voice ----------------
+jd = app / 'src/main/java' / pkg.replace('.', '/')
+jd.mkdir(parents=True, exist_ok=True)
+(jd / 'TibyanExtra.java').write_text(pathlib.Path('tool/widgets/TibyanExtra.java').read_text(encoding='utf-8').replace('__PKG__', pkg), encoding='utf-8')
+m = man.read_text()
+if 'MEDIA_PLAY_FROM_SEARCH' not in m:
+    # Google's assistant: «شغّل سورة الملك» in this app
+    i = m.index('android:name=".MainActivity"')
+    j = m.index('</activity>', i)
+    m = m[:j] + ('    <intent-filter>\n'
+                 '                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH"/>\n'
+                 '                <category android:name="android.intent.category.DEFAULT"/>\n'
+                 '            </intent-filter>\n        ') + m[j:]
+if 'gms.car.application' not in m:
+    # the car's screen (Android Auto): the app is one of those that play sound
+    (res / 'xml').mkdir(parents=True, exist_ok=True)
+    (res / 'xml/automotive_app_desc.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp>\n    <uses name="media"/>\n</automotiveApp>\n')
+    m = m.replace('</application>', '        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>\n    </application>', 1)
+man.write_text(m)
+print('voice and car ready')

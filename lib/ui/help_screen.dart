@@ -4,6 +4,8 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, Material
 import 'page_route.dart';
 import 'glass_sheet.dart';
 import '../services/cloud.dart';
+import '../services/err_log.dart';
+import '../services/shake.dart';
 import '../services/settings.dart';
 import '../services/tr.dart';
 import 'browse_kit.dart' show softInk;
@@ -215,11 +217,28 @@ Future<void> _contact(BuildContext context) async {
   await showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => _TellPane(kind: kind));
 }
 
+bool _shaken = false;
+
+/// The phone was shaken: the pane of the faults opens over whatever page he is on.
+Future<void> tellByShake(BuildContext context) async {
+  if (_shaken) return;
+  _shaken = true;
+  final at = ErrLog.where;
+  try {
+    await showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => _TellPane(kind: 'مشكلة', at: at));
+  } finally {
+    _shaken = false;
+  }
+}
+
 /// A fault (or a suggestion) written and sent here, with no other page: the faults readers meet most, each
 /// chosen by a press, and a place at the foot for what is not among them.
 class _TellPane extends StatefulWidget {
   final String kind;
-  const _TellPane({required this.kind});
+
+  /// Opened by shaking the phone: the page he was on goes with what he writes, and he needs no account.
+  final String? at;
+  const _TellPane({required this.kind, this.at});
   @override
   State<_TellPane> createState() => _TellPaneState();
 }
@@ -249,11 +268,22 @@ class _TellPaneState extends State<_TellPane> {
     final own = _c.text.trim();
     if (_on.isEmpty && own.isEmpty) return toast(context, tr(widget.kind == 'مشكلة' ? 'اختر مشكلة أو اكتبها' : 'اكتب اقتراحك أولًا'));
     setState(() => _busy = true);
-    final e = await Cloud.I.dmSend(Cloud.I.uid, ['«${widget.kind}»', for (final f in _on) '• $f', if (own.isNotEmpty) own].join('\n'));
+    final quick = widget.at != null;
+    var tail = '';
+    if (quick) {
+      const ver = String.fromEnvironment('VER');
+      tail = [if (widget.at!.isNotEmpty) widget.at!, await ErrLog.phone(), if (ver.isNotEmpty) ver].join(' • ');
+      if (!Cloud.I.signedIn && !await Cloud.I.asGuest()) {
+        if (!mounted) return;
+        setState(() => _busy = false);
+        return toast(context, tr('تعذّر الإرسال. تحقّق من الإنترنت.'));
+      }
+    }
+    final e = await Cloud.I.dmSend(quick ? Cloud.I.part : Cloud.I.uid, ['«${widget.kind}»', for (final f in _on) '• $f', if (own.isNotEmpty) own, if (tail.isNotEmpty) '($tail)'].join('\n'));
     if (!mounted) return;
     setState(() => _busy = false);
     if (e != null) return toast(context, tr(e));
-    toast(context, tr('وصلت رسالتك، وتجد الردّ في «راسل المطوّر»'));
+    toast(context, tr(Cloud.I.signedIn ? 'وصلت رسالتك، وتجد الردّ في «راسل المطوّر»' : 'وصلت رسالتك إلى المطوّر، شكرًا لك'));
     Navigator.pop(context);
   }
 
@@ -302,6 +332,17 @@ class _TellPaneState extends State<_TellPane> {
             ),
             const SizedBox(height: 14),
             SoftButton(label: tr(_busy ? 'جارٍ الإرسال…' : 'أرسل'), icon: Sf.send_rounded, onTap: _busy ? null : _send),
+            if (widget.at != null) ...[
+              const SizedBox(height: 10),
+              Text(tr('فُتحت لأنك هززت الهاتف. يصل مع رسالتك نوع هاتفك ورقم الإصدار والصفحة.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(context))),
+              TextButton(
+                  onPressed: () {
+                    Shake.on = false;
+                    toast(context, tr('لن تُفتح بالهز. تعيدها من الإعدادات.'));
+                    Navigator.pop(context);
+                  },
+                  child: Text(tr('لا تفتحها بالهز'))),
+            ],
           ]),
         ),
       ),

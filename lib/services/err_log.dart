@@ -58,11 +58,30 @@ class ErrLog with WidgetsBindingObserver {
       // the last time, the app ended while it was open and in sight: it was shut by a fault
       if (p.getBool('errAlive') == true) {
         final at = p.getString('errWhere') ?? '';
-        Future.delayed(const Duration(seconds: 6), () => _send('died|$at', 'توقف التطبيق وهو مفتوح', at));
+        Future.delayed(const Duration(seconds: 6), () async {
+          final w = await _why();
+          if (w != null) _send('died|$at', ['توقف التطبيق وهو مفتوح', if (w.isNotEmpty) w].join(' • '), at);
+        });
       }
       await p.setBool('errAlive', true);
       await p.setString('errWhere', '');
     } catch (_) {}
+  }
+
+  /// Why the system says the app ended last time (Android 11 and later); null when it was no fault: the reader
+  /// shut it himself, or a new version was being put in its place.
+  static Future<String?> _why() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return '';
+    try {
+      final v = (await const MethodChannel('tibyan/web').invokeMethod<String>('why') ?? '').split('|');
+      final n = int.tryParse(v.first) ?? 0;
+      if (const {10, 11, 15, 16}.contains(n)) return null;
+      const names = {2: 'أنهاه النظام', 3: 'امتلأت ذاكرة الهاتف', 4: 'خطأ في التطبيق', 5: 'خطأ في محرّك التطبيق', 6: 'توقف عن الاستجابة', 9: 'استهلك فوق المسموح', 12: 'توقف جزء يعتمد عليه'};
+      final d = v.length > 1 ? v[1].trim() : '';
+      return [if (names[n] != null) names[n]!, if (d.isNotEmpty) d.length > 120 ? d.substring(0, 120) : d].join(': ');
+    } catch (_) {
+      return '';
+    }
   }
 
   @override

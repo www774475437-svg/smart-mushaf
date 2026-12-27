@@ -20,6 +20,9 @@ d['NSLocationAlwaysAndWhenInUseUsageDescription'] = 'يُستخدم موقعك �
 d['NSLocationAlwaysUsageDescription'] = 'يُستخدم موقعك لحساب أوقات الصلاة واتجاه القبلة.'
 d['NSPhotoLibraryUsageDescription'] = 'تُستخدم صورك حين تختار صورة لحسابك في «درر».'
 d['NSPhotoLibraryAddUsageDescription'] = 'يُحفظ في صورك المقطع القرآني الذي تصنعه في التطبيق.'
+d['NSMotionUsageDescription'] = 'تُستخدم حركة الهاتف لتفتح لك صفحة الإبلاغ عن خطأ حين تهزّه.'
+# Siri knows the app by its short name too
+d['INAlternativeAppNames'] = [{'INAlternativeAppName': n} for n in ('تبيان', 'Tibyan')]
 d['io.flutter.embedded_views_preview'] = True
 # Google sign-in: the app's own client, and the address Google returns to
 IOS_CLIENT = '1081919849981-bgjho9b8jor9eqdvbsiv6ii0pc7uttjj'
@@ -323,6 +326,22 @@ class MosqueSearchChannel: NSObject, FlutterPlugin {
 """
     ad.write_text(a)
 print('mosque search ready')
+
+# ---------------- what is asked of the app by voice (Siri and Shortcuts) ----------------
+a = ad.read_text()
+if 'SayChannel' not in a:
+    m = re.search(r'GeneratedPluginRegistrant\.register\(with: ([^)]+)\)', a)
+    reg = m.group(1)
+    a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "SayChannel") { SayChannel.register(with: r) }' % reg, 1)
+    if 'import AppIntents' not in a:
+        a = 'import AppIntents\n' + a
+    names = [re.findall(r"'([^']+)'", pathlib.Path(f).read_text(encoding='utf-8').split('= [')[1].split('];')[0]) for f in ('lib/data/surah_names.dart', 'lib/data/surah_en.dart')]
+    assert all(len(n) == 114 for n in names), 'the surahs are not 114'
+    sw = pathlib.Path('tool/ios_ext/Say.swift').read_text(encoding='utf-8')
+    for k, n in zip(('__AR__', '__EN__'), names):
+        sw = sw.replace(k, ', '.join('"%s"' % x for x in n))
+    ad.write_text(a + sw)
+print('voice ready')
 
 # the first thing seen when the app opens, and its card among the open apps: the app's gold mushaf in
 # the middle of the white page (the same mark and size the app then shows itself)

@@ -4,13 +4,14 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide Icon;
 
 import 'sf.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
-import 'common.dart' show GlassAppBar, keepBarAway, accentOf, isDark, Pulse, SoftButton, Glass, TopMorph, kTopH;
+import 'package:flutter/services.dart' show HapticFeedback, MethodChannel;
+import 'common.dart' show GlassAppBar, keepBarAway, accentOf, isDark, Pulse, SoftButton, Glass, TopMorph, kTopH, toast;
 import '../services/settings.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import '../services/err_log.dart';
 import '../services/share.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -158,7 +159,12 @@ class ChromaPage extends StatefulWidget {
 }
 
 class _ChromaPageState extends State<ChromaPage> {
-  late final WebViewController _c;
+  late WebViewController _c;
+  // the editor's own process ended (the phone's memory was full, mostly): how many times, and when last
+  static const _guard = MethodChannel('tibyan/web');
+  int _gone = 0, _goneAt = 0;
+  int? _webId;
+  bool _full = false;
   int _progress = 0;
   bool _failed = false;
   String _docs = '';
@@ -177,6 +183,36 @@ class _ChromaPageState extends State<ChromaPage> {
     final st = AppSettings.I;
     if (st.numOf('chromaFirst', 0) <= 0) st.setNum('chromaFirst', _nowSec());
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAsk());
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _guard.setMethodCallHandler((m) async {
+        if (m.method == 'gone' && (m.arguments as Map?)?['id'] == _webId) _ended();
+      });
+    }
+    _open();
+  }
+
+  /// The page of the editor ended by itself: once, it opens again; a second time soon after, the reader is told
+  /// and opens it himself, so it never turns round and round.
+  void _ended() {
+    if (!mounted) return;
+    _sink?.close();
+    _sink = null;
+    ErrLog.note('توقفت صفحة المحرر وحدها وبقي التطبيق', null);
+    final now = _nowSec();
+    _gone = now - _goneAt < 180 ? _gone + 1 : 1;
+    _goneAt = now;
+    if (_gone > 1) {
+      setState(() => _full = true);
+      return;
+    }
+    setState(() {
+      _progress = 0;
+      _open();
+    });
+    toast(context, tr('توقّف المحرر وفُتح من جديد'));
+  }
+
+  void _open() {
     late final PlatformWebViewControllerCreationParams params;
     if (WebViewPlatform.instance is WebKitWebViewPlatform) {
       params = WebKitWebViewControllerCreationParams(
@@ -192,6 +228,7 @@ class _ChromaPageState extends State<ChromaPage> {
           if (mounted) setState(() => _progress = p);
         },
         onWebResourceError: (e) {
+          if (e.errorType == WebResourceErrorType.webContentProcessTerminated) return _ended();
           if (e.isForMainFrame == true && mounted) setState(() => _failed = true);
         },
         onNavigationRequest: (r) {
@@ -203,7 +240,19 @@ class _ChromaPageState extends State<ChromaPage> {
         },
       ));
     final p = _c.platform;
-    if (p is AndroidWebViewController) p.setMediaPlaybackRequiresUserGesture(false);
+    if (p is AndroidWebViewController) {
+      p.setMediaPlaybackRequiresUserGesture(false);
+      final id = _webId = p.webViewIdentifier;
+      // the page's end must not be the app's end: the guard stands before the page opens
+      final c = _c;
+      () async {
+        try {
+          await _guard.invokeMethod<bool>('guard', id).timeout(const Duration(seconds: 3));
+        } catch (_) {}
+        if (mounted && identical(c, _c)) c.loadRequest(widget.url);
+      }();
+      return;
+    }
     _c.loadRequest(widget.url);
   }
 
@@ -231,6 +280,7 @@ class _ChromaPageState extends State<ChromaPage> {
 
   @override
   void dispose() {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) _guard.setMethodCallHandler(null);
     _sink?.close();
     super.dispose();
   }
@@ -345,23 +395,25 @@ class _ChromaPageState extends State<ChromaPage> {
               : const SizedBox(height: 2),
         ),
       ),
-      body: _failed
+      body: _failed || _full
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(28),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Sf.wifi_off_rounded, size: 44, color: cs.onSurfaceVariant),
+                  Icon(_full ? Sf.info_outline_rounded : Sf.wifi_off_rounded, size: 44, color: cs.onSurfaceVariant),
                   const SizedBox(height: 12),
-                  Text(tr('تعذّر فتح المحرر. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.'),
+                  Text(tr(_full ? 'توقّف المحرر، والغالب أن ذاكرة الهاتف امتلأت. أغلق التطبيقات المفتوحة، واختر مقطعًا أقصر، ثم افتحه من جديد.' : 'تعذّر فتح المحرر. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.'),
                       textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.6)),
                   const SizedBox(height: 14),
                   FilledButton(
                       onPressed: () {
+                        final again = _full;
                         setState(() {
-                          _failed = false;
+                          _failed = _full = false;
                           _progress = 0;
+                          if (again) _open();
                         });
-                        _c.loadRequest(widget.url);
+                        if (!again) _c.loadRequest(widget.url);
                       },
                       child: Text(tr('إعادة المحاولة'))),
                 ]),
