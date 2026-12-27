@@ -41,7 +41,9 @@ class SettingsScreen extends StatelessWidget {
     return settingsTheme(
       context,
       Scaffold(
-      body: SafeArea(child: ListenableBuilder(
+      // the list runs on under the floating bar, as on every main page (its own room at the end
+      // clears the bar); it is not cut off above it
+      body: SafeArea(bottom: false, child: ListenableBuilder(
         listenable: Listenable.merge([AppSettings.I, Reciters.I, _setQ, if (kDurarOn) Cloud.I]),
         builder: (context, _) {
           return ListView(

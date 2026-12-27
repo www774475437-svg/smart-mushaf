@@ -362,9 +362,21 @@ class _AyahSheetState extends State<AyahSheet> {
       snapSizes: const [0.5],
       snapAnimationDuration: const Duration(milliseconds: 260),
       builder: (ctx, sc) => Container(
+        // what scrolls up keeps to the sheet's rounded head and melts into it there, instead of
+        // being cut across by a straight line
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: _sheetBg(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_sheetBg(context), _sheetBg(context).withValues(alpha: 0)],
+            stops: const [0, 0.03],
+          ),
         ),
         child: ListenableBuilder(
           listenable: Listenable.merge([UserStore.I, Reciters.I]),

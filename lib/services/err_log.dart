@@ -32,7 +32,7 @@ class ErrLog with WidgetsBindingObserver {
   static Route<dynamic>? _top;
 
   /// Faults that are the network's or the phone's, not the app's: they are not told.
-  static const _skip = ['overflowed', 'SocketException', 'ClientException', 'HandshakeException', 'TimeoutException', 'Failed host lookup', 'HTTP request failed', 'Connection closed', 'Connection reset', 'Software caused connection abort', 'PlayerInterruptedException', 'unavailable', 'network'];
+  static const _skip = ['overflowed', 'SocketException', 'ClientException', 'HandshakeException', 'TimeoutException', 'Failed host lookup', 'HTTP request failed', 'Connection closed', 'Connection reset', 'Software caused connection abort', 'PlayerInterruptedException', 'Loading interrupted', 'unavailable', 'network'];
 
   /// The page in sight now, by its name in the code.
   static String get where {

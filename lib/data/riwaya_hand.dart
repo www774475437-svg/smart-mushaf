@@ -31,7 +31,15 @@ class HandBand {
 class HandPageInfo {
   final ui.Rect vb, bb;
   final List<HandAyah> ayahs;
-  HandPageInfo(this.vb, this.bb, this.ayahs);
+
+  /// The names of surahs written on the page: the surah, and the top and bottom of its name. Only a
+  /// page made from the printed book's own pictures carries them.
+  final List<(int, double, double)> heads;
+
+  /// The page is the printed book's own picture, and its lines are not always the lines the font
+  /// writes: its words are placed ayah by ayah, wherever each ayah lies in the picture.
+  final bool free;
+  HandPageInfo(this.vb, this.bb, this.ayahs, {this.heads = const [], this.free = false});
 
   /// The lines of words, top to bottom.
   late final List<HandBand> bands = () {
@@ -99,7 +107,11 @@ HandBook? _parseHandBook(List<Object> args) {
         ayahs.add(HandAyah((al[0] as num).toInt(), (al[1] as num).toInt(), (al[2] as num?)?.toDouble() ?? -99999, (al[3] as num?)?.toDouble() ?? -99999,
             [for (var i = 0; i + 3 < rl.length; i += 4) rect(rl.sublist(i, i + 4))]));
       }
-      pages.add(HandPageInfo(vb, rect(pm['bb'] as List), ayahs));
+      final heads = <(int, double, double)>[
+        for (final h in (pm['h'] as List? ?? const []))
+          ((h as List)[0] as num).toInt() > 0 ? ((h[0] as num).toInt(), (h[1] as num).toDouble(), (h[2] as num).toDouble()) : (0, 0.0, 0.0),
+      ]..removeWhere((h) => h.$1 == 0);
+      pages.add(HandPageInfo(vb, rect(pm['bb'] as List), ayahs, heads: heads, free: (pm['f'] as num?) == 1));
     }
     if (pages.length != 604) return null;
     return HandBook(args[0] as String, rect(m['box'] as List), pages);
@@ -116,6 +128,7 @@ final RegExp _handLetter = RegExp('[\u0621-\u064A\u0671-\u06D3]');
 /// words inside an ayah's stretch share it by their length. Null when the page's lines are not the
 /// ones the app knows of it: the page is then written in the font, as before.
 List<List<ui.Rect>>? handCells(HandPageInfo info, List<LLine> lines) {
+  if (info.free) return _freeCells(info, lines);
   final bands = info.bands;
   final wl = [for (var i = 0; i < lines.length; i++) if (lines[i].kind == 'w') i];
   if (bands.isEmpty || wl.length != bands.length) return null;
@@ -213,14 +226,103 @@ List<List<ui.Rect>>? handCells(HandPageInfo info, List<LLine> lines) {
   return out;
 }
 
-/// The readings مجمع الملك فهد printed in handwriting (ورش، قالون، شعبة، الدوري): their pages as printed.
+final RegExp _handNumber = RegExp('^[\\s\u00A0]*[\u0660-\u0669]+[\\s\u00A0]*\$');
+
+/// The same for a page that is the printed book's own picture, whose lines need not be the lines the
+/// font writes: the words of each ayah are laid along the stretches that ayah has in the picture, in
+/// their order and by their length, and the ayah's number stands on its own mark. The name of a surah
+/// has the place the picture gives it (none when it is written at the foot of the page before).
+List<List<ui.Rect>>? _freeCells(HandPageInfo info, List<LLine> lines) {
+  final out = List<List<ui.Rect>>.generate(lines.length, (i) => List<ui.Rect>.filled(lines[i].words.length, ui.Rect.zero));
+  // the words of the page in their order, an ayah after an ayah: an ayah ends with its number
+  final groups = <List<(int, int)>>[];
+  var cur = <(int, int)>[];
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].kind != 'w') continue;
+    final ws = lines[i].words;
+    for (var k = 0; k < ws.length; k++) {
+      cur.add((i, k));
+      if (ws[k].end && _handNumber.hasMatch(ws[k].t)) {
+        groups.add(cur);
+        cur = <(int, int)>[];
+      }
+    }
+  }
+  if (cur.isNotEmpty) groups.add(cur);
+  if (groups.isEmpty || groups.length != info.ayahs.length) return null;
+  for (var g = 0; g < groups.length; g++) {
+    final a = info.ayahs[g];
+    if (a.rects.isEmpty) return null;
+    var body = groups[g];
+    // what the words may fill: the ayah's stretches, top to bottom, each read from its right
+    final st = <ui.Rect>[...a.rects];
+    final (li, lk) = body.last;
+    final lw = lines[li].words[lk];
+    if (lw.end && _handNumber.hasMatch(lw.t) && a.mx > -9999) {
+      // the number has its own place, known exactly: the mark, at the left end of the ayah's last stretch
+      final r = st.last;
+      final l = (a.mx - 9).clamp(r.left, r.right).toDouble(), rr = (a.mx + 9).clamp(r.left, r.right).toDouble();
+      out[li][lk] = ui.Rect.fromLTRB(l, r.top, rr, r.bottom);
+      st[st.length - 1] = ui.Rect.fromLTRB(rr, r.top, r.right, r.bottom);
+      body = body.sublist(0, body.length - 1);
+    }
+    if (body.isEmpty) continue;
+    final weights = [
+      for (final (i, k) in body) lines[i].words[k].end ? 2.0 : _handLetter.allMatches(lines[i].words[k].t).length + 1.0,
+    ];
+    final total = weights.fold<double>(0, (x, y) => x + y);
+    final span = st.fold<double>(0, (x, r) => x + r.width);
+    if (total <= 0 || span <= 0) continue;
+    // each word goes to the stretch its middle falls in; the words of a stretch then share its width
+    final at = List<List<int>>.generate(st.length, (_) => <int>[]);
+    var pos = 0.0;
+    for (var j = 0; j < body.length; j++) {
+      final wdt = span * weights[j] / total;
+      final mid = pos + wdt / 2;
+      var acc = 0.0, n = 0;
+      while (n < st.length - 1 && mid > acc + st[n].width) {
+        acc += st[n].width;
+        n++;
+      }
+      at[n].add(j);
+      pos += wdt;
+    }
+    for (var n = 0; n < st.length; n++) {
+      if (at[n].isEmpty) continue;
+      final sum = at[n].fold<double>(0, (x, j) => x + weights[j]);
+      var x = st[n].right;
+      for (final j in at[n]) {
+        final wdt = st[n].width * weights[j] / sum;
+        final (i, k) = body[j];
+        out[i][k] = ui.Rect.fromLTRB(x - wdt, st[n].top, x, st[n].bottom);
+        x -= wdt;
+      }
+    }
+  }
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].kind == 'w') continue;
+    out[i] = <ui.Rect>[];
+    if (lines[i].kind == 's') {
+      for (final h in info.heads) {
+        if (h.$1 == lines[i].surah) out[i] = [ui.Rect.fromLTRB(info.bb.left, h.$2, info.bb.right, h.$3)];
+      }
+    } else if (i == 0 && lines[i].kind == 'b' && info.heads.isNotEmpty && !lines.any((x) => x.kind == 's')) {
+      // a reading that counts the basmala the first ayah of الفاتحة: its first line stands for the name
+      final h = info.heads.first;
+      out[i] = [ui.Rect.fromLTRB(info.bb.left, h.$2, info.bb.right, h.$3)];
+    }
+  }
+  return out;
+}
+
+/// The readings مجمع الملك فهد printed in handwriting (ورش، قالون، شعبة، الدوري، السوسي): their pages as printed.
 /// A page's pictures are brought the first time it is opened and kept on the phone; until they come,
 /// and for the readings that were never handwritten, the page is written in the reading's font.
 class RiwayaHand {
   RiwayaHand._();
   static final RiwayaHand I = RiwayaHand._();
   static const _base = 'https://raw.githubusercontent.com/www774475437-svg/smart-mushaf/riwaya-hand/v1/';
-  static const Set<String> ids = {'warsh', 'qaloon', 'shouba', 'doori'};
+  static const Set<String> ids = {'warsh', 'qaloon', 'shouba', 'doori', 'soosi'};
   static bool has(String id) => ids.contains(id);
 
   /// For the tests: the pages are read from this folder (<dir>/<id>/t/004.webp …) and nothing is fetched.

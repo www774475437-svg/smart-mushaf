@@ -394,6 +394,22 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       }
       final handKids = <Widget>[];
       ui.Rect? khRect;
+      final freeInfo = hand ? hInfo : null;
+      if (freeInfo != null && freeInfo.free) {
+        // a page of the printed book itself may carry, at its foot, the name of the surah the next page
+        // begins with: that name has its plate too
+        for (final h in freeInfo.heads) {
+          if (lines.any((x) => x.kind == 's' && x.surah == h.$1)) continue;
+          final fh = (freeInfo.lineH > 0 ? freeInfo.lineH : h.$3 - h.$2) * sy * 0.98;
+          handKids.add(Positioned(
+            left: 0,
+            width: w,
+            top: hy + (h.$2 + h.$3) / 2 * sy - fh / 2,
+            height: fh,
+            child: SurahFrame(s: h.$1, col: col, height: fh, bare: true),
+          ));
+        }
+      }
 
       final rows = <Widget>[];
       for (var i = 0; i < lines.length; i++) {
