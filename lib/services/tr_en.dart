@@ -2707,4 +2707,7 @@ const Map<String, String> kEnMore = {
   'توقّف المحرر، والغالب أن ذاكرة الهاتف امتلأت. أغلق التطبيقات المفتوحة، واختر مقطعًا أقصر، ثم افتحه من جديد.': "The editor stopped, most likely because the phone's memory was full. Close your open apps, choose a shorter passage, then open it again.",
   'استماع سريع': 'Quick listening',
   'تعذّر الإرسال. تحقّق من الإنترنت.': 'Could not send. Check your internet connection.',
+  'حين يعود الاتصال تعود الصفحة وحدها، وتكتمل بقية الصفحات في هاتفك.': 'When the connection returns, the page comes back by itself and the rest of the pages finish downloading to your phone.',
+  'في هاتفك الآن': 'On your phone now',
+  'اعرض المخطوطة': 'Show the handwritten page',
 };

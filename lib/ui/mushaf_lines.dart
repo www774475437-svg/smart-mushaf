@@ -82,6 +82,22 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   void initState() {
     super.initState();
     _loadFont();
+    RiwayaHand.I.back.addListener(_netBack);
+  }
+
+  @override
+  void dispose() {
+    RiwayaHand.I.back.removeListener(_netBack);
+    super.dispose();
+  }
+
+  /// The network came back: a page that waited for it asks again by itself.
+  void _netBack() {
+    if (!mounted) return;
+    setState(() {
+      _handAsked = null;
+      _handFailed = null;
+    });
   }
 
   @override
@@ -114,10 +130,20 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
 
   void _retryHand(String id, int page) {
     RiwayaHand.I.retry(id, page);
+    // and with it all the pages that are missing
+    RiwayaHand.I.retryAll(id);
     setState(() {
       _handAsked = null;
       _handFailed = null;
     });
+  }
+
+  /// «اعرض المخطوطة»: back from the written page to the mushaf's own hand, on every page.
+  void _handAgain(String id) {
+    HapticFeedback.selectionClick();
+    _handPlain.clear();
+    _retryHand(id, widget.page);
+    RiwayaHand.I.back.value++;
   }
 
   void _loadFont() {
@@ -717,6 +743,11 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                   ),
                 _headWord('الجزء ${first.juz}', small, page, arrow: false),
                 const Spacer(),
+                // he chose to read this page written: one press brings the handwriting back
+                if (_handPlain.contains(hKey) && lay.riwayaOn && widget.showInfo) ...[
+                  _HandBack(ink: small.color ?? col.text, onTap: () => _handAgain(lay.rwId)),
+                  const Spacer(),
+                ],
                 _headWord(surahName(first.s), small, page),
               ],
             ),
@@ -909,7 +940,16 @@ class _HandWait extends StatelessWidget {
           const SizedBox(height: 12),
           Text(tr('تعذّر جلب هذه الصفحة بخط المصحف'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.85), height: 1.6)),
           const SizedBox(height: 4),
-          Text(tr('تحقّق من الاتصال ثم أعد المحاولة. ما تفتحه من الصفحات يبقى في الهاتف.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: ink.withValues(alpha: 0.6), height: 1.7)),
+          Text(tr('حين يعود الاتصال تعود الصفحة وحدها، وتكتمل بقية الصفحات في هاتفك.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: ink.withValues(alpha: 0.6), height: 1.7)),
+          ValueListenableBuilder<(String, int, int)?>(
+            valueListenable: RiwayaHand.I.kept,
+            builder: (_, k, __) => k == null || k.$2 == 0
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('${tr('في هاتفك الآن')} ${ar(k.$2)} ${tr('من')} ${ar(k.$3)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.6))),
+                  ),
+          ),
           const SizedBox(height: 14),
           SizedBox(width: 190, child: SoftButton(label: tr('أعد المحاولة'), icon: Sf.refresh_rounded, height: 46, onTap: onRetry)),
           TextButton(onPressed: onWrite, child: Text(tr('اعرضها مكتوبة الآن'), style: TextStyle(fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.7)))),
@@ -917,6 +957,31 @@ class _HandWait extends StatelessWidget {
       ),
     );
   }
+}
+
+/// At the top of a page he chose to read written: the way back to the handwritten one.
+class _HandBack extends StatelessWidget {
+  final Color ink;
+  final VoidCallback onTap;
+  const _HandBack({required this.ink, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Pulse(
+        low: 0.94,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(color: ink.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Sf.refresh_rounded, size: 14, color: ink),
+              const SizedBox(width: 5),
+              Text(tr('اعرض المخطوطة'), style: TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w700, color: ink)),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// The page drawn closer scrolls inside its own leaf: its lines melt softly into the page's own colour above and

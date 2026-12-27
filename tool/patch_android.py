@@ -394,7 +394,7 @@ if 'MEDIA_PLAY_FROM_SEARCH' not in m:
                  '                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH"/>\n'
                  '                <category android:name="android.intent.category.DEFAULT"/>\n'
                  '            </intent-filter>\n        ') + m[j:]
-if 'gms.car.application' not in m:
+if os.environ.get('CAR') == '1' and 'gms.car.application' not in m:
     # the car's screen (Android Auto): the app is one of those that play sound
     (res / 'xml').mkdir(parents=True, exist_ok=True)
     (res / 'xml/automotive_app_desc.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp>\n    <uses name="media"/>\n</automotiveApp>\n')

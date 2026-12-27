@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -292,6 +293,7 @@ class RiwayaHand {
         final bk = b == null ? null : (debugDir != null ? _parseHandBook(<Object>[id, b]) : await compute(_parseHandBook, <Object>[id, b]));
         if (bk == null) {
           _failed[id] = DateTime.now();
+          _tryAgainSoon(id);
           if (b != null && debugDir == null) {
             // a file that cannot be read is brought again next time
             try {
@@ -339,6 +341,7 @@ class RiwayaHand {
         final imgs = await Future.wait([_decode(got[0]), _decode(got[1])]);
         if (imgs[0] == null || imgs[1] == null) {
           _failed[key] = DateTime.now();
+          _tryAgainSoon(id);
           return null;
         }
         final p = HandPics(imgs[0]!, imgs[1]!);
@@ -365,68 +368,128 @@ class RiwayaHand {
     for (final q in [page + 1, page - 1, page + 2, page - 2]) {
       if (q >= 1 && q <= 604 && b.pages[q - 1] != null && _pics['$id:$q'] == null) unawaited(pics(id, q));
     }
-    // the pages around are brought to the phone from the first page, and someone who is really reading
-    // it (not a glance at a page or two) gets the rest of its pages too
-    _keepNear(id, page).ignore();
-    final seen = _seen.putIfAbsent(id, () => <int>{})..add(page);
-    if (seen.length >= 3) _keepAll(id, page).ignore();
+    // the rest of its pages come to the phone by themselves from the first page opened, those after it first
+    _around = page;
+    _keepAll(id, page).ignore();
     return true;
   }
 
-  final Set<String> _nearDone = {};
-
-  /// The twelve pages on each side of [around], brought to the phone (not opened) nearest first, so a
-  /// reader who turns quickly meets no page still on its way.
-  Future<void> _keepNear(String id, int around) async {
-    if (debugDir != null || !_nearDone.add('$id:${around ~/ 6}')) return;
-    try {
-      final b = _books[id];
-      if (b == null) return;
-      final d = await _dir(id);
-      for (var k = 3; k <= 12; k++) {
-        for (final p in [around + k, around - k]) {
-          if (_allRunning && _allId == id) return; // the whole reading is on its way already
-          if (p < 1 || p > 604 || b.pages[p - 1] == null) continue;
-          final n = p.toString().padLeft(3, '0');
-          for (final x in ['t', 'm']) {
-            if (await File('${d.path}/$x$n.webp').exists()) continue;
-            if (await _bytes(id, '$x$n.webp', '$x/$n.webp') == null) return;
-          }
-        }
-      }
-    } catch (_) {}
-  }
-
-  final Map<String, Set<int>> _seen = {};
   String? _allId;
   bool _allRunning = false;
 
-  /// Once a reading is being read in handwriting, the rest of its pages come quietly one after
-  /// another, nearest first, so it can be read later without the network.
+  /// How many of the reading's pages are kept on the phone, of how many: for the word that tells it.
+  final ValueNotifier<(String, int, int)?> kept = ValueNotifier(null);
+
+  /// Raised each time the network came back after a miss: the pages that could not be brought ask again.
+  final ValueNotifier<int> back = ValueNotifier(0);
+  Timer? _again;
+  int _waitS = 5;
+  bool _watching = false;
+
+  /// The network fell: it is tried again by itself, a little later each time (never more than half a minute),
+  /// and at once when the app comes to the front. When it answers, every page that waited is brought.
+  void _tryAgainSoon(String id) {
+    if (debugDir != null) return;
+    if (!_watching) {
+      _watching = true;
+      AppLifecycleListener(onResume: () {
+        if (_again == null) return;
+        _waitS = 5;
+        _again!.cancel();
+        _again = null;
+        _knock();
+      });
+    }
+    _allId ??= id;
+    _again ??= Timer(Duration(seconds: _waitS), _knock);
+  }
+
+  Future<void> _knock() async {
+    _again = null;
+    final id = _allId;
+    if (id == null) return;
+    var ok = false;
+    try {
+      final r = await http.head(Uri.parse('$_base$id/index.json.gz')).timeout(const Duration(seconds: 8));
+      ok = r.statusCode == 200;
+    } catch (_) {}
+    if (!ok) {
+      _waitS = _waitS < 30 ? _waitS + 5 : 30;
+      _tryAgainSoon(id);
+      return;
+    }
+    _waitS = 5;
+    _failed.clear();
+    back.value++;
+    await book(id);
+    unawaited(_keepAll(id, _around));
+  }
+
+  /// «أعد تحميل الصفحات»: all that is missing is asked for again now.
+  void retryAll(String id) {
+    _allId = id;
+    _failed.clear();
+    _again?.cancel();
+    _again = null;
+    _waitS = 5;
+    _knock();
+  }
+
+  int _around = 1;
+
+  /// From the first page opened in handwriting the rest of the reading's pages come by themselves, those after it
+  /// first, until all of them are on the phone. A fallen network only makes it wait: it goes on where it stopped.
   Future<void> _keepAll(String id, int around) async {
     _allId = id;
+    _around = around;
     if (_allRunning || debugDir != null) return;
     _allRunning = true;
     try {
       final b = _books[id];
       if (b == null) return;
       final d = await _dir(id);
-      final order = [for (var p = 1; p <= 604; p++) p]..sort((a, c) => (a - around).abs().compareTo((c - around).abs()));
-      var misses = 0;
-      for (final p in order) {
-        if (_allId != id || misses > 4) break;
-        if (b.pages[p - 1] == null) continue;
-        final n = p.toString().padLeft(3, '0');
-        for (final x in ['t', 'm']) {
-          if (await File('${d.path}/$x$n.webp').exists()) continue;
-          final got = await _bytes(id, '$x$n.webp', '$x/$n.webp');
-          if (got == null) misses++;
-          await Future<void>.delayed(const Duration(milliseconds: 120));
+      final have = <String>{
+        await for (final f in d.list())
+          if (f is File && f.path.endsWith('.webp')) f.path.substring(f.path.length - 9, f.path.length - 5),
+      };
+      String n(int p) => p.toString().padLeft(3, '0');
+      bool here(int p) => have.contains('t${n(p)}') && have.contains('m${n(p)}');
+      final all = [for (var p = 1; p <= 604; p++) if (b.pages[p - 1] != null) p];
+      final left = {for (final p in all) if (!here(p)) p};
+      kept.value = (id, all.length - left.length, all.length);
+      while (left.isNotEmpty && _allId == id) {
+        // the pages after the one he is on come first, then those before it; a page he leapt to is followed at once
+        final at = _around;
+        final next = (left.toList()..sort((x, y) => _far(x, at).compareTo(_far(y, at)))).take(3).toList();
+        final got = await Future.wait([
+          for (final p in next)
+            () async {
+              for (final x in ['t', 'm']) {
+                if (await _bytes(id, '$x${n(p)}.webp', '$x/${n(p)}.webp') == null) return false;
+              }
+              return true;
+            }(),
+        ]);
+        for (final (k, ok) in got.indexed) {
+          if (ok) left.remove(next[k]);
         }
+        kept.value = (id, all.length - left.length, all.length);
+        if (got.contains(false)) {
+          _tryAgainSoon(id);
+          return;
+        }
+        // a breath, so the page being turned never waits for it
+        await Future<void>.delayed(const Duration(milliseconds: 90));
       }
     } catch (_) {
     } finally {
       _allRunning = false;
+      // another reading was opened meanwhile: its pages now
+      final now = _allId;
+      if (now != null && now != id && _books[now] != null) unawaited(_keepAll(now, _around));
     }
   }
+
+  static int farOf(int p, int at) => _far(p, at);
+  static int _far(int p, int at) => p >= at ? p - at : (at - p) * 3;
 }
