@@ -1,4 +1,7 @@
+import 'services/new_ver.dart';
+import 'services/lite.dart';
 import 'services/kids.dart';
+import 'ui/new_ver.dart';
 import 'ui/kids.dart';
 import 'dart:async';
 
@@ -118,6 +121,7 @@ Future<void> main() async {
   });
   // the app's own faults are told to its developer (what failed and where; nothing of the reader's)
   ErrLog.init();
+  if (!AppSettings.shots) Lite.init();
   runApp(const SmartMushafApp());
   // the phone shaken five times: the pane that tells the developer of a fault
   Shake.start(() {
@@ -336,6 +340,12 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       KidsStore.I.load().then((_) {
         if (mounted) openKidsIfLocked(context);
       });
+      // a reader on an old version is told that a new one is out
+      if (!AppSettings.shots && !Demo.on) {
+        NewVer.check().then((_) {
+          if (mounted) remindNewVer(context);
+        });
+      }
       if (Demo.on) {
         Demo.shoot = (n) => _saveShot(n, ratio: MediaQuery.of(context).devicePixelRatio);
         Demo.run(_show);

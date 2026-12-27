@@ -17,6 +17,7 @@ import 'sf.dart';
 export 'sf.dart';
 import '../services/majlis_store.dart' show majlisVisible;
 import '../services/promo.dart';
+import '../services/lite.dart';
 import '../services/settings.dart';
 
 const kEmerald = Color(0xFF8A5E24); // once a green; the app's brown now, so nothing is left green
@@ -357,6 +358,31 @@ Color rowTint(IconData icon) {
   return Color(tones[h % tones.length]);
 }
 
+/// The frost behind a pane of glass. On a weak phone (see [Lite]) it is not drawn: the pane stands on a
+/// plain face of the app's own colour instead, in the same shape. The tree keeps one shape either way,
+/// so a pane that turns light while open loses nothing of what is in it.
+class Frost extends StatelessWidget {
+  final double sigma;
+  final Widget child;
+
+  /// Day or night of what the pane lies on, when that is not the app's own (the mushaf page).
+  final bool? dark;
+
+  /// A veil over the whole page rather than a pane: it gets no plain face, only loses its frost.
+  final bool veil;
+  const Frost({super.key, required this.sigma, required this.child, this.dark, this.veil = false});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: Lite.on,
+        child: child,
+        builder: (context, lite, child) => ColoredBox(
+          color: lite && !veil ? ((dark ?? isDark(context)) ? const Color(0xFF242427) : const Color(0xFFF3F3F6)) : const Color(0x00000000),
+          child: BackdropFilter(enabled: !lite, filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma), child: child),
+        ),
+      );
+}
+
+
 /// Crystal: what is behind shows through, blurred, under a bright edge and a soft light from above.
 /// The bottom bar, the round buttons over the pages and the floating sheets are all made of it.
 class Glass extends StatelessWidget {
@@ -390,8 +416,9 @@ class Glass extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: r,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+        child: Frost(
+          sigma: 26,
+          dark: dark,
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: r,
@@ -459,8 +486,9 @@ class GlassDialog extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: r,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+            child: Frost(
+              sigma: 30,
+              dark: dark,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: r,
@@ -647,8 +675,9 @@ class CrystalBack extends StatelessWidget {
         ],
       ),
       child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Frost(
+          sigma: 14,
+          dark: dark,
           child: Container(
             width: kTopH,
             height: kTopH,
@@ -1910,8 +1939,9 @@ class SoftButton extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: r,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Frost(
+          sigma: 16,
+          dark: dark,
           child: Material(
             color: Colors.transparent,
             child: Ink(

@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
@@ -223,8 +222,9 @@ class _MajlisScreenState extends State<MajlisScreen> {
              Positioned.fill(
                child: AbsorbPointer(
                  child: ClipRect(
-                   child: BackdropFilter(
-                     filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                   child: Frost(
+                     sigma: 3,
+                     veil: true,
                      child: ColoredBox(color: Colors.black.withValues(alpha: isDark(context) ? 0.45 : 0.26)),
                    ),
                  ),

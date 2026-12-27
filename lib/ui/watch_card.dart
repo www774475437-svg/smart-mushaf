@@ -86,8 +86,9 @@ Future<void> openWatchCard(BuildContext context, {VoidCallback? onPlay}) async {
         // the page behind turns to frosted glass, light, in its own colour
         AnimatedBuilder(
           animation: c,
-          builder: (_, __) => BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 22 * c.value, sigmaY: 22 * c.value),
+          builder: (_, __) => Frost(
+            sigma: 22 * c.value,
+            veil: true,
             child: ColoredBox(color: (dark ? Colors.black : Colors.white).withValues(alpha: (dark ? 0.28 : 0.30) * c.value)),
           ),
         ),

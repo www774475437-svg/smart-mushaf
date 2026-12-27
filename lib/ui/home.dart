@@ -1,4 +1,5 @@
 import 'kids.dart';
+import 'new_ver.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -70,6 +71,8 @@ class HomeScreen extends StatelessWidget {
                 (Sf.settings_outlined, tr('الإعدادات'), () => onTab(4)),
               ]),
               children: [
+                // only on a phone whose version is older than the store's
+                const UpdateCard(),
                 // «اسأل تبيان»: the app's assistant, first on the page
                 const AskCard(),
                 // the developer's own card (the Umrah contest, an announcement), when he shows it

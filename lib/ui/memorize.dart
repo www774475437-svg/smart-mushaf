@@ -573,11 +573,14 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
         },
       );
     }
+    // the page may have been left while the microphone was being made ready
+    if (!mounted) return;
     if (!ready) {
       setState(() => err = 'التعرّف على الصوت غير متاح. تأكد من السماح للتطبيق باستخدام الميكروفون، ومن وجود تطبيق Google في الجوال.');
       return;
     }
     await AudioCtl.I.stop();
+    if (!mounted) return;
     setState(() {
       err = null;
       listening = true;

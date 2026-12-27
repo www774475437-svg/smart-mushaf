@@ -75,10 +75,12 @@ class ErrLog with WidgetsBindingObserver {
     try {
       final v = (await const MethodChannel('tibyan/web').invokeMethod<String>('why') ?? '').split('|');
       final n = int.tryParse(v.first) ?? 0;
-      if (const {10, 11, 15, 16}.contains(n)) return null;
+      // 8: the reader changed one of the app's permissions in the phone's settings, and the system shuts the app for that
+      if (const {8, 10, 11, 15, 16}.contains(n)) return null;
       const names = {2: 'أنهاه النظام', 3: 'امتلأت ذاكرة الهاتف', 4: 'خطأ في التطبيق', 5: 'خطأ في محرّك التطبيق', 6: 'توقف عن الاستجابة', 9: 'استهلك فوق المسموح', 12: 'توقف جزء يعتمد عليه'};
       final d = v.length > 1 ? v[1].trim() : '';
-      return [if (names[n] != null) names[n]!, if (d.isNotEmpty) d.length > 120 ? d.substring(0, 120) : d].join(': ');
+      // a reason with no name here is told by its number, so the developer can look it up
+      return [if (names[n] != null) names[n]! else if (n > 0) 'سبب النظام $n', if (d.isNotEmpty) d.length > 120 ? d.substring(0, 120) : d].join(': ');
     } catch (_) {
       return '';
     }

@@ -1,8 +1,7 @@
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart' as m;
 import 'package:flutter/material.dart' hide showModalBottomSheet;
-import 'common.dart' show MoreBelow, sheetTop, GlassCircle, isDark;
+import 'common.dart' show MoreBelow, sheetTop, GlassCircle, isDark, Frost;
 import 'sf.dart';
 import '../services/tr.dart';
 
@@ -133,8 +132,9 @@ class _GlassSheetState extends State<GlassSheet> {
         ),
         child: ClipRRect(
           borderRadius: r,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+          child: Frost(
+            sigma: 30,
+            dark: dark,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: r,

@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
 import 'glass_sheet.dart';
@@ -97,8 +96,9 @@ class _BrowseState extends State<_Browse> {
       padding: EdgeInsets.zero,
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Frost(
+          sigma: 14,
+          dark: night,
           child: Container(
             color: (night ? const Color(0xFF08080A) : const Color(0xFFF2F2F7)).withValues(alpha: 0.96),
             child: Stack(children: [

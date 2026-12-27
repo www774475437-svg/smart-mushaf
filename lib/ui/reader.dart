@@ -14,6 +14,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
+import '../services/lite.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/notify.dart';
@@ -219,6 +220,7 @@ class _MushafScreenState extends State<MushafScreen> {
     WirdRun.I.removeListener(_onWird);
     _followTimer?.cancel();
     WakelockPlus.disable();
+    _farTimer?.cancel();
     _pc.dispose();
     super.dispose();
   }
@@ -260,6 +262,8 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   bool _wirdMove = false, _wirdWas = false;
+  Timer? _farTimer;
+  int _farAhead = 1;
 
   void _setPage(int p) {
     if (p == page) return;
@@ -269,11 +273,32 @@ class _MushafScreenState extends State<MushafScreen> {
     if (WirdRun.I.active && !_wirdMove) WirdRun.I.userTo(p);
     // The pages he is heading to are made ready at once, the way he is turning, so a quick run of
     // turns never meets a page still being prepared (the fonts open off the screen's thread).
-    () async {
-      for (final q in [p + ahead, p + 2 * ahead, p - ahead, p + 3 * ahead, p + 4 * ahead]) {
-        await warmMushafPage(q);
-      }
-    }();
+    if (Lite.on.value) {
+      // A weak phone: every font that opens lays out again every line on the screen, and that in the
+      // middle of a turn is what hangs it. Only the pages beside this one are made ready at once; the
+      // far ones wait a moment, until the turn has come to rest.
+      () async {
+        await warmMushafPage(p + ahead);
+        await warmMushafPage(p - ahead);
+      }();
+      _farAhead = ahead;
+      _farTimer ??= Timer(const Duration(milliseconds: 340), () {
+        _farTimer = null;
+        if (!mounted) return;
+        final c = page, a = _farAhead;
+        () async {
+          for (final q in [c + a, c + 2 * a, c - a, c + 3 * a, c + 4 * a]) {
+            await warmMushafPage(q);
+          }
+        }();
+      });
+    } else {
+      () async {
+        for (final q in [p + ahead, p + 2 * ahead, p - ahead, p + 3 * ahead, p + 4 * ahead]) {
+          await warmMushafPage(q);
+        }
+      }();
+    }
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 450), () {
       if (!mounted) return;

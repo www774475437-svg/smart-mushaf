@@ -319,6 +319,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       _saveMistakes();
       if (mounted) setState(() => listening = false);
       if (AppSettings.I.tasChime) AudioCtl.I.chime('stop');
+      if (!mounted) return;
       _summary();
       return;
     }
@@ -393,6 +394,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         },
       );
     }
+    // the page may have been left while the microphone was being made ready
+    if (!mounted) return;
     if (!ready) {
       setState(() => err = 'التعرّف على الصوت غير متاح هنا. جرّب تطبيق الأندرويد، واسمح له باستخدام الميكروفون.');
       return;
