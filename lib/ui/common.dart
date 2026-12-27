@@ -2510,8 +2510,31 @@ class TopMorph extends StatelessWidget {
         transitionOnUserGestures: true,
         createRectTween: (a, b) => RectTween(begin: a, end: b),
         flightShuttleBuilder: _flight,
+        placeholderBuilder: _rest,
         child: child,
       );
+
+  /// While it flies its place here is empty. The system keeps the place empty after that too, under an opened
+  /// page, and fills it only when it flies back; where the page went without a flight (another section was
+  /// chosen from the bar), the marks were gone until the next one. So the place is empty only while a page
+  /// truly moves, and the marks stand in it at all other times.
+  static Widget _rest(BuildContext context, Size size, Widget child) {
+    final r = ModalRoute.of(context);
+    final a = r?.animation, b = r?.secondaryAnimation;
+    return SizedBox.fromSize(
+      size: size,
+      child: a == null || b == null
+          ? child
+          : AnimatedBuilder(
+              animation: Listenable.merge([a, b]),
+              child: child,
+              builder: (_, w) {
+                final still = a.isCompleted && b.isDismissed;
+                return IgnorePointer(ignoring: !still, child: Opacity(opacity: still ? 1 : 0, child: w));
+              },
+            ),
+    );
+  }
 
   static Widget _flight(BuildContext flightContext, Animation<double> animation, HeroFlightDirection dir, BuildContext fromCtx, BuildContext toCtx) {
     final from = (fromCtx.widget as Hero).child;

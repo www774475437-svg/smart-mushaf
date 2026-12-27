@@ -495,7 +495,19 @@ class _HeadedListState extends State<HeadedList> {
   @override
   void initState() {
     super.initState();
-    _sc.addListener(() => _off.value = _sc.hasClients ? _sc.offset : 0);
+    _sc.addListener(_sync);
+  }
+
+  /// The room the ring holds open at the top while the page refreshes: what is under it stands that much
+  /// lower, so the floating search and the small bar must know of it, or they would cover the big title and
+  /// its buttons until the refresh ends.
+  static const double _hold = 64;
+  double _pulled = 0;
+  void _sync() {
+    if (!mounted) return;
+    final o = _sc.hasClients ? _sc.offset : 0.0;
+    final held = _pulled - math.max(0.0, -o) > _hold / 2;
+    _off.value = held ? o - _hold : o;
   }
 
   @override
@@ -530,9 +542,16 @@ class _HeadedListState extends State<HeadedList> {
         slivers: [
           CupertinoSliverRefreshControl(
             refreshTriggerPullDistance: 96,
-            refreshIndicatorExtent: 64,
+            refreshIndicatorExtent: _hold,
             onRefresh: _refresh,
-            builder: (context, mode, pulled, trigger, extent) => _PullMark(mode: mode, t: (pulled / trigger).clamp(0.0, 1.0)),
+            builder: (context, mode, pulled, trigger, extent) {
+              // told after the page is laid out, when the place of the scroll is settled
+              if (pulled != _pulled) {
+                _pulled = pulled;
+                WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+              }
+              return _PullMark(mode: mode, t: (pulled / trigger).clamp(0.0, 1.0));
+            },
           ),
           SliverToBoxAdapter(
             child: SizedBox(
