@@ -2,6 +2,8 @@ name: Chroma Google Play
 
 # «القرآن كروما» على Google Play عبر حساب الخدمة play-upload (بلا مفاتيح).
 # mode=probe: يفحص هل التطبيق موجود في Play Console فقط.
+# mode=tracks: يقرأ ما على كل مسار، ولا يغيّر شيئاً.
+# mode=promote: ينقل آخر نسخة على المسار المغلق (alpha) إلى المسار المختار بلا رفع جديد.
 # mode=upload: صفحة المتجر بكل اللغات (النصوص والأيقونة والصور) وملف AAB من آخر إصدار في quran-chroma على المسار المختار، مع مختبري «تبيان القرآن».
 on:
   workflow_dispatch:
@@ -68,6 +70,19 @@ jobs:
               print('done:', what); return r.json() if r.text else {}
           if os.environ['MODE']=='probe':
               r=s.post(f'{A}/edits'); print('PKG',PKG,r.status_code,r.text[:300]); sys.exit(0)
+          if os.environ['MODE'] in ('tracks','promote'):
+              edit=ok(s.post(f'{A}/edits'),'open edit')['id']; E=f'{A}/edits/{edit}'
+              tr=ok(s.get(f'{E}/tracks'),'read tracks').get('tracks',[])
+              for t in tr: print('TRACK',t['track'],[(x.get('name'),x.get('versionCodes'),x.get('status')) for x in t.get('releases',[])])
+              c=s.get(f"{E}/countryAvailability/production"); print('COUNTRIES production',c.status_code,len((c.json() if c.ok else {}).get('countries',[])),c.text[:200] if not c.ok else '')
+              if os.environ['MODE']=='tracks': s.delete(f'{A}/edits/{edit}'); sys.exit(0)
+              rel=[x for t in tr if t['track']=='alpha' for x in t.get('releases',[]) if x.get('versionCodes')]
+              rel=max(rel,key=lambda x:max(int(v) for v in x['versionCodes']))
+              to=os.environ.get('TRACK') or 'production'
+              ok(s.put(f'{E}/tracks/{to}',json={'track':to,'releases':[{'versionCodes':rel['versionCodes'],'status':os.environ.get('STATUS') or 'draft','releaseNotes':rel.get('releaseNotes',[])}]}),f"{rel['versionCodes']} on {to}")
+              r=s.post(f'{E}:commit')
+              if r.status_code>=300 and 'changesNotSentForReview' in r.text: print('sent, but the review is started by hand in Play Console'); r=s.post(f'{E}:commit?changesNotSentForReview=true')
+              ok(r,'commit'); print('ALL DONE'); sys.exit(0)
           edit=ok(s.post(f'{A}/edits'),'open edit')['id']; E=f'{A}/edits/{edit}'
           print('details:', ok(s.get(f'{E}/details'),'details',False))
           T='qc/docs/store/texts/'
@@ -99,7 +114,7 @@ jobs:
               if st.status_code>=300: print('FAILED start upload',st.status_code,st.text[:1500]); sys.exit(1)
               r=s.put(st.headers['Location'],data=open(aab,'rb'),headers={'Content-Type':'application/octet-stream','Content-Length':str(size)},timeout=3600)
               vc=ok(r,'upload bundle')['versionCode']
-              notes=[{'language':'ar','text':'مظهر زجاجي جديد أرتب وأسرع. حرّك أي نص على الفيديو وكبّره بإصبعيك: الآية والترجمة واسم السورة والقارئ. قصّ المقطع من أوله وآخره. لوحة واحدة للنص والخط واللون. مقاطع جديدة مع كل تحديث. إشعارات مجموعة للمتابعين والإعجابات تختارها من الإعدادات. إصلاحات كثيرة.'},{'language':'en-US','text':'A new glass look, tidier and faster. Move and resize any text on the video with your fingers: the verse, the translation, the surah name and the reciter name. Trim the start and end of your clip. One panel for text, font and colour. Fresh clips every time you refresh. Grouped notifications for followers and likes, which you choose in Settings. Many fixes.'}]
+              notes=[{'language':'ar','text':'إشعارات مجموعة للمتابعين والإعجابات، تختار ما يصلك منها من الإعدادات. ترتيب قائمة القرّاء، وإصلاحات وتحسينات.'},{'language':'en-US','text':'Grouped notifications for new followers and likes: choose what reaches you in Settings. A tidier list of reciters, plus fixes and improvements.'}]
               for status in (os.environ.get('STATUS') or 'draft',):  # التطبيق الجديد في Play «مسودة» حتى تكتمل نماذج المتجر، فلا يقبل إلا إصداراً مسودة
                   r=s.put(f'{E}/tracks/{track}',json={'track':track,'releases':[{'versionCodes':[str(vc)],'status':status,'releaseNotes':notes}]})
                   if ok(r,f'release {vc} on {track} as {status}',False) is not None: break
