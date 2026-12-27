@@ -1,3 +1,4 @@
+import 'kids.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -116,6 +117,8 @@ class HomeScreen extends StatelessWidget {
                 // «أهدافي الأسبوعية» now lives in «التذكيرات» (الإعدادات), as he asked: nothing of it is lost
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
                 const TestsCard(),
+                // «وضع الأطفال»: only in the builds he tries himself on the iPhone
+                const KidsDoor(),
                 if (DateTime.now().weekday == DateTime.friday)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),

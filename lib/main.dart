@@ -1,3 +1,5 @@
+import 'services/kids.dart';
+import 'ui/kids.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide MaterialPageRoute;
@@ -330,6 +332,10 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     wireAsk();
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // a phone the parent locked on the children's road opens on it
+      KidsStore.I.load().then((_) {
+        if (mounted) openKidsIfLocked(context);
+      });
       if (Demo.on) {
         Demo.shoot = (n) => _saveShot(n, ratio: MediaQuery.of(context).devicePixelRatio);
         Demo.run(_show);
