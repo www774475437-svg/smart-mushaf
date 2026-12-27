@@ -133,6 +133,12 @@ const List<List<String>> _spoken = [
 
 dynamic _decode(String s) => jsonDecode(s);
 
+/// Women who recite: MP3Quran lists them among the others, and the app does not show them.
+/// Known by the folder of their files, which is the same in both of its lists.
+const _women = {'rodziah-abdulrahman', 'rogayah-sulong', 'sapinah-mamat'};
+const _womenIds = {'tm:183', 'tm:184', 'tm:185', 'mq:183', 'mq:184', 'mq:185'};
+bool isWomanReciter(String base) => _women.any(base.contains);
+
 class Reciters extends ChangeNotifier {
   Reciters._();
   static final Reciters I = Reciters._();
@@ -187,6 +193,10 @@ class Reciters extends ChangeNotifier {
       }
       _p.setBool('recDef2', true);
     }
+    if (_womenIds.contains(_currentId)) {
+      _currentId = kDefaultReciter;
+      _p.setString('reciter', _currentId);
+    }
     try {
       final raw = _p.getString('customReciters');
       if (raw != null) {
@@ -196,7 +206,7 @@ class Reciters extends ChangeNotifier {
     try {
       final raw = _p.getString('timedReciters');
       if (raw != null) {
-        timed = (jsonDecode(raw) as List).map((e) => Reciter.fromJson(e as Map<String, dynamic>)).toList();
+        timed = (jsonDecode(raw) as List).map((e) => Reciter.fromJson(e as Map<String, dynamic>)).where((r) => !isWomanReciter(r.base)).toList();
       }
     } catch (_) {}
     loadTimed();
@@ -354,7 +364,7 @@ class Reciters extends ChangeNotifier {
       for (final mo in (rm['moshaf'] as List? ?? const [])) {
         final mm = mo as Map<String, dynamic>;
         var server = (mm['server'] as String? ?? '').trim();
-        if (server.isEmpty) continue;
+        if (server.isEmpty || isWomanReciter(server)) continue;
         if (!server.endsWith('/')) server = '$server/';
         if (server.startsWith('http://')) server = server.replaceFirst('http://', 'https://');
         final list = (mm['surah_list'] as String? ?? '')
@@ -384,7 +394,7 @@ class Reciters extends ChangeNotifier {
           final m = e as Map<String, dynamic>;
           var base = ((m['folder_url'] ?? m['server'] ?? '') as String).trim();
           final id = (m['id'] as num?)?.toInt();
-          if (base.isEmpty || id == null) continue;
+          if (base.isEmpty || id == null || isWomanReciter(base)) continue;
           if (!base.endsWith('/')) base = '$base/';
           if (base.startsWith('http://')) base = base.replaceFirst('http://', 'https://');
           out.add(Reciter('tm:$id', ((m['name'] ?? '') as String).trim(), RecKind.timed, base,
