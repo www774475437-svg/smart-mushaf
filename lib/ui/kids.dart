@@ -528,12 +528,15 @@ class _KidsLessonState extends State<KidsLesson> {
   void initState() {
     super.initState();
     _i = widget.debugStep.clamp(0, steps.length - 1);
+    AudioCtl.I.addListener(_onAudio);
     WidgetsBinding.instance.addPostFrameCallback((_) => _enter());
   }
 
   @override
   void dispose() {
     KidsStore.I.spent(_watch.elapsed.inSeconds);
+    AudioCtl.I.removeListener(_onAudio);
+    _hearEnd?.cancel();
     Tts.I.stop();
     if (_listening) _stt.stop();
     if (stage.kind == KidKind.ayah) AudioCtl.I.stop();
@@ -622,8 +625,13 @@ class _KidsLessonState extends State<KidsLesson> {
   Future<void> _speak() async {
     final s = step;
     if (s.kind == 'listen') {
+      // a hearing counts when the ayah has been heard to its end, not when the button is pressed
+      if (_hearing) return;
+      _hearing = true;
+      _wasPlaying = false;
+      _hearEnd?.cancel();
+      _hearEnd = Timer(Duration(seconds: 6 + s.show.length), _heardOnce);
       await AudioCtl.I.playRange(stage.g, stage.g, forceAyah: true);
-      if (mounted) setState(() => _heard++);
       return;
     }
     if (s.speak.isEmpty) return;
@@ -631,8 +639,29 @@ class _KidsLessonState extends State<KidsLesson> {
     if (mounted && s.kind == 'learn') setState(() => _heard++);
   }
 
+  bool _hearing = false, _wasPlaying = false;
+  Timer? _hearEnd;
+
+  void _heardOnce() {
+    if (!_hearing || !mounted) return;
+    _hearing = false;
+    _hearEnd?.cancel();
+    setState(() => _heard++);
+  }
+
+  void _onAudio() {
+    if (!_hearing) return;
+    if (AudioCtl.I.playing) {
+      _wasPlaying = true;
+    } else if (_wasPlaying) {
+      _heardOnce();
+    }
+  }
+
   void _next() {
     Tts.I.stop();
+    _hearing = false;
+    _hearEnd?.cancel();
     if (_i + 1 < steps.length) {
       _i++;
       _enter();
