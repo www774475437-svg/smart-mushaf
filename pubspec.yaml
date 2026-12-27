@@ -65,6 +65,7 @@ flutter:
     - assets/gharib/
     - assets/asr/
     - assets/sounds/
+    - assets/kids/
     - assets/adhan/
     - assets/sym/
   fonts:

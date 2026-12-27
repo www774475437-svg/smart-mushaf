@@ -22,6 +22,12 @@ class LicensesScreen extends StatelessWidget {
       'github.com/openai/whisper'
     ),
     (
+      'Reinjin — Pelafalan Huruf Hijaiyah',
+      'Academic Free License 3.0 (AFL-3.0)',
+      'Recordings of the Arabic letters with fathah, kasrah and dammah, read by students of Pondok Tahfidz Yanbu\'ul Qur\'an Menawan, Kudus. One voice was chosen; the clips were trimmed, levelled and re-encoded, and are heard in the letters lessons.',
+      'huggingface.co/datasets/Reinjin/Pelafalan_Huruf_Hijaiyah'
+    ),
+    (
       'Abdou — quran-asr-tiny',
       'MIT License',
       'A small streaming model for Quran recitation. The model inside this app was further trained by us on recordings of everyday reciters.',

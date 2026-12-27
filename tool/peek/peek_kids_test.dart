@@ -129,6 +129,19 @@ void main() {
     await save('kids_three_pick');
     await open(KidsLesson(index: madd));
     await save('kids_madd_learn');
+    final rule = st.road.indexWhere((s) => s.kind == KidKind.rule);
+    expect(st.road.where((s) => s.kind == KidKind.rule).length, kKidRules.length);
+    // no example of a rule is an example of another: a question about an example has one answer
+    final all = [for (final r in kKidRules) ...r.examples];
+    expect(all.toSet().length, all.length);
+    await open(KidsLesson(index: rule + 2));
+    await save('kids_rule');
+    await open(KidsLesson(index: rule + 2, debugStep: 1));
+    await save('kids_rule_pick');
+    await open(KidsLesson(index: rule + 2, debugStep: 2));
+    await save('kids_rule_name');
+    await open(KidsLesson(index: 10, debugStep: 2));
+    await save('kids_recite');
     st.setCode('1234');
     await open(const KidsParent());
     await save('kids_parent');

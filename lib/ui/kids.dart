@@ -489,7 +489,14 @@ class _Step {
   final List<String> show;
   final String speak, answer;
   final List<String> choices;
-  const _Step(this.kind, this.prompt, {this.show = const [], this.speak = '', this.answer = '', this.choices = const []});
+
+  /// The words shown large, or the choices, are plain words of the app (a rule's name), not Quran.
+  final bool plainShow, plainChoices;
+
+  /// A rule's own words, under its name.
+  final String note;
+  const _Step(this.kind, this.prompt,
+      {this.show = const [], this.speak = '', this.answer = '', this.choices = const [], this.plainShow = false, this.plainChoices = false, this.note = ''});
 }
 
 final RegExp _tashkeel = RegExp('[\u064B-\u0652\u0670\u0640\u06D6-\u06ED\u08F0-\u08F2]');
@@ -552,6 +559,18 @@ class _KidsLessonState extends State<KidsLesson> {
         final part = words.take(8).toList();
         out.add(_Step('order', words.length > 8 ? 'رتّب أول الآية كما سمعتها' : 'رتّب كلمات الآية كما سمعتها', show: part));
       }
+      // then from memory: the phone listens, and counts the words it heard of the ayah
+      out.add(_Step('recite', 'اقرأ الآية من حفظك', show: words, choices: QuranData.I.cleanWords(stage.g)));
+      return out;
+    }
+    if (stage.kind == KidKind.rule) {
+      final r = kKidRules[stage.rule];
+      final rest = [for (var k = 0; k < kKidRules.length; k++) if (k != stage.rule) kKidRules[k]]..shuffle(_rnd);
+      out.add(_Step('rule', r.title, show: r.examples, note: r.note, speak: '${r.title}. ${r.note}'));
+      final ex = r.examples[_rnd.nextInt(r.examples.length)];
+      out.add(_Step('word', 'أيّ مثال فيه ${r.title}؟', show: [r.title], plainShow: true, answer: ex, choices: ([ex, rest[0].examples.first, rest[1].examples.first]..shuffle(_rnd))));
+      final ex2 = r.examples[(r.examples.indexOf(ex) + 1) % r.examples.length];
+      out.add(_Step('word', 'ما حكم التجويد في هذا المثال؟', show: [ex2], answer: r.title, plainChoices: true, choices: ([r.title, rest[2].title, rest[3].title]..shuffle(_rnd))));
       return out;
     }
     final l = kKidLetters[stage.letter];
@@ -619,10 +638,12 @@ class _KidsLessonState extends State<KidsLesson> {
     final s = step;
     if (s.kind == 'order') _order = [for (var k = 0; k < s.show.length; k++) k]..shuffle(_rnd);
     setState(() {});
-    if (s.kind == 'learn' || s.kind == 'pick') _speak();
+    if (s.kind == 'learn' || s.kind == 'pick' || s.kind == 'rule') _speak();
   }
 
   Future<void> _speak() async {
+    // the picture tests have no phone under them to sound anything
+    if (KidsStore.debugOn) return;
     final s = step;
     if (s.kind == 'listen') {
       // a hearing counts when the ayah has been heard to its end, not when the button is pressed
@@ -635,8 +656,24 @@ class _KidsLessonState extends State<KidsLesson> {
       return;
     }
     if (s.speak.isEmpty) return;
-    await Tts.I.speak(s.speak);
-    if (mounted && s.kind == 'learn') setState(() => _heard++);
+    // the teaching voice: a person's recording where there is one (a letter with its fatha, damma or
+    // kasra), and the phone's own voice for what has not been recorded yet
+    for (final part in s.speak.split('، ')) {
+      if (!mounted || step != s) return;
+      final c = _clipOf(part);
+      if (c != null && await AudioCtl.I.clip(c)) continue;
+      await Tts.I.speak(part);
+    }
+  }
+
+  static String? _clipOf(String form) {
+    final m = RegExp('^(.)([\u064E\u064F\u0650])\$').firstMatch(form);
+    if (m == null) return null;
+    final ch = m.group(1) == 'أ' ? 'ا' : m.group(1)!;
+    final i = kKidLetters.indexWhere((l) => l.ch == ch);
+    if (i < 0) return null;
+    final h = const {'\u064E': 'f', '\u064F': 'd', '\u0650': 'k'}[m.group(2)];
+    return 'assets/kids/${(i + 1).toString().padLeft(2, '0')}_$h.mp3';
   }
 
   bool _hearing = false, _wasPlaying = false;
@@ -749,7 +786,22 @@ class _KidsLessonState extends State<KidsLesson> {
         final heard = _bare(r.recognizedWords);
         setState(() => _said = r.recognizedWords);
         final want = step.answer;
-        final hit = heard.replaceAll(' ', '').contains(want) || (want.isNotEmpty && heard.split(' ').any((w) => w.isNotEmpty && w[0] == want[0] && (w.length - want.length).abs() <= 1));
+        var hit = false;
+        if (step.kind == 'recite') {
+          // the words of the ayah heard in their order: seven of every ten are enough for a child
+          final said = normalizeAr(r.recognizedWords).split(' ').where((w) => w.isNotEmpty).toList();
+          var k = 0, got = 0;
+          for (final w in step.choices) {
+            final at = said.indexOf(w, k);
+            if (at >= 0) {
+              got++;
+              k = at + 1;
+            }
+          }
+          hit = step.choices.isNotEmpty && got >= (step.choices.length * 0.7).ceil();
+        } else {
+          hit = heard.replaceAll(' ', '').contains(want) || (want.isNotEmpty && heard.split(' ').any((w) => w.isNotEmpty && w[0] == want[0] && (w.length - want.length).abs() <= 1));
+        }
         if (hit && !_right) {
           setState(() => _right = true);
           _stt.stop();
@@ -762,8 +814,8 @@ class _KidsLessonState extends State<KidsLesson> {
         }
       },
       localeId: 'ar_SA',
-      listenFor: const Duration(seconds: 6),
-      pauseFor: const Duration(seconds: 3),
+      listenFor: Duration(seconds: step.kind == 'recite' ? 8 + step.choices.length * 2 : 6),
+      pauseFor: Duration(seconds: step.kind == 'recite' ? 4 : 3),
     );
   }
 
@@ -851,12 +903,99 @@ class _KidsLessonState extends State<KidsLesson> {
             child: SoftButton(label: tr('التالي'), onTap: _next),
           ),
         ]);
+      case 'rule':
+        return Column(children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+              child: Column(children: [
+                SoftCard(
+                  radius: 26,
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  child: Text(tr(s.note), textAlign: TextAlign.center, style: TextStyle(fontSize: 17, height: 2.0, color: _ink(context), fontWeight: FontWeight.w600)),
+                ),
+                const SizedBox(height: 16),
+                Text(tr('أمثلة من القرآن'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: b)),
+                const SizedBox(height: 8),
+                for (final e in s.show)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: b.withValues(alpha: 0.14))),
+                    child: Text(e, textDirection: TextDirection.rtl, style: _quran(36, color: _ink(context), height: 1.9)),
+                  ),
+              ]),
+            ),
+          ),
+          _speaker(size: 56),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
+            child: SoftButton(label: tr('التالي'), onTap: _next),
+          ),
+        ]);
+      case 'recite':
+        return Column(children: [
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                // the ayah stays covered while he reads from memory, and shows when he has read it
+                child: _right || _tries > 1
+                    ? Text(s.show.join(' '), textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: _quran(s.show.length > 14 ? 28 : 34, color: _ink(context), height: 2.1))
+                    : Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
+                        Text(s.show.first, style: _quran(40, color: softInk(context), height: 2.0)),
+                        Text('  ...', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: softInk(context))),
+                      ]),
+              ),
+            ),
+          ),
+          Pulse(
+            low: 0.92,
+            child: GestureDetector(
+              onTap: _listen,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: _listening ? 104 : 92,
+                height: _listening ? 104 : 92,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _right ? _kGreen : (_listening ? _kRed : b),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 3),
+                  boxShadow: [BoxShadow(color: (_listening ? _kRed : b).withValues(alpha: 0.35), blurRadius: _listening ? 28 : 14, offset: const Offset(0, 5))],
+                ),
+                child: Icon(_right ? Sf.check_rounded : Sf.mic_rounded, size: 40, color: Colors.white),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 26,
+            child: Text(
+              _right ? tr('أحسنت') : (_listening ? tr('أسمعك…') : (_tries > 0 ? tr('لم أسمعها كاملة، حاول مرة أخرى') : tr('اضغط ثم اقرأ'))),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _right ? _kGreen : softInk(context)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
+            child: Opacity(
+              opacity: _tries > 0 && !_right ? 1 : 0,
+              child: IgnorePointer(ignoring: !(_tries > 0 && !_right), child: SoftButton(label: tr('قرأتُها'), soft: true, onTap: _next)),
+            ),
+          ),
+        ]);
       case 'pick':
       case 'word':
         final word = s.kind == 'word';
         return Column(children: [
           const SizedBox(height: 10),
-          if (word) Text(s.show.first, style: _quran(64, color: b, height: 1.4)) else _speaker(),
+          if (!word)
+            _speaker()
+          else if (s.plainShow)
+            Padding(padding: const EdgeInsets.only(top: 10), child: Text(tr(s.show.first), style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: b)))
+          else
+            Text(s.show.first, textDirection: TextDirection.rtl, style: _quran(s.show.first.length > 6 ? 44 : 64, color: b, height: 1.6)),
           const Spacer(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -878,7 +1017,12 @@ class _KidsLessonState extends State<KidsLesson> {
                         border: Border.all(color: _picked == c ? (c == s.answer ? _kGreen : _kRed) : b.withValues(alpha: 0.14), width: _picked == c ? 2.5 : 1.2),
                         boxShadow: isDark(context) ? null : const [BoxShadow(color: Color(0x0F000000), blurRadius: 14, offset: Offset(0, 5))],
                       ),
-                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(c, style: _quran(word ? 40 : 64, color: _ink(context), height: 1.5))),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: s.plainChoices
+                            ? Padding(padding: const EdgeInsets.only(top: 10), child: Text(tr(c), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _ink(context))))
+                            : Text(c, textDirection: TextDirection.rtl, style: _quran(word ? 40 : 64, color: _ink(context), height: 1.5)),
+                      ),
                     ),
                   ),
                 ),

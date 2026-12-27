@@ -675,6 +675,25 @@ class AudioCtl extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// A short recording kept inside the app, by its path (the letters of «وضع الأطفال»). Returns when it
+  /// has sounded; false when it could not be played.
+  Future<bool> clip(String asset) async {
+    try {
+      if (active) await stop();
+      _queue = [];
+      _continue = false;
+      _timing = null;
+      await player.setLoopMode(LoopMode.off);
+      await player.setSpeed(1.0);
+      await player.setAudioSource(AudioSource.asset(asset, tag: MediaItem(id: 'clip:${_tagN++}', title: 'وضع الأطفال', album: 'تبيان القرآن')));
+      await player.play().timeout(const Duration(seconds: 4));
+      await player.stop();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// The whole adhan of a muezzin, from the library, for hearing him before choosing him.
   Future<bool> playAdhan(String id, String name) async {
     try {

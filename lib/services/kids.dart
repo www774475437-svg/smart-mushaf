@@ -55,7 +55,7 @@ const List<KidLetter> kKidLetters = [
 ];
 
 /// What a stage teaches.
-enum KidKind { letter, sound, ayah }
+enum KidKind { letter, sound, ayah, rule }
 
 /// The lessons of the sounds, in the order they are taught: its name, and how a letter is written in it
 /// (one or more pieces to read).
@@ -78,6 +78,30 @@ final List<KidSound> kKidSounds = [
   KidSound('shadda', 'الشدة', 'الحرف المشدّد حرفان: ساكن ثم متحرك', (c) => ['أَ${_b(c)}\u0651\u064E', 'أَ${_b(c)}\u0651\u064F', 'أَ${_b(c)}\u0651\u0650']),
 ];
 
+/// A rule of tajweed: its name, what it says, the mark its stage carries on the road, and words of the
+/// Quran in which it is heard. No example of a rule holds another rule of this list, so a question
+/// about an example has one right answer.
+class KidRule {
+  final String title, note, mark;
+  final List<String> examples;
+  const KidRule(this.title, this.mark, this.note, this.examples);
+}
+
+const List<KidRule> kKidRules = [
+  KidRule('الإظهار', 'نْ', 'تُنطق النون الساكنة أو التنوين واضحة بلا غنّة إذا جاء بعدها حرف من حروف الحلق الستة: ء هـ ع ح غ خ.', ['مِنْ خَوْفٍ', 'مَنْ آمَنَ', 'عَلِيمٌ حَكِيمٌ']),
+  KidRule('الإدغام', 'نْ', 'تدخل النون الساكنة أو التنوين في الحرف الذي بعدها إذا كان من حروف «يرملون»: بغنّة في الياء والنون والميم والواو، وبلا غنّة في اللام والراء.', ['مَن يَقُولُ', 'مِن رَّبِّهِمْ', 'خَيْرًا يَرَهُ']),
+  KidRule('الإقلاب', 'نْ', 'تُقلب النون الساكنة أو التنوين ميمًا مخفاة مع غنّة إذا جاء بعدها حرف الباء.', ['مِنۢ بَعْدِ', 'سَمِيعٌۢ بَصِيرٌ']),
+  KidRule('الإخفاء', 'نْ', 'تُنطق النون الساكنة أو التنوين بين الإظهار والإدغام مع غنّة عند بقية الحروف، وهي خمسة عشر حرفًا.', ['مِن شَرِّ', 'أَنتُمْ', 'مَن كَانَ']),
+  KidRule('الإخفاء الشفوي', 'مْ', 'تُخفى الميم الساكنة مع غنّة إذا جاء بعدها حرف الباء.', ['تَرْمِيهِم بِحِجَارَةٍ', 'رَبَّهُم بِهِمْ']),
+  KidRule('إدغام المثلين', 'مْ', 'تدخل الميم الساكنة في الميم التي بعدها، فتصيران ميمًا واحدة مشدّدة مع غنّة.', ['لَهُم مَّا', 'أَطْعَمَهُم مِّن']),
+  KidRule('الإظهار الشفوي', 'مْ', 'تُنطق الميم الساكنة واضحة بلا غنّة عند كل الحروف غير الباء والميم.', ['لَكُمْ دِينُكُمْ', 'أَلَمْ تَرَ', 'هُمْ فِيهَا']),
+  KidRule('الغنّة', 'نّ', 'صوت يخرج من الأنف في النون والميم المشدّدتين، ومقداره حركتان.', ['إِنَّ', 'ثُمَّ', 'عَمَّ']),
+  KidRule('القلقلة', 'قْ', 'اهتزاز الحرف عند نطقه ساكنًا، وحروفها خمسة مجموعة في قولك «قطب جد».', ['يَدْخُلُونَ', 'الْأَبْتَرُ', 'يَقْطَعُونَ']),
+  KidRule('المد المتصل', 'آ', 'أن يأتي الهمز بعد حرف المد في كلمة واحدة، فيُمدّ أربع حركات أو خمسًا.', ['جَاءَ', 'السَّمَاءِ', 'سُوءَ']),
+  KidRule('المد المنفصل', 'آ', 'أن يكون حرف المد في آخر الكلمة والهمز في أول الكلمة التي بعدها، فيُمدّ عند حفص أربع حركات أو خمسًا.', ['يَا أَيُّهَا', 'مَا أَغْنَى']),
+  KidRule('لام اسم الله', 'لّ', 'تُفخَّم اللام في اسم «الله» إذا كان قبلها فتح أو ضم، وتُرقَّق إذا كان قبلها كسر.', ['قَالَ اللَّهُ', 'نَصْرُ اللَّهِ', 'بِسْمِ اللَّهِ']),
+];
+
 /// One stage of the road.
 class KidStage {
   final int index;
@@ -92,17 +116,21 @@ class KidStage {
   /// The ayah of an ayah stage.
   final int g;
 
+  /// The rule (index in [kKidRules]) of a tajweed stage.
+  final int rule;
+
   /// The first stage of a group shows the group's name on the road.
   final String? group;
 
   /// The last stage of a group: finishing it gives a gift.
   final bool gift;
-  const KidStage(this.index, this.kind, {this.letter = 0, this.sound = 0, this.g = 0, this.group, this.gift = false});
+  const KidStage(this.index, this.kind, {this.letter = 0, this.sound = 0, this.g = 0, this.rule = 0, this.group, this.gift = false});
 
   String get title => switch (kind) {
         KidKind.letter => 'حرف ${kKidLetters[letter].name}',
         KidKind.sound => '${kKidLetters[letter].ch}  ${kKidSounds[sound].title}',
         KidKind.ayah => '${surahName(QuranData.I.ayahs[g].s)} ${QuranData.I.ayahs[g].a}',
+        KidKind.rule => kKidRules[rule].title,
       };
 
   /// What the round mark of the stage shows on the road.
@@ -110,6 +138,7 @@ class KidStage {
         KidKind.letter => kKidLetters[letter].ch,
         KidKind.sound => kKidSounds[sound].forms(kKidLetters[letter].ch).first,
         KidKind.ayah => '${QuranData.I.ayahs[g].a}',
+        KidKind.rule => kKidRules[rule].mark,
       };
 }
 
@@ -145,6 +174,14 @@ List<KidStage> buildKidRoad() {
     for (var f = 0; f < 28; f += 7) {
       seven(KidKind.sound, k, f, '${kKidSounds[k].title} ${f ~/ 7 + 1}');
     }
+  }
+  // the rules of tajweed, six at a time, each six followed by a surah like the rest
+  for (var f = 0; f < kKidRules.length; f += 6) {
+    final to = (f + 6).clamp(0, kKidRules.length);
+    for (var r = f; r < to; r++) {
+      out.add(KidStage(out.length, KidKind.rule, rule: r, group: r == f ? 'التجويد ${f ~/ 6 + 1}' : null, gift: r == to - 1));
+    }
+    surah();
   }
   while (si < surahs.length) {
     surah();
