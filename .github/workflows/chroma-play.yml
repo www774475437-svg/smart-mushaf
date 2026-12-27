@@ -74,7 +74,6 @@ jobs:
               edit=ok(s.post(f'{A}/edits'),'open edit')['id']; E=f'{A}/edits/{edit}'
               tr=ok(s.get(f'{E}/tracks'),'read tracks').get('tracks',[])
               for t in tr: print('TRACK',t['track'],[(x.get('name'),x.get('versionCodes'),x.get('status')) for x in t.get('releases',[])])
-              c=s.get(f"{E}/countryAvailability/production"); print('COUNTRIES production',c.status_code,len((c.json() if c.ok else {}).get('countries',[])),c.text[:200] if not c.ok else '')
               if os.environ['MODE']=='tracks': s.delete(f'{A}/edits/{edit}'); sys.exit(0)
               rel=[x for t in tr if t['track']=='alpha' for x in t.get('releases',[]) if x.get('versionCodes')]
               rel=max(rel,key=lambda x:max(int(v) for v in x['versionCodes']))
