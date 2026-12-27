@@ -54,7 +54,22 @@ jobs:
         run: |
           if [ -z "$ASC_KEY_P8" ]; then echo "ready=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 -m pip install pyjwt cryptography --break-system-packages -q || python3 -m pip install pyjwt cryptography -q
-          python3 tool/library_asc.py
+          APPLE_PUSH=1 python3 tool/library_asc.py
+          python3 - <<'PY'
+          # links of the sheikh's site that open in the app
+          import json, os, time, urllib.request, urllib.error, jwt
+          e = os.environ
+          tok = jwt.encode({'iss': e['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 900, 'aud': 'appstoreconnect-v1'}, e['ASC_KEY_P8'], algorithm='ES256', headers={'kid': e['ASC_KEY_ID']})
+          def api(m, path, body=None):
+              r = urllib.request.Request('https://api.appstoreconnect.apple.com/v1' + path, method=m, data=json.dumps(body).encode() if body else None, headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+              return json.loads(urllib.request.urlopen(r, timeout=60).read() or b'{}')
+          b = [x for x in api('GET', '/bundleIds?limit=50&filter[identifier]=' + e['BUNDLE_ID'])['data'] if x['attributes']['identifier'] == e['BUNDLE_ID']][0]['id']
+          have = {c['attributes']['capabilityType'] for c in api('GET', f'/bundleIds/{b}/bundleIdCapabilities')['data']}
+          print('capabilities:', sorted(have))
+          if 'ASSOCIATED_DOMAINS' not in have:
+              api('POST', '/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'ASSOCIATED_DOMAINS'}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': b}}}}})
+              print('Associated domains enabled')
+          PY
 
       - name: Signing certificate and profile
         if: steps.asc.outputs.ready == '1'
@@ -105,6 +120,7 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath build/ios/archive/Runner.xcarchive $SIGN archive 2>&1 \
             | grep -E "error:|ARCHIVE|BUILD" | head -80
           test -d build/ios/archive/Runner.xcarchive
+          echo "what the app is allowed:"; codesign -d --entitlements :- build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app 2>/dev/null | grep -oE "aps-environment|associated-domains|applinks:[^<]*" | sort -u
           if [ "$SIGN_IN_BUILD" = "1" ]; then
             cat > "$RUNNER_TEMP/eo.plist" <<EOF2
           <?xml version="1.0" encoding="UTF-8"?>
