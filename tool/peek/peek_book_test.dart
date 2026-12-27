@@ -319,7 +319,12 @@ void main() {
       expect(a.shotFor('كيف أسمّع حفظي؟')?.$1, 'tasmee');
       expect(a.shotFor('كيف أغيّر القارئ؟')?.$1, 'listen');
       expect(a.shotFor('ما حكم كذا؟'), isNull);
-      expect(a.shotNow?.$1, 'ayah');
+      // the picture is offered only where he asks the way to something in the app
+      expect(AskStore.asksWay('كيف أفتح التفسير؟'), true);
+      expect(AskStore.asksWay('أين أجد الأذكار'), true);
+      expect(AskStore.asksWay('ما معنى يتخافتون'), false);
+      expect(AskStore.asksWay('الله يحفظك'), false);
+      expect(AskStore.asksWay('لماذا'), false);
       await open(const AskScreen());
       await save('ask_talk');
       await open(const AskScreen(), dark: true);

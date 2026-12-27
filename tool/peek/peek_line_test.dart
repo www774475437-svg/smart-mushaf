@@ -14,6 +14,7 @@ import 'package:smart_mushaf/ui/settings_screen.dart';
 import 'package:smart_mushaf/ui/about_screen.dart';
 import 'package:smart_mushaf/data/kutub.dart';
 import 'package:smart_mushaf/data/layout.dart';
+import 'package:smart_mushaf/data/riwaya_hand.dart';
 import 'package:smart_mushaf/data/quran.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
@@ -53,6 +54,8 @@ void main() {
       } catch (_) {}
       await QuranData.I.load();
       await MushafLayout.I.load();
+      // these pictures are of the bar and the page's edges: the page is written at once, as before
+      RiwayaHand.debugWrite = true;
       await _font('Tajawal', ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Medium.ttf', 'assets/fonts/Tajawal-Bold.ttf']);
       await _font('UthmanicHafs', ['assets/fonts/UthmanicHafs.ttf']);
       // the app's marks are drawn from the icon set's own letters

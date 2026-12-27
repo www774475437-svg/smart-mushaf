@@ -389,13 +389,15 @@ class _SheikhPageState extends State<SheikhPage> with AutomaticKeepAliveClientMi
     final brown = brownOf(context);
     final soft = softInk(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final ink = Theme.of(context).colorScheme.onSurface;
     Widget stat(String n, String t) => Expanded(
           child: Column(children: [
-            Text(n, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 1),
-            Text(t, style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600)),
+            Text(n, style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.w800, height: 1.25)),
+            const SizedBox(height: 2),
+            Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 11.5, fontWeight: FontWeight.w600)),
           ]),
         );
+    Widget rule() => Container(width: 1, height: 30, color: ink.withValues(alpha: 0.08));
     Widget section(String title, IconData icon, Widget child) => Container(
           margin: const EdgeInsets.only(top: 12),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -411,35 +413,45 @@ class _SheikhPageState extends State<SheikhPage> with AutomaticKeepAliveClientMi
           ]),
         );
     return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, bottom + 40), children: [
-      // the head: dark like the app's own cards, his mark of gold, his name, his stars and his numbers
-      Container(
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF16130F)]),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: const Color(0x40D9BC70)),
-        ),
+      // the head, light as every page of the app: his mark, his name and his stars on the page's own ground;
+      // under them the two buttons as the app's buttons are (the one that books first), then his numbers
+      // in one white strip, a hair between each
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
         child: Column(children: [
-          SheikhMark(s, size: 72, onDark: true),
+          SheikhMark(s, size: 84),
           const SizedBox(height: 12),
-          Text(s.name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.4)),
+          Text(s.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.4)),
           if (s.riwaya.isNotEmpty)
-            Text(s.riwaya, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          FutureBuilder<(double, int)>(future: _stars, builder: (_, v) => StarsRow(v.data?.$1 ?? 0, v.data?.$2 ?? 0, size: 15)),
-          const SizedBox(height: 16),
-          Row(children: [
-            FutureBuilder<int>(future: _fol, builder: (_, v) => stat(ar(v.data ?? 0), tr('متابع'))),
-            stat(ar(s.used), tr('طالب')),
-            stat(ar(s.grads), tr('ختموا')),
-            stat(ar(s.left), tr('مقعد متاح')),
-          ]),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: _FollowButton(s: s, onChange: _refresh)),
-            const SizedBox(width: 10),
-            Expanded(child: _JoinButton(s: s)),
-          ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Text(s.riwaya, textAlign: TextAlign.center, style: TextStyle(color: soft, fontSize: 13.5, fontWeight: FontWeight.w600)),
+            ),
+          const SizedBox(height: 6),
+          FutureBuilder<(double, int)>(future: _stars, builder: (_, v) => StarsRow(v.data?.$1 ?? 0, v.data?.$2 ?? 0, color: brown, size: 15)),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      if (mc.showPay)
+        Row(children: [
+          Expanded(child: _JoinButton(s: s)),
+          const SizedBox(width: 10),
+          Expanded(child: _FollowButton(s: s, onChange: _refresh)),
+        ])
+      else
+        _FollowButton(s: s, onChange: _refresh),
+      Container(
+        margin: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+        child: Row(children: [
+          FutureBuilder<int>(future: _fol, builder: (_, v) => stat(ar(v.data ?? 0), tr('متابع'))),
+          rule(),
+          stat(ar(s.used), tr('طالب')),
+          rule(),
+          stat(ar(s.grads), tr('ختموا')),
+          rule(),
+          stat(ar(s.left), tr('مقعد متاح')),
         ]),
       ),
       // the days of the subscription: said plainly before anything is paid
@@ -551,7 +563,7 @@ class _FollowButton extends StatelessWidget {
           return _GlowButton(
             label: tr(on ? 'تتابعه' : 'تابِع'),
             icon: on ? Sf.check_rounded : Sf.add_rounded,
-            filled: !on,
+            filled: false,
             onTap: () async {
               if (!await _signed(context)) return;
               HapticFeedback.selectionClick();
@@ -608,7 +620,8 @@ class _JoinButton extends StatelessWidget {
   }
 }
 
-/// The two buttons under the sheikh's name: light gold on the dark card, or clear glass once chosen.
+/// The two buttons under the sheikh's name, the app's own: the dark one for what is asked of him now,
+/// the clear one beside it.
 class _GlowButton extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -616,30 +629,7 @@ class _GlowButton extends StatelessWidget {
   final VoidCallback onTap;
   const _GlowButton({required this.label, required this.icon, required this.filled, required this.onTap});
   @override
-  Widget build(BuildContext context) => Pulse(
-        low: 0.95,
-        child: Material(
-          color: filled ? const Color(0xFFE9CF8E) : Colors.white.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(24),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: onTap,
-            child: SizedBox(
-              height: 46,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(icon, size: 19, color: filled ? const Color(0xFF2A2318) : Colors.white),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: filled ? const Color(0xFF2A2318) : Colors.white)),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => SoftButton(label: label, icon: icon, soft: !filled, height: 50, onTap: onTap);
 }
 
 class _PostCard extends StatefulWidget {

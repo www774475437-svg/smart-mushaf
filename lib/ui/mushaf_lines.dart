@@ -152,13 +152,18 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final f = l.fam(widget.page);
     if (_asked == f) return;
     _asked = f;
-    l.ensureFont(widget.page).then((ok) {
+    l.ensureFont(widget.page).timeout(const Duration(seconds: 8), onTimeout: () => false).then((ok) {
       if (mounted) {
         if (!ok && _asked == f) _asked = null;
+        // its own letters cannot be had now (the first print with no net): it is written as before
+        if (!ok) _fontGone = f;
         setState(() {});
       }
     });
   }
+
+  /// The page font that could not be opened: only then is the page written in the plain letters.
+  String? _fontGone;
 
   /// Natural width of each line at font size 100.
   List<double> _measure(List<LLine> lines, String font, bool glyphs) => _measureFor(widget.page, lines, font, glyphs);
@@ -235,6 +240,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final lines = lay.pages[page - 1];
     if (lay.glyphsShown && !lay.fontReady(page)) _loadFont();
     final glyphs = lay.glyphsShown && lay.fontReady(page);
+    // The page is never written in other letters while its own are being opened: for that blink it
+    // waits, empty and quiet, and then comes as the printed page, so nothing changes under the eye.
+    final fontWait = lay.glyphsShown && !glyphs && _fontGone != lay.fam(page) && !RiwayaHand.debugWrite;
     final night = st.theme == ReadTheme.night;
     // two fingers bring the page closer: its words flow again, larger, and the page scrolls down.
     // The tajweed colours come with it, or always, as chosen in the reading options.
@@ -304,6 +312,15 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final wirdOn = widget.showInfo && widget.recite == null && (wr.active || wr.glowing);
 
     final body = LayoutBuilder(builder: (context, c) {
+      if (fontWait) {
+        return SizedBox(
+          width: c.maxWidth.isFinite ? c.maxWidth : null,
+          height: c.maxHeight.isFinite ? c.maxHeight : MediaQuery.of(context).size.height * 0.78,
+          // the print kept inside the app opens in a blink: nothing at all is shown for it. The first
+          // print comes from the net, which may take a moment: there a faint mark that it is coming
+          child: lay.edition == 1 ? _HandWait(failed: false, ink: col.text, onRetry: () {}, onWrite: () {}) : null,
+        );
+      }
       if (handWait) {
         return _HandWait(
           failed: _handFailed == hKey,

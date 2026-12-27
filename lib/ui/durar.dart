@@ -336,7 +336,7 @@ class _DurarMiniState extends State<DurarMini> {
             child: PageView.builder(
               controller: _pc,
               scrollDirection: Axis.vertical,
-              physics: const ClampingScrollPhysics(),
+              physics: const _QuickTurn(parent: ClampingScrollPhysics()),
               itemCount: widget.items.length,
               itemBuilder: (c, i) => Container(
                 clipBehavior: Clip.hardEdge,
@@ -365,6 +365,20 @@ class _DurarMiniState extends State<DurarMini> {
       );
     });
   }
+}
+
+/// The quotes turn as the mushaf's pages do: closely under the finger, settling quickly and firmly. The
+/// stock turn came to its place and then crept the last little way slowly, which read as a stutter.
+class _QuickTurn extends PageScrollPhysics {
+  const _QuickTurn({super.parent});
+  @override
+  _QuickTurn applyTo(ScrollPhysics? ancestor) => _QuickTurn(parent: buildParent(ancestor));
+  @override
+  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.4, stiffness: 420, ratio: 1.0);
+  @override
+  double get minFlingVelocity => 60;
+  @override
+  double get dragStartDistanceMotionThreshold => 2;
 }
 
 /// One quote in the list.

@@ -10,6 +10,7 @@ import '../services/settings.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:path_provider/path_provider.dart';
 import '../services/err_log.dart';
 import '../services/share.dart';
@@ -242,6 +243,7 @@ class _ChromaPageState extends State<ChromaPage> {
     final p = _c.platform;
     if (p is AndroidWebViewController) {
       p.setMediaPlaybackRequiresUserGesture(false);
+      p.setOnShowFileSelector(_pickForPage);
       final id = _webId = p.webViewIdentifier;
       // the page's end must not be the app's end: the guard stands before the page opens
       final c = _c;
@@ -254,6 +256,41 @@ class _ChromaPageState extends State<ChromaPage> {
       return;
     }
     _c.loadRequest(widget.url);
+  }
+
+  /// On Android the page's own «choose a picture» opens nothing unless the app answers it (the iPhone
+  /// opens its own window): the phone's picker is opened here, and what he chose is handed to the page.
+  /// Pictures and videos; a page that asks for another kind of file gets nothing, as before.
+  Future<List<String>> _pickForPage(FileSelectorParams q) async {
+    try {
+      final want = q.acceptTypes.join(',').toLowerCase();
+      final image = want.contains('image');
+      final video = want.contains('video') && !want.contains('audio');
+      if (!image && !video) return const [];
+      final many = q.mode == FileSelectorMode.openMultiple;
+      final pk = ImagePicker();
+      final got = <XFile>[];
+      if (image && video) {
+        if (many) {
+          got.addAll(await pk.pickMultipleMedia());
+        } else {
+          final x = await pk.pickMedia();
+          if (x != null) got.add(x);
+        }
+      } else if (video) {
+        final x = await pk.pickVideo(source: ImageSource.gallery);
+        if (x != null) got.add(x);
+      } else if (many) {
+        got.addAll(await pk.pickMultiImage());
+      } else {
+        final x = await pk.pickImage(source: ImageSource.gallery);
+        if (x != null) got.add(x);
+      }
+      return [for (final x in got) Uri.file(x.path).toString()];
+    } catch (e, st) {
+      ErrLog.note('chroma pick: $e', st);
+      return const [];
+    }
   }
 
   /// After a day, after three days, and from the tenth day once every day.

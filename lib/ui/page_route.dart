@@ -108,13 +108,21 @@ class InPlacePage extends StatelessWidget {
           scale = 1 - 0.14 * p;
           dx = (rtl ? -1 : 1) * p * MediaQuery.sizeOf(context).width * 0.42;
           opacity = (1 - math.max(0.0, p - 0.7) / 0.3).clamp(0.0, 1.0);
+        } else if (primary.status == AnimationStatus.reverse) {
+          // going back: the way it came, the other way round, and in one move from the first moment.
+          // It clears at once while it settles back a touch (it used to shrink first, whole and in
+          // sight, and only then clear: two moves, which read as a waver)
+          final p = 1 - v;
+          scale = lerpDouble(1.0, 0.94, Curves.easeOut.transform(p))!;
+          opacity = 1 - Curves.easeOut.transform((p / 0.55).clamp(0.0, 1.0));
         } else {
-          final c = (primary.status == AnimationStatus.reverse ? Curves.easeInCubic : _grow).transform(v);
-          scale = lerpDouble(0.9, 1.0, c)!;
+          scale = lerpDouble(0.9, 1.0, _grow.transform(v))!;
           opacity = Curves.easeOut.transform((v / 0.55).clamp(0.0, 1.0));
         }
-        // the page under the one opening: settles back a little and dims
-        final under = Curves.easeOut.transform(u);
+        // the page under the one opening: settles back a little and dims. When the page over it goes,
+        // it comes forward the same way: quick to start and soft to rest (not gathering speed into a stop)
+        final finger = byFinger || (Navigator.maybeOf(context)?.userGestureInProgress ?? false);
+        final under = secondary.status == AnimationStatus.reverse && !finger ? 1 - Curves.easeOut.transform(1 - u) : Curves.easeOut.transform(u);
         final back = 1 - 0.05 * under;
         return Stack(fit: StackFit.passthrough, children: [
           Transform(

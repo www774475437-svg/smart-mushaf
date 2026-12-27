@@ -369,8 +369,27 @@ class _MushafScreenState extends State<MushafScreen> {
 
   bool _sliding = false;
 
+  int _jumpSeq = 0;
+
+  /// A far page is opened once its own letters are in hand (a blink), so it is never seen without
+  /// them: the page he was on stays in sight until then. A newer move, or his own turn, drops it.
+  void _jumpReady(int p) {
+    final lay = MushafLayout.I;
+    final seq = _jumpSeq;
+    final ps = [p, if (_spread) p + 1, if (_spread) p - 1].where((x) => x >= 1 && x <= 604).toList();
+    if (AppSettings.I.books.isNotEmpty || !lay.ready || !lay.glyphsShown || ps.every(lay.fontReady)) {
+      _pc.jumpToPage(_ix(p));
+      return;
+    }
+    Future.wait([for (final x in ps) warmMushafPage(x)]).timeout(const Duration(milliseconds: 1200), onTimeout: () => const <void>[]).whenComplete(() {
+      if (!mounted || seq != _jumpSeq || !_pc.hasClients) return;
+      _pc.jumpToPage(_ix(p));
+    });
+  }
+
   void _goTo(int p, {bool animate = true}) {
     p = p.clamp(1, 604);
+    _jumpSeq++;
     // the place is kept at once, whatever way he came here and whether he leaves or stays
     UserStore.I.setLastPage(p);
     if (AppSettings.I.scrollMode && AppSettings.I.books.isEmpty) {
@@ -387,7 +406,7 @@ class _MushafScreenState extends State<MushafScreen> {
       if (animate && (p - page).abs() <= 3) {
         _pc.animateToPage(_ix(p), duration: const Duration(milliseconds: 420), curve: Curves.easeInOut);
       } else {
-        _pc.jumpToPage(_ix(p));
+        _jumpReady(p);
       }
     }
     _setPage(p);
@@ -810,7 +829,11 @@ class _MushafScreenState extends State<MushafScreen> {
       key: ValueKey(_spread ? 'pages2' : 'pages'),
       controller: _pc,
       itemCount: 604,
-      onPageChanged: (i) => _setPage(i + 1),
+      onPageChanged: (i) {
+        // his own turn: a far move still waiting for its page is dropped
+        _jumpSeq++;
+        _setPage(i + 1);
+      },
       allowImplicitScrolling: true,
       // the open mushaf rests on a pair of pages, and a turn goes on by two
       padEnds: !_spread,

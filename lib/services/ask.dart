@@ -14,6 +14,7 @@ import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import 'ask_guide.dart';
 import 'cloud.dart';
+import 'err_log.dart';
 import 'notify.dart';
 import 'settings.dart';
 
@@ -284,7 +285,25 @@ class AskStore extends ChangeNotifier {
     for (var k = i; k < msgs.length; k++) {
       if (msgs[k].pic.isNotEmpty) return null;
     }
-    return shotFor(msgs[i].text);
+    // only where he asks the way to something in the app. A question about an ayah or its meaning, a
+    // greeting, a word of thanks: their answer needs no picture of a page, and none is offered
+    final m = msgs[i];
+    if (m.g != null || !asksWay(m.text)) return null;
+    return shotFor(m.text);
+  }
+
+  static const _wayWords = [
+    'كيف', 'أين', 'وين', 'فين', 'طريقة', 'كيفية', 'خطوات', 'مكان', 'زر', 'أفتح', 'افتح', 'فتح', 'أجد', 'ألقى', 'أغيّر', 'تغيير',
+    'أفعّل', 'تفعيل', 'أشغّل', 'تشغيل', 'أوقف', 'إيقاف', 'أضيف', 'إضافة', 'أحذف', 'حذف', 'أضبط', 'ضبط', 'إعدادات', 'دلّني', 'أرني', 'اشرح',
+  ];
+
+  /// True when the question asks how or where something is done in the app.
+  static bool asksWay(String q) {
+    final n = normalizeAr(q);
+    for (final w in _wayWords) {
+      if (n.contains(normalizeAr(w))) return true;
+    }
+    return false;
   }
 
   /// Shows that picture in the talk, by the app itself: no assistant is asked, and nothing is counted.
@@ -714,7 +733,7 @@ class AskStore extends ChangeNotifier {
       return;
     }
     String? answer;
-    var failed = '';
+    var failed = '', seen = '';
     try {
       final ctx = at == null ? _surahCtx(q) : await _ctx(at, q);
       final said = [for (final m in talk.msgs) if (!m.own) m];
@@ -749,12 +768,15 @@ class AskStore extends ChangeNotifier {
           _left = (j['left'] as num?)?.toInt();
           _countOne();
         } else {
-          failed = j is Map ? '${j['error'] ?? 'net'}' : 'net';
+          // the server was reached and answered, with no answer in it: that is not his internet
+          failed = j is Map ? '${j['error'] ?? 'empty'}' : 'empty';
+          seen = 'http ${r.statusCode}';
           if (j is Map && j['cap'] is num) cap = (j['cap'] as num).toInt();
         }
       }
-    } catch (_) {
+    } catch (e) {
       failed = 'net';
+      seen = e.runtimeType.toString();
     }
     // cut off because he left the app while it was on its way: asked once more when he is back
     if (failed == 'net' && !again && !_here) {
@@ -772,6 +794,10 @@ class AskStore extends ChangeNotifier {
       return;
     }
     _hold(false);
+    // why no answer came is kept for the developer's page of faults: the cause alone, nothing he wrote
+    if (!const {'auth', 'limit', 'off', 'soon'}.contains(failed) && (failed != 'net' || _here)) {
+      ErrLog.note('اسأل تبيان لم يُجب: $failed${seen.isEmpty ? '' : ' ($seen)'}', null);
+    }
     // the assistant could not be reached: a plain word why, and what the app's own guide says
     final why = switch (failed) {
       'auth' => 'ادخل بحسابك من «المزيد» ليجيبك المساعد الذكي.',
@@ -779,8 +805,11 @@ class AskStore extends ChangeNotifier {
       'off' => 'المساعد الذكي متوقف الآن.',
       'soon' => 'المساعد الذكي لم يُفعَّل بعد، وسيعمل قريبًا إن شاء الله. إلى ذلك الحين أدلّك من دليل التطبيق على ما فيه وأزراره.',
       // the server was reached, and the model behind it did not answer: not the reader's internet
-      'ai' => 'المساعد الذكي لم يُجب الآن، والعطل من خادمه لا من اتصالك. أعد المحاولة بعد قليل.',
-      _ => 'تعذّر الوصول إلى المساعد الذكي الآن. تأكد من الإنترنت ثم أعد المحاولة.',
+      'empty' => 'لم أجد جوابًا لهذا. اسألني عن شيء في التطبيق، أو عن معنى آية أو كلمة.',
+      // the phone itself could not finish the asking: no connection, or it took too long
+      'net' => 'تعذّر الوصول إلى المساعد الذكي الآن. تأكد من الإنترنت ثم أعد المحاولة.',
+      // the server was reached, and it or the model behind it did not answer: not the reader's internet
+      _ => 'المساعد الذكي لم يُجب الآن، والعطل من خادمه لا من اتصالك. أعد المحاولة بعد قليل.',
     };
     final near = failed == 'limit' ? const <String>[] : guideFor(q);
     _came(talk, AskMsg(false, near.isEmpty ? why : '$why\n\nومن دليل التطبيق:\n${near.map((e) => '- $e').join('\n')}', _now, own: true));

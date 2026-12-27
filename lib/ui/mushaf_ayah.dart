@@ -66,10 +66,15 @@ class MushafAyah extends StatefulWidget {
 class _MushafAyahState extends State<MushafAyah> {
   final Set<String> _asked = {};
 
+  /// What could not be opened: only then is the ayah written in the plain letters.
+  final Set<String> _gone = {};
+
   void _ask(String key, Future<bool> Function() load) {
     if (!_asked.add(key)) return;
-    load().then((ok) {
-      if (ok && mounted) setState(() {});
+    load().timeout(const Duration(seconds: 8), onTimeout: () => false).then((ok) {
+      if (!mounted) return;
+      if (!ok) _gone.add(key);
+      setState(() {});
     });
   }
 
@@ -98,20 +103,25 @@ class _MushafAyahState extends State<MushafAyah> {
     final n = part.length;
     final fs = u == null ? widget.size : u * (n <= 4 ? 0.118 : n <= 7 ? 0.1 : n <= 10 ? 0.088 : 0.078);
     var glyphs = !widget.plain && lay.ready && lay.qcf && part.isNotEmpty && part.every((e) => e.$2.c.isNotEmpty);
+    // the mushaf's own letters are on their way (a blink): the ayah is not shown in other letters
+    // meanwhile and then changed under the eye; it keeps its place and comes as it is written
+    var coming = false;
     if (glyphs) {
       for (final p in {for (final e in part) e.$1}) {
         if (!lay.fontReady(p)) {
           glyphs = false;
-          _ask('f${lay.fam(p)}', () => lay.ensureFont(p));
+          final key = 'f${lay.fam(p)}';
+          _ask(key, () => lay.ensureFont(p));
+          if (!_gone.contains(key)) coming = true;
         }
       }
     }
     if (!glyphs) {
-      // the same ayah in the app's Quran letters, until the mushaf's own are open
+      // the same ayah in the app's Quran letters, where the mushaf's own cannot be had
       final ws = ay.text.split(' ').where((x) => x.isNotEmpty).toList();
       final shown = (widget.chunk >= 0 && body.length > widget.per && ws.length == body.length) ? ws.sublist(from, to) : ws;
       final last = to >= body.length;
-      return Text.rich(
+      final written = Text.rich(
         TextSpan(children: [
           TextSpan(text: shown.join(' ')),
           if (last) TextSpan(text: ' ${ayahMark(ay.a)}', style: TextStyle(color: mark)),
@@ -120,6 +130,7 @@ class _MushafAyahState extends State<MushafAyah> {
         textDirection: TextDirection.rtl,
         style: TextStyle(fontFamily: quranFont(), fontSize: fs * (u == null ? 0.9 : 0.72), height: 1.9, color: widget.ink),
       );
+      return coming ? Opacity(opacity: 0, child: written) : written;
     }
     final pages = {for (final e in part) e.$1};
     var taj = widget.tajweed;
