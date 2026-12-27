@@ -656,7 +656,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         flush();
         final colz = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: blocks);
         // in page turning the closer page scrolls inside its own leaf; in the long scroll it simply grows
-        return widget.compact ? colz : SingleChildScrollView(padding: const EdgeInsets.only(top: 6, bottom: 150), child: colz);
+        return widget.compact ? colz : _SoftScroll(ground: col.bg, child: colz);
       }
       if (hand) {
         final vb = hInfo!.vb;
@@ -917,6 +917,67 @@ class _HandWait extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The page drawn closer scrolls inside its own leaf: its lines melt softly into the page's own colour above and
+/// below, with no edge that cuts the words.
+class _SoftScroll extends StatefulWidget {
+  final Color ground;
+  final Widget child;
+  const _SoftScroll({required this.ground, required this.child});
+  @override
+  State<_SoftScroll> createState() => _SoftScrollState();
+}
+
+class _SoftScrollState extends State<_SoftScroll> {
+  final _c = ScrollController();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _veil(bool top, double t) => Positioned(
+        top: top ? 0 : null,
+        bottom: top ? null : 0,
+        left: 0,
+        right: 0,
+        height: 46,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: t,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+                  end: top ? Alignment.bottomCenter : Alignment.topCenter,
+                  colors: [widget.ground, widget.ground.withValues(alpha: 0.72), widget.ground.withValues(alpha: 0)],
+                  stops: const [0, 0.38, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(child: SingleChildScrollView(controller: _c, padding: const EdgeInsets.only(top: 6, bottom: 150), child: widget.child)),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (_, __) {
+                final p = _c.hasClients && _c.position.hasContentDimensions ? _c.position : null;
+                final off = p?.pixels ?? 0.0;
+                final left = p == null ? 1000.0 : p.maxScrollExtent - off;
+                // at the very head of the page nothing is veiled: its first line shows whole
+                return Stack(children: [_veil(true, (off / 40).clamp(0.0, 1.0)), _veil(false, (left / 40).clamp(0.0, 1.0))]);
+              },
+            ),
+          ),
+        ),
+      ]);
 }
 
 /// Gets a page ready before it is reached: its font is loaded and its lines measured, so the

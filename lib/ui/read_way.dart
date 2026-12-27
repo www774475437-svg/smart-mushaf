@@ -16,7 +16,7 @@ class ReadWayAnim extends StatefulWidget {
 }
 
 class _ReadWayAnimState extends State<ReadWayAnim> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
   @override
   void dispose() {
     _c.dispose();
@@ -61,8 +61,8 @@ class _WayPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // rest on the page, then move to the next
-    final m = Curves.easeInOutCubic.transform(((t - 0.5) / 0.5).clamp(0.0, 1.0));
+    // it moves from the first moment it is seen, then rests a little on the page it came to
+    final m = Curves.easeInOut.transform((t / 0.62).clamp(0.0, 1.0));
     final r = Offset.zero & size;
     canvas.save();
     canvas.clipRRect(RRect.fromRectAndRadius(r.inflate(1), const Radius.circular(6)));

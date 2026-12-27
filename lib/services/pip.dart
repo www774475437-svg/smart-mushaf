@@ -27,6 +27,12 @@ class NativePip {
   static bool _wired = false;
   static bool active = false;
 
+  /// «المشاهدة» is open and may go to the floating window when the app is left. Only then, or while the window
+  /// itself is open, are its pictures drawn: they are drawn on the screen's own thread, and in the mushaf they
+  /// would hold the pages each time the sound begins or stops.
+  static bool _armed = false;
+  static bool get _wanted => active || _armed;
+
   /// What to do when its return button is pressed (set by the app: open «المشاهدة»).
   static VoidCallback? onRestore;
 
@@ -73,6 +79,8 @@ class NativePip {
   static Future<bool> start() async {
     if (!await supported()) return false;
     _wire();
+    final was = _armed;
+    _armed = true;
     unawaited(_make());
     await push();
     try {
@@ -80,11 +88,17 @@ class NativePip {
       return true;
     } catch (_) {
       return false;
+    } finally {
+      // from here on the window tells of itself, whether it is open
+      if (!was) Timer(const Duration(seconds: 4), () => _armed = false);
     }
   }
 
   /// Ready to open by itself when the app is left while «المشاهدة» is open.
   static Future<void> arm(bool on) async {
+    _armed = on;
+    // nothing was ever armed: there is nothing to take down
+    if (!on && !_wired) return;
     if (!await supported()) return;
     _wire();
     if (on) {
@@ -94,6 +108,15 @@ class NativePip {
     try {
       await _ch.invokeMethod('arm', {'on': on});
     } catch (_) {}
+  }
+
+  /// The page of «المشاهدة» was left; its window, if it is open, goes on by itself.
+  static void left() {
+    if (active) {
+      _armed = false;
+    } else {
+      arm(false);
+    }
   }
 
   static Future<void> stop() async {
@@ -107,7 +130,7 @@ class NativePip {
 
   /// Tells the window what to show: the ayah now, the surah, the reciter and page, the background.
   static Future<void> push() async {
-    if (!_ios || _ok != true) return;
+    if (!_ios || _ok != true || !_wanted) return;
     final a = AudioCtl.I;
     final q = QuranData.I;
     final g = a.currentG;
@@ -152,7 +175,7 @@ class NativePip {
   }
 
   static void _ahead() {
-    if (_ok != true || _making) return;
+    if (_ok != true || _making || !_wanted) return;
     _make();
   }
 
@@ -173,12 +196,15 @@ class NativePip {
       var stop = false;
       for (var g = g0; g <= end && done < 60 && !stop; g++) {
         // only while the app is in front: away, it cannot draw
-        if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) break;
+        if (!_wanted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) break;
         final k = watchChunks(g);
         for (var c = 0; c < k; c++) {
           final style = _style();
           final key = '$style|$g:$c';
           if (_made.containsKey(key)) continue;
+          // the ayah now and the next at once; the rest with a breath between them, so nothing on the screen waits
+          if (done > 1) await Future<void>.delayed(const Duration(milliseconds: 180));
+          if (!_wanted) return;
           final path = await _draw(g, c, key);
           if (path == null) {
             stop = true;

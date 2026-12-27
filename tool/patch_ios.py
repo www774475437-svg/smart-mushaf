@@ -145,11 +145,12 @@ if 'WatchChannel' not in a:
     reg = m.group(1)
     a = a.replace(m.group(0), m.group(0) + '\n    if let r = %s.registrar(forPlugin: "WatchChannel") { WatchChannel.register(with: r) }' % reg, 1)
     if 'import WatchConnectivity' not in a:
-        a = 'import WatchConnectivity\n' + a
+        a = 'import WatchConnectivity\nimport WidgetKit\n' + a
     a += """
 
 class WatchChannel: NSObject, FlutterPlugin, WCSessionDelegate {
   static var ch: FlutterMethodChannel?
+  static let q = DispatchQueue(label: "tibyan.watch", qos: .utility)
   static let me = WatchChannel()
 
   static func register(with registrar: FlutterPluginRegistrar) {
@@ -163,12 +164,21 @@ class WatchChannel: NSObject, FlutterPlugin, WCSessionDelegate {
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "update", let m = call.arguments as? [String: Any] else {
+    guard let m = call.arguments as? [String: Any], call.method == "update" || call.method == "cards" else {
       result(FlutterMethodNotImplemented)
       return
     }
-    if WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled {
-      try? WCSession.default.updateApplicationContext(m)
+    // off the screen's thread: these wait on other parts of the system, and a page being turned must not wait with them
+    let cards = call.method == "cards"
+    WatchChannel.q.async {
+      if cards {
+        if let d = UserDefaults(suiteName: "group.com.abualathari.smartMushaf") {
+          for (k, v) in m { d.set(v, forKey: k) }
+          WidgetCenter.shared.reloadAllTimelines()
+        }
+      } else if WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled {
+        try? WCSession.default.updateApplicationContext(m)
+      }
     }
     result(true)
   }

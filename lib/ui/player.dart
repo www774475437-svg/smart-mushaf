@@ -332,7 +332,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     AudioCtl.I.removeListener(_on);
     Reciters.I.removeListener(_on);
     AppSettings.I.removeListener(_on);
-    if (!NativePip.active) NativePip.arm(false);
+    NativePip.left();
     super.dispose();
   }
 
@@ -387,7 +387,42 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Column(children: [
+        // the head stands above and is painted last, so nothing cuts the soft shade under its buttons with a line
+        child: Column(verticalDirection: VerticalDirection.up, children: [
+          Expanded(
+            child: Stack(children: [
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  child: tab == 0 ? _Listen(key: const ValueKey('l'), onWatch: () {
+                    setState(() => tab = 1);
+                    _armPip();
+                  }) : _Watch(key: const ValueKey('w'), stageKey: _stageKey, onSnap: _snap),
+                ),
+              ),
+              // what scrolls up fades softly into the buttons above it, with no line between
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 26,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Theme.of(context).scaffoldBackgroundColor,
+                          Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          ),
           // the grip, and under it the way down, the two faces of the player, and the stop
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -426,40 +461,6 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                     Navigator.of(context).maybePop();
                   }),
                 ]),
-              ),
-            ]),
-          ),
-          Expanded(
-            child: Stack(children: [
-              Positioned.fill(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  child: tab == 0 ? _Listen(key: const ValueKey('l'), onWatch: () {
-                    setState(() => tab = 1);
-                    _armPip();
-                  }) : _Watch(key: const ValueKey('w'), stageKey: _stageKey, onSnap: _snap),
-                ),
-              ),
-              // what scrolls up fades softly into the buttons above it, with no line between
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 26,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Theme.of(context).scaffoldBackgroundColor,
-                          Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
               ),
             ]),
           ),

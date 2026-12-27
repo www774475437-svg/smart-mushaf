@@ -1479,6 +1479,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       appBar: GlassAppBar(
         backgroundColor: ground,
         surfaceTintColor: Colors.transparent,
+        // nothing scrolls under this bar: the page's card keeps its own colour to its edge
+        fade: false,
         automaticallyImplyLeading: false,
         leading: Align(
           alignment: AlignmentDirectional.centerStart,

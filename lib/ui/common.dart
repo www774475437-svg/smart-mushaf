@@ -2292,13 +2292,10 @@ Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
 /// a word) stay beside the pane as they were.
 /// Under every top bar: a short fade of the bar's own colour over the page, so what scrolls under it
 /// goes softly instead of being cut by a line. A bar's own lower part (its tabs) stays above it.
-class _BarFade extends StatelessWidget implements PreferredSizeWidget {
-  final PreferredSizeWidget? child;
+/// It lies behind the bar's buttons, so the soft shade under them passes over it with no line.
+class _BarFade extends StatelessWidget {
   final Color? color;
-  const _BarFade(this.child, this.color);
-
-  @override
-  Size get preferredSize => child?.preferredSize ?? Size.zero;
+  const _BarFade(this.color);
 
   @override
   Widget build(BuildContext context) {
@@ -2313,10 +2310,7 @@ class _BarFade extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           );
-    return Stack(clipBehavior: Clip.none, children: [
-      if (child != null) child! else const SizedBox(width: double.infinity, height: 0),
-      Positioned(left: 0, right: 0, top: preferredSize.height, child: fade),
-    ]);
+    return Stack(clipBehavior: Clip.none, children: [Positioned(left: 0, right: 0, bottom: -18, child: fade)]);
   }
 }
 
@@ -2336,10 +2330,13 @@ class GlassAppBar extends AppBar {
     super.titleSpacing,
     super.toolbarHeight,
     super.leadingWidth,
+    bool fade = true,
   }) : super(
+          clipBehavior: Clip.none,
           actions: _paneOf(actions),
           // no hard edge under the bar: it fades into the page, as everywhere in the app
-          bottom: _BarFade(bottom, backgroundColor),
+          flexibleSpace: fade ? _BarFade(backgroundColor) : null,
+          bottom: bottom,
           automaticallyImplyLeading: automaticallyImplyLeading,
           // the way back: one glass circle of the same size as every top button, at the page's edge
           leading: leading ?? (automaticallyImplyLeading ? const _AutoBack() : null),

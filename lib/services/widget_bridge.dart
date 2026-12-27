@@ -54,15 +54,26 @@ class WidgetBridge {
     }
     UserStore.I.addListener(schedule);
     Reciters.I.addListener(schedule);
-    // each time the app comes back to the front, the widgets get fresh data
-    AppLifecycleListener(onResume: schedule);
+    // each time the app comes back to the front, the widgets get fresh data; and as it is left, what changed
+    // goes to them at once: that is when they are seen
+    AppLifecycleListener(onResume: () {
+      _told = '';
+      schedule();
+    }, onInactive: () {
+      if (_deb?.isActive ?? false) {
+        _deb!.cancel();
+        update();
+      }
+    });
     schedule();
   }
 
   static void schedule() {
     if (!supported) return;
     _deb?.cancel();
-    _deb = Timer(const Duration(seconds: 2), update);
+    // never in the midst of his turning the pages: on the iPhone the work is off the screen's thread, and
+    // elsewhere it waits for a long quiet, or for the app to be left
+    _deb = Timer(Duration(seconds: _ios ? 4 : 25), update);
   }
 
   static int ayahOfDay() {
@@ -78,8 +89,15 @@ class WidgetBridge {
     return g;
   }
 
-  static Future<void> _set(String k, String v) => HomeWidget.saveWidgetData<String>(k, v);
+  // what the widgets already have: only what changed is sent, and where nothing did, nothing is done
+  static final Map<String, String> _have = {}, _new = {};
+  static Future<void> _set(String k, String v) async {
+    if (_have[k] == v) return;
+    _have[k] = v;
+    _new[k] = v;
+  }
 
+  static String _told = '';
   static Timer? _wdeb;
   static void _watchSoon() {
     _wdeb?.cancel();
@@ -99,6 +117,9 @@ class WidgetBridge {
         'playing': a.playing,
       };
       if (times != null) m['times'] = [for (final d in times) d.millisecondsSinceEpoch.toDouble()];
+      final same = '$m';
+      if (same == _told || (times == null && _told.startsWith(same.substring(0, same.length - 1)))) return;
+      _told = same;
       await _watch.invokeMethod('update', m);
     } catch (_) {}
   }
@@ -131,6 +152,21 @@ class WidgetBridge {
   }
 
   static Future<void> _reload() async {
+    if (_new.isEmpty) return;
+    final m = Map<String, String>.of(_new);
+    _new.clear();
+    if (_ios) {
+      // all of it in one word, written and drawn anew off the screen's thread, so no page is held while it turns
+      try {
+        await _watch.invokeMethod('cards', m);
+        return;
+      } catch (_) {}
+    }
+    for (final e in m.entries) {
+      try {
+        await HomeWidget.saveWidgetData<String>(e.key, e.value);
+      } catch (_) {}
+    }
     for (final n in _names) {
       try {
         await HomeWidget.updateWidget(name: n, androidName: n, iOSName: n);

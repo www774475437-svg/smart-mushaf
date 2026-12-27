@@ -71,8 +71,15 @@ class Notify {
 
   /// «المراجعة الذكية» outside the app: one word in the late afternoon on each of the coming days that
   /// has surahs due, naming them. Set again whenever the reviews change and whenever the app opens.
+  static String _reviewWas = '-';
   static Future<void> syncReview() async {
     if (!supported || !_ready) return;
+    // a turned page or a mark changes nothing here: the alerts are set anew only when the reviews themselves
+    // (or the day) changed, for setting them holds the screen a moment
+    final us = UserStore.I;
+    final sig = '${AppSettings.I.smartReview}|${UserStore.dayNumber()}|${[for (final e in us.review.entries) if (us.memorized.contains(e.key)) '${e.key}:${e.value.length > 1 ? e.value[1] : 0}'].join(',')}';
+    if (sig == _reviewWas) return;
+    _reviewWas = sig;
     try {
       for (var d = 0; d < 7; d++) {
         await _plugin.cancel(_reviewBase + d);

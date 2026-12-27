@@ -123,7 +123,7 @@ class _WatchCardState extends State<_WatchCard> {
   @override
   void dispose() {
     AudioCtl.I.removeListener(_on);
-    if (!NativePip.active) NativePip.arm(false);
+    NativePip.left();
     super.dispose();
   }
 
