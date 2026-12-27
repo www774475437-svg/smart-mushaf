@@ -560,15 +560,12 @@ class _UmrahScreenState extends State<UmrahScreen> {
       'وقريبًا إن شاء الله تتوفر فيه المقرأة، تقرأ فيها على شيخ.\n'
       'حمّله من هذا الرابط${_code.isEmpty ? '' : '، وإن سألك عمّن دعاك فاكتب الرمز ${_code.toUpperCase()}'}:';
 
-  /// The link, and under it the second road for one whose network does not open the first.
-  String get _both => '$_link\n\n${Refs.altLinks(_code)}';
-
-  void _share() => Share.share('$_words\n$_both');
+  void _share() => Share.share('$_words\n$_link');
 
   /// Straight to where most of the sharing happens, the words and the link already written.
   void _to(String where) {
-    final t = Uri.encodeComponent('$_words\n$_both');
-    final u = where == 'wa' ? 'https://wa.me/?text=$t' : 'https://t.me/share/url?url=${Uri.encodeComponent(_link)}&text=${Uri.encodeComponent('$_words\n\n${Refs.altLinks(_code)}')}';
+    final t = Uri.encodeComponent('$_words\n$_link');
+    final u = where == 'wa' ? 'https://wa.me/?text=$t' : 'https://t.me/share/url?url=${Uri.encodeComponent(_link)}&text=${Uri.encodeComponent(_words)}';
     launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication).catchError((_) => false);
   }
 
@@ -578,7 +575,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
   }
 
   Future<void> _copyAll() async {
-    await Clipboard.setData(ClipboardData(text: '$_words\n$_both'));
+    await Clipboard.setData(ClipboardData(text: '$_words\n$_link'));
     if (mounted) toast(context, tr('نُسخت الرسالة، الصقها حيث تشاء'));
   }
 

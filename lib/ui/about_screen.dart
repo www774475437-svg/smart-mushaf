@@ -190,7 +190,7 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
     final soft = softInk(context);
     final brown = brownOf(context);
     final cs = Theme.of(context).colorScheme;
-    final text = 'تطبيق «تبيان القرآن»: مصحف وتسميع وتفاسير وأذكار، بلا إعلانات.\n$_link\n\n${Refs.altLinks(_code)}';
+    final text = 'تطبيق «تبيان القرآن»: مصحف وتسميع وتفاسير وأذكار، بلا إعلانات.\n$_link';
     Widget point(IconData i, String t) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

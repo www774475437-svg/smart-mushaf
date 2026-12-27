@@ -39,13 +39,6 @@ class Refs {
     return _code = c;
   }
 
-  /// A second road beside the link of the site, written under it in what is shared: where the site does not
-  /// open (a land whose network stops it), the stores themselves do. Google Play is told the mark just as
-  /// the site would tell it; on the iPhone the mark is written by hand, as always.
-  static String altLinks(String code) => 'إن لم يفتح معك الرابط الأول فاضغط هذا:\n'
-      'أندرويد: https://play.google.com/store/apps/details?id=com.abualathari.smart_mushaf${code.isEmpty ? '' : '&referrer=r%3D$code'}\n'
-      'آيفون: https://apps.apple.com/app/id6840276566';
-
   /// Whether this reader is in the contest: he pressed «انضم», and his name is his to add or not.
   static bool joined(SharedPreferences p) => p.getBool('umrahJoined') == true || (p.getString('umrahName') ?? '').isNotEmpty;
 
