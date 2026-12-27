@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'package:flutter/services.dart';
 
+import '../services/refs.dart';
 import '../services/majlis_store.dart' show kSite;
 import '../services/readers.dart';
 import '../services/settings.dart';
@@ -435,7 +436,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
                   if (context.mounted) toast(context, tr('تم النسخ'));
                 },
               ),
-              IconButton(tooltip: tr('مشاركة'), icon: const Icon(Sf.ios_share_rounded), onPressed: () => Share.share(_link)),
+              IconButton(tooltip: tr('مشاركة'), icon: const Icon(Sf.ios_share_rounded), onPressed: () => Share.share('$_link\n\n${Refs.altLinks(_mark)}')),
             ]),
           ),
           const SizedBox(height: 14),
