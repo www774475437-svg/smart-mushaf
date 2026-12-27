@@ -487,7 +487,10 @@ class _RimPaint extends CustomPainter {
 class WayMark extends StatelessWidget {
   final Color color;
   final double size;
-  const WayMark({super.key, required this.color, this.size = 14});
+
+  /// In the large player one press opens the two ways; in the small bar a press says which it is, and a long one opens them.
+  final bool press;
+  const WayMark({super.key, required this.color, this.size = 14, this.press = false});
   @override
   Widget build(BuildContext context) {
     final a = AudioCtl.I;
@@ -498,12 +501,17 @@ class WayMark extends StatelessWidget {
       label: tr(net ? 'استماع بالإنترنت' : 'هذه السورة محفوظة في جهازك'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => toast(context, tr(net ? 'استماع بالإنترنت • اضغط مطوّلًا لتغيّر الطريقة' : 'هذه السورة محفوظة في جهازك')),
+        onTap: press
+            ? () {
+                HapticFeedback.selectionClick();
+                askListenWay(context);
+              }
+            : () => toast(context, tr(net ? 'استماع بالإنترنت • اضغط مطوّلًا لتغيّر الطريقة' : 'هذه السورة محفوظة في جهازك')),
         onLongPress: () {
           HapticFeedback.mediumImpact();
           askListenWay(context);
         },
-        child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(0, 3, 6, 3), child: Icon(net ? kNetIcon : kKeepIcon, size: size, color: net ? color : keptGreen(color.computeLuminance() > 0.5))),
+        child: Padding(padding: press ? const EdgeInsets.symmetric(horizontal: 18, vertical: 8) : const EdgeInsetsDirectional.fromSTEB(0, 3, 6, 3), child: Icon(net ? kNetIcon : kKeepIcon, size: size, color: net ? color : keptGreen(color.computeLuminance() > 0.5))),
       ),
     );
   }

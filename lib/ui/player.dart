@@ -613,7 +613,7 @@ class _Listen extends StatelessWidget {
         const SizedBox(height: 4),
         // the way the recitation comes by (pressed long, it gives the two ways), and the waiting with how far it has come
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          WayMark(color: acc, size: 16),
+          WayMark(color: acc, size: 16, press: true),
           Flexible(child: WaitText(pct: true, align: TextAlign.center, style: TextStyle(fontSize: 13, color: acc, fontWeight: FontWeight.w700))),
         ]),
         AnimatedSize(
