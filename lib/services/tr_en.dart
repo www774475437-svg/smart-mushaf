@@ -2402,6 +2402,7 @@ const Map<String, String> kEnMore = {
   'وانضمّ': "joined:",
   'المشاركون': "Participants",
   'انضم عن طريقك': "Joined through you",
+  'ادخل بحسابك ليجيبك المساعد الذكي.': "Sign in for the smart assistant to answer you.",
   'مساحة هاتفك منخفضة': "Your phone is low on storage",
   'بقي في هاتفك': "Your phone has only",
   'ميغابايت فقط. قد يُبطئ ذلك التطبيق والهاتف كله، ويمنع تنزيل التلاوات. احذف ما لا تحتاجه من الصور والمقاطع والتطبيقات.': "MB left. This can slow the app and the whole phone, and stop recitations from downloading. Delete photos, videos and apps you do not need.",

@@ -16,9 +16,9 @@ import '../services/cloud.dart';
 import '../services/notify.dart';
 import '../services/settings.dart';
 import '../services/store.dart' show UserStore;
-import 'account.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
 import 'majlis.dart' show agoText, askSure, askText;
 import 'mushaf_ayah.dart';
@@ -244,9 +244,25 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     super.dispose();
   }
 
-  void _send([String? text]) {
+  bool _offered = false;
+
+  /// The two ways in rise in their own small sheet, here in the page: no going to another place for them.
+  Future<void> _signIn() async {
+    await durarSignIn(context, line: tr('ادخل بحسابك ليجيبك المساعد الذكي.'));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _send([String? text]) async {
     final t = (text ?? _c.text).trim();
     if (t.isEmpty || a.busy) return;
+    // without an account the smart assistant does not answer: the first question of this opening offers
+    // the way in, in its place. Put away, the question goes on to the app's guide as before.
+    if (!Cloud.I.signedIn && !_offered) {
+      _offered = true;
+      FocusManager.instance.primaryFocus?.unfocus();
+      await _signIn();
+      if (!mounted || a.busy) return;
+    }
     _c.clear();
     HapticFeedback.selectionClick();
     final g = _g;
@@ -443,7 +459,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                   child: SoftCard(
                     radius: 18,
                     padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+                    onTap: _signIn,
                     child: Row(children: [
                       Icon(Sf.person_outline_rounded, color: kAskTone, size: 20),
                       const SizedBox(width: 10),

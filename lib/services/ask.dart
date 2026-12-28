@@ -800,7 +800,7 @@ class AskStore extends ChangeNotifier {
     }
     // the assistant could not be reached: a plain word why, and what the app's own guide says
     final why = switch (failed) {
-      'auth' => 'ادخل بحسابك من «المزيد» ليجيبك المساعد الذكي.',
+      'auth' => 'ادخل بحسابك ليجيبك المساعد الذكي.',
       'limit' => 'بلغتَ حدّ اليوم ($cap أسئلة). يتجدد غدًا إن شاء الله.',
       'off' => 'المساعد الذكي متوقف الآن.',
       'soon' => 'المساعد الذكي لم يُفعَّل بعد، وسيعمل قريبًا إن شاء الله. إلى ذلك الحين أدلّك من دليل التطبيق على ما فيه وأزراره.',

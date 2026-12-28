@@ -404,9 +404,8 @@ void main() {
         await t.drag(find.byType(ListView).first, const Offset(0, -470));
         await t.pump(const Duration(milliseconds: 900));
         await save('umrah2');
-        await t.tap(find.text('المهام').first);
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 1200));
+        await t.drag(find.byType(ListView).first, const Offset(0, -520));
+        await t.pump(const Duration(milliseconds: 900));
         await save('umrah3');
         await t.tap(find.text('الجوائز').first);
         await t.pump();

@@ -444,7 +444,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
 
   /// The page is in four parts, one in sight at a time: his taking part, the day's tasks, the prizes, the people.
   int _tab = 0;
-  bool _howOpen = false;
+  // open from the first: how the score is counted is before his eyes (2026-12-28)
+  bool _howOpen = true;
   final _sc = ScrollController();
 
   @override
@@ -1571,8 +1572,12 @@ class _UmrahScreenState extends State<UmrahScreen> {
           // his card of taking part, which leans under the finger
           Center(child: _Tilt(child: KiswahCard(width: math.min(w - 56, 350), name: _done ? Refs.label(_as, _no) : tr('اسمك هنا'), code: _code.toUpperCase(), faint: !_done))),
           const SizedBox(height: 30),
-          if (_done) ...[_meLine(), gap, _shareCard()] else _formCard(),
+          // the day's tasks stand right under his card (they had a section of their own, which few opened)
+          if (_done) ...[_meLine(), gap, _tasks(), gap, _shareCard()] else _formCard(),
           if (_askBy && _done) ...[gap, _invited()],
+          if (_done) ...[gap, _streakCard()],
+          gap,
+          _howFold(),
           if (_done) ...[gap, _safeCard()],
         ];
     }
@@ -1713,7 +1718,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                 const SizedBox(height: 16),
                 _Rise(0, child: _scoreCard()),
                 const SizedBox(height: 14),
-                _Rise(1, child: Seg<int>(values: const [0, 1, 2, 3], selected: _tab, label: (i) => const ['مشاركتي', 'المهام', 'الجوائز', 'المشاركون'][i], onChanged: (i) => setState(() => _tab = i))),
+                _Rise(1, child: Seg<int>(values: const [0, 2, 3], selected: _tab, label: (i) => const ['مشاركتي', '', 'الجوائز', 'المشاركون'][i], onChanged: (i) => setState(() => _tab = i))),
                 const SizedBox(height: 14),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
