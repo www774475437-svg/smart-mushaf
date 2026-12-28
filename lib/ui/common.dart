@@ -2202,6 +2202,12 @@ class BarRoutes extends NavigatorObserver {
     _update();
   }
 
+  void _awaySet(BuildContext c, bool away) {
+    final r = ModalRoute.of(c);
+    if (r == null) return;
+    if (away ? _away.add(r) : _away.remove(r)) _update();
+  }
+
   /// Back to the main sections, on the place [tab].
   void toTab(int tab) {
     final nav = navKey.currentState;
@@ -2283,6 +2289,12 @@ void keepBarSolo(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback
 /// A page with its own controls at the bottom asks the bar to stand aside while it is open.
 void keepBarAway(BuildContext c) => WidgetsBinding.instance.addPostFrameCallback((_) {
       if (c.mounted) BarRoutes.I._awayFor(c);
+    });
+
+/// A page whose need changes while it is open (the children's road when the parent locks it): the bar
+/// stands aside while [away] holds, and comes back when it does not.
+void barAwayWhen(BuildContext c, bool away) => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (c.mounted) BarRoutes.I._awaySet(c, away);
     });
 
 /// [e] with the room of the bar added under it, so the last thing on a page is never hidden by the bar.

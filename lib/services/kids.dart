@@ -142,9 +142,9 @@ class KidStage {
       };
 }
 
-/// The road itself. The letters and their sounds come seven at a time, and after every seven a short
-/// surah is memorised, so that the child is never long on one kind of lesson; then the rest of جزء عمّ
-/// and جزء تبارك, ayah by ayah.
+/// The road itself. The letters come first, seven at a time; then their sounds seven at a time, and
+/// after every seven of those a short surah is memorised, so that the child is never long on one kind of
+/// lesson; then the rest of جزء عمّ and جزء تبارك, ayah by ayah.
 List<KidStage> buildKidRoad() {
   final q = QuranData.I;
   final out = <KidStage>[];
@@ -164,7 +164,9 @@ List<KidStage> buildKidRoad() {
     for (var l = from; l < from + 7; l++) {
       out.add(KidStage(out.length, kind, letter: l, sound: sound, group: l == from ? name : null, gift: l == from + 6));
     }
-    surah();
+    // the beginning is kept easy: the twenty-eight letters come one after another, and memorising a
+    // surah begins only once the child reads the letters with their sounds
+    if (kind != KidKind.letter) surah();
   }
 
   for (var f = 0; f < 28; f += 7) {

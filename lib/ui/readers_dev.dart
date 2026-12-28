@@ -186,6 +186,12 @@ class _ReadersScreenState extends State<ReadersScreen> {
             _tile(ar(s.all), 'كل القرّاء'),
           ]),
           const SizedBox(height: 10),
+          // the copies that have opened the app, the iPhone's apart from Android's
+          _row3([
+            _tile(s.ios < 0 ? '—' : ar(s.ios), 'على الآيفون', sub: tr('نسخة فتحت التطبيق')),
+            _tile(s.android < 0 ? '—' : ar(s.android), 'على أندرويد', sub: tr('نسخة فتحت التطبيق')),
+          ]),
+          const SizedBox(height: 10),
           _row3([
             _tile(_mins(s.now[0]), 'قراءة اليوم', sub: '${tr('أمس')} ${_mins(s.before[0])}'),
             _tile(_mins(s.now[1]), 'استماع اليوم', sub: '${tr('أمس')} ${_mins(s.before[1])}'),

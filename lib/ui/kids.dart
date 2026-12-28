@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/quran.dart';
 import '../services/audio.dart';
@@ -142,7 +143,7 @@ class KidsDoor extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             onTap: () => openKids(context),
             child: Row(children: [
-              const Orb(Sf.menu_book_rounded, tone, size: 54),
+              const _KidsMark(tone, size: 58),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -324,6 +325,8 @@ class _KidsMapState extends State<KidsMap> {
         final cur = st.current;
         final here = kidTone(cur);
         final page = Theme.of(context).scaffoldBackgroundColor;
+        // locked on the children's road: the bar of the app is not there to leave by
+        barAwayWhen(this.context, st.locked);
         return PopScope(
           canPop: !st.locked,
           onPopInvokedWithResult: (did, _) {
@@ -360,6 +363,10 @@ class _KidsMapState extends State<KidsMap> {
                   const SizedBox(width: 8),
                   _Count(Sf.celebration_rounded, _kTones[3], ar(st.gifts), tr('هدية')),
                 ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: _TreeCard(done: st.done, gifts: st.gifts, tone: here),
               ),
               Expanded(
                 child: LayoutBuilder(builder: (context, box) {
@@ -675,6 +682,7 @@ class _KidsLessonState extends State<KidsLesson> {
     _finished = widget.debugStep < 0;
     AudioCtl.I.addListener(_onAudio);
     WidgetsBinding.instance.addPostFrameCallback((_) => _enter());
+    barAwayWhen(context, KidsStore.I.locked);
   }
 
   @override
@@ -802,6 +810,15 @@ class _KidsLessonState extends State<KidsLesson> {
       if (c != null && await AudioCtl.I.clip(c)) continue;
       await Tts.I.speak(part);
     }
+  }
+
+  /// One piece alone (a letter with its sound), said when it is touched.
+  Future<void> _sayOne(String part) async {
+    if (KidsStore.debugOn) return;
+    HapticFeedback.selectionClick();
+    final c = _clipOf(part);
+    if (c != null && await AudioCtl.I.clip(c)) return;
+    await Tts.I.speak(part);
   }
 
   static String? _clipOf(String form) {
@@ -1014,7 +1031,7 @@ class _KidsLessonState extends State<KidsLesson> {
         low: 0.92,
         child: GestureDetector(
           onTap: _listen,
-          child: _KidRound(_right ? Sf.check_rounded : Sf.mic_rounded, _right ? _kGreen : (_listening ? _kRed : tone), size: _listening ? 104 : 92, glow: _listening),
+          child: _KidRound(_right ? Sf.check_rounded : Sf.mic_rounded, _right ? _kGreen : (_listening ? _kRed : tone), size: _listening ? 132 : 120, glow: _listening),
         ),
       );
 
@@ -1030,10 +1047,19 @@ class _KidsLessonState extends State<KidsLesson> {
             radius: 34,
             tint: tone,
             padding: const EdgeInsets.fromLTRB(26, 10, 26, 26),
+            // a touch on the letter, or on one of its sounds, says that one alone
             child: letter
-                ? Text(s.show.first, style: _quran(150, color: _ink(context), height: 1.35))
+                ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: _speak, child: Text(s.show.first, style: _quran(150, color: _ink(context), height: 1.35)))
                 : Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
-                    for (final f in s.show) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(f, style: _quran(s.show.length == 1 ? 130 : 76, color: _ink(context), height: 1.5))),
+                    for (final f in s.show)
+                      Pulse(
+                        low: 0.94,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _sayOne(f),
+                          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(f, style: _quran(s.show.length == 1 ? 130 : 76, color: _ink(context), height: 1.5))),
+                        ),
+                      ),
                   ]),
           ),
           const SizedBox(height: 18),
@@ -1573,6 +1599,7 @@ class _KidsParentState extends State<KidsParent> {
               trailing: trailing ?? (onTap == null ? null : const FwdIcon()),
               onTap: onTap,
             );
+        barAwayWhen(this.context, st.locked);
         return Scaffold(
           appBar: GlassAppBar(title: Text(tr('وليّ الأمر'))),
           body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
@@ -1637,16 +1664,240 @@ class _KidsParentState extends State<KidsParent> {
                 ),
               ]),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
-              child: Text(
-                tr('لمنع الخروج من التطبيق كله: افتح إعدادات الآيفون، ثم «تسهيلات الاستخدام»، ثم «الوصول الموجَّه» وشغّله. وبعدها اضغط الزر الجانبي ثلاث مرات والطفل داخل الوضع.'),
-                style: TextStyle(fontSize: 12.5, height: 1.9, color: softInk(context)),
-              ),
+            const SizedBox(height: 12),
+            SoftCard(
+              radius: 24,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: row(Sf.lock_rounded, tr('امنع الخروج من التطبيق كله'), tr('خطوات قفل الهاتف على هذا التطبيق، حتى لا يخرج الطفل منه'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KidsPinGuide()))),
             ),
           ]),
         );
       },
+    );
+  }
+}
+
+/// The mark of the children's mode on its door: three letters on a raised square of its colour.
+class _KidsMark extends StatelessWidget {
+  final Color tone;
+  final double size;
+  const _KidsMark(this.tone, {this.size = 58});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        margin: const EdgeInsets.only(bottom: 4),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.30),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone, Colors.white, 0.28)!, tone]),
+          border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? 0.35 : 0.9), width: 2),
+          boxShadow: [BoxShadow(color: _lip(tone), offset: const Offset(0, 4))],
+        ),
+        child: Text('أ ب', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: size * 0.40, height: 1.25, color: Colors.white, fontWeight: FontWeight.w700)),
+      );
+}
+
+/// The child's tree over the road: it grows a little with every stage finished, and bears a fruit for
+/// every gift won.
+class _TreeCard extends StatelessWidget {
+  final int done, gifts;
+  final Color tone;
+  const _TreeCard({required this.done, required this.gifts, required this.tone});
+
+  static const List<(int, String)> _ages = [(0, 'بذرة'), (1, 'نبتة'), (7, 'شجيرة'), (28, 'شجرة'), (84, 'شجرة مثمرة'), (200, 'شجرة باسقة')];
+
+  @override
+  Widget build(BuildContext context) {
+    var age = 0;
+    for (var k = 0; k < _ages.length; k++) {
+      if (done >= _ages[k].$1) age = k;
+    }
+    final next = age + 1 < _ages.length ? _ages[age + 1] : null;
+    final from = _ages[age].$1;
+    final part = next == null ? 1.0 : ((done - from) / (next.$1 - from)).clamp(0.0, 1.0);
+    final ink = _toneInk(context, tone);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
+      decoration: BoxDecoration(
+        color: _toneFace(context, tone, 0.55),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: tone.withValues(alpha: 0.22)),
+      ),
+      child: Row(children: [
+        SizedBox(width: 64, height: 64, child: CustomPaint(painter: _TreePaint(done: done, gifts: gifts, dark: isDark(context)))),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Text(tr('شجرتك'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+              const SizedBox(width: 6),
+              Text(tr(_ages[age].$2), style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink)),
+            ]),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(value: part, minHeight: 7, backgroundColor: tone.withValues(alpha: 0.16), valueColor: AlwaysStoppedAnimation<Color>(tone)),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              next == null ? tr('بلغت شجرتك تمامها') : '${tr('تكبر بعد')} ${ar(next.$1 - done)} ${tr('مرحلة')} • ${ar(gifts)} ${tr('ثمرة')}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: softInk(context), height: 1.4),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The tree itself: a seed in the ground, then a shoot, then a trunk whose crown fills with leaves as the
+/// stages go by, with a fruit for each gift. Rounds and soft lines only.
+class _TreePaint extends CustomPainter {
+  final int done, gifts;
+  final bool dark;
+  _TreePaint({required this.done, required this.gifts, required this.dark});
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    const leaf = Color(0xFF3FA66B), leafDeep = Color(0xFF2B8554), bark = Color(0xFF8A5A33), fruit = Color(0xFFE0A21F);
+    final ground = Paint()..color = (dark ? const Color(0xFF6B4A2C) : const Color(0xFFC9A77A)).withValues(alpha: 0.85);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.14, h * 0.86, w * 0.72, h * 0.09), Radius.circular(h * 0.05)), ground);
+    if (done <= 0) {
+      // a seed resting on the ground
+      canvas.drawOval(Rect.fromCenter(center: Offset(w / 2, h * 0.82), width: w * 0.16, height: h * 0.11), Paint()..color = bark);
+      return;
+    }
+    // how tall it stands: quickly at first, then slowly, never quite to the top
+    final g = 1 - math.exp(-done / 22);
+    final top = h * (0.80 - 0.56 * g);
+    final trunk = Paint()
+      ..color = bark
+      ..strokeWidth = w * (0.05 + 0.07 * g)
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset(w / 2, h * 0.87), Offset(w / 2, top + h * 0.10), trunk);
+    if (done < 7) {
+      // a shoot: a stem with a pair of leaves, and one more pair for each stage
+      for (var k = 0; k < math.min(done, 3); k++) {
+        final y = h * 0.74 - k * h * 0.10;
+        for (final side in const [-1.0, 1.0]) {
+          canvas.save();
+          canvas.translate(w / 2 + side * w * 0.11, y);
+          canvas.rotate(side * -0.6);
+          canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: w * 0.22, height: h * 0.11), Paint()..color = k.isEven ? leaf : leafDeep);
+          canvas.restore();
+        }
+      }
+      return;
+    }
+    // the crown: rounds laid in rings, more of them as the tree grows
+    final n = (5 + done ~/ 6).clamp(5, 16);
+    final cx = w / 2, cy = top + h * 0.06;
+    final rad = w * (0.15 + 0.12 * g);
+    final spots = <Offset>[Offset(cx, cy)];
+    for (var k = 1; k < n; k++) {
+      final ring = k <= 6 ? 1 : 2;
+      final a = k * 2.399963;
+      spots.add(Offset(cx + math.cos(a) * rad * 0.62 * ring, cy + math.sin(a) * rad * 0.46 * ring));
+    }
+    for (var k = spots.length - 1; k >= 0; k--) {
+      canvas.drawCircle(spots[k], rad * (k == 0 ? 0.95 : 0.62), Paint()..color = k.isEven ? leaf : leafDeep);
+    }
+    final fr = math.min(gifts, 8);
+    for (var k = 0; k < fr; k++) {
+      final a = 0.9 + k * 2.399963;
+      final o = Offset(cx + math.cos(a) * rad * 0.9, cy + math.sin(a) * rad * 0.62);
+      canvas.drawCircle(o, w * 0.045, Paint()..color = Colors.white.withValues(alpha: 0.9));
+      canvas.drawCircle(o, w * 0.034, Paint()..color = fruit);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TreePaint old) => old.done != done || old.gifts != gifts || old.dark != dark;
+}
+
+/// How the parent keeps the child inside the app: the phone's own lock on one app, step by step.
+class KidsPinGuide extends StatelessWidget {
+  const KidsPinGuide({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final b = brownOf(context);
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    final steps = ios
+        ? const [
+            ('افتح «الإعدادات» في الآيفون', 'التطبيق الرمادي الذي عليه ترس.'),
+            ('ادخل «تسهيلات الاستخدام»', 'انزل قليلًا في صفحة الإعدادات لتجدها.'),
+            ('ادخل «الوصول الموجَّه»', 'تجدها في آخر الصفحة، في قسم «عام».'),
+            ('شغّل «الوصول الموجَّه»', 'ثم ادخل «إعدادات رمز الدخول» وضع رمزًا لا يعرفه الطفل.'),
+            ('ارجع إلى هذا التطبيق وافتح وضع الأطفال', 'والطفل على الطريق أو في درس.'),
+            ('اضغط الزر الجانبي ثلاث مرات بسرعة', 'ثم اضغط «بدء» في أعلى الشاشة. الآن لا يخرج الطفل من التطبيق.'),
+            ('للخروج', 'اضغط الزر الجانبي ثلاث مرات، واكتب الرمز، ثم اضغط «إنهاء».'),
+          ]
+        : const [
+            ('افتح «الإعدادات» في الهاتف', 'ثم ادخل «الأمان والخصوصية».'),
+            ('ادخل «إعدادات الأمان الأخرى»', 'ثم «تثبيت التطبيق» وشغّله، واطلب رمز القفل عند الإلغاء.'),
+            ('ارجع إلى هذا التطبيق وافتح وضع الأطفال', 'والطفل على الطريق أو في درس.'),
+            ('افتح التطبيقات الأخيرة', 'اضغط أيقونة التطبيق في أعلى بطاقته، ثم «تثبيت هذا التطبيق».'),
+            ('للخروج', 'اضغط زرّي الرجوع والتطبيقات الأخيرة معًا لحظة، ثم اكتب رمز القفل.'),
+          ];
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('منع الخروج من التطبيق'))),
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 24), children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 2, 6, 12),
+          child: Text(
+            tr(ios
+                ? 'قفل وضع الأطفال يمنع الخروج إلى بقية التطبيق. ولمنع الخروج من التطبيق كله، في الآيفون خاصية اسمها «الوصول الموجَّه»، تشغّلها مرة واحدة ثم تبدؤها متى شئت.'
+                : 'قفل وضع الأطفال يمنع الخروج إلى بقية التطبيق. ولمنع الخروج من التطبيق كله، في الهاتف خاصية اسمها «تثبيت التطبيق».'),
+            style: TextStyle(fontSize: 14, height: 1.9, color: softInk(context)),
+          ),
+        ),
+        SoftCard(
+          radius: 24,
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          child: Column(children: [
+            for (var k = 0; k < steps.length; k++) ...[
+              if (k > 0) const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: b.withValues(alpha: isDark(context) ? 0.28 : 0.13), shape: BoxShape.circle),
+                    child: Text(ar(k + 1), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: b)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tr(steps[k].$1), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.6)),
+                      Text(tr(steps[k].$2), style: TextStyle(fontSize: 13, height: 1.8, color: softInk(context))),
+                    ]),
+                  ),
+                ]),
+              ),
+            ],
+          ]),
+        ),
+        if (ios) ...[
+          const SizedBox(height: 14),
+          SoftButton(
+            label: tr('افتح الإعدادات'),
+            icon: Sf.settings_rounded,
+            soft: true,
+            onTap: () async {
+              try {
+                await launchUrl(Uri.parse('app-settings:'));
+              } catch (_) {}
+            },
+          ),
+        ],
+      ]),
     );
   }
 }

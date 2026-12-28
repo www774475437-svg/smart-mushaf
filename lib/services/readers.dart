@@ -315,7 +315,11 @@ class ReadersSum {
   /// The last fourteen days, the oldest first; and today's minutes and recitations with yesterday's.
   final List<int> days;
   final List<int> now, before;
-  const ReadersSum({this.all = 0, this.today = 0, this.known = 0, this.yesterday = 0, this.days = const [], this.now = const [0, 0, 0], this.before = const [0, 0, 0]});
+
+  /// Copies of the app that have opened it, by the kind of phone (-1: could not be brought).
+  final int ios, android;
+  const ReadersSum(
+      {this.all = 0, this.today = 0, this.known = 0, this.yesterday = 0, this.days = const [], this.now = const [0, 0, 0], this.before = const [0, 0, 0], this.ios = -1, this.android = -1});
 
   static ReadersSum? peek;
   static List<ReaderUse>? peekList;
@@ -342,7 +346,18 @@ class ReadersSum {
       for (var i = 13; i >= 0; i--) n(on(d - i, 'r')),
     ]);
     final days = r.sublist(8);
-    return ReadersSum(all: r[0], today: days.last, known: max(0, days.last - r[1]), yesterday: days[12], days: days, now: r.sublist(2, 5), before: r.sublist(5, 8));
+    // the two kinds of phone are counted apart, and a count that fails does not hide the rest
+    Future<int> kind(String o) async {
+      try {
+        return await n(c.where('o', isEqualTo: o));
+      } catch (_) {
+        return -1;
+      }
+    }
+
+    final k = await Future.wait([kind('ios'), kind('android')]);
+    return ReadersSum(
+        all: r[0], today: days.last, known: max(0, days.last - r[1]), yesterday: days[12], days: days, now: r.sublist(2, 5), before: r.sublist(5, 8), ios: k[0], android: k[1]);
   }
 
   /// A page of them, the last seen first.
