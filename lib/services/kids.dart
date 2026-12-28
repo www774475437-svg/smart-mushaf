@@ -55,7 +55,20 @@ const List<KidLetter> kKidLetters = [
 ];
 
 /// What a stage teaches.
-enum KidKind { letter, sound, ayah, rule }
+enum KidKind { letter, sound, ayah, rule, pair, word }
+
+/// The words a child first puts together, each of three letters with a short vowel on every one, so that
+/// nothing in it is new to him. Its first two letters are the lesson of two letters that comes before it.
+const List<String> kKidWords = [
+  'كَتَبَ', 'ذَهَبَ', 'خَلَقَ', 'جَعَلَ', 'رَزَقَ', 'سَجَدَ', 'عَبَدَ',
+  'نَصَرَ', 'شَكَرَ', 'صَبَرَ', 'دَخَلَ', 'وَجَدَ', 'أَكَلَ', 'أَمَرَ',
+  'سَمِعَ', 'عَلِمَ', 'حَمِدَ', 'شَرِبَ', 'عَمِلَ', 'رَحِمَ', 'فَرِحَ',
+  'حَفِظَ', 'خُلِقَ', 'كُتِبَ', 'جُمِعَ', 'نُصِرَ', 'رُزِقَ', 'ضُرِبَ',
+];
+
+/// A written word cut into its letters, each with its vowel.
+List<String> kidPieces(String w) => [for (final m in RegExp('[\u0621-\u064A][\u064B-\u0652]*').allMatches(w)) m.group(0)!];
+String kidPair(int i) => kidPieces(kKidWords[i]).take(2).join();
 
 /// The lessons of the sounds, in the order they are taught: its name, and how a letter is written in it
 /// (one or more pieces to read).
@@ -116,6 +129,9 @@ class KidStage {
   /// The ayah of an ayah stage.
   final int g;
 
+  /// The word (index in [kKidWords]) of a stage of two letters or of a word.
+  final int word;
+
   /// The rule (index in [kKidRules]) of a tajweed stage.
   final int rule;
 
@@ -124,13 +140,15 @@ class KidStage {
 
   /// The last stage of a group: finishing it gives a gift.
   final bool gift;
-  const KidStage(this.index, this.kind, {this.letter = 0, this.sound = 0, this.g = 0, this.rule = 0, this.group, this.gift = false});
+  const KidStage(this.index, this.kind, {this.letter = 0, this.sound = 0, this.g = 0, this.rule = 0, this.word = 0, this.group, this.gift = false});
 
   String get title => switch (kind) {
         KidKind.letter => 'حرف ${kKidLetters[letter].name}',
         KidKind.sound => '${kKidLetters[letter].ch}  ${kKidSounds[sound].title}',
         KidKind.ayah => '${surahName(QuranData.I.ayahs[g].s)} ${QuranData.I.ayahs[g].a}',
         KidKind.rule => kKidRules[rule].title,
+        KidKind.pair => 'حرفان: ${kidPair(word)}',
+        KidKind.word => 'كلمة: ${kKidWords[word]}',
       };
 
   /// What the round mark of the stage shows on the road.
@@ -139,10 +157,13 @@ class KidStage {
         KidKind.sound => kKidSounds[sound].forms(kKidLetters[letter].ch).first,
         KidKind.ayah => '${QuranData.I.ayahs[g].a}',
         KidKind.rule => kKidRules[rule].mark,
+        KidKind.pair => kidPair(word),
+        KidKind.word => kKidWords[word],
       };
 }
 
-/// The road itself. The letters come first, seven at a time; then their sounds seven at a time, and
+/// The road itself. The letters come first, seven at a time; then their sounds seven at a time (and
+/// after the three short vowels, two letters together and then short words), and
 /// after every seven of those a short surah is memorised, so that the child is never long on one kind of
 /// lesson; then the rest of جزء عمّ and جزء تبارك, ayah by ayah.
 List<KidStage> buildKidRoad() {
@@ -172,7 +193,18 @@ List<KidStage> buildKidRoad() {
   for (var f = 0; f < 28; f += 7) {
     seven(KidKind.letter, 0, f, 'الحروف ${f ~/ 7 + 1}');
   }
+  void build(KidKind kind, String name) {
+    for (var w = 0; w < kKidWords.length; w++) {
+      out.add(KidStage(out.length, kind, word: w, group: w % 7 == 0 ? '$name ${w ~/ 7 + 1}' : null, gift: w % 7 == 6));
+    }
+  }
+
   for (var k = 0; k < kKidSounds.length; k++) {
+    // the three short vowels are known: two letters are read together, then a word of three
+    if (k == 3) {
+      build(KidKind.pair, 'حرفان');
+      build(KidKind.word, 'كلمات');
+    }
     for (var f = 0; f < 28; f += 7) {
       seven(KidKind.sound, k, f, '${kKidSounds[k].title} ${f ~/ 7 + 1}');
     }

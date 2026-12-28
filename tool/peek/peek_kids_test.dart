@@ -114,10 +114,39 @@ void main() {
     await save('kids_map');
     await open(const KidsMap(), dark: true);
     await save('kids_map_dark');
-    for (final (name, idx, step) in const [('letter_learn', 1, 0), ('letter_pick', 1, 1), ('letter_word', 1, 2), ('letter_say', 1, 3), ('ayah_listen', 9, 0), ('ayah_order', 9, 1)]) {
+    for (final (name, idx, step) in const [('letter_learn', 1, 0), ('letter_pick', 1, 1), ('letter_word', 1, 2), ('letter_say', 1, 3), ]) {
       await open(KidsLesson(index: idx, debugStep: step));
       await save('kids_$name');
     }
+    final ay = st.road.indexWhere((s) => s.kind == KidKind.ayah);
+    await open(KidsLesson(index: ay, debugStep: 0));
+    await save('kids_ayah_listen');
+    await open(KidsLesson(index: ay, debugStep: 1));
+    await save('kids_ayah_order');
+    // two letters, then words: every one is made of letters that have a recording of their own
+    for (final w in kKidWords) {
+      expect(kidPieces(w).length, 3);
+      expect(kidPieces(w).join(), w);
+    }
+    expect({for (var k = 0; k < kKidWords.length; k++) kidPair(k)}.length, kKidWords.length);
+    for (final (n, kind) in [('pair', KidKind.pair), ('word', KidKind.word)]) {
+      final at = st.road.indexWhere((s) => s.kind == kind);
+      for (var k = 0; k < 4; k++) {
+        await open(KidsLesson(index: at, debugStep: k));
+        await save('kids_$n$k');
+      }
+    }
+    // a touch only marks a choice; it counts when it is confirmed
+    final pw = st.road.indexWhere((s) => s.kind == KidKind.word);
+    await open(KidsLesson(index: pw, debugStep: 1));
+    await t.tap(find.text(kKidWords[0]).last);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('أحسنت'), findsNothing);
+    await save('kids_chosen');
+    await t.tap(find.text('تأكيد'));
+    await t.pump(const Duration(milliseconds: 200));
+    expect(find.text('أحسنت'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
     final snd = st.road.indexWhere((s) => s.kind == KidKind.sound && s.letter == 1);
     final three = st.road.indexWhere((s) => s.kind == KidKind.sound && s.sound == 3 && s.letter == 2);
     final madd = st.road.indexWhere((s) => s.kind == KidKind.sound && s.sound == 6 && s.letter == 12);
@@ -140,7 +169,7 @@ void main() {
     await save('kids_rule_pick');
     await open(KidsLesson(index: rule + 2, debugStep: 2));
     await save('kids_rule_name');
-    await open(KidsLesson(index: 10, debugStep: 2));
+    await open(KidsLesson(index: ay + 1, debugStep: 2));
     await save('kids_recite');
     await open(KidsLesson(index: 6, debugStep: -1));
     await save('kids_done');

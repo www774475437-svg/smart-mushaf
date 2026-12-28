@@ -574,7 +574,7 @@ class _Node extends StatelessWidget {
               child: ayah
                   ? Text(stage.mark, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink))
                   : Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.fromLTRB(7, 0, 7, 6),
                       child: FittedBox(fit: BoxFit.scaleDown, child: Text(stage.mark, style: _quran(34, color: ink, height: 1.25))),
                     ),
             ),
@@ -719,6 +719,17 @@ class _KidsLessonState extends State<KidsLesson> {
       out.add(_Step('word', 'ما حكم التجويد في هذا المثال؟', show: [ex2], answer: r.title, plainChoices: true, choices: ([r.title, rest[2].title, rest[3].title]..shuffle(_rnd))));
       return out;
     }
+    if (stage.kind == KidKind.pair || stage.kind == KidKind.word) {
+      final pair = stage.kind == KidKind.pair;
+      final all = [for (var k = 0; k < kKidWords.length; k++) pair ? kidPair(k) : kKidWords[k]];
+      final it = all[stage.word], ps = kidPieces(it);
+      final wrong = [for (final x in all) if (x != it) x]..shuffle(_rnd);
+      out.add(_Step('learn', pair ? 'حرفان نقرؤهما معًا' : 'ثلاثة حروف صارت كلمة', show: [...ps, it], speak: it));
+      out.add(_Step('pick', 'اسمع ثم اختر ما سمعت', speak: it, answer: it, choices: ([it, ...wrong.take(pair ? 3 : 2)]..shuffle(_rnd))));
+      out.add(_Step('order', pair ? 'اسمع ثم رتّب الحرفين' : 'اسمع الكلمة ثم ركّبها من حروفها', show: ps, speak: it));
+      out.add(_Step('say', pair ? 'اقرأ الحرفين معًا' : 'اقرأ الكلمة', show: [it], speak: it, answer: _bare(it)));
+      return out;
+    }
     final l = kKidLetters[stage.letter];
     List<String> others(int n) {
       final pool = [for (var k = 0; k < 28; k++) if (k != stage.letter) k]..shuffle(_rnd);
@@ -776,6 +787,7 @@ class _KidsLessonState extends State<KidsLesson> {
   void _enter() {
     if (!mounted) return;
     _picked = null;
+    _chosen = null;
     _right = false;
     _heard = 0;
     _said = '';
@@ -784,7 +796,7 @@ class _KidsLessonState extends State<KidsLesson> {
     final s = step;
     if (s.kind == 'order') _order = [for (var k = 0; k < s.show.length; k++) k]..shuffle(_rnd);
     setState(() {});
-    if (s.kind == 'learn' || s.kind == 'pick' || s.kind == 'rule') _speak();
+    if (s.kind == 'learn' || s.kind == 'pick' || s.kind == 'rule' || (s.kind == 'order' && s.speak.isNotEmpty)) _speak();
   }
 
   Future<void> _speak() async {
@@ -806,19 +818,33 @@ class _KidsLessonState extends State<KidsLesson> {
     // kasra), and the phone's own voice for what has not been recorded yet
     for (final part in s.speak.split('، ')) {
       if (!mounted || step != s) return;
-      final c = _clipOf(part);
-      if (c != null && await AudioCtl.I.clip(c)) continue;
-      await Tts.I.speak(part);
+      await _sound(part, () => mounted && step == s);
     }
+  }
+
+  /// One piece sounded: a recording where there is one; letters put together are first read one by one in
+  /// the recorded voice, then a whole word is said by the phone's voice until words are recorded too.
+  Future<void> _sound(String part, bool Function() still) async {
+    final c = _clipOf(part);
+    if (c != null && await AudioCtl.I.clip(c)) return;
+    if (stage.kind == KidKind.pair || stage.kind == KidKind.word) {
+      final ps = kidPieces(part);
+      var said = ps.length > 1;
+      for (final x in ps) {
+        if (!still()) return;
+        final k = _clipOf(x);
+        if (k == null || !await AudioCtl.I.clip(k)) said = false;
+      }
+      if (said && ps.length < 3) return;
+    }
+    if (still()) await Tts.I.speak(part);
   }
 
   /// One piece alone (a letter with its sound), said when it is touched.
   Future<void> _sayOne(String part) async {
     if (KidsStore.debugOn) return;
     HapticFeedback.selectionClick();
-    final c = _clipOf(part);
-    if (c != null && await AudioCtl.I.clip(c)) return;
-    await Tts.I.speak(part);
+    await _sound(part, () => mounted);
   }
 
   static String? _clipOf(String form) {
@@ -865,11 +891,26 @@ class _KidsLessonState extends State<KidsLesson> {
     setState(() => _finished = true);
   }
 
+  /// The choice under the finger, not yet confirmed.
+  String? _chosen;
+
+  /// A choice is touched: it is marked and said, and counts only when the child confirms it.
+  void _choose(String c) {
+    if (_right) return;
+    setState(() {
+      _chosen = c;
+      _picked = null;
+    });
+    HapticFeedback.selectionClick();
+    if (!step.plainChoices) _sayOne(c);
+  }
+
   void _pick(String c) {
     if (_right) return;
     final ok = c == step.answer;
     setState(() {
       _picked = c;
+      _chosen = null;
       _right = ok;
     });
     if (ok) {
@@ -1043,14 +1084,16 @@ class _KidsLessonState extends State<KidsLesson> {
         final letter = stage.kind == KidKind.letter;
         return Column(children: [
           const Spacer(),
-          SoftCard(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: SoftCard(
             radius: 34,
             tint: tone,
             padding: const EdgeInsets.fromLTRB(26, 10, 26, 26),
             // a touch on the letter, or on one of its sounds, says that one alone
             child: letter
                 ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: _speak, child: Text(s.show.first, style: _quran(150, color: _ink(context), height: 1.35)))
-                : Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
+                : FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [
                     for (final f in s.show)
                       Pulse(
                         low: 0.94,
@@ -1060,7 +1103,8 @@ class _KidsLessonState extends State<KidsLesson> {
                           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(f, style: _quran(s.show.length == 1 ? 130 : 76, color: _ink(context), height: 1.5))),
                         ),
                       ),
-                  ]),
+                  ])),
+            ),
           ),
           const SizedBox(height: 18),
           if (letter && s.show.length > 1)
@@ -1171,7 +1215,7 @@ class _KidsLessonState extends State<KidsLesson> {
                 Pulse(
                   low: 0.94,
                   child: GestureDetector(
-                    onTap: () => _pick(c),
+                    onTap: () => _choose(c),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       width: word ? double.infinity : 150,
@@ -1180,9 +1224,9 @@ class _KidsLessonState extends State<KidsLesson> {
                       padding: const EdgeInsets.only(bottom: 10),
                       // every choice has a colour of its own, and stands up from the page like a key
                       decoration: BoxDecoration(
-                        color: _toneFace(context, _picked == c ? (c == s.answer ? _kGreen : _kRed) : _hue(k), _picked == c ? 1.5 : 1),
+                        color: _toneFace(context, _picked == c ? (c == s.answer ? _kGreen : _kRed) : _hue(k), _picked == c || _chosen == c ? 1.9 : 1),
                         borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: _picked == c ? (c == s.answer ? _kGreen : _kRed) : _hue(k).withValues(alpha: 0.45), width: _picked == c ? 2.5 : 1.5),
+                        border: Border.all(color: _picked == c ? (c == s.answer ? _kGreen : _kRed) : _hue(k).withValues(alpha: _chosen == c ? 1 : 0.45), width: _picked == c || _chosen == c ? 3 : 1.5),
                         boxShadow: [BoxShadow(color: (_picked == c ? (c == s.answer ? _kGreen : _kRed) : _hue(k)).withValues(alpha: isDark(context) ? 0.55 : 0.45), offset: const Offset(0, 5))],
                       ),
                       child: FittedBox(
@@ -1203,7 +1247,10 @@ class _KidsLessonState extends State<KidsLesson> {
                 ? null
                 : Text(tr(_right ? 'أحسنت' : 'حاول مرة أخرى'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _right ? _kGreen : _kRed)),
           ),
-          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 14),
+            child: Opacity(opacity: _chosen != null ? 1 : 0.4, child: _KidButton(label: tr('تأكيد'), tone: tone, onTap: _chosen != null ? () => _pick(_chosen!) : null)),
+          ),
         ]);
       case 'say':
         return Column(children: [
@@ -1277,7 +1324,11 @@ class _KidsLessonState extends State<KidsLesson> {
               border: Border.all(color: _right ? _kGreen : tone.withValues(alpha: 0.35), width: _right ? 2.5 : 1.5),
             ),
             child: Wrap(alignment: WrapAlignment.center, textDirection: TextDirection.rtl, spacing: 8, children: [
-              for (final k in _placed) Text(s.show[k], style: _quran(32, color: _ink(context), height: 1.9)),
+              // the pieces all in place join into the word itself
+              if (_right && s.speak.isNotEmpty)
+                Text(s.show.join(), style: _quran(56, color: _ink(context), height: 1.5))
+              else
+                for (final k in _placed) Text(s.show[k], style: _quran(32, color: _ink(context), height: 1.9)),
             ]),
           ),
           const Spacer(),
@@ -1311,7 +1362,7 @@ class _KidsLessonState extends State<KidsLesson> {
             ]),
           ),
           const Spacer(),
-          Pulse(low: 0.92, child: GestureDetector(onTap: () => AudioCtl.I.playRange(stage.g, stage.g, forceAyah: true), child: _KidRound(Sf.volume_up_rounded, tone, size: 50))),
+          Pulse(low: 0.92, child: GestureDetector(onTap: s.speak.isNotEmpty ? _speak : () => AudioCtl.I.playRange(stage.g, stage.g, forceAyah: true), child: _KidRound(Sf.volume_up_rounded, tone, size: s.speak.isNotEmpty ? 72 : 50))),
           const SizedBox(height: 6),
           Text(tr('اسمعها مرة أخرى'), style: TextStyle(fontSize: 12.5, color: softInk(context))),
           const SizedBox(height: 16),
