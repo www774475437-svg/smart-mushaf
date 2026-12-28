@@ -1,3 +1,4 @@
+import 'kalima.dart';
 import 'kids.dart';
 import 'new_ver.dart';
 import 'dart:async';
@@ -122,6 +123,8 @@ class HomeScreen extends StatelessWidget {
                 const TestsCard(),
                 // «وضع الأطفال»: only in the builds he tries himself on the iPhone
                 const KidsDoor(),
+                // «كلمة في صورة»: the words of the Quran explained by pictures
+                const KalimaDoor(),
                 if (DateTime.now().weekday == DateTime.friday)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),

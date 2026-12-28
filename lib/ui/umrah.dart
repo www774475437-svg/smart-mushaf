@@ -53,6 +53,26 @@ class UmrahStats {
   final List<int> steps;
   final List<(String, int)> lands;
   const UmrahStats({required this.all, required this.today, required this.week, required this.inDraw, required this.opens, required this.joins, required this.sharers, required this.unopened, required this.zero, required this.median, required this.gate, required this.steps, required this.lands});
+
+  Map<String, dynamic> toJson() => {
+        'n': [all, today, week, inDraw, opens, joins, sharers, unopened, zero, median, gate],
+        's': steps,
+        'l': [for (final e in lands) [e.$1, e.$2]],
+      };
+
+  /// Null where what was kept cannot be read (an older shape of it).
+  static UmrahStats? fromJson(Map<String, dynamic> m) {
+    try {
+      final n = [for (final x in m['n'] as List) (x as num).toInt()];
+      final s = [for (final x in m['s'] as List) (x as num).toInt()];
+      if (n.length != 11 || s.length != 5) return null;
+      return UmrahStats(
+          all: n[0], today: n[1], week: n[2], inDraw: n[3], opens: n[4], joins: n[5], sharers: n[6], unopened: n[7], zero: n[8], median: n[9], gate: n[10],
+          steps: s, lands: [for (final e in m['l'] as List) ('${(e as List)[0]}', (e[1] as num).toInt())]);
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// The prizes, in the order the draw gives them.
@@ -142,12 +162,33 @@ class UmrahPeople {
   static UmrahStats? _stats;
   static int _statsAt = 0;
 
+  /// When the numbers in hand were counted (0: never).
+  static int get statsAt => _statsAt;
+  static const _statsKeep = 6 * 3600000;
+
   /// The developer's numbers, counted from everyone's papers: about three reads for each one registered,
   /// so they are kept a while and counted anew only when he asks.
   static Future<UmrahStats?> stats({bool fresh = false}) async {
     if (peekStats != null) return peekStats;
     final now = DateTime.now();
-    if (!fresh && _stats != null && now.millisecondsSinceEpoch - _statsAt < 10 * 60000) return _stats;
+    if (!fresh && _stats != null && now.millisecondsSinceEpoch - _statsAt < _statsKeep) return _stats;
+    // The numbers last counted are kept on the phone and shown again as they are, costing nothing: they
+    // are counted anew only when he asks («احسب من جديد»), or when they are older than six hours.
+    if (!fresh) {
+      try {
+        final sp = await SharedPreferences.getInstance();
+        final at = sp.getInt('umrahStatsAt') ?? 0;
+        final raw = sp.getString('umrahStats');
+        if (raw != null && now.millisecondsSinceEpoch - at < _statsKeep) {
+          final v = UmrahStats.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+          if (v != null) {
+            _stats = v;
+            _statsAt = at;
+            return v;
+          }
+        }
+      } catch (_) {}
+    }
     try {
       final db = FirebaseFirestore.instance;
       final gate = PromoStore.I.gate;
@@ -223,6 +264,11 @@ class UmrahPeople {
         lands: [for (final e in top.take(10)) (e.key, e.value)],
       );
       _statsAt = now.millisecondsSinceEpoch;
+      try {
+        final sp = await SharedPreferences.getInstance();
+        await sp.setString('umrahStats', jsonEncode(_stats!.toJson()));
+        await sp.setInt('umrahStatsAt', _statsAt);
+      } catch (_) {}
       return _stats;
     } catch (_) {
       return null;
@@ -258,18 +304,31 @@ class UmrahPeople {
       }
     } catch (_) {}
     try {
-      final q = await FirebaseFirestore.instance.collection('umrah').orderBy('at', descending: true).limit(40).get();
+      final c = FirebaseFirestore.instance.collection('umrah');
+      // The names the phone has are kept, and only those who came after the last of them are asked for:
+      // a look at the page costs one read where nobody new has come, in place of forty. Once a day they
+      // are all read anew, so a name taken away does not stay.
+      final old = _late;
+      final top = sp?.getInt('umrahLateTop') ?? 0;
+      final part = old != null && old.isNotEmpty && top > 0 && now - (sp?.getInt('umrahLateFull') ?? 0) < 24 * 3600000;
+      final q = await (part ? c.where('at', isGreaterThan: top) : c).orderBy('at', descending: true).limit(40).get();
+      if (part && _seenAt < top) _seenAt = top;
       _seen(q.docs);
-      final l = [for (final d in q.docs) (Refs.label('${d.data()['n'] ?? ''}', (d.data()['k'] as num?)?.toInt() ?? 0), '${d.data()['c'] ?? ''}'.trim())];
+      final got = [for (final d in q.docs) (Refs.label('${d.data()['n'] ?? ''}', (d.data()['k'] as num?)?.toInt() ?? 0), '${d.data()['c'] ?? ''}'.trim())];
+      final l = part ? [...got, ...old].take(40).toList() : got;
       _late = l;
       _lateAt = now;
-      try {
-        // how many in all: one count, not a read of each
-        total = (await FirebaseFirestore.instance.collection('umrah').count().get()).count ?? total;
-      } catch (_) {}
+      if (!part || q.docs.isNotEmpty || total == null) {
+        try {
+          // how many in all: one count, not a read of each
+          total = (await c.count().get()).count ?? total;
+        } catch (_) {}
+      }
       try {
         await sp?.setString('umrahLate', jsonEncode([for (final e in l) [e.$1, e.$2]]));
         await sp?.setInt('umrahLateAt', now);
+        if (_seenAt > 0) await sp?.setInt('umrahLateTop', _seenAt);
+        if (!part) await sp?.setInt('umrahLateFull', now);
         if (total != null) await sp?.setInt('umrahLateN', total!);
       } catch (_) {}
       return l;
@@ -322,7 +381,10 @@ class UmrahPeople {
   static Future<void> stale() async {
     _lateAt = 0;
     try {
-      (await SharedPreferences.getInstance()).setInt('umrahLateAt', 0);
+      final p = await SharedPreferences.getInstance();
+      await p.setInt('umrahLateAt', 0);
+      // and read whole, not only what is new
+      await p.setInt('umrahLateFull', 0);
     } catch (_) {}
   }
 

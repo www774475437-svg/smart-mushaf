@@ -10,8 +10,136 @@ import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'hints.dart';
+import 'listen.dart' show ReciterMark;
 import 'listen_way.dart';
 import 'watch_kit.dart' show ReciterDots, ReciterDotsKey;
+
+/// The face of the cards the reciters stand in, on the sheet and on the page alike.
+Color reciterCard(BuildContext c) => Theme.of(c).colorScheme.surface.withValues(alpha: isDark(c) ? 0.55 : 0.86);
+
+/// The kind in brackets after a reciter's name: مرتل, مجود, معلم, آية بآية, or his riwaya when not حفص.
+String reciterStyle(Reciter r) {
+  if (r.perAyah && !r.id.startsWith('tr:')) return 'آية بآية';
+  final st = Reciters.styleOf(r);
+  return Reciters.isHafs(r) ? st : '$st، ${Reciters.riwayaOf(r).split(' ').first}';
+}
+
+String reciterKind(Reciter r) => r.sub.isNotEmpty ? r.sub : (r.perAyah ? 'آية بآية' : 'سورة كاملة');
+
+/// The reciters to choose from, and with [q] those found by it: the one list that «اختيار التلاوة» and
+/// the page «القرّاء» both show, so a search gives the same rows in both. The same voice is listed once:
+/// a recitation the app times word by word stands for the same reciter's plain copy of it, for his
+/// ayah-by-ayah copy and for his teaching mushaf; his other kinds (the mujawwad) keep their rows.
+List<Reciter> recitersFound(String q) {
+  final rs = Reciters.I;
+  final seen = <String>{};
+  final list = <Reciter>[];
+  for (final r in [rs.hajuri, ...rs.timed, ...rs.perAyah, ...rs.custom, if (q.isNotEmpty) ...rs.all]) {
+    if (rs.isTwin(r)) continue;
+    // in a search each of his recitations has its own row, told apart by its kind; the same recitation
+    // from two sources shows once
+    final key = q.isNotEmpty ? '${normalizeAr(r.name)}|${reciterKind(r)}' : normalizeAr(r.name.split('(').first.trim());
+    if (r.custom || seen.add(key)) list.add(r);
+  }
+  // the recitations timed word by word (the green dot) come first, then the rest, each part by name
+  int timedFirst(Reciter r) => ReciterDots.weighed(r) ? 0 : (ReciterDots.timed(r) ? 1 : 2);
+  list.sort((a, b) {
+    final t = timedFirst(a).compareTo(timedFirst(b));
+    return t != 0 ? t : normalizeAr(a.name).compareTo(normalizeAr(b.name));
+  });
+  if (q.isEmpty) return list;
+  final want = normalizeAr(q);
+  return [for (final r in list) if (normalizeAr(r.name).contains(want)) r];
+}
+
+/// The two ways of listening to a reciter, side by side: over the network, or kept on the phone.
+void reciterWays(BuildContext context, Reciter r, {required VoidCallback onNet}) {
+  showListenWays(
+    context,
+    title: Reciters.I.label(r),
+    sub: tr(reciterKind(r)),
+    keepNote: 'المصحف كاملًا أو سورًا تختارها',
+    onNet: onNet,
+    onKeep: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
+    onSample: () {
+      final s = r.hasSurah(1) ? 1 : (r.surahs?.first ?? 1);
+      AudioCtl.I.noAsk = true;
+      AudioCtl.I.playSurah(s, reciter: r);
+      toast(context, 'عيّنة: ${Reciters.I.label(r)} • سورة ${surahName(s)}');
+    },
+  );
+}
+
+/// A reciter's row, the same wherever reciters are listed: his round mark, his name with the kind of
+/// the recitation after it, the dots of what is timed, the mark of downloading, and beside it the mark
+/// that opens his own page.
+class ReciterRow extends StatelessWidget {
+  final Reciter r;
+  final VoidCallback onTap;
+
+  /// The mark of downloading: the ways of listening to him.
+  final VoidCallback onDownload;
+
+  /// A press on his round mark (a short hearing of him), where the page offers one.
+  final VoidCallback? onMark;
+  const ReciterRow({super.key, required this.r, required this.onTap, required this.onDownload, this.onMark});
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = Reciters.I.currentId == r.id;
+    final tone = brownOf(context);
+    final soft = softInk(context);
+    final mark = ReciterMark(r.name, on: sel);
+    Widget small(String tip, IconData icon, VoidCallback f) => IconButton(
+          tooltip: tr(tip),
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 38, minHeight: 40),
+          icon: Icon(icon, size: 23, color: sel ? tone : soft),
+          onPressed: f,
+        );
+    return ListTile(
+      contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+      leading: onMark == null ? mark : InkWell(customBorder: const CircleBorder(), onTap: onMark, child: mark),
+      // the name, and after it, a little smaller, what kind of recitation it is: (مرتل) (مجود)…
+      title: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: r.name.split('(').first.trim()),
+          // not said twice where the line under the name says the same
+          if (reciterStyle(r) != reciterKind(r)) TextSpan(text: ' (${reciterStyle(r)})', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: sel ? tone : soft)),
+        ]),
+        style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, fontSize: 16.5, color: sel ? tone : null),
+      ),
+      subtitle: Text(tr(reciterKind(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        ReciterDots(r),
+        const SizedBox(width: 4),
+        small('الاستماع والتنزيل', Sf.download_for_offline_outlined, onDownload),
+        small('صفحة القارئ', Sf.info_outline_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r)))),
+        if (r.custom) small('حذف', Sf.delete_outline_rounded, () => Reciters.I.removeCustom(r.id)),
+      ]),
+      onTap: onTap,
+    );
+  }
+}
+
+/// One row of a card of reciters. The rows of a long list are built only as they come into sight, so
+/// each carries its own piece of the card: round corners on the first and the last, a line between.
+class ReciterCardRow extends StatelessWidget {
+  final bool first, last;
+  final Widget child;
+  const ReciterCardRow({super.key, required this.first, required this.last, required this.child});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: reciterCard(context),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(first ? 26 : 0), bottom: Radius.circular(last ? 26 : 0)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!first) Divider(height: 1, indent: 74, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)),
+          child,
+        ]),
+      );
+}
 
 class RecitersScreen extends StatefulWidget {
   final bool pick;
@@ -37,60 +165,31 @@ class _RecitersScreenState extends State<RecitersScreen> {
   }
 
   /// The two ways of listening to a reciter, side by side.
-  void _open(Reciter r) {
-    showListenWays(
-      context,
-      title: Reciters.I.label(r),
-      sub: r.sub.isEmpty ? (r.perAyah ? 'آية بآية' : 'سورة كاملة') : r.sub,
-      keepNote: 'المصحف كاملًا أو سورًا تختارها',
-      onNet: () {
+  void _open(Reciter r) => reciterWays(context, r, onNet: () {
         AudioCtl.I.wayAsked(r);
         _choose(r);
-      },
-      onKeep: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
-      onSample: () => _sample(r),
-    );
-  }
+      });
 
   bool _match(Reciter r) => q.isEmpty || normalizeAr(r.name).contains(normalizeAr(q));
 
-  Widget _tile(Reciter r) {
-    final sel = Reciters.I.currentId == r.id;
-    return ListTile(
-      onTap: () => _open(r),
-      leading: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => _sample(r),
-        child: CircleAvatar(
-          backgroundColor: sel ? kEmerald : kEmerald.withValues(alpha: 0.1),
-          child: Icon(Sf.mic_rounded, color: sel ? Colors.white : kEmerald),
-        ),
-      ),
-      title: Text(Reciters.I.label(r), style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(r.sub.isEmpty ? (r.perAyah ? 'آية بآية' : 'سورة كاملة') : r.sub, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ReciterDots(r),
-          if (sel) const Icon(Sf.check_circle_rounded, color: kEmerald),
-          IconButton(
-            tooltip: tr('الاستماع والتنزيل'),
-            icon: const Icon(Sf.download_for_offline_outlined),
-            onPressed: () => _open(r),
-          ),
-          if (r.custom)
-            IconButton(
-              icon: const Icon(Sf.delete_outline_rounded),
-              onPressed: () => Reciters.I.removeCustom(r.id),
-            ),
-        ],
-      ),
-    );
+  /// What a search found: the very rows «اختيار التلاوة» shows for the same words.
+  List<Widget> _found() => [
+        const ReciterDotsKey(),
+        ..._rows(recitersFound(q)),
+        if (Reciters.I.loadingAll) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
+      ];
+
+  Widget _tile(Reciter r) => ReciterRow(r: r, onTap: () => _open(r), onDownload: () => _open(r), onMark: () => _sample(r));
+
+  /// A run of reciters in one card.
+  List<Widget> _rows(Iterable<Reciter> l) {
+    final v = l.toList();
+    return [for (var i = 0; i < v.length; i++) ReciterCardRow(first: i == 0, last: i == v.length - 1, child: _tile(v[i]))];
   }
 
   Widget _head(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 2),
-        child: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w700, color: kGoldDeep)),
+        padding: const EdgeInsets.fromLTRB(10, 20, 10, 8),
+        child: Text(tr(t), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: softInk(context))),
       );
 
   /// The other riwayat stand last, each under its name.
@@ -100,7 +199,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
       groups.putIfAbsent(Reciters.riwayaOf(r), () => []).add(r);
     }
     return [
-      for (final e in groups.entries) ...[_head('رواية ${e.key}'), ...e.value.map(_tile)],
+      for (final e in groups.entries) ...[_head('رواية ${e.key}'), ..._rows(e.value)],
     ];
   }
 
@@ -120,10 +219,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
             final front = rs.front;
             final frontIds = {for (final r in front) r.id};
             final rest = rs.timed.where((r) => !frontIds.contains(r.id)).toList();
-            // a search shows each voice once: no second row for the same files or for the reciter's
-            // ayah-by-ayah copy (those stay under their own heading when nothing is searched)
-            final ayahOnce = rs.once(rs.perAyah).toList();
-            final allOnce = rs.once(rs.all).toList();
+            const pad = EdgeInsets.fromLTRB(16, 0, 16, 30);
             return Column(
               children: [
                 Padding(
@@ -133,8 +229,11 @@ class _RecitersScreenState extends State<RecitersScreen> {
                       hintText: tr('ابحث في جميع القرّاء…'),
                       prefixIcon: const Icon(Sf.search_rounded),
                       filled: true,
+                      fillColor: reciterCard(context),
+                      isDense: true,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                     ),
                     onChanged: (v) {
                       setState(() => q = v.trim());
@@ -147,42 +246,29 @@ class _RecitersScreenState extends State<RecitersScreen> {
                   child: TabBarView(
                     children: [
                       ListView(
-                        padding: const EdgeInsets.only(bottom: 30),
+                        padding: pad,
                         children: q.isNotEmpty
-                            ? [
-                                ...[...front, ...rest.where(Reciters.isHafs), ...ayahOnce, ...rest.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
-                                if (allOnce.where(_match).isNotEmpty) _head('من جميع القرّاء (سورة كاملة)'),
-                                ...[...allOnce.where(Reciters.isHafs), ...allOnce.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
-                                if (rs.loadingAll) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
-                              ]
+                            ? _found()
                             : [
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
                                   child: Text(tr('اضغط على القارئ لتختار: استماع بالإنترنت، أو تنزيل. واضغط على دائرته لتسمع عيّنة منه.'),
-                                      style: const TextStyle(fontSize: 12.5, height: 1.6)),
+                                      style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(context))),
                                 ),
                                 _head('المقدَّمون'),
-                                ...front.map(_tile),
+                                ..._rows(front),
                                 if (rest.isNotEmpty) ...[
                                   _head('تلاوة متصلة بلا توقف (مع تظليل الآية)'),
-                                  ...rest.where(Reciters.isHafs).map(_tile),
+                                  ..._rows(rest.where(Reciters.isHafs)),
                                 ] else if (rs.loadingTimed)
                                   const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
                                 _head('آية بآية (تصلح لتكرار الآية للحفظ)'),
-                                ...rs.perAyah.map(_tile),
+                                ..._rows(rs.perAyah),
                                 ..._riwayat(rest.where((r) => !Reciters.isHafs(r))),
                               ],
                       ),
                       // while searching, both pages show the same: every reciter that matches
-                      if (q.isNotEmpty)
-                        ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-                          ...[...front, ...rest.where(Reciters.isHafs), ...ayahOnce, ...rest.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
-                          if (allOnce.where(_match).isNotEmpty) _head('من جميع القرّاء (سورة كاملة)'),
-                          ...[...allOnce.where(Reciters.isHafs), ...allOnce.where((r) => !Reciters.isHafs(r))].where(_match).map(_tile),
-                          if (rs.loadingAll) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
-                        ])
-                      else
-                        _AllTab(match: _match, tile: _tile, head: _head),
+                      if (q.isNotEmpty) ListView(padding: pad, children: _found()) else _AllTab(match: _match, tile: _tile, head: _head),
                     ],
                   ),
                 ),
@@ -249,8 +335,8 @@ class _AllTabState extends State<_AllTab> {
     }
     final rows = <Widget>[
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-        child: Text('${ar(rs.all.length)} تلاوة (سورة كاملة). اكتب اسم القارئ في البحث.', style: const TextStyle(fontSize: 12.5)),
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+        child: Text('${ar(rs.all.length)} تلاوة (سورة كاملة). اكتب اسم القارئ في البحث.', style: TextStyle(fontSize: 12.5, color: softInk(context))),
       ),
     ];
     final items = <Object>[
@@ -258,12 +344,14 @@ class _AllTabState extends State<_AllTab> {
       for (final e in groups.entries) ...['رواية ${e.key}', ...e.value],
     ];
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 30),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
       itemCount: items.length + 1,
       itemBuilder: (_, i) {
         if (i == 0) return rows.first;
         final it = items[i - 1];
-        return it is Reciter ? widget.tile(it) : widget.head(it as String);
+        if (it is! Reciter) return widget.head(it as String);
+        // a run of reciters is one card: round at its first row and at its last
+        return ReciterCardRow(first: i == 1 || items[i - 2] is! Reciter, last: i == items.length || items[i] is! Reciter, child: widget.tile(it));
       },
     );
   }

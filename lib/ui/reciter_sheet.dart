@@ -220,17 +220,22 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     );
   }
 
-  /// What sets this recitation apart from his others: its style or riwaya, or how it plays.
-  /// The kind in brackets after his name: مرتل, مجود, معلم, آية بآية, or his riwaya when not حفص.
-  static String _style(Reciter r) {
-    if (r.perAyah && !r.id.startsWith('tr:')) return 'آية بآية';
-    final st = Reciters.styleOf(r);
-    return Reciters.isHafs(r) ? st : '$st، ${Reciters.riwayaOf(r).split(' ').first}';
-  }
-
-  static String _kindOf(Reciter r) => r.sub.isNotEmpty ? r.sub : (r.perAyah ? 'آية بآية' : 'سورة كاملة');
-
   Widget _reciter(Reciter r) {
+    void pick() {
+      Reciters.I.select(r.id);
+      Navigator.pop(context);
+    }
+
+    // the same row as on the page «القرّاء»: the mark of downloading, and beside it the reciter's own page
+    if (r.id != kMukhtasarId) {
+      return ReciterRow(
+          r: r,
+          onTap: pick,
+          onDownload: () => reciterWays(context, r, onNet: () {
+                AudioCtl.I.wayAsked(r);
+                pick();
+              }));
+    }
     final sel = Reciters.I.currentId == r.id;
     final green = brownOf(context);
     final soft = softInk(context);
@@ -242,7 +247,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
           TextSpan(text: r.name.split('(').first.trim()),
           if (r.id != kMukhtasarId)
             TextSpan(
-              text: ' (${_style(r)})',
+              text: ' (${reciterStyle(r)})',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: (sel ? green : soft)),
             ),
         ]),
@@ -250,7 +255,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       ),
       subtitle: r.id == kMukhtasarId
           ? Text('${r.sub} • تُتلى الآية ثم يُقرأ تفسيرها', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13))
-          : Text(tr(_kindOf(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13)),
+          : Text(tr(reciterKind(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13)),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         ReciterDots(r),
         IconButton(
@@ -285,30 +290,8 @@ class _ReciterSheetState extends State<_ReciterSheet> {
           listenable: Reciters.I,
           builder: (context, _) {
             final rs = Reciters.I;
-            // one row per reciter: the continuous recording when there is one
-            final seen = <String>{};
-            final list = <Reciter>[];
-            // a search looks through every reciter the app knows, each of his recitations on its own row
-            // the same voice is listed once: a recitation the app times word by word stands for the same
-            // reciter's plain copy of it (the same files on mp3quran), for his ayah-by-ayah copy, and for
-            // his teaching mushaf; his other kinds (the mujawwad) keep their rows
-            // (the rule itself is Reciters.isTwin, shared with the reciters page and the listen page's search)
-            bool twin(Reciter r) => rs.isTwin(r);
-
-            for (final r in [rs.hajuri, ...rs.timed, ...rs.perAyah, ...rs.custom, if (q.isNotEmpty) ...rs.all]) {
-              if (twin(r)) continue;
-              // in a search each of his recitations has its own row, told apart by its kind; the same
-              // recitation from two sources shows once
-              final key = q.isNotEmpty ? '${normalizeAr(r.name)}|${_kindOf(r)}' : normalizeAr(r.name.split('(').first.trim());
-              if (r.custom || seen.add(key)) list.add(r);
-            }
-            // the recitations timed word by word (the green dot) come first, then the rest, each part by name
-            int timedFirst(Reciter r) => ReciterDots.weighed(r) ? 0 : (ReciterDots.timed(r) ? 1 : 2);
-            list.sort((a, b) {
-              final t = timedFirst(a).compareTo(timedFirst(b));
-              return t != 0 ? t : normalizeAr(a.name).compareTo(normalizeAr(b.name));
-            });
-            final shown = list.where((r) => _m(r.name)).toList();
+            // the one list of reciters, shared with the page «القرّاء»
+            final shown = recitersFound(q);
             return ListView(
               controller: sc,
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),

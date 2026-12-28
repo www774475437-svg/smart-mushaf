@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
@@ -733,10 +735,61 @@ class _InboxScreenState extends State<InboxScreen> {
     DevGuests.I.load().then((_) {
       if (mounted) setState(() {});
     });
+    _peopleSub = _regs().listen((l) {
+      if (mounted) setState(() => _people = l);
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _peopleSub?.cancel();
+    super.dispose();
   }
 
   late final _inbox = _c.inboxStream();
-  late final _people = FirebaseFirestore.instance.collection('umrah').orderBy('at', descending: true).limit(200).snapshots();
+  /// Those registered as they are known so far (null: not brought yet). Kept here, so going from one
+  /// tab to another and back shows them at once and asks nothing again.
+  List<QueryDocumentSnapshot<Map<String, dynamic>>>? _people;
+  StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _peopleSub;
+
+  /// Those registered, the newest first. What the phone keeps of them is shown at once and costs nothing;
+  /// only those who came after the newest of them are asked of the server (one read where nobody has),
+  /// in place of two hundred reads at every opening. Every six hours they are all read anew.
+  static Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _regs() async* {
+    final c = FirebaseFirestore.instance.collection('umrah');
+    final all = c.orderBy('at', descending: true).limit(200);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    SharedPreferences? sp;
+    var whole = 0;
+    try {
+      sp = await SharedPreferences.getInstance();
+      whole = sp.getInt('devRegsWhole') ?? 0;
+    } catch (_) {}
+    var have = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    if (now - whole < 6 * 3600000) {
+      try {
+        have = (await all.get(const GetOptions(source: Source.cache))).docs;
+      } catch (_) {}
+    }
+    final top = have.isEmpty ? 0 : ((have.first.data()['at'] as num?)?.toInt() ?? 0);
+    if (have.isNotEmpty && top > 0) {
+      yield have;
+      try {
+        final fresh = (await c.where('at', isGreaterThan: top).orderBy('at', descending: true).limit(200).get()).docs;
+        if (fresh.isNotEmpty) {
+          final ids = {for (final d in fresh) d.id};
+          yield [...fresh, for (final d in have) if (!ids.contains(d.id)) d].take(200).toList();
+        }
+      } catch (_) {}
+      return;
+    }
+    try {
+      yield (await all.get()).docs;
+      await sp?.setInt('devRegsWhole', now);
+    } catch (_) {
+      yield const [];
+    }
+  }
 
   // in the first days a registration came as a message: such a talk is not among the messages unless
   // something else was written in it
@@ -781,11 +834,10 @@ class _InboxScreenState extends State<InboxScreen> {
 
   Widget _none(String t) => Padding(padding: const EdgeInsets.only(top: 80), child: Center(child: Text(tr(t), style: TextStyle(color: softInk(context)))));
 
-  Widget _registered() => StreamBuilder(
-        stream: _people,
-        builder: (context, sn) {
-          final docs = sn.data?.docs ?? const [];
-          if (docs.isEmpty) return _none(sn.hasData ? 'لم يسجّل أحد بعد.' : 'جارٍ التحميل…');
+  Widget _registered() => Builder(
+        builder: (context) {
+          final docs = _people ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+          if (docs.isEmpty) return _none(_people != null ? 'لم يسجّل أحد بعد.' : 'جارٍ التحميل…');
           final n = DateTime.now();
           final day0 = DateTime(n.year, n.month, n.day).millisecondsSinceEpoch;
           final today = docs.where((d) => ((d.data()['at'] as num?)?.toInt() ?? 0) >= day0).length;

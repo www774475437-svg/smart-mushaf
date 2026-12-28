@@ -465,6 +465,15 @@ class _UmrahStatsScreenState extends State<UmrahStatsScreen> {
 
   static const _green = Color(0xFF2FA85A);
 
+  /// How long ago, in plain words.
+  static String _when(int at) {
+    if (at <= 0) return tr('الآن');
+    final m = (DateTime.now().millisecondsSinceEpoch - at) ~/ 60000;
+    if (m < 2) return tr('الآن');
+    if (m < 60) return '${tr('قبل')} ${ar(m)} ${tr('دقيقة')}';
+    return '${tr('قبل')} ${ar(m ~/ 60)} ${tr('ساعة')}';
+  }
+
   Widget _title(String t) => Row(children: [
         Container(width: 4, height: 16, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 8),
@@ -603,7 +612,7 @@ class _UmrahStatsScreenState extends State<UmrahStatsScreen> {
               SoftButton(label: _busy ? tr('جارٍ الحساب…') : tr('احسب من جديد'), icon: Sf.refresh_rounded, soft: true, height: 48, onTap: _busy ? null : () => _load(true)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-                child: Text(_failed ? tr('تعذّر الحساب الآن، وهذه آخر أرقام حُسبت.') : tr('الأرقام تُحسب حين تفتح الصفحة وتبقى 10 دقائق. كل حساب يقرأ نحو 3 قراءات عن كل مشارك من حصة Firebase اليومية.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+                child: Text(_failed ? tr('تعذّر الحساب الآن، وهذه آخر أرقام حُسبت.') : '${tr('آخر حساب:')} ${_when(UmrahPeople.statsAt)}. ${tr('الأرقام تبقى على هاتفك ولا تُحسب من جديد إلا إذا ضغطت «احسب من جديد» أو مرّت عليها 6 ساعات، لأن كل حساب يقرأ نحو 3 قراءات عن كل مشارك من حصة Firebase اليومية.')}', style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
               ),
               ],
             ]),
