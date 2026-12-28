@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'page_route.dart';
 import 'page_flick.dart';
@@ -98,7 +99,6 @@ class _MushafScreenState extends State<MushafScreen> {
   Timer? _autoTimer;
   bool autoOn = false;
   bool autoWide = false;
-  int _dragFrom = 1;
   int? _backPage;
   int _autoMs = 0;
   Timer? _autoFold;
@@ -123,7 +123,7 @@ class _MushafScreenState extends State<MushafScreen> {
     'book_back': 'للعودة: اضغط على الاسم في الأعلى ثم «العودة إلى المصحف»، أو اضغط مرتين على أيقونة «المصحف» في الأسفل لتعود إلى مصحف المدينة.',
     'reader_tap': 'اضغط على الصفحة مرة لتخفي الأزرار وتقرأ بلا شيء فوقها، واضغط مرة أخرى لتعود.',
     'reader_name': 'اضغط على اسم المصحف في الأعلى لتختار الرواية والطبعة، أو لتقرأ مع التفسير والترجمة.',
-    'reader_menu': 'زر الخطوط الثلاثة في الأعلى يفتح الفهرس: السور والأجزاء وعلاماتك وملاحظاتك. وبجانبه زر علامة الصفحة.',
+    'reader_menu': 'زر الخطوط الثلاثة في الأعلى يفتح الفهرس: السور والأجزاء وعلاماتك وملاحظاتك. وبجانبه زر التقليب التلقائي.',
     'reader_auto': 'زر السهمين في الأعلى يمرّر الصفحة وحدها ببطء وأنت تقرأ، وتضبط سرعته من خيارات القراءة.',
     'reader_head': 'اضغط على اسم السورة في أعلى الصفحة ليفتح لك الفهرس على مكانك.',
   };
@@ -223,6 +223,10 @@ class _MushafScreenState extends State<MushafScreen> {
     WakelockPlus.disable();
     _farTimer?.cancel();
     _pc.dispose();
+    _sliding.dispose();
+    _reachTimer?.cancel();
+    _reach.dispose();
+    _landed.dispose();
     super.dispose();
   }
 
@@ -272,34 +276,25 @@ class _MushafScreenState extends State<MushafScreen> {
     setState(() => page = p);
     // he turned the page himself while the wird walks: it goes on from there
     if (WirdRun.I.active && !_wirdMove) WirdRun.I.userTo(p);
-    // The pages he is heading to are made ready at once, the way he is turning, so a quick run of
-    // turns never meets a page still being prepared (the fonts open off the screen's thread).
-    if (Lite.on.value) {
-      // A weak phone: every font that opens lays out again every line on the screen, and that in the
-      // middle of a turn is what hangs it. Only the pages beside this one are made ready at once; the
-      // far ones wait a moment, until the turn has come to rest.
+    // The pages he is heading to are made ready, the way he is turning, so a quick run of turns never
+    // meets a page still being prepared. This runs in the middle of a turn, so only the nearest ones are
+    // opened at once; the far ones wait until the turn has come to rest, and take nothing from its motion.
+    () async {
+      await warmMushafPage(p + ahead);
+      await warmMushafPage(p + 2 * ahead);
+      await warmMushafPage(p - ahead);
+    }();
+    _farAhead = ahead;
+    _farTimer ??= Timer(const Duration(milliseconds: 340), () {
+      _farTimer = null;
+      if (!mounted) return;
+      final c = page, a = _farAhead;
       () async {
-        await warmMushafPage(p + ahead);
-        await warmMushafPage(p - ahead);
-      }();
-      _farAhead = ahead;
-      _farTimer ??= Timer(const Duration(milliseconds: 340), () {
-        _farTimer = null;
-        if (!mounted) return;
-        final c = page, a = _farAhead;
-        () async {
-          for (final q in [c + a, c + 2 * a, c - a, c + 3 * a, c + 4 * a]) {
-            await warmMushafPage(q);
-          }
-        }();
-      });
-    } else {
-      () async {
-        for (final q in [p + ahead, p + 2 * ahead, p - ahead, p + 3 * ahead, p + 4 * ahead]) {
+        for (final q in [c + a, c + 2 * a, c - a, c + 3 * a, c + 4 * a]) {
           await warmMushafPage(q);
         }
       }();
-    }
+    });
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 450), () {
       if (!mounted) return;
@@ -393,7 +388,10 @@ class _MushafScreenState extends State<MushafScreen> {
     } catch (_) {}
   }
 
-  bool _sliding = false;
+  final ValueNotifier<bool> _sliding = ValueNotifier<bool>(false);
+
+  /// Told at every far move: the page he lands on comes up softly instead of taking the other's place at once.
+  final ValueNotifier<int> _landed = ValueNotifier<int>(0);
 
   int _jumpSeq = 0;
 
@@ -405,13 +403,17 @@ class _MushafScreenState extends State<MushafScreen> {
     final ps = [p, if (_spread) p + 1, if (_spread) p - 1].where((x) => x >= 1 && x <= 604).toList();
     if (AppSettings.I.books.isNotEmpty || !lay.ready || !lay.glyphsShown || ps.every(lay.fontReady)) {
       _aim.target = null;
+      _reachNear();
       _pc.jumpToPage(_ix(p));
+      _landed.value++;
       return;
     }
     Future.wait([for (final x in ps) warmMushafPage(x)]).timeout(const Duration(milliseconds: 1200), onTimeout: () => const <void>[]).whenComplete(() {
       if (!mounted || seq != _jumpSeq || !_pc.hasClients) return;
       _aim.target = null;
+      _reachNear();
       _pc.jumpToPage(_ix(p));
+      _landed.value++;
     });
   }
 
@@ -426,6 +428,7 @@ class _MushafScreenState extends State<MushafScreen> {
           _isc.scrollTo(index: p - 1, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
         } else {
           _isc.jumpTo(index: p - 1);
+          _landed.value++;
         }
       }
     } else if (AppSettings.I.scrollMode) {
@@ -702,7 +705,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => bars = !bars),
-                    child: scroll ? _scrollView() : (mode == 2 ? _bookScroll() : _pageView()),
+                    child: _SoftLanding(landed: _landed, child: scroll ? _scrollView() : (mode == 2 ? _bookScroll() : _pageView())),
                   ),
                 ),
               ),
@@ -887,8 +890,42 @@ class _MushafScreenState extends State<MushafScreen> {
     } catch (_) {}
   }
 
+  /// How far ahead pages are kept built, in screens. A page is a whole piece of work to build. With exactly
+  /// one screen, the page beyond the next was built at the first stir of the finger, and that held the turn
+  /// back at its start. A hair more than one screen keeps two pages ready on each side while the mushaf is
+  /// still, so a turn only slides what is already made, and the page after them is made as the turn comes
+  /// to rest. At opening and at a far move it is one screen, so no more is built at once than before.
+  static const double _reachStill = 1.001;
+  final ValueNotifier<double> _reach = ValueNotifier<double>(1.0);
+  Timer? _reachTimer;
+  bool _reachBegun = false;
+
+  void _reachSoon(int ms) {
+    _reachTimer?.cancel();
+    _reachTimer = Timer(Duration(milliseconds: ms), () {
+      if (mounted) _reach.value = _reachStill;
+    });
+  }
+
+  /// Before a far move: only the page landed on and its two neighbours are built, the rest a moment later.
+  void _reachNear() {
+    // never in the middle of a frame being built
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) return;
+    _reach.value = 1.0;
+    _reachSoon(420);
+  }
+
   Widget _pages() {
+    if (!_reachBegun) {
+      _reachBegun = true;
+      _reachSoon(700);
+    }
+    return ValueListenableBuilder<double>(valueListenable: _reach, builder: (context, reach, child) => _pagesNow(reach));
+  }
+
+  Widget _pagesNow(double reach) {
     return PageView.builder(
+      scrollCacheExtent: ScrollCacheExtent.viewport(reach),
       key: ValueKey(_spread ? 'pages2' : 'pages'),
       controller: _pc,
       itemCount: 604,
@@ -909,7 +946,7 @@ class _MushafScreenState extends State<MushafScreen> {
               child: AppSettings.I.books.isNotEmpty
                   ? BookPage(page: i + 1, books: AppSettings.I.books, selectedG: selectedG, onLongPress: _openAyah)
                   : MushafPage(
-                      page: i + 1, expand: true, selectedG: selectedG, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning))),
+                      page: i + 1, expand: true, selectedG: selectedG, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning, onRibbonHold: _ayahColours))),
     );
   }
 
@@ -931,7 +968,7 @@ class _MushafScreenState extends State<MushafScreen> {
         minCacheExtent: mq.size.height * 0.6,
         padding: EdgeInsets.only(top: mq.padding.top, bottom: mq.padding.bottom + 60),
         itemBuilder: (_, i) => RepaintBoundary(
-            child: MushafPage(page: i + 1, expand: false, selectedG: sel, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning)),
+            child: MushafPage(page: i + 1, expand: false, selectedG: sel, onLongPress: _openAyah, onWordDoubleTap: _wordMeaning, onRibbonHold: _ayahColours)),
       );
     }
     return _scrollW!;
@@ -1191,7 +1228,6 @@ class _MushafScreenState extends State<MushafScreen> {
               child: ListenableBuilder(
                 listenable: UserStore.I,
                 builder: (context, _) {
-                  final marked = UserStore.I.isPageBookmarked(page);
                   return HeroMode(
                     // the marks go over to an opened page only while they show
                     enabled: bars,
@@ -1199,12 +1235,10 @@ class _MushafScreenState extends State<MushafScreen> {
                     children: [
                       TopMorph(side: 'lead', child: group([
                         mark(Sf.menu_rounded, 'الفهرس', () => showFihris(context, page: page, onGo: _fromIndex)),
-                        // the mark keeps the place of the page, so it stays an empty outline; pressed
-                        // long, it gives the colours, and they go on the ayah
-                        mark(Sf.bookmark_border_rounded, 'علامة الصفحة', () {
-                          UserStore.I.togglePageBookmark(page);
-                          toast(context, marked ? 'أُزيلت العلامة' : 'حُفظت علامة على الصفحة ${ar(page)}');
-                        }, color: marked ? col.accent : null, onLong: () => _ayahColours(page)),
+                        // the same buttons whatever is open: the mushaf, a tafsir or another book;
+                        // pressed long, the choice of the way comes back, even when he fixed it
+                        mark(autoOn ? Sf.pause_circle_outline_rounded : Sf.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
+                            color: autoOn ? col.accent : null, onLong: autoOn ? null : () => _startAuto(ask: true)),
                       ])),
                       const SizedBox(width: 8),
                       // the name of what is being read: the mushaf, a tafsir or a translation
@@ -1268,10 +1302,8 @@ class _MushafScreenState extends State<MushafScreen> {
                                 ),
                                 Icon(Sf.auto_stories_rounded, color: ic, size: cs * 0.36),
                               ])),
-                        // the same buttons whatever is open: the mushaf, a tafsir or another book
-                          // pressed long, the choice of the way comes back, even when he fixed it
-                          mark(autoOn ? Sf.pause_circle_outline_rounded : Sf.swipe_vertical_rounded, 'تمرير تلقائي', autoOn ? _stopAuto : _startAuto,
-                              color: autoOn ? col.accent : null, onLong: autoOn ? null : () => _startAuto(ask: true)),
+                        // the search beside the settings, as at the head of the library
+                        mark(Sf.search_rounded, tr('البحث'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
                         mark(Sf.settings_outlined, 'خيارات القراءة', () => showReadingOptions(context, onAutoChanged: () {
                               if (autoOn) _schedule();
                             })),
@@ -1314,31 +1346,26 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: autoWide ? _autoWideBar(col) : _autoDial(col),
                 ),
               ),
-            AnimatedOpacity(
-              opacity: _sliding ? 0 : 1,
-              duration: const Duration(milliseconds: 180),
-              child: AnimatedScale(
-                scale: _sliding ? 0.94 : 1,
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                child: AudioBar(
-              page: page,
-              compact: _moving,
-              onPlay: _playPage,
-              onLocate: () {
-                final g = AudioCtl.I.currentG;
-                if (g != null) _goTo(QuranData.I.ayahs[g].page);
-              },
-            ),
+            // while the page is being chosen the player gives its place to the word over the finger: at once,
+            // for glass that fades is the heaviest thing a phone draws
+            ValueListenableBuilder<bool>(
+              valueListenable: _sliding,
+              child: AudioBar(
+                page: page,
+                compact: _moving,
+                onPlay: _playPage,
+                onLocate: () {
+                  final g = AudioCtl.I.currentG;
+                  if (g != null) _goTo(QuranData.I.ayahs[g].page);
+                },
               ),
+              builder: (_, sliding, child) => Visibility(visible: !sliding, maintainSize: true, maintainAnimation: true, maintainState: true, child: child!),
             ),
             const SizedBox(height: 6),
             // the page slider floats on a pane of glass like the bar under it, so the page shows through
-            AnimatedPadding(
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeOutBack,
-              // under the finger the pane stretches out to the edges, as the bars of the iPhone do
-              padding: EdgeInsets.symmetric(horizontal: _sliding ? 4 : 12),
+            // it keeps one size, at rest and under the finger
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Glass(
                 dark: st_night,
                 radius: 21,
@@ -1351,7 +1378,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
                   child: Row(
                     children: [
-                      if (_backPage != null && _backPage != page && !_sliding)
+                      if (_backPage != null && _backPage != page)
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: Tooltip(
@@ -1381,52 +1408,18 @@ class _MushafScreenState extends State<MushafScreen> {
                           ),
                         ),
                       Expanded(
-                        child: SliderTheme(
-                          data: SliderTheme.of(context).copyWith(
-                            trackHeight: 10,
-                            activeTrackColor: ic,
-                            inactiveTrackColor: (st_night ? Colors.white : Colors.black).withValues(alpha: 0.10),
-                            thumbColor: Colors.white,
-                            // the handle itself carries the page's number; while it is dragged a glass
-                            // word rises over it with the surah, the page and the juz it has reached
-                            thumbShape: _PageThumb(page, st_night),
-                            trackShape: _GlassTrack(st_night, _sliding),
-                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
-                            overlayColor: Colors.transparent,
-                            showValueIndicator: ShowValueIndicator.onlyForContinuous,
-                            // a glass bubble over the finger: the surah's name, the page, the juz and the hizb
-                            valueIndicatorShape: _PageBubble(page, st_night),
-                            valueIndicatorColor: st_night ? const Color(0xF22A2A2E) : const Color(0xF7FFFFFF),
-                            valueIndicatorTextStyle: TextStyle(
-                                fontFamily: 'Tajawal', fontSize: 14, fontWeight: FontWeight.w700, color: st_night ? Colors.white : const Color(0xFF1F1B14)),
-                          ),
-                          // as slim as the player above it, so the three panes read as one family
-                          child: SizedBox(height: 38, child: Slider(
-                            min: 1,
-                            max: 604,
-                            value: page.toDouble(),
-                            label: '${surahName(QuranData.I.surahOfPage(page))}  ·  ${tr('الصفحة')} $page  ·  ${tr('الجزء')} ${QuranData.I.juzOfPage(page)}',
-                            onChangeStart: (_) {
-                              _dragFrom = page;
-                              setState(() => _sliding = true);
-                            },
-                            onChanged: (v) {
-                              final p = v.round();
-                              if (p == page) return;
-                              final q = QuranData.I;
-                              // a light tick at every new juz
-                              if (q.juzOfPage(p) != q.juzOfPage(page)) HapticFeedback.selectionClick();
-                              // the page behind stays as it is while the finger moves; it turns once, when let go
-                              setState(() => page = p);
-                            },
-                            onChangeEnd: (v) {
-                              _sliding = false;
-                              // a far move leaves a way back to where he was
-                              if ((v.round() - _dragFrom).abs() > 1) _backPage = _dragFrom;
-                              _goTo(v.round(), animate: false);
-                              setState(() {});
-                            },
-                          )),
+                        child: _PageSlider(
+                          page: page,
+                          night: st_night,
+                          tone: ic,
+                          onStart: () => _sliding.value = true,
+                          onEnd: (from, to) {
+                            _sliding.value = false;
+                            if (to == page) return;
+                            // a far move leaves a way back to where he was
+                            if ((to - from).abs() > 1) _backPage = from;
+                            _goTo(to, animate: false);
+                          },
                         ),
                       ),
                     ],
@@ -1445,7 +1438,6 @@ class _MushafScreenState extends State<MushafScreen> {
                 child: NavPill(
                   selected: kTabMushaf,
                   onTap: _toSection,
-                  showSearch: true,
                   onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
                   onMic: () {
                     AudioCtl.I.stop();
@@ -1641,8 +1633,9 @@ class MushafPage extends StatefulWidget {
   final int? selectedG;
   final void Function(int g) onLongPress;
   final void Function(LWord w)? onWordDoubleTap;
+  final ValueChanged<int>? onRibbonHold;
   const MushafPage(
-      {super.key, required this.page, required this.expand, this.selectedG, required this.onLongPress, this.onWordDoubleTap});
+      {super.key, required this.page, required this.expand, this.selectedG, required this.onLongPress, this.onWordDoubleTap, this.onRibbonHold});
   @override
   State<MushafPage> createState() => _MushafPageState();
 }
@@ -1747,6 +1740,7 @@ class _MushafPageState extends State<MushafPage> {
           onMarkTap: _flash == null ? null : widget.onWordDoubleTap,
           compact: !widget.expand,
           headLink: true,
+          onRibbonHold: widget.onRibbonHold,
           onLongPress: widget.onLongPress,
           onWordDoubleTap: widget.onWordDoubleTap);
       if (widget.expand || AppSettings.I.numOf('zoom', 100) > 104) return PaperEdge(page: widget.page, child: pg);
@@ -1816,6 +1810,8 @@ class _MushafPageState extends State<MushafPage> {
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
       child: Row(
         children: [
+          // the page's ribbon is here too, so no page of the mushaf is without it
+          PageRibbon(page: widget.page, night: st.theme == ReadTheme.night, onHold: widget.onRibbonHold),
           Text('سورة ${surahName(q.surahOfPage(widget.page))}',
               style: TextStyle(color: col.accent, fontWeight: FontWeight.w700, fontSize: 13.5)),
           const Spacer(),
@@ -2387,6 +2383,107 @@ class _PageBubble extends SliderComponentShape {
     name.paint(c, Offset(cx - name.width / 2, cy - h / 2 + 8));
     sub.paint(c, Offset(cx - sub.width / 2, cy - h / 2 + 10 + name.height));
     c.restore();
+  }
+}
+
+/// A far move in the mushaf: the page landed on rises from the paper in a fifth of a second.
+class _SoftLanding extends StatefulWidget {
+  final ValueNotifier<int> landed;
+  final Widget child;
+  const _SoftLanding({required this.landed, required this.child});
+  @override
+  State<_SoftLanding> createState() => _SoftLandingState();
+}
+
+class _SoftLandingState extends State<_SoftLanding> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 220), value: 1);
+  late final Animation<double> _a = CurvedAnimation(parent: _c, curve: Curves.easeOut);
+  void _go() => _c.forward(from: 0.12);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.landed.addListener(_go);
+  }
+
+  @override
+  void dispose() {
+    widget.landed.removeListener(_go);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(opacity: _a, child: widget.child);
+}
+
+/// The slider of the pages. The page the finger has reached is its own while it moves, so the mushaf, its
+/// bars and its glass are not built again at every step; they are told once, when it is let go.
+class _PageSlider extends StatefulWidget {
+  final int page;
+  final bool night;
+  final Color tone;
+  final VoidCallback onStart;
+  final void Function(int from, int to) onEnd;
+  const _PageSlider({required this.page, required this.night, required this.tone, required this.onStart, required this.onEnd});
+  @override
+  State<_PageSlider> createState() => _PageSliderState();
+}
+
+class _PageSliderState extends State<_PageSlider> {
+  int? _at;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = _at ?? widget.page;
+    final night = widget.night;
+    final q = QuranData.I;
+    return SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        trackHeight: 10,
+        activeTrackColor: widget.tone,
+        inactiveTrackColor: (night ? Colors.white : Colors.black).withValues(alpha: 0.10),
+        thumbColor: Colors.white,
+        // the handle itself carries the page's number; while it is dragged a glass word rises over it
+        // with the surah, the page and the juz it has reached
+        thumbShape: _PageThumb(page, night),
+        trackShape: _GlassTrack(night, _at != null),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
+        overlayColor: Colors.transparent,
+        showValueIndicator: ShowValueIndicator.onlyForContinuous,
+        valueIndicatorShape: _PageBubble(page, night),
+        valueIndicatorColor: night ? const Color(0xF22A2A2E) : const Color(0xF7FFFFFF),
+        valueIndicatorTextStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 14, fontWeight: FontWeight.w700, color: night ? Colors.white : const Color(0xFF1F1B14)),
+      ),
+      // as slim as the player above it, so the three panes read as one family
+      child: SizedBox(
+        height: 38,
+        child: RepaintBoundary(
+          child: Slider(
+            min: 1,
+            max: 604,
+            value: page.toDouble(),
+            label: '${surahName(q.surahOfPage(page))}  ·  ${tr('الصفحة')} $page  ·  ${tr('الجزء')} ${q.juzOfPage(page)}',
+            onChangeStart: (_) {
+              setState(() => _at = widget.page);
+              widget.onStart();
+            },
+            onChanged: (v) {
+              final p = v.round();
+              if (p == page) return;
+              // a light tick at every new juz
+              if (q.juzOfPage(p) != q.juzOfPage(page)) HapticFeedback.selectionClick();
+              setState(() => _at = p);
+            },
+            onChangeEnd: (v) {
+              final from = widget.page;
+              setState(() => _at = null);
+              widget.onEnd(from, v.round());
+            },
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -590,6 +590,8 @@ class _BookPageState extends State<BookPage> {
                   builder: (context, tg, _) {
                     final f = widget.continuous ? q.ayahs[tg] : first;
                     return Row(children: [
+                      // room for the page's ribbon, which lies over this line and takes its own touches
+                      const SizedBox(width: 34),
                       Text('الجزء ${f?.juz ?? 1}', style: small),
                       const Spacer(),
                       Text(surahName(f?.s ?? 1), style: small),
@@ -598,6 +600,14 @@ class _BookPageState extends State<BookPage> {
                 ),
               ),
               ),
+            ),
+          ),
+          PositionedDirectional(
+            start: 12,
+            top: mq.padding.top + 4,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _top,
+              builder: (context, tg, _) => PageRibbon(page: widget.continuous ? q.ayahs[tg].page : widget.page, night: AppSettings.I.theme == ReadTheme.night),
             ),
           ),
           PositionedDirectional(

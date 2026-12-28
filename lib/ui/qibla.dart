@@ -559,6 +559,11 @@ class _Compass extends ChangeNotifier {
     } catch (_) {}
   }
 
+  void setShaky(bool v) {
+    shaky = v;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _s?.cancel();
@@ -1058,6 +1063,178 @@ class _TurnLine extends StatelessWidget {
   }
 }
 
+/// Shown over the qibla while the phone's compass is not to be trusted: a phone drawn moving in the
+/// shape of 8, as the phone's own maps show it. It comes after the compass has been off for a moment,
+/// and leaves by itself once the compass is right again, so the qibla opens without a press.
+class _Calibrate extends StatefulWidget {
+  final _Compass compass;
+  const _Calibrate({required this.compass});
+  @override
+  State<_Calibrate> createState() => _CalibrateState();
+}
+
+class _CalibrateState extends State<_Calibrate> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+  Timer? _t;
+  bool _show = false, _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.compass.addListener(_on);
+    _on();
+  }
+
+  void _on() {
+    final bad = widget.compass.shaky && widget.compass.heading != null;
+    if (bad == _show) {
+      _t?.cancel();
+      _t = null;
+      return;
+    }
+    // a short wait both ways, so a reading that wavers neither flashes the card nor hides it too soon
+    _t ??= Timer(Duration(milliseconds: bad ? 700 : 900), () {
+      _t = null;
+      if (!mounted) return;
+      final now = widget.compass.shaky && widget.compass.heading != null;
+      if (now == _show) return;
+      setState(() {
+        _show = now;
+        // set right once: if it goes off again later the card comes back
+        if (!now) _closed = false;
+      });
+      if (now && !_closed) {
+        _c.repeat();
+      } else {
+        _c.stop();
+        if (!now) HapticFeedback.lightImpact();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.compass.removeListener(_on);
+    _t?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = _show && !_closed;
+    final brown = brownOf(context);
+    return IgnorePointer(
+      ignoring: !on,
+      child: AnimatedOpacity(
+        opacity: on ? 1 : 0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOut,
+        child: !on && !_c.isAnimating && !_show
+            ? const SizedBox.expand()
+            : ColoredBox(
+                color: Colors.black.withValues(alpha: 0.28),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 34),
+                    // a plain card, not glass: over the map its words must stay clear
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(26),
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 28, offset: const Offset(0, 10))],
+                      ),
+                      child: Stack(children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            SizedBox(
+                              width: 190,
+                              height: 120,
+                              child: AnimatedBuilder(animation: _c, builder: (context, _) => CustomPaint(painter: _EightPainter(t: _c.value, tone: brown))),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(tr('حرّك الهاتف على شكل 8'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 6),
+                            Text(tr('البوصلة تحتاج ضبطًا. حرّكه في الهواء بعيدًا عن المعادن، وتُفتح القبلة وحدها حين تنضبط.'),
+                                textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, height: 1.6, fontWeight: FontWeight.w600, color: softInk(context))),
+                          ]),
+                        ),
+                        PositionedDirectional(
+                          top: 4,
+                          end: 4,
+                          child: IconButton(
+                            tooltip: tr('إغلاق'),
+                            icon: Icon(Sf.close_rounded, size: 20, color: softInk(context)),
+                            onPressed: () {
+                              _c.stop();
+                              setState(() => _closed = true);
+                            },
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// The shape of 8 lying on its side, and a small phone going round it.
+class _EightPainter extends CustomPainter {
+  final double t;
+  final Color tone;
+  _EightPainter({required this.t, required this.tone});
+
+  Offset _at(double u, Size s) {
+    final a = u * 2 * math.pi;
+    return Offset(s.width / 2 + (s.width / 2 - 26) * math.sin(a), s.height / 2 + (s.height / 2 - 24) * math.sin(2 * a) / 1.15);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path();
+    for (var i = 0; i <= 120; i++) {
+      final p = _at(i / 120, size);
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round
+          ..color = tone.withValues(alpha: 0.22));
+    // the stretch just passed, a little darker
+    final tail = Path();
+    for (var i = 0; i <= 24; i++) {
+      final p = _at(t - 0.16 * (1 - i / 24), size);
+      i == 0 ? tail.moveTo(p.dx, p.dy) : tail.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+        tail,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round
+          ..color = tone.withValues(alpha: 0.6));
+    final p = _at(t, size), q = _at(t + 0.004, size);
+    canvas.save();
+    canvas.translate(p.dx, p.dy);
+    canvas.rotate(math.atan2(q.dy - p.dy, q.dx - p.dx) * 0.35);
+    final body = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 24, height: 42), const Radius.circular(6));
+    canvas.drawRRect(body.shift(const Offset(0, 2)), Paint()..color = Colors.black.withValues(alpha: 0.12));
+    canvas.drawRRect(body, Paint()..color = tone);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 18, height: 34), const Radius.circular(3.5)), Paint()..color = Colors.white.withValues(alpha: 0.9));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _EightPainter old) => old.t != t || old.tone != tone;
+}
+
 /// A gentle tap on the hand the moment the phone comes to face the qibla.
 class _Buzz {
   bool _was = false;
@@ -1290,6 +1467,8 @@ class _QiblaScreenState extends State<QiblaScreen> {
             );
           }),
         ),
+        // the compass is not to be trusted: the way to set it right is shown, and it leaves by itself once set
+        if (!_world) Positioned.fill(child: _Calibrate(compass: _compass)),
         Positioned(
           left: 14,
           right: 14,
@@ -1407,4 +1586,29 @@ class QiblaPeek extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// The card of setting the compass right, for looking at it on the computer.
+class QiblaCalibratePeek extends StatefulWidget {
+  const QiblaCalibratePeek({super.key});
+  @override
+  State<QiblaCalibratePeek> createState() => QiblaCalibratePeekState();
+}
+
+class QiblaCalibratePeekState extends State<QiblaCalibratePeek> {
+  final _Compass _c = _Compass()
+    ..heading = 38
+    ..shaky = true;
+
+  /// As when the phone's compass comes right.
+  void setRight() => _c.setShaky(false);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [const QiblaPeek(), _Calibrate(compass: _c)]);
 }

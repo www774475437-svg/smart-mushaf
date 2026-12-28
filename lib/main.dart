@@ -663,7 +663,6 @@ class _WithBar extends StatelessWidget {
                                     selected: prizes ? kTabUmrah : tab,
                                     collapsed: small,
                                     solo: solo,
-                                    showSearch: tab == kTabMushaf && !prizes,
                                     onExpand: () {
                                       b.small.value = false;
                                       // over a page with its own tools the bar opens for a moment, then folds again

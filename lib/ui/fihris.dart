@@ -441,7 +441,7 @@ class _FihrisState extends State<_Fihris> {
           '${surahName(a.s)} — الآية ${ar(a.a)}', q.clean[e.key], () => u.setHighlight(e.key, null)));
     }
     if (all.isEmpty) {
-      return ListView(children: [_empty(Sf.bookmark_border_rounded, 'لا توجد علامات', 'علامة الصفحة من الزر الذي في أعلى المصحف، وعلامة الآية وفواصلها وتظليلها بالضغط المطوّل على الآية')]);
+      return ListView(children: [_empty(Sf.bookmark_border_rounded, 'لا توجد علامات', 'علامة الصفحة من الشريط الذي في رأسها، وعلامة الآية وفواصلها وتظليلها بالضغط المطوّل على الآية')]);
     }
     final shown = [for (final r in all) if (kind < 0 || r.kind == kind) r];
     if (byPage) {

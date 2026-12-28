@@ -339,7 +339,7 @@ const Map<String, String> kEnMore = {
   'من آخر المصحف': 'From the end of the mushaf',
   'الآن': 'Now',
   'لا توجد علامات': 'No bookmarks',
-  'علامة الصفحة من الزر الذي في أعلى المصحف، وعلامة الآية وفواصلها وتظليلها بالضغط المطوّل على الآية': 'The page bookmark is from the button at the top of the mushaf; the ayah bookmark, its markers and highlight are by long-pressing the ayah',
+  'علامة الصفحة من الشريط الذي في رأسها، وعلامة الآية وفواصلها وتظليلها بالضغط المطوّل على الآية': 'The page bookmark is from the ribbon at the head of the page; the ayah bookmark, its markers and highlight are by long-pressing the ayah',
   'علامات الصفحات': 'Page bookmarks',
   'علامات الآيات': 'Ayah bookmarks',
   'المظلّلة': 'Highlighted',
@@ -2734,4 +2734,6 @@ const Map<String, String> kEnMore = {
   'شغّله': 'Turn on',
   'البوصلة غير دقيقة. حرّك الهاتف على شكل 8 وأبعده عن المعادن.': 'Compass is off. Move the phone in a figure 8, away from metal.',
   'فعّل الأذان ليصلك عند كل صلاة': 'Turn on the adhan for every prayer',
+  'حرّك الهاتف على شكل 8': 'Move the phone in a figure 8',
+  'البوصلة تحتاج ضبطًا. حرّكه في الهواء بعيدًا عن المعادن، وتُفتح القبلة وحدها حين تنضبط.': 'The compass needs setting. Move it in the air, away from metal; the qibla opens by itself once it is set.',
 };

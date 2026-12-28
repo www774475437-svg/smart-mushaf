@@ -54,6 +54,9 @@ class MushafLinesPage extends StatefulWidget {
 
   /// The juz and the surah at the top carry a small arrow and open the index when pressed.
   final bool headLink;
+
+  /// A long press on the page's ribbon.
+  final ValueChanged<int>? onRibbonHold;
   const MushafLinesPage(
       {super.key,
       required this.page,
@@ -68,7 +71,8 @@ class MushafLinesPage extends StatefulWidget {
       this.reciteStart,
       this.showInfo = true,
       this.compact = false,
-      this.headLink = false});
+      this.headLink = false,
+      this.onRibbonHold});
   @override
   State<MushafLinesPage> createState() => _MushafLinesPageState();
 }
@@ -768,12 +772,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             height: 30,
             child: Row(
               children: [
-                // a marked page carries a ribbon beside the juz
-                if (widget.showInfo && UserStore.I.isPageBookmarked(page))
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: Icon(Sf.bookmark_rounded, size: 26, color: night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14)),
-                  ),
+                // every page carries its ribbon beside the juz: an empty outline, filled when the page is kept
+                if (widget.headLink) PageRibbon(page: page, night: night, onHold: widget.onRibbonHold),
                 _headWord('الجزء ${first.juz}', small, page, arrow: false),
                 const Spacer(),
                 // he chose to read this page written: one press brings the handwriting back
@@ -823,6 +823,50 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     );
     return Container(color: col.bg, child: widget.compact ? inner : SafeArea(child: inner));
   }
+}
+
+/// The ribbon at the head of a page of the open mushaf: an empty outline that a press fills, and the page
+/// is kept; pressed again it empties.
+class PageRibbon extends StatelessWidget {
+  final int page;
+  final bool night;
+  final ValueChanged<int>? onHold;
+  const PageRibbon({super.key, required this.page, required this.night, this.onHold});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: UserStore.I,
+        builder: (context, _) {
+          final on = UserStore.I.isPageBookmarked(page);
+          final c = night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14);
+          return Semantics(
+            button: true,
+            selected: on,
+            label: tr('علامة الصفحة'),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                UserStore.I.togglePageBookmark(page);
+                toast(context, on ? tr('أُزيلت العلامة') : 'حُفظت علامة على الصفحة ${ar(page)}');
+              },
+              onLongPress: onHold == null
+                  ? null
+                  : () {
+                      HapticFeedback.mediumImpact();
+                      onHold!(page);
+                    },
+              child: SizedBox(
+                width: 40,
+                height: 30,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Icon(on ? Sf.bookmark_rounded : Sf.bookmark_border_rounded, size: 26, color: on ? c : c.withValues(alpha: 0.55)),
+                ),
+              ),
+            ),
+          );
+        },
+      );
 }
 
 /// The ink of a handwritten page: its writing in the colour of the page's letters and the marks of
