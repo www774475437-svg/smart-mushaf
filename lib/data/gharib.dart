@@ -127,6 +127,50 @@ class Gharib {
     return out;
   }
 
+  /// What «التبيان في تفسير غريب القرآن» لابن الهائم (the shortest of the books, a line or two for a word) says
+  /// of a word asked by its letters: the ayah it is in, the word as it is written there, and the book's words.
+  /// [near] tells how near two words are (0: not the same). [g]: the ayah it was asked from comes first.
+  ({int g, String word, String book, String author, String text})? short(List<String> asked, int Function(String, String) near, {int? g}) {
+    if (!ready || asked.isEmpty) return null;
+    final q = QuranData.I;
+    var top = 0, tg = -1, ti = -1, te = -1;
+    for (var x = 0; x < _words.length && x < q.ayahs.length; x++) {
+      final m = _words[x] as Map;
+      if (m.isEmpty) continue;
+      final ws = q.ayahs[x].text.split(' ');
+      if (ws.length != _counts[x]) continue;
+      for (final k in m.keys) {
+        final i = int.parse('$k');
+        if (i >= ws.length) continue;
+        var e = -1;
+        for (final r in m[k] as List) {
+          if ((_entries[(r as List)[0] as int] as List)[0] == 2) e = r[0] as int;
+        }
+        if (e < 0) continue;
+        // the small alef of the mushaf's writing is a letter in the common one («غشٰوة»: «غشاوة»)
+        final full = ws[i].replaceAll('\u0670', 'ا');
+        var s = 0;
+        for (final a in asked) {
+          final n1 = near(ws[i], a), n2 = near(full, a);
+          final n = n1 > n2 ? n1 : n2;
+          if (n > s) s = n;
+        }
+        if (s == 0) continue;
+        s *= 10;
+        if (x == g) s += 15;
+        if (s > top) {
+          top = s;
+          tg = x;
+          ti = i;
+          te = e;
+        }
+      }
+    }
+    if (te < 0) return null;
+    final e = _entries[te] as List, b = _books[2] as Map;
+    return (g: tg, word: q.ayahs[tg].text.split(' ')[ti], book: '${b['name']}', author: '${b['author']}', text: '${e[2]}'.trim());
+  }
+
   int _order(String book) {
     for (var i = 0; i < _books.length; i++) {
       if ((_books[i] as Map)['name'] == book) return i;

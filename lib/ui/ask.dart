@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
+import '../services/kalima.dart' show kKalimaOn;
 import '../services/share.dart';
 
 import '../data/quran.dart';
@@ -21,6 +22,7 @@ import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
 import 'glass_sheet.dart';
 import 'majlis.dart' show agoText, askSure, askText;
+import 'kalima.dart' show KalimaInTalk;
 import 'mushaf_ayah.dart';
 import 'page_route.dart';
 import 'reader.dart';
@@ -1224,6 +1226,7 @@ class _Bubble extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         _AskText(m.text),
         if (m.pic.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _Shot(m.pic)),
+        if (m.k > 0 && kKalimaOn) KalimaInTalk(m.k),
         for (final g in gs.where((g) => g != over).take(3))
           Padding(
             padding: const EdgeInsets.only(top: 10),

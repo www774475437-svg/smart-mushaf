@@ -376,6 +376,59 @@ class KalimaCredit extends StatelessWidget {
 }
 
 /// One word: its picture, and under it the ayah and its tafsir. A draw to the side goes to the next word.
+/// The picture of a word he asked of, under the answer in «اسأل تبيان»: a small card that opens the word's
+/// own page. Nothing at all where the picture is not known any more.
+class KalimaInTalk extends StatefulWidget {
+  final int id;
+  const KalimaInTalk(this.id, {super.key});
+  @override
+  State<KalimaInTalk> createState() => _KalimaInTalkState();
+}
+
+class _KalimaInTalkState extends State<KalimaInTalk> {
+  @override
+  void initState() {
+    super.initState();
+    if (!KalimaStore.I.loaded) {
+      KalimaStore.I.load().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final it = KalimaStore.I.byId(widget.id);
+    if (it == null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final soft = softInk(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => KalimaWordScreen(items: [it], index: 0))),
+          child: SizedBox(
+            width: 272,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              KalimaPicture(it),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 12, 11),
+                child: Row(children: [
+                  Expanded(child: Text(tr('من مشروع «القرآن الكريم: كلمة في صورة»'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: soft))),
+                  FwdIcon(size: 15, color: soft),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class KalimaWordScreen extends StatefulWidget {
   final List<KalimaItem> items;
   final int index;

@@ -9,12 +9,14 @@ import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/gharib.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import 'ask_guide.dart';
 import 'cloud.dart';
 import 'err_log.dart';
+import 'kalima.dart';
 import 'notify.dart';
 import 'settings.dart';
 
@@ -35,10 +37,13 @@ class AskMsg {
 
   /// The ayah a question was asked of, shown over it; -1: none.
   final int g;
-  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0, this.pic = '', this.g = -1});
-  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote, if (pic.isNotEmpty) 'p': pic, if (g >= 0) 'g': g};
+
+  /// The picture of the word asked of, from «كلمة في صورة», shown under this line; 0: none.
+  final int k;
+  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0, this.pic = '', this.g = -1, this.k = 0});
+  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote, if (pic.isNotEmpty) 'p': pic, if (g >= 0) 'g': g, if (k > 0) 'k': k};
   static AskMsg of(Map m) => AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(),
-      own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1), pic: '${m['p'] ?? ''}', g: (m['g'] as num? ?? -1).toInt());
+      own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1), pic: '${m['p'] ?? ''}', g: (m['g'] as num? ?? -1).toInt(), k: (m['k'] as num? ?? 0).toInt());
 }
 
 /// One talk with the assistant, kept on the phone with the others: «محادثاتي».
@@ -317,7 +322,7 @@ class AskStore extends ChangeNotifier {
   void vote(AskMsg m, int v) {
     final i = msgs.indexOf(m);
     if (i < 0) return;
-    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v, pic: m.pic, g: m.g);
+    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v, pic: m.pic, g: m.g, k: m.k);
     _save();
     notifyListeners();
   }
@@ -683,6 +688,40 @@ class AskStore extends ChangeNotifier {
     return null;
   }
 
+  /// The answer to a question about a word, and the picture that goes under it (0: none); null where neither
+  /// the book of the uncommon words nor the pictures know the word.
+  Future<(String, int)?> _ofWord(String q, int? at) async {
+    await KalimaStore.I.load();
+    final it = KalimaStore.I.find(q, g: at);
+    final asked = KalimaStore.wordsAsked(q, plainly: it == null);
+    if (asked == null) return null;
+    await Gharib.I.load();
+    final own = Gharib.I.short(asked, KalimaStore.near, g: at ?? it?.g);
+    if (it == null && own == null) return null;
+    final shown = it != null && KalimaStore.I.shown(it) ? it.id : 0;
+    // the book's own ayah where it is the one asked from, or where there is no picture; else the picture's
+    final g = it == null || (own != null && own.g == at) ? own!.g : it.g;
+    final ay = QuranData.I.ayahs[g];
+    final w = it != null && it.g == g ? it.words.replaceAll(RegExp(r'\s*[،,]\s*'), '، ').trim() : own!.word;
+    final out = StringBuffer('كلمة «$w» في الآية [[${ay.s}:${ay.a}]]');
+    if (own != null) out.write('\n\nمعناها من «${own.book}» لابن الهائم:\n${_cutAt(own.text, 700)}');
+    var got = own != null;
+    for (final id in {'muyassar', AppSettings.I.tafsirId}) {
+      try {
+        final x = (await TafsirService.I.get(id, g).timeout(const Duration(seconds: 4))).trim();
+        if (x.isEmpty) continue;
+        out.write('\n\nومعنى الآية من «${TafsirService.I.byId(id).name}»:\n${_cutAt(x, 1500)}');
+        got = true;
+        break;
+      } catch (_) {}
+    }
+    if (!got) {
+      if (shown == 0) return null;
+      out.write('، وهذه صورتها من «كلمة في صورة».\n\nوالتفسير يحتاج إلى الإنترنت.');
+    }
+    return (out.toString(), shown);
+  }
+
   /// A long passage ends at the end of a sentence, and says there is more in the book.
   static String _cutAt(String t, int n) {
     if (t.length <= n) return t;
@@ -731,6 +770,18 @@ class AskStore extends ChangeNotifier {
       _came(talk, AskMsg(false, book, _now));
       _hold(false);
       return;
+    }
+    // the meaning of a word: from the book of the uncommon words that is inside the app and the tafsir of its
+    // ayah, word for word, with the word's picture under it where it has one. No assistant writes any of it,
+    // and with no internet, or when the day's questions are over, the word is still answered.
+    if (kKalimaOn && !deep) {
+      final x = await _ofWord(q, at);
+      if (x != null) {
+        talk.busy = false;
+        _came(talk, AskMsg(false, x.$1, _now, k: x.$2));
+        _hold(false);
+        return;
+      }
     }
     String? answer;
     var failed = '', seen = '';
