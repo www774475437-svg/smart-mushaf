@@ -40,7 +40,7 @@ class PromoStore extends ChangeNotifier {
   String winners = '', drawAt = kUmrahDrawAt;
 
   /// How many must join by a reader's link for him to enter the draw; each such number again is one more chance.
-  int gate = 25;
+  int gate = 15;
 
   DateTime? get drawTime {
     final s = drawAt.trim();
@@ -83,13 +83,13 @@ class PromoStore extends ChangeNotifier {
         winners = '${m['winners'] ?? ''}';
         final a = '${m['drawAt'] ?? ''}'.trim();
         drawAt = a.isEmpty ? kUmrahDrawAt : a;
-        gate = ((m['gate'] as num?)?.toInt() ?? 25).clamp(1, 1000);
+        gate = ((m['gate'] as num?)?.toInt() ?? 15).clamp(1, 1000);
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {}
   }
 
-  Future<bool> save({required bool on, required String title, required String text, required String button, required String link, bool umrah = false, String terms = '', String ends = '', String winners = '', String drawAt = '', int gate = 25}) async {
+  Future<bool> save({required bool on, required String title, required String text, required String button, required String link, bool umrah = false, String terms = '', String ends = '', String winners = '', String drawAt = '', int gate = 15}) async {
     try {
       await FirebaseFirestore.instance.collection('config').doc('promo').set(
           {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'umrah': umrah, 'terms': terms.trim(), 'ends': ends.trim(), 'winners': winners.trim(), 'drawAt': drawAt.trim(), 'gate': gate.clamp(1, 1000), 'at': DateTime.now().millisecondsSinceEpoch});

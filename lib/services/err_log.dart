@@ -114,6 +114,15 @@ class ErrLog with WidgetsBindingObserver {
           break;
         }
       }
+      // the app as readers have it names no file in its faults, only places in its own code by number:
+      // the first of them are kept, so the developer can read from them, with the build's own table, the
+      // line that failed
+      if (frame.isEmpty) {
+        final text = '$st';
+        final arch = RegExp(r'arch: (\w+)').firstMatch(text)?.group(1) ?? '';
+        final offs = [for (final m in RegExp(r'_kDartIsolateSnapshotInstructions\+(0x[0-9a-f]+)').allMatches(text).take(7)) m.group(1)!];
+        if (offs.isNotEmpty) frame = [if (arch.isNotEmpty) arch, ...offs].join(' ');
+      }
       final at = [if (where.isNotEmpty) where, if (frame.isNotEmpty) frame].join(' • ');
       _sent++;
       _send('${m.replaceAll(RegExp(r'[0-9]+'), '#')}|$frame|${frame.isEmpty ? where : ''}', m, at);

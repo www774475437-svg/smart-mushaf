@@ -1,3 +1,4 @@
+import '../services/lite.dart';
 import 'package:flutter/material.dart' hide Icon;
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,8 +89,50 @@ Future<void> remindLowRoom(BuildContext context) async {
         icon: const Icon(Sf.error_outline_rounded, size: 40),
         title: Text(tr('مساحة هاتفك منخفضة')),
         content: Text('${tr('بقي في هاتفك')} ${ar(mb)} ${tr('ميغابايت فقط. قد يُبطئ ذلك التطبيق والهاتف كله، ويمنع تنزيل التلاوات. احذف ما لا تحتاجه من الصور والمقاطع والتطبيقات.')}'),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('فهمت')))],
+        actions: [
+          // a full phone can at least be drawn the light way
+          if (Lite.canChoose && !Lite.on.value)
+            TextButton(
+              onPressed: () {
+                Lite.choose(true);
+                Navigator.pop(ctx);
+                toast(context, tr('شُغّل الوضع الخفيف. تستطيع تغييره من الإعدادات.'));
+              },
+              child: Text(tr('شغّل الوضع الخفيف')),
+            ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('فهمت'))),
+        ],
       ),
     );
   } catch (_) {}
+}
+
+/// The drawing lagged on this phone: the reader is asked, in the app's own window, whether to turn the
+/// light way on. Whatever he answers can be changed in the settings.
+bool _liteAsking = false;
+Future<void> askLite(BuildContext context) async {
+  if (_liteAsking || !context.mounted) return;
+  _liteAsking = true;
+  try {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => GlassDialog(
+        icon: const Icon(Sf.speed_rounded, size: 40),
+        title: Text(tr('هل تريد تشغيل الوضع الخفيف؟')),
+        content: Text(tr('يبدو أن التطبيق يتأخر على هاتفك. الوضع الخفيف يجعله أسرع، ولا يغيّر إلا الزجاج الشفاف فيصير لونًا ثابتًا. تستطيع تغييره متى شئت من الإعدادات.'), textAlign: TextAlign.center),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('ليس الآن'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('شغّله'))),
+        ],
+      ),
+    );
+    if (yes == true) {
+      await Lite.choose(true);
+    } else {
+      await Lite.notNow();
+    }
+  } catch (_) {
+  } finally {
+    _liteAsking = false;
+  }
 }

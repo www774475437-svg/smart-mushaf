@@ -277,6 +277,9 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   int get _home => AppSettings.I.openMushaf ? kTabMushaf : kTabBrowse;
   late int _i = _home;
 
+  /// The section that was open when «الإعدادات» was entered: closing the settings leads back to it.
+  int? _beforeSettings;
+
   /// The bar folded into one circle while a page is scrolled down.
   bool _small = false;
 
@@ -333,6 +336,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     navRequest.addListener(_onNav);
     AudioCtl.I.addListener(_onAudio);
     majlisVisible.addListener(_onMajlis);
+    Lite.ask.addListener(_onLiteAsk);
     MajlisStore.I.load();
     wireAsk();
     Notify.init();
@@ -405,6 +409,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       if (_small) setState(() => _setSmall(false));
       return;
     }
+    if (i == kTabSettings) _beforeSettings = _i;
     setState(() {
       _i = i;
       _setSmall(false);
@@ -426,12 +431,18 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     _show(i);
   }
 
+  /// The drawing lagged on this phone: he is asked whether to turn the light way on.
+  void _onLiteAsk() {
+    if (Lite.ask.value && mounted) askLite(context);
+  }
+
   @override
   void dispose() {
     BarRoutes.I.rootSmall.removeListener(_onBarSmall);
     navRequest.removeListener(_onNav);
     AudioCtl.I.removeListener(_onAudio);
     majlisVisible.removeListener(_onMajlis);
+    Lite.ask.removeListener(_onLiteAsk);
     _sub?.cancel();
     _fade.dispose();
     super.dispose();
@@ -526,7 +537,11 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       canPop: _i == _home,
       onPopInvokedWithResult: (did, _) {
         // «درر» is entered from «المكتبة», and the way back from it leads there
-        if (!did) _show(_i == kTabDurar && !kDurarInBar ? kTabLibrary : _home);
+        // and the way back from «الإعدادات» leads to the section it was entered from
+        if (!did) {
+          final back = _i == kTabSettings ? _beforeSettings : null;
+          _show(_i == kTabDurar && !kDurarInBar ? kTabLibrary : (back != null && back != kTabSettings ? back : _home));
+        }
       },
       child: Scaffold(
         extendBody: true,

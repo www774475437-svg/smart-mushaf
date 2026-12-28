@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'page_route.dart';
+import 'page_flick.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/physics.dart' show SpringDescription, Simulation;
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -403,11 +404,13 @@ class _MushafScreenState extends State<MushafScreen> {
     final seq = _jumpSeq;
     final ps = [p, if (_spread) p + 1, if (_spread) p - 1].where((x) => x >= 1 && x <= 604).toList();
     if (AppSettings.I.books.isNotEmpty || !lay.ready || !lay.glyphsShown || ps.every(lay.fontReady)) {
+      _aim.target = null;
       _pc.jumpToPage(_ix(p));
       return;
     }
     Future.wait([for (final x in ps) warmMushafPage(x)]).timeout(const Duration(milliseconds: 1200), onTimeout: () => const <void>[]).whenComplete(() {
       if (!mounted || seq != _jumpSeq || !_pc.hasClients) return;
+      _aim.target = null;
       _pc.jumpToPage(_ix(p));
     });
   }
@@ -429,6 +432,7 @@ class _MushafScreenState extends State<MushafScreen> {
       _bsc.toPage(p);
     } else if (_pc.hasClients) {
       if (animate && (p - page).abs() <= 3) {
+        _aim.target = null;
         _pc.animateToPage(_ix(p), duration: const Duration(milliseconds: 420), curve: Curves.easeInOut);
       } else {
         _jumpReady(p);
@@ -486,6 +490,7 @@ class _MushafScreenState extends State<MushafScreen> {
       } else if (_autoMs >= secs * 1000) {
         _autoMs = 0;
         if (_pc.hasClients && _ix(page) + (_spread ? 2 : 1) < 604) {
+          _aim.target = null;
           _pc.animateToPage(_ix(page) + (_spread ? 2 : 1), duration: const Duration(milliseconds: 650), curve: Curves.easeInOut);
         }
       }
@@ -850,6 +855,39 @@ class _MushafScreenState extends State<MushafScreen> {
       _cacheSel = selectedG;
     }
     _pageCache.removeWhere((k, _) => (k + 1 - page).abs() > 4);
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _aimDown,
+      onPointerUp: (e) => _aimOn.remove(e.pointer),
+      onPointerCancel: (e) => _aimOn.remove(e.pointer),
+      child: _pages(),
+    );
+  }
+
+  /// A finger comes down on the pages: where they stand, and where they were going, is kept for the turn.
+  final PageAim _aim = PageAim();
+  final Set<int> _aimOn = {};
+  void _aimDown(PointerDownEvent e) {
+    // a second finger beside the first begins no turn of its own
+    final first = _aimOn.isEmpty;
+    _aimOn.add(e.pointer);
+    if (!first || _spread || !_pc.hasClients) return;
+    try {
+      final pos = _pc.position;
+      final span = pos.viewportDimension;
+      if (!pos.hasPixels || span <= 0) return;
+      final cur = pos.pixels / span;
+      final near = cur.roundToDouble();
+      final resting = (cur - near).abs() < 0.02;
+      final t = _aim.target;
+      _aim.from = cur;
+      // flicks one after another send the pages a few ahead of where they are
+      _aim.base = resting || t == null || (t - cur).abs() > 3.05 ? near : t;
+      if (resting) _aim.target = null;
+    } catch (_) {}
+  }
+
+  Widget _pages() {
     return PageView.builder(
       key: ValueKey(_spread ? 'pages2' : 'pages'),
       controller: _pc,
@@ -862,8 +900,9 @@ class _MushafScreenState extends State<MushafScreen> {
       allowImplicitScrolling: true,
       // the open mushaf rests on a pair of pages, and a turn goes on by two
       padEnds: !_spread,
-      pageSnapping: !_spread,
-      physics: _pinching ? const NeverScrollableScrollPhysics() : (_spread ? const _SpreadPhysics() : const _QuickPagePhysics()),
+      // the pages are brought to rest by the physics below, in both shapes
+      pageSnapping: false,
+      physics: _pinching ? const NeverScrollableScrollPhysics() : (_spread ? const _SpreadPhysics() : QuickPagePhysics(aim: _aim)),
       itemBuilder: (_, i) => _pageCache.putIfAbsent(
           i,
           () => RepaintBoundary(
@@ -2386,20 +2425,6 @@ class _GlassTrack extends SliderTrackShape with BaseSliderTrackShape {
       c.drawRRect(groove, Paint()..color = tone.withValues(alpha: night ? 0.16 : 0.22));
     }
   }
-}
-
-/// Turning the mushaf's pages: the page follows the finger closely and settles quickly and firmly,
-/// with no slow drift at the end, and a light flick is enough to turn it.
-class _QuickPagePhysics extends PageScrollPhysics {
-  const _QuickPagePhysics({super.parent});
-  @override
-  _QuickPagePhysics applyTo(ScrollPhysics? ancestor) => _QuickPagePhysics(parent: buildParent(ancestor));
-  @override
-  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.4, stiffness: 420, ratio: 1.0);
-  @override
-  double get minFlingVelocity => 60;
-  @override
-  double get dragStartDistanceMotionThreshold => 2;
 }
 
 /// The open mushaf (two pages side by side): a turn goes on by a pair of pages and rests on a pair,

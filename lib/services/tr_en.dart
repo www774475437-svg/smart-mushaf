@@ -2725,4 +2725,11 @@ const Map<String, String> kEnMore = {
   'حين يعود الاتصال تعود الصفحة وحدها، وتكتمل بقية الصفحات في هاتفك.': 'When the connection returns, the page comes back by itself and the rest of the pages finish downloading to your phone.',
   'في هاتفك الآن': 'On your phone now',
   'اعرض المخطوطة': 'Show the handwritten page',
+  'الوضع الخفيف': 'Light mode for weak phones',
+  'أسرع على الهاتف الضعيف أو الممتلئ، ويبدّل الزجاج الشفاف بلون ثابت': 'Faster on a weak or full phone; frosted glass becomes a plain colour',
+  'شغّل الوضع الخفيف': 'Turn on light mode',
+  'شُغّل الوضع الخفيف. تستطيع تغييره من الإعدادات.': 'Light mode is on. You can change it in Settings.',
+  'هل تريد تشغيل الوضع الخفيف؟': 'Turn on light mode?',
+  'يبدو أن التطبيق يتأخر على هاتفك. الوضع الخفيف يجعله أسرع، ولا يغيّر إلا الزجاج الشفاف فيصير لونًا ثابتًا. تستطيع تغييره متى شئت من الإعدادات.': 'The app seems to lag on your phone. Light mode makes it faster and only turns the frosted glass into a plain colour. You can change it any time in Settings.',
+  'شغّله': 'Turn on',
 };

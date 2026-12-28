@@ -77,6 +77,14 @@ class UmrahPeople {
     try {
       final c = FirebaseFirestore.instance.collection('umrah');
       return (inDraw ? c.where('in', isEqualTo: true).limit(60) : c.orderBy('at', descending: true).limit(60)).snapshots().map((q) {
+        if (!inDraw) {
+          var low = 0;
+          for (final d in q.docs) {
+            final at = (d.data()['at'] as num?)?.toInt() ?? 0;
+            if (at > 0 && (low == 0 || at < low)) low = at;
+          }
+          oldestAt = q.docs.length < 60 ? 0 : low;
+        }
         final l = [for (final d in q.docs) (Refs.label('${d.data()['n'] ?? ''}', (d.data()['k'] as num?)?.toInt() ?? 0), '${d.data()['c'] ?? ''}'.trim(), d.id)];
         // not a ranking: they pass in no order of merit
         l.shuffle(math.Random(DateTime.now().day));
@@ -85,6 +93,41 @@ class UmrahPeople {
     } catch (_) {
       return const Stream.empty();
     }
+  }
+
+  /// The moment of the oldest name among the first sixty the page shows, or 0 where they are all there
+  /// are: the names before it are read from there, sixty at a time, as the reader goes down the list.
+  static int oldestAt = 0;
+
+  /// The sixty names before [at], and the moment of the oldest of them; null where they could not be read.
+  static Future<(List<(String, String, String)>, int)?> older(int at) async {
+    if (peek != null || at <= 0) return (const <(String, String, String)>[], 0);
+    try {
+      final q = await FirebaseFirestore.instance.collection('umrah').orderBy('at', descending: true).startAfter([at]).limit(60).get();
+      var low = at;
+      final l = <(String, String, String)>[];
+      for (final d in q.docs) {
+        final m = d.data();
+        final t = (m['at'] as num?)?.toInt() ?? 0;
+        if (t > 0 && t < low) low = t;
+        l.add((Refs.label('${m['n'] ?? ''}', (m['k'] as num?)?.toInt() ?? 0), '${m['c'] ?? ''}'.trim(), d.id));
+      }
+      return (l, q.docs.length < 60 ? 0 : low);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// How many have registered in all, where it is not known yet: one count, not a read of each.
+  static Future<void> countAll() async {
+    if (peek != null) {
+      total ??= peekAll;
+      return;
+    }
+    if (total != null) return;
+    try {
+      total = (await FirebaseFirestore.instance.collection('umrah').count().get()).count ?? total;
+    } catch (_) {}
   }
 
   static List<(String, String)>? _late;
@@ -688,7 +731,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     if (mounted) setState(() => _fill = false);
   }
 
-  /// His name and land from his own page: added, changed or taken away, whenever he likes; and the way out of the contest.
+  /// His name and land from his own page: added, changed or taken away, whenever he likes.
   Future<void> _editName() async {
     _name.text = _as;
     _land.text = _myLand;
@@ -701,7 +744,6 @@ class _UmrahScreenState extends State<UmrahScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               ..._nameFields(() => set(() {})),
               if (_as.isNotEmpty || _myLand.isNotEmpty) TextButton(onPressed: () => Navigator.pop(x, 2), child: Text(tr('احذف اسمي وبلدي'))),
-              TextButton(onPressed: () => Navigator.pop(x, 3), child: Text(tr('انسحب من المسابقة'), style: TextStyle(fontSize: 13, color: softInk(x)))),
             ]),
           ),
           actions: [
@@ -714,31 +756,6 @@ class _UmrahScreenState extends State<UmrahScreen> {
     if (!mounted || v == null) return;
     if (v == 1 && await _keepName(_name.text.trim(), _land.text.trim()) && mounted) toast(context, tr('حُفظ'));
     if (v == 2 && await _keepName('', '') && mounted) toast(context, tr('حُذف اسمك، وبقيت مشاركًا برقمك'));
-    if (v != 3 || !mounted) return;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (x) => GlassDialog(
-        title: Text(tr('انسحب من المسابقة')),
-        content: Text(tr('يُحذف اسمك ورقمك ودرجات استعمالك، ولا يمكن استرجاعها.'), textAlign: TextAlign.center),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(x, false), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(tr('انسحب'))),
-        ],
-      ),
-    );
-    if (sure != true || !mounted) return;
-    final ok = await Refs.leave();
-    if (!mounted) return;
-    if (!ok) return toast(context, tr('تعذّر الإرسال. تحقّق من الإنترنت.'));
-    unawaited(UmrahPeople.stale());
-    setState(() {
-      _done = _fill = false;
-      _as = _myLand = '';
-      _no = _pts = 0;
-      _old = null;
-      _name.clear();
-      _land.clear();
-    });
   }
 
   /// The name and the land, both his to give or not.
@@ -2313,7 +2330,20 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   late final AnimationController _beat = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
   StreamSubscription<List<(String, String, String)>>? _sub;
   List<(String, String, String)> _got = const [];
-  List<(String, String, String)> get _l => widget.mine ? MyGuests.I.people : _got;
+
+  /// Under «المشاركون»: the names before the first sixty, read sixty at a time as the reader nears the end
+  /// of the list, so that everyone is shown and no one's page reads them all at once.
+  final List<(String, String, String)> _rest = [];
+  int _restAt = 0;
+  bool _restBusy = false, _restEnd = false;
+  int _restWait = 0;
+  ScrollPosition? _pos;
+  List<(String, String, String)> get _l {
+    if (widget.mine) return MyGuests.I.people;
+    if (!widget.all || _rest.isEmpty) return _got;
+    final have = {for (final e in _got) e.$3};
+    return [..._got, for (final e in _rest) if (!have.contains(e.$3)) e];
+  }
   int _i = 0;
   double _last = 0;
 
@@ -2331,7 +2361,13 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
       setState(() => _got = l);
       // where every name is in sight nothing passes
       if (!widget.all && l.length > 3 && !_beat.isAnimating) _beat.repeat();
+      if (widget.all) WidgetsBinding.instance.addPostFrameCallback((_) => _near());
     }, onError: (_) {});
+    if (widget.all) {
+      UmrahPeople.countAll().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
     _beat.addListener(() {
       // each time the beat comes round, the names move up by one
       if (_beat.value < _last && mounted) setState(() => _i = (_i + 1) % math.max(1, _l.length));
@@ -2346,6 +2382,49 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.all) return;
+    final p = Scrollable.maybeOf(context)?.position;
+    if (identical(p, _pos)) return;
+    _pos?.removeListener(_near);
+    _pos = p;
+    _pos?.addListener(_near);
+  }
+
+  /// Near the end of the list the next sixty names are read.
+  void _near() {
+    final p = _pos;
+    if (!mounted || !widget.all || p == null || _restBusy || _restEnd || _got.length < 60) return;
+    if (!p.hasContentDimensions || p.pixels < p.maxScrollExtent - 500) return;
+    if (DateTime.now().millisecondsSinceEpoch < _restWait) return;
+    unawaited(_more());
+  }
+
+  Future<void> _more() async {
+    final at = _rest.isEmpty ? UmrahPeople.oldestAt : _restAt;
+    if (at <= 0) {
+      _restEnd = true;
+      return;
+    }
+    setState(() => _restBusy = true);
+    final r = await UmrahPeople.older(at);
+    if (!mounted) return;
+    setState(() {
+      _restBusy = false;
+      if (r == null) {
+        // not read (no internet): asked again a little later, not at every move of the page
+        _restWait = DateTime.now().millisecondsSinceEpoch + 8000;
+        return;
+      }
+      _rest.addAll(r.$1);
+      _restAt = r.$2;
+      if (r.$2 <= 0 || r.$1.isEmpty) _restEnd = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _near());
+  }
+
+  @override
   void didUpdateWidget(covariant _People old) {
     super.didUpdateWidget(old);
     if (old.code != widget.code) unawaited(MyGuests.I.load(widget.code));
@@ -2355,6 +2434,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   void dispose() {
     MyGuests.I.removeListener(_guests);
     DevGuests.I.removeListener(_guests);
+    _pos?.removeListener(_near);
     _sub?.cancel();
     _beat.dispose();
     super.dispose();
@@ -2423,7 +2503,8 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
             Container(width: 4, height: 16, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
             const SizedBox(width: 8),
             Expanded(child: Text(tr('المشاركون'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
-            if (n > 0) Text(n >= 60 ? '+${ar(60)}' : ar(n), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
+            // how many take part in all, not how many names are on the page yet
+            if (n > 0) Text(umrahNum(math.max(n, UmrahPeople.total ?? 0)), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
           ]),
           const SizedBox(height: 6),
           if (n == 0)
@@ -2436,6 +2517,11 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
               if (k > 0) Divider(height: 1, thickness: 1, indent: 45, color: line),
               _row(e),
             ],
+          if (_restBusy)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: brownOf(context)))),
+            ),
         ]),
       );
     }

@@ -9,17 +9,45 @@ import 'err_log.dart';
 
 /// The light way for a weak phone: where drawing lags, the frosted glass (the heaviest thing a weak phone
 /// is asked to draw) becomes a plain face of the same colour, and nothing else of the look changes. The
-/// app finds this out by itself, on Android alone: a phone of little memory starts light, and another turns
-/// light only when most of its drawing lagged, in two openings of the app. An iPhone is never touched, and
-/// neither is a strong phone that only stumbled now and then.
+/// app finds this out by itself, on Android alone: a phone of little memory starts light, and another is
+/// asked whether to turn light when most of its drawing lagged through an opening of the app. The reader
+/// can also turn it on or off himself in the settings, and his own choice is never changed for him. An
+/// iPhone is never touched, and neither is a strong phone that only stumbled now and then.
 class Lite {
   Lite._();
 
   /// True on a phone that is drawn the light way.
   static final ValueNotifier<bool> on = ValueNotifier<bool>(false);
 
+  /// True when the drawing lagged through this opening and the reader has not chosen yet: the app asks him
+  /// once whether to turn the light way on.
+  static final ValueNotifier<bool> ask = ValueNotifier<bool>(false);
+
+  /// Only an Android phone has the choice.
+  static bool get canChoose => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// The reader's own choice, in the settings or in answer to the question.
+  static Future<void> choose(bool v) async {
+    ask.value = false;
+    on.value = v;
+    _watching = false;
+    try {
+      final p = _p ??= await SharedPreferences.getInstance();
+      await p.setBool('liteHand', v);
+    } catch (_) {}
+  }
+
+  /// «ليس الآن»: he is not asked again for two weeks.
+  static Future<void> notNow() async {
+    ask.value = false;
+    try {
+      final p = _p ??= await SharedPreferences.getInstance();
+      await p.setInt('liteAskAt', DateTime.now().millisecondsSinceEpoch);
+    } catch (_) {}
+  }
+
   static SharedPreferences? _p;
-  static int _runs = 0, _all = 0, _bad = 0, _n = 0, _slow = 0, _stalls = 0;
+  static int _all = 0, _bad = 0, _n = 0, _slow = 0, _stalls = 0;
   static DateTime _born = DateTime.now();
   static bool _watching = false;
 
@@ -46,13 +74,18 @@ class Lite {
         }
         return;
       }
+      // what he chose himself stands, whatever the phone is
+      final hand = p.getBool('liteHand');
+      if (hand != null) {
+        on.value = hand;
+        return;
+      }
       if (_smallMemory() || p.getBool('liteSlow') == true) {
         on.value = true;
         return;
       }
       // measured only in the app as readers have it: a test build is slow on every phone
       if (!kReleaseMode) return;
-      _runs = p.getInt('liteSlowRuns') ?? 0;
       _born = DateTime.now();
       _watching = true;
       SchedulerBinding.instance.addTimingsCallback(_frames);
@@ -75,7 +108,7 @@ class Lite {
   /// Every stretch of motion is weighed: where more than a third of its frames took longer than two and
   /// a half frames' time, or four of them hung for a moment each, the stretch lagged. An opening of the app
   /// in which at least six stretches lagged, and they were half of all its stretches or more, was a slow
-  /// opening; two slow openings turn the phone light. The first seconds after opening are slow on every
+  /// opening: the reader is then asked whether to turn the light way on. The first seconds after opening are slow on every
   /// phone and are not weighed, nor is a long stall, which is loading or a return from behind, not drawing.
   static void _frames(List<FrameTiming> l) {
     try {
@@ -102,16 +135,15 @@ class Lite {
       _all++;
       if (lagged) _bad++;
       if (_all < 12 || _bad < 6 || _bad * 2 < _all) return;
-      // this opening was a slow one: it is counted once
+      // this opening was a slow one: nothing is changed for him, he is asked (once in two weeks at most)
       _watching = false;
-      _runs++;
-      _p?.setInt('liteSlowRuns', _runs);
       SchedulerBinding.instance.removeTimingsCallback(_frames);
-      if (_runs >= 2) {
-        _p?.setBool('liteSlow', true);
-        // not in the middle of a frame: the faces change at the next one
-        SchedulerBinding.instance.addPostFrameCallback((_) => on.value = true);
-      }
+      final asked = _p?.getInt('liteAskAt') ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch - asked < 14 * 86400000) return;
+      // not in the middle of a frame
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!on.value) ask.value = true;
+      });
     } catch (_) {}
   }
 }

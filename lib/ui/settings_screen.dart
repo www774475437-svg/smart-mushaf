@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
+import '../services/lite.dart';
 import '../services/share.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -531,6 +532,18 @@ class SettingsScreen extends StatelessWidget {
             onChanged: (v) => set(() => Shake.on = v),
           ),
         ),
+        // a weak or full phone is drawn the light way: his to turn on or off (Android alone)
+        if (Lite.canChoose)
+          ValueListenableBuilder<bool>(
+            valueListenable: Lite.on,
+            builder: (_, lite, child) => SwitchListTile(
+              secondary: const IconSquare(Sf.speed_rounded, Color(0xFF2E7D6B)),
+              title: Text(tr('الوضع الخفيف')),
+              subtitle: Text(tr('أسرع على الهاتف الضعيف أو الممتلئ، ويبدّل الزجاج الشفاف بلون ثابت')),
+              value: lite,
+              onChanged: (v) => Lite.choose(v),
+            ),
+          ),
         ...part(context, 'about'),
       ]),
     ];
