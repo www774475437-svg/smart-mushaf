@@ -2735,5 +2735,11 @@ const Map<String, String> kEnMore = {
   'البوصلة غير دقيقة. حرّك الهاتف على شكل 8 وأبعده عن المعادن.': 'Compass is off. Move the phone in a figure 8, away from metal.',
   'فعّل الأذان ليصلك عند كل صلاة': 'Turn on the adhan for every prayer',
   'حرّك الهاتف على شكل 8': 'Move the phone in a figure 8',
+  'شكل البطاقة': 'Card shape',
+  'إطار': 'Frame',
+  'إطاران': 'Two frames',
+  'زوايا': 'Corners',
+  'بلا إطار': 'No frame',
+  'تلوين أحكام التجويد': 'Tajweed colours',
   'البوصلة تحتاج ضبطًا. حرّكه في الهواء بعيدًا عن المعادن، وتُفتح القبلة وحدها حين تنضبط.': 'The compass needs setting. Move it in the air, away from metal; the qibla opens by itself once it is set.',
 };

@@ -9,6 +9,7 @@ import '../services/share.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import 'common.dart';
+import 'mushaf_ayah.dart';
 import 'mushaf_lines.dart';
 
 class ShareImageScreen extends StatefulWidget {
@@ -26,6 +27,13 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
   bool withName = true;
   bool busy = false;
 
+  /// The ayah's letters coloured by the rules of tajweed, as the mushaf colours them, or all in one ink.
+  bool coloured = true;
+
+  /// The shape of the card: one frame, two frames, corners only, or no frame at all.
+  int shape = 0;
+  static const List<String> _shapes = ['إطار', 'إطاران', 'زوايا', 'بلا إطار'];
+
   // the first is the app's own page; the rest are for whoever wants another colour
   static const List<List<Color>> _bgs = [
     [Color(0xFFFBF8F1), Color(0xFFFBF8F1)],
@@ -33,9 +41,21 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
     [Color(0xFF062A22), Color(0xFF0F5C4A)],
     [Color(0xFF3B2A12), Color(0xFF7A5A26)],
     [Color(0xFF0E0E10), Color(0xFF2A2A30)],
+    // light ones
+    [Color(0xFFF3F6EC), Color(0xFFDDE7CB)],
+    [Color(0xFFF9F0EB), Color(0xFFECD8CC)],
+    [Color(0xFFF0F4F8), Color(0xFFD8E3EC)],
+    [Color(0xFFF4F2F7), Color(0xFFE0DBEA)],
+    // dark ones
+    [Color(0xFF0B1B33), Color(0xFF1F3F6E)],
+    [Color(0xFF3A0F16), Color(0xFF7A2A33)],
+    [Color(0xFF0C2F36), Color(0xFF1C6570)],
+    [Color(0xFF26312A), Color(0xFF55685A)],
+    [Color(0xFF2B1B3A), Color(0xFF5A3F78)],
   ];
 
-  bool get light => bg < 2;
+  /// A light ground takes dark letters, and a dark one light letters.
+  bool get light => _bgs[bg].first.computeLuminance() > 0.5;
 
   Future<void> _share() async {
     setState(() => busy = true);
@@ -81,12 +101,8 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
                 ),
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: kGold.withValues(alpha: 0.7), width: 1.2),
-                  borderRadius: BorderRadius.circular(16),
-                ),
+              child: _Framed(
+                shape: shape,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -94,10 +110,9 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
                       SurahFrame(s: ay.s, col: pageColors(ReadTheme.day), height: 44, forceNight: false),
                       const SizedBox(height: 12),
                     ],
-                    Text('﴿${ay.text}﴾',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontFamily: quranFont(), fontSize: 24, height: 2.1, color: fg)),
-                    const SizedBox(height: 10),
+                    // the ayah as the mushaf writes it, the very letters of «آية اليوم»
+                    MushafAyah(ay.g, size: 25, ink: fg, dark: !light, tajweed: coloured),
+                    const SizedBox(height: 12),
                     Text('سورة ${surahName(ay.s)} • الآية ${ar(ay.a)}', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
                     if (tafsir != null && withTafsir) ...[
                       const SizedBox(height: 14),
@@ -132,25 +147,47 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          Text(tr('الخلفية'), style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('شكل البطاقة'), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           Row(
+            children: [
+              for (var i = 0; i < _shapes.length; i++)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(end: i == _shapes.length - 1 ? 0 : 8),
+                    child: _ShapeChoice(shape: i, label: tr(_shapes[i]), on: i == shape, onTap: () => setState(() => shape = i)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(tr('الخلفية'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
             children: [
               for (var i = 0; i < _bgs.length; i++)
                 GestureDetector(
                   onTap: () => setState(() => bg = i),
                   child: Container(
-                    width: 46,
-                    height: 46,
-                    margin: const EdgeInsetsDirectional.only(end: 10),
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: _bgs[i]),
+                      gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: _bgs[i]),
                       shape: BoxShape.circle,
                       border: Border.all(color: i == bg ? kGoldDeep : Colors.black12, width: i == bg ? 3 : 1),
                     ),
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 6),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr('تلوين أحكام التجويد')),
+            value: coloured,
+            onChanged: (v) => setState(() => coloured = v),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -168,6 +205,114 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
           const SizedBox(height: 12),
           SoftButton(label: tr('مشاركة الصورة'), icon: Sf.share_rounded, onTap: busy ? null : _share),
         ],
+      ),
+    );
+  }
+}
+
+/// The card's frame in its four shapes, drawn in the gold of the app.
+class _Framed extends StatelessWidget {
+  final int shape;
+  final Widget child;
+  const _Framed({required this.shape, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final line = kGold.withValues(alpha: 0.7);
+    switch (shape) {
+      case 1:
+        return Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(border: Border.all(color: line, width: 1.6), borderRadius: BorderRadius.circular(18)),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(border: Border.all(color: kGold.withValues(alpha: 0.45), width: 0.8), borderRadius: BorderRadius.circular(14)),
+            child: child,
+          ),
+        );
+      case 2:
+        return CustomPaint(painter: _CornersPaint(line), child: Padding(padding: const EdgeInsets.all(18), child: child));
+      case 3:
+        return Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), child: child);
+      default:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(border: Border.all(color: line, width: 1.2), borderRadius: BorderRadius.circular(16)),
+          child: child,
+        );
+    }
+  }
+}
+
+/// Four corners only, each a short rounded turn of the line.
+class _CornersPaint extends CustomPainter {
+  final Color c;
+  _CornersPaint(this.c);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..color = c;
+    const len = 26.0, rad = 12.0;
+    for (final (fx, fy) in const [(false, false), (true, false), (false, true), (true, true)]) {
+      canvas.save();
+      canvas.translate(fx ? s.width : 0, fy ? s.height : 0);
+      canvas.scale(fx ? -1 : 1, fy ? -1 : 1);
+      canvas.drawPath(
+          Path()
+            ..moveTo(0, len)
+            ..lineTo(0, rad)
+            ..arcToPoint(const Offset(rad, 0), radius: const Radius.circular(rad))
+            ..lineTo(len, 0),
+          p);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornersPaint old) => old.c != c;
+}
+
+/// One of the shapes to choose: a small drawing of it and its name.
+class _ShapeChoice extends StatelessWidget {
+  final int shape;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  const _ShapeChoice({required this.shape, required this.label, required this.on, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final brown = accentOf(isDark(context));
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: on ? brown.withValues(alpha: isDark(context) ? 0.26 : 0.12) : cs.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: on ? brown : cs.onSurface.withValues(alpha: 0.10), width: on ? 1.6 : 1),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(
+            width: 34,
+            height: 26,
+            child: IgnorePointer(
+              child: FittedBox(
+                child: SizedBox(
+                  width: 68,
+                  height: 52,
+                  child: _Framed(shape: shape, child: Center(child: Container(width: 26, height: 2.4, decoration: BoxDecoration(color: brown.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(2))))),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? brown : cs.onSurface)),
+        ]),
       ),
     );
   }
