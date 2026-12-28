@@ -336,7 +336,11 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
   }
 
   Widget _chips(bool fresh) {
-    final list = fresh ? [for (final s in _starts) (s, null as int?)] : _next();
+    final starts = [for (final s in _starts) (s, null as int?)];
+    var list = fresh ? starts : _next();
+    // an answer that names no ayah leaves nothing to go on from: the questions to begin with are shown
+    // again, so there is always something ready to press over the place of writing
+    if (list.isEmpty) list = starts;
     if (list.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       height: 46,
