@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_bg">#100B09</color>
+    <color name="ic_launcher_black_bg">#31291B</color>
+    <color name="ic_launcher_classic_bg">#96866F</color>
+    <color name="ic_launcher_flatgreen_bg">#264831</color>
+    <color name="ic_launcher_gold_bg">#927036</color>
+    <color name="ic_launcher_maroon_bg">#3F1E1D</color>
+    <color name="ic_launcher_navy_bg">#28354E</color>
+    <color name="ic_launcher_silverm_bg">#997B5A</color>
+    <color name="ic_launcher_stand_bg">#937151</color>
+    <color name="ic_launcher_teal_bg">#213633</color>
+    <color name="ic_launcher_velvet_bg">#263E2E</color>
+</resources>
