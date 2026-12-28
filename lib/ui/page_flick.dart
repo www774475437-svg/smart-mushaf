@@ -24,8 +24,9 @@ class QuickPagePhysics extends PageScrollPhysics {
   const QuickPagePhysics({required this.aim, super.parent});
   @override
   QuickPagePhysics applyTo(ScrollPhysics? ancestor) => QuickPagePhysics(aim: aim, parent: buildParent(ancestor));
+  // the page is in its place in about an eighth of a second, with no swing past it
   @override
-  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.4, stiffness: 560, ratio: 1.0);
+  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 0.4, stiffness: 1000, ratio: 1.0);
   @override
   double get minFlingVelocity => 60;
   @override

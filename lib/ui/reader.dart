@@ -211,7 +211,12 @@ class _MushafScreenState extends State<MushafScreen> {
     _autoFold?.cancel();
     _autoFade?.cancel();
     _hideTimer?.cancel();
-    if (_saveTimer?.isActive ?? false) {
+    if (_pendPage != null) {
+      // he left in the middle of a turn: the page he was turning to is the one kept
+      final p = _pendPage!;
+      _saveTimer?.cancel();
+      Future.microtask(() => UserStore.I.setLastPage(p));
+    } else if (_saveTimer?.isActive ?? false) {
       _saveTimer!.cancel();
       final p = page;
       Future.microtask(() => UserStore.I.setLastPage(p));
@@ -225,6 +230,7 @@ class _MushafScreenState extends State<MushafScreen> {
     _pc.dispose();
     _sliding.dispose();
     _reachTimer?.cancel();
+    _pendTimer?.cancel();
     _reach.dispose();
     _landed.dispose();
     super.dispose();
@@ -930,7 +936,38 @@ class _MushafScreenState extends State<MushafScreen> {
       _reachBegun = true;
       _reachSoon(700);
     }
-    return ValueListenableBuilder<double>(valueListenable: _reach, builder: (context, reach, child) => _pagesNow(reach));
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n is ScrollEndNotification && n.depth == 0 && n.metrics.axis == Axis.horizontal) _pageNow();
+        return false;
+      },
+      child: ValueListenableBuilder<double>(valueListenable: _reach, builder: (context, reach, child) => _pagesNow(reach)),
+    );
+  }
+
+  /// The page the pages have turned to, kept until they come to rest.
+  int? _pendPage;
+  Timer? _pendTimer;
+  void _pageSoon(int p) {
+    _pendPage = p;
+    // should the pages never tell of their rest, it is taken up all the same
+    _pendTimer?.cancel();
+    _pendTimer = Timer(const Duration(milliseconds: 700), _pageNow);
+  }
+
+  void _pageNow() {
+    _pendTimer?.cancel();
+    _pendTimer = null;
+    final p = _pendPage;
+    if (p == null || !mounted) return;
+    _pendPage = null;
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _setPage(p);
+      });
+    } else {
+      _setPage(p);
+    }
   }
 
   Widget _pagesNow(double reach) {
@@ -942,7 +979,10 @@ class _MushafScreenState extends State<MushafScreen> {
       onPageChanged: (i) {
         // his own turn: a far move still waiting for its page is dropped
         _jumpSeq++;
-        _setPage(i + 1);
+        // The pages tell of the new page at the middle of the turn. All that follows from it (the bars,
+        // the number, the reciter's place, the letters of the pages ahead) used to be done there and then,
+        // in the middle of the motion, and the turn caught on it. It waits now until the pages are still.
+        _pageSoon(i + 1);
       },
       allowImplicitScrolling: true,
       // the open mushaf rests on a pair of pages, and a turn goes on by two
