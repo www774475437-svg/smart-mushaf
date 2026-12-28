@@ -274,9 +274,10 @@ match /umrahSeat/{u} {
 //     && request.resource.data == get(/databases/$(database)/documents/umrahPts/$(get(/databases/$(database)/documents/umrahSeat/$(u)).data.o)).data
 //     && !existsAfter(/databases/$(database)/documents/umrahPts/$(get(/databases/$(database)/documents/umrahSeat/$(u)).data.o));
 
-// 2026-12-28 NOT PUBLISHED YET (waits for his yes): a reader sees who joined by his own link (their accounts only),
-// so that their names stand out for him among the participants and show under «انضموا برابطك».
-// In place of the read line of umrahBy/{u}:
-//   allow read: if isMe(u) || isDev()
-//     || (request.auth != null && resource.data.r == get(/databases/$(database)/documents/umrah/$(request.auth.uid)).data.r);
-// Until it is published the app asks, is refused, and shows nothing: nothing else changes.
+// 2026-12-28 PUBLISHED 2026-12-28 3:08 am (Detroit), added as a block of its own beside the first one (rules of one path add up):
+// a reader sees the papers of those who came by his own mark, and one who joined without an account has a paper too (g).
+match /umrahBy/{u} {
+  allow read: if request.auth != null && resource.data.r == get(/databases/$(database)/documents/umrah/$(request.auth.uid)).data.r;
+  allow create: if request.auth != null && request.auth.uid == u && request.resource.data.keys().hasOnly(['r', 'at', 'g'])
+    && request.resource.data.r is string && request.resource.data.r.size() < 41 && request.resource.data.at is int && request.resource.data.g == true;
+}

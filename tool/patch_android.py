@@ -399,5 +399,10 @@ if os.environ.get('CAR') == '1' and 'gms.car.application' not in m:
     (res / 'xml').mkdir(parents=True, exist_ok=True)
     (res / 'xml/automotive_app_desc.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp>\n    <uses name="media"/>\n</automotiveApp>\n')
     m = m.replace('</application>', '        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>\n    </application>', 1)
+# Android draws with the older, long-proven way (Skia), not the new one (Impeller): on some Samsung
+# phones the new one drew words of the mushaf page faded and smeared, and hung at every turn of a page
+# (each mushaf page has a font of its own, some six hundred of them). The iPhone is not touched.
+if 'io.flutter.embedding.android.EnableImpeller' not in m:
+    m = m.replace('</application>', '        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>\n    </application>', 1)
 man.write_text(m)
 print('voice and car ready')

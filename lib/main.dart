@@ -1,3 +1,4 @@
+import 'services/quiet_fonts.dart';
 import 'services/new_ver.dart';
 import 'services/lite.dart';
 import 'services/kids.dart';
@@ -70,7 +71,7 @@ import 'ui/memorize.dart';
 import 'ui/settings_screen.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  TibyanBinding.ensure();
   // before anything of the reader's is written: is this phone new to the app? (the Umrah contest counts only new phones)
   await Refs.stamp();
   await AppSettings.I.init();
@@ -342,8 +343,10 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       });
       // a reader on an old version is told that a new one is out
       if (!AppSettings.shots && !Demo.on) {
-        NewVer.check().then((_) {
-          if (mounted) remindNewVer(context);
+        NewVer.check().then((_) async {
+          if (mounted) await remindNewVer(context);
+          // a phone with almost no room left is told, once in a while, that this slows it
+          if (mounted) remindLowRoom(context);
         });
       }
       if (Demo.on) {

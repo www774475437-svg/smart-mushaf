@@ -305,14 +305,26 @@ class UmrahPeople {
       final out = <UmrahRow>[];
       for (var i = 0; i < docs.length; i += 20) {
         final part = docs.skip(i).take(20).toList();
-        final sure = await Future.wait([for (final d in part) db.collection('umrahBy').where('r', isEqualTo: '${d.data()['r']}').count().get()]);
+        // those who came by him with an account: all the papers of his mark, less the guests' papers
+        final sure = await Future.wait([
+          for (final d in part)
+            () async {
+              final by = db.collection('umrahBy').where('r', isEqualTo: '${d.data()['r']}');
+              final all = (await by.count().get()).count ?? 0;
+              var guests = 0;
+              try {
+                guests = (await by.where('g', isEqualTo: true).count().get()).count ?? 0;
+              } catch (_) {}
+              return all - guests;
+            }(),
+        ]);
         final seen = await Future.wait([for (final d in part) db.collection('refs').doc('${d.data()['r']}').get()]);
         final own = await Future.wait([for (final d in part) db.collection('umrahPts').doc(d.id).get()]);
         for (var k = 0; k < part.length; k++) {
           final j = (seen[k].data()?['j'] as num?)?.toInt() ?? 0;
           final pts = (own[k].data()?['p'] as num?)?.toInt() ?? 0;
           final ch = (j * UmrahPts.invite + pts) ~/ (gate * 1000);
-          if (ch > 0) out.add((Refs.label('${part[k].data()['n'] ?? ''}', (part[k].data()['k'] as num?)?.toInt() ?? 0), '${part[k].data()['c'] ?? ''}'.trim(), ch, sure[k].count ?? 0, j, pts));
+          if (ch > 0) out.add((Refs.label('${part[k].data()['n'] ?? ''}', (part[k].data()['k'] as num?)?.toInt() ?? 0), '${part[k].data()['c'] ?? ''}'.trim(), ch, sure[k], j, pts));
         }
       }
       return out;

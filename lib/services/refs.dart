@@ -438,7 +438,11 @@ class Refs {
       b.set(db.collection('refs').doc(f), {'j': FieldValue.increment(1)}, SetOptions(merge: true));
       await b.commit().timeout(const Duration(seconds: 25));
       await p.setBool('refCounted', true);
-      if (signed) await p.setBool('refSigned', true);
+      if (signed) {
+        await p.setBool('refSigned', true);
+      } else {
+        await _sign(p, f);
+      }
       return 1;
     } on FirebaseException catch (e) {
       if (e.code != 'permission-denied') return 0;
@@ -457,18 +461,37 @@ class Refs {
     }
   }
 
-  /// This phone was counted before its reader entered with his account: when he enters, his account's
-  /// paper is written too (once, nothing is counted again), so that the developer knows by whom he came.
+  /// The paper that says by whom this reader came (umrahBy), written once for him and never changed, and
+  /// nothing is counted by it: it only lets the one who invited him, and the developer, know him by name.
+  /// One who entered with his account has the account's paper (as before). One who joined without an
+  /// account has a paper too, marked as a guest's (g), so the developer still tells the two apart.
   static Future<void> _sign(SharedPreferences p, String f) async {
+    var signed = false;
     try {
-      if (p.getBool('refSigned') == true || !await Cloud.core()) return;
+      // a phone that had been counted for another before is no one's guest now
+      if (p.getBool('refTaken') == true || !await Cloud.core()) return;
       await Cloud.I.init();
-      if (!Cloud.I.signedIn) return;
-      await FirebaseFirestore.instance.collection('umrahBy').doc(Cloud.I.uid).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
-      await p.setBool('refSigned', true);
+      final me = Cloud.I.part;
+      if (me.isEmpty) return;
+      signed = Cloud.I.signedIn;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final by = FirebaseFirestore.instance.collection('umrahBy').doc(me);
+      if (signed) {
+        if (p.getBool('refSigned') == true) return;
+        await by.set({'r': f, 'at': now});
+        await p.setBool('refSigned', true);
+      } else {
+        if (p.getString('refGuestAs') == me) return;
+        // tried once a day at most, until it is written
+        final day = now ~/ 86400000;
+        if (p.getInt('refGuestTry') == day) return;
+        await p.setInt('refGuestTry', day);
+        await by.set({'r': f, 'at': now, 'g': true});
+        await p.setString('refGuestAs', me);
+      }
     } on FirebaseException catch (e) {
-      // the paper is there already: it is written once and never changed
-      if (e.code == 'permission-denied') await p.setBool('refSigned', true);
+      // the account's paper is there already: it is written once and never changed
+      if (e.code == 'permission-denied' && signed) await p.setBool('refSigned', true);
     } catch (_) {}
   }
 

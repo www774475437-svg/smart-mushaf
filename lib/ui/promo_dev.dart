@@ -7,6 +7,7 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'page_route.dart';
 import 'umrah.dart' show KiswahCard, UmrahPeople, UmrahStats, kUmrahPrizes, umrahNum;
+import 'umrah_tree.dart';
 
 /// «بطاقة الإعلان» in the developer's box: the card that stands first at the head of «تصفح» for
 /// everyone (the Umrah offers, or any announcement). He writes its words and its link, and shows or
@@ -432,11 +433,16 @@ class _ErrsScreenState extends State<ErrsScreen> {
 /// what came of their links and where they are from, so he can tell whether the gate is too high for them.
 class UmrahStatsScreen extends StatefulWidget {
   const UmrahStatsScreen({super.key});
+
+  /// For the pictures only: the tab it opens on.
+  static int peekTab = 0;
   @override
   State<UmrahStatsScreen> createState() => _UmrahStatsScreenState();
 }
 
 class _UmrahStatsScreenState extends State<UmrahStatsScreen> {
+  /// 0 the numbers, 1 who invited whom.
+  int _tab = UmrahStatsScreen.peekTab;
   UmrahStats? _s;
   bool _busy = true, _failed = false;
 
@@ -528,6 +534,10 @@ class _UmrahStatsScreenState extends State<UmrahStatsScreen> {
                       ]),
                     ))
           : ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, barRoom(context) + 24), children: [
+              Seg<int>(values: const [0, 1], selected: _tab, label: (i) => const ['الأرقام', 'من دعا من'][i], onChanged: (i) => setState(() => _tab = i)),
+              gap,
+              if (_tab == 1) const UmrahTreeTab(),
+              if (_tab == 0) ...[
               // how many, first and large
               SoftCard(
                 radius: 24,
@@ -595,6 +605,7 @@ class _UmrahStatsScreenState extends State<UmrahStatsScreen> {
                 padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
                 child: Text(_failed ? tr('تعذّر الحساب الآن، وهذه آخر أرقام حُسبت.') : tr('الأرقام تُحسب حين تفتح الصفحة وتبقى 10 دقائق. كل حساب يقرأ نحو 3 قراءات عن كل مشارك من حصة Firebase اليومية.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
               ),
+              ],
             ]),
     );
   }

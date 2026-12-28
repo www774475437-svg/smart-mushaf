@@ -1,3 +1,4 @@
+import '../services/quiet_fonts.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -93,7 +94,8 @@ class MushafLayout {
           data = _pageFont(page);
         }
         final loader = FontLoader(f)..addFont(data);
-        await loader.load();
+        // opened without the whole app being measured again (see TibyanBinding)
+        await TibyanBinding.quietly(loader.load);
         _fontLoaded.add(f);
         return true;
       } catch (_) {
@@ -242,7 +244,7 @@ class MushafLayout {
         }
         final data = _tune(bytes, night);
         final loader = FontLoader(fam)..addFont(Future.value(ByteData.sublistView(data)));
-        await loader.load();
+        await TibyanBinding.quietly(loader.load);
         _tajLoaded.add(fam);
         return true;
       } catch (_) {

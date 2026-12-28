@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart' hide Icon;
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../services/audio.dart';
 import '../services/new_ver.dart';
 import '../services/tr.dart';
 import 'browse_kit.dart';
@@ -57,4 +60,36 @@ Future<void> remindNewVer(BuildContext context) async {
     ),
   );
   if (go == true) NewVer.open();
+}
+
+/// For the pictures only: the room left on the phone, in bytes.
+int? peekLowRoom;
+
+/// A phone with almost no room left grows slow, and the app with it. Its owner is told so in the middle
+/// of the screen, a little after the app opens and only while its first page is in sight: once in five
+/// days at most, and never on a phone that has room.
+Future<void> remindLowRoom(BuildContext context) async {
+  try {
+    const low = 600 * 1024 * 1024;
+    final free = peekLowRoom ?? await AudioCtl.I.freeRoom();
+    if (free == null || free >= low) return;
+    final p = await SharedPreferences.getInstance();
+    final day = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+    if (peekLowRoom == null) {
+      if (day - (p.getInt('lowRoomDay') ?? 0) < 5) return;
+      await Future.delayed(const Duration(seconds: 7));
+    }
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    await p.setInt('lowRoomDay', day);
+    final mb = free ~/ (1024 * 1024);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => GlassDialog(
+        icon: const Icon(Sf.error_outline_rounded, size: 40),
+        title: Text(tr('مساحة هاتفك منخفضة')),
+        content: Text('${tr('بقي في هاتفك')} ${ar(mb)} ${tr('ميغابايت فقط. قد يُبطئ ذلك التطبيق والهاتف كله، ويمنع تنزيل التلاوات. احذف ما لا تحتاجه من الصور والمقاطع والتطبيقات.')}'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('فهمت')))],
+      ),
+    );
+  } catch (_) {}
 }
