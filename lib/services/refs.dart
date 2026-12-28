@@ -405,30 +405,53 @@ class Refs {
     } catch (_) {}
   }
 
-  /// Counts the kept mark, once for a phone.
+  /// Counts the kept mark, once for a phone. Returns 1 when it is counted, 0 when there is nothing to count
+  /// or it waits (no network yet), and -1 when this phone, or the account on it, was counted for someone
+  /// before: then it is not counted again, and no other mark is taken on it.
+  ///
+  /// The phone's paper, the account's paper and the count are written together or not at all, and the
+  /// two papers can be written once only; so deleting the app and installing it again, or writing one
+  /// mark after another, never counts a phone twice.
   static bool _busy = false;
-  static Future<void> settle() async {
+  static Future<int> settle() async {
     // two callers at one moment never count the same phone twice
-    if (_busy) return;
+    if (_busy) return 0;
     _busy = true;
     try {
       final p = await SharedPreferences.getInstance();
       final f = p.getString('refFrom') ?? '';
-      if (f.isNotEmpty && p.getBool('refCounted') == true) await _sign(p, f);
-      if (f.isEmpty || p.getBool('refCounted') == true || !await fresh()) return;
-      if ((p.getInt('refUse') ?? 0) < useSeconds) return;
-      if (f == await code() || !await Cloud.core()) return;
-      final db = FirebaseFirestore.instance;
-      // the phone's own paper, written once and never changed: a phone that deleted the app and came back is not counted again
+      if (f.isNotEmpty && p.getBool('refCounted') == true) {
+        await _sign(p, f);
+        return p.getBool('refTaken') == true ? -1 : 1;
+      }
+      if (f.isEmpty || p.getBool('refCounted') == true || !await fresh()) return 0;
+      if ((p.getInt('refUse') ?? 0) < useSeconds) return 0;
+      if (f == await code() || !await Cloud.core()) return 0;
+      // a phone that cannot be told from another is not counted: without its mark it could be counted again and again
       final mk = await _mark();
-      if (mk.isNotEmpty) await db.collection('umrahDev').doc(_print(mk)).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
-      // with an account: the paper umrahBy/{account} can be written once and never changed, so an account
-      // that was counted on another phone is not counted again
-      if (Cloud.I.signedIn) await db.collection('umrahBy').doc(Cloud.I.uid).set({'r': f, 'at': DateTime.now().millisecondsSinceEpoch});
-      await db.collection('refs').doc(f).set({'j': FieldValue.increment(1)}, SetOptions(merge: true));
+      if (mk.isEmpty) return 0;
+      final db = FirebaseFirestore.instance;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final signed = Cloud.I.signedIn;
+      final b = db.batch()..set(db.collection('umrahDev').doc(_print(mk)), {'r': f, 'at': now});
+      if (signed) b.set(db.collection('umrahBy').doc(Cloud.I.uid), {'r': f, 'at': now});
+      b.set(db.collection('refs').doc(f), {'j': FieldValue.increment(1)}, SetOptions(merge: true));
+      await b.commit().timeout(const Duration(seconds: 25));
       await p.setBool('refCounted', true);
-      if (Cloud.I.signedIn) await p.setBool('refSigned', true);
+      if (signed) await p.setBool('refSigned', true);
+      return 1;
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') return 0;
+      // a paper is there already: this phone (or this account) was counted for someone before
+      try {
+        final p = await SharedPreferences.getInstance();
+        await p.setBool('refCounted', true);
+        await p.setBool('refTaken', true);
+        await p.setBool('refSigned', true);
+      } catch (_) {}
+      return -1;
     } catch (_) {
+      return 0;
     } finally {
       _busy = false;
     }

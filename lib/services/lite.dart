@@ -5,10 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'err_log.dart';
+
 /// The light way for a weak phone: where drawing lags, the frosted glass (the heaviest thing a weak phone
 /// is asked to draw) becomes a plain face of the same colour, and nothing else of the look changes. The
-/// app finds this out by itself: a phone of little memory starts light, and any other phone turns light
-/// once its drawing has been seen to lag badly, more than once. A strong phone is never touched.
+/// app finds this out by itself, on Android alone: a phone of little memory starts light, and another turns
+/// light only when most of its drawing lagged, in two openings of the app. An iPhone is never touched, and
+/// neither is a strong phone that only stumbled now and then.
 class Lite {
   Lite._();
 
@@ -16,26 +19,40 @@ class Lite {
   static final ValueNotifier<bool> on = ValueNotifier<bool>(false);
 
   static SharedPreferences? _p;
-  static int _strikes = 0, _n = 0, _slow = 0, _stalls = 0;
+  static int _runs = 0, _all = 0, _bad = 0, _n = 0, _slow = 0, _stalls = 0;
   static DateTime _born = DateTime.now();
   static bool _watching = false;
+
+  /// On an iPhone the drawing is only watched, never changed: where it lagged is told to the developer.
+  static bool _onlyTell = false;
+  static int _told = 0;
 
   static Future<void> init() async {
     if (kIsWeb) return;
     try {
       final p = _p = await SharedPreferences.getInstance();
-      if (p.getBool('liteOn') == true) {
-        on.value = true;
+      // what the first way of measuring decided is forgotten: it kept every slow moment a phone ever had,
+      // and so in time took the frosted glass from strong phones too
+      if (p.containsKey('liteOn') || p.containsKey('liteStrikes')) {
+        await p.remove('liteOn');
+        await p.remove('liteStrikes');
+      }
+      if (defaultTargetPlatform != TargetPlatform.android) {
+        if (kReleaseMode) {
+          _onlyTell = true;
+          _born = DateTime.now();
+          _watching = true;
+          SchedulerBinding.instance.addTimingsCallback(_frames);
+        }
         return;
       }
-      if (defaultTargetPlatform == TargetPlatform.android && _smallMemory()) {
+      if (_smallMemory() || p.getBool('liteSlow') == true) {
         on.value = true;
-        await p.setBool('liteOn', true);
         return;
       }
       // measured only in the app as readers have it: a test build is slow on every phone
       if (!kReleaseMode) return;
-      _strikes = p.getInt('liteStrikes') ?? 0;
+      _runs = p.getInt('liteSlowRuns') ?? 0;
       _born = DateTime.now();
       _watching = true;
       SchedulerBinding.instance.addTimingsCallback(_frames);
@@ -56,9 +73,10 @@ class Lite {
   }
 
   /// Every stretch of motion is weighed: where more than a third of its frames took longer than two and
-  /// a half frames' time, or four of them hung for a moment each, the stretch lagged. Three such stretches (kept between openings) turn the phone
-  /// light. The first seconds after opening are slow on every phone and are not weighed, nor is a long
-  /// stall, which is loading or a return from behind, not drawing.
+  /// a half frames' time, or four of them hung for a moment each, the stretch lagged. An opening of the app
+  /// in which at least six stretches lagged, and they were half of all its stretches or more, was a slow
+  /// opening; two slow openings turn the phone light. The first seconds after opening are slow on every
+  /// phone and are not weighed, nor is a long stall, which is loading or a return from behind, not drawing.
   static void _frames(List<FrameTiming> l) {
     try {
       if (on.value || !_watching) return;
@@ -73,15 +91,26 @@ class Lite {
       if (_n < 90) return;
       final lagged = _slow * 100 >= _n * 34 || _stalls >= 4;
       _n = _slow = _stalls = 0;
-      if (!lagged) return;
-      _strikes++;
-      _p?.setInt('liteStrikes', _strikes);
-      if (_strikes >= 3) {
-        _watching = false;
-        _p?.setBool('liteOn', true);
+      // where the drawing lagged goes to the developer's list of faults (twice in an opening at most),
+      // so the lag is mended in its own place
+      if (lagged && _told < 2) {
+        _told++;
+        final at = ErrLog.where;
+        ErrLog.note('تأخر الرسم${at.isEmpty ? ' في الصفحات الرئيسية' : ''}', null);
+      }
+      if (_onlyTell) return;
+      _all++;
+      if (lagged) _bad++;
+      if (_all < 12 || _bad < 6 || _bad * 2 < _all) return;
+      // this opening was a slow one: it is counted once
+      _watching = false;
+      _runs++;
+      _p?.setInt('liteSlowRuns', _runs);
+      SchedulerBinding.instance.removeTimingsCallback(_frames);
+      if (_runs >= 2) {
+        _p?.setBool('liteSlow', true);
         // not in the middle of a frame: the faces change at the next one
         SchedulerBinding.instance.addPostFrameCallback((_) => on.value = true);
-        SchedulerBinding.instance.removeTimingsCallback(_frames);
       }
     } catch (_) {}
   }

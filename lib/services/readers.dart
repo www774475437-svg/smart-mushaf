@@ -73,7 +73,7 @@ class Readers with WidgetsBindingObserver {
       const ver = String.fromEnvironment('VER', defaultValue: '');
       // came by the developer's own link and was counted for it: said before the version, so he knows his guests
       final from = p.getString('refFrom') ?? '';
-      final guest = p.getBool('refCounted') == true && isDevMark(from);
+      final guest = p.getBool('refCounted') == true && p.getBool('refTaken') != true && isDevMark(from);
       // never cut a letter in two (a face or a sign made of two halves)
       String cut(String s, int n) {
         if (s.length <= n) return s;

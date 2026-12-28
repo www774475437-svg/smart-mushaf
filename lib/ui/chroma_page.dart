@@ -161,6 +161,52 @@ class ChromaPage extends StatefulWidget {
 
 class _ChromaPageState extends State<ChromaPage> {
   late WebViewController _c;
+
+  // Leaving the editor does not throw its page away: the page is kept as he left it and only made silent,
+  // and the next opening finds it there. One page is kept, and it is let go when the phone asks for memory.
+  static WebViewController? _kept;
+  static Uri? _keptUrl;
+  static int? _keptWebId;
+
+  /// The page of the editor that is on the screen now: what the editor says goes to it.
+  static _ChromaPageState? _live;
+  static final _ChromaMemory _memory = _ChromaMemory();
+  static bool _memoryOn = false;
+
+  /// Remembers every sound the editor starts, so that leaving can hush them all (a sound made in the
+  /// page's script is not in the page itself, and could not be found otherwise).
+  static const _jsWatch = '''(function(){try{if(window.__tbM)return;window.__tbM=[];window.__tbA=[];
+var P=HTMLMediaElement.prototype,p=P.play;P.play=function(){try{if(window.__tbM.indexOf(this)<0)window.__tbM.push(this)}catch(e){}return p.apply(this,arguments)};
+var C=window.AudioContext||window.webkitAudioContext;if(C&&C.prototype){['createBufferSource','createGain','createMediaElementSource','decodeAudioData'].forEach(function(n){var f=C.prototype[n];if(!f)return;C.prototype[n]=function(){try{if(window.__tbA.indexOf(this)<0)window.__tbA.push(this)}catch(e){}return f.apply(this,arguments)}})}
+}catch(e){}})()''';
+
+  /// Every sound that is heard stops; nothing else of the page changes.
+  static const _jsLeave = '''(function(){try{(window.__tbM||[]).concat([].slice.call(document.querySelectorAll('audio,video'))).forEach(function(m){try{if(!m.paused&&!m.muted&&m.volume>0)m.pause()}catch(e){}});
+window.__tbS=window.__tbS||[];(window.__tbA||[]).forEach(function(a){try{if(a.state==='running'){window.__tbS.push(a);a.suspend()}}catch(e){}})}catch(e){}})()''';
+
+  /// Back in the editor: its sound is free again (nothing starts by itself).
+  static const _jsBack = '''(function(){try{(window.__tbS||[]).forEach(function(a){try{a.resume()}catch(e){}});window.__tbS=[]}catch(e){}})()''';
+
+  static void _drop() {
+    final c = _kept;
+    _kept = null;
+    _keptUrl = null;
+    _keptWebId = null;
+    try {
+      c?.loadRequest(Uri.parse('about:blank'));
+    } catch (_) {}
+  }
+
+  bool _hushed = false;
+
+  /// On the way out: the editor falls silent at once.
+  void _hush() {
+    if (_hushed) return;
+    _hushed = true;
+    try {
+      _c.runJavaScript(_jsLeave).catchError((_) {});
+    } catch (_) {}
+  }
   // the editor's own process ended (the phone's memory was full, mostly): how many times, and when last
   static const _guard = MethodChannel('tibyan/web');
   int _gone = 0, _goneAt = 0;
@@ -184,12 +230,54 @@ class _ChromaPageState extends State<ChromaPage> {
     final st = AppSettings.I;
     if (st.numOf('chromaFirst', 0) <= 0) st.setNum('chromaFirst', _nowSec());
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAsk());
+    _live = this;
+    if (!_memoryOn) {
+      _memoryOn = true;
+      WidgetsBinding.instance.addObserver(_memory);
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      // the handler stays after the page is left: a kept page that ends while he is away is let go
       _guard.setMethodCallHandler((m) async {
-        if (m.method == 'gone' && (m.arguments as Map?)?['id'] == _webId) _ended();
+        if (m.method != 'gone') return;
+        final id = (m.arguments as Map?)?['id'];
+        final s = _live;
+        if (s != null && id == s._webId) {
+          s._ended();
+        } else if (id != null && id == _keptWebId) {
+          _drop();
+        }
       });
     }
-    _open();
+    final kept = _kept;
+    if (kept != null && _keptUrl == widget.url) {
+      // the page he left, as he left it
+      _c = kept;
+      _webId = _keptWebId;
+      _progress = 100;
+      _wake(kept);
+    } else {
+      if (kept != null) _drop();
+      _open();
+    }
+  }
+
+  /// The kept page must answer; one that does not (the phone took it back while he was away) opens anew.
+  Future<void> _wake(WebViewController c) async {
+    var alive = false;
+    try {
+      await c.runJavaScriptReturningResult('1+1').timeout(const Duration(seconds: 3));
+      alive = true;
+    } catch (_) {}
+    if (!mounted || !identical(c, _c)) return;
+    if (alive) {
+      c.runJavaScript(_jsWatch).catchError((_) {});
+      c.runJavaScript(_jsBack).catchError((_) {});
+    } else {
+      setState(() {
+        _progress = 0;
+        _open();
+      });
+    }
   }
 
   /// The page of the editor ended by itself: once, it opens again; a second time soon after, the reader is told
@@ -223,14 +311,21 @@ class _ChromaPageState extends State<ChromaPage> {
     }
     _c = WebViewController.fromPlatformCreationParams(params)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..addJavaScriptChannel('TibyanHost', onMessageReceived: (m) => _onMessage(m.message))
+      ..addJavaScriptChannel('TibyanHost', onMessageReceived: (m) => _live?._onMessage(m.message))
       ..setNavigationDelegate(NavigationDelegate(
+        onPageStarted: (_) => _kept?.runJavaScript(_jsWatch).catchError((_) {}),
+        onPageFinished: (_) => _kept?.runJavaScript(_jsWatch).catchError((_) {}),
         onProgress: (p) {
-          if (mounted) setState(() => _progress = p);
+          final s = _live;
+          if (s != null && s.mounted) s.setState(() => s._progress = p);
         },
         onWebResourceError: (e) {
-          if (e.errorType == WebResourceErrorType.webContentProcessTerminated) return _ended();
-          if (e.isForMainFrame == true && mounted) setState(() => _failed = true);
+          final s = _live;
+          if (e.errorType == WebResourceErrorType.webContentProcessTerminated) {
+            // ended while he was away: let go, and the next opening is a new page
+            return s == null ? _drop() : s._ended();
+          }
+          if (e.isForMainFrame == true && s != null && s.mounted) s.setState(() => s._failed = true);
         },
         onNavigationRequest: (r) {
           if (!r.isMainFrame) return NavigationDecision.navigate;
@@ -240,11 +335,14 @@ class _ChromaPageState extends State<ChromaPage> {
           return NavigationDecision.prevent;
         },
       ));
+    _kept = _c;
+    _keptUrl = widget.url;
+    _keptWebId = null;
     final p = _c.platform;
     if (p is AndroidWebViewController) {
       p.setMediaPlaybackRequiresUserGesture(false);
       p.setOnShowFileSelector(_pickForPage);
-      final id = _webId = p.webViewIdentifier;
+      final id = _webId = _keptWebId = p.webViewIdentifier;
       // the page's end must not be the app's end: the guard stands before the page opens
       final c = _c;
       () async {
@@ -317,13 +415,16 @@ class _ChromaPageState extends State<ChromaPage> {
 
   @override
   void dispose() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) _guard.setMethodCallHandler(null);
+    _hush();
+    // a page that failed is not worth keeping
+    if ((_failed || _full) && identical(_kept, _c)) _drop();
+    if (identical(_live, this)) _live = null;
     _sink?.close();
     super.dispose();
   }
 
   void _reply(Object? id, Object? value) {
-    if (!mounted) return;
+    if (!mounted || _hushed && !identical(_live, this)) return;
     _c.runJavaScript('window.__tbR&&window.__tbR(${jsonEncode(id)},${jsonEncode(value)})');
   }
 
@@ -413,6 +514,15 @@ class _ChromaPageState extends State<ChromaPage> {
     final cs = Theme.of(context).colorScheme;
     final store = chromaStoreUrl() != null;
     final left = chromaDaysLeft();
+    return PopScope(
+      onPopInvokedWithResult: (did, _) {
+        if (did) _hush();
+      },
+      child: _page(context, cs, store, left),
+    );
+  }
+
+  Widget _page(BuildContext context, ColorScheme cs, bool store, int left) {
     return Scaffold(
       appBar: GlassAppBar(
         toolbarHeight: 56,
@@ -495,6 +605,13 @@ class _ChromaPageState extends State<ChromaPage> {
   }
 }
 
+/// When the phone asks for memory and the editor is not on the screen, its kept page is let go.
+class _ChromaMemory with WidgetsBindingObserver {
+  @override
+  void didHaveMemoryPressure() {
+    if (_ChromaPageState._live == null) _ChromaPageState._drop();
+  }
+}
 
 /// The way back to «تبيان القرآن» from the editor: the app's own icon with the arrow beside it, in one pane of
 /// glass at the top, a little larger than the other top buttons.

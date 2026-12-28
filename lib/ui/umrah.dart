@@ -547,24 +547,34 @@ class _UmrahScreenState extends State<UmrahScreen> {
     if (_done && _score >= _per) UmrahPeople.mark();
   }
 
+  /// Said to one who writes a mark on a phone that was counted before.
+  static const _taken = 'هذا الهاتف احتُسب من قبل لمن دعاه، ولا يُحتسب مرة أخرى';
+
   String get _link => '${kSite}go.html${_code.isEmpty ? '' : '?r=$_code'}';
   /// The ready message: what the app is, the prizes, the link, and his mark for one whose phone is not told of the link.
-  String get _words => 'السلام عليكم ورحمة الله.\n'
+  ///
+  /// His mark stands on a line of its own, so that it is picked up and copied alone; in WhatsApp it is
+  /// marked as WhatsApp marks a code. (What is pasted into the app is cleaned of any mark round it.)
+  String get _words => _wordsFor();
+
+  String _wordsFor({bool wa = false}) => 'السلام عليكم ورحمة الله.\n'
       'بشرى: سارع الآن وادخل السحب على عمرة وجوائز في تطبيق «تبيان القرآن».\n'
       'تطبيق قرآن كله بلا إعلانات، وفيه:\n'
       '• المصحف والتفاسير ومعاني الكلمات.\n'
-      '• تسمّع حفظك بصوتك فيصحّح لك.\n'
+      '• تسمّع حفظك بصوتك فيصحّح لك، بدون إنترنت.\n'
       '• تلاوات لقرّاء كثيرين، وتشاهد الآيات مصمَّمة كالفيديو مع صوت القارئ.\n'
       '• الأذان وأوقات الصلاة والقبلة والأذكار.\n'
       '• «درر»: تقتبس من كتب أهل العلم وتنشر داخل التطبيق.\n'
+      '• «اسأل تبيان»: مساعد بالذكاء الاصطناعي تسأله عن الآيات ومعانيها.\n'
       'وقريبًا إن شاء الله تتوفر فيه المقرأة، تقرأ فيها على شيخ.\n'
-      'حمّله من هذا الرابط${_code.isEmpty ? '' : '، وإن سألك عمّن دعاك فاكتب الرمز ${_code.toUpperCase()}'}:';
+      '${_code.isEmpty ? '' : 'وإن سألك التطبيق عمّن دعاك فانسخ هذا الرمز واكتبه:\n${wa ? '`' : ''}${_code.toUpperCase()}${wa ? '`' : ''}\n'}'
+      'حمّله من هذا الرابط:';
 
   void _share() => Share.share('$_words\n$_link');
 
   /// Straight to where most of the sharing happens, the words and the link already written.
   void _to(String where) {
-    final t = Uri.encodeComponent('$_words\n$_link');
+    final t = Uri.encodeComponent('${_wordsFor(wa: true)}\n$_link');
     final u = where == 'wa' ? 'https://wa.me/?text=$t' : 'https://t.me/share/url?url=${Uri.encodeComponent(_link)}&text=${Uri.encodeComponent(_words)}';
     launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication).catchError((_) => false);
   }
@@ -655,9 +665,10 @@ class _UmrahScreenState extends State<UmrahScreen> {
         if (mounted) toast(context, tr('الرمز غير صحيح'));
         return;
       }
-      unawaited(Refs.settle());
+      final got = await Refs.settle();
       if (!mounted) return;
       setState(() => _askBy = false);
+      if (got == -1) toast(context, tr(_taken));
     }
     final n = _name.text.trim(), l = _land.text.trim();
     if ((n.isNotEmpty || l.isNotEmpty) && !await _keepName(n, l)) return;
@@ -794,9 +805,9 @@ class _UmrahScreenState extends State<UmrahScreen> {
       (await SharedPreferences.getInstance()).setBool('umrahBySkip', true);
       return;
     }
-    toast(context, tr('حُفظ الرمز'));
     Refs.watch();
-    Refs.settle();
+    final got = await Refs.settle();
+    if (mounted) toast(context, tr(got == -1 ? _taken : 'حُفظ الرمز'));
   }
 
   /// Whether a line of the winners is his own: the name he registered with, and his land where both are known.
@@ -1056,9 +1067,9 @@ class _UmrahScreenState extends State<UmrahScreen> {
                     if (!ok) return toast(context, tr('الرمز غير صحيح'));
                     FocusManager.instance.primaryFocus?.unfocus();
                     setState(() => _askBy = false);
-                    toast(context, tr('حُفظ الرمز'));
                     Refs.watch();
-                    Refs.settle();
+                    final got = await Refs.settle();
+                    if (mounted) toast(context, tr(got == -1 ? _taken : 'حُفظ الرمز'));
                   }),
             ),
           ]),
@@ -1167,6 +1178,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
           chip(_loading ? ' ' : ar(_count?.$1 ?? 0), tr('فتحوا رابطك')),
           if (_done && UmrahPts.streak > 0) chip(ar(UmrahPts.streak), tr('يومًا متتاليًا')),
         ]),
+        // those who joined by his link, by their names
+        if (_done) _People(mine: true, code: _code),
         const SizedBox(height: 14),
         // one thing to do: register first, then share
         GoldButton(label: tr(_done ? 'انشر رابطك' : 'انضم الآن'), icon: _done ? Sf.ios_share_rounded : Sf.check_rounded, onTap: _done ? _share : _toForm),
@@ -1539,7 +1552,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
           ),
         ];
       case 3:
-        return const [_People(inDraw: true), _People()];
+        return [_People(inDraw: true, code: _code), _People(all: true, code: _code)];
       default:
         return [
           const SizedBox(height: 10),
@@ -2210,11 +2223,71 @@ class _LineMark extends CustomPainter {
   bool shouldRepaint(_LineMark o) => o.kind != kind || o.color != color;
 }
 
-/// Those who take part, passing one after another: three names in sight, the next rising from below.
+/// Those who joined by the reader's own link, by their accounts (the paper umrahBy): among the
+/// participants their names stand out for him in green, with «انضم عن طريقك» beside them. Where the
+/// rules do not let him read those papers, nothing is marked and nothing else changes.
+class MyGuests extends ChangeNotifier {
+  MyGuests._();
+  static final MyGuests I = MyGuests._();
+
+  /// For the pictures only: names marked as his.
+  static Set<String>? peek;
+
+  /// For the pictures only: those who joined by his link, by name and land.
+  static List<(String, String)>? peekPeople;
+  Set<String> uids = const {};
+  List<(String, String, String)> _people = const [];
+
+  /// Those of them who are in the contest, as the participants are shown: a name (or a number), a land.
+  List<(String, String, String)> get people => peekPeople == null ? _people : [for (final e in peekPeople!) (e.$1, e.$2, '')];
+  String _for = '';
+  int _at = 0;
+  Future<void>? _f;
+
+  bool has(String uid) => uid.isNotEmpty && uids.contains(uid);
+
+  Future<void> load(String code) {
+    if (code.isEmpty || peek != null || peekPeople != null || Cloud.I.part.isEmpty) return Future.value();
+    if (code == _for && DateTime.now().millisecondsSinceEpoch - _at < 5 * 60000) return Future.value();
+    return _f ??= _load(code).whenComplete(() => _f = null);
+  }
+
+  Future<void> _load(String code) async {
+    try {
+      final q = await FirebaseFirestore.instance.collection('umrahBy').where('r', isEqualTo: code).limit(300).get();
+      uids = {for (final d in q.docs) d.id};
+      _for = code;
+      _at = DateTime.now().millisecondsSinceEpoch;
+      notifyListeners();
+      // their names, as each wrote his own among the participants (the newest forty of them)
+      final docs = [...q.docs]..sort((a, b) => ((b.data()['at'] as num?) ?? 0).compareTo((a.data()['at'] as num?) ?? 0));
+      final got = await Future.wait([
+        for (final d in docs.take(40)) FirebaseFirestore.instance.collection('umrah').doc(d.id).get().then<DocumentSnapshot<Map<String, dynamic>>?>((v) => v).catchError((_) => null),
+      ]);
+      _people = [
+        for (final d in got)
+          if (d != null && d.data() != null) (Refs.label('${d.data()!['n'] ?? ''}', (d.data()!['k'] as num?)?.toInt() ?? 0), '${d.data()!['c'] ?? ''}'.trim(), d.id),
+      ];
+      notifyListeners();
+    } catch (_) {}
+  }
+}
+
+/// Those who take part. In the draw's card and wherever room is short: passing one after another, three
+/// names in sight, the next rising from below. Under «المشاركون» ([all]): every name, one under another on
+/// the page itself, in no card.
 class _People extends StatefulWidget {
   /// Only those whose score reached the draw.
   final bool inDraw;
-  const _People({this.inDraw = false});
+  final bool all;
+
+  /// Only those who joined by the reader's own link, under the count of them in his card: three names in
+  /// sight, passing when they are more, as the participants pass. Nothing where none is known by name.
+  final bool mine;
+
+  /// The reader's own mark: those who joined by it are marked for him.
+  final String code;
+  const _People({this.inDraw = false, this.all = false, this.mine = false, this.code = ''});
   @override
   State<_People> createState() => _PeopleState();
 }
@@ -2222,7 +2295,8 @@ class _People extends StatefulWidget {
 class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   late final AnimationController _beat = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
   StreamSubscription<List<(String, String, String)>>? _sub;
-  List<(String, String, String)> _l = const [];
+  List<(String, String, String)> _got = const [];
+  List<(String, String, String)> get _l => widget.mine ? MyGuests.I.people : _got;
   int _i = 0;
   double _last = 0;
 
@@ -2232,10 +2306,14 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     // for the developer alone: those who came by his own link stand out in green
     DevGuests.I.addListener(_guests);
     unawaited(DevGuests.I.load());
-    _sub = UmrahPeople.watch(inDraw: widget.inDraw).listen((l) {
+    MyGuests.I.addListener(_guests);
+    unawaited(MyGuests.I.load(widget.code));
+    if (widget.mine && _l.length > 3) _beat.repeat();
+    _sub = widget.mine ? null : UmrahPeople.watch(inDraw: widget.inDraw).listen((l) {
       if (!mounted) return;
-      setState(() => _l = l);
-      if (l.length > 3 && !_beat.isAnimating) _beat.repeat();
+      setState(() => _got = l);
+      // where every name is in sight nothing passes
+      if (!widget.all && l.length > 3 && !_beat.isAnimating) _beat.repeat();
     }, onError: (_) {});
     _beat.addListener(() {
       // each time the beat comes round, the names move up by one
@@ -2245,11 +2323,20 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   }
 
   void _guests() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    if (widget.mine && _l.length > 3 && !_beat.isAnimating) _beat.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _People old) {
+    super.didUpdateWidget(old);
+    if (old.code != widget.code) unawaited(MyGuests.I.load(widget.code));
   }
 
   @override
   void dispose() {
+    MyGuests.I.removeListener(_guests);
     DevGuests.I.removeListener(_guests);
     _sub?.cancel();
     _beat.dispose();
@@ -2271,7 +2358,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   Widget _row((String, String, String) e) => Builder(builder: (c) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _flag(e, c), child: _rowFace(e)));
 
   Widget _rowFace((String, String, String) e) {
-    final mine = Cloud.I.isDev && DevGuests.I.has(e.$3);
+    final mine = widget.mine || (Cloud.I.isDev && DevGuests.I.has(e.$3)) || MyGuests.I.has(e.$3) || (MyGuests.peek?.contains(e.$1) ?? false);
     final brown = mine ? kGuestGreen : brownOf(context);
     final first = e.$1.characters.isEmpty ? '' : e.$1.characters.first;
     return SizedBox(
@@ -2285,7 +2372,20 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
           child: Text(first, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: brown, height: 1.2)),
         ),
         const SizedBox(width: 11),
-        Expanded(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: mine ? kGuestGreen : null))),
+        Expanded(
+          child: Row(children: [
+            Flexible(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: mine ? kGuestGreen : null))),
+            if (mine && !widget.mine) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: kGuestGreen.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(10)),
+                child: Text(tr('انضم عن طريقك'), maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kGuestGreen, height: 1.5)),
+              ),
+            ],
+            const SizedBox(width: 8),
+          ]),
+        ),
         if (e.$2.isNotEmpty) Text(e.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: softInk(context))),
       ]),
     );
@@ -2296,12 +2396,34 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     final soft = softInk(context);
     final n = _l.length;
     final shown = n <= 3 ? _l : [for (var k = 0; k < 3; k++) _l[(_i + k) % n]];
-    if (widget.inDraw && n == 0) return const SizedBox.shrink();
-    return Padding(padding: EdgeInsets.only(bottom: widget.inDraw ? 12 : 0), child: SoftCard(
-      radius: 22,
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
+    if ((widget.inDraw || widget.mine) && n == 0) return const SizedBox.shrink();
+    if (widget.all) {
+      final line = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(width: 4, height: 16, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 8),
+            Expanded(child: Text(tr('المشاركون'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
+            if (n > 0) Text(n >= 60 ? '+${ar(60)}' : ar(n), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
+          ]),
+          const SizedBox(height: 6),
+          if (n == 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 6, 0, 8),
+              child: Text(tr('كن أول المشاركين.'), style: TextStyle(fontSize: 13, height: 1.7, color: soft)),
+            )
+          else
+            for (final (k, e) in _l.indexed) ...[
+              if (k > 0) Divider(height: 1, thickness: 1, indent: 45, color: line),
+              _row(e),
+            ],
+        ]),
+      );
+    }
+    final inside = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (!widget.mine) Row(children: [
           Container(width: 4, height: 16, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 8),
           Expanded(child: Text(widget.inDraw ? tr('دخلوا السحب') : tr('المشاركون'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
@@ -2331,7 +2453,13 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
               child: Column(key: ValueKey(_i), mainAxisSize: MainAxisSize.min, children: [for (final e in shown) _row(e)]),
             ),
           ),
-      ]),
+      ]);
+    // inside his own card it has no card of its own
+    if (widget.mine) return inside;
+    return Padding(padding: EdgeInsets.only(bottom: widget.inDraw ? 12 : 0), child: SoftCard(
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 10),
+      child: inside,
     ));
   }
 }

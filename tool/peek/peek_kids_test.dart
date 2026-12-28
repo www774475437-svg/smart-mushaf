@@ -142,6 +142,10 @@ void main() {
     await save('kids_rule_name');
     await open(KidsLesson(index: 10, debugStep: 2));
     await save('kids_recite');
+    await open(KidsLesson(index: 6, debugStep: -1));
+    await save('kids_done');
+    await open(KidsLesson(index: 1, debugStep: 1), dark: true);
+    await save('kids_letter_pick_dark');
     st.setCode('1234');
     await open(const KidsParent());
     await save('kids_parent');

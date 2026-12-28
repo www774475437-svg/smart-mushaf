@@ -273,3 +273,10 @@ match /umrahSeat/{u} {
 //   allow create: if isMe(u) && umrahWas(get(/databases/$(database)/documents/umrahSeat/$(u)).data.o)
 //     && request.resource.data == get(/databases/$(database)/documents/umrahPts/$(get(/databases/$(database)/documents/umrahSeat/$(u)).data.o)).data
 //     && !existsAfter(/databases/$(database)/documents/umrahPts/$(get(/databases/$(database)/documents/umrahSeat/$(u)).data.o));
+
+// 2026-12-28 NOT PUBLISHED YET (waits for his yes): a reader sees who joined by his own link (their accounts only),
+// so that their names stand out for him among the participants and show under «انضموا برابطك».
+// In place of the read line of umrahBy/{u}:
+//   allow read: if isMe(u) || isDev()
+//     || (request.auth != null && resource.data.r == get(/databases/$(database)/documents/umrah/$(request.auth.uid)).data.r);
+// Until it is published the app asks, is refused, and shows nothing: nothing else changes.

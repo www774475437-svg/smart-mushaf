@@ -25,6 +25,101 @@ const Color _kGreen = Color(0xFF2E9E5B), _kRed = Color(0xFFC2453B);
 
 Color _ink(BuildContext c) => Theme.of(c).colorScheme.onSurface;
 
+/// The colours of the road. Every group of stages (seven letters, a surah) has its own colour, and its
+/// lessons wear it, so the child sees that he has come into a new place.
+const List<Color> _kTones = [
+  Color(0xFF1F9E8F), // teal
+  Color(0xFF3D7FD9), // blue
+  Color(0xFF7B5FCF), // violet
+  Color(0xFFDD5A6B), // rose
+  Color(0xFFE98A2B), // orange
+  Color(0xFF3FA364), // green
+  Color(0xFFC9589F), // pink
+];
+
+List<int>? _toneAt;
+
+/// The place of a stage's colour in [_kTones].
+int kidToneIndex(int i) {
+  final road = KidsStore.I.road;
+  var t = _toneAt;
+  if (t == null || t.length != road.length) {
+    t = List<int>.filled(road.length, 0);
+    var g = -1;
+    for (var k = 0; k < road.length; k++) {
+      if (road[k].group != null || g < 0) g++;
+      t[k] = g % _kTones.length;
+    }
+    _toneAt = t;
+  }
+  return t[i.clamp(0, road.length - 1)];
+}
+
+Color kidTone(int i) => _kTones[kidToneIndex(i)];
+
+/// A tone as ink on the page: a little deeper on white, a little lighter on black.
+Color _toneInk(BuildContext c, Color tone) => isDark(c) ? Color.lerp(tone, Colors.white, 0.30)! : Color.lerp(tone, Colors.black, 0.14)!;
+
+/// A tone as the face of a card: the page's own surface, washed with it.
+Color _toneFace(BuildContext c, Color tone, [double much = 1]) =>
+    Color.alphaBlend(tone.withValues(alpha: (isDark(c) ? 0.22 : 0.12) * much), Theme.of(c).colorScheme.surface);
+
+/// The edge under a button that makes it stand up from the page.
+Color _lip(Color tone) => Color.lerp(tone, Colors.black, 0.26)!;
+
+/// The button of the children's pages: filled with the stage's colour, standing up from the page.
+class _KidButton extends StatelessWidget {
+  final String label;
+  final Color tone;
+  final VoidCallback? onTap;
+  const _KidButton({required this.label, required this.tone, this.onTap});
+  @override
+  Widget build(BuildContext context) => Pulse(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            height: 56,
+            margin: const EdgeInsets.only(bottom: 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone, Colors.white, 0.20)!, tone]),
+              boxShadow: [BoxShadow(color: _lip(tone), offset: const Offset(0, 4))],
+            ),
+            child: Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white, height: 1.4)),
+          ),
+        ),
+      );
+}
+
+/// The round button that listens (the microphone) or sounds.
+class _KidRound extends StatelessWidget {
+  final IconData icon;
+  final Color tone;
+  final double size;
+  final bool glow;
+  const _KidRound(this.icon, this.tone, {this.size = 92, this.glow = false});
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        width: size,
+        height: size,
+        margin: const EdgeInsets.only(bottom: 5),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone, Colors.white, 0.22)!, tone]),
+          border: Border.all(color: Colors.white.withValues(alpha: isDark(context) ? 0.40 : 0.92), width: 3),
+          boxShadow: [
+            if (glow) BoxShadow(color: tone.withValues(alpha: 0.24), spreadRadius: 10),
+            BoxShadow(color: _lip(tone), offset: const Offset(0, 5)),
+          ],
+        ),
+        child: Icon(icon, size: size * 0.44, color: Colors.white),
+      );
+}
+
 TextStyle _quran(double size, {Color? color, double height = 1.6}) =>
     TextStyle(fontFamily: quranFont(), fontSize: size, color: color, height: height);
 
@@ -131,7 +226,11 @@ class _KidsIntroState extends State<KidsIntro> {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 30),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Orb(p.$1, p.$2, size: 104),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: p.$2.withValues(alpha: isDark(context) ? 0.20 : 0.11)),
+                      child: Orb(p.$1, p.$2, size: 104),
+                    ),
                     const SizedBox(height: 30),
                     Text(tr(p.$3), textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.5)),
                     const SizedBox(height: 14),
@@ -148,12 +247,12 @@ class _KidsIntroState extends State<KidsIntro> {
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 width: k == _i ? 22 : 8,
                 height: 8,
-                decoration: BoxDecoration(color: k == _i ? brownOf(context) : brownOf(context).withValues(alpha: 0.22), borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: k == _i ? _pages[_i].$2 : _pages[_i].$2.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(4)),
               ),
           ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
-            child: SoftButton(label: tr(_i < _pages.length - 1 ? 'التالي' : 'ابدأ'), onTap: _next),
+            child: _KidButton(label: tr(_i < _pages.length - 1 ? 'التالي' : 'ابدأ'), tone: _pages[_i].$2, onTap: _next),
           ),
         ]),
       ),
@@ -223,6 +322,8 @@ class _KidsMapState extends State<KidsMap> {
         final st = KidsStore.I;
         final road = st.road;
         final cur = st.current;
+        final here = kidTone(cur);
+        final page = Theme.of(context).scaffoldBackgroundColor;
         return PopScope(
           canPop: !st.locked,
           onPopInvokedWithResult: (did, _) {
@@ -239,15 +340,25 @@ class _KidsMapState extends State<KidsMap> {
                 ),
               ],
             ),
-            body: Column(children: [
+            // the page takes a breath of the colour of the place the child stands in
+            body: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0, 0.55],
+                  colors: [Color.alphaBlend(here.withValues(alpha: isDark(context) ? 0.16 : 0.10), page), page],
+                ),
+              ),
+              child: Column(children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
                 child: Row(children: [
-                  _Count(Sf.flag_rounded, const Color(0xFF8A5E24), '${ar(st.done)} ${tr('من')} ${ar(road.length)}', tr('مرحلة')),
+                  _Count(Sf.flag_rounded, _kTones[1], '${ar(st.done)} ${tr('من')} ${ar(road.length)}', tr('مرحلة')),
                   const SizedBox(width: 8),
-                  _Count(Sf.star_rounded, kGoldDeep, ar(st.starsAll), tr('نجمة')),
+                  _Count(Sf.star_rounded, const Color(0xFFE0A21F), ar(st.starsAll), tr('نجمة')),
                   const SizedBox(width: 8),
-                  _Count(Sf.celebration_rounded, const Color(0xFFA8433A), ar(st.gifts), tr('هدية')),
+                  _Count(Sf.celebration_rounded, _kTones[3], ar(st.gifts), tr('هدية')),
                 ]),
               ),
               Expanded(
@@ -262,7 +373,8 @@ class _KidsMapState extends State<KidsMap> {
                       final s = road[i];
                       final x = _x(i, w);
                       final state = st.stars.containsKey(i) ? 2 : (i == cur ? 1 : 0);
-                      final node = _Node(stage: s, state: state, stars: st.stars[i] ?? 0, onTap: () => _open(i));
+                      final tone = kidTone(i);
+                      final node = _Node(stage: s, state: state, stars: st.stars[i] ?? 0, tone: tone, onTap: () => _open(i));
                       final left = x < w / 2;
                       return Stack(clipBehavior: Clip.none, children: [
                         Positioned.fill(
@@ -270,7 +382,8 @@ class _KidsMapState extends State<KidsMap> {
                             painter: _Path(
                               from: Offset(x, _row / 2),
                               to: i + 1 < road.length ? Offset(_x(i + 1, w), _row * 1.5) : null,
-                              color: (i < cur ? kGold : brownOf(context).withValues(alpha: 0.20)),
+                              color: i < cur ? tone : tone.withValues(alpha: isDark(context) ? 0.30 : 0.22),
+                              walked: i < cur,
                             ),
                           ),
                         ),
@@ -279,7 +392,7 @@ class _KidsMapState extends State<KidsMap> {
                             top: _row / 2 - 17,
                             left: left ? x + 58 : null,
                             right: left ? null : w - x + 58,
-                            child: _GroupTag(s.group!, dim: i > cur),
+                            child: _GroupTag(s.group!, dim: i > cur, tone: tone),
                           ),
                         Positioned(
                           left: x - 50,
@@ -297,6 +410,7 @@ class _KidsMapState extends State<KidsMap> {
                 }),
               ),
             ]),
+            ),
           ),
         );
       },
@@ -339,9 +453,10 @@ class _Count extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
         child: SoftCard(
           radius: 20,
+          tint: tone,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(children: [
-            Icon(icon, size: 20, color: tone),
+            Icon(icon, size: 20, color: _toneInk(context, tone)),
             const SizedBox(width: 7),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -357,18 +472,20 @@ class _Count extends StatelessWidget {
 class _GroupTag extends StatelessWidget {
   final String text;
   final bool dim;
-  const _GroupTag(this.text, {required this.dim});
+  final Color tone;
+  const _GroupTag(this.text, {required this.dim, required this.tone});
   @override
   Widget build(BuildContext context) {
-    final b = brownOf(context);
+    // a place the child has reached carries its name on its own colour; one ahead only hints at it
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: dim ? _toneFace(context, tone) : tone,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: b.withValues(alpha: dim ? 0.14 : 0.35)),
+        border: dim ? Border.all(color: tone.withValues(alpha: 0.30)) : null,
+        boxShadow: dim ? null : [BoxShadow(color: _lip(tone), offset: const Offset(0, 3))],
       ),
-      child: Text(tr(text), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: dim ? softInk(context) : b)),
+      child: Text(tr(text), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: dim ? _toneInk(context, tone) : Colors.white)),
     );
   }
 }
@@ -377,7 +494,10 @@ class _Path extends CustomPainter {
   final Offset from;
   final Offset? to;
   final Color color;
-  _Path({required this.from, required this.to, required this.color});
+
+  /// The part of the road already walked: full colour, with a light line down its middle.
+  final bool walked;
+  _Path({required this.from, required this.to, required this.color, this.walked = false});
   @override
   void paint(Canvas canvas, Size size) {
     if (to == null) return;
@@ -388,13 +508,22 @@ class _Path extends CustomPainter {
         p,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 9
+          ..strokeWidth = 11
           ..strokeCap = StrokeCap.round
           ..color = color);
+    if (walked) {
+      canvas.drawPath(
+          p,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round
+            ..color = Colors.white.withValues(alpha: 0.45));
+    }
   }
 
   @override
-  bool shouldRepaint(_Path o) => o.from != from || o.to != to || o.color != color;
+  bool shouldRepaint(_Path o) => o.from != from || o.to != to || o.color != color || o.walked != walked;
 }
 
 /// A stage on the road: 0 not reached, 1 the one to do now, 2 done.
@@ -402,18 +531,18 @@ class _Node extends StatelessWidget {
   final KidStage stage;
   final int state, stars;
   final VoidCallback onTap;
-  const _Node({required this.stage, required this.state, required this.stars, required this.onTap});
+  final Color tone;
+  const _Node({required this.stage, required this.state, required this.stars, required this.tone, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    final b = brownOf(context);
     final cs = Theme.of(context).colorScheme;
-    final size = state == 1 ? 78.0 : 66.0;
+    final size = state == 1 ? 76.0 : 64.0;
+    // done and the one in hand are filled with the colour of their place; what is ahead is only washed with it
     final face = switch (state) {
-      2 => const [Color(0xFFE2BE6A), Color(0xFFC9A24A)],
-      1 => [Color.lerp(b, Colors.white, 0.18)!, b],
-      _ => [cs.surface, cs.surface],
+      0 => [_toneFace(context, tone), _toneFace(context, tone, 1.6)],
+      _ => [Color.lerp(tone, Colors.white, state == 1 ? 0.26 : 0.16)!, tone],
     };
-    final ink = state == 0 ? softInk(context) : (state == 1 && isDark(context) ? Colors.black : Colors.white);
+    final ink = state == 0 ? _toneInk(context, tone).withValues(alpha: 0.85) : Colors.white;
     final ayah = stage.kind == KidKind.ayah;
     return Pulse(
       low: 0.93,
@@ -429,8 +558,11 @@ class _Node extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: face),
-                border: Border.all(color: state == 0 ? b.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.9), width: state == 1 ? 3.5 : 2.5),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: state == 0 ? 0.05 : 0.16), blurRadius: state == 1 ? 16 : 9, offset: const Offset(0, 4))],
+                border: Border.all(color: state == 0 ? tone.withValues(alpha: 0.30) : Colors.white.withValues(alpha: isDark(context) ? 0.55 : 0.95), width: state == 1 ? 3.5 : 2.5),
+                boxShadow: [
+                  if (state == 1) BoxShadow(color: tone.withValues(alpha: 0.24), spreadRadius: 7),
+                  if (state != 0) BoxShadow(color: _lip(tone), offset: const Offset(0, 4)),
+                ],
               ),
               child: ayah
                   ? Text(stage.mark, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink))
@@ -446,8 +578,8 @@ class _Node extends StatelessWidget {
                 child: Container(
                   width: 24,
                   height: 24,
-                  decoration: BoxDecoration(color: cs.surface, shape: BoxShape.circle, border: Border.all(color: b.withValues(alpha: 0.2))),
-                  child: Icon(Sf.lock_rounded, size: 12, color: softInk(context)),
+                  decoration: BoxDecoration(color: cs.surface, shape: BoxShape.circle, border: Border.all(color: tone.withValues(alpha: 0.35))),
+                  child: Icon(Sf.lock_rounded, size: 12, color: _toneInk(context, tone)),
                 ),
               ),
             if (stage.gift)
@@ -457,19 +589,19 @@ class _Node extends StatelessWidget {
                 child: Container(
                   width: 26,
                   height: 26,
-                  decoration: BoxDecoration(color: state == 2 ? _kGreen : const Color(0xFFA8433A), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                  decoration: BoxDecoration(color: state == 2 ? _kGreen : const Color(0xFFE0A21F), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
                   child: Icon(state == 2 ? Sf.check_rounded : Sf.celebration_rounded, size: 13, color: Colors.white),
                 ),
               ),
           ]),
-          const SizedBox(height: 3),
+          SizedBox(height: state == 1 ? 9 : 7),
           SizedBox(
             height: 14,
             child: state == 2
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
-                    for (var k = 0; k < 3; k++) Icon(k < stars ? Sf.star_rounded : Sf.star_border_rounded, size: 13, color: kGoldDeep),
+                    for (var k = 0; k < 3; k++) Icon(k < stars ? Sf.star_rounded : Sf.star_border_rounded, size: 13, color: const Color(0xFFE0A21F)),
                   ])
-                : (state == 1 ? Text(tr('ابدأ'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: b, height: 1.1)) : null),
+                : (state == 1 ? Text(tr('ابدأ'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _toneInk(context, tone), height: 1.1)) : null),
           ),
         ]),
       ),
@@ -514,6 +646,10 @@ class KidsLesson extends StatefulWidget {
 
 class _KidsLessonState extends State<KidsLesson> {
   late final KidStage stage = KidsStore.I.road[widget.index];
+  late final Color tone = kidTone(widget.index);
+
+  /// The colour of the k-th choice: four choices, four colours, the stage's own first.
+  Color _hue(int k) => _kTones[(kidToneIndex(widget.index) + k * 2) % _kTones.length];
   late final math.Random _rnd = math.Random(widget.index * 7919 + 13);
   late final List<_Step> steps = _build();
   int _i = 0, _mistakes = 0;
@@ -535,6 +671,8 @@ class _KidsLessonState extends State<KidsLesson> {
   void initState() {
     super.initState();
     _i = widget.debugStep.clamp(0, steps.length - 1);
+    // for the picture tests: a step below zero opens the page of the finished stage
+    _finished = widget.debugStep < 0;
     AudioCtl.I.addListener(_onAudio);
     WidgetsBinding.instance.addPostFrameCallback((_) => _enter());
   }
@@ -821,14 +959,23 @@ class _KidsLessonState extends State<KidsLesson> {
 
   @override
   Widget build(BuildContext context) {
-    final b = brownOf(context);
+    final page = Theme.of(context).scaffoldBackgroundColor;
     return Scaffold(
       appBar: GlassAppBar(
         title: Text(tr(stage.title), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
       ),
-      body: SafeArea(
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0, 0.5],
+            colors: [Color.alphaBlend(tone.withValues(alpha: isDark(context) ? 0.15 : 0.09), page), page],
+          ),
+        ),
+        child: SafeArea(
         child: _finished
-            ? _Done(stage: stage, stars: KidsStore.I.stars[widget.index] ?? 1, hasNext: widget.index + 1 < KidsStore.I.road.length, onNext: () {
+            ? _Done(stage: stage, tone: tone, stars: KidsStore.I.stars[widget.index] ?? 1, hasNext: widget.index + 1 < KidsStore.I.road.length, onNext: () {
                 Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => KidsLesson(index: widget.index + 1)));
               })
             : Column(children: [
@@ -839,9 +986,9 @@ class _KidsLessonState extends State<KidsLesson> {
                       Expanded(
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 260),
-                          height: 7,
+                          height: 8,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
-                          decoration: BoxDecoration(color: k < _i ? kGold : (k == _i ? b : b.withValues(alpha: 0.16)), borderRadius: BorderRadius.circular(4)),
+                          decoration: BoxDecoration(color: k < _i ? tone : tone.withValues(alpha: k == _i ? 0.50 : 0.16), borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
                   ]),
@@ -852,19 +999,28 @@ class _KidsLessonState extends State<KidsLesson> {
                 ),
                 Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 240), child: KeyedSubtree(key: ValueKey(_i), child: _body(context)))),
               ]),
+        ),
       ),
     );
   }
 
   Widget _speaker({double size = 64}) => Pulse(
         low: 0.92,
-        child: GestureDetector(onTap: _speak, child: Orb(Sf.volume_up_rounded, brownOf(context), size: size)),
+        child: GestureDetector(onTap: _speak, child: _KidRound(Sf.volume_up_rounded, tone, size: size)),
+      );
+
+  /// The microphone: the stage's colour while it waits, red while it listens, green when it heard right.
+  Widget _mic() => Pulse(
+        low: 0.92,
+        child: GestureDetector(
+          onTap: _listen,
+          child: _KidRound(_right ? Sf.check_rounded : Sf.mic_rounded, _right ? _kGreen : (_listening ? _kRed : tone), size: _listening ? 104 : 92, glow: _listening),
+        ),
       );
 
   Widget _body(BuildContext context) {
     final s = step;
-    final b = brownOf(context);
-    final cs = Theme.of(context).colorScheme;
+    final b = _toneInk(context, tone);
     switch (s.kind) {
       case 'learn':
         final letter = stage.kind == KidKind.letter;
@@ -872,6 +1028,7 @@ class _KidsLessonState extends State<KidsLesson> {
           const Spacer(),
           SoftCard(
             radius: 34,
+            tint: tone,
             padding: const EdgeInsets.fromLTRB(26, 10, 26, 26),
             child: letter
                 ? Text(s.show.first, style: _quran(150, color: _ink(context), height: 1.35))
@@ -887,10 +1044,10 @@ class _KidsLessonState extends State<KidsLesson> {
                   margin: const EdgeInsets.symmetric(horizontal: 6),
                   width: 74,
                   padding: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: b.withValues(alpha: 0.14))),
+                  decoration: BoxDecoration(color: _toneFace(context, _hue(k)), borderRadius: BorderRadius.circular(18), border: Border.all(color: _hue(k).withValues(alpha: 0.32))),
                   child: Column(children: [
                     Text(s.show[k], style: _quran(36, color: _ink(context), height: 1.5)),
-                    Text(tr(s.show.length == 2 ? 'في الآخر' : const ['', 'في الأول', 'في الوسط', 'في الآخر'][k]), style: TextStyle(fontSize: 11.5, color: softInk(context))),
+                    Text(tr(s.show.length == 2 ? 'في الآخر' : const ['', 'في الأول', 'في الوسط', 'في الآخر'][k]), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: _toneInk(context, _hue(k)))),
                   ]),
                 ),
             ]),
@@ -899,8 +1056,8 @@ class _KidsLessonState extends State<KidsLesson> {
           const SizedBox(height: 8),
           Text(tr('اضغط لتسمع'), style: TextStyle(fontSize: 13, color: softInk(context))),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
-            child: SoftButton(label: tr('التالي'), onTap: _next),
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 14),
+            child: _KidButton(label: tr('التالي'), tone: tone, onTap: _next),
           ),
         ]);
       case 'rule':
@@ -911,19 +1068,20 @@ class _KidsLessonState extends State<KidsLesson> {
               child: Column(children: [
                 SoftCard(
                   radius: 26,
+                  tint: tone,
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
                   child: Text(tr(s.note), textAlign: TextAlign.center, style: TextStyle(fontSize: 17, height: 2.0, color: _ink(context), fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(height: 16),
                 Text(tr('أمثلة من القرآن'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: b)),
                 const SizedBox(height: 8),
-                for (final e in s.show)
+                for (final (k, e) in s.show.indexed)
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.only(bottom: 12),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: b.withValues(alpha: 0.14))),
+                    decoration: BoxDecoration(color: _toneFace(context, _hue(k + 1)), borderRadius: BorderRadius.circular(22), border: Border.all(color: _hue(k + 1).withValues(alpha: 0.32))),
                     child: Text(e, textDirection: TextDirection.rtl, style: _quran(36, color: _ink(context), height: 1.9)),
                   ),
               ]),
@@ -931,8 +1089,8 @@ class _KidsLessonState extends State<KidsLesson> {
           ),
           _speaker(size: 56),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
-            child: SoftButton(label: tr('التالي'), onTap: _next),
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
+            child: _KidButton(label: tr('التالي'), tone: tone, onTap: _next),
           ),
         ]);
       case 'recite':
@@ -951,24 +1109,7 @@ class _KidsLessonState extends State<KidsLesson> {
               ),
             ),
           ),
-          Pulse(
-            low: 0.92,
-            child: GestureDetector(
-              onTap: _listen,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                width: _listening ? 104 : 92,
-                height: _listening ? 104 : 92,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _right ? _kGreen : (_listening ? _kRed : b),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 3),
-                  boxShadow: [BoxShadow(color: (_listening ? _kRed : b).withValues(alpha: 0.35), blurRadius: _listening ? 28 : 14, offset: const Offset(0, 5))],
-                ),
-                child: Icon(_right ? Sf.check_rounded : Sf.mic_rounded, size: 40, color: Colors.white),
-              ),
-            ),
-          ),
+          _mic(),
           const SizedBox(height: 10),
           SizedBox(
             height: 26,
@@ -1000,7 +1141,7 @@ class _KidsLessonState extends State<KidsLesson> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 14, textDirection: TextDirection.rtl, children: [
-              for (final c in s.choices)
+              for (final (k, c) in s.choices.indexed)
                 Pulse(
                   low: 0.94,
                   child: GestureDetector(
@@ -1011,11 +1152,12 @@ class _KidsLessonState extends State<KidsLesson> {
                       height: word ? 86 : 132,
                       alignment: Alignment.center,
                       padding: const EdgeInsets.only(bottom: 10),
+                      // every choice has a colour of its own, and stands up from the page like a key
                       decoration: BoxDecoration(
-                        color: _picked == c ? (c == s.answer ? _kGreen : _kRed).withValues(alpha: 0.14) : cs.surface,
+                        color: _toneFace(context, _picked == c ? (c == s.answer ? _kGreen : _kRed) : _hue(k), _picked == c ? 1.5 : 1),
                         borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: _picked == c ? (c == s.answer ? _kGreen : _kRed) : b.withValues(alpha: 0.14), width: _picked == c ? 2.5 : 1.2),
-                        boxShadow: isDark(context) ? null : const [BoxShadow(color: Color(0x0F000000), blurRadius: 14, offset: Offset(0, 5))],
+                        border: Border.all(color: _picked == c ? (c == s.answer ? _kGreen : _kRed) : _hue(k).withValues(alpha: 0.45), width: _picked == c ? 2.5 : 1.5),
+                        boxShadow: [BoxShadow(color: (_picked == c ? (c == s.answer ? _kGreen : _kRed) : _hue(k)).withValues(alpha: isDark(context) ? 0.55 : 0.45), offset: const Offset(0, 5))],
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -1046,24 +1188,7 @@ class _KidsLessonState extends State<KidsLesson> {
           const SizedBox(height: 6),
           _speaker(size: 52),
           const Spacer(),
-          Pulse(
-            low: 0.92,
-            child: GestureDetector(
-              onTap: _listen,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                width: _listening ? 104 : 92,
-                height: _listening ? 104 : 92,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _right ? _kGreen : (_listening ? _kRed : b),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 3),
-                  boxShadow: [BoxShadow(color: (_listening ? _kRed : b).withValues(alpha: 0.35), blurRadius: _listening ? 28 : 14, offset: const Offset(0, 5))],
-                ),
-                child: Icon(_right ? Sf.check_rounded : Sf.mic_rounded, size: 40, color: Colors.white),
-              ),
-            ),
-          ),
+          _mic(),
           const SizedBox(height: 10),
           SizedBox(
             height: 26,
@@ -1100,16 +1225,16 @@ class _KidsLessonState extends State<KidsLesson> {
                 margin: const EdgeInsets.symmetric(horizontal: 5),
                 width: 14,
                 height: 14,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: k < _heard ? kGold : b.withValues(alpha: 0.16)),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: k < _heard ? tone : tone.withValues(alpha: 0.18)),
               ),
           ]),
           const SizedBox(height: 14),
-          Pulse(low: 0.92, child: GestureDetector(onTap: _speak, child: Orb(Sf.play_arrow_rounded, b, size: 76))),
+          Pulse(low: 0.92, child: GestureDetector(onTap: _speak, child: _KidRound(Sf.play_arrow_rounded, tone, size: 76))),
           const SizedBox(height: 8),
           Text(tr(enough ? 'أعد الاستماع متى شئت' : 'اضغط لتسمع الآية'), style: TextStyle(fontSize: 13, color: softInk(context))),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 18),
-            child: Opacity(opacity: enough ? 1 : 0.4, child: SoftButton(label: tr('التالي'), onTap: enough ? _next : null)),
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 14),
+            child: Opacity(opacity: enough ? 1 : 0.4, child: _KidButton(label: tr('التالي'), tone: tone, onTap: enough ? _next : null)),
           ),
         ]);
       default: // order
@@ -1121,9 +1246,9 @@ class _KidsLessonState extends State<KidsLesson> {
             constraints: const BoxConstraints(minHeight: 132),
             width: double.infinity,
             decoration: BoxDecoration(
-              color: cs.surface,
+              color: _toneFace(context, _right ? _kGreen : tone, 0.7),
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: _right ? _kGreen : b.withValues(alpha: 0.14), width: _right ? 2.5 : 1.2),
+              border: Border.all(color: _right ? _kGreen : tone.withValues(alpha: 0.35), width: _right ? 2.5 : 1.5),
             ),
             child: Wrap(alignment: WrapAlignment.center, textDirection: TextDirection.rtl, spacing: 8, children: [
               for (final k in _placed) Text(s.show[k], style: _quran(32, color: _ink(context), height: 1.9)),
@@ -1146,10 +1271,10 @@ class _KidsLessonState extends State<KidsLesson> {
                         child: Container(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                           decoration: BoxDecoration(
-                            color: _picked == '$k' ? _kRed.withValues(alpha: 0.14) : cs.surface,
+                            color: _toneFace(context, _picked == '$k' ? _kRed : _hue(k)),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: _picked == '$k' ? _kRed : b.withValues(alpha: 0.16), width: 1.3),
-                            boxShadow: isDark(context) ? null : const [BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 4))],
+                            border: Border.all(color: _picked == '$k' ? _kRed : _hue(k).withValues(alpha: 0.45), width: 1.5),
+                            boxShadow: [BoxShadow(color: (_picked == '$k' ? _kRed : _hue(k)).withValues(alpha: isDark(context) ? 0.55 : 0.45), offset: const Offset(0, 4))],
                           ),
                           child: Text(s.show[k], style: _quran(28, color: _ink(context), height: 1.9)),
                         ),
@@ -1160,7 +1285,7 @@ class _KidsLessonState extends State<KidsLesson> {
             ]),
           ),
           const Spacer(),
-          Pulse(low: 0.92, child: GestureDetector(onTap: () => AudioCtl.I.playRange(stage.g, stage.g, forceAyah: true), child: Orb(Sf.volume_up_rounded, b, size: 50))),
+          Pulse(low: 0.92, child: GestureDetector(onTap: () => AudioCtl.I.playRange(stage.g, stage.g, forceAyah: true), child: _KidRound(Sf.volume_up_rounded, tone, size: 50))),
           const SizedBox(height: 6),
           Text(tr('اسمعها مرة أخرى'), style: TextStyle(fontSize: 12.5, color: softInk(context))),
           const SizedBox(height: 16),
@@ -1174,9 +1299,17 @@ class _Done extends StatelessWidget {
   final int stars;
   final bool hasNext;
   final VoidCallback onNext;
-  const _Done({required this.stage, required this.stars, required this.hasNext, required this.onNext});
+  final Color tone;
+  const _Done({required this.stage, required this.tone, required this.stars, required this.hasNext, required this.onNext});
   @override
   Widget build(BuildContext context) {
+    return Stack(children: [
+      const Positioned.fill(child: IgnorePointer(child: _Confetti())),
+      _page(context),
+    ]);
+  }
+
+  Widget _page(BuildContext context) {
     return Column(children: [
       const Spacer(),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1188,24 +1321,24 @@ class _Done extends StatelessWidget {
             builder: (_, v, child) => Transform.scale(scale: v, child: child),
             child: Padding(
               padding: EdgeInsets.only(left: 6, right: 6, bottom: k == 1 ? 22 : 0),
-              child: Icon(k < stars ? Sf.star_rounded : Sf.star_border_rounded, size: k == 1 ? 84 : 66, color: k < stars ? kGold : softInk(context).withValues(alpha: 0.4)),
+              child: Icon(k < stars ? Sf.star_rounded : Sf.star_border_rounded, size: k == 1 ? 88 : 68, color: k < stars ? const Color(0xFFF0B429) : softInk(context).withValues(alpha: 0.4)),
             ),
           ),
       ]),
       const SizedBox(height: 18),
-      Text(tr('أحسنت'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+      Text(tr('أحسنت'), style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: _toneInk(context, tone))),
       const SizedBox(height: 6),
       Text(tr('أتممت') + ' ${tr(stage.title)}', style: TextStyle(fontSize: 16, color: softInk(context))),
       if (stage.gift) ...[
         const SizedBox(height: 26),
-        const Orb(Sf.celebration_rounded, Color(0xFFA8433A), size: 70),
+        const Orb(Sf.celebration_rounded, Color(0xFFE0A21F), size: 70),
         const SizedBox(height: 10),
         Text(tr('هدية جديدة في رصيدك'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
       ],
       const Spacer(),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
-        child: SoftButton(label: tr(hasNext ? 'المرحلة التالية' : 'تمّ'), onTap: hasNext ? onNext : () => Navigator.pop(context)),
+        child: _KidButton(label: tr(hasNext ? 'المرحلة التالية' : 'تمّ'), tone: tone, onTap: hasNext ? onNext : () => Navigator.pop(context)),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
@@ -1213,6 +1346,56 @@ class _Done extends StatelessWidget {
       ),
     ]);
   }
+}
+
+/// Small coloured pieces falling once over the page of a finished stage: rounds and short bars only.
+class _Confetti extends StatefulWidget {
+  const _Confetti();
+  @override
+  State<_Confetti> createState() => _ConfettiState();
+}
+
+class _ConfettiState extends State<_Confetti> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..forward();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _ConfettiPaint(_c));
+}
+
+class _ConfettiPaint extends CustomPainter {
+  final Animation<double> t;
+  _ConfettiPaint(this.t) : super(repaint: t);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = math.Random(41);
+    final v = t.value;
+    for (var k = 0; k < 46; k++) {
+      final x = r.nextDouble() * size.width, late = r.nextDouble() * 0.35, speed = 0.75 + r.nextDouble() * 0.6;
+      final sway = r.nextDouble() * 6.28, big = 5 + r.nextDouble() * 6, bar = r.nextBool();
+      final color = _kTones[k % _kTones.length];
+      final p = ((v - late) / (1 - late)).clamp(0.0, 1.0);
+      if (p <= 0) continue;
+      final y = -20 + p * speed * (size.height * 0.80);
+      final paint = Paint()..color = color.withValues(alpha: (1 - p * p) * 0.95);
+      canvas.save();
+      canvas.translate(x + math.sin(sway + p * 7) * 14, y);
+      canvas.rotate(sway + p * 5);
+      if (bar) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: big * 1.7, height: big * 0.62), const Radius.circular(3)), paint);
+      } else {
+        canvas.drawCircle(Offset.zero, big * 0.46, paint);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ConfettiPaint o) => false;
 }
 
 // ───────────────────────────── the parent's corner
@@ -1394,9 +1577,9 @@ class _KidsParentState extends State<KidsParent> {
           appBar: GlassAppBar(title: Text(tr('وليّ الأمر'))),
           body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
             Row(children: [
-              _Count(Sf.flag_rounded, const Color(0xFF8A5E24), ar(st.done), tr('مرحلة أتمّها')),
+              _Count(Sf.flag_rounded, _kTones[1], ar(st.done), tr('مرحلة أتمّها')),
               const SizedBox(width: 8),
-              _Count(Sf.star_rounded, kGoldDeep, ar(st.starsAll), tr('نجمة')),
+              _Count(Sf.star_rounded, const Color(0xFFE0A21F), ar(st.starsAll), tr('نجمة')),
               const SizedBox(width: 8),
               _Count(Sf.local_fire_department_rounded, const Color(0xFFFF9500), ar(st.streak), tr('يوم متتالٍ')),
             ]),
@@ -1419,7 +1602,7 @@ class _KidsParentState extends State<KidsParent> {
                           Container(
                             width: 18,
                             height: 4 + 66 * secs[k] / most,
-                            decoration: BoxDecoration(color: secs[k] == 0 ? b.withValues(alpha: 0.14) : (k == 6 ? b : kGold), borderRadius: BorderRadius.circular(6)),
+                            decoration: BoxDecoration(color: secs[k] == 0 ? b.withValues(alpha: 0.14) : _kTones[k], borderRadius: BorderRadius.circular(6)),
                           ),
                           const SizedBox(height: 6),
                           Text(names[week[k].weekday - 1], style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: softInk(context))),
