@@ -1061,6 +1061,10 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
         ('الناس', [
           _Tool(Sf.groups_rounded, _brown, 'القرّاء', 'كل من يستعمل التطبيق، سجّل أو لم يسجّل: أيامه ودقائق قراءته واستماعه', () => _go(const ReadersScreen())),
           _Tool(Sf.touch_app_rounded, _blue, 'رابط المطوّر', 'رابطك وروابطك المسمّاة: كم ضُغطت ومن انضم', () => _go(const DevLinkScreen())),
+          _Tool(Sf.campaign_outlined, _blue, 'إعلان جوجل', 'كم ظهر الإعلان، وكم ضُغط، وكم نزّل التطبيق، وكم كلّف', () async {
+            final ok = await launchUrl(Uri.parse('https://ads.google.com/aw/campaigns?ocid=8756508669'), mode: LaunchMode.externalApplication).catchError((_) => false);
+            if (!ok && mounted) toast(context, 'تعذّر فتح الصفحة');
+          }),
           _Tool(Sf.bar_chart_rounded, _green, 'كل الأرقام', 'المسجَّلون والنشاط والدرر والمنتدى في 14 يومًا', () => _go(const _DevNumbersScreen())),
         ]),
         ('مسابقة العمرة', [
