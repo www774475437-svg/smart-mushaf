@@ -44,7 +44,8 @@ dependencies:
   google_sign_in: '>=6.2.1 <7.0.0'
   flutter_map: ^8.1.1
   latlong2: ^0.9.1
-  flutter_compass: ^0.8.1
+  flutter_compass:
+    path: packages/flutter_compass
   apple_maps_flutter: ^1.4.0
   pdf: ^3.11.1
   pdfrx: 2.13.1

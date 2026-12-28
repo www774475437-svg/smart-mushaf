@@ -361,17 +361,18 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
             } else {
               prev = t.times[ni == 2 ? 0 : ni - 1];
             }
+            final pi = !today || ni == 0 ? 5 : (ni == 2 ? 0 : ni - 1);
             final span = nx.$2.difference(prev).inSeconds;
             final gone = span <= 0 ? 0.0 : (now.difference(prev).inSeconds / span).clamp(0.0, 1.0).toDouble();
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
               children: [
-                // until the phone is allowed to alert, nothing sounds: one red line asks for it
+                // until the phone is allowed to alert, nothing sounds: one slim line asks for it
                 if (AppSettings.I.textOf('notifOk').isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(18),
                       onTap: () async {
                         final ok = await Notify.ask();
                         if (ok) {
@@ -392,27 +393,32 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                         }
                         if (mounted) setState(() {});
                       },
+                      // a slim line of the app's own cards; only its bell is red
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFC62828).withValues(alpha: 0.08),
-                          border: Border.all(color: const Color(0xFFC62828)),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(18)),
                         child: Row(children: [
-                          const Icon(Sf.notifications_active_rounded, color: Color(0xFFC62828)),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFB4483C).withValues(alpha: 0.12)),
+                            child: const Icon(Sf.notifications_active_rounded, size: 15, color: Color(0xFFB4483C)),
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Text(tr('اضغط هنا ليصلك الأذان في هاتفك عند دخول وقت كل صلاة'),
-                                style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800, height: 1.5)),
+                            child: Text(tr('فعّل الأذان ليصلك عند كل صلاة'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: paneInk(context), fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.5)),
                           ),
-                          const FwdIcon(color: Color(0xFFC62828)),
+                          FwdIcon(color: softInk(context)),
                         ]),
                       ),
                     ),
                   ),
                 // the head, dark like the app's own panes: the two dates and the place, then the coming
-                // prayer with what is left to it, inside a ring that fills as its time draws near
+                // prayer with what is left to it, and the road from the prayer before it, which fills as its time draws near
                 DarkHead(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -451,46 +457,57 @@ class _PrayerScreenState extends State<PrayerScreen> with WidgetsBindingObserver
                     ]),
                     const SizedBox(height: 16),
                     Row(children: [
-                      SizedBox(
-                        width: 94,
-                        height: 94,
-                        child: Stack(alignment: Alignment.center, children: [
-                          SizedBox(
-                            width: 94,
-                            height: 94,
-                            child: CircularProgressIndicator(
-                              value: gone,
-                              strokeWidth: 5,
-                              strokeCap: StrokeCap.round,
-                              color: paneInk(context),
-                              backgroundColor: paneInk(context).withValues(alpha: 0.08),
-                            ),
-                          ),
-                          PrayerMark(ni, size: 34, color: paneInk(context)),
-                        ]),
-                      ),
-                      const SizedBox(width: 16),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(tr('الصلاة القادمة'), style: TextStyle(color: softInk(context), fontSize: 13, fontWeight: FontWeight.w700, height: 1.4)),
                           Text(tr(PrayerTimes.names[ni]),
-                              style: TextStyle(color: paneInk(context), fontSize: 24, fontWeight: FontWeight.w800, height: 1.4)),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(_left(nx.$2.difference(now)),
-                                textDirection: TextDirection.ltr,
-                                style: TextStyle(
-                                    color: paneInk(context),
-                                    fontSize: 42,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.25,
-                                    fontFeatures: [FontFeature.tabularFigures()])),
-                          ),
-                          Text('${tr('يدخل وقتها')} ${_hm(nx.$2)}',
-                              style: TextStyle(color: paneInk(context).withValues(alpha: 0.62), fontSize: 12.5, height: 1.6)),
+                              style: TextStyle(color: paneInk(context), fontSize: 26, fontWeight: FontWeight.w800, height: 1.4)),
                         ]),
                       ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(_left(nx.$2.difference(now)),
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                  color: paneInk(context),
+                                  fontSize: 38,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.25,
+                                  fontFeatures: const [FontFeature.tabularFigures()])),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 14),
+                    // the road from the last prayer to the coming one, with the marks of the row below
+                    Row(children: [
+                      PrayerMark(pi, size: 20, color: softInk(context)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SizedBox(
+                          height: 12,
+                          child: LayoutBuilder(
+                            builder: (context, b) => Stack(alignment: AlignmentDirectional.centerStart, children: [
+                              Container(height: 4, decoration: BoxDecoration(color: paneInk(context).withValues(alpha: 0.09), borderRadius: BorderRadius.circular(2))),
+                              Container(width: 6 + (b.maxWidth - 12) * gone, height: 4, decoration: BoxDecoration(color: paneInk(context), borderRadius: BorderRadius.circular(2))),
+                              PositionedDirectional(
+                                start: (b.maxWidth - 12) * gone,
+                                child: Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, color: paneInk(context))),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      PrayerMark(ni, size: 24, color: paneInk(context)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Text('${tr(PrayerTimes.names[pi])} ${_hm(prev)}', style: TextStyle(color: paneInk(context).withValues(alpha: 0.62), fontSize: 12.5, height: 1.6)),
+                      Text('${tr('يدخل وقتها')} ${_hm(nx.$2)}', style: TextStyle(color: paneInk(context).withValues(alpha: 0.62), fontSize: 12.5, height: 1.6)),
                     ]),
                   ]),
                 ),

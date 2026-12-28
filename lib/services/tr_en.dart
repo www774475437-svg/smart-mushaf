@@ -2732,4 +2732,6 @@ const Map<String, String> kEnMore = {
   'هل تريد تشغيل الوضع الخفيف؟': 'Turn on light mode?',
   'يبدو أن التطبيق يتأخر على هاتفك. الوضع الخفيف يجعله أسرع، ولا يغيّر إلا الزجاج الشفاف فيصير لونًا ثابتًا. تستطيع تغييره متى شئت من الإعدادات.': 'The app seems to lag on your phone. Light mode makes it faster and only turns the frosted glass into a plain colour. You can change it any time in Settings.',
   'شغّله': 'Turn on',
+  'البوصلة غير دقيقة. حرّك الهاتف على شكل 8 وأبعده عن المعادن.': 'Compass is off. Move the phone in a figure 8, away from metal.',
+  'فعّل الأذان ليصلك عند كل صلاة': 'Turn on the adhan for every prayer',
 };

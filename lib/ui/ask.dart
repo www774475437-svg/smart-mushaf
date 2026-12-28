@@ -381,6 +381,29 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
   /// «محادثاتي»: his talks, shown beside the talk as the great assistants keep theirs.
   void _talks() => _open ? _closeDrawer() : _openDrawer();
 
+  // a finger drawn down over the talk puts the keyboard away, as in any app of talks; begun on the line
+  // he writes in, only a quick draw does, so that choosing words there is left alone
+  Offset? _downAt;
+  DateTime _downWhen = DateTime.now();
+  final _line = GlobalKey();
+
+  void _fingerDown(PointerDownEvent e) {
+    _downAt = e.position;
+    _downWhen = DateTime.now();
+  }
+
+  void _fingerMove(PointerMoveEvent e) {
+    final at = _downAt;
+    if (at == null || !_focus.hasFocus) return;
+    final d = e.position - at;
+    if (d.dy < 24 || d.dy < d.dx.abs() * 1.3) return;
+    final box = _line.currentContext?.findRenderObject() as RenderBox?;
+    final onLine = box != null && box.attached && (box.localToGlobal(Offset.zero) & box.size).contains(at);
+    if (onLine && DateTime.now().difference(_downWhen).inMilliseconds > 280) return;
+    _downAt = null;
+    _focus.unfocus();
+  }
+
   /// The face of a talk before its first question: a greeting in the middle of the page, large and
   /// calm, and a few questions to begin with under it.
   Widget _hero(BuildContext context) {
@@ -393,7 +416,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, height: 1.45)),
           const SizedBox(height: 6),
           Text(tr(a.name.isEmpty ? 'أنا مساعد تبيان: أدلّك على ما في التطبيق، وأجيبك من كتبه. بماذا أناديك؟' : 'بماذا أعينك اليوم؟'),
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, height: 1.75, color: soft)),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 17, height: 1.7, fontWeight: FontWeight.w500, color: soft)),
         ]),
       ),
     );
@@ -430,7 +453,11 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
               IconButton(tooltip: tr('محادثة جديدة'), icon: const Icon(Sf.edit_note_rounded), onPressed: fresh ? null : _new),
             ],
           ),
-          body: SafeArea(
+          body: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _fingerDown,
+            onPointerMove: _fingerMove,
+            child: SafeArea(
             child: Column(children: [
               Expanded(
                 child: fresh
@@ -444,7 +471,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                           if (i == 0) {
                             return Padding(
                               padding: const EdgeInsets.only(top: 14, bottom: 2),
-                              child: Text(note, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft, height: 1.6)),
+                              child: Text(note, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
                             );
                           }
                           if (a.busy && i == 1) return const Align(alignment: AlignmentDirectional.centerStart, child: _Typing());
@@ -483,6 +510,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
                 child: Container(
+                  key: _line,
                   decoration: BoxDecoration(
                     color: cs.surface,
                     borderRadius: BorderRadius.circular(30),
@@ -500,7 +528,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                         maxLines: 5,
                         maxLength: 900,
                         textInputAction: TextInputAction.newline,
-                        style: const TextStyle(fontSize: 16.5, height: 1.5),
+                        style: const TextStyle(fontSize: 17.5, height: 1.5, fontWeight: FontWeight.w500),
                         decoration: InputDecoration(
                           hintText: tr('اسأل تبيان'),
                           counterText: '',
@@ -525,6 +553,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                 ),
               ),
             ]),
+          ),
           ),
         );
       },
@@ -1171,7 +1200,7 @@ class _Bubble extends StatelessWidget {
           margin: EdgeInsets.only(top: m.g >= 0 && m.g != over ? 8 : 14, bottom: 6),
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: dark ? 0.12 : 0.065), borderRadius: BorderRadius.circular(22)),
-          child: Text(m.text, style: const TextStyle(fontSize: 16, height: 1.7)),
+          child: Text(m.text, style: const TextStyle(fontSize: 17.5, height: 1.65, fontWeight: FontWeight.w500)),
         ),
       );
       if (m.g < 0 || m.g == over || m.g >= QuranData.I.ayahs.length) return said;
@@ -1342,7 +1371,7 @@ class _AskText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(fontSize: 15.5, height: 1.8, color: Theme.of(context).colorScheme.onSurface, fontFamily: DefaultTextStyle.of(context).style.fontFamily);
+    final style = TextStyle(fontSize: 17.5, height: 1.75, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface, fontFamily: DefaultTextStyle.of(context).style.fontFamily);
     final rows = <Widget>[];
     for (final raw in text.split('\n')) {
       final line = raw.trimRight();
@@ -1359,7 +1388,7 @@ class _AskText extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 11, end: 9),
+                  padding: const EdgeInsetsDirectional.only(top: 12.5, end: 9),
                   child: Container(width: 6, height: 6, decoration: const BoxDecoration(color: kAskTone, shape: BoxShape.circle)),
                 ),
                 Expanded(child: rich),

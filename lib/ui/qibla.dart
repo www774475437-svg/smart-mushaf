@@ -527,12 +527,22 @@ class _Compass extends ChangeNotifier {
   double? heading;
   double turned = 0;
 
-  void start() {
+  /// The phone's compass is not to be trusted now (not calibrated, or near metal): the qibla is not said
+  /// to be faced while it is so.
+  bool shaky = false;
+
+  void start(double lat, double lng) {
+    FlutterCompass.place(lat, lng);
     try {
       _s = FlutterCompass.events?.listen((e) {
         final h = e.heading;
         if (h == null) return;
         final v = (h + 360) % 360;
+        final bad = defaultTargetPlatform == TargetPlatform.android && (e.accuracy ?? 0) >= 90;
+        if (bad != shaky) {
+          shaky = bad;
+          if (heading != null) notifyListeners();
+        }
         if (heading == null) {
           heading = v;
           turned = v;
@@ -971,7 +981,7 @@ class _QiblaView extends StatelessWidget {
           duration: const Duration(milliseconds: 140),
           builder: (context, v, _) {
             final h = (v % 360 + 360) % 360;
-            final ok = live && _turn(compass.heading!, qibla).abs() < _okDeg;
+            final ok = live && !compass.shaky && _turn(compass.heading!, qibla).abs() < _okDeg;
             return Stack(fit: StackFit.expand, children: [
               IgnorePointer(
                 ignoring: !names,
@@ -1019,6 +1029,16 @@ class _TurnLine extends StatelessWidget {
             Flexible(child: Text(tr('حرّك الجوال لتعمل البوصلة'), style: TextStyle(fontSize: fs - 3, fontWeight: FontWeight.w700, color: softInk(context)))),
           ]);
         }
+        if (compass.shaky) {
+          return Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Sf.screen_rotation_alt_rounded, size: fs + 2, color: const Color(0xFFA8433A)),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(tr('البوصلة غير دقيقة. حرّك الهاتف على شكل 8 وأبعده عن المعادن.'),
+                  maxLines: 2, style: TextStyle(fontSize: big ? 16 : 12, height: 1.5, fontWeight: FontWeight.w700, color: const Color(0xFFA8433A))),
+            ),
+          ]);
+        }
         final t = _turn(h, qibla);
         final ok = t.abs() < _okDeg;
         final col = ok ? const Color(0xFF1F8A47) : Theme.of(context).colorScheme.onSurface;
@@ -1043,7 +1063,7 @@ class _Buzz {
   bool _was = false;
   void check(_Compass c, double qibla) {
     final h = c.heading;
-    final ok = h != null && _turn(h, qibla).abs() < _okDeg;
+    final ok = h != null && !c.shaky && _turn(h, qibla).abs() < _okDeg;
     if (ok && !_was) HapticFeedback.mediumImpact();
     _was = ok;
   }
@@ -1065,7 +1085,7 @@ class _QiblaMapCardState extends State<QiblaMapCard> {
   @override
   void initState() {
     super.initState();
-    _compass.start();
+    _compass.start(widget.lat, widget.lng);
     _compass.addListener(_onTurn);
     _Mosques.near(LatLng(widget.lat, widget.lng)).then((l) {
       if (mounted) setState(() => _m = l);
@@ -1177,7 +1197,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
   @override
   void initState() {
     super.initState();
-    _compass.start();
+    _compass.start(widget.lat, widget.lng);
     _compass.addListener(_onTurn);
     _loadMosques();
   }
