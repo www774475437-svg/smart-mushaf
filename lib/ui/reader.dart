@@ -861,7 +861,11 @@ class _MushafScreenState extends State<MushafScreen> {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: _aimDown,
-      onPointerUp: (e) => _aimOn.remove(e.pointer),
+      // read here before the pages hear of it, so the turn knows how long the finger stayed
+      onPointerUp: (e) {
+        if (e.pointer == _aimFirst) _aim.held = e.timeStamp - _aim.downAt;
+        _aimOn.remove(e.pointer);
+      },
       onPointerCancel: (e) => _aimOn.remove(e.pointer),
       child: _pages(),
     );
@@ -870,10 +874,16 @@ class _MushafScreenState extends State<MushafScreen> {
   /// A finger comes down on the pages: where they stand, and where they were going, is kept for the turn.
   final PageAim _aim = PageAim();
   final Set<int> _aimOn = {};
+  int _aimFirst = -1;
   void _aimDown(PointerDownEvent e) {
     // a second finger beside the first begins no turn of its own
     final first = _aimOn.isEmpty;
     _aimOn.add(e.pointer);
+    if (first) {
+      _aimFirst = e.pointer;
+      _aim.downAt = e.timeStamp;
+      _aim.held = null;
+    }
     if (!first || _spread || !_pc.hasClients) return;
     try {
       final pos = _pc.position;

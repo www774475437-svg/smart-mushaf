@@ -11,6 +11,8 @@ void main() {
     final pc = PageController(initialPage: at);
     final aim = PageAim();
     void down(PointerDownEvent e) {
+      aim.downAt = e.timeStamp;
+      aim.held = null;
       final pos = pc.position;
       final cur = pos.pixels / pos.viewportDimension;
       final near = cur.roundToDouble();
@@ -26,6 +28,7 @@ void main() {
       child: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: down,
+        onPointerUp: (e) => aim.held = e.timeStamp - aim.downAt,
         child: PageView.builder(
           controller: pc,
           itemCount: 604,
@@ -68,7 +71,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 80));
     }
     await t.pump(const Duration(milliseconds: 300));
-    await g.up();
+    // the finger stayed more than a second
+    await g.up(timeStamp: const Duration(milliseconds: 1100));
     await t.pumpAndSettle();
     expect(pc.page, 10);
     g = await t.startGesture(t.getCenter(find.byType(PageView)));
@@ -77,7 +81,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 80));
     }
     await t.pump(const Duration(milliseconds: 300));
-    await g.up();
+    await g.up(timeStamp: const Duration(milliseconds: 1100));
     await t.pumpAndSettle();
     expect(pc.page, 11);
   });
@@ -112,5 +116,28 @@ void main() {
     await t.drag(find.byType(PageView), Offset(-w * 0.7, 0));
     await t.pumpAndSettle();
     expect(pc.page, 1);
+  });
+
+  testWidgets('a quick small move in place turns the page though its speed could not be read', (t) async {
+    final pc = await pump(t);
+    for (final (dx, want) in [(-30.0, 11.0), (-26.0, 12.0), (30.0, 11.0)]) {
+      final g = await t.startGesture(t.getCenter(find.byType(PageView)));
+      // one reading only between the touch and the letting go
+      await g.moveBy(Offset(dx, 0), timeStamp: const Duration(milliseconds: 30));
+      await g.up(timeStamp: const Duration(milliseconds: 45));
+      await t.pumpAndSettle();
+      expect(pc.page, want);
+    }
+  });
+
+  testWidgets('a finger that rests, moves a little and leaves turns nothing', (t) async {
+    final pc = await pump(t);
+    final g = await t.startGesture(t.getCenter(find.byType(PageView)));
+    await t.pump(const Duration(milliseconds: 500));
+    await g.moveBy(const Offset(-30, 0), timeStamp: const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 300));
+    await g.up(timeStamp: const Duration(milliseconds: 800));
+    await t.pumpAndSettle();
+    expect(pc.page, 10);
   });
 }
