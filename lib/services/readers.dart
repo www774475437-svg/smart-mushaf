@@ -87,7 +87,7 @@ class Readers with WidgetsBindingObserver {
         'n': inn ? cut(DurarStore.I.shownName, 40) : '',
         'o': kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase(),
         'm': cut(await ErrLog.phone(), 80),
-        'v': cut(guest ? '@$from $ver' : ver, 24),
+        'v': cut(guest ? guestMark(from, now - (p.getInt('refFirst') ?? now), ver) : ver, 24),
         'f': first,
         'l': arenaDay(),
         'at': now,
@@ -122,6 +122,14 @@ const String kDevMark = 'mutawwir';
 final RegExp _devMark = RegExp('^$kDevMark(?:[a-z0-9]{3})?\$');
 bool isDevMark(String m) => _devMark.hasMatch(m);
 
+/// What a guest's paper says before the version: the mark, and in two letters (of 36) how many whole hours
+/// there are between the first opening of the app and its latest one. The two letters stand in the order of
+/// the hours, so the server itself counts those who came back after so long, whatever length is asked for.
+/// (The century is left out of the version so that it all goes in the twenty-four letters allowed.)
+const int kLinkHoursMax = 1295;
+String _two36(int h) => h.clamp(0, kLinkHoursMax).toRadixString(36).padLeft(2, '0');
+String guestMark(String mark, int ms, String ver) => '@$mark+${_two36(ms ~/ 3600000)}${ver.replaceFirst(RegExp(r'^20(?=\d\d\.)'), '')}';
+
 /// The developer's named links: «مجموعة كذا», each with its own mark, so he knows who came from where.
 /// Their names are kept where he alone may read (a paper of his own among «use», with no day and no
 /// hour in it, so it is never among the readers nor in their count).
@@ -132,6 +140,12 @@ class DevLinks extends ChangeNotifier {
   /// Mark and name, the newest first.
   List<(String, String)> all = const [];
   static List<(String, String)>? peek;
+
+  /// For each link, after how many hours one who came by it is counted: he must open the app again that long
+  /// after his first opening. None (nought) counts him from the first opening. The developer changes it when
+  /// he likes, and the number follows at once.
+  Map<String, int> hours = const {};
+  int hoursOf(String mark) => hours[mark] ?? 0;
 
   static String _id(String mark) => 'link$mark'.padRight(20, '0');
   static CollectionReference<Map<String, dynamic>> get _c => FirebaseFirestore.instance.collection('use');
@@ -146,12 +160,15 @@ class DevLinks extends ChangeNotifier {
     if (!Cloud.I.isDev) return;
     final q = await _c.where('o', isEqualTo: 'link').get();
     final l = [for (final d in q.docs) (d.data()['f'] as num? ?? 0, '${d.data()['m'] ?? ''}', '${d.data()['n'] ?? ''}')]..sort((a, b) => b.$1.compareTo(a.$1));
-    all = [for (final e in l) if (isDevMark(e.$2)) (e.$2, e.$3)];
+    // the developer's first link has a paper only for its hours: it is not among the named ones
+    all = [for (final e in l) if (isDevMark(e.$2) && e.$2 != kDevMark) (e.$2, e.$3)];
+    hours = {for (final d in q.docs) '${d.data()['m'] ?? ''}': (d.data()['rd'] as num?)?.toInt() ?? 0};
     notifyListeners();
   }
 
-  /// A new link under this name; or the name of the one that has [mark] is changed. Null when it could not be kept.
-  Future<String?> save(String name, {String? mark}) async {
+  /// A new link under this name; or the name, or the hours, of the one that has [mark] is changed. Null when it
+  /// could not be kept.
+  Future<String?> save(String name, {String? mark, int? after}) async {
     final n = name.trim();
     if (n.isEmpty || !Cloud.I.isDev) return null;
     var m = mark ?? '';
@@ -167,7 +184,7 @@ class DevLinks extends ChangeNotifier {
       await _c.doc(_id(m)).set({
         'u': Cloud.I.uid, 'n': n.length > 40 ? n.substring(0, 40) : n, 'o': 'link', 'm': m, 'v': '',
         'f': (old?['f'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
-        'l': 0, 'at': 0, 'dy': 0, 'rd': 0, 'ls': 0, 'ts': 0, 'h': <String, dynamic>{},
+        'l': 0, 'at': 0, 'dy': 0, 'rd': (after ?? (old?['rd'] as num?)?.toInt() ?? 0).clamp(0, kLinkHoursMax), 'ls': 0, 'ts': 0, 'h': <String, dynamic>{},
       });
       await load();
       return m;
@@ -223,6 +240,16 @@ class DevGuests extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// How many of those who came by the link of this mark opened the app again [h] hours or more after the first
+  /// time. Counted by the server: one read. -1 where it could not be brought.
+  static Future<int> after(String mark, int h) async {
+    try {
+      return (await FirebaseFirestore.instance.collection('use').where('v', isGreaterThanOrEqualTo: '@$mark+${_two36(h)}').where('v', isLessThan: '@$mark,').count().get()).count ?? 0;
+    } catch (_) {
+      return -1;
+    }
+  }
+
   /// All who came by the link of this mark and can be named or numbered, the last seen first.
   static List<ReaderUse>? peek;
   Future<List<ReaderUse>> list(String mark) async {
@@ -230,7 +257,7 @@ class DevGuests extends ChangeNotifier {
     await load(fresh: true);
     final c = FirebaseFirestore.instance.collection('use');
     final out = <String, ReaderUse>{};
-    final q = await c.where('v', isGreaterThanOrEqualTo: '@$mark ').where('v', isLessThan: '@$mark!').get();
+    final q = await c.where('v', isGreaterThanOrEqualTo: '@$mark ').where('v', isLessThan: '@$mark,').get();
     for (final d in q.docs) {
       out[d.id] = ReaderUse.of(d.id, d.data());
     }
@@ -253,9 +280,12 @@ class ReaderUse {
   final String via;
   bool get guest => via.isNotEmpty;
   final int first, last, at, days, read, listen, recite;
+
+  /// The hours between his first opening of the app and his latest, where his paper says it (one who came by a link of the developer).
+  final int back;
   final Map<int, List<int>> lately;
   const ReaderUse(
-      {required this.id, this.uid = '', this.name = '', this.os = '', this.phone = '', this.ver = '', this.first = 0, this.last = 0, this.at = 0, this.days = 0, this.read = 0, this.listen = 0, this.recite = 0, this.lately = const {}, this.via = ''});
+      {required this.id, this.uid = '', this.name = '', this.os = '', this.phone = '', this.ver = '', this.first = 0, this.last = 0, this.at = 0, this.days = 0, this.read = 0, this.listen = 0, this.recite = 0, this.lately = const {}, this.via = '', this.back = 0});
 
   /// How many days one after another he has opened it, up to today or yesterday (as far as the last fourteen days tell).
   int streak(int today) {
@@ -284,15 +314,23 @@ class ReaderUse {
 
   static int _n(Object? v) => v is num ? v.toInt() : 0;
   static int _i(Object? v) => _n(v);
-  static final _v = RegExp(r'^@([a-z0-9]+)\s?(.*)$');
+  static final _v = RegExp(r'^@([a-z0-9]+)(?:\+([0-9a-z]{2})|\s)?(.*)$');
+  static String _ver(String v) {
+    final m = _v.firstMatch(v);
+    if (m == null) return v;
+    final x = m.group(3) ?? '';
+    return RegExp(r'^[2-9]\d\.\d').hasMatch(x) ? '20$x' : x;
+  }
+
   static ReaderUse of(String id, Map<String, dynamic> m) => ReaderUse(
         id: id,
         uid: '${m['u'] ?? ''}',
         name: '${m['n'] ?? ''}',
         os: '${m['o'] ?? ''}',
         phone: '${m['m'] ?? ''}',
-        ver: _v.firstMatch('${m['v'] ?? ''}')?.group(2) ?? '${m['v'] ?? ''}',
+        ver: _ver('${m['v'] ?? ''}'),
         via: _v.firstMatch('${m['v'] ?? ''}')?.group(1) ?? '',
+        back: int.tryParse(_v.firstMatch('${m['v'] ?? ''}')?.group(2) ?? '0', radix: 36) ?? 0,
         first: _i(m['f']),
         last: _i(m['l']),
         at: _i(m['at']),

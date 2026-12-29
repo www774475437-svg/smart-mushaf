@@ -100,11 +100,22 @@ void main() {
     final hours = {for (final (i, v) in [3, 12, 41, 27, 8].indexed) DateTime(n.year, n.month, n.day, i): v};
     DevLinks.peek = [('mutawwirk7x', 'مجموعة الهدى'), ('mutawwirp3m', 'قناة الفوائد')];
     await DevLinks.I.load();
+    DevLinks.I.hours = {'mutawwir': 48, 'mutawwirk7x': 48, 'mutawwirp3m': 6};
     DevLinkScreen.peek = (tree, hours, 0);
     await open(const DevLinkScreen());
     await save('devlink_presses');
     await open(const DevLinkScreen(mark: 'mutawwirk7x'));
     await save('devlink_named');
+    await t.tap(find.textContaining('عادوا بعد'));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.tap(find.text('مدة أخرى'));
+    await t.pump(const Duration(milliseconds: 400));
+    await save('devlink_hours');
+    await open(const DevLinkScreen());
+    await t.tap(find.text('أضف رابطًا'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    await save('devlink_new');
     DevLinkScreen.peek = (tree, hours, 1);
     await open(const DevLinkScreen());
     await t.tap(find.text('اسم أول'));
@@ -130,6 +141,19 @@ void main() {
     expect(l[0].ver, '1.0.22');
     expect(l[0].via, 'mutawwirk7x');
     expect(l[2].ver, '1.0.22');
+    // what a guest's paper says of him, and how it is read back
+    final gm = guestMark('mutawwirk7x', 49 * 3600000 + 5, '2026.12.175');
+    expect(gm.length <= 24, isTrue);
+    final kept = ReaderUse.of('e', {'v': gm});
+    expect((kept.via, kept.ver, kept.back), ('mutawwirk7x', '2026.12.175', 49));
+    final again = ReaderUse.of('e', {'v': guestMark('mutawwir', 0, '1.0.22')});
+    expect((again.via, again.ver, again.back), ('mutawwir', '1.0.22', 0));
+    // the letters stand in the order of the hours, and inside the span asked of the server
+    String at(int h) => guestMark('mutawwirk7x', h * 3600000, '2026.12.75');
+    for (var h = 1; h <= 1295; h++) {
+      expect(at(h - 1).compareTo(at(h)) < 0, isTrue);
+    }
+    expect(at(5000).compareTo('@mutawwirk7x,') < 0 && at(0).compareTo('@mutawwirk7x ') > 0, isTrue);
     expect(isDevMark('mutawwirk7x'), isTrue);
     expect(isDevMark('mutawwirk7'), isFalse);
     expect(l[0].streak(day), 3);

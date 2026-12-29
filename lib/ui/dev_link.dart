@@ -83,13 +83,14 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
   String get _mark => widget.mark;
   bool get _main => _mark == kDevMark;
 
-  /// The presses, the phones and those who joined, for each of his named links.
-  Map<String, (int, int, int)> _of = const {};
+  /// The presses, the phones, those who joined, and those of them who came back after the link's hours, for
+  /// each of his named links.
+  Map<String, (int, int, int, int)> _of = const {};
   static const _days = 14;
   int _tab = 0;
   LinkTree? _tree;
   final _open = <String>{};
-  int _people = 0, _joined = 0, _all = 0, _back = 0;
+  int _people = 0, _joined = 0, _kept = 0, _all = 0, _back = 0;
 
   /// The presses of the last two weeks: the beginning of the hour (his own time) and how many.
   Map<DateTime, int> _hours = const {};
@@ -101,6 +102,12 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  /// Those who came back after the hours set for the link; where none are set, all who joined.
+  static Future<int> _after(String mark, int joined) async {
+    final h = DevLinks.I.hoursOf(mark);
+    return h <= 0 ? joined : await DevGuests.after(mark, h);
   }
 
   static String _two(int n) => n.toString().padLeft(2, '0');
@@ -115,7 +122,8 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
       _all = 128;
       _people = 97;
       _joined = 14;
-      _of = {for (final (i, e) in DevLinks.I.all.indexed) e.$1: (40 - i * 13, 31 - i * 11, 6 - i * 2)};
+      _kept = 9;
+      _of = {for (final (i, e) in DevLinks.I.all.indexed) e.$1: (40 - i * 13, 31 - i * 11, 6 - i * 2, 4 - i * 2)};
       _loading = false;
       return;
     }
@@ -140,14 +148,15 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
       final db = FirebaseFirestore.instance;
       final us = await db.collection('umrah').get(fresh), bs = await db.collection('umrahBy').get(fresh);
       final tree = LinkTree.build([for (final d in us.docs) (d.id, d.data())], [for (final d in bs.docs) (d.id, d.data())], _mark);
-      final of = <String, (int, int, int)>{};
+      final of = <String, (int, int, int, int)>{};
+      await DevLinks.I.load();
+      final kept = await _after(_mark, _num(a, 'j'));
       if (_main) {
-        await DevLinks.I.load();
         await Future.wait([
           for (final e in DevLinks.I.all)
             () async {
               final x = (await refs.doc(e.$1).get(fresh)).data(), y = (await refs.doc('${e.$1}-all').get(fresh)).data();
-              of[e.$1] = (_num(y, 'o'), _num(x, 'o'), _num(x, 'j'));
+              of[e.$1] = (_num(y, 'o'), _num(x, 'o'), _num(x, 'j'), await _after(e.$1, _num(x, 'j')));
             }(),
         ]);
       }
@@ -157,6 +166,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
         _tree = tree;
         _people = _num(a, 'o');
         _joined = _num(a, 'j');
+        _kept = kept;
         _all = _num(b, 'o');
         _hours = h;
         _loading = _failed = false;
@@ -261,6 +271,33 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
     ];
   }
 
+  static String _n(int n) => n < 0 ? '-' : ar(n);
+
+  /// The second number of a link: of those very ones who joined, how many came back after the hours set for it.
+  Widget _back2(BuildContext context) {
+    final h = DevLinks.I.hoursOf(_mark);
+    return SoftCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      onTap: _loading || _failed ? null : _setHours,
+      child: Row(children: [
+        const Icon(Sf.schedule_rounded, color: kGuestGreen, size: 24),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(h <= 0 ? tr('عادوا بعد مدة') : '${tr('عادوا بعد')} ${linkSpan(h)}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(tr(h <= 0 ? 'المس هنا لتحدد المدة: ساعات أو أيام.' : 'من الذين انضموا أنفسهم. المس هنا لتغيّر المدة.'), style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(context))),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        if (h > 0) Text(_loading ? ' ' : (_failed ? '-' : _n(_kept)), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2, color: kGuestGreen)),
+        const SizedBox(width: 4),
+        Icon(Sf.chevron_left_rounded, size: 18, color: softInk(context)),
+      ]),
+    );
+  }
+
   Widget _box(IconData icon, int n, String label, {VoidCallback? onTap}) => Expanded(
         child: SoftCard(
           radius: 22,
@@ -279,41 +316,29 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
         ),
       );
 
-  /// Asks for the name of a link: a new one, or another name for this one.
-  Future<String?> _ask(String title, String now) async {
-    final c = TextEditingController(text: now);
-    final r = await showDialog<String>(
-      context: context,
-      builder: (x) => GlassDialog(
-        title: Text(tr(title)),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          maxLength: 40,
-          decoration: InputDecoration(labelText: tr('اسم الرابط'), hintText: tr('مثل: مجموعة الهدى'), counterText: ''),
-          onSubmitted: (v) => Navigator.pop(x, v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(x), child: Text(tr('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(x, c.text), child: Text(tr('احفظ'))),
-        ],
-      ),
-    );
-    final n = (r ?? '').trim();
-    return n.isEmpty ? null : n;
+  /// Asks for the name of a link: another name for this one.
+  Future<String?> _ask(String title, String now) async => (await showDialog<(String, int)>(context: context, builder: (_) => _LinkAsk(title: title, name: now)))?.$1;
+
+  void _openLink(String mark) {
+    final was = DevLinks.I.hoursOf(mark);
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevLinkScreen(mark: mark))).then((_) async {
+      if (!mounted) return;
+      setState(() {});
+      // its hours were changed on its own page: its second number here follows
+      final o = _of[mark];
+      if (o == null || was == DevLinks.I.hoursOf(mark) || DevLinkScreen.peek != null) return;
+      final k = await _after(mark, o.$3);
+      if (mounted) setState(() => _of = {..._of, mark: (o.$1, o.$2, o.$3, k)});
+    });
   }
 
-  void _openLink(String mark) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevLinkScreen(mark: mark))).then((_) {
-        if (mounted) setState(() {});
-      });
-
   Future<void> _add() async {
-    final n = await _ask('رابط جديد', '');
-    if (n == null) return;
-    final m = await DevLinks.I.save(n);
+    final v = await showDialog<(String, int)>(context: context, builder: (_) => const _LinkAsk(title: 'رابط جديد', name: '', hours: 0));
+    if (v == null) return;
+    final m = await DevLinks.I.save(v.$1, after: v.$2);
     if (!mounted) return;
     if (m == null) return toast(context, tr('تعذّر الحفظ. تأكد من اتصال الشبكة.'));
-    setState(() => _of = {..._of, m: (0, 0, 0)});
+    setState(() => _of = {..._of, m: (0, 0, 0, 0)});
     _openLink(m);
   }
 
@@ -324,6 +349,17 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
     if (!mounted) return;
     if (m == null) return toast(context, tr('تعذّر الحفظ. تأكد من اتصال الشبكة.'));
     setState(() {});
+  }
+
+  /// The hours of this link are changed, whenever he likes; the second number is counted again by them at once.
+  Future<void> _setHours() async {
+    final v = await showDialog<(String, int)>(context: context, builder: (_) => _LinkAsk(title: 'مدة البقاء', hours: DevLinks.I.hoursOf(_mark)));
+    if (v == null) return;
+    final m = await DevLinks.I.save(_main ? 'رابط المطوّر' : DevLinks.I.nameOf(_mark), mark: _mark, after: v.$2);
+    if (!mounted) return;
+    if (m == null) return toast(context, tr('تعذّر الحفظ. تأكد من اتصال الشبكة.'));
+    final k = await _after(_mark, _joined);
+    if (mounted) setState(() => _kept = k);
   }
 
   Future<void> _remove() async {
@@ -373,7 +409,9 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(e.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-                    Text('${ar(_of[e.$1]?.$1 ?? 0)} ${tr('ضغطة')} • ${ar(_of[e.$1]?.$2 ?? 0)} ${tr('فتحوه')}', style: TextStyle(fontSize: 12.5, color: soft)),
+                    if (DevLinks.I.hoursOf(e.$1) > 0)
+                      Text('${tr('عادوا بعد')} ${linkSpan(DevLinks.I.hoursOf(e.$1))}: ${_n(_of[e.$1]?.$4 ?? 0)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.7, fontWeight: FontWeight.w700, color: kGuestGreen)),
+                    Text('${ar(_of[e.$1]?.$1 ?? 0)} ${tr('ضغطة')} • ${ar(_of[e.$1]?.$2 ?? 0)} ${tr('فتحوه')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
                   ]),
                 ),
                 Container(
@@ -421,6 +459,8 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
             const SizedBox(width: 10),
             _box(Sf.group_add_rounded, _joined, 'انضموا', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevGuestsScreen(joined: _joined, mark: _mark)))),
           ]),
+          const SizedBox(height: 10),
+          _back2(context),
           const SizedBox(height: 14),
           SoftCard(
             radius: 24,
@@ -503,6 +543,9 @@ class _DevGuestsScreenState extends State<DevGuestsScreen> {
   List<ReaderUse>? _l;
   bool _bad = false;
 
+  /// 0 all who joined, 1 those of them who came back after the hours of the link.
+  int _tab = 0;
+
   @override
   void initState() {
     super.initState();
@@ -526,14 +569,21 @@ class _DevGuestsScreenState extends State<DevGuestsScreen> {
   @override
   Widget build(BuildContext context) {
     final soft = softInk(context);
-    final l = _l;
-    final rest = l == null ? 0 : widget.joined - l.length;
+    final h = DevLinks.I.hoursOf(widget.mark);
+    final all = _l;
+    final kept = h > 0 && _tab == 1;
+    final l = kept ? all?.where((r) => r.back >= h).toList() : all;
+    final rest = kept || l == null ? 0 : widget.joined - l.length;
     Widget say(String t) => Padding(padding: const EdgeInsets.fromLTRB(8, 14, 8, 0), child: Text(t, style: TextStyle(fontSize: 12.5, height: 1.8, color: soft)));
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('انضموا من رابطك'))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
+          if (h > 0) ...[
+            Seg<int>(values: const [0, 1], selected: _tab, label: (i) => i == 0 ? tr('انضموا') : '${tr('عادوا بعد')} ${linkSpan(h)}', onChanged: (i) => setState(() => _tab = i)),
+            const SizedBox(height: 14),
+          ],
           if (l == null)
             Padding(padding: const EdgeInsets.all(50), child: Center(child: _bad ? Text(tr('تعذّر إحضار العدد. تأكد من اتصال الشبكة.'), textAlign: TextAlign.center, style: TextStyle(color: soft)) : const CircularProgressIndicator())),
           if (l != null && l.isNotEmpty)
@@ -550,11 +600,114 @@ class _DevGuestsScreenState extends State<DevGuestsScreen> {
                 ]),
               ),
             ),
-          if (l != null && l.isEmpty && rest <= 0) Padding(padding: const EdgeInsets.all(40), child: Text(tr('لم ينضم أحد برابطك بعد.'), textAlign: TextAlign.center, style: TextStyle(color: soft))),
+          if (l != null && l.isEmpty && rest <= 0) Padding(padding: const EdgeInsets.all(40), child: Text(tr(kept ? 'لم يعد أحد منهم بعد هذه المدة إلى الآن.' : 'لم ينضم أحد برابطك بعد.'), textAlign: TextAlign.center, style: TextStyle(color: soft))),
           if (rest > 0) say('${tr('انضموا ولم يُعرف رقمهم بعد')}: ${ar(rest)}. ${tr('يظهر الواحد منهم هنا حين يدخل بحسابه، أو حين يحدّث التطبيق إلى نسخة فيها هذه الميزة.')}'),
           if (l != null && l.isNotEmpty) say(tr('المس أي واحد منهم لترى أيامه الأربعة عشر وكل أرقامه. واللون الأخضر لا يراه أحد غيرك.')),
         ]),
       ),
+    );
+  }
+}
+
+/// A length of time in words: whole days as days, anything else in hours.
+String linkSpan(int h) {
+  if (h % 24 == 0) {
+    final d = h ~/ 24;
+    if (d == 1) return tr('يوم');
+    if (d == 2) return tr('يومين');
+    return '${ar(d)} ${tr(d <= 10 ? 'أيام' : 'يومًا')}';
+  }
+  if (h == 1) return tr('ساعة');
+  if (h == 2) return tr('ساعتين');
+  return '${ar(h)} ${tr(h % 100 >= 3 && h % 100 <= 10 ? 'ساعات' : 'ساعة')}';
+}
+
+/// The small window of a link: its name, its hours, or both together when it is made. It gives back the two.
+class _LinkAsk extends StatefulWidget {
+  final String title;
+  final String? name;
+  final int? hours;
+  const _LinkAsk({required this.title, this.name, this.hours});
+  @override
+  State<_LinkAsk> createState() => _LinkAskState();
+}
+
+class _LinkAskState extends State<_LinkAsk> {
+  static const _ready = [0, 6, 24, 48, 72, 168];
+  late final _name = TextEditingController(text: widget.name ?? '');
+  late int _h = widget.hours ?? 0;
+  late bool _own = !_ready.contains(_h);
+  late final _num = TextEditingController(text: _own ? '$_h' : '');
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _num.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    var h = _h;
+    if (_own) {
+      // digits of an Arabic keyboard are taken too
+      final t = _num.text.trim().replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}');
+      final v = int.tryParse(t) ?? 0;
+      if (v < 1 || v > kLinkHoursMax) return toast(context, '${tr('اكتب عدد الساعات من 1 إلى')} ${ar(kLinkHoursMax)}');
+      h = v;
+    }
+    final n = _name.text.trim();
+    if (widget.name != null && n.isEmpty) return;
+    Navigator.pop(context, (n, h));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context), soft = softInk(context);
+    Widget pill(String t, bool on, VoidCallback tap) => InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: tap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(color: on ? brown : brown.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(18)),
+            child: Text(t, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: on ? (isDark(context) ? const Color(0xFF1F1B14) : Colors.white) : brown)),
+          ),
+        );
+    return GlassDialog(
+      title: Text(tr(widget.title)),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.name != null)
+            TextField(
+              controller: _name,
+              autofocus: true,
+              maxLength: 40,
+              decoration: InputDecoration(labelText: tr('اسم الرابط'), hintText: tr('مثل: مجموعة الهدى'), counterText: ''),
+              onSubmitted: (_) => widget.hours == null ? _done() : FocusScope.of(context).unfocus(),
+            ),
+          if (widget.name != null && widget.hours != null) const SizedBox(height: 18),
+          if (widget.hours != null) ...[
+            Text(tr('كم منهم عاد إلى التطبيق بعد:'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final h in _ready) pill(h == 0 ? tr('بلا مدة') : linkSpan(h), !_own && _h == h, () => setState(() {
+                    _own = false;
+                    _h = h;
+                  })),
+              pill(tr('مدة أخرى'), _own, () => setState(() => _own = true)),
+            ]),
+            if (_own) ...[
+              const SizedBox(height: 12),
+              TextField(controller: _num, keyboardType: TextInputType.number, maxLength: 4, decoration: InputDecoration(labelText: tr('عدد الساعات'), counterText: ''), onSubmitted: (_) => _done()),
+            ],
+            const SizedBox(height: 10),
+            Text(tr('عدد الذين انضموا يبقى كما هو. وتستطيع تغيير المدة في أي وقت.'), style: TextStyle(fontSize: 12.5, height: 1.6, color: soft)),
+          ],
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء'))),
+        FilledButton(onPressed: _done, child: Text(tr('احفظ'))),
+      ],
     );
   }
 }
