@@ -99,7 +99,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
   String get _link => '${kSite}go.html?r=$_mark';
 
   /// A page of this link's two numbers alone (who pressed it, who took the app), for the one it was made for.
-  String get _stat => '${kSite}stat.html?r=$_mark';
+  String get _stat => '${kSite}go.html?r=$_mark&n=1';
 
   @override
   void initState() {

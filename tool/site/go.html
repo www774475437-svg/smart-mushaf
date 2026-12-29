@@ -15,10 +15,26 @@ a.b.s{background:#fff;color:#2a2318;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 #wait h2{color:#8a5e24;font-size:21px;margin:0 0 6px}
 #wait p{margin:8px 0;font-size:16.5px}
 #wait b{color:#2a2318}
+#nums{display:none}
+#nums .row{display:flex;gap:14px;margin:30px 0 16px}
+#nums .box{flex:1;background:#fff;border-radius:26px;padding:26px 10px 22px;box-shadow:0 2px 14px rgba(0,0,0,.07)}
+#nums .n{font-size:46px;font-weight:800;color:#2a2318;line-height:1.2;font-variant-numeric:tabular-nums;direction:ltr}
+#nums .t{font-size:15.5px;color:#6b6558;margin-top:6px;font-weight:600}
+#nm{color:#8a5e24;font-weight:700;letter-spacing:.5px}
+#nat{font-size:13px;color:#9a948a}
 </style>
 </head>
 <body><main>
 <h1>تبيان القرآن</h1>
+<div id="nums">
+<p>أرقام الرابط <span id="nm" dir="ltr"></span></p>
+<div class="row">
+<div class="box"><div class="n" id="no">-</div><div class="t">ضغطوا الرابط</div></div>
+<div class="box"><div class="n" id="nj">-</div><div class="t">نزّلوا التطبيق</div></div>
+</div>
+<p id="nat"></p>
+</div>
+<div id="dl">
 <p>مصحف وتسميع وتفاسير وأذكار، بلا إعلانات.</p>
 <div id="wait">
 <h2>المسابقة على الآيفون قريبًا</h2>
@@ -29,10 +45,35 @@ a.b.s{background:#fff;color:#2a2318;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 <a class="b" id="ios" href="https://apps.apple.com/app/id6840276566">التنزيل للآيفون من App Store</a>
 <a class="b s" id="and" href="https://play.google.com/store/apps/details?id=com.abualathari.smart_mushaf">التنزيل للأندرويد من Google Play</a>
 <p><a href="./" style="color:#8a5e24">أو افتح التطبيق في المتصفح</a></p>
+</div>
 </main>
 <script>
 (function(){
   var r=(new URLSearchParams(location.search).get('r')||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
+  // «n=1»: the page of this link's two numbers alone, for the one the link was made for. Nothing is
+  // counted from it and it leads nowhere: who pressed the link, and who took the app by it.
+  if(new URLSearchParams(location.search).get('n')==='1'){
+    document.getElementById('dl').style.display='none';
+    document.getElementById('nums').style.display='block';
+    var no=document.getElementById('no'), nj=document.getElementById('nj'), nat=document.getElementById('nat');
+    if(!r){nat.textContent='الرابط ناقص.';return;}
+    document.getElementById('nm').textContent=r.toUpperCase();
+    var num=function(f){var n=parseInt(f&&(f.integerValue||f.doubleValue),10);return isNaN(n)||n<0?0:n;};
+    var show=function(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');};
+    var load=function(){
+      fetch('https://firestore.googleapis.com/v1/projects/tibyan-quran/databases/(default)/documents/refs/'+r+'?key=AIzaSyAMdpM7sjVDEj9tjxpRjG3jANXYzbjkAsE',{cache:'no-store'})
+        .then(function(x){if(x.status===404)return {fields:{}};if(!x.ok)throw 0;return x.json();})
+        .then(function(d){
+          var f=d.fields||{};
+          no.textContent=show(num(f.o)); nj.textContent=show(num(f.j));
+          var t=new Date(), p=function(n){return n<10?'0'+n:''+n;};
+          nat.textContent='آخر تحديث '+p(t.getHours())+':'+p(t.getMinutes())+' • يتجدّد كل دقيقة';
+        })
+        .catch(function(){nat.textContent='تعذّر جلب الأرقام. تأكد من الإنترنت.';});
+    };
+    load(); setInterval(load,60000);
+    return;
+  }
   var ua=navigator.userAgent||'';
   var and=document.getElementById('and'), ios=document.getElementById('ios');
   var play='https://play.google.com/store/apps/details?id=com.abualathari.smart_mushaf'+(r?'&referrer='+encodeURIComponent('r='+r):'');
