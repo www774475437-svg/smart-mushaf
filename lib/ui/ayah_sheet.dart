@@ -1089,7 +1089,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                                 },
                                 textDirection: widget.t.rtl ? TextDirection.rtl : TextDirection.ltr,
                                 textAlign: widget.t.rtl ? TextAlign.right : TextAlign.left,
-                                style: TextStyle(fontSize: 17 * widget.scale, height: 1.9)),
+                                style: TextStyle(fontFamily: AppSettings.I.tafsirFont, fontSize: AppSettings.I.bookFont * widget.scale, height: 1.9)),
                             if (long)
                               Align(
                                 alignment: AlignmentDirectional.centerStart,

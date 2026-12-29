@@ -397,6 +397,49 @@ class SettingsScreen extends StatelessWidget {
             style: TextStyle(
                 fontFamily: quranFont(), fontSize: st.fontSize, height: 1.9, color: st.theme == ReadTheme.night ? const Color(0xFFEDE6D6) : Colors.black)),
       ),
+      // the tafsirs and the translations: their letter and its size, for every place they are read in
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Row(children: [
+          const IconSquare(Sf.menu_book_rounded, kGoldDeep),
+          const SizedBox(width: 14),
+          Expanded(child: Text(tr('خط التفسير'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16.5))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: accentOf(dark).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+            child: Text(ar(st.bookFont.round()), style: TextStyle(fontWeight: FontWeight.w800, color: accentOf(dark))),
+          ),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+        child: Seg<String>(
+          values: [for (final f in kTafsirFonts) f.$1],
+          selected: st.tafsirFont,
+          label: (f) => kTafsirFonts.firstWhere((e) => e.$1 == f).$2,
+          onChanged: (f) => st.tafsirFont = f,
+        ),
+      ),
+      Row(children: [
+        const SizedBox(width: 16),
+        Text('ع', style: TextStyle(fontSize: 13, color: softInk(context))),
+        Expanded(child: Slider(min: 13, max: 30, divisions: 17, value: st.bookFont.clamp(13, 30).toDouble(), onChanged: (v) => st.bookFont = v)),
+        Text('ع', style: TextStyle(fontSize: 22, color: softInk(context))),
+        const SizedBox(width: 16),
+      ]),
+      Container(
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: {ReadTheme.day: const Color(0xFFFFFFFF), ReadTheme.paper: const Color(0xFFF6EBD2), ReadTheme.night: const Color(0xFF141414)}[st.theme],
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: dark ? Colors.white12 : const Color(0x14000000)),
+        ),
+        child: Text('الثناء على الله بصفاته التي كلُّها أوصاف كمال، وبنعمه الظاهرة والباطنة، الدينية والدنيوية.',
+            textAlign: TextAlign.start,
+            style: TextStyle(
+                fontFamily: st.tafsirFont, fontSize: st.bookFont, height: 1.85, color: st.theme == ReadTheme.night ? const Color(0xFFEDE6D6) : Colors.black)),
+      ),
     ];
   }
 

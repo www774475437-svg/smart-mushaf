@@ -256,7 +256,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     // two fingers bring the page closer: its words flow again, larger, and the page scrolls down.
     // The tajweed colours come with it, or always, as chosen in the reading options.
     final plain = widget.showInfo && widget.recite == null && widget.marks == null;
-    final z = plain && !widget.still ? st.numOf('zoom', 100).clamp(100, 240) / 100.0 : 1.0;
+    // the page being recited from memory is the same page: it comes closer in the same way
+    final reciting = widget.showInfo && widget.recite != null && widget.marks == null;
+    final z = (plain || reciting) && !widget.still ? st.numOf('zoom', 100).clamp(100, 240) / 100.0 : 1.0;
     final zoomed = z > 1.04;
     final tajMode = st.numOf('tajweed', 1);
     final wantTaj = plain && glyphs && (tajMode == 2 || (tajMode == 1 && zoomed));

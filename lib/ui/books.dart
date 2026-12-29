@@ -455,7 +455,7 @@ class _BookPageState extends State<BookPage> {
                   padding: EdgeInsets.symmetric(vertical: 6),
                   child: Align(alignment: AlignmentDirectional.centerStart, child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))));
             }
-            final style = TextStyle(fontFamily: 'Tajawal', fontSize: _font, height: 1.85, color: col.text);
+            final style = TextStyle(fontFamily: AppSettings.I.tafsirFont, fontSize: _font, height: 1.85, color: col.text);
             if (!t.rtl) {
               return Directionality(
                 textDirection: TextDirection.ltr,

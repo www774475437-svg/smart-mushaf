@@ -942,7 +942,8 @@ class _WatchStageState extends State<WatchStage> {
               if (_sub.isNotEmpty && !_page)
                 Builder(builder: (context) {
                   final lines = widget.full || h > w ? 3 : 2;
-                  final style = TextStyle(color: watchSubColor(ink), fontSize: (u * 0.034).clamp(10.5, 22.0), height: 1.55);
+                  final style = TextStyle(
+                      fontFamily: AppSettings.I.tafsirFont, color: watchSubColor(ink), fontSize: ((u * 0.034) * (AppSettings.I.bookFont / 17)).clamp(10.5, 26.0), height: 1.55);
                   final dir = AppSettings.I.textOf('wSub') == 'en' ? TextDirection.ltr : TextDirection.rtl;
                   // a long ayah shown in parts: under each part, only the words of the tafsir or the
                   // translation that belong to it (cut as «القرآن كروما» cuts them)

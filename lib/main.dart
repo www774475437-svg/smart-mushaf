@@ -559,13 +559,13 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      HomeScreen(onTab: _show),
-      const ListenScreen(),
-      _aboveBar(const MajlisScreen()),
-      const LibraryScreen(),
-      _aboveBar(const SettingsScreen()),
+      Wide(child: HomeScreen(onTab: _show)),
+      const Wide(child: ListenScreen()),
+      Wide(child: _aboveBar(const MajlisScreen())),
+      const Wide(child: LibraryScreen()),
+      Wide(child: _aboveBar(const SettingsScreen())),
       _ownBar(MushafScreen(page: UserStore.I.lastPage.clamp(1, 604), embedded: true)),
-      kDurarOn ? const DurarScreen() : const SizedBox.shrink(),
+      kDurarOn ? const Wide(child: DurarScreen()) : const SizedBox.shrink(),
     ];
     return PopScope(
       canPop: _i == _home,
@@ -775,20 +775,9 @@ Widget _frame(BuildContext context, Widget? nav) => ValueListenableBuilder<int>(
 final _framedKey = GlobalKey();
 
 Widget _framed(BuildContext context, Widget? nav, bool whole) {
-  final mq = MediaQuery.of(context);
-  const maxW = 720.0;
-  final child = nav == null ? null : KeyedSubtree(key: _framedKey, child: _WithBar(child: nav));
-  // a page that takes the whole screen (the video on its side) is not kept to the middle
-  if (child == null || mq.size.width <= maxW || whole) return child ?? const SizedBox.shrink();
-  return ColoredBox(
-    color: pageColors(AppSettings.I.theme).bg,
-    child: Center(
-      child: SizedBox(
-        width: maxW,
-        child: MediaQuery(data: mq.copyWith(size: Size(maxW, mq.size.height)), child: ClipRect(child: child)),
-      ),
-    ),
-  );
+  // the app takes the whole screen, a tablet's too: the mushaf fills it (two pages when it lies on its
+  // side), and each page of lists keeps a comfortable width of its own (Wide)
+  return nav == null ? const SizedBox.shrink() : KeyedSubtree(key: _framedKey, child: _WithBar(child: nav));
 }
 
 /// The whole app as one picture, for the store pictures (SHOTS=1 only).

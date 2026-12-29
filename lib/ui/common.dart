@@ -1574,6 +1574,42 @@ class DurarIcon extends StatelessWidget {
 /// YouTube). While there is one, the app is not kept to a phone's width in the middle of a wide screen.
 final ValueNotifier<int> wholeScreen = ValueNotifier<int>(0);
 
+/// How long the bars over a page of the mushaf rest in sight before they leave it to itself; the
+/// recitation page keeps the very same time.
+const Duration kBarsRest = Duration(seconds: 5);
+
+/// The widest a page of lists and cards is drawn. On a phone nothing changes; on a tablet such a page
+/// keeps this comfortable width in the middle of the whole screen.
+const double kWideMax = 900;
+
+/// A page that takes the whole of a wide screen: the mushaf and the pages that show it.
+abstract interface class WholePage {}
+
+/// Keeps a page of lists and cards to a comfortable width in the middle of a wide screen (a tablet),
+/// on the app's own ground. On a phone, and while a page has asked for the whole screen, it is not there.
+class Wide extends StatelessWidget {
+  final Widget child;
+  const Wide({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: wholeScreen,
+        child: child,
+        builder: (context, whole, child) {
+          final mq = MediaQuery.of(context);
+          if (whole > 0 || mq.size.width <= kWideMax) return child!;
+          return ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Center(
+              child: SizedBox(
+                width: kWideMax,
+                child: MediaQuery(data: mq.copyWith(size: Size(kWideMax, mq.size.height)), child: ClipRect(child: child)),
+              ),
+            ),
+          );
+        },
+      );
+}
+
 /// A request to show one of the main sections, made from a page that sits above them.
 final ValueNotifier<int?> navRequest = ValueNotifier<int?>(null);
 
@@ -1941,6 +1977,12 @@ class _NavPillState extends State<NavPill> {
     // the bar keeps the order of the language everywhere, also over the mushaf (always right to left)
     return Directionality(
       textDirection: uiDir,
+      // on a tablet the bar keeps the shape it has on a phone, in the middle, and is not stretched
+      child: Align(
+      alignment: Alignment.bottomCenter,
+      heightFactor: 1,
+      child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
       child: Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: AnimatedSwitcher(
@@ -1957,6 +1999,8 @@ class _NavPillState extends State<NavPill> {
           ),
         ),
         child: KeyedSubtree(key: ValueKey<bool>(collapsed), child: collapsed ? small : full),
+      ),
+      ),
       ),
       ),
     );

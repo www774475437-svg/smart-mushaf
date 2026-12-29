@@ -45,7 +45,7 @@ import '../data/tafsir.dart';
 
 const _basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
-class MushafScreen extends StatefulWidget {
+class MushafScreen extends StatefulWidget implements WholePage {
   final int page;
   final int? flashG;
 
@@ -252,7 +252,7 @@ class _MushafScreenState extends State<MushafScreen> {
   /// The bars and the player leave by themselves after five quiet seconds.
   void _armHide() {
     _hideTimer?.cancel();
-    _hideTimer = Timer(const Duration(seconds: 5), () {
+    _hideTimer = Timer(kBarsRest, () {
       if (mounted && bars) setState(() => bars = false);
     });
   }
@@ -1483,7 +1483,13 @@ class _MushafScreenState extends State<MushafScreen> {
       child: AnimatedOpacity(
         opacity: bars ? 1 : 0,
         duration: const Duration(milliseconds: 200),
-        child: Column(
+        // on a tablet the player, the slider and the bar keep the width they have on a phone, in the middle
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (autoOn && AppSettings.I.books.isEmpty)
@@ -1600,6 +1606,8 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
           ],
+        ),
+          ),
         ),
       ),
     ),

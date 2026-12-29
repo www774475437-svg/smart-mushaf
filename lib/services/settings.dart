@@ -8,6 +8,9 @@ export 'tr.dart';
 
 enum ReadTheme { day, paper, night }
 
+/// The letters the reader may choose for the tafsirs: the family, and its name as he sees it.
+const List<(String, String)> kTafsirFonts = [('Tajawal', 'تجوال'), ('NotoNaskh', 'نسخ'), ('Scheherazade', 'شهرزاد'), ('Lateef', 'لطيف')];
+
 class AppSettings extends ChangeNotifier {
   AppSettings._();
   static final AppSettings I = AppSettings._();
@@ -236,6 +239,15 @@ class AppSettings extends ChangeNotifier {
 
   double get bookFont => _p.getDouble('bookFont') ?? 17;
   set bookFont(double v) => _set('bookFont', v);
+
+  /// The letter the tafsirs and the translations are written in, wherever they are read. Its size is
+  /// [bookFont]; both are chosen in the settings.
+  String get tafsirFont {
+    final f = _p.getString('tafsirFont') ?? 'Tajawal';
+    return kTafsirFonts.any((e) => e.$1 == f) ? f : 'Tajawal';
+  }
+
+  set tafsirFont(String v) => _set('tafsirFont', v);
 
   /// Small values kept by the pages of «تصفح» (counters, last place in a book, and the like).
   int numOf(String k, [int d = 0]) => _p.getInt('x_$k') ?? d;

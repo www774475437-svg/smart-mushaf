@@ -5,6 +5,8 @@ import 'package:flutter/material.dart' as m;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 
+import 'common.dart' show Wide, WholePage;
+
 /// Every page of the app opens in its own place, not from the side, and the very way the sections of
 /// the bottom bar change: it comes clear, quickly, and nothing else moves (2026-12-28: it used to grow
 /// from a little smaller under rounded corners while the page under it settled back and dimmed, which
@@ -21,7 +23,8 @@ class MaterialPageRoute<T> extends m.MaterialPageRoute<T> {
   Widget buildContent(BuildContext context) {
     final w = super.buildContent(context);
     pageName ??= w.runtimeType.toString();
-    return w;
+    // on a tablet a page of lists keeps a comfortable width; a page of the mushaf takes the whole screen
+    return w is WholePage ? w : Wide(child: w);
   }
 
   @override

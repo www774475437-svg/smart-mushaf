@@ -24,12 +24,16 @@ import 'hints.dart';
 import 'hifz_extras.dart';
 import 'memorize.dart';
 import 'mushaf_lines.dart';
+import 'reader.dart' show PaperEdge;
 import 'tasmee_modes.dart';
 
 typedef _W = MWord;
 
 /// Recite inside the mushaf page: words are hidden and appear as you read them.
-class TasmeeScreen extends StatefulWidget {
+class TasmeeScreen extends StatefulWidget implements WholePage {
+  /// For the pictures taken of the app's pages only: the page as it stands while he recites.
+  static bool peekOn = false;
+
   final int page;
 
   /// Reading along: the page stays visible, the words turn green as they are read aloud,
@@ -77,6 +81,54 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   int idx = 0;
   bool ready = false;
   bool on = false; // the user wants listening
+
+  // The bars over the page, as in the mushaf: once he begins to recite they rest in sight for the
+  // mushaf's own time, then go down and leave him the whole page; a touch at the foot of the screen
+  // brings them back for the same time.
+  bool _bars = true, _wasOn = false;
+  Timer? _barsT;
+
+  void _armBars() {
+    _barsT?.cancel();
+    if (!on) return;
+    _barsT = Timer(kBarsRest, () {
+      if (mounted && on && _bars) setState(() => _bars = false);
+    });
+  }
+
+  void _showBars() {
+    if (!_bars) setState(() => _bars = true);
+    _armBars();
+  }
+
+  // two fingers bring the page closer, as in the mushaf (and by the same measure, kept with it)
+  final Map<int, Offset> _fingers = {};
+  double _pinchDist = 0;
+  int _pinchFrom = 100;
+
+  void _pinchDown(PointerDownEvent e) {
+    _fingers[e.pointer] = e.position;
+    if (_fingers.length == 2) {
+      final p = _fingers.values.toList();
+      _pinchDist = (p[0] - p[1]).distance;
+      _pinchFrom = AppSettings.I.numOf('zoom', 100).clamp(100, 240).toInt();
+    }
+  }
+
+  void _pinchMove(PointerMoveEvent e) {
+    if (!_fingers.containsKey(e.pointer)) return;
+    _fingers[e.pointer] = e.position;
+    if (_fingers.length != 2 || _pinchDist < 20) return;
+    final p = _fingers.values.toList();
+    final want = (_pinchFrom * (p[0] - p[1]).distance / _pinchDist).clamp(100.0, 240.0);
+    final step = (want / 6).round() * 6;
+    final int z = step < 106 ? 100 : step.clamp(100, 240).toInt();
+    if (z != AppSettings.I.numOf('zoom', 100)) {
+      if (z == 100 || AppSettings.I.numOf('zoom', 100) == 100) HapticFeedback.selectionClick();
+      AppSettings.I.setNum('zoom', z);
+      if (mounted) setState(() {});
+    }
+  }
   bool listening = false;
   int _from = 0, _lastLen = 0, _baseIdx = 0;
   Map<String, int> _baseState = {};
@@ -144,6 +196,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   @override
   void initState() {
     super.initState();
+    if (TasmeeScreen.peekOn) on = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Hints.show(context, 'tasmee_modes', tr('زر «أوضاع الحفظ والتسميع» في الأعلى يختار طريقة التسميع، وزر الخيارات بجانبه يضبطها كما تحب.'),
@@ -198,6 +251,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   @override
   void dispose() {
+    _barsT?.cancel();
     Hints.drop('tasmee_modes');
     on = false;
     _tick?.cancel();
@@ -1459,7 +1513,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   // the mushaf reads from right to left in every language of the interface
   @override
-  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Builder(builder: _page));
+  Widget build(BuildContext context) => Directionality(
+      textDirection: TextDirection.rtl,
+      // the page is the mushaf's, in the mushaf's own day or night: the bars over it follow the page,
+      // as they do in the mushaf, and not the app's colours
+      child: Theme(data: buildTheme(AppSettings.I.theme == ReadTheme.night), child: Builder(builder: _page)));
 
   Widget _page(BuildContext context) {
     final q = QuranData.I;
@@ -1473,14 +1531,30 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     }
     // the app's own grey under everything, the page as a white card on it, and every control of glass
     final dark = isDark(context);
-    final ground = Theme.of(context).scaffoldBackgroundColor;
-    final card = dark ? const Color(0xFF1C1C1E) : Colors.white;
     final ink = dark ? Colors.white : const Color(0xFF1C1810);
     final soft = softInk(context);
+    // the bars rest in sight until he begins; from then on they keep the mushaf's own time
+    if (on != _wasOn) {
+      _wasOn = on;
+      _bars = true;
+      _armBars();
+    }
+    final shown = !on || _bars;
+    final screen = MediaQuery.of(context);
     return Scaffold(
-      backgroundColor: ground,
-      appBar: GlassAppBar(
-        backgroundColor: ground,
+      backgroundColor: col.bg,
+      // the page is the mushaf's own page, whole: the bars lie over it and leave it
+      extendBodyBehindAppBar: true,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kToolbarHeight),
+        child: IgnorePointer(
+          ignoring: !shown,
+          child: AnimatedSlide(
+            offset: shown ? Offset.zero : const Offset(0, -1.6),
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: GlassAppBar(
+        backgroundColor: col.bg,
         surfaceTintColor: Colors.transparent,
         // nothing scrolls under this bar: the page's card keeps its own colour to its edge
         fade: false,
@@ -1539,50 +1613,78 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (widget.verseTabs && !widget.follow)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
-              child: LensTabs(
-                selected: 0,
-                onChanged: (i) {
-                  if (i == 1) _toVerses();
-                },
-                items: [(null, tr('الصفحة كاملة')), (null, tr('آية آية'))],
-              ),
-            ),
-          Expanded(
-            // the page as a card, like every card of the app
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: card,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.3 : 0.05), blurRadius: 14, offset: const Offset(0, 4))],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(26),
-                  // a tap on the page leaves while nobody is reciting
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: (!on && !widget.follow) ? () => Navigator.maybePop(context) : null,
-                    child: MushafLinesPage(
-                      key: ValueKey('t$page'),
-                      page: page,
-                      showInfo: false,
-                      recite: peekAll ? null : state,
-                      reciteOpen: widget.follow,
-                      reciteStart: _startKey,
-                      onLongPress: (_) {},
-                      onWordTap: peekAll ? null : (key, _) => _wordTap(key),
-                    ),
+          ),
+        ),
+      ),
+      body: Stack(children: [
+        // the very page of the mushaf, with its frame, its head and its plate, on the whole screen
+        Positioned.fill(
+          child: MediaQuery(
+            data: screen,
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: _pinchDown,
+              onPointerMove: _pinchMove,
+              onPointerUp: (e) => _fingers.remove(e.pointer),
+              onPointerCancel: (e) => _fingers.remove(e.pointer),
+              child: PaperEdge(
+                page: page,
+                // a tap on the page leaves while nobody is reciting
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: (!on && !widget.follow) ? () => Navigator.maybePop(context) : null,
+                  child: MushafLinesPage(
+                    key: ValueKey('t$page'),
+                    page: page,
+                    recite: peekAll ? null : state,
+                    reciteOpen: widget.follow,
+                    reciteStart: _startKey,
+                    onLongPress: (_) {},
+                    onWordTap: peekAll ? null : (key, _) => _wordTap(key),
                   ),
                 ),
               ),
             ),
           ),
+        ),
+        // while the bars are down, a touch at the foot of the screen (or at its head) brings them back
+        if (!shown) ...[
+          Positioned(left: 0, right: 0, bottom: 0, height: screen.padding.bottom + 84, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _showBars)),
+          Positioned(left: 0, right: 0, top: 0, height: screen.padding.top + 44, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _showBars)),
+        ],
+        if (widget.verseTabs && !widget.follow && shown)
+          Positioned(
+            left: 18,
+            right: 18,
+            top: screen.padding.top + kToolbarHeight + 2,
+            child: LensTabs(
+              selected: 0,
+              onChanged: (i) {
+                if (i == 1) _toVerses();
+              },
+              items: [(null, tr('الصفحة كاملة')), (null, tr('آية آية'))],
+            ),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => _armBars(),
+            // on a tablet the bars keep the width they have on a phone, in the middle
+            child: Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: 1,
+            child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // what is said to him while he recites keeps a quiet ground of the page's own colour under it
+          DecoratedBox(
+            decoration: BoxDecoration(color: col.bg.withValues(alpha: 0.94), borderRadius: BorderRadius.circular(16)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (err != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -1671,6 +1773,16 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 ]),
               );
             }),
+            ]),
+          ),
+          // the bars: they go down together and leave the page whole
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !shown
+                ? const SizedBox(width: double.infinity)
+                : Column(mainAxisSize: MainAxisSize.min, children: [
           if (_tour >= 0 && !widget.follow)
             Builder(builder: (_) {
               final ours = _have.contains('ctc');
@@ -1892,9 +2004,16 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       ),
                     ),
             ),
-          SizedBox(height: MediaQuery.paddingOf(context).bottom + 6),
+          SizedBox(height: screen.padding.bottom + 6),
+                  ]),
+          ),
         ],
       ),
+            ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }
