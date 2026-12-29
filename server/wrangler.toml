@@ -1,0 +1,31 @@
+name = "ajwiba"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ajwiba"
+database_id = "DATABASE_ID"
+
+# كل دقيقة: أجوبة الشيخ سلمان المنشورة في تطبيقه، وما ينتظر الإرسال بالبريد
+[triggers]
+crons = ["* * * * *"]
+
+# قيم عامة لا سرّ فيها. الأسرار (OWNERS و SALMAN_EMAIL و RESEND_KEY و FCM_SA) تُحفظ عند Cloudflare وحدها.
+[vars]
+SITE_NAME = "أجوبة العلماء"
+SITE_URL = ""
+FB_PROJECT = ""
+FB_API_KEY = ""
+FB_AUTH_DOMAIN = ""
+FB_APP_ID = ""
+MAIL_FROM = ""
+ALEMAD_PROJECT = "alemad-3970a"
+ALEMAD_SITE = "https://alemad-auw.pages.dev/"
+
+[observability]
+enabled = true

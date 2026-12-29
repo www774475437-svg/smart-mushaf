@@ -1,0 +1,16 @@
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+android/
+ios/
+tool/review_report.txt
+__pycache__/
+node_modules/
+.wrangler/
+.dev.vars
+wrangler.local.toml
+server/out/
+app/web/
+.metadata
+*.iml
