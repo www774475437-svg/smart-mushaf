@@ -5,7 +5,6 @@ import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
 import '../data/api.dart';
@@ -16,19 +15,12 @@ import '../ui/cards.dart';
 import '../ui/kit.dart';
 import '../ui/sf.dart';
 import '../widgets/fatwa.dart';
+import '../widgets/share_card.dart';
 import 'ask_screen.dart';
 import 'lists.dart';
 import 'panel_screen.dart';
 
 void openFatwa(BuildContext c, int id) => pushPage(c, FatwaScreen(id));
-
-String fatwaText(Json f) => [
-      '${f['title']}',
-      if ('${f['question']}'.isNotEmpty) 'السؤال:\n${f['question']}',
-      if ('${f['summary'] ?? ''}'.isNotEmpty) 'خلاصة الجواب:\n${f['summary']}',
-      'الجواب:\n${f['answer']}',
-      'أجاب عنها: ${sheikhOf(f)}\nرقم الفتوى: ${f['id']}\n${link(f['id'] as int)}',
-    ].join('\n\n');
 
 class FatwaScreen extends StatefulWidget {
   final int id;
@@ -135,16 +127,16 @@ class _FatwaScreenState extends State<FatwaScreen> {
           InkWell(
               onTap: () => pushPage(context, SheikhScreen(id: f['sheikh_id'] as int)),
               child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
+                  padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
                   child: Row(children: [
-                    NameCircle('${f['sheikh']}', size: 46),
-                    const SizedBox(width: 12),
+                    NameCircle('${f['sheikh']}', size: 34),
+                    const SizedBox(width: 9),
                     Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('أجاب عنها', style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, color: m)),
-                      Text(sheikhOf(f), style: const TextStyle(fontFamily: kUiFont, fontSize: 16, fontWeight: FontWeight.w700, height: 1.5)),
+                      Text('أجاب عنها', style: TextStyle(fontFamily: kUiFont, fontSize: 11, height: 1.3, color: m)),
+                      Text(sheikhOf(f), style: const TextStyle(fontFamily: kUiFont, fontSize: 14, fontWeight: FontWeight.w700, height: 1.45)),
                     ])),
-                    Icon(CupertinoIcons.chevron_left, size: 17, color: m),
+                    Icon(CupertinoIcons.chevron_left, size: 14, color: m),
                   ]))),
           Container(
               margin: const EdgeInsets.symmetric(horizontal: 14),
@@ -154,7 +146,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
           Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
               child: Row(children: [
-                act(CupertinoIcons.share, 'مشاركة', () => _share(context, f)),
+                act(CupertinoIcons.share, 'مشاركة', () => shareFatwa(context, f)),
                 act(CupertinoIcons.doc_on_doc, 'نسخ', () {
                   Clipboard.setData(ClipboardData(text: fatwaText(f)));
                   toast(context, 'نُسخت الفتوى مع رقمها ورابطها');
@@ -163,7 +155,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
                 if (Auth.I.staff && (Auth.I.role != 'sheikh' || Auth.I.sheikh == f['sheikh_id'])) act(CupertinoIcons.pencil, 'تعديل', () => pushPage(context, FatwaEditor(id: f['id'] as int))) else act(CupertinoIcons.flag, 'بلاغ', _report),
               ])),
           if ('${f['question']}'.isNotEmpty) part('السؤال', dark ? const Color(0xFFF0A878) : kAsk, '${f['question']}', face: dark ? const Color(0xFF2A211B) : const Color(0xFFFBF1EA)),
-          if ('${f['summary'] ?? ''}'.isNotEmpty) part('خلاصة الجواب', Pal.accent(context), '${f['summary']}', face: Pal.accent(context).withValues(alpha: .07)),
+          if ('${f['summary'] ?? ''}'.isNotEmpty) part('الملخص', Pal.accent(context), '${f['summary']}', face: Pal.accent(context).withValues(alpha: .07)),
           part('الجواب', Pal.accent(context), '${f['answer']}', top: '${f['audio'] ?? ''}'.startsWith('https://') ? AudioBar(url: '${f['audio']}', title: '${f['title']}', by: sheikhOf(f)) : null),
           Container(height: .7, color: Pal.line(context)),
           Padding(
@@ -186,11 +178,6 @@ class _FatwaScreenState extends State<FatwaScreen> {
                 SoftButton(label: 'اسأل الشيخ', icon: CupertinoIcons.chat_bubble_text, onTap: () => pushPage(context, const AskScreen())),
               ]))),
     ]);
-  }
-
-  void _share(BuildContext context, Json f) {
-    final box = context.findRenderObject() as RenderBox?;
-    SharePlus.instance.share(ShareParams(text: '${f['title']}\n${link(f['id'] as int)}', sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & const Size(60, 60)));
   }
 }
 

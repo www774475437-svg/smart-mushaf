@@ -4,11 +4,8 @@ from PIL import Image
 BID, HOST = 'com.abualathari.ajwiba', 'ajwiba.pages.dev'
 ios = pathlib.Path('ios'); fb = json.load(open('fb.json'))
 p = ios / 'Runner/Info.plist'; d = plistlib.loads(p.read_bytes())
-d.update({'CFBundleDisplayName': 'أجوبة العلماء', 'CFBundleName': 'Ajwiba', 'CFBundleDevelopmentRegion': 'ar', 'CFBundleLocalizations': ['ar'], 'ITSAppUsesNonExemptEncryption': False,
+d.update({'CFBundleDisplayName': 'أجوبة العلماء', 'CFBundleName': 'Ajwiba', 'CFBundleDevelopmentRegion': 'ar', 'CFBundleLocalizations': ['ar'], 'ITSAppUsesNonExemptEncryption': False, 'NSPhotoLibraryAddUsageDescription': 'لحفظ صورة الفتوى في صورك',
           'UIBackgroundModes': ['audio', 'remote-notification'], 'LSApplicationQueriesSchemes': ['https', 'tg', 'whatsapp'], 'FlutterDeepLinkingEnabled': False,
-          'NSLocationWhenInUseUsageDescription': 'لحساب أوقات الصلاة واتجاه القبلة في جهازك. لا يُرسل موقعك إلى أحد.',
-          'NSLocationAlwaysAndWhenInUseUsageDescription': 'لحساب أوقات الصلاة واتجاه القبلة في جهازك. لا يُرسل موقعك إلى أحد.',
-          'NSMotionUsageDescription': 'لتدور بوصلة القبلة مع حركة الجوال.',
           'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait']})
 urls = [{'CFBundleTypeRole': 'Viewer', 'CFBundleURLName': BID, 'CFBundleURLSchemes': ['ajwiba']}]
 if fb['GOOGLE_IOS']:

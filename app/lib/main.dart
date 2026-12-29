@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
 import 'config.dart';
 import 'screens/fatwa_screen.dart';
@@ -12,11 +13,7 @@ import 'screens/lists.dart';
 import 'screens/panel_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/shell.dart';
-import 'services/audio_center.dart';
 import 'services/auth.dart';
-import 'services/day_stats.dart';
-import 'services/notifications.dart';
-import 'services/prayer.dart';
 import 'services/prefs.dart';
 import 'services/push.dart';
 import 'theme.dart';
@@ -30,7 +27,7 @@ Future<void> main() async {
   await SymAtlas.load();
   await Prefs.I.load();
   try {
-    await AudioCenter.init();
+    if (!kIsWeb) await JustAudioBackground.init(androidNotificationChannelId: 'com.abualathari.ajwiba.audio', androidNotificationChannelName: 'صوتيات الفتاوى', androidNotificationOngoing: true);
   } catch (e) {
     debugPrint('audio: $e');
   }
@@ -38,12 +35,6 @@ Future<void> main() async {
   Push.I.onOpen = openPlace;
   unawaited(Auth.I.init().then((_) => Push.I.load()));
   unawaited(_links());
-  Future.delayed(const Duration(seconds: 4), () async {
-    await DailyNotifications.init();
-    await DayStats.I.load();
-    await Prayer.instance.load();
-    await Prayer.instance.scheduleAlerts();
-  });
   AppLifecycleListener(onResume: () => unawaited(Auth.I.refresh()));
 }
 

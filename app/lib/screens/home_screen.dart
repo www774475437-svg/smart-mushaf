@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Icon;
 
 import '../config.dart';
 import '../data/api.dart';
+import '../services/auth.dart';
 import '../services/prefs.dart';
 import '../theme.dart';
 import '../ui/cards.dart';
@@ -70,6 +71,7 @@ class HomeTab extends StatelessWidget {
                       child: GroupCard(padding: EdgeInsets.zero, children: [
                         GroupTile(icon: CupertinoIcons.clock_fill, title: 'النوازل', subtitle: 'المعاملات الحديثة وما استجدّ من المسائل', onTap: () => pushPage(context, const ListScreen(title: 'النوازل', query: {'modern': '1'}))),
                         GroupTile(icon: CupertinoIcons.person_2_fill, title: 'مجلس الفتوى', subtitle: 'وقت يفتحه الشيخ للأسئلة ويجيب فيه', onTap: () => pushPage(context, const SessionsScreen())),
+                        GroupTile(icon: CupertinoIcons.bookmark_fill, title: 'المحفوظات', subtitle: 'تفتح بلا إنترنت', onTap: () => pushPage(context, IdsScreen(title: 'المحفوظات', ids: () => Auth.I.saves.toList().reversed, empty: 'اضغط علامة الحفظ في أي فتوى لتجدها هنا.'))),
                         if (Prefs.I.recent.isNotEmpty) GroupTile(icon: CupertinoIcons.book_fill, title: 'ما قرأته أخيرًا', onTap: () => pushPage(context, IdsScreen(title: 'ما قرأته أخيرًا', ids: () => Prefs.I.recent, empty: 'لم تقرأ شيئًا بعد.'))),
                       ])),
                 ]));

@@ -94,6 +94,7 @@ class _PanelTabState extends State<PanelTab> {
                 GroupCard(children: [
                   if (a.sheikh > 0) GroupTile(icon: CupertinoIcons.square_pencil_fill, title: 'فتوى جديدة', onTap: () => _open(const FatwaEditor())),
                   GroupTile(icon: CupertinoIcons.doc_text_fill, title: 'الفتاوى', subtitle: (s['review'] as num) > 0 ? '${s['review']} تنتظر المراجعة' : null, onTap: () => _open(StaffFatwas(state: (s['review'] as num) > 0 ? 'review' : 'published'))),
+                  GroupTile(icon: CupertinoIcons.text_alignright, title: 'الملخصات', subtitle: 'مقترحة من كلام الشيخ، تنتظر اعتمادك', onTap: () => _open(const SummariesScreen())),
                   GroupTile(icon: CupertinoIcons.chat_bubble_2_fill, title: 'مراسلة المشايخ', trailing: badge(s['messages']), onTap: () => _open(const ThreadsScreen())),
                   GroupTile(icon: CupertinoIcons.calendar, title: 'مجلس الفتوى', subtitle: 'أعلن وقتًا تستقبل فيه الأسئلة', onTap: () => _open(const SessionEditor())),
                   if (a.sheikh > 0) GroupTile(icon: CupertinoIcons.person_crop_circle_fill, title: 'صفحتي', onTap: () => _open(SheikhEditor(id: a.sheikh))),
@@ -129,6 +130,7 @@ class QuestionScreen extends StatefulWidget {
 }
 
 class _QuestionScreenState extends State<QuestionScreen> {
+  Future<void> _suggest() async => suggestInto(context, _a.text, _qt.text, _sum);
   final _a = TextEditingController(), _title = TextEditingController(), _qt = TextEditingController(), _sum = TextEditingController();
   Json? _q;
   String? _err;
@@ -269,9 +271,10 @@ class _QuestionScreenState extends State<QuestionScreen> {
             if (_publish) ...[
               Field('العنوان', _title),
               Pick<String>('الباب', value: _ch, items: chapterItems(_chapters).skip(1).toList(), onChanged: (v) => setState(() => _ch = v)),
+              Field('الملخص (اختياري)', _sum, lines: 2, max: 1200, note: 'يظهر فوق الجواب. راجعه قبل الإرسال'),
+              Align(alignment: AlignmentDirectional.centerStart, child: TextButton(onPressed: _suggest, child: const Text('اقترح من كلامي بنصه'))),
               if (!_more) TextButton(onPressed: () => setState(() => _more = true), child: const Text('خيارات أخرى')) else ...[
                 Field('نص السؤال كما يُنشر', _qt, lines: 3, max: 6000, note: 'احذف منه ما يدل على صاحبه'),
-                Field('خلاصة الجواب (اختياري)', _sum, lines: 2, max: 1200),
                 Tick('من النوازل المعاصرة', value: _modern, onChanged: (v) => setState(() => _modern = v)),
               ],
             ],
@@ -281,6 +284,66 @@ class _QuestionScreenState extends State<QuestionScreen> {
             SoftCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('جواب ${q['answered']}', style: const TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 6), RichAnswer('${q['answer']}', size: 19)])),
         ]));
   }
+}
+
+/// يضع في حقل الملخص جُملًا من الجواب بنصها، والشيخ يراجعها.
+Future<void> suggestInto(BuildContext c, String answer, String question, TextEditingController to) async {
+  if (answer.trim().length < 2) return toast(c, 'اكتب الجواب أولًا', bad: true);
+  await run(c, () async {
+    final s = '${(await sPost('/suggest', {'answer': answer, 'question': question}))['summary']}';
+    if (s.isNotEmpty) {
+      to.text = s;
+    } else if (c.mounted) {
+      toast(c, 'لا تكفي من الجواب جملة وحدها، فاكتب الملخص بيدك');
+    }
+  });
+}
+
+class SummariesScreen extends StatefulWidget {
+  const SummariesScreen({super.key});
+  @override
+  State<SummariesScreen> createState() => _SummariesScreenState();
+}
+
+class _SummariesScreenState extends State<SummariesScreen> {
+  final _c = <int, TextEditingController>{};
+  @override
+  void dispose() {
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: const Text('الملخصات')),
+      body: Loaded(
+          load: () => sGet('/summaries'),
+          builder: (context, j, reload) {
+            final all = rows(j['items']), l = all.where((x) => '${x['summary']}'.isNotEmpty).toList(), none = all.length - l.length;
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+              Text('جُمل من كلام الشيخ بنصها، ولا يظهر منها شيء للناس حتى تعتمده.${none > 0 ? ' وبقيت $none لا تكفي منها جملة وحدها، فيُكتب ملخصها باليد من «الفتاوى».' : ''}', style: TextStyle(height: 1.7, color: Pal.muted(context))),
+              const SizedBox(height: 12),
+              if (l.isEmpty) const EmptyState(icon: CupertinoIcons.text_alignright, text: 'لا ملخصات تنتظر.'),
+              for (final x in l)
+                SoftCard(
+                    key: ValueKey(x['id']),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('${x['id']}: ${x['title']}', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.5)),
+                      const SizedBox(height: 10),
+                      Field('', _c.putIfAbsent(x['id'] as int, () => TextEditingController(text: '${x['summary']}')), lines: 3, max: 1200, amiri: true),
+                      Row(children: [
+                        Expanded(child: SoftButton(height: 46, soft: true, label: 'قراءة الجواب', onTap: () => openFatwa(context, x['id'] as int))),
+                        const SizedBox(width: 8),
+                        Expanded(child: SoftButton(height: 46, label: 'اعتماد', onTap: () async {
+                          if (await run(context, () => sPost('/summaries', {'id': x['id'], 'summary': _c[x['id']]!.text}), 'ظهر الملخص في الفتوى')) await reload();
+                        })),
+                      ]),
+                    ])),
+            ]);
+          }));
 }
 
 class StaffFatwas extends StatefulWidget {
@@ -368,7 +431,8 @@ class _FatwaEditorState extends State<FatwaEditor> {
                 Field('العنوان', _c['title']!, hint: 'يُؤخذ من السؤال إن تُرك'),
                 Pick<String>('الباب', value: _ch, items: chapterItems(_chapters).skip(1).toList(), onChanged: (v) => setState(() => _ch = v)),
                 Field('السؤال', _c['question']!, lines: 4, max: 6000, amiri: true, readOnly: ed),
-                Field('خلاصة الجواب (اختياري)', _c['summary']!, lines: 2, max: 1200),
+                Field('الملخص (اختياري)', _c['summary']!, lines: 2, max: 1200, note: 'يظهر فوق الجواب'),
+                Align(alignment: AlignmentDirectional.centerStart, child: TextButton(onPressed: () => suggestInto(context, _c['answer']!.text, _c['question']!.text, _c['summary']!), child: const Text('اقترح من كلام الشيخ بنصه'))),
                 Field('الجواب', _c['answer']!, lines: 9, max: 60000, amiri: true, readOnly: ed, note: ed ? 'نص الشيخ لا يغيّره المشرف' : 'الآيات بين ﴿ ﴾ والأحاديث بين « » تأخذ ألوانها، ورقم الفتوى يصير رابطًا'),
                 Field('رابط الصوتية (اختياري)', _c['audio']!, ltr: true, max: 400, type: TextInputType.url),
                 Pick<String>('الحال', value: _st, items: [('published', 'منشورة'), ('draft', 'مسودة'), ('hidden', 'مخفية'), if (_st == 'review') ('review', 'تنتظر المراجعة')], onChanged: (v) => setState(() => _st = v)),

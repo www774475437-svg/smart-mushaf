@@ -4,15 +4,14 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/api.dart';
 import 'auth.dart';
-import 'notifications.dart';
 
 /// إشعارات الجوال: جواب سؤالك، وفتاوى من تتابعهم من المشايخ، وللمشايخ ما يصل من الأسئلة والرسائل.
 class Push extends ChangeNotifier {
   Push._();
   static final I = Push._();
   static bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+  static const _off = bool.fromEnvironment('NO_PUSH');
   void Function(String open)? onOpen;
   bool allowed = false, _started = false;
   Set<String> follows = {};
@@ -25,7 +24,7 @@ class Push extends ChangeNotifier {
   }
 
   Future<bool> start() async {
-    if (!supported || !Auth.I.ready || AppAlertsOff.test) return false;
+    if (!supported || !Auth.I.ready || _off) return false;
     try {
       final m = FirebaseMessaging.instance;
       if (!_started) {
@@ -33,7 +32,6 @@ class Push extends ChangeNotifier {
         final s = await m.requestPermission();
         allowed = s.authorizationStatus == AuthorizationStatus.authorized || s.authorizationStatus == AuthorizationStatus.provisional;
         await (await SharedPreferences.getInstance()).setBool('pushAsked', true);
-        await AppAlerts.channel();
         await m.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
         FirebaseMessaging.onMessageOpenedApp.listen((r) => onOpen?.call('${r.data['open'] ?? ''}'));
         final first = await m.getInitialMessage();
@@ -98,8 +96,3 @@ class Push extends ChangeNotifier {
   }
 }
 
-class AppAlertsOff {
-  static const test = bool.fromEnvironment('NO_PUSH');
-}
-
-typedef Opened = void Function(Json);

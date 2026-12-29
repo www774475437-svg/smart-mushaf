@@ -17,9 +17,29 @@
   const saved = () => JSON.parse(mem.get('saves') || '[]'), sb = f.querySelector('[data-act=save]');
   const paint = () => { const on = saved().includes(id); sb.setAttribute('aria-pressed', on); sb.querySelector('span').textContent = on ? 'محفوظة' : 'حفظ'; }; paint();
   const text = () => { const t = [...f.querySelectorAll('.qa')].map(s => s.querySelector('h2').textContent + ':\n' + [...s.querySelectorAll('.tx p,.tx h3')].map(p => p.textContent).join('\n')).join('\n\n'); return `${f.querySelector('h1').textContent}\n\n${t}\n\nأجاب عنها: ${f.querySelector('.who b').textContent}\nرقم الفتوى: ${id}\n${location.origin}/f/${id}`; };
+  const share = async () => {
+    const g = d.createElement('dialog'), url = `${location.origin}/f/${id}`, title = f.querySelector('h1').textContent, cap = `${title}\n\nرابط الفتوى كاملة:\n${url}`, ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); g.className = 'shr';
+    g.innerHTML = `<form method="dialog"><h2>مشاركة الفتوى</h2><div class="pics"><p class="empty">تُجهّز الصور…</p></div><p class="meta nt" hidden></p><button type="button" class="btn" data-s="img" disabled>الصور مع الرابط</button><button type="button" class="btn line" data-s="txt">النص كاملًا مع الرابط</button><button type="button" class="btn line" data-s="url">الرابط وحده</button><button class="lk">إغلاق</button></form>`;
+    d.body.append(g); g.showModal(); let files = [], can = false; const box = g.querySelector('.pics'), img = g.querySelector('[data-s=img]'), nt = g.querySelector('.nt'), copy = t => navigator.clipboard.writeText(t);
+    g.addEventListener('close', () => g.remove()); g.addEventListener('click', e => { if (e.target === g) g.close(); });
+    const say = async (t, done) => { if (navigator.share) { try { await navigator.share({ text: t }); } catch {} } else { try { await copy(t); toast(done); } catch { toast('تعذّر النسخ من هذا المتصفح'); } } g.close(); };
+    g.querySelector('[data-s=txt]').onclick = () => say(text(), 'نُسخت الفتوى كاملة مع رابطها'); g.querySelector('[data-s=url]').onclick = () => say(`${title}\n${url}`, 'نُسخ الرابط');
+    img.onclick = async () => {
+      if (!can) { files.forEach((x, i) => setTimeout(() => { const l = d.createElement('a'); l.href = URL.createObjectURL(x); l.download = x.name; l.click(); }, i * 350)); copy(cap).catch(() => {}); toast('نزلت الصور ونُسخ الرابط'); return g.close(); }
+      if (ios) copy(cap).catch(() => {}); // واتساب في الآيفون يأخذ الصور دون النص، فيُنسخ الرابط ليُلصق تحتها
+      try { await navigator.share(ios ? { files } : { files, text: cap }); } catch (x) { if (x.name !== 'AbortError') toast('تعذّرت المشاركة'); } g.close();
+    };
+    try {
+      const [m, r] = await Promise.all([import('/card.js?v=5'), fetch('/api/fatwa/' + id)]), x = await r.json(), l = await m.draw({ ...x, by: f.querySelector('.who b').textContent, site: $('.brand').textContent.trim() }, location.host);
+      files = l.map((b, i) => new File([b], `fatwa-${id}${l.length > 1 ? '-' + (i + 1) : ''}.png`, { type: 'image/png' })); can = !!navigator.canShare?.({ files }) && matchMedia('(pointer:coarse)').matches;
+      box.innerHTML = ''; l.forEach(b => { const i = new Image(); i.src = URL.createObjectURL(b); i.alt = 'صورة الفتوى'; box.append(i); });
+      img.textContent = can ? (l.length > 1 ? `${l.length} صور مع الرابط` : 'الصورة مع الرابط') : (l.length > 1 ? `تنزيل ${l.length} صور` : 'تنزيل الصورة'); img.disabled = false;
+      if (can && ios) { nt.hidden = false; nt.textContent = 'الرابط مكتوب في الصورة، ويُنسخ أيضًا لتلصقه تحتها في واتساب.'; }
+    } catch { box.innerHTML = '<p class="empty">تعذّر تجهيز الصور، وبقيت مشاركة النص والرابط.</p>'; }
+  };
   f.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
-    if (a === 'share') { if (navigator.share) navigator.share({ text: b.dataset.text }).catch(() => {}); else { await navigator.clipboard.writeText(b.dataset.text); toast('نُسخ الرابط'); } }
+    if (a === 'share') share();
     if (a === 'copy') { try { await navigator.clipboard.writeText(text()); toast('نُسخت الفتوى مع رقمها ورابطها'); } catch { toast('تعذّر النسخ من هذا المتصفح'); } }
     if (a === 'print') print();
     if (a === 'big' || a === 'small') { fs = Math.min(6, Math.max(0, fs + (a === 'big' ? 1 : -1))); size(); mem.set('fs', fs); }

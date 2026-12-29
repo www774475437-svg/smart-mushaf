@@ -62,7 +62,8 @@ export async function syncAlemad(env, force = false) {
     if (!row) { f.state = state; f.published_at = it.at || day(a.date) || Date.now(); }
     else if (state === 'hidden') f.state = 'hidden';
     else if (!row.locked) f.state = state;
-    if (row) f.id = row.id;
+    // إذا غيّر الشيخ جوابه سقط الملخص القديم حتى يُعتمد من جديد، فلا يخالف الملخصُ الجواب
+    if (row) { f.id = row.id; const o = await db.prepare('SELECT answer FROM fatwas WHERE id=?').bind(row.id).first(); if (o.answer !== ans) f.summary = ''; }
     const id = await saveF(db, f);
     if (row) changed++; else { added++; if (!first && state === 'published') await announce(env, id); }
   }

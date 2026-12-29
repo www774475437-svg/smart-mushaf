@@ -7,7 +7,6 @@ import '../theme.dart';
 import '../ui/kit.dart';
 import '../ui/nav.dart';
 import 'ask_screen.dart';
-import 'browse_screen.dart';
 import 'home_screen.dart';
 import 'lists.dart';
 import 'panel_screen.dart';
@@ -25,7 +24,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   final _opened = <String>{'home'};
   bool _folded = false;
-  final _tops = {for (final id in ['home', 'chapters', 'sheikhs', 'browse', 'panel']) id: ScrollController()};
+  final _tops = {for (final id in ['home', 'chapters', 'sheikhs', 'panel']) id: ScrollController()};
   @override
   void dispose() {
     for (final c in _tops.values) {
@@ -54,7 +53,7 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: Listenable.merge([Shell.tab, Auth.I]),
       builder: (context, _) {
-        final ids = ['home', 'chapters', 'ask', 'sheikhs', 'browse', if (Auth.I.staff) 'panel'];
+        final ids = ['home', 'chapters', 'ask', 'sheikhs', if (Auth.I.staff) 'panel'];
         var i = ids.indexOf(Shell.tab.value);
         if (i < 0) i = 0;
         _opened.add(ids[i]);
@@ -65,7 +64,6 @@ class _ShellState extends State<Shell> {
                 'chapters' => ChaptersTab(controller: _tops[id]!),
                 'ask' => AskTab(part: Shell.askPart),
                 'sheikhs' => SheikhsTab(controller: _tops[id]!),
-                'browse' => BrowseTab(controller: _tops[id]!),
                 _ => PanelTab(controller: _tops['panel']!),
               };
         (IconData, String, int) dest(String id) => switch (id) {
@@ -73,7 +71,6 @@ class _ShellState extends State<Shell> {
               'chapters' => (CupertinoIcons.folder_fill, 'الأبواب', 0),
               'ask' => (CupertinoIcons.chat_bubble_text_fill, 'اسأل الشيخ', Auth.I.unseen),
               'sheikhs' => (CupertinoIcons.person_2_fill, 'المشايخ', 0),
-              'browse' => (CupertinoIcons.square_grid_2x2_fill, 'تصفح', 0),
               _ => (CupertinoIcons.tray_full_fill, 'اللوحة', PanelTab.waiting.value),
             };
         final top = MediaQuery.paddingOf(context).top, key = MediaQuery.viewInsetsOf(context).bottom > 0;

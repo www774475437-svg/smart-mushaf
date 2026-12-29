@@ -4,7 +4,7 @@ import { syncAlemad } from './sync.js';
 import { flush } from './notify.js';
 
 const SEC = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'strict-transport-security': 'max-age=31536000', 'permissions-policy': 'camera=(), geolocation=(), microphone=()' };
-const CSP = h => `default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.gstatic.com; font-src 'self'; media-src https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com; frame-src ${h ? 'https://' + h + ' ' : ''}https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`;
+const CSP = h => `default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.gstatic.com; font-src 'self'; media-src https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com; frame-src ${h ? 'https://' + h + ' ' : ''}https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`;
 
 export default {
   async fetch(req, env, ctx) {

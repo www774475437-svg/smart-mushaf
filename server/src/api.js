@@ -3,6 +3,7 @@ import { listF, search, one, chaptersOf, sheikhsOf, settings, sessionsOf, saveF,
 import { autoTitle, dates, plain } from './text.js';
 import { push, mail, announce, topicOf, flush } from './notify.js';
 import { syncAlemad } from './sync.js';
+import { suggest } from './summary.js';
 
 export class Err extends Error { constructor(msg, code = 400) { super(msg); this.code = code; } }
 const need = (x, msg, code) => { if (!x) throw new Err(msg, code); return x; };
@@ -173,6 +174,16 @@ export async function api(req, env, ctx, url) {
     need(await db.prepare('SELECT 1 FROM chapters WHERE id=?').bind(f.chapter).first(), 'اختر الباب');
     const n = await saveF(db, f); if (f.state === 'published' && old?.state !== 'published' && old?.state !== 'hidden') { await announce(env, n); ctx.waitUntil(flush(env)); }
     await logIt(db, u.email, id ? 'عدّل فتوى' : 'أضاف فتوى', n); return { id: n };
+  }
+  // الملخص: يُقترح من كلام الشيخ بنصه، ولا يظهر للناس حتى يُعتمد
+  if (p === '/suggest' && m === 'POST') return { summary: suggest(str(body.question, 6000), str(body.answer, 60000)) };
+  if (p === '/summaries' && m === 'GET') {
+    const r = (await db.prepare(`SELECT f.id,f.title,f.question,f.answer,s.name AS sheikh,s.title AS sheikh_title FROM fatwas f JOIN sheikhs s ON s.id=f.sheikh_id WHERE f.state='published' AND f.summary='' AND length(f.answer)>260${u.role === 'sheikh' ? ' AND f.sheikh_id=' + +u.sheikh : ''} ORDER BY f.id DESC LIMIT 60`).all()).results;
+    return { items: r.map(x => ({ ...x, summary: suggest(x.question, x.answer) })) };
+  }
+  if (p === '/summaries' && m === 'POST') {
+    const f = need(await db.prepare('SELECT * FROM fatwas WHERE id=?').bind(int(body.id)).first(), 'لم نجد الفتوى', 404); need(editsF(u, f), 'هذه فتوى شيخ آخر', 403);
+    await db.prepare('UPDATE fatwas SET summary=? WHERE id=?').bind(str(body.summary, 1200), f.id).run(); await logIt(db, u.email, 'اعتمد ملخصًا', f.id); return { ok: true };
   }
   if (at(/^\/staff\/fatwas\/(\d+)$/) && m === 'GET') { const f = need(await one(db, +mm[1], true), 'لم نجد الفتوى', 404); need(editsF(u, f), 'هذه فتوى شيخ آخر', 403); return view(f); }
 
