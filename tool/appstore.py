@@ -369,5 +369,12 @@ if DO == 'submit':
         if 'error' in it:
             print('FAILED: the version could not be added to the review request (see the reason above)')
             sys.exit(0)
-    r = api('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}})
+    for i in items:  # a version sent back by the reviewer goes again once what he asked for is marked as mended
+        if i['attributes'].get('state') == 'REJECTED':
+            ok(api('PATCH', f"/v1/reviewSubmissionItems/{i['id']}", {'data': {'type': 'reviewSubmissionItems', 'id': i['id'], 'attributes': {'resolved': True}}}), 'what the reviewer asked for is marked as mended')
+    for k in range(20):  # the pictures just uploaded take Apple some minutes to make ready
+        r = api('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}})
+        if 'data' in r or 'try again later' not in str(r.get('msg')):
+            break
+        time.sleep(30)
     print('SENT TO APPLE REVIEW:', r['data']['attributes'].get('state') if 'data' in r else 'FAILED')
