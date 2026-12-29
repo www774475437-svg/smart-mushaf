@@ -1,0 +1,64 @@
+name: Alhashidi explaining film
+
+# Films «الشيخ فيصل الحاشدي» itself on a pretend Android phone, with an example account and a service of its own
+# on this machine. Nothing is sent anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      scenes: { description: which scenes, default: '1234' }
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions: { contents: read }
+    env: { SCENES: '${{ inputs.scenes }}' }
+    steps:
+      - run: git clone -q --depth 1 -b film https://github.com/www774475437-svg/alhashidi app
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: The app, as it is
+        working-directory: app
+        run: |
+          flutter create --org com.abualathari --project-name alhashidi --platforms android . > /dev/null
+          pip install -q pillow
+          mkdir -p ~/k && keytool -genkeypair -keystore ~/k/f.jks -storepass filmfilm -keypass filmfilm -alias alhashidi -keyalg RSA -keysize 2048 -validity 30 -dname "CN=film"
+          export KEY_PATH=$HOME/k/f.jks KEY_PASS=filmfilm
+          python3 tool/patch_android.py | grep -v storePassword || true
+          flutter pub get > /dev/null
+          L=http://127.0.0.1
+          flutter build apk --profile --target-platform android-x64 --target=lib/film_main.dart --dart-define=BUILD=17 --dart-define=API=$L:8799 --dart-define=IDT=$L:8798 --dart-define=STS=$L:8798 --dart-define=FB_KEY=test | tail -5
+          ls -la build/app/outputs/flutter-apk
+      - name: The service, on this machine
+        working-directory: app
+        run: |
+          curl -fsS -o "film/أربعون حديثا في التوحيد.pdf" https://faisalalhashidi.com/b/b09.pdf
+          curl -fsS -o film/b79.pdf https://faisalalhashidi.com/b/b79.pdf
+          nohup python3 film/stub.py > /tmp/stub.log 2>&1 &
+          cd cloudflare/books; npm i --silent > /dev/null 2>&1
+          npx wrangler r2 object put alhashidi-books/b79.pdf --file ../../film/b79.pdf --local --persist-to /tmp/st --content-type application/pdf | tail -1
+          nohup npx wrangler dev --port 8799 --local --persist-to /tmp/st --var IDT:http://127.0.0.1:8798 --var FB_KEY:test --var SHEIKH_MAIL:sheikh@example.com > /tmp/w.log 2>&1 &
+          sleep 20; curl -fsS http://127.0.0.1:8799/ping; curl -sI http://127.0.0.1:8799/b/b79.pdf | head -4; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8799/t/b79.json.gz
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6G
+          working-directory: app
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1520 -dpi-device 320
+          script: ./film/run.sh
+      - run: tail -30 /tmp/w.log
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: alhashidi-film, path: app/film/out, retention-days: 3 }
