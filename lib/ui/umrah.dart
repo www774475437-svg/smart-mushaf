@@ -94,7 +94,11 @@ class UmrahPeople {
   /// [inDraw]: only those whose score has reached the draw (names alone; no one sees another's score).
   static Stream<List<(String, String, String)>> watch({bool inDraw = false}) {
     final p = peek;
-    if (p != null) return Stream.value([for (final e in inDraw ? p.take(2) : p) (e.$1, e.$2, '')]);
+    if (p != null) {
+      final d = peekIn;
+      if (inDraw && d != null) return Stream.value([for (final (k, e) in d.take(60).indexed) (e.$1, e.$2, 'in$k')]);
+      return Stream.value([for (final e in inDraw ? p.take(2) : p) (e.$1, e.$2, '')]);
+    }
     try {
       final c = FirebaseFirestore.instance.collection('umrah');
       return (inDraw ? c.where('in', isEqualTo: true).limit(60) : c.orderBy('at', descending: true).limit(60)).snapshots().map((q) {
@@ -105,6 +109,8 @@ class UmrahPeople {
             if (at > 0 && (low == 0 || at < low)) low = at;
           }
           oldestAt = q.docs.length < 60 ? 0 : low;
+        } else {
+          _lastIn = q.docs.length < 60 ? null : q.docs.last;
         }
         final l = [for (final d in q.docs) (Refs.label('${d.data()['n'] ?? ''}', (d.data()['k'] as num?)?.toInt() ?? 0), '${d.data()['c'] ?? ''}'.trim(), d.id)];
         // not a ranking: they pass in no order of merit
@@ -137,6 +143,38 @@ class UmrahPeople {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Those in the draw have no last number: the first sixty are watched, and the ones after them are read
+  /// sixty at a time as the passing names come near their end. [first] starts from the end of the first sixty.
+  /// True while there may be more after these; null where they could not be read.
+  static DocumentSnapshot<Map<String, dynamic>>? _lastIn, _nextIn;
+  static List<(String, String)>? peekIn;
+  static Future<(List<(String, String, String)>, bool)?> moreIn({required bool first, int have = 60}) async {
+    final d = peekIn;
+    if (d != null) return ([for (final (k, e) in d.indexed.skip(have).take(60)) (e.$1, e.$2, 'in$k')], d.length > have + 60);
+    final from = first ? _lastIn : _nextIn;
+    if (peek != null || from == null) return (const <(String, String, String)>[], false);
+    try {
+      final q = await FirebaseFirestore.instance.collection('umrah').where('in', isEqualTo: true).startAfterDocument(from).limit(60).get();
+      _nextIn = q.docs.length < 60 ? null : q.docs.last;
+      return ([for (final x in q.docs) (Refs.label('${x.data()['n'] ?? ''}', (x.data()['k'] as num?)?.toInt() ?? 0), '${x.data()['c'] ?? ''}'.trim(), x.id)], _nextIn != null);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// How many are in the draw in all: one count, asked only where there are more than the first sixty.
+  static int? totalIn;
+  static Future<void> countIn() async {
+    if (peekIn != null) {
+      totalIn = peekIn!.length;
+      return;
+    }
+    if (peek != null) return;
+    try {
+      totalIn = (await FirebaseFirestore.instance.collection('umrah').where('in', isEqualTo: true).count().get()).count ?? totalIn;
+    } catch (_) {}
   }
 
   /// How many have registered in all, where it is not known yet: one count, not a read of each.
@@ -1660,9 +1698,8 @@ class _UmrahScreenState extends State<UmrahScreen> {
           ),
         ];
       case 3:
-        // who has reached the draw is listed for the readers in the contest's last week alone (seven days
-        // before its last day, and on until the names are drawn): before that the participants stand alone
-        return [if ((PromoStore.I.daysLeft ?? 99) <= 14 || Cloud.I.isDev) _People(inDraw: true, code: _code), _People(all: true, code: _code)];
+        // who has reached the draw is seen by everyone, above the participants
+        return [_People(inDraw: true, code: _code), _People(all: true, code: _code)];
       default:
         return [
           const SizedBox(height: 10),
@@ -2436,7 +2473,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   ScrollPosition? _pos;
   List<(String, String, String)> get _l {
     if (widget.mine) return MyGuests.I.people;
-    if (!widget.all || _rest.isEmpty) return _got;
+    if (_rest.isEmpty) return _got;
     final have = {for (final e in _got) e.$3};
     return [..._got, for (final e in _rest) if (!have.contains(e.$3)) e];
   }
@@ -2457,6 +2494,12 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
       setState(() => _got = l);
       // where every name is in sight nothing passes
       if (!widget.all && l.length > 3 && !_beat.isAnimating) _beat.repeat();
+      if (widget.inDraw && l.length >= 60 && !_counted) {
+        _counted = true;
+        UmrahPeople.countIn().then((_) {
+          if (mounted) setState(() {});
+        });
+      }
       if (widget.all) WidgetsBinding.instance.addPostFrameCallback((_) => _near());
     }, onError: (_) {});
     if (widget.all) {
@@ -2466,7 +2509,10 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     }
     _beat.addListener(() {
       // each time the beat comes round, the names move up by one
-      if (_beat.value < _last && mounted) setState(() => _i = (_i + 1) % math.max(1, _l.length));
+      if (_beat.value < _last && mounted) {
+        setState(() => _i = (_i + 1) % math.max(1, _l.length));
+        if (widget.inDraw && _i > _l.length - 12) unawaited(_moreIn());
+      }
       _last = _beat.value;
     });
   }
@@ -2495,6 +2541,24 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     if (!p.hasContentDimensions || p.pixels < p.maxScrollExtent - 500) return;
     if (DateTime.now().millisecondsSinceEpoch < _restWait) return;
     unawaited(_more());
+  }
+
+  /// The next of those in the draw, before the passing names come to the end of what was read.
+  bool _counted = false;
+  Future<void> _moreIn() async {
+    if (_restBusy || _restEnd || _got.length < 60 || DateTime.now().millisecondsSinceEpoch < _restWait) return;
+    _restBusy = true;
+    final r = await UmrahPeople.moreIn(first: _rest.isEmpty, have: _got.length + _rest.length);
+    _restBusy = false;
+    if (!mounted) return;
+    if (r == null) {
+      _restWait = DateTime.now().millisecondsSinceEpoch + 8000;
+      return;
+    }
+    setState(() {
+      _rest.addAll(r.$1);
+      _restEnd = !r.$2;
+    });
   }
 
   Future<void> _more() async {
@@ -2626,7 +2690,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
           Container(width: 4, height: 16, decoration: BoxDecoration(color: brownOf(context), borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 8),
           Expanded(child: Text(widget.inDraw ? tr('دخلوا السحب') : tr('المشاركون'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
-          if (n > 0) Text(n >= 60 ? '+${ar(60)}' : ar(n), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
+          if (n > 0) Text(umrahNum(n >= 60 ? math.max(n, UmrahPeople.totalIn ?? 0) : n), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
         ]),
         const SizedBox(height: 6),
         if (n == 0)

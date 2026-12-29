@@ -17,7 +17,6 @@ import 'package:smart_mushaf/ui/durar_forum.dart';
 import 'package:smart_mushaf/services/refs.dart';
 import 'package:smart_mushaf/ui/about_screen.dart';
 import 'package:smart_mushaf/ui/invite.dart';
-import 'package:smart_mushaf/services/promo.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
 
 /// Draws the page of the developer's own link with made-up names, to be looked at before it goes out.
@@ -112,14 +111,11 @@ void main() {
         await t.pump(const Duration(milliseconds: 150));
       }
       await save(dark ? 'people_all_dark' : 'people_all');
-      // before the contest's last two weeks the list of those in the draw is kept back (the developer alone sees it): his guests show once, in «المشاركون»
-      expect(find.text('دخلوا السحب'), findsNothing);
-      expect(find.text('انضم عن طريقك'), findsNWidgets(2));
+      // those in the draw are seen by everyone at any time, above the participants
+      expect(find.text('دخلوا السحب'), findsOneWidget);
     }
-    // in its last two weeks the list of those in the draw comes out, above the participants
-    final was = PromoStore.I.ends;
-    final near = DateTime.now().add(const Duration(days: 12));
-    PromoStore.I.ends = '${near.year}-${near.month.toString().padLeft(2, '0')}-${near.day.toString().padLeft(2, '0')}';
+    // and they have no last number: the names go on passing after the sixtieth
+    UmrahPeople.peekIn = [for (var k = 1; k <= 130; k++) ('داخل $k', 'اليمن')];
     await umrah('x', dark: false);
     await t.drag(find.byType(ListView).first, const Offset(0, -420));
     await t.pump(const Duration(milliseconds: 400));
@@ -127,9 +123,17 @@ void main() {
     for (var k = 0; k < 6; k++) {
       await t.pump(const Duration(milliseconds: 150));
     }
-    await save('people_lastweek');
-    expect(find.text('دخلوا السحب'), findsOneWidget);
-    PromoStore.I.ends = was;
+    await save('people_in_many');
+    expect(find.text('130'), findsOneWidget);
+    final seen = <String>{};
+    for (var k = 0; k < 135 * 4; k++) {
+      await t.pump(const Duration(milliseconds: 650));
+      for (final w in t.widgetList<Text>(find.textContaining('داخل '))) {
+        seen.add(w.data ?? '');
+      }
+    }
+    expect(seen.length, 130);
+    UmrahPeople.peekIn = null;
     MyGuests.peek = null;
     MyGuests.peekPeople = null;
     await open(const SizedBox());

@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -536,6 +537,34 @@ class Cloud extends ChangeNotifier {
     } finally {
       busy = false;
       notifyListeners();
+    }
+  }
+
+  /// «القرآن كروما» inside this app: the reader who is signed in here enters there with the same account.
+  /// The proof of his account goes to Chroma's own server only, which checks it and answers with an entry to his
+  /// account in Chroma; the editor's page is given that entry and nothing of the account here.
+  /// [have] is the account the page is already in: the same one is not entered again.
+  static const _chromaSso = 'https://quran-align.www774475437.workers.dev/v/sso';
+  Future<Map<String, Object>> chromaEntry({String have = ''}) async {
+    try {
+      await init().timeout(const Duration(seconds: 12));
+      if (!ready) return {'error': 'net'};
+      // the first word of the account service: before it, «no account» would only mean «not known yet»
+      final u = await FirebaseAuth.instance.authStateChanges().first.timeout(const Duration(seconds: 8));
+      if (u == null || u.isAnonymous) return {'out': true};
+      if (have == u.uid) return {'who': u.uid};
+      final t = await u.getIdToken().timeout(const Duration(seconds: 12));
+      final own = DurarStore.I.name.trim();
+      final r = await http
+          .post(Uri.parse(_chromaSso),
+              headers: {'authorization': 'Bearer $t', 'content-type': 'application/json'}, body: jsonEncode({if (own.isNotEmpty) 'name': own}))
+          .timeout(const Duration(seconds: 15));
+      final d = jsonDecode(utf8.decode(r.bodyBytes));
+      final k = d is Map ? d['token'] : null;
+      if (r.statusCode == 200 && k is String && k.isNotEmpty) return {'who': u.uid, 'token': k};
+      return {'error': d is Map && d['error'] == 'disabled' ? 'disabled' : 'server'};
+    } catch (_) {
+      return {'error': 'net'};
     }
   }
 

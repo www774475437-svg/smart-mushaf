@@ -6,7 +6,9 @@ import 'package:flutter/material.dart' hide Icon;
 import 'sf.dart';
 import 'package:flutter/services.dart' show HapticFeedback, MethodChannel;
 import 'common.dart' show GlassAppBar, keepBarAway, accentOf, isDark, Pulse, SoftButton, Glass, TopMorph, kTopH, toast;
+import '../services/cloud.dart';
 import '../services/settings.dart';
+import 'durar_account.dart' show durarSignIn;
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
@@ -272,6 +274,8 @@ window.__tbS=window.__tbS||[];(window.__tbA||[]).forEach(function(a){try{if(a.st
     if (alive) {
       c.runJavaScript(_jsWatch).catchError((_) {});
       c.runJavaScript(_jsBack).catchError((_) {});
+      // he may have signed in or out here since he left the page
+      c.runJavaScript('window.qcTbSync&&window.qcTbSync()').catchError((_) {});
     } else {
       setState(() {
         _progress = 0;
@@ -477,6 +481,18 @@ window.__tbS=window.__tbS||[];(window.__tbA||[]).forEach(function(a){try{if(a.st
             Share.shareXFiles([XFile(f.path)], sharePositionOrigin: at);
             _reply(id, true);
           }
+        case 'account':
+          // the page asks by itself: whoever is signed in here is signed in there, and nothing is shown
+          _reply(id, await Cloud.I.chromaEntry(have: '${m['have'] ?? ''}'));
+        case 'login':
+          // he pressed «ادخل بحساب تبيان القرآن»: this app's own sheet, once, for both
+          final have = '${m['have'] ?? ''}';
+          var e = await Cloud.I.chromaEntry(have: have);
+          if (e['out'] == true && mounted) {
+            await durarSignIn(context, line: tr('ادخل مرة واحدة لتبيان القرآن والقرآن كروما معًا.'));
+            if (Cloud.I.signedIn) e = await Cloud.I.chromaEntry(have: have);
+          }
+          _reply(id, e);
         case 'apple':
           _reply(id, {'error': 'unsupported'});
         default:

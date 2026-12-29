@@ -2848,4 +2848,5 @@ const Map<String, String> kEnMore = {
   'اكتب رسالتك، أو اتركها فارغة فلا تظهر رسالة': 'Write your message, or leave it empty for no message',
   'وتفاسير مكتوبة بثلاثين لغة': 'and written tafsirs in thirty languages',
   'خط التفسير': 'Tafsir font',
+  'ادخل مرة واحدة لتبيان القرآن والقرآن كروما معًا.': 'Sign in once for both Tibyan Al-Quran and Quran Chroma.',
 };
