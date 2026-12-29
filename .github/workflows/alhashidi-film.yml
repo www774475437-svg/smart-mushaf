@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions: { contents: read }
-    env: { SCENES: '${{ inputs.scenes }}' }
+    env: { SCENES: '${{ inputs.scenes }}', SLOW: '3' }
     steps:
       - run: git clone -q --depth 1 -b film https://github.com/www774475437-svg/alhashidi app
       - run: |
@@ -32,7 +32,7 @@ jobs:
           python3 tool/patch_android.py | grep -v storePassword || true
           flutter pub get > /dev/null
           L=http://127.0.0.1
-          flutter build apk --profile --target-platform android-x64 --target=lib/film_main.dart --dart-define=BUILD=17 --dart-define=API=$L:8799 --dart-define=IDT=$L:8798 --dart-define=STS=$L:8798 --dart-define=FB_KEY=test | tail -5
+          flutter build apk --profile --target-platform android-x64 --target=lib/film_main.dart --dart-define=BUILD=17 --dart-define=API=$L:8799 --dart-define=IDT=$L:8798 --dart-define=STS=$L:8798 --dart-define=FB_KEY=test --dart-define=SLOW=$SLOW | tail -5
           ls -la build/app/outputs/flutter-apk
       - name: The service, on this machine
         working-directory: app
