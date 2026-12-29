@@ -410,6 +410,16 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       return;
     }
     if (i == kTabSettings) _beforeSettings = _i;
+    // into the mushaf: this bar stays for the flight of its lens, then gives its place to the mushaf's own,
+    // which stands in the same place and shape, so the bar is never seen leaving and coming back
+    _holdT?.cancel();
+    rootBarHold.value = i == kTabMushaf;
+    if (i == kTabMushaf) {
+      _holdT = Timer(const Duration(milliseconds: 460), () {
+        rootBarHold.value = false;
+        if (mounted) setState(() {});
+      });
+    }
     setState(() {
       _i = i;
       _setSmall(false);
@@ -417,6 +427,8 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     rootTab.value = i;
     _fade.forward(from: 0.3);
   }
+
+  Timer? _holdT;
 
   void _onMajlis() {
     if (!mounted) return;
@@ -444,6 +456,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     majlisVisible.removeListener(_onMajlis);
     Lite.ask.removeListener(_onLiteAsk);
     _sub?.cancel();
+    _holdT?.cancel();
     _fade.dispose();
     super.dispose();
   }
@@ -561,7 +574,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
           ),
         ),
         // inside the mushaf the bar belongs to the page itself, so it can leave with the other bars
-        bottomNavigationBar: _i == kTabMushaf
+        bottomNavigationBar: _i == kTabMushaf && !rootBarHold.value
             ? null
             : SafeArea(
                 // while a page is open over the sections, the bar over the pages stands in this one's

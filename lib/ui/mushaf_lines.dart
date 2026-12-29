@@ -322,7 +322,50 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         : (wr.active ? null : 'ابدأ');
     final wirdOn = !widget.still && widget.showInfo && widget.recite == null && (wr.active || wr.glowing);
 
+    // the open mushaf brought closer: the text alone, until its headings are asked for
+    final bare = zoomed && widget.headLink && st.bareNow;
+    // and in page turning it is one leaf that scrolls whole, its head and its foot with it, under the head of
+    // the screen and under its foot: nothing of it is cut or faded (asked 2026-12-28)
+    final loose = zoomed && !widget.compact;
+    final headRow = SizedBox(
+            height: 30,
+            child: Row(
+              children: [
+                // every page carries its ribbon beside the juz: an empty outline, filled when the page is kept
+                if (widget.headLink) PageRibbon(page: page, night: night, onHold: widget.onRibbonHold),
+                _headWord('الجزء ${first.juz}', small, page, arrow: false),
+                const Spacer(),
+                // he chose to read this page written: one press brings the handwriting back
+                if (_handPlain.contains(hKey) && lay.riwayaOn && widget.showInfo) ...[
+                  _HandBack(ink: small.color ?? col.text, onTap: () => _handAgain(lay.rwId)),
+                  const Spacer(),
+                ],
+                _headWord(surahName(first.s), small, page),
+              ],
+            ),
+          );
+    // in page turning: tall enough for the round reciting button to sit below the last line
+    final footRow = SizedBox(
+            height: widget.compact ? 34 : 48,
+            child: Row(
+              children: [
+                // as in the printed mushaf: the number sits on the outer side of each page, to the
+                // right on a right-hand page and to the left on a left-hand one
+                if (page.isEven) const Spacer(),
+                // the hizb and its quarter join the plate only on the page where a quarter begins,
+                // so the plate is small on the other pages
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.headLink && mushafPageTap != null ? () => mushafPageTap!(context, page) : null,
+                  child: PageNumberBadge(page: page, col: col, extra: quarterStartLabel(page)),
+                ),
+                if (page.isOdd) const Spacer(),
+              ],
+            ),
+          );
+
     final body = LayoutBuilder(builder: (context, c) {
+      final edge = MediaQuery.paddingOf(context);
       if (fontWait) {
         return SizedBox(
           width: c.maxWidth.isFinite ? c.maxWidth : null,
@@ -340,8 +383,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           onWrite: () => setState(() => _handPlain.add(hKey)),
         );
       }
-      final w = c.maxWidth;
-      final h = c.maxHeight.isFinite ? c.maxHeight : MediaQuery.of(context).size.height * 0.78;
+      // (the closer leaf has the screen whole: its lines are measured for the room they had inside its margins)
+      final w = loose ? c.maxWidth - 24 : c.maxWidth;
+      final h = loose ? math.max(200.0, c.maxHeight - edge.vertical - 98) : (c.maxHeight.isFinite ? c.maxHeight : MediaQuery.of(context).size.height * 0.78);
       final ws = _measure(lines, font, glyphs);
       final maxW = ws.fold<double>(1, math.max);
       final full = lines.length >= 15;
@@ -729,7 +773,20 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         flush();
         final colz = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: blocks);
         // in page turning the closer page scrolls inside its own leaf; in the long scroll it simply grows
-        return widget.compact ? colz : _SoftScroll(ground: col.bg, child: colz);
+        if (widget.compact) return colz;
+        return _SoftScroll(
+          top: edge.top + 4,
+          bottom: edge.bottom + 150,
+          lead: bare ? 0 : 42,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (!bare) ...[headRow, const SizedBox(height: 12)],
+              colz,
+              if (!bare) footRow,
+            ]),
+          ),
+        );
       }
       if (hand) {
         final vb = hInfo!.vb;
@@ -773,50 +830,17 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       child: body,
     );
 
+    if (loose) return Container(color: col.bg, child: tapBody);
     final inner = Padding(
       // the lines keep a clear margin from both edges of the screen
       padding: EdgeInsets.fromLTRB(12, 4, 12, widget.compact ? 0 : 4),
       child: Column(
         children: [
-          SizedBox(
-            height: 30,
-            child: Row(
-              children: [
-                // every page carries its ribbon beside the juz: an empty outline, filled when the page is kept
-                if (widget.headLink) PageRibbon(page: page, night: night, onHold: widget.onRibbonHold),
-                _headWord('الجزء ${first.juz}', small, page, arrow: false),
-                const Spacer(),
-                // he chose to read this page written: one press brings the handwriting back
-                if (_handPlain.contains(hKey) && lay.riwayaOn && widget.showInfo) ...[
-                  _HandBack(ink: small.color ?? col.text, onTap: () => _handAgain(lay.rwId)),
-                  const Spacer(),
-                ],
-                _headWord(surahName(first.s), small, page),
-              ],
-            ),
-          ),
-          if (!widget.compact) const SizedBox(height: 12),
+          if (!bare) headRow,
+          if (!widget.compact && !bare) const SizedBox(height: 12),
           if (zoomed && widget.compact) tapBody else Expanded(child: tapBody),
-          // in page turning: tall enough for the round reciting button to sit below the last line
-          SizedBox(
-            height: widget.compact ? 34 : 48,
-            child: Row(
-              children: [
-                // as in the printed mushaf: the number sits on the outer side of each page, to the
-                // right on a right-hand page and to the left on a left-hand one
-                if (page.isEven) const Spacer(),
-                // the hizb and its quarter join the plate only on the page where a quarter begins,
-                // so the plate is small on the other pages
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: widget.headLink && mushafPageTap != null ? () => mushafPageTap!(context, page) : null,
-                  child: PageNumberBadge(page: page, col: col, extra: quarterStartLabel(page)),
-                ),
-                if (page.isOdd) const Spacer(),
-              ],
-            ),
-          ),
-          if (widget.compact)
+          if (!bare) footRow,
+          if (widget.compact && !bare)
             Container(
               height: 2,
               margin: const EdgeInsets.fromLTRB(30, 6, 30, 6),
@@ -1120,12 +1144,13 @@ class _HandBack extends StatelessWidget {
       );
 }
 
-/// The page drawn closer scrolls inside its own leaf: its lines melt softly into the page's own colour above and
-/// below, with no edge that cuts the words.
+/// The page drawn closer scrolls inside its own leaf, whole: its lines pass under the head of the screen and
+/// under its foot as they are, with nothing cut and nothing faded. [lead] is the height of what stands
+/// before the text (its headings): when they come or go, the text stays where the eye left it.
 class _SoftScroll extends StatefulWidget {
-  final Color ground;
+  final double top, bottom, lead;
   final Widget child;
-  const _SoftScroll({required this.ground, required this.child});
+  const _SoftScroll({required this.top, required this.bottom, required this.lead, required this.child});
   @override
   State<_SoftScroll> createState() => _SoftScrollState();
 }
@@ -1138,47 +1163,20 @@ class _SoftScrollState extends State<_SoftScroll> {
     super.dispose();
   }
 
-  Widget _veil(bool top, double t) => Positioned(
-        top: top ? 0 : null,
-        bottom: top ? null : 0,
-        left: 0,
-        right: 0,
-        height: 46,
-        child: IgnorePointer(
-          child: Opacity(
-            opacity: t,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: top ? Alignment.topCenter : Alignment.bottomCenter,
-                  end: top ? Alignment.bottomCenter : Alignment.topCenter,
-                  colors: [widget.ground, widget.ground.withValues(alpha: 0.72), widget.ground.withValues(alpha: 0)],
-                  stops: const [0, 0.38, 1],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+  @override
+  void didUpdateWidget(covariant _SoftScroll old) {
+    super.didUpdateWidget(old);
+    final d = widget.lead - old.lead;
+    if (d != 0 && _c.hasClients && _c.position.hasPixels) {
+      try {
+        _c.position.correctPixels(math.max(0.0, _c.position.pixels + d));
+      } catch (_) {}
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => Stack(children: [
-        Positioned.fill(child: SingleChildScrollView(controller: _c, padding: const EdgeInsets.only(top: 6, bottom: 150), child: widget.child)),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (_, __) {
-                final p = _c.hasClients && _c.position.hasContentDimensions ? _c.position : null;
-                final off = p?.pixels ?? 0.0;
-                final left = p == null ? 1000.0 : p.maxScrollExtent - off;
-                // at the very head of the page nothing is veiled: its first line shows whole
-                return Stack(children: [_veil(true, (off / 40).clamp(0.0, 1.0)), _veil(false, (left / 40).clamp(0.0, 1.0))]);
-              },
-            ),
-          ),
-        ),
-      ]);
+  Widget build(BuildContext context) =>
+      SingleChildScrollView(controller: _c, padding: EdgeInsets.only(top: widget.top, bottom: widget.bottom), child: widget.child);
 }
 
 /// Gets a page ready before it is reached: its font is loaded and its lines measured, so the

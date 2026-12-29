@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -418,5 +419,112 @@ class ReadersSum {
     var q = FirebaseFirestore.instance.collection('use').where('at', isGreaterThan: 0).orderBy('at', descending: true).limit(n);
     if (after != null) q = q.startAfter([after.at]);
     return [for (final d in (await q.get()).docs) ReaderUse.of(d.id, d.data())];
+  }
+}
+
+/// One day of the app's use. Every copy's paper keeps its last fourteen days alone, so the server can tell a
+/// day for two weeks only: what was brought is kept on the developer's phone, and an older day is shown from there.
+class DayUse {
+  /// Who used it that day, who began it on that day, and who has not opened it since. -1: not known.
+  final int count, fresh, left;
+
+  /// Minutes of reading and of listening, and recitations.
+  final int read, listen, recite;
+
+  /// The day these were brought.
+  final int at;
+  const DayUse({this.count = -1, this.fresh = -1, this.left = -1, this.read = -1, this.listen = -1, this.recite = -1, this.at = 0});
+  bool get whole => read >= 0 && listen >= 0 && recite >= 0 && fresh >= 0;
+
+  /// How far back the server can tell.
+  static const int window = 13;
+  static Map<int, DayUse> kept = {};
+  static Map<int, DayUse>? peek;
+  static bool _got = false;
+
+  static Future<void> load() async {
+    if (peek != null) {
+      kept = {...peek!};
+      return;
+    }
+    if (_got) return;
+    _got = true;
+    try {
+      final m = jsonDecode((await SharedPreferences.getInstance()).getString('useDays') ?? '{}') as Map;
+      kept = {
+        for (final e in m.entries)
+          if (e.value is List && (e.value as List).length == 7) int.parse('${e.key}'): _of([for (final x in e.value as List) (x as num).toInt()]),
+      };
+    } catch (_) {}
+  }
+
+  static DayUse _of(List<int> v) => DayUse(count: v[0], fresh: v[1], left: v[2], read: v[3], listen: v[4], recite: v[5], at: v[6]);
+
+  static Future<void> _save() async {
+    if (peek != null) return;
+    try {
+      await (await SharedPreferences.getInstance())
+          .setString('useDays', jsonEncode({for (final e in kept.entries) '${e.key}': [e.value.count, e.value.fresh, e.value.left, e.value.read, e.value.listen, e.value.recite, e.value.at]}));
+    } catch (_) {}
+  }
+
+  /// A later count of a day never lowers what was known of it: a copy that is deleted, or whose paper has gone
+  /// past that day, still used the app on it. Only those who have not come back may become fewer.
+  static void _keep(int day, DayUse n) {
+    final o = kept[day] ?? const DayUse();
+    kept[day] = DayUse(
+        count: max(o.count, n.count), fresh: max(o.fresh, n.fresh), left: n.left >= 0 ? n.left : o.left,
+        read: max(o.read, n.read), listen: max(o.listen, n.listen), recite: max(o.recite, n.recite), at: max(o.at, n.at));
+  }
+
+  /// The counts of the fourteen days, as the page has just brought them.
+  static Future<void> counts(List<int> days, int today) async {
+    for (final (i, n) in days.indexed) {
+      final d = today - days.length + 1 + i;
+      if (d < today && (n > 0 || kept.containsKey(d))) _keep(d, DayUse(count: n));
+    }
+    await _save();
+  }
+
+  /// All that is known of a day, brought from the server where it can still tell (six small counts).
+  static Future<DayUse?> of(int day) async {
+    final today = arenaDay();
+    if (peek != null || day < today - window) return kept[day];
+    final c = FirebaseFirestore.instance.collection('use');
+    Future<int> safe(Future<int> f) => f.catchError((Object _) => -1);
+    Query<Map<String, dynamic>> on(String k) => c.where('h.d$day.$k', isGreaterThanOrEqualTo: 0);
+    Future<int> n(Query<Map<String, dynamic>> q) async => (await q.count().get()).count ?? 0;
+    Future<int> s(String k) async => (await on(k).aggregate(sum('h.d$day.$k')).get()).getSum('h.d$day.$k')?.round() ?? 0;
+    final r = await Future.wait([
+      safe(n(on('r'))), safe(n(c.where('f', isEqualTo: day))), safe(n(c.where('l', isEqualTo: day))), safe(s('r')), safe(s('l')), safe(s('t')),
+    ]);
+    if (r.every((x) => x < 0)) return kept[day];
+    _keep(day, _of([...r, today]));
+    await _save();
+    return kept[day];
+  }
+
+  /// Keeps the days that would soon be out of the server's reach: each past day once, and once more at the end
+  /// of its two weeks, for a phone tells of a day only when it is next opened.
+  static Future<void> fill() async {
+    if (peek != null || ReadersSum.peek != null) return;
+    final today = arenaDay();
+    for (var d = today - window; d < today; d++) {
+      final k = kept[d];
+      if (k != null && k.whole && (today - d < window - 2 || k.at - d >= window - 2)) continue;
+      await of(d);
+    }
+  }
+
+  /// The first day that can be looked at.
+  static int first(int today) => kept.keys.where((d) => d > 0).fold(today - window, min);
+
+  /// Those who used it on a day, the one who read most first; and the paper to go on after.
+  static Future<(List<ReaderUse>, DocumentSnapshot<Map<String, dynamic>>?)> readers(int day, {DocumentSnapshot<Map<String, dynamic>>? after, int n = 40}) async {
+    if (ReadersSum.peekList != null) return ([for (final r in ReadersSum.peekList!) if (r.lately.containsKey(day)) r], null);
+    var q = FirebaseFirestore.instance.collection('use').where('h.d$day.r', isGreaterThanOrEqualTo: 0).orderBy('h.d$day.r', descending: true).limit(n);
+    if (after != null) q = q.startAfterDocument(after);
+    final l = (await q.get()).docs;
+    return ([for (final d in l) ReaderUse.of(d.id, d.data())], l.length < n ? null : l.last);
   }
 }

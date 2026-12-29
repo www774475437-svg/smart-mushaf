@@ -208,6 +208,8 @@ class _MushafScreenState extends State<MushafScreen> {
       rootTab.removeListener(_onTab);
     }
     _autoTimer?.cancel();
+    AppSettings.I.autoRun = false;
+    AppSettings.I.headsOpen = false;
     _autoFold?.cancel();
     _autoFade?.cancel();
     _hideTimer?.cancel();
@@ -322,6 +324,26 @@ class _MushafScreenState extends State<MushafScreen> {
       });
     }
   }
+
+  /// Shows or hides the headings of a page brought closer ([change]). In the long scroll the pages grow or
+  /// shrink with them, so the place he is reading is held where it is on the screen.
+  void _headsChange(VoidCallback change) {
+    final st = AppSettings.I;
+    final was = st.bareNow;
+    change();
+    if (st.bareNow == was || st.books.isNotEmpty || st.numOf('zoom', 100) <= 104) return;
+    st.poke();
+    if (!st.scrollMode || !_isc.isAttached) return;
+    final pos = _ipl.itemPositions.value.where((p) => p.itemTrailingEdge > 0.02).toList()..sort((a, b) => a.index.compareTo(b.index));
+    if (pos.isEmpty) return;
+    final at = pos.first, h = MediaQuery.sizeOf(context).height;
+    // the head of the topmost page, when it is above the screen, takes its height with it
+    final head = at.itemLeadingEdge * h < 0 ? 30.0 : 0.0;
+    _isc.jumpTo(index: at.index, alignment: at.itemLeadingEdge + (was ? -head : head) / h);
+  }
+
+  /// The headings are as the settings say again once the page is back at its size.
+  bool get _closer => _canPinch && AppSettings.I.numOf('zoom', 100) > 104;
 
   void _onAudio() {
     final g = AudioCtl.I.currentG;
@@ -475,24 +497,69 @@ class _MushafScreenState extends State<MushafScreen> {
       autoOn = true;
       autoPaused = false;
     });
+    _headsChange(() => AppSettings.I.autoRun = true);
     WakelockPlus.enable();
     _schedule();
     _openAuto();
   }
 
+  /// The fingers on the page now, and when one of them last moved.
+  final Set<int> _hands = {};
+  int _handMs = 0;
+  bool _handed = false;
+  (int, double)? _handAt;
+  int _glideMs = 0;
+
+  /// His own hand moves the page as if nothing were turning it: while a finger is on it, and while the page
+  /// still runs on from his push, the automatic turning waits, and goes on by itself when the page is still.
+  /// (It used to push the page every second whatever the hand did, which stopped his own move under his finger.)
+  bool _handBusy() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (_hands.isNotEmpty) {
+      // a finger that was never told of its lifting does not hold the page for ever
+      if (now - (_handMs > _touchMs ? _handMs : _touchMs) > 15000) {
+        _hands.clear();
+      } else {
+        _handed = true;
+        _handAt = null;
+        return true;
+      }
+    }
+    if (!_handed) return false;
+    final pos = _mode == 1 ? _ipl.itemPositions.value : const <ItemPosition>[];
+    if (pos.isNotEmpty) {
+      final it = pos.reduce((a, b) => a.index <= b.index ? a : b);
+      final at = (it.index, it.itemLeadingEdge), was = _handAt;
+      _handAt = at;
+      if (was == null || was.$1 != at.$1 || (was.$2 - at.$2).abs() * MediaQuery.sizeOf(context).height > 0.75) return true;
+    } else if (now - _touchMs < 900) {
+      return true;
+    }
+    _handed = false;
+    _handAt = null;
+    // and it takes the page up again at once
+    _glideMs = 1000;
+    return false;
+  }
+
   void _schedule() {
     _autoTimer?.cancel();
     _autoMs = 0;
+    _glideMs = 0;
+    _handed = false;
     _autoProg.value = 0;
     final h = MediaQuery.of(context).size.height;
     // one clock for both ways of reading: it fills the little dial, and at its end the page turns
     _autoTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
       if (autoPaused || !mounted) return;
+      if (_handBusy()) return;
       final secs = AppSettings.I.autoSeconds;
       _autoMs += 200;
+      _glideMs += 200;
       // every vertical strip glides (the mushaf, a tafsir or another book); turned pages turn
       if (_mode != 0) {
-        if (_autoMs % 1000 == 0) {
+        if (_glideMs >= 1000) {
+          _glideMs = 0;
           _soc.animateScroll(offset: h * 1.1 / secs, duration: const Duration(milliseconds: 1000), curve: Curves.linear);
         }
         if (_autoMs >= secs * 1000) _autoMs = 0;
@@ -530,7 +597,12 @@ class _MushafScreenState extends State<MushafScreen> {
     _autoFade?.cancel();
     _autoTimer = null;
     if (!AppSettings.I.keepAwake) WakelockPlus.disable();
-    if (mounted) setState(() => autoOn = false);
+    if (mounted) {
+      setState(() => autoOn = false);
+      _headsChange(() => AppSettings.I.autoRun = false);
+    } else {
+      AppSettings.I.autoRun = false;
+    }
   }
 
   void _changeAutoSpeed(bool faster) {
@@ -632,6 +704,7 @@ class _MushafScreenState extends State<MushafScreen> {
       builder: (context, _) {
         final st = AppSettings.I;
         final col = pageColors(st.theme);
+        if (st.headsOpen && st.numOf('zoom', 100) <= 104) st.headsOpen = false;
         // a page read with its books is turned sideways like the mushaf itself
         final mode = _mode;
         final scroll = mode == 1;
@@ -655,6 +728,7 @@ class _MushafScreenState extends State<MushafScreen> {
         if (_builtScroll != null && _builtScroll != mode) {
           _autoTimer?.cancel();
           autoOn = false;
+          st.autoRun = false;
           _scrollW = null;
           _bookW = null;
           if (mode == 0) fresh = true;
@@ -671,15 +745,23 @@ class _MushafScreenState extends State<MushafScreen> {
             behavior: HitTestBehavior.translucent,
             onPointerDown: (e) {
               _touchMs = DateTime.now().millisecondsSinceEpoch;
+              _hands.add(e.pointer);
               _armHide();
               _pinchDown(e);
             },
-            onPointerMove: _pinchMove,
+            onPointerMove: (e) {
+              _handMs = DateTime.now().millisecondsSinceEpoch;
+              _pinchMove(e);
+            },
             onPointerUp: (e) {
               _touchMs = DateTime.now().millisecondsSinceEpoch;
+              _hands.remove(e.pointer);
               _pinchUp(e);
             },
-            onPointerCancel: _pinchUp,
+            onPointerCancel: (e) {
+              _hands.remove(e.pointer);
+              _pinchUp(e);
+            },
             child: Stack(
             children: [
               Positioned.fill(
@@ -771,7 +853,8 @@ class _MushafScreenState extends State<MushafScreen> {
                           if (autoOn && autoWide) Padding(padding: const EdgeInsets.only(bottom: 8), child: _autoWideBar(col)),
                           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           // the little dial of the automatic turning sits beside the reciting button
-                          SizedBox(width: 50, child: autoOn ? _autoDial(col) : null),
+                          // and in its place, on a page brought closer, the one that shows its headings
+                          SizedBox(width: 50, child: autoOn ? _autoDial(col) : (_closer && st.zoomBare ? _headsButton() : null)),
                           const SizedBox(width: 10),
                           if (AppSettings.I.numOf('micShown', 1) == 1) Glass(
                             dark: st_night,
@@ -1485,7 +1568,11 @@ class _MushafScreenState extends State<MushafScreen> {
               padding: const EdgeInsets.only(top: 4),
               child: SafeArea(
                 top: false,
-                child: NavPill(
+                // (on the way in from another section their bar stands here for a moment: this one waits under it)
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: rootBarHold,
+                  builder: (_, hold, bar) => Opacity(opacity: hold && widget.embedded ? 0 : 1, child: bar),
+                  child: NavPill(
                   selected: kTabMushaf,
                   onTap: _toSection,
                   onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
@@ -1493,6 +1580,7 @@ class _MushafScreenState extends State<MushafScreen> {
                     AudioCtl.I.stop();
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
                   },
+                ),
                 ),
               ),
             ),
@@ -1526,6 +1614,30 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Color get _autoTone => st_night ? const Color(0xFFBFA878) : const Color(0xFF9A7B45);
   Color get _autoFace => st_night ? const Color(0xFF161618) : const Color(0xFFFFFBF2);
+
+  /// On a page brought closer: shows the juz, the surah and the number of the page, and hides them again.
+  Widget _headsButton() {
+    final open = AppSettings.I.headsOpen;
+    final ink = st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810);
+    return Align(
+      alignment: Alignment.center,
+      child: Tooltip(
+        message: tr(open ? 'إخفاء العناوين' : 'إظهار العناوين'),
+        child: Glass(
+          dark: st_night,
+          radius: kTopH / 2,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              _headsChange(() => AppSettings.I.headsOpen = !open);
+            },
+            child: SizedBox(width: kTopH, height: kTopH, child: Icon(open ? Sf.article_rounded : Sf.article_outlined, color: ink, size: 21)),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// The little dial: a small round of glass, its hand going round once for every page. A touch opens the control.
   Widget _autoDial(PageColors col) {
@@ -2236,7 +2348,16 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                       child: Text(tr('تُجلب صفحات التجويد الملوّنة من الشبكة أول مرة، ثم تبقى في جهازك.'),
                           style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
                     ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 6),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(tr('إخفاء العناوين عند التقريب'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    subtitle: Text(tr('يبقى نص المصحف وحده، وزر بجانب المايكروفون يُظهر اسم السورة والجزء ورقم الصفحة'), style: const TextStyle(fontSize: 11.5)),
+                    value: st.zoomBare,
+                    onChanged: (v) => st.setNum('zoomBare', v ? 1 : 0),
+                  ),
+                  const SizedBox(height: 10),
                 ],
                 Text('حجم الخط: ${ar(st.fontSize.round())}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 Slider(min: 16, max: 40, divisions: 24, value: st.fontSize, onChanged: (v) => st.fontSize = v),

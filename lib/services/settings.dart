@@ -36,6 +36,17 @@ class AppSettings extends ChangeNotifier {
     return s == ReadTheme.night ? ReadTheme.day : s;
   }
 
+  /// «إخفاء العناوين عند التقريب»: a page brought closer shows its text alone (no juz, surah, ribbon or number),
+  /// and a round button beside the reciting one brings them back. On unless he turns it off.
+  bool get zoomBare => numOf('zoomBare', 1) == 1;
+
+  /// The headings brought back by that button, and the automatic scrolling at work (it keeps its page as it
+  /// always was). Neither is kept when the app is closed.
+  bool headsOpen = false, autoRun = false;
+
+  /// Whether a page brought closer hides its headings now.
+  bool get bareNow => zoomBare && !headsOpen && !autoRun;
+
   /// «فضّي»: a face of the light page (its tone 2). White paper, black letters, and grey where the others
   /// have gold: the ornaments, the marks of the ayahs and the shade of the ayah being read.
   bool get silver => theme == ReadTheme.day && numOf('dayTone', 0) == 2;

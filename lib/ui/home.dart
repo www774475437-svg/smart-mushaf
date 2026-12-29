@@ -124,8 +124,6 @@ class HomeScreen extends StatelessWidget {
                 const TestsCard(),
                 // «وضع الأطفال»: only in the builds he tries himself on the iPhone
                 const KidsDoor(),
-                // «كلمة في صورة»: the words of the Quran explained by pictures
-                const KalimaDoor(),
                 if (DateTime.now().weekday == DateTime.friday)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
@@ -174,6 +172,8 @@ class HomeScreen extends StatelessWidget {
                   ),
                 const SectionTitle('استكشف'),
                 const ChromaBanner(),
+                // «كلمة في صورة»: the words of the Quran explained by pictures; under «القرآن كروما» (asked 2026-12-28)
+                const KalimaDoor(),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(children: [
@@ -820,8 +820,8 @@ class _Stat extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 11, 8, 9),
         child: Column(
           children: [
-            Icon(icon, size: 20, color: isDark(context) ? Color.lerp(t, Colors.white, 0.35) : t),
-            const SizedBox(height: 4),
+            Icon(icon, size: 15, color: isDark(context) ? Color.lerp(t, Colors.white, 0.35) : t),
+            const SizedBox(height: 5),
             Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3)),
             FittedBox(fit: BoxFit.scaleDown, child: Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 11.5, color: softInk(context), fontWeight: FontWeight.w600))),
           ],

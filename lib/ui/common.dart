@@ -1533,6 +1533,15 @@ final ValueNotifier<int> wholeScreen = ValueNotifier<int>(0);
 /// A request to show one of the main sections, made from a page that sits above them.
 final ValueNotifier<int?> navRequest = ValueNotifier<int?>(null);
 
+/// A press on the bar: the place the lens flew from, the place it flies to, and when. The bar is three bars
+/// in truth (the sections', the mushaf's own, and the one over opened pages), and a press on one often
+/// brings another in its place: that one goes on with the same flight from where it had come, so to the eye
+/// it is one bar and one motion wherever it is pressed (asked 2026-12-28).
+final ValueNotifier<(int, int, int)?> navFlight = ValueNotifier<(int, int, int)?>(null);
+
+/// For the time of that flight the sections' bar stands over the mushaf's own, which waits unseen under it.
+final ValueNotifier<bool> rootBarHold = ValueNotifier<bool>(false);
+
 /// The main section on screen now.
 final ValueNotifier<int> rootTab = ValueNotifier<int>(kTabBrowse);
 
@@ -1584,12 +1593,67 @@ class _NavPillState extends State<NavPill> {
   void initState() {
     super.initState();
     PromoStore.I.addListener(_re);
+    navFlight.addListener(_onFlight);
+    _join(first: true);
   }
 
   @override
   void dispose() {
     PromoStore.I.removeListener(_re);
+    navFlight.removeListener(_onFlight);
     super.dispose();
+  }
+
+  /// This bar itself was pressed: its own lens is already on its way.
+  bool _mine = false;
+
+  /// A flight joined from another bar: the place (counted in places, from the bar's start) the lens stands at
+  /// for one frame before it goes on, and how awake the drop was then (a bar new to the screen).
+  double? _fromAt, _wake;
+
+  void _tell(int to) {
+    _mine = true;
+    navFlight.value = (selected, to, DateTime.now().millisecondsSinceEpoch);
+    _mine = false;
+  }
+
+  void _onFlight() {
+    if (!_mine && mounted) _join();
+  }
+
+  List<(int, IconData, String)> get _shown =>
+      [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || (kDurarOn && kDurarInBar)) && (it.$1 != kTabUmrah || kUmrahOn)) it];
+
+  /// Goes on with the flight another bar began, from where it had come by now.
+  void _join({bool first = false}) {
+    final f = navFlight.value;
+    if (f == null || _touch || collapsed) return;
+    final age = DateTime.now().millisecondsSinceEpoch - f.$3;
+    if (age < 0 || age > 320) return;
+    final shown = _shown;
+    final a = shown.indexWhere((e) => e.$1 == f.$1), b = shown.indexWhere((e) => e.$1 == f.$2);
+    if (b < 0) return;
+    void set() {
+      _drag = b;
+      _fromAt = a < 0 ? b.toDouble() : a + (b - a) * Curves.easeOutCubic.transform((age / 300).clamp(0.0, 1.0));
+      if (first) _wake = Curves.easeOut.transform((age / 240).clamp(0.0, 1.0));
+    }
+
+    if (first) {
+      set();
+    } else {
+      setState(set);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _fromAt == null) return;
+      setState(() {
+        _fromAt = null;
+        if (_drag == b && !_touch) _dx = (b + 0.5) * _w;
+      });
+    });
+    Future.delayed(const Duration(milliseconds: 380), () {
+      if (mounted && !_touch && _drag == b) setState(() => _drag = null);
+    });
   }
   VoidCallback get onSearch => widget.onSearch;
   VoidCallback? get onMic => widget.onMic;
@@ -1649,7 +1713,7 @@ class _NavPillState extends State<NavPill> {
           )),
         );
 
-    final shown = [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || (kDurarOn && kDurarInBar)) && (it.$1 != kTabUmrah || kUmrahOn)) it];
+    final shown = _shown;
     final cur = shown.indexWhere((e) => e.$1 == selected);
     final live = _drag != null; // the drop is awake: under the finger, or on its way to a tapped place
     Widget item((int, IconData, String) it, int i) {
@@ -1670,6 +1734,7 @@ class _NavPillState extends State<NavPill> {
             Future.delayed(const Duration(milliseconds: 380), () {
               if (mounted && !_touch) setState(() => _drag = null);
             });
+            if (it.$1 != selected) _tell(it.$1);
             onTap(it.$1);
           },
           child: SizedBox.expand(
@@ -1717,6 +1782,7 @@ class _NavPillState extends State<NavPill> {
                   double pos(double dx) => uiRtl ? c.maxWidth - dx : dx;
                   int at(double dx) => (pos(dx) / w).floor().clamp(0, shown.length - 1);
                   const grow = 18.0; // the drop is wider than its place, and rises above the bar
+                  if (_fromAt != null) _dx = (_fromAt! + 0.5) * w;
                   final lw = live ? w + grow : w;
                   final start = live ? (_dx - lw / 2).clamp(-8.0, c.maxWidth - lw + 8.0) : (cur < 0 ? 0.0 : cur * w);
                   return GestureDetector(
@@ -1744,12 +1810,18 @@ class _NavPillState extends State<NavPill> {
                         _touch = false;
                         _drag = null;
                       });
-                      if (i != null && shown[i].$1 != selected) onTap(shown[i].$1);
+                      if (i != null && shown[i].$1 != selected) {
+                        // the lens is already there under the finger: the next bar shows it there, and it settles
+                        _mine = true;
+                        navFlight.value = (shown[i].$1, shown[i].$1, DateTime.now().millisecondsSinceEpoch);
+                        _mine = false;
+                        onTap(shown[i].$1);
+                      }
                     },
                     child: Stack(clipBehavior: Clip.none, children: [
                       // the lens: a drop of glass that follows the finger, then rests as a quiet grey
                       AnimatedPositionedDirectional(
-                        duration: Duration(milliseconds: _touch ? 70 : (live ? 300 : 380)),
+                        duration: Duration(milliseconds: _fromAt != null ? 0 : (_touch ? 70 : (live ? 300 : 380))),
                         curve: _touch ? Curves.linear : (live ? Curves.easeOutCubic : Curves.easeOutBack),
                         start: start,
                         top: live ? -9 : 0,
@@ -1758,7 +1830,7 @@ class _NavPillState extends State<NavPill> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 2),
                           child: TweenAnimationBuilder<double>(
-                            tween: Tween<double>(end: live ? 1 : 0),
+                            tween: Tween<double>(begin: _wake, end: live ? 1 : 0),
                             duration: const Duration(milliseconds: 240),
                             curve: Curves.easeOut,
                             builder: (_, t, __) => CustomPaint(painter: _DropPainter(t, dark, cur >= 0)),
