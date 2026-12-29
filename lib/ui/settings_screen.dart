@@ -21,7 +21,7 @@ import 'notifications_screen.dart';
 import 'weekly_goals.dart';
 import 'app_icon.dart';
 import 'books.dart';
-import 'mushaf_lines.dart' show FacePage;
+import 'mushaf_lines.dart' show FaceMini;
 import '../services/cloud.dart';
 import 'common.dart';
 import 'durar.dart' show pickFace;
@@ -357,7 +357,6 @@ class SettingsScreen extends StatelessWidget {
 
   List<Widget> _lookPage(BuildContext context, AppSettings st) => [
         Padding(padding: const EdgeInsets.fromLTRB(14, 16, 14, 14), child: _themeDots(context, st)),
-        const Padding(padding: EdgeInsets.fromLTRB(14, 14, 14, 18), child: FacePage()),
       ];
 
   List<Widget> _lookFont(BuildContext context, AppSettings st) {
@@ -638,7 +637,6 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _themeDots(BuildContext context, AppSettings st) {
     // the silver page is a face of the light one; «أبيض» keeps whichever of the two light tones he reads in
-    const fill = [Color(0xFFFFFFFF), Color(0xFFF6EBD2), Color(0xFF111111), Color(0xFFFBFAF9)];
     const name = ['أبيض', 'ورقي', 'أسود', 'فضّي'];
     final now = st.silver ? 3 : st.theme.index;
     final dark = isDark(context);
@@ -664,22 +662,8 @@ class SettingsScreen extends StatelessWidget {
                 border: Border.all(color: t == now ? brown : Colors.transparent, width: 2),
               ),
               child: Column(children: [
-                // a little page of that colour, with its lines
-                Container(
-                  width: 40,
-                  height: 52,
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: fill[t],
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: const Color(0x22000000)),
-                    boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 2))],
-                  ),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    for (var k = 0; k < 4; k++)
-                      Container(height: 2, color: (t == 2 ? Colors.white : Colors.black).withValues(alpha: 0.35)),
-                  ]),
-                ),
+                // the mushaf's own page in that colour, very small; «أبيض» in whichever light tone he reads in
+                FaceMini(t == 0 ? (st.numOf('dayTone', 0) == 1 ? 1 : 0) : const [0, 2, 3, 4][t], width: 44),
                 const SizedBox(height: 8),
                 Text(tr(name[t]), style: TextStyle(fontSize: 13.5, fontWeight: t == now ? FontWeight.w800 : FontWeight.w600)),
               ]),

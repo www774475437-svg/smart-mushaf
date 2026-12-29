@@ -62,11 +62,11 @@ class Hints {
                   text: text,
                   icon: icon,
                   onClose: () {
+                    // a second press while it is going, or a press just as its page took it away: it is gone already
+                    if (!identical(_entry, e)) return;
                     e.remove();
-                    if (identical(_entry, e)) {
-                      _entry = null;
-                      _now = null;
-                    }
+                    _entry = null;
+                    _now = null;
                     Timer(const Duration(milliseconds: 900), () => _next(overlay));
                   },
                 ),

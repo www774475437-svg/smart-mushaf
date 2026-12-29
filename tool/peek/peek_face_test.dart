@@ -74,6 +74,9 @@ void main() {
         ),
       ));
       await t.runAsync(() async {
+        for (var f = 0; f < 5; f++) {
+          await precacheImage(AssetImage('assets/faces/$f.webp'), key.currentContext!);
+        }
         for (final n in ['frame/left', 'frame/mid', 'frame/crown', 'frame/right', 'surah_frame', 'surah_frame_night']) {
           await precacheImage(AssetImage('assets/images/$n.png'), key.currentContext!);
         }
@@ -90,6 +93,31 @@ void main() {
       expect(t.takeException(), isNull, reason: name);
     }
 
+    // FACES=1 takes the five small pictures anew (then: tool/faces.sh turns them into assets/faces)
+    if (Platform.environment['FACES'] == '1') {
+      AppFonts.surahNames = true;
+      final ay = QuranData.I.pageAyahs[2];
+      for (var i = 0; i < 5; i++) {
+        st.face = i;
+        await shot(
+            'faces_$i',
+            Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 390,
+                height: 640,
+                child: Builder(
+                  builder: (c) => MediaQuery(
+                    data: MediaQuery.of(c).copyWith(padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero),
+                    child: Material(child: MushafLinesPage(key: ValueKey('f$i'), page: 2, still: true, selectedG: ay[1], onLongPress: (_) {})),
+                  ),
+                ),
+              ),
+            ));
+      }
+      st.face = 0;
+    }
+
     Widget page(int p, {int? sel}) => Material(child: MushafLinesPage(key: ValueKey('$p${st.face}'), page: p, selectedG: sel, headLink: true, onLongPress: (_) {}));
     final jinn = QuranData.I.pageAyahs[572];
     for (var i = 0; i < 5; i++) {
@@ -101,7 +129,7 @@ void main() {
       for (var k = 0; k < 4; k++) {
         await t.pump(const Duration(milliseconds: 250));
       }
-      expect(find.byType(FacePage), findsOneWidget);
+      expect(find.byType(FaceMini), findsNWidgets(5));
       final to = (i + 1) % 5;
       await t.runAsync(() async {
         final img = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: 2);
@@ -122,7 +150,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await t.pump(const Duration(milliseconds: 300));
     }
-    expect(find.byType(FacePage), findsOneWidget);
+    expect(find.byType(FaceMini), findsNWidgets(4));
     await t.runAsync(() async {
       final img = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: 2);
       final d = await img.toByteData(format: ui.ImageByteFormat.png);

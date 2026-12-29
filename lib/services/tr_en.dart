@@ -2849,4 +2849,13 @@ const Map<String, String> kEnMore = {
   'وتفاسير مكتوبة بثلاثين لغة': 'and written tafsirs in thirty languages',
   'خط التفسير': 'Tafsir font',
   'ادخل مرة واحدة لتبيان القرآن والقرآن كروما معًا.': 'Sign in once for both Tibyan Al-Quran and Quran Chroma.',
+  'حصادك مع القرآن': 'Your harvest with the Quran',
+  'شاهد حصادك': 'See your harvest',
+  'حصاد القراءة': 'Reading harvest',
+  'التسميع من الحفظ': 'Recited from memory',
+  'أيام مع القرآن والذكر': 'Days with the Quran and dhikr',
+  'أكثر يوم قرأت فيه': 'Your best reading day',
+  'منذ بدأت مع تبيان': 'Since you began with Tibyan',
+  'نحو': 'About',
+  'هذه الأرقام من هاتفك وحده، ولا يراها أحد حتى تشاركها أنت.': 'These numbers are from your phone alone; no one sees them until you share them.',
 };

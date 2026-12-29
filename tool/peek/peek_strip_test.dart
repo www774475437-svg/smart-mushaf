@@ -17,6 +17,8 @@ import 'package:smart_mushaf/ui/arena.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/ui/durar.dart';
 import 'package:smart_mushaf/ui/durar_how.dart';
+import 'package:smart_mushaf/ui/harvest.dart';
+import 'package:smart_mushaf/services/use_time.dart';
 import 'package:smart_mushaf/ui/promo_strip.dart';
 
 /// The strip of cards at the head of «تصفح», the page of «درر» with its head that goes up with the
@@ -97,15 +99,41 @@ void main() {
     ];
     PromoStore.I.ads = [const StripAd(id: 'a9', title: 'جديد: الوضع الفضّي للمصحف', text: 'صفحة هادئة بحبر أسود وزخرفة رمادية، من خيارات القراءة.', button: 'جرّبه', note: 'جديد', art: 'bell', to: 'mushaf')];
 
+    // «حصادك مع القرآن»: nothing for one who has hardly begun; for the others its card and its page
+    final us = UserStore.I;
+    expect(Harvest.now().worth, isFalse);
+    for (var k = 0; k < 24; k++) {
+      final d = DateTime(2026, 12, 29 - k);
+      if (k == 9 || k == 17) continue;
+      us.dayPages[UserStore.dayKey(d)] = 4 + (k * 7) % 19;
+      if (k.isEven) us.dayStats[UserStore.dayKey(d)] = [0, 0, 2 + k % 3, 1];
+      us.dayDhikr[UserStore.dayKey(d)] = 30 + k;
+    }
+    us.memorized.addAll([114, 113, 112, 67]);
+    await t.runAsync(() => UseTime.I.start());
+    UseTime.I.ls = 12 * 3600 + 900;
+    final hv = Harvest.now();
+    expect((hv.pages, hv.days, hv.minutes, hv.surahs, hv.run, hv.since), (us.dayPages.values.fold<int>(0, (a, b) => a + b), 22, 735, 4, 9, DateTime(2026, 12, 6)));
+    expect(hv.worth, isTrue);
+    expect(PromoStore.I.stripIds().indexOf('harvest'), 1);
+    PromoStore.I.order = ['main', 'arena', 'durra', 'kalima', 'majlis'];
+    expect(PromoStore.I.stripIds().take(2), ['main', 'harvest']);
+    PromoStore.I.order = [];
+    Harvest.peek = true;
+    await show(() => const HarvestScreen(), high: 1100);
+    await snap('harvest_page');
+    await show(() => Scaffold(body: ListView(padding: const EdgeInsets.only(top: 60), children: [for (var k = 0; k < 3; k++) PromoStrip(onTab: (_) {}, still: k)])), high: 640);
+    await snap('harvest_card');
+
     // every card of the strip, one under another
     await show(() {
       DurarStore.I.all
         ..clear()
         ..addAll(quotes());
       return Scaffold(
-        body: ListView(padding: const EdgeInsets.only(top: 60), children: [for (var k = 0; k < 6; k++) PromoStrip(onTab: (_) {}, still: k)]),
+        body: ListView(padding: const EdgeInsets.only(top: 60), children: [for (var k = 0; k < 7; k++) PromoStrip(onTab: (_) {}, still: k)]),
       );
-    }, high: 1120);
+    }, high: 1300);
     await snap('strip_cards');
 
     await show(() => const Scaffold(body: DurarScreen()));

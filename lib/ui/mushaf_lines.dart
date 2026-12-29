@@ -861,50 +861,61 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   }
 }
 
-/// The page البقرة begins at, small and whole, in the face now chosen: under the buttons of the faces, so
-/// each is seen on a real page. It is the mushaf's own page, in the reading in use, with one ayah shaded as
-/// when it is recited; it does not turn and takes no touch.
-class FacePage extends StatelessWidget {
-  const FacePage({super.key});
+/// The page البقرة begins at, whole and very small, in one of the five faces (as [AppSettings.face] counts
+/// them): a picture of the mushaf's own page, taken from the app itself, one ayah shaded as when it is
+/// recited. It stands under the button of its face, so the colour is known before the button is pressed.
+class FaceMini extends StatelessWidget {
+  final int face;
+  final double width;
+  final bool on;
+  const FaceMini(this.face, {super.key, this.width = 46, this.on = false});
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: AppSettings.I,
-        builder: (context, _) {
-          if (!MushafLayout.I.ready) return const SizedBox.shrink();
-          final night = AppSettings.I.theme == ReadTheme.night;
-          final q = QuranData.I, ay = q.pageAyahs[2];
-          return Center(
-            child: Container(
-              width: 216,
-              height: 216 * 640 / 390,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: night ? null : const [BoxShadow(color: Color(0x24000000), blurRadius: 14, offset: Offset(0, 4))],
-              ),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: night ? Colors.white24 : const Color(0x1F000000), width: 0.8),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: FittedBox(
-                      child: SizedBox(
-                        width: 390,
-                        height: 640,
-                        child: MediaQuery(
-                          data: MediaQuery.of(context).copyWith(padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero, textScaler: TextScaler.noScaling),
-                          child: MushafLinesPage(page: 2, still: true, selectedG: ay.length > 1 ? ay[1] : null, onLongPress: (_) {}),
-                        ),
-                      ),
-                    ),
-                  ),
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final r = BorderRadius.circular(width * 0.13);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(width * 0.13 + 3.4),
+        border: Border.all(color: on ? accentOf(dark) : Colors.transparent, width: 1.6),
+      ),
+      child: Container(
+        width: width,
+        height: width * 640 / 390,
+        decoration: BoxDecoration(borderRadius: r, boxShadow: dark ? null : const [BoxShadow(color: Color(0x1F000000), blurRadius: 5, offset: Offset(0, 2))]),
+        foregroundDecoration: BoxDecoration(borderRadius: r, border: Border.all(color: dark ? Colors.white24 : const Color(0x24000000), width: 0.6)),
+        child: ClipRRect(borderRadius: r, child: Image.asset('assets/faces/$face.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium, excludeFromSemantics: true)),
+      ),
+    );
+  }
+}
+
+/// The five small pages in a row, each under its own button; a press on a page chooses it too.
+class FaceMinis extends StatelessWidget {
+  final int face;
+  final ValueChanged<int> onChanged;
+  const FaceMinis({super.key, required this.face, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => Padding(
+        // the buttons above stand this far inside their bar
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Row(children: [
+          for (var i = 0; i < 5; i++)
+            Expanded(
+              child: Pulse(
+                low: 0.94,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onChanged(i);
+                  },
+                  child: Center(child: LayoutBuilder(builder: (_, c) => FaceMini(i, width: (c.maxWidth - 10).clamp(34.0, 56.0), on: i == face))),
                 ),
               ),
             ),
-          );
-        },
+        ]),
       );
 }
 

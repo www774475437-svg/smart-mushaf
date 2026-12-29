@@ -2275,11 +2275,10 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
                   label: (i) => const ['نهاري', 'أبيض', 'ورقي', 'ليلي', 'فضّي'][i],
                   onChanged: (i) => st.face = i,
                 ),
-                const SizedBox(height: 14),
-                // the face chosen, on a real page
-                const FacePage(),
-                const SizedBox(height: 6),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
+                // under each button the mushaf's own page, very small, in that face
+                FaceMinis(face: st.face, onChanged: (i) => st.face = i),
+                const SizedBox(height: 12),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,

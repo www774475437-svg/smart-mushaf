@@ -16,7 +16,7 @@ const String _kOldTerms = 'تُعلن هنا الجائزة وآخر يوم وط
 
 /// The app's own cards in the strip: the developer's main card (the Umrah contest), the quote of the
 /// day, the arena, «كلمة في صورة» and «المقرأة».
-const List<String> kStripBuilt = ['main', 'durra', 'arena', 'kalima', 'majlis'];
+const List<String> kStripBuilt = ['main', 'harvest', 'durra', 'arena', 'kalima', 'majlis'];
 
 /// An announcement the developer wrote for the strip: its words, the mark drawn on it, where its
 /// button leads (a page of the app by its name, or a link), and its last day if he gave one.
@@ -108,7 +108,9 @@ class PromoStore extends ChangeNotifier {
       if (!out.contains(a.id)) out.insert(out.isEmpty ? 0 : 1, a.id);
     }
     for (final id in kStripBuilt) {
-      if (!out.contains(id)) id == 'main' ? out.insert(0, id) : out.add(id);
+      if (out.contains(id)) continue;
+      // «حصادك مع القرآن» stands for two weeks only: right after the first card, whatever order was saved
+      id == 'main' ? out.insert(0, id) : (id == 'harvest' ? out.insert(out.isEmpty ? 0 : 1, id) : out.add(id));
     }
     return out;
   }

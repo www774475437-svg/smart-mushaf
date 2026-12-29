@@ -795,7 +795,7 @@ class AskStore extends ChangeNotifier {
       } else if (off && !Cloud.I.isDev) {
         failed = 'off';
       } else {
-        final r = await http
+        Future<http.Response> put() => http
             .post(Uri.parse(_url),
                 headers: {'content-type': 'application/json', 'authorization': 'Bearer $token'},
                 body: jsonEncode({
@@ -806,6 +806,12 @@ class AskStore extends ChangeNotifier {
                   if (ctx.isNotEmpty) 'ctx': ctx,
                 }))
             .timeout(const Duration(seconds: 50));
+        var r = await put();
+        // the model behind the server was busy for a moment: asked once more before he is told of it
+        if (r.statusCode >= 500) {
+          await Future<void>.delayed(const Duration(milliseconds: 2500));
+          r = await put();
+        }
 
         Object? j;
         try {

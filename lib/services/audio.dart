@@ -387,7 +387,9 @@ class AudioCtl extends ChangeNotifier {
     if (reciter == null && !forceAyah && r.perAyah && AppSettings.I.repeatAyah <= 1) {
       // Prefer the continuous recording of the same reciter so the recitation sounds natural.
       final t = Reciters.I.timedFor(r);
-      if (t != null) {
+      final s = QuranData.I.ayahs[fromG].s;
+      // unless what he brought to his phone is this one, ayah by ayah: that is what plays, with no network
+      if (t != null && (!isSurahDownloaded(r, s) || isSurahDownloaded(t, s))) {
         await _playTimed(t, fromG, toG, continueAfter, fallback: true);
         return;
       }
@@ -598,10 +600,16 @@ class AudioCtl extends ChangeNotifier {
     notifyListeners();
     final t = await _loadTiming(r, s);
     if (k != _open) return;
-    if (t == null && fallback) {
+    // the surah is on the phone but its ayah times are not (brought before they were kept with it), and there
+    // is no network to ask for them: it is heard whole, as it is, rather than not at all
+    final kept = t == null && isSurahDownloaded(r, s);
+    final away = kept && !await _online();
+    if (k != _open) return;
+    if (t == null && fallback && !away) {
       await playRange(fromG, toG, continueAfter: continueAfter, forceAyah: true);
       return;
     }
+    if (kept) return _playKept(r, s, k);
     if (t == null) {
       await _failed(k, Exception('timing'), 'تعذّر تحميل توقيت الآيات لهذا القارئ', () => currentG = null);
       return;
@@ -648,6 +656,27 @@ class AudioCtl extends ChangeNotifier {
         currentG = null;
         _timing = null;
       });
+    }
+  }
+
+  /// A surah kept on the phone, from its beginning, without the light that follows its ayahs.
+  Future<void> _playKept(Reciter r, int s, int k) async {
+    _timing = null;
+    currentG = null;
+    surahPlaying = s;
+    notifyListeners();
+    try {
+      await player.stop();
+      await player.setLoopMode(AppSettings.I.repeatRange == 0 ? LoopMode.one : LoopMode.off);
+      await player.setSpeed(AppSettings.I.speed);
+      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: true, fromNet: false));
+      if (len != null) SurahDur.I.record(r, s, len);
+      if (k != _open) return;
+      _opening = false;
+      player.play();
+    } catch (e) {
+      if (k != _open) return;
+      await _failed(k, e, 'تعذّر تشغيل السورة', () => surahPlaying = null);
     }
   }
 
@@ -1102,6 +1131,8 @@ class AudioCtl extends ChangeNotifier {
             client.close();
           }
         }
+        // the times of its ayahs are kept beside it, so that without a network it follows them as it does with one
+        if (r.timed) await _loadTiming(r, s);
       }
     } catch (e) {
       error = await _why(e, 'تعذّر تنزيل السورة');

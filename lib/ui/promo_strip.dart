@@ -15,6 +15,7 @@ import 'ask.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar.dart' show DurarAvatar, DurraScreen;
+import 'harvest.dart';
 import 'kalima.dart';
 import 'khatma.dart';
 import 'page_route.dart';
@@ -26,6 +27,7 @@ import 'umrah.dart';
 /// The names of the strip's own cards, as the developer reads them in his box.
 const Map<String, String> kStripNames = {
   'main': 'بطاقة الإعلان (مسابقة العمرة)',
+  'harvest': 'حصادك مع القرآن',
   'durra': 'درّة اليوم',
   'arena': 'ميدان الحفظ',
   'kalima': 'كلمة في صورة',
@@ -379,6 +381,11 @@ class _PromoStripState extends State<PromoStrip> {
         final note = !ad.umrah || ad.daysLeft == null ? '' : (ad.daysLeft! > 0 ? '${tr('بقي')} ${ar(ad.daysLeft!)} ${tr('يومًا')}' : tr('انتهت المسابقة'));
         return _Card(id, ad.title, ad.text, ad.button.isEmpty ? tr('التفاصيل') : ad.button, note, () => ad.umrah ? _go(const UmrahScreen()) : _link(ad.link.trim()),
             kaaba: ad.umrah, art: ad.umrah ? null : const StripArt('bell'));
+      case 'harvest':
+        if (!Harvest.season) return null;
+        final h = Harvest.now();
+        if (!h.worth) return null;
+        return _Card(id, tr('حصادك مع القرآن'), h.line, tr('شاهد حصادك'), '', () => _go(const HarvestScreen()), art: StripArt._lift(const HarvestMark()));
       case 'durra':
         if (!kDurarOn) return null;
         final d = quoteOfDay();
