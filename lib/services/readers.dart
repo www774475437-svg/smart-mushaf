@@ -74,9 +74,6 @@ class Readers with WidgetsBindingObserver {
       // came by the developer's own link and was counted for it: said before the version, so he knows his guests
       final from = p.getString('refFrom') ?? '';
       final guest = p.getBool('refCounted') == true && p.getBool('refTaken') != true && isDevMark(from);
-      // and whether he stayed: he opened it on two different days, the second no sooner than twenty hours after
-      // the first opening, so one who installs it for a moment and deletes it is not counted for the link
-      final stayed = guest && UseTime.I.days >= 2 && now - (p.getInt('refFirst') ?? now) >= 20 * 3600000;
       // never cut a letter in two (a face or a sign made of two halves)
       String cut(String s, int n) {
         if (s.length <= n) return s;
@@ -90,7 +87,7 @@ class Readers with WidgetsBindingObserver {
         'n': inn ? cut(DurarStore.I.shownName, 40) : '',
         'o': kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase(),
         'm': cut(await ErrLog.phone(), 80),
-        'v': cut(guest ? '@$from${stayed ? '+' : ''} $ver' : ver, 24),
+        'v': cut(guest ? '@$from $ver' : ver, 24),
         'f': first,
         'l': arenaDay(),
         'at': now,
@@ -226,16 +223,6 @@ class DevGuests extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// How many of those who came by the link of this mark stayed with the app (a plus stands after the mark on
-  /// their papers). Counted by the server itself: one read. -1 where it could not be brought.
-  static Future<int> stayed(String mark) async {
-    try {
-      return (await FirebaseFirestore.instance.collection('use').where('v', isGreaterThanOrEqualTo: '@$mark+').where('v', isLessThan: '@$mark,').count().get()).count ?? 0;
-    } catch (_) {
-      return -1;
-    }
-  }
-
   /// All who came by the link of this mark and can be named or numbered, the last seen first.
   static List<ReaderUse>? peek;
   Future<List<ReaderUse>> list(String mark) async {
@@ -243,7 +230,7 @@ class DevGuests extends ChangeNotifier {
     await load(fresh: true);
     final c = FirebaseFirestore.instance.collection('use');
     final out = <String, ReaderUse>{};
-    final q = await c.where('v', isGreaterThanOrEqualTo: '@$mark ').where('v', isLessThan: '@$mark,').get();
+    final q = await c.where('v', isGreaterThanOrEqualTo: '@$mark ').where('v', isLessThan: '@$mark!').get();
     for (final d in q.docs) {
       out[d.id] = ReaderUse.of(d.id, d.data());
     }
@@ -297,7 +284,7 @@ class ReaderUse {
 
   static int _n(Object? v) => v is num ? v.toInt() : 0;
   static int _i(Object? v) => _n(v);
-  static final _v = RegExp(r'^@([a-z0-9]+)\+?\s?(.*)$');
+  static final _v = RegExp(r'^@([a-z0-9]+)\s?(.*)$');
   static ReaderUse of(String id, Map<String, dynamic> m) => ReaderUse(
         id: id,
         uid: '${m['u'] ?? ''}',
