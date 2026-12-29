@@ -26,8 +26,10 @@ for l in open(ROOT + '/tool/i18n/keys.tsv', encoding='utf-8'):
         KEYS.append((r[0], r[1], r[2], int(r[3])))
 last = lambda pre: max((k for k, *_ in KEYS if re.fullmatch(pre + r'_\d+', k)), key=lambda k: int(k.rsplit('_', 1)[1]))
 NEWS, PLAY_NEWS = last('news'), last('play_news')
+# الكلمات المفتاحية الأحدث (keywords_N تُزاد من آخر القائمة)؛ وما لم يترجمه المحرّك بعد يبقى على ترجمة الكلمات السابقة لا الإنجليزية
+KW = max((k for k, *_ in KEYS if re.fullmatch(r'keywords_\d+', k)), key=lambda k: int(k.rsplit('_', 1)[1]), default='keywords')
 SHOTS = [a['shot'] for a in json.load(open(ROOT + '/tool/store_art.json', encoding='utf-8'))]
-FIELDS = ['subtitle', 'promo', 'keywords', 'short', 'full', NEWS, PLAY_NEWS, 'banner_tag', 'holy_quran'] + ['cap_' + s for s in SHOTS]
+FIELDS = ['subtitle', 'promo', KW, 'short', 'full', NEWS, PLAY_NEWS, 'banner_tag', 'holy_quran'] + ['cap_' + s for s in SHOTS]
 
 
 # كتابة كل لغة: ترجمة جاءت بحروف لغة أخرى (لاوية بحروف تايلندية، كنادية فيها عربية وهندية) ليست ترجمتها، فلا تُرفع
@@ -116,7 +118,7 @@ def main():
             p = {} if all(h.get(f) and len(h[f]) <= mx[f] for f in FIELDS) else pack(c)
             p.update(h)
             for f in FIELDS:
-                v = (p.get(f) or '').strip()
+                v = (p.get(f) or (p.get('keywords') if f == KW else '') or '').strip()
                 if v and len(v) <= mx[f]:
                     src[f] = v
                     n += 1
@@ -126,7 +128,7 @@ def main():
                 # صفحة اللغة تُفتح حين تكتمل نصوصها كلها إلا واحداً أو اثنين، وعناوين صورها العشر الأولى كلها
                 'ready': n >= len(FIELDS) - 2 and ncap >= 10,
                 'title': 'تبيان القرآن' if c == 'ar' else NAME, 'subtitle': src['subtitle'], 'promo': src['promo'],
-                'keywords': src['keywords'], 'short': src['short'], 'full': src['full'], 'news': src[NEWS], 'play_news': src[PLAY_NEWS],
+                'keywords': src[KW], 'short': src['short'], 'full': src['full'], 'news': src[NEWS], 'play_news': src[PLAY_NEWS],
                 'banner_tag': src['banner_tag'], 'holy_quran': src['holy_quran'], 'caps': caps}
         if c not in ('ar', 'en') and T[c]['ready']:
             said = ' '.join([T[c]['subtitle'], T[c]['promo'], T[c]['short']] + list(caps.values()))

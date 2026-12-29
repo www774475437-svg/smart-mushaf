@@ -63,22 +63,25 @@ rel = {'versionCodes': [str(vc)], 'status': STATUS, 'releaseNotes': notes}
 if name:
     rel['name'] = name
 # the page itself: name, short line, the store pictures and the wide picture at the head
-if os.environ.get('LISTING') == '1':
+# LISTING=1: the words and the pictures; LISTING=2: the words alone (name, short line, full description), the pictures left as they are
+if os.environ.get('LISTING') in ('1', '2'):
     import glob
     title = open('tool/store/name.txt', encoding='utf-8').read().strip()
     short = open('tool/store/play_short.txt', encoding='utf-8').read().strip()
     # the Arabic page alone: the pages of the other languages have their own words and pictures (tool/world),
     # and writing the Arabic name and pictures over them would undo them
     langs = ['ar']
-    shots = sorted(glob.glob('art/play_[0-9]*.png'))[:8]  # Google keeps 8 at most
+    full = open('tool/store/description.txt', encoding='utf-8').read().strip()
+    assert len(title) <= 30 and len(short) <= 80 and len(full) <= 4000
+    shots = sorted(glob.glob('art/play_[0-9]*.png'))[:8] if os.environ.get('LISTING') == '1' else []  # Google keeps 8 at most
     for lang in langs:
-        ok(s.patch(f'{B}/edits/{edit}/listings/{lang}', json={'title': title, 'shortDescription': short}), f'title and short line {lang}')
+        ok(s.patch(f'{B}/edits/{edit}/listings/{lang}', json={'title': title, 'shortDescription': short, 'fullDescription': full}), f'title, short line and description {lang}')
         up = f'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}/edits/{edit}/listings/{lang}'
         if shots:
             ok(s.delete(f'{B}/edits/{edit}/listings/{lang}/phoneScreenshots'), f'old pictures removed {lang}')
             for f in shots:
                 ok(s.post(f'{up}/phoneScreenshots?uploadType=media', data=open(f, 'rb').read(), headers={'Content-Type': 'image/png'}), f'picture {os.path.basename(f)} {lang}')
-        if os.path.exists('art/play_banner.png'):
+        if os.environ.get('LISTING') == '1' and os.path.exists('art/play_banner.png'):
             s.delete(f'{B}/edits/{edit}/listings/{lang}/featureGraphic')
             ok(s.post(f'{up}/featureGraphic?uploadType=media', data=open('art/play_banner.png', 'rb').read(), headers={'Content-Type': 'image/png'}), f'wide picture {lang}')
 ok(s.put(f'{B}/edits/{edit}/tracks/{TRACK}', json={'track': TRACK, 'releases': [rel]}), f'put on {TRACK} as {STATUS}')

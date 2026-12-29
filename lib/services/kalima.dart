@@ -17,9 +17,9 @@ import '../data/quran.dart';
 /// The pictures are not inside the app: they stand on the app's own store at Cloudflare, with the faces of
 /// living beings in them veiled before they were put there, and each is brought when it is first looked at
 /// and kept on the phone. The list of their words is inside the app, so a word is found with no internet.
-/// The section is for now only in the builds he tries himself on the iPhone (TestFlight).
-const bool _storeBuild = String.fromEnvironment('STORE') == '1' || bool.fromEnvironment('STORE');
-bool get kKalimaOn => KalimaStore.debugOn || (!_storeBuild && defaultTargetPlatform == TargetPlatform.iOS);
+/// The section was first only in the builds he tried himself on the iPhone (TestFlight); from 2026-12-28 it
+/// is for everyone, on the iPhone and on Android (he asked for it in the public update). Not on the website.
+bool get kKalimaOn => KalimaStore.debugOn || !kIsWeb;
 
 /// Where the pictures stand ('<base><id>.jpg').
 const String kKalimaBase = 'https://kalima.tibyanalquran.com/';
