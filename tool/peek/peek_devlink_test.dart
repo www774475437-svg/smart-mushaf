@@ -130,6 +130,8 @@ void main() {
     expect(l[0].ver, '1.0.22');
     expect(l[0].via, 'mutawwirk7x');
     expect(l[2].ver, '1.0.22');
+    final kept = ReaderUse.of('e', {'v': '@mutawwirk7x+ 2026.12.75'});
+    expect((kept.via, kept.ver), ('mutawwirk7x', '2026.12.75'));
     expect(isDevMark('mutawwirk7x'), isTrue);
     expect(isDevMark('mutawwirk7'), isFalse);
     expect(l[0].streak(day), 3);

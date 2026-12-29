@@ -83,13 +83,13 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
   String get _mark => widget.mark;
   bool get _main => _mark == kDevMark;
 
-  /// The presses, the phones and those who joined, for each of his named links.
-  Map<String, (int, int, int)> _of = const {};
+  /// The presses, the phones, those who joined and those of them who stayed two days, for each of his named links.
+  Map<String, (int, int, int, int)> _of = const {};
   static const _days = 14;
   int _tab = 0;
   LinkTree? _tree;
   final _open = <String>{};
-  int _people = 0, _joined = 0, _all = 0, _back = 0;
+  int _people = 0, _joined = 0, _stay = 0, _all = 0, _back = 0;
 
   /// The presses of the last two weeks: the beginning of the hour (his own time) and how many.
   Map<DateTime, int> _hours = const {};
@@ -115,7 +115,8 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
       _all = 128;
       _people = 97;
       _joined = 14;
-      _of = {for (final (i, e) in DevLinks.I.all.indexed) e.$1: (40 - i * 13, 31 - i * 11, 6 - i * 2)};
+      _stay = 9;
+      _of = {for (final (i, e) in DevLinks.I.all.indexed) e.$1: (40 - i * 13, 31 - i * 11, 6 - i * 2, 4 - i * 2)};
       _loading = false;
       return;
     }
@@ -140,14 +141,15 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
       final db = FirebaseFirestore.instance;
       final us = await db.collection('umrah').get(fresh), bs = await db.collection('umrahBy').get(fresh);
       final tree = LinkTree.build([for (final d in us.docs) (d.id, d.data())], [for (final d in bs.docs) (d.id, d.data())], _mark);
-      final of = <String, (int, int, int)>{};
+      final stay = await DevGuests.stayed(_mark);
+      final of = <String, (int, int, int, int)>{};
       if (_main) {
         await DevLinks.I.load();
         await Future.wait([
           for (final e in DevLinks.I.all)
             () async {
               final x = (await refs.doc(e.$1).get(fresh)).data(), y = (await refs.doc('${e.$1}-all').get(fresh)).data();
-              of[e.$1] = (_num(y, 'o'), _num(x, 'o'), _num(x, 'j'));
+              of[e.$1] = (_num(y, 'o'), _num(x, 'o'), _num(x, 'j'), await DevGuests.stayed(e.$1));
             }(),
         ]);
       }
@@ -157,6 +159,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
         _tree = tree;
         _people = _num(a, 'o');
         _joined = _num(a, 'j');
+        _stay = stay;
         _all = _num(b, 'o');
         _hours = h;
         _loading = _failed = false;
@@ -261,6 +264,27 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
     ];
   }
 
+  static String _n(int n) => n < 0 ? '-' : ar(n);
+
+  /// The number a link is judged by: those who came by it and opened the app on two different days.
+  Widget _stayed(BuildContext context) => SoftCard(
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Row(children: [
+          const Icon(Sf.verified_rounded, color: kGuestGreen, size: 26),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('المحسوبون لهذا الرابط'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(tr('من فتح التطبيق في يومين مختلفين. ومن نزّله ثم حذفه لا يُحسب.'), style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(context))),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Text(_loading ? ' ' : (_failed ? '-' : _n(_stay)), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.2, color: kGuestGreen)),
+        ]),
+      );
+
   Widget _box(IconData icon, int n, String label, {VoidCallback? onTap}) => Expanded(
         child: SoftCard(
           radius: 22,
@@ -313,7 +337,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
     final m = await DevLinks.I.save(n);
     if (!mounted) return;
     if (m == null) return toast(context, tr('تعذّر الحفظ. تأكد من اتصال الشبكة.'));
-    setState(() => _of = {..._of, m: (0, 0, 0)});
+    setState(() => _of = {..._of, m: (0, 0, 0, 0)});
     _openLink(m);
   }
 
@@ -373,13 +397,13 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(e.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-                    Text('${ar(_of[e.$1]?.$1 ?? 0)} ${tr('ضغطة')} • ${ar(_of[e.$1]?.$2 ?? 0)} ${tr('فتحوه')}', style: TextStyle(fontSize: 12.5, color: soft)),
+                    Text('${ar(_of[e.$1]?.$1 ?? 0)} ${tr('ضغطة')} • ${ar(_of[e.$1]?.$2 ?? 0)} ${tr('فتحوه')} • ${ar(_of[e.$1]?.$3 ?? 0)} ${tr('انضموا')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
                   ]),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(color: kGuestGreen.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(14)),
-                  child: Text('${tr('انضموا')} ${ar(_of[e.$1]?.$3 ?? 0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: kGuestGreen)),
+                  child: Text('${tr('بقوا')} ${_n(_of[e.$1]?.$4 ?? 0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: kGuestGreen)),
                 ),
                 const SizedBox(width: 4),
                 Icon(Sf.chevron_left_rounded, size: 18, color: soft),
@@ -421,6 +445,8 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
             const SizedBox(width: 10),
             _box(Sf.group_add_rounded, _joined, 'انضموا', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevGuestsScreen(joined: _joined, mark: _mark)))),
           ]),
+          const SizedBox(height: 10),
+          _stayed(context),
           const SizedBox(height: 14),
           SoftCard(
             radius: 24,

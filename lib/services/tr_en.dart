@@ -2758,4 +2758,7 @@ const Map<String, String> kEnMore = {
   'من مشروع «القرآن الكريم: كلمة في صورة»': 'From the project “The Quran: a word in a picture”',
   'تعذّر إحضار الصورة. تأكد من الإنترنت.': 'Could not bring the picture. Check the internet.',
   'هذه الصور من مشروع «القرآن الكريم: كلمة في صورة»، وهي عمل أصحابه، ونُشرت هنا بإذنهم. والمشروع مفتوح للجميع بشرط أن يُذكر اسمه.': 'These pictures are from the project “The Quran: a word in a picture”. They are the work of its owners and are shown here with their permission. The project is open to all on condition that its name is mentioned.',
+  'بقوا': 'Stayed',
+  'المحسوبون لهذا الرابط': 'Counted for this link',
+  'من فتح التطبيق في يومين مختلفين. ومن نزّله ثم حذفه لا يُحسب.': 'Those who opened the app on two different days. One who installs it and deletes it is not counted.',
 };
