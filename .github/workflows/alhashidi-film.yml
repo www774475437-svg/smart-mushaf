@@ -5,7 +5,7 @@ name: Alhashidi explaining film
 on:
   workflow_dispatch:
     inputs:
-      scenes: { description: which scenes, default: '[2,3,4]' }
+      scenes: { description: which scenes, default: '[3]' }
 
 jobs:
   film:
@@ -14,7 +14,7 @@ jobs:
     permissions: { contents: read }
     strategy:
       fail-fast: false
-      matrix: { scene: '${{ fromJSON(inputs.scenes) }}' }
+      matrix: { scene: '${{ fromJSON(inputs.scenes) }}', cores: [4, 3, 2] }
     env: { SCENES: '${{ matrix.scene }}', SLOW: '3' }
     steps:
       - run: git clone -q --depth 1 -b film https://github.com/www774475437-svg/alhashidi app
@@ -53,7 +53,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_4
-          cores: 4
+          cores: ${{ matrix.cores }}
           ram-size: 4096M
           disk-size: 6G
           working-directory: app
@@ -64,4 +64,4 @@ jobs:
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'alhashidi-film-${{ matrix.scene }}', path: app/film/out, retention-days: 3 }
+        with: { name: 'alhashidi-film-${{ matrix.scene }}-${{ matrix.cores }}', path: app/film/out, retention-days: 3 }
