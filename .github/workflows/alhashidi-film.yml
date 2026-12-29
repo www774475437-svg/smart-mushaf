@@ -5,14 +5,17 @@ name: Alhashidi explaining film
 on:
   workflow_dispatch:
     inputs:
-      scenes: { description: which scenes, default: '1234' }
+      scenes: { description: which scenes, default: '[2,3,4]' }
 
 jobs:
   film:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 40
     permissions: { contents: read }
-    env: { SCENES: '${{ inputs.scenes }}', SLOW: '3' }
+    strategy:
+      fail-fast: false
+      matrix: { scene: '${{ fromJSON(inputs.scenes) }}' }
+    env: { SCENES: '${{ matrix.scene }}', SLOW: '3' }
     steps:
       - run: git clone -q --depth 1 -b film https://github.com/www774475437-svg/alhashidi app
       - run: |
@@ -61,4 +64,4 @@ jobs:
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: alhashidi-film, path: app/film/out, retention-days: 3 }
+        with: { name: 'alhashidi-film-${{ matrix.scene }}', path: app/film/out, retention-days: 3 }
