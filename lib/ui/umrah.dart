@@ -1662,7 +1662,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
       case 3:
         // who has reached the draw is listed for the readers in the contest's last week alone (seven days
         // before its last day, and on until the names are drawn): before that the participants stand alone
-        return [if ((PromoStore.I.daysLeft ?? 99) <= 7) _People(inDraw: true, code: _code), _People(all: true, code: _code)];
+        return [if ((PromoStore.I.daysLeft ?? 99) <= 14 || Cloud.I.isDev) _People(inDraw: true, code: _code), _People(all: true, code: _code)];
       default:
         return [
           const SizedBox(height: 10),

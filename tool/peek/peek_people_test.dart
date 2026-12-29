@@ -112,13 +112,13 @@ void main() {
         await t.pump(const Duration(milliseconds: 150));
       }
       await save(dark ? 'people_all_dark' : 'people_all');
-      // before the contest's last week the list of those in the draw is kept back: his guests show once, in «المشاركون»
+      // before the contest's last two weeks the list of those in the draw is kept back (the developer alone sees it): his guests show once, in «المشاركون»
       expect(find.text('دخلوا السحب'), findsNothing);
       expect(find.text('انضم عن طريقك'), findsNWidgets(2));
     }
-    // in its last week the list of those in the draw comes out, above the participants
+    // in its last two weeks the list of those in the draw comes out, above the participants
     final was = PromoStore.I.ends;
-    final near = DateTime.now().add(const Duration(days: 5));
+    final near = DateTime.now().add(const Duration(days: 12));
     PromoStore.I.ends = '${near.year}-${near.month.toString().padLeft(2, '0')}-${near.day.toString().padLeft(2, '0')}';
     await umrah('x', dark: false);
     await t.drag(find.byType(ListView).first, const Offset(0, -420));
