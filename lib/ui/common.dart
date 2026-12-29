@@ -377,7 +377,7 @@ Color rowTint(IconData icon) {
 /// The frost behind a pane of glass. On a weak phone (see [Lite]) it is not drawn: the pane stands on a
 /// plain face of the app's own colour instead, in the same shape. The tree keeps one shape either way,
 /// so a pane that turns light while open loses nothing of what is in it.
-class Frost extends StatelessWidget {
+class Frost extends StatefulWidget {
   final double sigma;
   final Widget child;
 
@@ -388,13 +388,57 @@ class Frost extends StatelessWidget {
   final bool veil;
   const Frost({super.key, required this.sigma, required this.child, this.dark, this.veil = false});
   @override
+  State<Frost> createState() => _FrostState();
+}
+
+class _FrostState extends State<Frost> {
+  /// The coming and going of the window or sheet this pane belongs to, where it belongs to one.
+  Animation<double>? _way;
+  bool _moving = false;
+
+  static bool _runs(AnimationStatus s) => s == AnimationStatus.forward || s == AnimationStatus.reverse;
+
+  void _onWay(AnimationStatus s) {
+    final m = _runs(s);
+    if (m != _moving && mounted) setState(() => _moving = m);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // a window or a sheet on its way in or out is redrawn many times a second, and frosting what lies
+    // behind it each time is the heaviest drawing in the app: while it moves it wears a plain face, and
+    // takes its frost the moment it rests. Panes that belong to a page (the bars, the round buttons) are
+    // not touched by this.
+    final r = ModalRoute.of(context);
+    final a = r is PopupRoute ? r.animation : null;
+    if (identical(a, _way)) return;
+    _way?.removeStatusListener(_onWay);
+    _way = a;
+    a?.addStatusListener(_onWay);
+    _moving = a != null && _runs(a.status);
+  }
+
+  @override
+  void dispose() {
+    _way?.removeStatusListener(_onWay);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
         valueListenable: Lite.on,
-        child: child,
-        builder: (context, lite, child) => ColoredBox(
-          color: lite && !veil ? ((dark ?? isDark(context)) ? const Color(0xFF242427) : const Color(0xFFF3F3F6)) : const Color(0x00000000),
-          child: BackdropFilter(enabled: !lite, filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma), child: child),
-        ),
+        child: widget.child,
+        builder: (context, lite, child) {
+          final night = widget.dark ?? isDark(context);
+          final plain = lite
+              ? (night ? const Color(0xFF242427) : const Color(0xFFF3F3F6))
+              : (_moving ? (night ? const Color(0xEB242427) : const Color(0xEBF3F3F6)) : const Color(0x00000000));
+          return ColoredBox(
+            color: widget.veil ? const Color(0x00000000) : plain,
+            child: BackdropFilter(enabled: !lite && !_moving, filter: ImageFilter.blur(sigmaX: widget.sigma, sigmaY: widget.sigma), child: child),
+          );
+        },
       );
 }
 

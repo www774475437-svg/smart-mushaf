@@ -192,6 +192,9 @@ class AudioCtl extends ChangeNotifier {
     await _dropSwappedHajuri();
     await prepArt();
     player.currentIndexStream.listen((i) {
+      // while another recitation is being opened, the sound still in the player is the one being left:
+      // where it stands says nothing of the ayah he asked for
+      if (_opening) return;
       if (i != null && i >= 0 && i < _queue.length) {
         currentG = _queue[i];
         notifyListeners();
@@ -204,7 +207,9 @@ class AudioCtl extends ChangeNotifier {
         .createPositionStream(steps: 1 << 20, minPeriod: const Duration(milliseconds: 30), maxPeriod: const Duration(milliseconds: 50))
         .listen((pos) {
       final t = _timing;
-      if (t == null || !active) return;
+      // while another recitation is being opened (its file and timings are on their way), the old sound
+      // still runs: its place must not light its ayah again, nor carry the mushaf back to its page
+      if (t == null || !active || _opening) return;
       final ms = pos.inMilliseconds + kSoundLead;
       if (_stopAtMs != null && ms - kSoundLead >= _stopAtMs!) {
         if (_loopFromMs != null) {

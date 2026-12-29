@@ -83,17 +83,46 @@ class StripArt extends StatelessWidget {
           child: Transform.rotate(angle: -0.06, child: Image.asset('assets/images/book.png', width: 82, filterQuality: FilterQuality.medium)),
         );
       case 'durar':
-        return _lift(Container(
-          width: w,
-          height: h,
-          decoration: BoxDecoration(borderRadius: r, gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFFBF1), Color(0xFFEFE2C6)])),
-          padding: const EdgeInsets.all(3),
-          child: Container(
-            alignment: Alignment.center,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(w * 0.05), border: Border.all(color: _gold2.withValues(alpha: 0.75), width: 0.8)),
-            child: const Text('دُرَر', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 25, fontWeight: FontWeight.w700, height: 1.15, color: Color(0xFF3A2C14))),
+        // a leaf of fine paper in a gilt frame, the word in gold ink, and three pearls under it
+        const pearl = DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(center: Alignment(-0.35, -0.45), radius: 0.95, colors: [Color(0xFFFFFFFF), Color(0xFFF3E9D2), Color(0xFFC9B48A)], stops: [0, 0.55, 1]),
+            boxShadow: [BoxShadow(color: Color(0x553A2C14), blurRadius: 1.5, offset: Offset(0, 0.8))],
           ),
-        ));
+          child: SizedBox(width: 5.2, height: 5.2),
+        );
+        Widget rule(bool left) => Container(
+              width: 13,
+              height: 0.8,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: left ? [_gold2.withValues(alpha: 0), _gold2] : [_gold2, _gold2.withValues(alpha: 0)]),
+              ),
+            );
+        return _lift(
+            Container(
+              width: 84,
+              height: 84 / 1.5,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFFDF6), Color(0xFFF4E8CC), Color(0xFFE6D3A8)], stops: [0, 0.6, 1]),
+                border: Border.all(color: _gold2, width: 1),
+              ),
+              padding: const EdgeInsets.all(2.4),
+              child: Container(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(3.5), border: Border.all(color: _gold2.withValues(alpha: 0.85), width: 0.6)),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: (b) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF9A6E1E), Color(0xFF5A3C10), Color(0xFF2E1F0A)], stops: [0, 0.55, 1]).createShader(b),
+                    child: const Text('دُرَر', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 28, fontWeight: FontWeight.w700, height: 1.05, color: Colors.white)),
+                  ),
+                  const SizedBox(height: 1),
+                  Row(mainAxisSize: MainAxisSize.min, children: [rule(true), const SizedBox(width: 3), pearl, const SizedBox(width: 3), pearl, const SizedBox(width: 3), pearl, const SizedBox(width: 3), rule(false)]),
+                ]),
+              ),
+            ),
+            blur: 12);
       case 'kalima':
         return _lift(Container(
           width: w,
