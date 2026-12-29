@@ -1654,7 +1654,7 @@ class _PaperPaint extends CustomPainter {
       canvas.scale(-1, 1);
     }
     final night = ThemeData.estimateBrightnessForColor(bg) == Brightness.dark;
-    final shade = night ? Colors.white : const Color(0xFF6B5433);
+    final shade = night ? Colors.white : (AppSettings.I.silver ? const Color(0xFF555555) : const Color(0xFF6B5433));
     // the leaves under this one are more on the side with more of the book left
     final left = right ? page / 604 : 1 - page / 604;
     final n = 3 + (4 * left).round();
@@ -2133,16 +2133,17 @@ Future<void> showReadingOptions(BuildContext context, {VoidCallback? onAutoChang
               children: [
                 Text(tr('الوضع'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                // four faces: the sugar day (the default), the app's earlier white, paper and night
+                // five faces: the sugar day (the default), the app's earlier white, paper, night and silver
                 Seg<int>(
-                  values: const [0, 1, 2, 3],
-                  selected: st.theme == ReadTheme.day ? (st.numOf('dayTone', 0) == 1 ? 1 : 0) : (st.theme == ReadTheme.paper ? 2 : 3),
-                  label: (i) => const ['نهاري', 'أبيض', 'ورقي', 'ليلي'][i],
-                  onChanged: (i) {
-                    if (i < 2) st.setNum('dayTone', i);
-                    st.theme = i < 2 ? ReadTheme.day : (i == 2 ? ReadTheme.paper : ReadTheme.night);
-                  },
+                  values: const [0, 1, 2, 3, 4],
+                  selected: st.face,
+                  label: (i) => const ['نهاري', 'أبيض', 'ورقي', 'ليلي', 'فضّي'][i],
+                  onChanged: (i) => st.face = i,
                 ),
+                const SizedBox(height: 14),
+                // the face chosen, on a real page
+                const FacePage(),
+                const SizedBox(height: 6),
                 const SizedBox(height: 10),
                 ListTile(
                   contentPadding: EdgeInsets.zero,

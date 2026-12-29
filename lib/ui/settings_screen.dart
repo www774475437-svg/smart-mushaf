@@ -21,6 +21,7 @@ import 'notifications_screen.dart';
 import 'weekly_goals.dart';
 import 'app_icon.dart';
 import 'books.dart';
+import 'mushaf_lines.dart' show FacePage;
 import '../services/cloud.dart';
 import 'common.dart';
 import 'durar.dart' show pickFace;
@@ -356,6 +357,7 @@ class SettingsScreen extends StatelessWidget {
 
   List<Widget> _lookPage(BuildContext context, AppSettings st) => [
         Padding(padding: const EdgeInsets.fromLTRB(14, 16, 14, 14), child: _themeDots(context, st)),
+        const Padding(padding: EdgeInsets.fromLTRB(14, 14, 14, 18), child: FacePage()),
       ];
 
   List<Widget> _lookFont(BuildContext context, AppSettings st) {
@@ -592,15 +594,23 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Widget _themeDots(BuildContext context, AppSettings st) {
-    const fill = {ReadTheme.day: Color(0xFFFFFFFF), ReadTheme.paper: Color(0xFFF6EBD2), ReadTheme.night: Color(0xFF111111)};
-    const name = {ReadTheme.day: 'أبيض', ReadTheme.paper: 'ورقي', ReadTheme.night: 'أسود'};
+    // the silver page is a face of the light one; «أبيض» keeps whichever of the two light tones he reads in
+    const fill = [Color(0xFFFFFFFF), Color(0xFFF6EBD2), Color(0xFF111111), Color(0xFFFBFAF9)];
+    const name = ['أبيض', 'ورقي', 'أسود', 'فضّي'];
+    final now = st.silver ? 3 : st.theme.index;
     final dark = isDark(context);
     final brown = accentOf(dark);
     return Row(children: [
-      for (final t in ReadTheme.values)
+      for (var t = 0; t < 4; t++)
         Expanded(
           child: GestureDetector(
-            onTap: () => st.theme = t,
+            onTap: () {
+              if (t == 0 && st.numOf('dayTone', 0) != 2) {
+                st.theme = ReadTheme.day;
+              } else {
+                st.face = const [0, 2, 3, 4][t];
+              }
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               margin: const EdgeInsets.symmetric(horizontal: 5),
@@ -608,7 +618,7 @@ class SettingsScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: dark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF6F5F1),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: t == st.theme ? brown : Colors.transparent, width: 2),
+                border: Border.all(color: t == now ? brown : Colors.transparent, width: 2),
               ),
               child: Column(children: [
                 // a little page of that colour, with its lines
@@ -624,11 +634,11 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     for (var k = 0; k < 4; k++)
-                      Container(height: 2, color: (t == ReadTheme.night ? Colors.white : Colors.black).withValues(alpha: 0.35)),
+                      Container(height: 2, color: (t == 2 ? Colors.white : Colors.black).withValues(alpha: 0.35)),
                   ]),
                 ),
                 const SizedBox(height: 8),
-                Text(tr(name[t]!), style: TextStyle(fontSize: 13.5, fontWeight: t == st.theme ? FontWeight.w800 : FontWeight.w600)),
+                Text(tr(name[t]), style: TextStyle(fontSize: 13.5, fontWeight: t == now ? FontWeight.w800 : FontWeight.w600)),
               ]),
             ),
           ),

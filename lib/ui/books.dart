@@ -22,6 +22,8 @@ Color labelBrown(ReadTheme t) => t == ReadTheme.night
     ? const Color(0xFFBFA878)
     : t == ReadTheme.paper
     ? const Color(0xFF8A6E3A)
+    : AppSettings.I.silver
+    ? const Color(0xFF7C7C7C)
     : const Color(0xFFA08A66);
 
 /// The soft card a tafsir or a translation sits in.
@@ -29,6 +31,8 @@ Color cardBeige(ReadTheme t) => t == ReadTheme.night
     ? const Color(0xFF121214)
     : t == ReadTheme.paper
     ? const Color(0xFFEADDBF)
+    : AppSettings.I.silver
+    ? const Color(0xFFEFEFEF)
     : const Color(0xFFF3EAE0);
 
 /// The words of an ayah quoted inside a tafsir.
@@ -72,7 +76,8 @@ class PageNumberBadge extends StatelessWidget {
     // the brown of the plate's own line, and the phone's own Arabic letters at one calm size for the
     // name and the number, as in the picture he sent
     // the plate keeps its cream at night too, so its words keep their brown
-    const ink = Color(0xFF7A4A1A);
+    final silver = AppSettings.I.silver;
+    final ink = silver ? const Color(0xFF3C3C3C) : const Color(0xFF7A4A1A);
     final e = extra ?? '';
     final k = h / 150;
     final fs = h * 0.47;
@@ -84,16 +89,17 @@ class PageNumberBadge extends StatelessWidget {
     final inside = (313 - 111) * k - 14;
     final grow = math.max(0.0, tp.width - inside);
     Widget part(String n, double w) => Image.asset('assets/images/frame/$n.png', width: w, height: h, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
+    final plate = Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+      part('left', 153 * k),
+      part('mid', 16.3 * k + grow / 2),
+      part('crown', 85 * k),
+      part('mid', 16.3 * k + grow / 2),
+      part('right', 149 * k),
+    ]);
     return SizedBox(
       height: h,
       child: Stack(alignment: Alignment.center, children: [
-        Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
-          part('left', 153 * k),
-          part('mid', 16.3 * k + grow / 2),
-          part('crown', 85 * k),
-          part('mid', 16.3 * k + grow / 2),
-          part('right', 149 * k),
-        ]),
+        silver ? silvered(plate) : plate,
         Positioned.fill(
           top: h * 0.2,
           child: Center(child: Text.rich(words, textDirection: TextDirection.rtl, textScaler: TextScaler.noScaling)),

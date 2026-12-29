@@ -36,6 +36,21 @@ class AppSettings extends ChangeNotifier {
     return s == ReadTheme.night ? ReadTheme.day : s;
   }
 
+  /// «فضّي»: a face of the light page (its tone 2). White paper, black letters, and grey where the others
+  /// have gold: the ornaments, the marks of the ayahs and the shade of the ayah being read.
+  bool get silver => theme == ReadTheme.day && numOf('dayTone', 0) == 2;
+
+  /// The faces of the page in one number, as their buttons stand: نهاري، أبيض، ورقي، ليلي، فضّي.
+  int get face => switch (theme) {
+        ReadTheme.day => const [0, 1, 4][numOf('dayTone', 0).clamp(0, 2)],
+        ReadTheme.paper => 2,
+        ReadTheme.night => 3,
+      };
+  set face(int i) {
+    if (i == 0 || i == 1 || i == 4) setNum('dayTone', i == 4 ? 2 : i);
+    theme = i == 2 ? ReadTheme.paper : (i == 3 ? ReadTheme.night : ReadTheme.day);
+  }
+
   set theme(ReadTheme v) {
     _p.setBool('themeAuto', false);
     _set('theme', v.index);

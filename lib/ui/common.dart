@@ -66,6 +66,11 @@ PageColors pageColors(ReadTheme t) {
         return const PageColors(Color(0xFFFFFFFF), Color(0xFF111111), Color(0xFFA8832F), Color(0xFFC9A24A),
             Color(0xFFFFFFFF), Color(0xFFF2F2F4));
       }
+      if (AppSettings.I.silver) {
+        // «فضّي»: the paper, the black and the greys are those of the picture he sent (2026-12-28)
+        return const PageColors(Color(0xFFFBFAF9), Color(0xFF080808), Color(0xFF5F5F5F), Color(0xFF8E8E8E),
+            Color(0xFFFFFFFF), Color(0xFFECECEC));
+      }
       return const PageColors(Color(0xFFFFFBF7), Color(0xFF1C1810), Color(0xFFA8832F), Color(0xFFC9A24A),
           Color(0xFFFFFFFF), Color(0xFFF3EEDF));
     case ReadTheme.paper:
@@ -76,6 +81,17 @@ PageColors pageColors(ReadTheme t) {
           Color(0xFF121214), Color(0xFF1A1A1C));
   }
 }
+
+/// Our own ornament in silver: the same drawing, its gold turned to a light grey.
+Widget silvered(Widget ornament) => ColorFiltered(
+      colorFilter: const ColorFilter.matrix(<double>[
+        0.257, 0.505, 0.098, 0, 34,
+        0.257, 0.505, 0.098, 0, 34,
+        0.257, 0.505, 0.098, 0, 34,
+        0, 0, 0, 1, 0,
+      ]),
+      child: ornament,
+    );
 
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 

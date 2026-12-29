@@ -55,6 +55,10 @@ class MushafLinesPage extends StatefulWidget {
   /// The juz and the surah at the top carry a small arrow and open the index when pressed.
   final bool headLink;
 
+  /// A page shown as a picture of itself (the small page under the faces): never drawn closer, and
+  /// without the marks of the khatma and of today's wird.
+  final bool still;
+
   /// A long press on the page's ribbon.
   final ValueChanged<int>? onRibbonHold;
   const MushafLinesPage(
@@ -72,6 +76,7 @@ class MushafLinesPage extends StatefulWidget {
       this.showInfo = true,
       this.compact = false,
       this.headLink = false,
+      this.still = false,
       this.onRibbonHold});
   @override
   State<MushafLinesPage> createState() => _MushafLinesPageState();
@@ -251,7 +256,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     // two fingers bring the page closer: its words flow again, larger, and the page scrolls down.
     // The tajweed colours come with it, or always, as chosen in the reading options.
     final plain = widget.showInfo && widget.recite == null && widget.marks == null;
-    final z = plain ? st.numOf('zoom', 100).clamp(100, 240) / 100.0 : 1.0;
+    final z = plain && !widget.still ? st.numOf('zoom', 100).clamp(100, 240) / 100.0 : 1.0;
     final zoomed = z > 1.04;
     final tajMode = st.numOf('tajweed', 1);
     final wantTaj = plain && glyphs && (tajMode == 2 || (tajMode == 1 && zoomed));
@@ -295,7 +300,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final fas = <int, int>{for (final e in UserStore.I.fawasil.entries) if (e.value.isNotEmpty) e.value[0]: e.key};
     if (st.topicColors && !Topics.I.ready) Topics.I.load();
     // the ayah marks: a warm brown that sits quietly on the cream page
-    final info = night ? const Color(0xFFC9A24A) : const Color(0xFFA5803A); // gold in both, as in the printed mushaf
+    final info = night ? const Color(0xFFC9A24A) : (st.silver ? const Color(0xFF6A6A6A) : const Color(0xFFA5803A)); // gold in both, as in the printed mushaf
     final small = TextStyle(color: labelBrown(AppSettings.I.theme), fontSize: 15, fontWeight: FontWeight.w500);
     // the ayah today's wird of the khatma begins at: its number is filled green, with «ابدأ» above it
     int? khG;
@@ -303,7 +308,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final wr = WirdRun.I;
     // after today's wird: its last ayah carries a gold mark for the rest of the day
     final khGold = widget.showInfo && widget.recite == null && wr.doneToday && !wr.active;
-    if (khGold) {
+    if (widget.still) {
+      // only the page itself
+    } else if (khGold) {
       khG = wr.doneG;
     } else if (widget.showInfo && widget.recite == null && us.hasKhatma && !us.khatmaPaused && us.khatmaNext > 0) {
       final kf = q.pageAyahs[wr.active ? us.khatmaFrom(wr.day) : us.khatmaFrom(us.khatmaNext)];
@@ -313,7 +320,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final khLabel = khGold
         ? (wr.justDone ? 'تم ورد اليوم' : (wr.canStart ? 'ضاعف وردك لهذا اليوم' : 'تم ورد اليوم'))
         : (wr.active ? null : 'ابدأ');
-    final wirdOn = widget.showInfo && widget.recite == null && (wr.active || wr.glowing);
+    final wirdOn = !widget.still && widget.showInfo && widget.recite == null && (wr.active || wr.glowing);
 
     final body = LayoutBuilder(builder: (context, c) {
       if (fontWait) {
@@ -543,6 +550,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             final startRun = k == 0 || bgs[k - 1] != bg;
             final endRun = k == n - 1 || bgs[k + 1] != bg;
             final khHere = wd.end && khG != null && wd.g == khG;
+            // the coloured font has its marks painted in gold: here the mark comes from the plain font of
+            // the page, which takes the colour it is given (white on the khatma's disc, grey in «فضّي»)
+            final plainMark = khHere || (wd.end && st.silver);
             final VoidCallback? tapK = (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false))
                 ? () => widget.onMarkTap!(wd)
                 : widget.onWordTap == null
@@ -626,13 +636,13 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 decoration: decoK,
                 child: Transform.translate(
                   // the coloured font keeps its letters a little higher in the line than the plain one
-                  offset: Offset(0, taj && !khHere ? fs * 0.095 : 0),
+                  offset: Offset(0, taj && !plainMark ? fs * 0.095 : 0),
                   child: Text(glyphs ? wd.c : wd.t,
                       textDirection: TextDirection.rtl,
                       softWrap: false,
                       overflow: TextOverflow.visible,
                       style: TextStyle(
-                          fontFamily: taj && khHere ? lay.fam(page) : font,
+                          fontFamily: taj && plainMark ? lay.fam(page) : font,
                           fontSize: fs,
                           color: khHere ? Colors.white : fgs[k],
                           height: glyphs ? 1.3 : (rw ? 1.5 : 1.6),
@@ -825,6 +835,53 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   }
 }
 
+/// The page البقرة begins at, small and whole, in the face now chosen: under the buttons of the faces, so
+/// each is seen on a real page. It is the mushaf's own page, in the reading in use, with one ayah shaded as
+/// when it is recited; it does not turn and takes no touch.
+class FacePage extends StatelessWidget {
+  const FacePage({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AppSettings.I,
+        builder: (context, _) {
+          if (!MushafLayout.I.ready) return const SizedBox.shrink();
+          final night = AppSettings.I.theme == ReadTheme.night;
+          final q = QuranData.I, ay = q.pageAyahs[2];
+          return Center(
+            child: Container(
+              width: 216,
+              height: 216 * 640 / 390,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: night ? null : const [BoxShadow(color: Color(0x24000000), blurRadius: 14, offset: Offset(0, 4))],
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: night ? Colors.white24 : const Color(0x1F000000), width: 0.8),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: FittedBox(
+                      child: SizedBox(
+                        width: 390,
+                        height: 640,
+                        child: MediaQuery(
+                          data: MediaQuery.of(context).copyWith(padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero, textScaler: TextScaler.noScaling),
+                          child: MushafLinesPage(page: 2, still: true, selectedG: ay.length > 1 ? ay[1] : null, onLongPress: (_) {}),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+}
+
 /// The ribbon at the head of a page of the open mushaf: an empty outline that a press fills, and the page
 /// is kept; pressed again it empties.
 class PageRibbon extends StatelessWidget {
@@ -837,7 +894,7 @@ class PageRibbon extends StatelessWidget {
         listenable: UserStore.I,
         builder: (context, _) {
           final on = UserStore.I.isPageBookmarked(page);
-          final c = night ? const Color(0xFFBFA878) : const Color(0xFF8A4B14);
+          final c = night ? const Color(0xFFBFA878) : (AppSettings.I.silver ? const Color(0xFF555555) : const Color(0xFF8A4B14));
           return Semantics(
             button: true,
             selected: on,
@@ -955,6 +1012,8 @@ class SurahFrame extends StatelessWidget {
                     ]),
                     child: Image.asset('assets/images/surah_frame_night.png', fit: BoxFit.fill, filterQuality: FilterQuality.high),
                   )
+                : forceNight == null && AppSettings.I.silver
+                ? silvered(Image.asset('assets/images/surah_frame.png', fit: BoxFit.fill, filterQuality: FilterQuality.high))
                 : Image.asset('assets/images/surah_frame.png', fit: BoxFit.fill, filterQuality: FilterQuality.high),
             // the name keeps to the middle plate
             if (!bare)

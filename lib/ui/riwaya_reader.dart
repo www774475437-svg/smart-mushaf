@@ -202,7 +202,7 @@ class RiwayaPage extends StatelessWidget {
     final th = AppSettings.I.theme;
     final small = TextStyle(color: labelBrown(th), fontSize: 15, fontWeight: FontWeight.w500);
     // gold in both, as in the printed mushaf
-    final gold = th == ReadTheme.night ? const Color(0xFFC9A24A) : const Color(0xFFA5803A);
+    final gold = th == ReadTheme.night ? const Color(0xFFC9A24A) : (AppSettings.I.silver ? const Color(0xFF6A6A6A) : const Color(0xFFA5803A));
     return LayoutBuilder(builder: (context, c) {
       // the same margins, head and foot as a page of the mushaf of المدينة
       const padX = 12.0;

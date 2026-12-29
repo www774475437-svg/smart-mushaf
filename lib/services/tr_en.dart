@@ -489,6 +489,7 @@ const Map<String, String> kEnMore = {
   'نهاري': 'Day',
   'ورقي': 'Paper',
   'ليلي': 'Night',
+  'فضّي': 'Silver',
   'تقليب الصفحات': 'Page turning',
   'بلا مؤقّت': 'No timer',
   'قراءة التفسير الميسر لهذه الصفحة': 'Read al-Tafsir al-Muyassar for this page',
