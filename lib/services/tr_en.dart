@@ -2846,4 +2846,5 @@ const Map<String, String> kEnMore = {
   'صاحب العطل': 'The reader of the fault',
   'صاحبه لم يدخل بحساب، فلا تصله رسالة': 'This reader has no account, so a message cannot reach him',
   'اكتب رسالتك، أو اتركها فارغة فلا تظهر رسالة': 'Write your message, or leave it empty for no message',
+  'وتفاسير مكتوبة بثلاثين لغة': 'and written tafsirs in thirty languages',
 };

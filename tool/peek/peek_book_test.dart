@@ -649,6 +649,12 @@ void main() {
         await t.pump();
         await t.pump(const Duration(milliseconds: 700));
         await save('reciter_sheet');
+        // «المزيد» of the other languages opens what is folded under it
+        if (find.text('المزيد').evaluate().isNotEmpty) {
+          await t.tap(find.text('المزيد').last, warnIfMissed: false);
+          await t.pump(const Duration(milliseconds: 400));
+          await save('reciter_sheet_more');
+        }
         await open(const SizedBox.shrink());
         // what the sheet asked the network for, and gave a time to, is let run out
         await t.pump(const Duration(minutes: 20));

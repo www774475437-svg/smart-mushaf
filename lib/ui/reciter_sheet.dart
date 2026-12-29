@@ -110,12 +110,29 @@ class _ReciterSheet extends StatefulWidget {
 
 class _ReciterSheetState extends State<_ReciterSheet> {
   String q = '';
+
+  /// «المزيد» of the tafsirs and of the other languages, opened by his press: closed, the recitations
+  /// stand near the top of the sheet.
+  bool _moreTafsir = false, _moreLangs = false;
+
+  /// The line that opens what is folded under it, and folds it again.
+  Widget _moreRow(bool open, String sub, VoidCallback onTap) {
+    final soft = softInk(context);
+    return ListTile(
+      leading: _mark(false, Sf.more_horiz_rounded),
+      title: Text(tr(open ? 'أقل' : 'المزيد'), style: const TextStyle(fontSize: 16.5)),
+      subtitle: open || sub.isEmpty ? null : Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13)),
+      trailing: AnimatedRotation(turns: open ? 0.5 : 0, duration: const Duration(milliseconds: 180), child: Icon(Sf.expand_more_rounded, color: soft)),
+      onTap: onTap,
+    );
+  }
   late Future<List<AudioTafsir>> tafasir;
 
   @override
   void initState() {
     super.initState();
     tafasir = AudioTafsirService.list();
+    _moreLangs = Reciters.I.spoken.skip(1).any((x) => x.id == Reciters.I.currentId);
     Reciters.I.loadTimed();
   }
 
@@ -329,21 +346,28 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                         onTap: () => Navigator.of(context)
                             .push(MaterialPageRoute(builder: (_) => HajuriTafsirScreen(surah: _surah))),
                       ),
-                      for (final t in snap.data ?? const <AudioTafsir>[])
-                        ListTile(
-                          leading: _mark(false, Sf.headphones_rounded),
-                          title: Text(t.name, style: const TextStyle(fontSize: 16.5)),
-                          subtitle: Text(tr('تفسير مسجَّل بالصوت'), style: TextStyle(color: soft, fontSize: 13)),
-                          trailing: FwdIcon(color: soft),
-                          onTap: () => _openTafsir(t),
-                        ),
+                      // the recorded tafsirs beyond the first two wait under «المزيد»
+                      if (_moreTafsir)
+                        for (final t in snap.data ?? const <AudioTafsir>[])
+                          ListTile(
+                            leading: _mark(false, Sf.headphones_rounded),
+                            title: Text(t.name, style: const TextStyle(fontSize: 16.5)),
+                            subtitle: Text(tr('تفسير مسجَّل بالصوت'), style: TextStyle(color: soft, fontSize: 13)),
+                            trailing: FwdIcon(color: soft),
+                            onTap: () => _openTafsir(t),
+                          ),
+                      if ((snap.data ?? const <AudioTafsir>[]).isNotEmpty)
+                        _moreRow(_moreTafsir, [for (final t in snap.data!) t.name].join('، '), () => setState(() => _moreTafsir = !_moreTafsir)),
                     ]),
                   ),
                 ],
                 if (q.isEmpty) ...[
                   _section('التفسير بلغات أخرى'),
                   _group([
-                    for (final r in rs.spoken)
+                    // English stands alone; the other languages and the written tafsirs wait under «المزيد»,
+                    // which stands open from the start when the one he listens to is among them
+                    for (final (i, r) in rs.spoken.indexed)
+                      if (i == 0 || _moreLangs)
                       ListTile(
                         leading: _mark(rs.currentId == r.id, Sf.translate_rounded),
                         title: Text(r.name,
@@ -357,12 +381,15 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                           Navigator.pop(context);
                         },
                       ),
-                    ListTile(
-                      leading: _mark(false, Sf.menu_book_rounded),
-                      title: Text(tr('تفاسير مكتوبة بثلاثين لغة'), style: TextStyle(color: green, fontWeight: FontWeight.w700)),
-                      trailing: FwdIcon(color: soft),
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
-                    ),
+                    if (_moreLangs)
+                      ListTile(
+                        leading: _mark(false, Sf.menu_book_rounded),
+                        title: Text(tr('تفاسير مكتوبة بثلاثين لغة'), style: TextStyle(color: green, fontWeight: FontWeight.w700)),
+                        trailing: FwdIcon(color: soft),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TafsirsScreen())),
+                      ),
+                    _moreRow(_moreLangs, '${[for (final r in rs.spoken.skip(1)) r.name.replaceFirst('معاني القرآن ب', '')].join('، ')}، ${tr('وتفاسير مكتوبة بثلاثين لغة')}',
+                        () => setState(() => _moreLangs = !_moreLangs)),
                   ]),
                 ],
                 _section('التلاوات'),
