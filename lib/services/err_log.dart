@@ -101,7 +101,8 @@ class ErrLog with WidgetsBindingObserver {
   }
 
   /// A fault caught: told once a day from a phone, and no more than a few in one opening.
-  static void note(String msg, StackTrace? st) {
+  /// [more] is said beside the place, and is no part of what tells one fault from another.
+  static void note(String msg, StackTrace? st, {String more = ''}) {
     try {
       if (_sent >= 4 || kIsWeb) return;
       final m = msg.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -120,10 +121,12 @@ class ErrLog with WidgetsBindingObserver {
       if (frame.isEmpty) {
         final text = '$st';
         final arch = RegExp(r'arch: (\w+)').firstMatch(text)?.group(1) ?? '';
-        final offs = [for (final m in RegExp(r'_kDartIsolateSnapshotInstructions\+(0x[0-9a-f]+)').allMatches(text).take(7)) m.group(1)!];
+        var offs = [for (final m in RegExp(r'_kDartIsolateSnapshotInstructions\+(0x[0-9a-f]+)').allMatches(text).take(7)) m.group(1)!];
+        // a phone that names its places another way still gives their numbers (an iPhone's fault came with no place at all)
+        if (offs.isEmpty) offs = [for (final m in RegExp(r'virt ([0-9a-f]{6,16})').allMatches(text).take(7)) 'v${m.group(1)!.replaceFirst(RegExp('^0+'), '')}'];
         if (offs.isNotEmpty) frame = [if (arch.isNotEmpty) arch, ...offs].join(' ');
       }
-      final at = [if (where.isNotEmpty) where, if (frame.isNotEmpty) frame].join(' • ');
+      final at = [if (where.isNotEmpty) where, if (frame.isNotEmpty) frame, if (more.isNotEmpty) more].join(' • ');
       _sent++;
       _send('${m.replaceAll(RegExp(r'[0-9]+'), '#')}|$frame|${frame.isEmpty ? where : ''}', m, at);
     } catch (_) {}

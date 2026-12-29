@@ -167,7 +167,7 @@ class Refs {
   static Future<void> forget() async {
     await _drop();
     final p = await SharedPreferences.getInstance();
-    for (final k in ['umrahJoined', 'umrahName', 'umrahLand', 'umrahNo', 'umrahPts', 'umrahS', 'umrahIn', 'umrahA', 'umrahT', 'umrahL', 'umrahQ', 'umrahX', 'umrahZ', 'umrahReach']) {
+    for (final k in ['umrahJoined', 'umrahName', 'umrahLand', 'umrahNo', 'umrahPts', 'umrahS', 'umrahIn', 'umrahA', 'umrahT', 'umrahL', 'umrahQ', 'umrahX', 'umrahZ', 'umrahReach', 'umrahCnt']) {
       await p.remove(k);
     }
   }

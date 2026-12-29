@@ -22,6 +22,7 @@ import 'asma.dart';
 import 'ayah_day.dart';
 import 'books.dart';
 import 'browse_kit.dart';
+import '../services/lite.dart';
 import 'common.dart';
 import 'hifz_extras.dart';
 import 'hifz_plan.dart';
@@ -513,10 +514,19 @@ class _Door extends StatefulWidget {
 }
 
 class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 14));
+  // the colours drift for ever; on a weak phone they stand still (see Endless)
+  late final Endless _drift = Endless(_c);
+
+  @override
+  void initState() {
+    super.initState();
+    _drift;
+  }
 
   @override
   void dispose() {
+    _drift.dispose();
     _c.dispose();
     super.dispose();
   }

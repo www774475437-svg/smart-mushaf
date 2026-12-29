@@ -1,6 +1,8 @@
 import '../services/quiet_fonts.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive.dart';
 import 'package:http/http.dart' as http;
@@ -45,12 +47,97 @@ Future<ByteData> _pageFont(int page) async {
     final z = await rootBundle.load('assets/qcf/p$page.ttf.gz');
     final packed = z.buffer.asUint8List(z.offsetInBytes, z.lengthInBytes);
     // opened away from the screen's own thread, so a page turning is never held up by it
-    final open = kIsWeb ? _unpack(packed) : await compute(_unpack, packed);
+    final open = kIsWeb ? _unpack(packed) : await _FontHand.open(packed);
     return ByteData.sublistView(open);
   } catch (_) {
     return rootBundle.load('assets/qcf/p$page.ttf');
   }
 }
+
+/// The one helper that opens the packed page fonts, away from the screen's own thread. It is started once
+/// and stays, so a font is opened in the few thousandths of a second its opening takes; before, a new
+/// helper was started for every page and let go after it, and on a weak phone the starting took many times
+/// longer than the opening itself, which is what a page waited for when the pages were turned quickly or a
+/// far page was jumped to. If the helper cannot be started, or does not answer, the font is opened the
+/// old way, so no page is ever left without its font.
+class _FontHand {
+  static SendPort? _to;
+  static Future<SendPort?>? _starting;
+  static bool _gone = false;
+  static int _n = 0;
+  static final Map<int, Completer<Uint8List>> _wait = {};
+
+  static Future<SendPort?> _start() async {
+    try {
+      final from = RawReceivePort();
+      final ready = Completer<SendPort?>();
+      from.handler = (Object? m) {
+        if (m is SendPort) {
+          if (!ready.isCompleted) ready.complete(m);
+          return;
+        }
+        if (m is! List || m.length != 2) return;
+        final c = _wait.remove(m[0]);
+        if (c == null || c.isCompleted) return;
+        final d = m[1];
+        if (d is TransferableTypedData) {
+          c.complete(d.materialize().asUint8List());
+        } else {
+          c.completeError(StateError('font'));
+        }
+      };
+      await Isolate.spawn(_work, from.sendPort, errorsAreFatal: false, debugName: 'page fonts');
+      final to = await ready.future.timeout(const Duration(seconds: 6), onTimeout: () => null);
+      if (to == null) {
+        _gone = true;
+        from.close();
+      }
+      return to;
+    } catch (_) {
+      _gone = true;
+      return null;
+    }
+  }
+
+  static void _work(SendPort back) {
+    final inbox = ReceivePort();
+    back.send(inbox.sendPort);
+    inbox.listen((Object? m) {
+      if (m is! List || m.length != 2) return;
+      try {
+        final packed = (m[1] as TransferableTypedData).materialize().asUint8List();
+        final open = gzip.decode(packed);
+        back.send([m[0], TransferableTypedData.fromList([open is Uint8List ? open : Uint8List.fromList(open)])]);
+      } catch (_) {
+        back.send([m[0], null]);
+      }
+    });
+  }
+
+  static Future<Uint8List> open(Uint8List packed) async {
+    if (!_gone) {
+      try {
+        final to = _to ??= await (_starting ??= _start());
+        if (to != null) {
+          final id = _n++;
+          final c = Completer<Uint8List>();
+          _wait[id] = c;
+          to.send([id, TransferableTypedData.fromList([packed])]);
+          try {
+            return await c.future.timeout(const Duration(seconds: 6));
+          } catch (_) {
+            _wait.remove(id);
+          }
+        }
+      } catch (_) {}
+    }
+    return compute(_unpack, packed);
+  }
+}
+
+/// For the tests alone: a packed font opened by the helper that stays.
+@visibleForTesting
+Future<Uint8List> openPackedFont(Uint8List packed) => _FontHand.open(packed);
 
 /// The Madinah mushaf layout: which words sit on which line of each page.
 class MushafLayout {

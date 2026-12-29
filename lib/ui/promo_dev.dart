@@ -342,13 +342,27 @@ class _UmrahFlagsScreenState extends State<UmrahFlagsScreen> {
 /// kind: what failed, where, on which phone and version it was last seen, and how many times.
 class ErrsScreen extends StatefulWidget {
   const ErrsScreen({super.key});
+
+  /// For the pictures only.
+  static List<ErrRow>? peek;
   @override
   State<ErrsScreen> createState() => _ErrsScreenState();
 }
 
 class _ErrsScreenState extends State<ErrsScreen> {
   List<ErrRow>? _l;
-  bool _failed = false;
+  bool _failed = false, _busy = false;
+
+  /// The section in sight: 0 the grave faults, 1 the middling, 2 the light. None chosen yet: the gravest that has any.
+  int? _tab;
+
+  static const _tones = [Color(0xFFB3261E), Color(0xFFE0790B), Color(0xFFC79A00)];
+  static const _names = ['شديد', 'متوسط', 'خفيف'];
+  static const _says = [
+    'يوقف التطبيق أو يكسر شيئًا فيه: يُصلح أولًا.',
+    'ميزة لم تعمل مرة والتطبيق باقٍ يعمل.',
+    'تأخر في الرسم (تقطيع) على هاتف ضعيف، ولا يتعطل معه شيء.',
+  ];
 
   @override
   void initState() {
@@ -357,12 +371,42 @@ class _ErrsScreenState extends State<ErrsScreen> {
   }
 
   Future<void> _load() async {
-    final l = await ErrLog.list();
+    final l = ErrsScreen.peek ?? await ErrLog.list();
     if (!mounted) return;
     setState(() {
       _l = l ?? const [];
       _failed = l == null;
     });
+  }
+
+  Future<void> _dropAll(List<ErrRow> rows) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (x) => GlassDialog(
+        title: Text('${tr('حذف كل ما في خانة')} «${tr(_names[_tab ?? 0])}»؟'),
+        content: Text('${tr('عددها')} ${ar(rows.length)}. ${tr('تُحذف من هذه القائمة ولا ترجع. وما يتكرر بعد ذلك عند القرّاء يظهر من جديد.')}', textAlign: TextAlign.center),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(tr('احذف'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    final gone = <ErrRow>[];
+    for (var i = 0; i < rows.length; i += 8) {
+      final part = rows.sublist(i, i + 8 > rows.length ? rows.length : i + 8);
+      final r = await Future.wait([for (final e in part) ErrLog.drop(e.$1)]);
+      for (var k = 0; k < part.length; k++) {
+        if (r[k]) gone.add(part[k]);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _l = [...?_l]..removeWhere(gone.contains);
+    });
+    if (gone.length < rows.length) toast(context, tr('تعذّر حذف بعضها، تأكد من الإنترنت'));
   }
 
   static String _day(int ms) {
@@ -376,57 +420,104 @@ class _ErrsScreenState extends State<ErrsScreen> {
   Widget build(BuildContext context) {
     final soft = softInk(context);
     final l = _l;
+    if (l == null) {
+      return Scaffold(
+        appBar: GlassAppBar(title: Text(tr('أعطال التطبيق'))),
+        body: const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))),
+      );
+    }
+    final parts = [for (var k = 0; k < 3; k++) [for (final e in l) if (errGrade(e.$2) == k) e]];
+    final tab = _tab ?? (parts[0].isNotEmpty ? 0 : (parts[1].isNotEmpty ? 1 : (parts[2].isNotEmpty ? 2 : 0)));
+    final rows = parts[tab];
+    final tone = _tones[tab];
+    Widget box(int k) {
+      final on = k == tab;
+      final times = parts[k].fold(0, (a, e) => a + e.$6);
+      return Expanded(
+        child: SoftCard(
+          radius: 22,
+          onTap: () => setState(() => _tab = k),
+          padding: EdgeInsets.zero,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: on ? _tones[k] : Colors.transparent, width: 2), color: on ? _tones[k].withValues(alpha: 0.08) : null),
+            child: Column(children: [
+              Container(width: 12, height: 12, decoration: BoxDecoration(color: _tones[k], shape: BoxShape.circle)),
+              const SizedBox(height: 6),
+              Text(ar(parts[k].length), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2, color: _tones[k])),
+              Text(tr(_names[k]), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.5)),
+              Text('${ar(times)} ${tr('مرة')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: soft, height: 1.5)),
+            ]),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('أعطال التطبيق'))),
-      body: l == null
-          ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)))
-          : ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, barRoom(context) + 24), children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                child: Text(tr('كل عطل التقطه التطبيق عند القرّاء: ما الذي تعطّل، وأين، وعلى أي هاتف، وكم مرة. لا يُرسل شيء مما يقرؤه القارئ أو يكتبه.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
-              ),
-              if (l.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 48),
-                  child: Text(_failed ? tr('تعذّر الجلب، تأكد من الإنترنت') : tr('لا أعطال مسجّلة'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: soft)),
-                ),
-              for (final e in l)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: SoftCard(
-                    radius: 22,
-                    padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: Text(tr(e.$2), maxLines: 4, overflow: TextOverflow.ellipsis, textDirection: RegExp('[\u0600-\u06FF]').hasMatch(e.$2) ? TextDirection.rtl : TextDirection.ltr, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.5))),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: brownOf(context).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                          child: Text('${ar(e.$6)} ${tr('مرة')}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brownOf(context), height: 1.3)),
-                        ),
-                      ]),
-                      const SizedBox(height: 6),
-                      if (e.$3.isNotEmpty) Text('${tr('أين')}: ${e.$3}', textDirection: TextDirection.rtl, style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
-                      if (e.$4.isNotEmpty) Text('${tr('الهاتف')}: ${e.$4}', style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
-                      Text([if (e.$5.isNotEmpty) '${tr('الإصدار')} ${e.$5}', if (e.$7 > 0) '${tr('آخر مرة')} ${_day(e.$7)}'].join(' • '), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
-                      const SizedBox(height: 10),
-                      SoftButton(
-                          label: tr('أُصلح، احذفه من القائمة'),
-                          soft: true,
-                          height: 44,
-                          onTap: () async {
-                            final ok = await ErrLog.drop(e.$1);
-                            if (!mounted) return;
-                            if (!ok) return toast(context, tr('تعذّر الحفظ، تأكد من الإنترنت'));
-                            setState(() => _l = [...?_l]..remove(e));
-                          }),
-                    ]),
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, barRoom(context) + 24), children: [
+        Row(children: [box(0), const SizedBox(width: 10), box(1), const SizedBox(width: 10), box(2)]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+          child: Text('${tr(_says[tab])} ${tr('العدد الكبير عدد الأعطال المختلفة، و«مرة» عدد الهواتف والأيام التي وقع فيها. لا يُرسل شيء مما يقرؤه القارئ أو يكتبه.')}', style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+        ),
+        if (rows.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: SoftButton(label: _busy ? tr('جارٍ الحذف…') : '${tr('أُصلحت كلها، احذف الخانة')} (${ar(rows.length)})', soft: true, height: 44, onTap: _busy ? () {} : () => _dropAll(rows)),
+          ),
+        const SizedBox(height: 10),
+        if (rows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: Text(_failed ? tr('تعذّر الجلب، تأكد من الإنترنت') : (l.isEmpty ? tr('لا أعطال مسجّلة') : tr('لا شيء في هذه الخانة')), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: soft)),
+          ),
+        for (final e in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SoftCard(
+              radius: 22,
+              padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Text(tr(e.$2), maxLines: 4, overflow: TextOverflow.ellipsis, textDirection: RegExp('[\u0600-\u06FF]').hasMatch(e.$2) ? TextDirection.rtl : TextDirection.ltr, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.5))),
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: tone.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
+                    child: Text('${ar(e.$6)} ${tr('مرة')}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tone, height: 1.3)),
                   ),
-                ),
-            ]),
+                ]),
+                const SizedBox(height: 6),
+                if (e.$3.isNotEmpty) Text('${tr('أين')}: ${e.$3}', textDirection: TextDirection.rtl, style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+                if (e.$4.isNotEmpty) Text('${tr('الهاتف')}: ${e.$4}', style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+                Text([if (e.$5.isNotEmpty) '${tr('الإصدار')} ${e.$5}', if (e.$7 > 0) '${tr('آخر مرة')} ${_day(e.$7)}'].join(' • '), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
+                const SizedBox(height: 10),
+                SoftButton(
+                    label: tr('أُصلح، احذفه من القائمة'),
+                    soft: true,
+                    height: 44,
+                    onTap: () async {
+                      final ok = await ErrLog.drop(e.$1);
+                      if (!mounted) return;
+                      if (!ok) return toast(context, tr('تعذّر الحفظ، تأكد من الإنترنت'));
+                      setState(() => _l = [...?_l]..remove(e));
+                    }),
+              ]),
+            ),
+          ),
+      ]),
     );
   }
+}
+
+/// How grave a fault is, by what it says: 0 grave (the app stopped, or its code failed), 1 middling (a
+/// feature did not work once and the app went on), 2 light (the drawing lagged).
+int errGrade(String m) {
+  if (m.startsWith('تأخر الرسم')) return 2;
+  if (m.startsWith('توقف التطبيق')) return 0;
+  if (m.startsWith('توقفت صفحة المحرر') || m.startsWith('اسأل تبيان لم يُجب') || m.startsWith('chroma pick')) return 1;
+  return 0;
 }
 
 /// «إحصاءات المسابقة», for the developer alone: how many joined, how far they have come toward the draw,

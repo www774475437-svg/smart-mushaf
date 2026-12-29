@@ -21,6 +21,7 @@ import '../services/settings.dart';
 import 'account.dart';
 import 'browse_kit.dart';
 import 'durar_account.dart' show SignInMarks, SignInPane;
+import '../services/lite.dart';
 import 'common.dart';
 import 'adhkar.dart';
 import 'page_route.dart';
@@ -617,9 +618,22 @@ class _UmrahScreenState extends State<UmrahScreen> {
       _known = true;
     }
 
-    // one who joined on this phone finds his page at once, without waiting for the net
+    // one who joined on this phone finds his page at once, without waiting for the net: and with it his
+    // numbers as they were last known (kept on the phone), which the net then only corrects. Before, the
+    // page stood empty of them until three answers had come from the net, and then filled all at once.
     if (Refs.joined(p)) {
-      setState(put);
+      final kept = (p.getString('umrahCnt') ?? '').split(',');
+      final td = UmrahPeople.peekCount == null && kept.length == 2 ? await UmrahPts.today() : null;
+      if (!mounted) return;
+      setState(() {
+        put();
+        if (td != null && _loading) {
+          _count = (int.tryParse(kept[0]) ?? 0, int.tryParse(kept[1]) ?? 0);
+          _pts = UmrahPts.peek ?? p.getInt('umrahPts') ?? 0;
+          _today = td;
+          _loading = false;
+        }
+      });
       if (umrahJustJoined) {
         umrahJustJoined = false;
         _fill = _as.isEmpty;
@@ -652,12 +666,14 @@ class _UmrahScreenState extends State<UmrahScreen> {
     if (mounted) setState(() => _askBy = f.isEmpty && !was && fresh && !passed);
     if (mounted && UmrahPeople.peekBy) _askInviter();
     final n = UmrahPeople.peekCount ?? await Refs.mine();
+    if (n != null && UmrahPeople.peekCount == null) await p.setString('umrahCnt', '${n.$1},${n.$2}');
     if (!mounted) return;
     final pts = await UmrahPts.mine();
     final td = await UmrahPts.today();
     if (!mounted) return;
     setState(() {
-      _count = n;
+      // off the net, what was kept stays in sight
+      _count = n ?? _count;
       _pts = pts;
       _today = td;
       _loading = false;
@@ -2067,9 +2083,17 @@ class _Hero extends StatefulWidget {
 }
 
 class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
-  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(seconds: 18))..repeat(reverse: true);
+  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(seconds: 18));
+  late final Endless _live = Endless(_breath, reverse: true);
+  @override
+  void initState() {
+    super.initState();
+    _live;
+  }
+
   @override
   void dispose() {
+    _live.dispose();
     _breath.dispose();
     super.dispose();
   }
@@ -2107,9 +2131,17 @@ class _LiveBack extends StatefulWidget {
 }
 
 class _LiveBackState extends State<_LiveBack> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 26))..repeat();
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 26));
+  late final Endless _live = Endless(_c);
+  @override
+  void initState() {
+    super.initState();
+    _live;
+  }
+
   @override
   void dispose() {
+    _live.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -2640,13 +2672,17 @@ class _Tilt extends StatefulWidget {
 
 class _TiltState extends State<_Tilt> with TickerProviderStateMixin {
   late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
-  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(seconds: 7))..repeat();
+  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(seconds: 7));
+  late final Endless _live = Endless(_breath);
   double _x = 0, _y = 0, _x0 = 0, _y0 = 0;
   bool _held = false;
 
   @override
   void initState() {
     super.initState();
+    _live;
+    // turned light or back while the card is in sight: its shadow follows
+    Lite.on.addListener(_again);
     _back.addListener(() {
       final t = Curves.elasticOut.transform(_back.value);
       setState(() {
@@ -2656,8 +2692,14 @@ class _TiltState extends State<_Tilt> with TickerProviderStateMixin {
     });
   }
 
+  void _again() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    Lite.on.removeListener(_again);
+    _live.dispose();
     _back.dispose();
     _breath.dispose();
     super.dispose();
@@ -2692,8 +2734,9 @@ class _TiltState extends State<_Tilt> with TickerProviderStateMixin {
             final b = _held ? 0.0 : math.sin(_breath.value * 2 * math.pi);
             final rx = _x + b * 0.025, ry = _y + math.cos(_breath.value * 2 * math.pi) * (_held ? 0 : 0.045) - 0.06;
             return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-              // its shadow on the wall behind, moving against the lean
-              Transform.translate(
+              // its shadow on the wall behind, moving against the lean (a blur drawn again at every frame: a
+              // weak phone is spared it)
+              if (!Lite.on.value) Transform.translate(
                 offset: Offset(-ry * 46, 26 + rx * 30),
                 child: Opacity(
                   opacity: 0.55,

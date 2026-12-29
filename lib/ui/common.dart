@@ -2046,14 +2046,16 @@ class ProgressRing extends StatefulWidget {
 
 class _ProgressRingState extends State<ProgressRing> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 4));
+  Endless? _live;
   @override
   void initState() {
     super.initState();
-    if (widget.alive) _c.repeat();
+    if (widget.alive) _live = Endless(_c);
   }
 
   @override
   void dispose() {
+    _live?.dispose();
     _c.dispose();
     super.dispose();
   }

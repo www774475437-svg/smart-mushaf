@@ -119,7 +119,7 @@ Future<void> askLite(BuildContext context) async {
       builder: (ctx) => GlassDialog(
         icon: const Icon(Sf.speed_rounded, size: 40),
         title: Text(tr('هل تريد تشغيل الوضع الخفيف؟')),
-        content: Text(tr('يبدو أن التطبيق يتأخر على هاتفك. الوضع الخفيف يجعله أسرع، ولا يغيّر إلا الزجاج الشفاف فيصير لونًا ثابتًا. تستطيع تغييره متى شئت من الإعدادات.'), textAlign: TextAlign.center),
+        content: Text(tr('يبدو أن التطبيق يتأخر على هاتفك. الوضع الخفيف يجعله أسرع: الزجاج الشفاف يصير لونًا ثابتًا، والحركة الزخرفية تسكن، ولا يتغيّر غير ذلك. تستطيع تغييره متى شئت من الإعدادات.'), textAlign: TextAlign.center),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('ليس الآن'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('شغّله'))),

@@ -549,8 +549,15 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
           onNotification: _onScroll,
           child: FadeTransition(
             opacity: _fade,
-            // only the section shown takes part when its top marks go over to an opened page
-            child: IndexedStack(index: _i, children: [for (var k = 0; k < pages.length; k++) HeroMode(enabled: k == _i, child: pages[k])]),
+            // only the section shown takes part when its top marks go over to an opened page.
+            // And only the section shown moves: the sections behind it are kept as they were left, but their
+            // motion rests until they are shown again. Before, the motion that never ends on «تصفح» (its
+            // drifting colours and rings) went on behind the mushaf, and so the whole screen was drawn again
+            // sixty times a second while a page was only being read. The mushaf alone keeps moving when
+            // behind, so that it still follows the reciter's voice to its page.
+            child: IndexedStack(index: _i, children: [
+              for (var k = 0; k < pages.length; k++) TickerMode(enabled: k == _i || k == kTabMushaf, child: HeroMode(enabled: k == _i, child: pages[k])),
+            ]),
           ),
         ),
         // inside the mushaf the bar belongs to the page itself, so it can leave with the other bars

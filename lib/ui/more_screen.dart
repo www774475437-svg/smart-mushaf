@@ -11,6 +11,7 @@ import '../services/store.dart';
 import 'extras.dart';
 import 'browse_kit.dart';
 import 'car_mode.dart';
+import '../services/lite.dart';
 import 'common.dart';
 import 'hajuri.dart';
 import 'hifz_plan.dart';
@@ -197,10 +198,18 @@ class ChromaBanner extends StatefulWidget {
 
 class _ChromaBannerState extends State<ChromaBanner> with SingleTickerProviderStateMixin {
   // the rings keep opening out from the mark, slowly, as on a page that opens from where it was pressed
-  late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
+  late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+  late final Endless _open = Endless(_wave);
+
+  @override
+  void initState() {
+    super.initState();
+    _open;
+  }
 
   @override
   void dispose() {
+    _open.dispose();
     _wave.dispose();
     super.dispose();
   }

@@ -192,6 +192,13 @@ class _ReadersScreenState extends State<ReadersScreen> {
             _tile(s.android < 0 ? '—' : ar(s.android), 'على أندرويد', sub: tr('نسخة فتحت التطبيق')),
           ]),
           const SizedBox(height: 10),
+          // who stayed and who went: by the last day each copy of the app was opened
+          _row3([
+            _tile(s.gone30 < 0 ? '—' : ar(math.max(0, s.all - s.gone30)), 'نشطون', sub: tr('فتحوه في آخر 30 يومًا')),
+            _tile(s.gone7 < 0 ? '—' : ar(s.gone7), 'غابوا أسبوعًا', sub: tr('7 أيام أو أكثر')),
+            _tile(s.gone30 < 0 ? '—' : ar(s.gone30), 'غابوا شهرًا', sub: tr('30 يومًا أو أكثر')),
+          ]),
+          const SizedBox(height: 10),
           _row3([
             _tile(_mins(s.now[0]), 'قراءة اليوم', sub: '${tr('أمس')} ${_mins(s.before[0])}'),
             _tile(_mins(s.now[1]), 'استماع اليوم', sub: '${tr('أمس')} ${_mins(s.before[1])}'),

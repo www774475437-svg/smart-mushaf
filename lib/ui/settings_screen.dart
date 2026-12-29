@@ -539,7 +539,7 @@ class SettingsScreen extends StatelessWidget {
             builder: (_, lite, child) => SwitchListTile(
               secondary: const IconSquare(Sf.speed_rounded, Color(0xFF2E7D6B)),
               title: Text(tr('الوضع الخفيف')),
-              subtitle: Text(tr('أسرع على الهاتف الضعيف أو الممتلئ، ويبدّل الزجاج الشفاف بلون ثابت')),
+              subtitle: Text(tr('أسرع على الهاتف الضعيف أو الممتلئ: الزجاج الشفاف يصير لونًا ثابتًا، والحركة الزخرفية تسكن')),
               value: lite,
               onChanged: (v) => Lite.choose(v),
             ),

@@ -356,8 +356,13 @@ class ReadersSum {
 
   /// Copies of the app that have opened it, by the kind of phone (-1: could not be brought).
   final int ios, android;
+
+  /// Copies that have not opened the app for seven days or more, and for thirty or more (-1: could not be
+  /// brought). A copy that was deleted is among them: once deleted it says nothing, so this is as near as
+  /// the app itself can come to «who left».
+  final int gone7, gone30;
   const ReadersSum(
-      {this.all = 0, this.today = 0, this.known = 0, this.yesterday = 0, this.days = const [], this.now = const [0, 0, 0], this.before = const [0, 0, 0], this.ios = -1, this.android = -1});
+      {this.gone7 = -1, this.gone30 = -1, this.all = 0, this.today = 0, this.known = 0, this.yesterday = 0, this.days = const [], this.now = const [0, 0, 0], this.before = const [0, 0, 0], this.ios = -1, this.android = -1});
 
   static ReadersSum? peek;
   static List<ReaderUse>? peekList;
@@ -393,8 +398,17 @@ class ReadersSum {
       }
     }
 
-    final k = await Future.wait([kind('ios'), kind('android')]);
+    Future<int> gone(int days) async {
+      try {
+        return await n(c.where('l', isGreaterThan: 0).where('l', isLessThanOrEqualTo: d - days));
+      } catch (_) {
+        return -1;
+      }
+    }
+
+    final k = await Future.wait([kind('ios'), kind('android'), gone(7), gone(30)]);
     return ReadersSum(
+        gone7: k[2], gone30: k[3],
         all: r[0], today: days.last, known: max(0, days.last - r[1]), yesterday: days[12], days: days, now: r.sublist(2, 5), before: r.sublist(5, 8), ios: k[0], android: k[1]);
   }
 
