@@ -32,7 +32,7 @@ class ErrLog with WidgetsBindingObserver {
   static Route<dynamic>? _top;
 
   /// Faults that are the network's or the phone's, not the app's: they are not told.
-  static const _skip = ['overflowed', 'SocketException', 'ClientException', 'HandshakeException', 'TimeoutException', 'Failed host lookup', 'HTTP request failed', 'Connection closed', 'Connection reset', 'Software caused connection abort', 'PlayerInterruptedException', 'Loading interrupted', 'unavailable', 'network'];
+  static const _skip = ['overflowed', 'SocketException', 'ClientException', 'HandshakeException', 'TimeoutException', 'Failed host lookup', 'HTTP request failed', 'Connection closed', 'Connection reset', 'Software caused connection abort', 'PlayerInterruptedException', 'Loading interrupted', 'unavailable', 'network', 'Exception: offline', 'wakelock requires a foreground activity', 'No space left on device'];
 
   /// The page in sight now, by its name in the code.
   static String get where {
@@ -63,7 +63,9 @@ class ErrLog with WidgetsBindingObserver {
           if (w != null) _send('died|$at', ['توقف التطبيق وهو مفتوح', if (w.isNotEmpty) w].join(' • '), at);
         });
       }
-      await p.setBool('errAlive', true);
+      // alive only while the app is in sight. The phone also starts it unseen (for a widget, an alert, the
+      // player), and when the system ends it then, nothing failed and no reader saw anything
+      await p.setBool('errAlive', WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
       await p.setString('errWhere', '');
     } catch (_) {}
   }
@@ -77,6 +79,10 @@ class ErrLog with WidgetsBindingObserver {
       final n = int.tryParse(v.first) ?? 0;
       // 8: the reader changed one of the app's permissions in the phone's settings, and the system shuts the app for that
       if (const {8, 10, 11, 15, 16}.contains(n)) return null;
+      // how the phone ranked the app when it ended: above 100 it was not the app in sight (it stood behind
+      // another, or with its screen off), and the phone's own cleaner took it: no fault of the app
+      final rank = v.length >= 4 ? int.tryParse(v.last.trim()) ?? 0 : 0;
+      if (rank > 100) return null;
       const names = {2: 'أنهاه النظام', 3: 'امتلأت ذاكرة الهاتف', 4: 'خطأ في التطبيق', 5: 'خطأ في محرّك التطبيق', 6: 'توقف عن الاستجابة', 9: 'استهلك فوق المسموح', 12: 'توقف جزء يعتمد عليه'};
       final d = v.length > 1 ? v[1].trim() : '';
       // a reason with no name here is told by its number, so the developer can look it up
@@ -181,10 +187,17 @@ class ErrLog with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  /// For the developer: the account each fault last came from, where its reader had entered with one;
+  /// by it he can write to him inside the app. Filled when the faults are listed.
+  static final Map<String, String> who = {};
+
   /// For the developer: the faults, the latest first.
   static Future<List<ErrRow>?> list() async {
     try {
       final q = await FirebaseFirestore.instance.collection('errs').orderBy('at', descending: true).limit(200).get();
+      who
+        ..clear()
+        ..addAll({for (final d in q.docs) d.id: '${d.data()['u'] ?? ''}'.trim()});
       return [
         for (final d in q.docs)
           (

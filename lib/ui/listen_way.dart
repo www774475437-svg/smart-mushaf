@@ -194,6 +194,8 @@ Future<void> askListenWay(BuildContext context) async {
 Future<(int, bool)?> pickListenWay(BuildContext context, String sub, {int way = 0, bool keep = false}) {
   var v = way;
   var k = keep;
+  // a second press while the window is closing must not close the page under it
+  var gone = false;
   return _footGlass<(int, bool)>(
     context,
     builder: (ctx) => StatefulBuilder(
@@ -217,7 +219,11 @@ Future<(int, bool)?> pickListenWay(BuildContext context, String sub, {int way = 
             Switch(value: k, onChanged: (x) => set(() => k = x)),
           ]),
           const SizedBox(height: 12),
-          SoftButton(label: tr('ابدأ'), icon: Sf.play_arrow_rounded, height: 48, onTap: () => Navigator.of(ctx).pop((v, k))),
+          SoftButton(label: tr('ابدأ'), icon: Sf.play_arrow_rounded, height: 48, onTap: () {
+                if (gone) return;
+                gone = true;
+                Navigator.of(ctx).pop((v, k));
+              }),
         ]),
       ),
     ),

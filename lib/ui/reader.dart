@@ -142,11 +142,18 @@ class _MushafScreenState extends State<MushafScreen> {
     }
   }
 
+  void Function(BuildContext context, int page)? _headWas, _pageWas, _headMine, _pageMine;
+
   @override
   void initState() {
     super.initState();
-    mushafHeadTap = (c, p) => showFihris(c, page: p, onGo: _fromIndex);
-    mushafPageTap = (c, p) => showBrowseMode(c, page: p, onGo: (n) => _fromIndex(n, null));
+    // the page's head answers to the mushaf in sight. A second mushaf opened over this one takes the
+    // head's tap for itself, and gives it back when it closes: left with it, the index would call a
+    // page that is no longer there, and choosing a surah would do nothing
+    _headWas = mushafHeadTap;
+    _pageWas = mushafPageTap;
+    mushafHeadTap = _headMine = (c, p) => showFihris(c, page: p, onGo: _fromIndex);
+    mushafPageTap = _pageMine = (c, p) => showBrowseMode(c, page: p, onGo: (n) => _fromIndex(n, null));
     keepBarAway(context);
     page = widget.page.clamp(1, 604);
     MushafLayout.I.preload(page);
@@ -202,6 +209,8 @@ class _MushafScreenState extends State<MushafScreen> {
 
   @override
   void dispose() {
+    if (identical(mushafHeadTap, _headMine)) mushafHeadTap = _headWas;
+    if (identical(mushafPageTap, _pageMine)) mushafPageTap = _pageWas;
     _wirdFold?.cancel();
     if (widget.embedded) {
       mushafRequest.removeListener(_onRequest);
@@ -474,6 +483,12 @@ class _MushafScreenState extends State<MushafScreen> {
 
   /// Coming from the index: open the page and light the ayah for a moment.
   void _fromIndex(int p, int? g) {
+    if (!mounted) {
+      // the index was opened from a mushaf page that has since been rebuilt (the phone was turned or
+      // unfolded, say): the page he chose is handed to the mushaf that stands in its place
+      if (widget.embedded) mushafRequest.value = (p.clamp(1, 604), g);
+      return;
+    }
     if ((p - page).abs() > 1) _backPage = page;
     _goTo(p, animate: false);
     if (g == null) return;

@@ -14,7 +14,13 @@ int arenaDay([DateTime? t]) => ((t ?? DateTime.now()).toUtc().millisecondsSinceE
 const int kArenaStart = 20792;
 
 /// The page everyone memorizes on a day: one after another through the mushaf, then round again.
-int arenaPage([int? day]) => (((day ?? arenaDay()) - kArenaStart) % 604 + 604) % 604 + 1;
+int arenaPage([int? day]) => (((day ?? arenaDay()) - arenaStart) % 604 + 604) % 604 + 1;
+
+/// The day whose page is page 1 now. The developer may begin the arena anew from his box: from that day
+/// on the pages are counted from it, and [arenaGen] names that beginning (0: the first, never begun
+/// anew). A phone that has not been told yet (an older version, or no internet) goes on as before, and
+/// its results are kept apart from those of the new beginning.
+int arenaStart = kArenaStart, arenaGen = 0;
 
 /// How long he reads and listens, and how often he recites: totals only, never what he read.
 /// Kept on the phone; a day's totals go to the shared count once, and his own lifetime totals to his page.

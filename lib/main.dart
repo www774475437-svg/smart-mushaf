@@ -30,6 +30,7 @@ import 'services/rate_ask.dart';
 import 'services/word_timing.dart';
 import 'services/store.dart';
 import 'ui/durar.dart';
+import 'ui/arena.dart' show arenaAnewTell;
 import 'ui/books.dart' show backToMadinah;
 import 'ui/car_mode.dart' show carModeOpen;
 import 'ui/common.dart';
@@ -118,6 +119,7 @@ Future<void> main() async {
   // the language kept on the device is read by now; a new one is given a moment to arrive
   await pack.timeout(Duration(milliseconds: forced.isNotEmpty ? 9000 : firstOpen ? 3500 : 400), onTimeout: () {});
   UseTime.I.start().then((_) {
+    Cloud.arenaRecall();
     if (kDurarOn) Cloud.I.init().then((_) => Cloud.I.flushActivity());
   });
   // the app's own faults are told to its developer (what failed and where; nothing of the reader's)
@@ -364,6 +366,10 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
           if (mounted) maybeAskFirstPermissions(context);
         });
         Hints.followTabs(context);
+        // the developer's word after he begins «ميدان الحفظ» anew, once, to those who took part before
+        Future.delayed(const Duration(seconds: 7), () {
+          if (mounted && !carModeOpen) arenaAnewTell(context);
+        });
         // the phone's own rating card, on its days only, a while after the app has opened
         Future.delayed(const Duration(seconds: 40), () {
           if (mounted) RateAsk.maybe();
@@ -535,6 +541,21 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         );
       });
 
+  /// The mushaf has its own bar, so the room this bar takes below is never its concern. While this bar
+  /// is held over it for the flight of the lens (on the way in from another section), the page would
+  /// otherwise be told that a whole bar stands under it: it rose by that much, and came down again when
+  /// the hold ended. It is always given the bottom edge of the screen itself.
+  Widget _ownBar(Widget w) {
+    final out = MediaQuery.of(context);
+    return Builder(builder: (c) {
+      final m = MediaQuery.of(c);
+      return MediaQuery(
+        data: m.copyWith(padding: m.padding.copyWith(bottom: out.padding.bottom), viewPadding: m.viewPadding.copyWith(bottom: out.viewPadding.bottom)),
+        child: w,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -543,7 +564,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       _aboveBar(const MajlisScreen()),
       const LibraryScreen(),
       _aboveBar(const SettingsScreen()),
-      MushafScreen(page: UserStore.I.lastPage.clamp(1, 604), embedded: true),
+      _ownBar(MushafScreen(page: UserStore.I.lastPage.clamp(1, 604), embedded: true)),
       kDurarOn ? const DurarScreen() : const SizedBox.shrink(),
     ];
     return PopScope(

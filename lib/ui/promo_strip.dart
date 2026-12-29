@@ -1,0 +1,676 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/cloud.dart';
+import '../services/durar_store.dart';
+import '../services/kalima.dart';
+import '../services/promo.dart';
+import '../services/use_time.dart';
+import 'adhkar.dart';
+import 'arena.dart';
+import 'ask.dart';
+import 'browse_kit.dart';
+import 'common.dart';
+import 'durar.dart' show DurarAvatar, DurraScreen;
+import 'kalima.dart';
+import 'khatma.dart';
+import 'page_route.dart';
+import '../services/settings.dart';
+import 'prayer_screen.dart';
+import 'promo_dev.dart' show PromoFace;
+import 'umrah.dart';
+
+/// The names of the strip's own cards, as the developer reads them in his box.
+const Map<String, String> kStripNames = {
+  'main': 'بطاقة الإعلان (مسابقة العمرة)',
+  'durra': 'درّة اليوم',
+  'arena': 'ميدان الحفظ',
+  'kalima': 'كلمة في صورة',
+  'majlis': 'المقرأة',
+};
+
+/// Where the button of a developer's announcement may lead: a page of the app by its name, or a link.
+const List<(String, String)> kStripTo = [
+  ('', 'لا يفتح شيئًا'),
+  ('mushaf', 'المصحف'),
+  ('listen', 'استمع'),
+  ('library', 'المكتبة'),
+  ('majlis', 'المقرأة'),
+  ('durar', 'درر'),
+  ('arena', 'ميدان الحفظ'),
+  ('kalima', 'كلمة في صورة'),
+  ('umrah', 'مسابقة العمرة'),
+  ('prayer', 'أوقات الصلاة'),
+  ('khatma', 'الختمة'),
+  ('adhkar', 'الأذكار'),
+  ('ask', 'اسأل تبيان'),
+  ('link', 'رابط'),
+];
+
+/// The marks an announcement may carry.
+const List<(String, String)> kStripArts = [('bell', 'إعلان'), ('book', 'المصحف'), ('durar', 'درر'), ('kalima', 'كلمة في صورة'), ('cup', 'الكأس')];
+
+const _gold1 = Color(0xFFE9CF8E), _gold2 = Color(0xFFB8893A);
+
+/// The mark of a card: a small thing with weight, tilted a little and casting a shadow, to the same
+/// measure as the Umrah card's own.
+class StripArt extends StatelessWidget {
+  final String kind;
+  const StripArt(this.kind, {super.key});
+
+  static Widget _lift(Widget child, {double angle = -0.10, double blur = 10}) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Transform.rotate(
+          angle: angle,
+          child: DecoratedBox(
+            decoration: BoxDecoration(boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.26), blurRadius: blur, offset: const Offset(0, 6))]),
+            child: child,
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    const w = 78.0, h = w / 1.586;
+    final r = BorderRadius.circular(w * 0.07);
+    switch (kind) {
+      case 'book':
+        return Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Transform.rotate(angle: -0.06, child: Image.asset('assets/images/book.png', width: 82, filterQuality: FilterQuality.medium)),
+        );
+      case 'durar':
+        return _lift(Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(borderRadius: r, gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFFBF1), Color(0xFFEFE2C6)])),
+          padding: const EdgeInsets.all(3),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(w * 0.05), border: Border.all(color: _gold2.withValues(alpha: 0.75), width: 0.8)),
+            child: const Text('دُرَر', style: TextStyle(fontFamily: 'Ruqaa', fontSize: 25, fontWeight: FontWeight.w700, height: 1.15, color: Color(0xFF3A2C14))),
+          ),
+        ));
+      case 'kalima':
+        return _lift(Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(borderRadius: r, color: const Color(0xFF1A191C), border: Border.all(color: _gold2.withValues(alpha: 0.55), width: 0.7)),
+          alignment: Alignment.center,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (b) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_gold1, _gold2]).createShader(b),
+              child: Image.asset('assets/kalima/title_a.png', height: 21, filterQuality: FilterQuality.medium),
+            ),
+            const SizedBox(height: 2),
+            Image.asset('assets/kalima/title_b.png', height: 13, color: const Color(0xFFF6F3EC), filterQuality: FilterQuality.medium),
+          ]),
+        ));
+      case 'cup':
+        return _lift(Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(borderRadius: r, gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2620), Color(0xFF14110D)]), border: Border.all(color: _gold2.withValues(alpha: 0.5), width: 0.7)),
+          alignment: Alignment.center,
+          child: ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (b) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_gold1, _gold2]).createShader(b),
+            child: const Icon(Sf.emoji_events_rounded, size: 30, color: Colors.white),
+          ),
+        ));
+      default:
+        return TintSquare(Sf.campaign_outlined, paneTone(context), size: 50);
+    }
+  }
+}
+
+/// The mark of the arena's card: the three best of the day on their stand, the first in the middle.
+class _Stand extends StatelessWidget {
+  final List<Map<String, dynamic>> top;
+  const _Stand(this.top);
+
+  @override
+  Widget build(BuildContext context) {
+    Widget col(int place, double size, double high, List<Color> tone) {
+      final has = top.length >= place;
+      return Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
+        has
+            ? Container(
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: tone[1], width: 1.4)),
+                padding: const EdgeInsets.all(1.2),
+                child: DurarAvatar('${top[place - 1]['n'] ?? ''}', size: size),
+              )
+            : SizedBox(height: size * 0.5),
+        const SizedBox(height: 3),
+        Container(
+          width: 25,
+          height: high,
+          alignment: Alignment.topCenter,
+          padding: const EdgeInsets.only(top: 2),
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: tone),
+          ),
+          child: Text(ar(place), style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800, height: 1.2)),
+        ),
+      ]);
+    }
+
+    return SizedBox(
+      height: 96,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          col(2, 19, 26, const [Color(0xFFB9C0CA), Color(0xFF9AA3AF)]),
+          const SizedBox(width: 2),
+          col(1, 24, 38, const [Color(0xFFD9BE7C), Color(0xFFC3A059)]),
+          const SizedBox(width: 2),
+          col(3, 17, 18, const [Color(0xFFCFA57E), Color(0xFFB7855A)]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One card of the strip, ready to draw.
+class _Card {
+  final String id, title, text, button, note;
+  final Widget? art;
+  final bool kaaba;
+  final VoidCallback onTap;
+  const _Card(this.id, this.title, this.text, this.button, this.note, this.onTap, {this.art, this.kaaba = false});
+}
+
+/// At the head of «تصفح»: one wide card at a time, which gives way to the next by itself, calmly, every
+/// four seconds. The Umrah contest, the quote of the day, the arena with its leaders, «كلمة في صورة»,
+/// «المقرأة», and whatever the developer announces from his box. A finger turns them either way; while
+/// it rests on a card the card waits, and for a while after.
+class PromoStrip extends StatefulWidget {
+  final ValueChanged<int> onTab;
+
+  /// For a still picture: the strip stays on this card of its order and does not turn by itself.
+  final int? still;
+  const PromoStrip({super.key, required this.onTab, this.still});
+
+  @override
+  State<PromoStrip> createState() => _PromoStripState();
+}
+
+class _PromoStripState extends State<PromoStrip> {
+  static const _base = 6000;
+  late final PageController _pc = PageController(initialPage: _base + (widget.still ?? 0));
+  Timer? _t;
+  late int _at = _base + (widget.still ?? 0);
+  int _n = 0, _hands = 0, _restUntil = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    PromoStore.I.watch();
+    PromoStore.I.addListener(_again);
+    Cloud.I.addListener(_again);
+    DurarStore.I.addListener(_again);
+    DurarStore.I.load();
+    if (kDurarOn) {
+      Cloud.I.init().then((_) {
+        Cloud.I.arenaLoad();
+        _freshQuotes();
+      });
+    }
+    if (widget.still == null) _t = Timer.periodic(const Duration(seconds: 1), (_) => _beat());
+  }
+
+  /// The readers' quotes are brought at most twice a day from here, so that the quote of the day is a
+  /// true one even for a reader who has not opened «درر» yet.
+  Future<void> _freshQuotes() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - (p.getInt('stripQuotesAt') ?? 0) < 12 * 3600000) return;
+      await p.setInt('stripQuotesAt', now);
+      await Cloud.I.sync();
+    } catch (_) {}
+  }
+
+  int _since = 0;
+
+  /// Once a second: after four seconds of rest on a card, the next one comes.
+  void _beat() {
+    if (!mounted || _n < 2 || !_pc.hasClients) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (_hands > 0 || now < _restUntil || !TickerMode.of(context) || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      _since = 0;
+      return;
+    }
+    if (++_since < 4) return;
+    _since = 0;
+    _pc.animateToPage(_at + 1, duration: const Duration(milliseconds: 760), curve: Curves.easeInOutCubic);
+  }
+
+  void _again() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    PromoStore.I.removeListener(_again);
+    Cloud.I.removeListener(_again);
+    DurarStore.I.removeListener(_again);
+    _t?.cancel();
+    _pc.dispose();
+    super.dispose();
+  }
+
+  void _go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
+  Future<void> _link(String link) async {
+    if (!link.startsWith('https://')) return;
+    try {
+      await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  /// Where an announcement's button leads.
+  void _to(String to) {
+    switch (to.startsWith('https://') ? 'link' : to) {
+      case 'mushaf':
+        widget.onTab(kTabMushaf);
+      case 'listen':
+        widget.onTab(kTabListen);
+      case 'library':
+        widget.onTab(kTabLibrary);
+      case 'majlis':
+        widget.onTab(kTabMajlis);
+      case 'durar':
+        navRequest.value = kTabDurar;
+      case 'arena':
+        _go(const ArenaScreen());
+      case 'kalima':
+        _go(const KalimaScreen());
+      case 'umrah':
+        _go(const UmrahScreen());
+      case 'prayer':
+        _go(const PrayerScreen());
+      case 'khatma':
+        _go(const KhatmaScreen());
+      case 'adhkar':
+        _go(const AdhkarScreen());
+      case 'ask':
+        _go(const AskScreen());
+      case 'link':
+        _link(to);
+    }
+  }
+
+  /// The quote of the day: what the developer pinned, else what the readers liked most since
+  /// yesterday, else one of the readers' quotes, the same one all day.
+  static Durra? quoteOfDay() {
+    final c = Cloud.I;
+    final all = [for (final d in DurarStore.I.all) if (!c.isHidden(d)) d];
+    if (all.isEmpty) return null;
+    final id = '${c.pin?['id'] ?? ''}';
+    if (id.isNotEmpty) {
+      for (final d in all) {
+        if (d.cid == id) return d;
+      }
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    Durra? b;
+    for (final d in all) {
+      if (d.sample || d.likes < 1 || now - d.at > 48 * 3600000) continue;
+      if (b == null || d.likes > b.likes) b = d;
+    }
+    if (b != null) return b;
+    final real = [for (final d in all) if (!d.sample) d];
+    final from = real.isEmpty ? all : real;
+    return from[arenaDay() % from.length];
+  }
+
+  /// «تتبدّل بعد 10 ساعات»: how long today's page of the arena stays.
+  static String arenaLeft() {
+    final end = DateTime.fromMillisecondsSinceEpoch((arenaDay() + 1) * 86400000 + 2 * 3600000, isUtc: true);
+    final m = end.difference(DateTime.now().toUtc()).inMinutes;
+    if (m >= 60) {
+      final h = (m / 60).ceil();
+      return '${tr('تتبدّل بعد')} ${ar(h)} ${tr(h == 1 ? 'ساعة' : (h == 2 ? 'ساعتين' : (h <= 10 ? 'ساعات' : 'ساعة')))}';
+    }
+    return '${tr('تتبدّل بعد')} ${ar(m < 1 ? 1 : m)} ${tr('دقيقة')}';
+  }
+
+  _Card? _card(String id) {
+    final ad = PromoStore.I;
+    if (id != 'main' && ad.hidden.contains(id)) return null;
+    switch (id) {
+      case 'main':
+        if (!ad.shown) return null;
+        final note = !ad.umrah || ad.daysLeft == null ? '' : (ad.daysLeft! > 0 ? '${tr('بقي')} ${ar(ad.daysLeft!)} ${tr('يومًا')}' : tr('انتهت المسابقة'));
+        return _Card(id, ad.title, ad.text, ad.button.isEmpty ? tr('التفاصيل') : ad.button, note, () => ad.umrah ? _go(const UmrahScreen()) : _link(ad.link.trim()),
+            kaaba: ad.umrah, art: ad.umrah ? null : const StripArt('bell'));
+      case 'durra':
+        if (!kDurarOn) return null;
+        final d = quoteOfDay();
+        if (d == null) return null;
+        return _Card(id, tr('درّة اليوم'), Cloud.I.textOf(d), tr('اقرأها'), d.title, () => _go(DurraScreen(d)), art: const StripArt('durar'));
+      case 'arena':
+        if (!kDurarOn) return null;
+        final top = Cloud.I.arenaTop;
+        final first = top.isEmpty ? '' : '${top.first['n'] ?? ''}'.trim();
+        final line = top.isEmpty
+            ? tr('كن أول من يتقن صفحة اليوم، واسمك في الصدارة.')
+            : '${tr('سبق اليوم')} ${first.isEmpty ? tr('قارئ') : first} ${tr('بنسبة')} ${ar((top.first['p'] as num?)?.toInt() ?? 0)}%';
+        return _Card(id, '${tr('ميدان الحفظ')} • ${tr('صفحة')} ${ar(arenaPage())}', line, tr('ابدأ التحدي'), arenaLeft(), () => _go(const ArenaScreen()), art: _Stand(top));
+      case 'kalima':
+        if (!kKalimaOn) return null;
+        final n = KalimaStore.I.items.length;
+        return _Card(id, tr('كلمة في صورة'), tr('غريب القرآن موضّحًا بالصور، سورةً سورة.'), tr('تصفّحها'), n > 0 ? '${ar(n)} ${tr('كلمة')}' : '', () => _go(const KalimaScreen()),
+            art: const StripArt('kalima'));
+      case 'majlis':
+        if (!kMajlisOn) return null;
+        return _Card(id, tr('المقرأة'), tr('اقرأ على شيخ مجاز، ويصحّح لك تلاوتك وحفظك.'), tr('ادخل'), '', () => widget.onTab(kTabMajlis), art: const StripArt('book'));
+    }
+    final a = ad.adOf(id);
+    if (a == null || !a.live) return null;
+    return _Card(id, a.title, a.text, a.button, a.note, () => _to(a.to), art: StripArt(a.art));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brown = brownOf(context);
+    final items = [for (final id in PromoStore.I.stripIds()) _card(id)].whereType<_Card>().toList();
+    _n = items.length;
+    // nothing to show: the page begins with what is under it
+    if (items.isEmpty) return const SizedBox.shrink();
+    final one = items.length == 1;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(children: [
+        SizedBox(
+          height: 148,
+          child: Listener(
+            onPointerDown: (_) => _hands++,
+            onPointerUp: (_) => _rest(),
+            onPointerCancel: (_) => _rest(),
+            child: PageView.builder(
+              controller: _pc,
+              physics: one ? const NeverScrollableScrollPhysics() : null,
+              onPageChanged: (i) => setState(() => _at = i),
+              itemBuilder: (_, i) {
+                final it = items[i % items.length];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Pulse(
+                    low: 0.98,
+                    child: PromoFace(key: ValueKey(it.id), title: it.title, text: it.text, button: it.button, note: it.note, onTap: it.onTap, kaaba: it.kaaba, art: it.art),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        if (!one) const SizedBox(height: 8),
+        if (!one)
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var k = 0; k < items.length; k++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: k == _at % items.length ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(color: k == _at % items.length ? brown : brown.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(3)),
+              ),
+          ]),
+      ]),
+    );
+  }
+
+  /// The finger left the card: it stays a while longer before the strip moves on by itself.
+  void _rest() {
+    if (_hands > 0) _hands--;
+    _restUntil = DateTime.now().millisecondsSinceEpoch + 5000;
+    _since = 0;
+  }
+}
+
+// ======================================================================= the developer's «بطاقات الشريط»
+
+/// In the developer's box: every card of the strip with a switch that shows or hides it and arrows
+/// that move it, and his own announcements, which he writes, changes, hides and brings back here.
+class StripDevScreen extends StatefulWidget {
+  const StripDevScreen({super.key});
+  @override
+  State<StripDevScreen> createState() => _StripDevScreenState();
+}
+
+class _StripDevScreenState extends State<StripDevScreen> {
+  PromoStore get p => PromoStore.I;
+
+  @override
+  void initState() {
+    super.initState();
+    p.watch();
+    p.addListener(_again);
+  }
+
+  void _again() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    p.removeListener(_again);
+    super.dispose();
+  }
+
+  Future<void> _done(Future<bool> f) async {
+    final ok = await f;
+    if (mounted && !ok) toast(context, tr('تعذّر الحفظ، تأكد من الإنترنت'));
+  }
+
+  void _move(List<String> ids, int i, int by) {
+    final j = i + by;
+    if (j < 0 || j >= ids.length) return;
+    final l = [...ids];
+    final x = l.removeAt(i);
+    l.insert(j, x);
+    _done(p.saveStrip(order: l));
+  }
+
+  void _toggle(String id, bool on) {
+    final a = p.adOf(id);
+    if (a != null) {
+      _done(p.saveStrip(ads: [for (final x in p.ads) x.id == id ? x.copy(on: on) : x]));
+    } else {
+      _done(p.saveStrip(hidden: on ? (p.hidden.where((x) => x != id).toList()) : [...p.hidden.where((x) => x != id), id]));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final cs = Theme.of(context).colorScheme;
+    final ids = p.stripIds();
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('بطاقات الشريط'))),
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 30)), children: [
+        Text(tr('هذه بطاقات الشريط المتحرك في أعلى «تصفح»، بترتيبها. أظهر ما تشاء وأخفِ، وحرّك بالسهمين، واكتب إعلانك فيظهر للناس فورًا.'),
+            style: TextStyle(fontSize: 12.5, height: 1.8, color: soft)),
+        const SizedBox(height: 10),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22)),
+          child: Column(children: [
+            for (var i = 0; i < ids.length; i++) ...[
+              if (i > 0) Divider(height: 1, indent: 14, endIndent: 14, color: cs.outlineVariant.withValues(alpha: 0.4)),
+              _row(context, ids, i),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 14),
+        SoftButton(label: tr('أضف إعلانًا'), icon: Sf.add_rounded, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StripAdScreen()))),
+        const SizedBox(height: 10),
+        Text(tr('الإعلان الذي تخفيه أو ينتهي يومه يبقى هنا، وتعيده متى شئت. وبطاقة مسابقة العمرة تُضبط من «بطاقة الإعلان والسحب».'),
+            style: TextStyle(fontSize: 12, height: 1.8, color: soft)),
+      ]),
+    );
+  }
+
+  Widget _row(BuildContext context, List<String> ids, int i) {
+    final id = ids[i];
+    final a = p.adOf(id);
+    final soft = softInk(context);
+    final on = a != null ? a.on : (id == 'main' ? p.on : !p.hidden.contains(id));
+    final name = a != null ? (a.title.trim().isEmpty ? tr('إعلان بلا عنوان') : a.title) : tr(kStripNames[id] ?? id);
+    final sub = a == null ? tr('من بطاقات التطبيق') : (a.past ? tr('انتهى يومه') : (a.ends.trim().isEmpty ? tr('إعلانك') : '${tr('إعلانك')} • ${tr('ينتهي')} ${a.ends.trim()}'));
+    return InkWell(
+      onTap: a == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StripAdScreen(ad: a))),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 4, 6),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.6)),
+              Text(sub, style: TextStyle(fontSize: 12, color: a != null && a.past ? const Color(0xFFB3463F) : soft)),
+            ]),
+          ),
+          IconButton(visualDensity: VisualDensity.compact, tooltip: tr('إلى الأعلى'), onPressed: i == 0 ? null : () => _move(ids, i, -1), icon: const Icon(Sf.keyboard_arrow_up_rounded, size: 22)),
+          IconButton(visualDensity: VisualDensity.compact, tooltip: tr('إلى الأسفل'), onPressed: i == ids.length - 1 ? null : () => _move(ids, i, 1), icon: const Icon(Sf.keyboard_arrow_down_rounded, size: 22)),
+          // the main card's own switch is in its own page, with the rest of the contest
+          if (id == 'main') Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: Text(tr(on ? 'ظاهرة' : 'مخفية'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft))) else Switch(value: on, onChanged: (v) => _toggle(id, v)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One announcement: its words, where its button leads, its mark and its last day, and under them the
+/// card as everyone will see it.
+class StripAdScreen extends StatefulWidget {
+  final StripAd? ad;
+  const StripAdScreen({super.key, this.ad});
+  @override
+  State<StripAdScreen> createState() => _StripAdScreenState();
+}
+
+class _StripAdScreenState extends State<StripAdScreen> {
+  late final _title = TextEditingController(text: widget.ad?.title ?? '');
+  late final _text = TextEditingController(text: widget.ad?.text ?? '');
+  late final _button = TextEditingController(text: widget.ad?.button ?? 'جرّبها');
+  late final _note = TextEditingController(text: widget.ad?.note ?? 'جديد');
+  late final _ends = TextEditingController(text: widget.ad?.ends ?? '');
+  late final _linkC = TextEditingController(text: (widget.ad?.to ?? '').startsWith('https://') ? widget.ad!.to : '');
+  late String _to = (widget.ad?.to ?? '').startsWith('https://') ? 'link' : (widget.ad?.to ?? '');
+  late String _art = widget.ad?.art ?? 'bell';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_title, _text, _button, _note, _ends, _linkC]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _field(TextEditingController c, String label, {String hint = '', int lines = 1, int max = 60}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: c,
+          maxLines: lines,
+          maxLength: max,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: tr(label), hintText: hint.isEmpty ? null : tr(hint), counterText: ''),
+        ),
+      );
+
+  Future<void> _save() async {
+    final p = PromoStore.I;
+    final link = _linkC.text.trim();
+    if (_title.text.trim().isEmpty) return toast(context, tr('اكتب عنوان الإعلان أولًا'));
+    if (_to == 'link' && !link.startsWith('https://')) return toast(context, tr('الرابط يبدأ بـ https://'));
+    if (_ends.text.trim().isNotEmpty && DateTime.tryParse(_ends.text.trim()) == null) return toast(context, tr('اكتب آخر يوم هكذا: 2027-01-31'));
+    final a = StripAd(
+        id: widget.ad?.id ?? 'a${DateTime.now().millisecondsSinceEpoch}',
+        title: _title.text,
+        text: _text.text,
+        button: _button.text,
+        note: _note.text,
+        art: _art,
+        to: _to == 'link' ? link : _to,
+        ends: _ends.text,
+        on: widget.ad?.on ?? true);
+    setState(() => _busy = true);
+    final had = p.ads.any((x) => x.id == a.id);
+    final ok = await p.saveStrip(ads: had ? [for (final x in p.ads) x.id == a.id ? a : x] : [...p.ads, a]);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    toast(context, tr(ok ? 'نُشر، ويراه الجميع الآن' : 'تعذّر الحفظ، تأكد من الإنترنت'));
+    if (ok) Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('حذف الإعلان؟')),
+        content: Text(tr('يُحذف نهائيًّا ولا يرجع. إن أردت أن تعيده لاحقًا فأخفِه بمفتاحه بدل حذفه.'), style: const TextStyle(height: 1.8)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('احذف'))),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final p = PromoStore.I;
+    final ok = await p.saveStrip(ads: [for (final x in p.ads) if (x.id != widget.ad!.id) x], order: [for (final x in p.stripIds()) if (x != widget.ad!.id) x]);
+    if (!mounted) return;
+    if (ok) Navigator.pop(context);
+    toast(context, tr(ok ? 'حُذف الإعلان' : 'تعذّر الحذف، تأكد من الإنترنت'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final brown = brownOf(context);
+    Widget chips(List<(String, String)> all, String at, ValueChanged<String> pick) => Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final e in all)
+            ChoiceChip(
+              label: Text(tr(e.$2)),
+              selected: at == e.$1,
+              showCheckmark: false,
+              selectedColor: brown.withValues(alpha: 0.16),
+              onSelected: (_) => setState(() => pick(e.$1)),
+            ),
+        ]);
+    Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 8), child: Text(tr(t), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)));
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr(widget.ad == null ? 'إعلان جديد' : 'تعديل الإعلان'))),
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 30)), children: [
+        _field(_title, 'العنوان', hint: 'مثل: ميزة جديدة: الوضع الفضّي', max: 40),
+        _field(_text, 'السطر تحته', hint: 'سطر أو سطران', lines: 2, max: 110),
+        _field(_button, 'كلمة الزر', hint: 'مثل: جرّبها', max: 18),
+        _field(_note, 'الكتابة الصغيرة بجانب الزر', hint: 'مثل: جديد', max: 24),
+        head('الزر يفتح'),
+        chips(kStripTo, _to, (v) => _to = v),
+        if (_to == 'link') Padding(padding: const EdgeInsets.only(top: 12), child: _field(_linkC, 'الرابط', hint: 'https://', max: 300)),
+        const SizedBox(height: 10),
+        head('الرسمة'),
+        chips(kStripArts, _art, (v) => _art = v),
+        const SizedBox(height: 14),
+        _field(_ends, 'آخر يوم يظهر فيه (اختياري)', hint: '2027-01-31', max: 10),
+        head('كما سيظهر'),
+        IgnorePointer(
+          child: PromoFace(title: _title.text.trim().isEmpty ? tr('العنوان') : _title.text.trim(), text: _text.text.trim(), button: _button.text.trim(), note: _note.text.trim(), art: StripArt(_art)),
+        ),
+        const SizedBox(height: 16),
+        SoftButton(label: tr(_busy ? 'جارٍ الحفظ…' : (widget.ad == null ? 'انشر' : 'احفظ')), icon: Sf.check_rounded, onTap: _busy ? null : _save),
+        if (widget.ad != null) ...[
+          const SizedBox(height: 10),
+          SoftButton(label: tr('احذف الإعلان'), soft: true, height: 46, onTap: _busy ? null : _delete),
+        ],
+      ]),
+    );
+  }
+}

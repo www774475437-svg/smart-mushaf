@@ -118,6 +118,9 @@ void main() {
     await save('devlink_new');
     DevLinkScreen.peek = (tree, hours, 1);
     await open(const DevLinkScreen());
+    // the names stand lower now that the link of the numbers has its card above them
+    await t.drag(find.byType(ListView).first, const Offset(0, -180));
+    await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.text('اسم أول'));
     await t.pump();
     await t.tap(find.text('اسم ثان'));

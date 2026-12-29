@@ -111,7 +111,7 @@ public final class TibyanExtra {
         for (ApplicationExitInfo e : l) {
             if (!ctx.getPackageName().equals(e.getProcessName())) continue;
             final String d = e.getDescription();
-            return e.getReason() + "|" + (d == null ? "" : d) + "|" + e.getPss() / 1024;
+            return e.getReason() + "|" + (d == null ? "" : d.replace('|', ' ')) + "|" + e.getPss() / 1024 + "|" + e.getImportance();
         }
         return "";
     }

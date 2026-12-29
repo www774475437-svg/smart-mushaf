@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_mushaf/data/layout.dart';
+import 'package:smart_mushaf/services/err_log.dart';
 import 'package:smart_mushaf/services/lite.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/ui/common.dart';
@@ -133,6 +134,8 @@ void main() {
       await l.load();
     });
     final at = DateTime(2026, 12, 28, 19, 50).millisecondsSinceEpoch;
+    // one of them came from a reader with an account: the developer can write to him
+    ErrLog.who['d'] = 'reader1';
     ErrsScreen.peek = [
       ('a', 'تأخر الرسم', 'TasmeeScreen', 'TECNO TECNO KI7 • Android 13', '2026.12.75', 86, at),
       ('b', 'تأخر الرسم في قسم «المصحف»', 'بناء 9 • رسم 61 مللي', 'samsung SM-A055F • Android 14', '2026.12.80', 274, at),

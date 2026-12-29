@@ -8,7 +8,8 @@ import '../services/share.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/kutub.dart';
-import '../data/quran.dart' show normalizeAr;
+import '../data/quran.dart' show normalizeAr, QuranData;
+import '../data/layout.dart' show MushafLayout;
 import '../services/cloud.dart';
 import '../services/durar_store.dart';
 import '../services/settings.dart';
@@ -21,6 +22,7 @@ import 'durar_account.dart';
 import 'support_badge.dart';
 import 'durar_forum.dart';
 import 'durar_more.dart';
+import 'durar_how.dart';
 import 'kutub.dart';
 import 'reader.dart' show MushafScreen;
 
@@ -381,6 +383,32 @@ class _QuickTurn extends PageScrollPhysics {
   double get dragStartDistanceMotionThreshold => 2;
 }
 
+/// The ayah a quote stands under, written as the mushaf writes it: its own words with their marks, in
+/// the mushaf's own font (the quote keeps the bare letters, which is what the search reads). What is
+/// not one whole ayah of the mushaf stays as it was kept.
+class DurraAyah extends StatelessWidget {
+  final String ayah;
+  final int g;
+  final double size;
+  const DurraAyah(this.ayah, this.g, {super.key, this.size = 21});
+
+  /// The ayah's own writing and its font, or null where the kept words are not that ayah whole.
+  static (String, String)? own(String ayah, int g) {
+    final q = QuranData.I;
+    if (g < 0 || g >= q.ayahs.length || g >= q.clean.length || q.clean[g].trim() != ayah.trim()) return null;
+    final t = q.ayahs[g].text.trim();
+    return t.isEmpty ? null : (t, MushafLayout.I.textFamily);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final o = own(ayah, g);
+    return Text('﴿${o?.$1 ?? ayah}﴾',
+        textDirection: TextDirection.rtl,
+        style: TextStyle(fontFamily: o?.$2 ?? 'UthmanicHafs', fontFamilyFallback: const ['UthmanicHafs'], fontSize: size, height: 1.9, color: brownOf(context)));
+  }
+}
+
 /// One quote in the list.
 class DurraRow extends StatelessWidget {
   final Durra d;
@@ -506,7 +534,7 @@ class DurraRow extends StatelessWidget {
             if (d.ayah.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text('﴿${d.ayah}﴾', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 21, height: 1.9, color: brownOf(context))),
+                child: DurraAyah(d.ayah, d.g),
               ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -564,6 +592,13 @@ class DurraRow extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// What heads the list of quotes and goes up with them: the offer of the film, then «درّة اليوم».
+class _FeedHead extends StatelessWidget {
+  const _FeedHead();
+  @override
+  Widget build(BuildContext context) => const Column(mainAxisSize: MainAxisSize.min, children: [SizedBox(height: 2), DurarHowCard(), PinnedCard()]);
 }
 
 /// The word «درر» written large and faint behind the page.
@@ -650,6 +685,7 @@ class _DurarScreenState extends State<DurarScreen> {
       if (mounted) setState(() => _shownAt = p.getInt('durarShownAt') ?? 0);
     });
     Kutub.I.load();
+    rootTab.addListener(_onTab);
     // the account, and what the others published
     Cloud.I.init().then((_) {
       Cloud.I.sync();
@@ -657,8 +693,15 @@ class _DurarScreenState extends State<DurarScreen> {
     });
   }
 
+  /// He left «درر» for another section: when he comes back it shows all the quotes again, not the
+  /// choice he had made («من تتابعهم» or «الشيوخ»), which he might not know how to leave.
+  void _onTab() {
+    if (rootTab.value != kTabDurar && tab != 0 && mounted) setState(() => tab = 0);
+  }
+
   @override
   void dispose() {
+    rootTab.removeListener(_onTab);
     _qc.dispose();
     _sc.dispose();
     Cloud.I.flushViews();
@@ -765,6 +808,15 @@ class _DurarScreenState extends State<DurarScreen> {
   Widget _feed(BuildContext context) {
     if (tab == 2 && q.isEmpty) return _sheikhList(context);
     final l = _filtered();
+    // «درّة اليوم» (and the offer of the film) head the list and go up with the quotes: they no longer
+    // stand fixed over them, taking the page's room
+    final head = !searching && tab == 0 ? 1 : 0;
+    if (l.isEmpty && head == 1 && q.isEmpty) {
+      return ListView(padding: const EdgeInsets.only(bottom: 120), children: const [
+        _FeedHead(),
+        Padding(padding: EdgeInsets.only(top: 30), child: _Empty('لا درر بعد.\nافتح كتابًا أو تفسيرًا، وظلّل النص الذي أعجبك، ثم اضغط علامة «درر».', toBooks: true)),
+      ]);
+    }
     if (l.isEmpty) {
       if (q.isNotEmpty) return const _Empty('لا درر بهذا اللفظ.');
       if (tab == 1) return const _Empty('لم تتابع أحدًا بعد.\nاضغط على اسم قارئ لتفتح صفحته، ثم اضغط «متابعة»، فتظهر درره هنا.');
@@ -783,8 +835,8 @@ class _DurarScreenState extends State<DurarScreen> {
       child: ListView.builder(
         controller: _sc,
         padding: const EdgeInsets.only(bottom: 120),
-        itemCount: l.length,
-        itemBuilder: (c, i) => DurraRow(l[i], key: ValueKey(l[i].id)),
+        itemCount: l.length + head,
+        itemBuilder: (c, i) => i < head ? const _FeedHead() : DurraRow(l[i - head], key: ValueKey(l[i - head].id)),
       ),
     );
   }
@@ -882,8 +934,13 @@ class _DurarScreenState extends State<DurarScreen> {
                           IconButton(tooltip: tr('البحث'), onPressed: () => setState(() => searching = true), icon: Icon(Sf.search_rounded, size: kTopIcon, color: ink)),
                           GlassMenuButton<int>(
                             icon: Icon(Sf.tune_rounded, size: kTopIcon, color: ink),
-                            items: const [(0, 'كل الدرر', Sf.auto_stories_outlined), (1, 'من تتابعهم', Sf.people_outline_rounded), (2, 'الشيوخ', Sf.school_outlined)],
-                            onSelected: (v) => setState(() => tab = v),
+                            items: const [
+                              (0, 'كل الدرر', Sf.auto_stories_outlined),
+                              (1, 'من تتابعهم', Sf.people_outline_rounded),
+                              (2, 'الشيوخ', Sf.school_outlined),
+                              (3, 'كيف تضيف درّة', Sf.play_circle_outline_rounded),
+                            ],
+                            onSelected: (v) => v == 3 ? DurarHow.open(context) : setState(() => tab = v),
                           ),
                         ]),
                         const SizedBox(width: 14),
@@ -903,7 +960,6 @@ class _DurarScreenState extends State<DurarScreen> {
                       ),
               ),
               if (!searching) const ArenaStrip(),
-              if (!searching && tab == 0) const PinnedCard(),
               if (tab != 0 && !searching)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
@@ -925,6 +981,9 @@ class _DurarScreenState extends State<DurarScreen> {
                 child: Stack(children: [
                   const Positioned.fill(child: _Backdrop()),
                   Positioned.fill(child: _feed(context)),
+                  // «أضف درّة», always at hand above the bar
+                  if (!searching)
+                    PositionedDirectional(end: 14, bottom: MediaQuery.paddingOf(context).bottom + 12, child: const AddDurraPill()),
                   // new quotes came: a mark at the top once he has gone down a little; a press brings them
                   Positioned(
                     top: 10,
@@ -1317,7 +1376,7 @@ Future<void> publishDurra(BuildContext context,
           if (ayah.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Text('﴿$ayah﴾', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 20, height: 1.9, color: brownOf(ctx))),
+              child: DurraAyah(ayah, g, size: 20),
             ),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.4),

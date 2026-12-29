@@ -28,7 +28,12 @@ const _gold = Color(0xFFC9A24A), _silver = Color(0xFF9AA3AD), _bronze = Color(0x
 /// What this reader did in the arena today, kept on the phone.
 class ArenaMine {
   static AppSettings get _s => AppSettings.I;
-  static bool get _today => _s.numOf('arD', 0) == arenaDay();
+  // (a day of an earlier beginning of the arena is not today: its page was another)
+  static bool get _today => _s.numOf('arD', 0) == arenaDay() && _s.numOf('arG', 0) == arenaGen;
+
+  /// His name stands among the best of the day; when he turns it off his result is written as «قارئ».
+  static bool get named => _s.numOf('arName', 1) == 1;
+  static set named(bool v) => _s.setNum('arName', v ? 1 : 0);
 
   /// A new day begins from nothing (called only when he recites, never while drawing).
   static void _roll() {
@@ -37,6 +42,7 @@ class ArenaMine {
     _s.setNum('arBest', 0);
     _s.setNum('arIn', 0);
     _s.setNum('arD', arenaDay());
+    _s.setNum('arG', arenaGen);
   }
 
   static int get tries => _today ? _s.numOf('arTry', 0) : 0;
@@ -112,7 +118,7 @@ Future<void> startArena(BuildContext context) async {
     if (pct >= kArenaPass) {
       ArenaMine.won();
       if (Cloud.I.signedIn) {
-        err = await Cloud.I.arenaSubmit(pct, tries, first: !ArenaMine.entered, name: DurarStore.I.shownName);
+        err = await Cloud.I.arenaSubmit(pct, tries, first: !ArenaMine.entered, name: ArenaMine.named ? DurarStore.I.shownName : 'قارئ');
         if (err == null) ArenaMine.setEntered();
       } else {
         err = 'ادخل بحسابك ليُكتب اسمك بين المتسابقين.';
@@ -558,38 +564,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
               )
             else ...[
               _Podium(top: top, me: c.uid),
-              if (top.length > 3) const SizedBox(height: 12),
             ],
-            if (top.length > 3)
-              Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
-                child: Column(children: [
-                  for (var i = 3; i < top.length; i++) ...[
-                    if (i > 3) Divider(height: 1, indent: 60, color: cs.outlineVariant.withValues(alpha: 0.4)),
-                    InkWell(
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: '${top[i]['n'] ?? ''}'))),
-                      child: Container(
-                        color: top[i]['u'] == c.uid ? brown.withValues(alpha: 0.07) : null,
-                        padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
-                        child: Row(children: [
-                          _medal(i + 1),
-                          const SizedBox(width: 10),
-                          DurarAvatar('${top[i]['n'] ?? ''}', size: 36),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('${top[i]['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-                              Text(_triesText((top[i]['a'] as num?)?.toInt() ?? 1), style: TextStyle(fontSize: 12, color: soft)),
-                            ]),
-                          ),
-                          Text('${ar((top[i]['p'] as num?)?.toInt() ?? 0)}%', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: brown)),
-                        ]),
-                      ),
-                    ),
-                  ],
-                ]),
-              ),
             ...(() {
               final fr = [for (final e in top) if (e['u'] == c.uid || DurarStore.I.follows.contains('${e['n']}')) e];
               if (fr.length < 2) return <Widget>[];
@@ -624,6 +599,26 @@ class _ArenaScreenState extends State<ArenaScreen> {
                   tr('كل يوم صفحة واحدة يحفظها الجميع، من أول المصحف إلى آخره ثم من جديد. تسمّعها بصوتك في التطبيق، والإتقان من 90%. الترتيب بالنسبة الأعلى، ثم المحاولات الأقل، ثم من سبق.'),
                   style: TextStyle(fontSize: 12.5, color: soft, height: 1.8)),
             ),
+            // the hundred after the three, under the page's own word: small and quiet, each with his place
+            if (top.length > 3) _Rest(top: top, me: c.uid),
+            if (top.length >= Cloud.kArenaKeep && ArenaMine.best >= kArenaPass && ArenaMine.entered && !top.any((e) => e['u'] == c.uid))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                child: Text(tr('أنت بين من أتقنها اليوم. أعد المحاولة بنسبة أعلى لتدخل القائمة.'), style: TextStyle(fontSize: 12.5, height: 1.8, color: brown, fontWeight: FontWeight.w700)),
+              ),
+            const SizedBox(height: 16),
+            Material(
+              color: cs.surface,
+              borderRadius: BorderRadius.circular(22),
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile.adaptive(
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 2, 10, 2),
+                value: ArenaMine.named,
+                onChanged: (v) => ArenaMine.named = v,
+                title: Text(tr('أظهر اسمي بين المتصدّرين'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                subtitle: Text(tr('إن أوقفته كُتبت نتيجتك باسم «قارئ»، من تسميعك القادم'), style: TextStyle(fontSize: 12, color: soft, height: 1.6)),
+              ),
+            ),
           ]);
         },
       ),
@@ -633,6 +628,75 @@ class _ArenaScreenState extends State<ArenaScreen> {
 
 /// The first three of the day on three steps: the first in the middle and highest, in gold;
 /// the second and the third on his two sides, in silver and bronze.
+/// After the three on the stand: the hundred that follow them, each with his place. Small and quiet, in
+/// the manner of the contest's list of names, so that the three stay the strongest thing on the page.
+class _Rest extends StatelessWidget {
+  final List<Map<String, dynamic>> top;
+  final String me;
+  const _Rest({required this.top, required this.me});
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context), brown = brownOf(context);
+    final cs = Theme.of(context).colorScheme;
+    final ink = cs.onSurface.withValues(alpha: 0.72);
+    final n = top.length < Cloud.kArenaKeep ? top.length : Cloud.kArenaKeep;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 20, 8, 4),
+        child: Row(children: [
+          Container(width: 3, height: 14, decoration: BoxDecoration(color: brown.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: 7),
+          Expanded(child: Text(tr('بعد الثلاثة'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: ink))),
+          Text(ar(n - 3), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
+        ]),
+      ),
+      for (var i = 3; i < n; i++)
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DurarProfileScreen(name: '${top[i]['n'] ?? ''}'))),
+          child: Container(
+            decoration: BoxDecoration(
+              color: top[i]['u'] == me ? brown.withValues(alpha: 0.08) : null,
+              borderRadius: top[i]['u'] == me ? BorderRadius.circular(10) : null,
+              border: i > 3 && top[i]['u'] != me ? Border(top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35))) : null,
+            ),
+            padding: const EdgeInsetsDirectional.fromSTEB(4, 7, 8, 7),
+            child: Row(children: [
+              SizedBox(width: 30, child: Text(ar(i + 1), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft))),
+              DurarAvatar('${top[i]['n'] ?? ''}', size: 24),
+              const SizedBox(width: 9),
+              Expanded(child: Text('${top[i]['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ink))),
+              Text('${ar((top[i]['p'] as num?)?.toInt() ?? 0)}%', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft)),
+            ]),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// Once after the developer begins the arena anew: his word to those who took part before, with the
+/// way into the arena. Nothing when he wrote no word, or to one who never took part.
+void arenaAnewTell(BuildContext context) {
+  final s = AppSettings.I;
+  final msg = Cloud.I.arenaMsg;
+  if (arenaGen == 0 || msg.isEmpty || s.numOf('arSeenG', 0) == arenaGen) return;
+  s.setNum('arSeenG', arenaGen);
+  if (s.numOf('arD', 0) == 0) return;
+  showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('ميدان الحفظ')),
+      content: Text(msg, style: const TextStyle(height: 1.8)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('لاحقًا'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('ابدأ التحدي'))),
+      ],
+    ),
+  ).then((go) {
+    if (go == true && context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ArenaScreen()));
+  });
+}
+
 class _Podium extends StatelessWidget {
   final List<Map<String, dynamic>> top;
   final String? me;

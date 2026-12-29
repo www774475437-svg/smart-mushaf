@@ -14,6 +14,43 @@ const String kUmrahDrawAt = '2027-03-01 21:00';
 /// The line that once stood where the conditions are: a card saved with it has no conditions of its own.
 const String _kOldTerms = 'تُعلن هنا الجائزة وآخر يوم وطريقة اختيار الفائز قبل بدء المسابقة.';
 
+/// The app's own cards in the strip: the developer's main card (the Umrah contest), the quote of the
+/// day, the arena, «كلمة في صورة» and «المقرأة».
+const List<String> kStripBuilt = ['main', 'durra', 'arena', 'kalima', 'majlis'];
+
+/// An announcement the developer wrote for the strip: its words, the mark drawn on it, where its
+/// button leads (a page of the app by its name, or a link), and its last day if he gave one.
+class StripAd {
+  final String id, title, text, button, note, art, to, ends;
+  final bool on;
+  const StripAd({required this.id, this.title = '', this.text = '', this.button = '', this.note = '', this.art = 'bell', this.to = '', this.ends = '', this.on = true});
+
+  factory StripAd.from(Map m) => StripAd(
+      id: '${m['id'] ?? ''}',
+      title: '${m['title'] ?? ''}',
+      text: '${m['text'] ?? ''}',
+      button: '${m['button'] ?? ''}',
+      note: '${m['note'] ?? ''}',
+      art: '${m['art'] ?? 'bell'}',
+      to: '${m['to'] ?? ''}',
+      ends: '${m['ends'] ?? ''}',
+      on: m['on'] != false);
+
+  Map<String, dynamic> get map => {'id': id, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'note': note.trim(), 'art': art, 'to': to.trim(), 'ends': ends.trim(), 'on': on};
+
+  StripAd copy({bool? on}) => StripAd(id: id, title: title, text: text, button: button, note: note, art: art, to: to, ends: ends, on: on ?? this.on);
+
+  /// Its last day has gone by.
+  bool get past {
+    final d = DateTime.tryParse(ends.trim());
+    if (d == null) return false;
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day).isAfter(DateTime(d.year, d.month, d.day));
+  }
+
+  bool get live => on && !past && title.trim().isNotEmpty;
+}
+
 class PromoStore extends ChangeNotifier {
   PromoStore._();
   static final PromoStore I = PromoStore._();
@@ -57,6 +94,45 @@ class PromoStore extends ChangeNotifier {
     final now = DateTime.now();
     return DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays + 1;
   }
+  // ------------------------------------------------ the strip of cards at the head of «تصفح»
+  /// The developer's own announcements, the cards of the app he hid, and the order he gave them all.
+  List<StripAd> ads = [];
+  List<String> hidden = [], order = [];
+
+  /// Every card of the strip in its order: the order he saved, then what he has not placed yet (a new
+  /// announcement goes right after the first card, the app's own cards after the rest).
+  List<String> stripIds() {
+    final all = [...kStripBuilt, for (final a in ads) a.id];
+    final out = [for (final id in order) if (all.contains(id)) id];
+    for (final a in ads.reversed) {
+      if (!out.contains(a.id)) out.insert(out.isEmpty ? 0 : 1, a.id);
+    }
+    for (final id in kStripBuilt) {
+      if (!out.contains(id)) id == 'main' ? out.insert(0, id) : out.add(id);
+    }
+    return out;
+  }
+
+  StripAd? adOf(String id) {
+    for (final a in ads) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  Future<bool> saveStrip({List<StripAd>? ads, List<String>? hidden, List<String>? order}) async {
+    try {
+      await FirebaseFirestore.instance.collection('config').doc('promo').set({
+        if (ads != null) 'cards': [for (final a in ads) a.map],
+        if (hidden != null) 'hide': hidden,
+        if (order != null) 'order': order,
+      }, SetOptions(merge: true));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _sub;
 
   /// Whether there is a card to show.
@@ -84,6 +160,9 @@ class PromoStore extends ChangeNotifier {
         final a = '${m['drawAt'] ?? ''}'.trim();
         drawAt = a.isEmpty ? kUmrahDrawAt : a;
         gate = ((m['gate'] as num?)?.toInt() ?? 15).clamp(1, 1000);
+        ads = [for (final e in (m['cards'] as List? ?? const [])) if (e is Map) StripAd.from(e)];
+        hidden = [for (final e in (m['hide'] as List? ?? const [])) '$e'];
+        order = [for (final e in (m['order'] as List? ?? const [])) '$e'];
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {}
@@ -92,7 +171,7 @@ class PromoStore extends ChangeNotifier {
   Future<bool> save({required bool on, required String title, required String text, required String button, required String link, bool umrah = false, String terms = '', String ends = '', String winners = '', String drawAt = '', int gate = 15}) async {
     try {
       await FirebaseFirestore.instance.collection('config').doc('promo').set(
-          {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'umrah': umrah, 'terms': terms.trim(), 'ends': ends.trim(), 'winners': winners.trim(), 'drawAt': drawAt.trim(), 'gate': gate.clamp(1, 1000), 'at': DateTime.now().millisecondsSinceEpoch});
+          {'on': on, 'title': title.trim(), 'text': text.trim(), 'button': button.trim(), 'link': link.trim(), 'umrah': umrah, 'terms': terms.trim(), 'ends': ends.trim(), 'winners': winners.trim(), 'drawAt': drawAt.trim(), 'gate': gate.clamp(1, 1000), 'at': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
       return true;
     } catch (_) {
       return false;

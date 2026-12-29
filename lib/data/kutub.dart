@@ -77,6 +77,22 @@ class Kitab {
 
 Map<String, dynamic> _decode(Uint8List b) => jsonDecode(utf8.decode(GZipDecoder().decodeBytes(b))) as Map<String, dynamic>;
 
+final _bookImg = RegExp(r"\|?<img\b[^>]*>\|?");
+final _bookTag = RegExp(r"</?(?:span|a|p|hadeeth)\b[^>]*>|<hadeeth-\d+>");
+
+/// A page of a book as it is read: the marks its source left around names, headings and hadiths
+/// (`<a …>`, `<span …>`, `<hadeeth-9>`) are no part of the book's words and are taken out.
+String bookPlain(String s) {
+  if (!s.contains('<')) return s;
+  return s
+      .replaceAll(_bookImg, '')
+      .replaceAll(RegExp(r'<hr\s*/?>'), '\n')
+      .replaceAll(_bookTag, '')
+      .replaceAllMapped(RegExp(r' +([،؛:.])'), (m) => m[1]!)
+      .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
+      .replaceAll(RegExp(r' *\n *'), '\n');
+}
+
 /// The books are not inside the app: they are fetched from the project's library files when he
 /// downloads one, and then stay on the phone.
 class Kutub extends ChangeNotifier {
@@ -239,7 +255,7 @@ class Kutub extends ChangeNotifier {
       '${m['t']}',
       '${m['a']}',
       '${m['info'] ?? ''}',
-      List<String>.from(m['p'] as List),
+      [for (final x in m['p'] as List) bookPlain('$x')],
       List<String>.from(m['v'] as List? ?? const []),
       [for (final h in (m['h'] as List)) ('${(h as List)[0]}', (h[1] as num).toInt(), (h[2] as num).toInt())],
     );

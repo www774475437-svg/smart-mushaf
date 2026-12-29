@@ -1217,7 +1217,8 @@ class _DurarFaceState extends State<_DurarFace> {
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(tr('درر'), style: TextStyle(color: paneInk(context), fontSize: 21, fontWeight: FontWeight.w800, height: 1.3)),
+                    // the name as it is written at the head of its own page
+                    Text('دُرَر', style: TextStyle(fontFamily: 'Ruqaa', color: paneInk(context), fontSize: 30, fontWeight: FontWeight.w700, height: 1.2)),
                     Text(tr('ما استوقف القرّاء من كتب أهل العلم'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
                   ]),
                 ),

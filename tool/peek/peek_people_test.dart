@@ -17,6 +17,7 @@ import 'package:smart_mushaf/ui/durar_forum.dart';
 import 'package:smart_mushaf/services/refs.dart';
 import 'package:smart_mushaf/ui/about_screen.dart';
 import 'package:smart_mushaf/ui/invite.dart';
+import 'package:smart_mushaf/services/promo.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
 
 /// Draws the page of the developer's own link with made-up names, to be looked at before it goes out.
@@ -111,8 +112,24 @@ void main() {
         await t.pump(const Duration(milliseconds: 150));
       }
       await save(dark ? 'people_all_dark' : 'people_all');
-      expect(find.text('انضم عن طريقك'), findsNWidgets(3));
+      // before the contest's last week the list of those in the draw is kept back: his guests show once, in «المشاركون»
+      expect(find.text('دخلوا السحب'), findsNothing);
+      expect(find.text('انضم عن طريقك'), findsNWidgets(2));
     }
+    // in its last week the list of those in the draw comes out, above the participants
+    final was = PromoStore.I.ends;
+    final near = DateTime.now().add(const Duration(days: 5));
+    PromoStore.I.ends = '${near.year}-${near.month.toString().padLeft(2, '0')}-${near.day.toString().padLeft(2, '0')}';
+    await umrah('x', dark: false);
+    await t.drag(find.byType(ListView).first, const Offset(0, -420));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('المشاركون').first, warnIfMissed: false);
+    for (var k = 0; k < 6; k++) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await save('people_lastweek');
+    expect(find.text('دخلوا السحب'), findsOneWidget);
+    PromoStore.I.ends = was;
     MyGuests.peek = null;
     MyGuests.peekPeople = null;
     await open(const SizedBox());

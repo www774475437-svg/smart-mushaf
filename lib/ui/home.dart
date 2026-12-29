@@ -1,17 +1,14 @@
 import 'kalima.dart';
 import 'kids.dart';
 import 'new_ver.dart';
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
-import 'package:url_launcher/url_launcher.dart';
 import 'page_route.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
-import '../services/promo.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import '../services/wird_run.dart';
@@ -33,8 +30,7 @@ import 'more_screen.dart';
 import 'fihris.dart';
 import 'memorize.dart';
 import 'prayer_screen.dart';
-import 'promo_dev.dart' show kPromoTone, PromoFace;
-import 'umrah.dart';
+import 'promo_strip.dart';
 import 'tasmee.dart';
 import 'reader.dart';
 import 'search.dart';
@@ -78,7 +74,8 @@ class HomeScreen extends StatelessWidget {
                 // «اسأل تبيان»: the app's assistant, first on the page
                 const AskCard(),
                 // the developer's own card (the Umrah contest, an announcement), when he shows it
-                _Promo(onTab: onTab),
+                // (it turns by itself through the app's own cards as well: the quote of the day, the arena…)
+                PromoStrip(onTab: onTab),
                 // the two large doors: remembrances and supplications
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -256,173 +253,6 @@ class HomeScreen extends StatelessWidget {
 }
 
 /// «التسميع» on the browse page: reciting the last page at once, a whole surah or juz, or the kept mistakes.
-/// What the other tabs hold, announced at the head of «تصفح» the way the pilgrims' app announces its
-/// own: one wide card at a time in its own colour, which gives way to the next by itself; a finger turns
-/// them, small dots under them say which is shown, and a press opens the tab it speaks of.
-class _Promo extends StatefulWidget {
-  final ValueChanged<int> onTab;
-  const _Promo({required this.onTab});
-  @override
-  State<_Promo> createState() => _PromoState();
-}
-
-class _PromoState extends State<_Promo> {
-  final _pc = PageController();
-  Timer? _t;
-  int _i = 0, _n = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (!mounted || !_pc.hasClients || _n < 2) return;
-      _pc.animateToPage((_i + 1) % _n, duration: const Duration(milliseconds: 520), curve: Curves.easeOutCubic);
-    });
-    // the developer's own card (the Umrah offers, an announcement) comes first when he shows it
-    PromoStore.I.watch();
-    PromoStore.I.addListener(_again);
-  }
-
-  void _again() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _openAd() async {
-    // the Umrah contest has its own page inside the app
-    if (PromoStore.I.umrah) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UmrahScreen()));
-      return;
-    }
-    final link = PromoStore.I.link.trim();
-    if (!link.startsWith('https://')) return;
-    try {
-      await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
-    } catch (_) {}
-  }
-
-  @override
-  void dispose() {
-    PromoStore.I.removeListener(_again);
-    _t?.cancel();
-    _pc.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final brown = brownOf(context);
-    final ad = PromoStore.I;
-    final items = <(int, IconData, Color, String, String, String)>[
-      if (ad.shown) (-1, Sf.mosque_rounded, kPromoTone, ad.title, ad.text, ad.button.isEmpty ? tr('التفاصيل') : ad.button),
-    ];
-    _n = items.length;
-    if (_i >= _n) _i = 0;
-    // nothing of his to show: the page begins with what is under it
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(children: [
-        SizedBox(
-          height: 148,
-          child: PageView.builder(
-            controller: _pc,
-            itemCount: items.length,
-            onPageChanged: (i) => setState(() => _i = i),
-            itemBuilder: (_, i) {
-              final it = items[i];
-              // the developer's own card: in the app's own colour and with its own button
-              if (it.$1 < 0) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Pulse(
-                      low: 0.98,
-                      child: PromoFace(
-                          title: it.$4,
-                          text: it.$5,
-                          button: it.$6,
-                          onTap: _openAd,
-                          kaaba: ad.umrah,
-                          note: !ad.umrah || ad.daysLeft == null ? '' : (ad.daysLeft! > 0 ? '${tr('بقي')} ${ar(ad.daysLeft!)} ${tr('يومًا')}' : tr('انتهت المسابقة')))),
-                );
-              }
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Pulse(
-                  low: 0.98,
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(26),
-                    clipBehavior: Clip.antiAlias,
-                    child: Ink(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: AlignmentDirectional.topStart,
-                          end: AlignmentDirectional.bottomEnd,
-                          colors: [Color.lerp(it.$3, Colors.white, 0.10)!, Color.lerp(it.$3, Colors.black, 0.30)!],
-                        ),
-                      ),
-                      child: InkWell(
-                        onTap: () => it.$1 < 0 ? _openAd() : widget.onTab(it.$1),
-                        child: Stack(children: [
-                          // the mark of the tab, large and faint, at the far corner
-                          PositionedDirectional(end: -14, bottom: -22, child: Icon(it.$2, size: 124, color: Colors.white.withValues(alpha: 0.10))),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Container(
-                                width: 50,
-                                height: 50,
-                                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
-                                child: Icon(it.$2, color: Colors.white, size: 27),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(it.$4, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.4)),
-                                  const SizedBox(height: 2),
-                                  Text(it.$5,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.86), fontSize: 12.5, height: 1.6)),
-                                  const Spacer(),
-                                  Container(
-                                    padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 8, 5),
-                                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
-                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      Text(it.$6, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
-                                      const SizedBox(width: 2),
-                                      const FwdIcon(color: Colors.white, size: 15),
-                                    ]),
-                                  ),
-                                ]),
-                              ),
-                            ]),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        if (items.length > 1) const SizedBox(height: 8),
-        if (items.length > 1) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (var k = 0; k < items.length; k++)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: k == _i ? 18 : 6,
-              height: 6,
-              decoration: BoxDecoration(color: k == _i ? brown : brown.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(3)),
-            ),
-        ]),
-      ]),
-    );
-  }
-}
-
 class _TasmeeCard extends StatelessWidget {
   final int page, mistakes;
   const _TasmeeCard({required this.page, required this.mistakes});

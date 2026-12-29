@@ -5,6 +5,7 @@ import '../services/promo.dart';
 import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'durar_forum.dart' show DmScreen;
 import 'page_route.dart';
 import 'umrah.dart' show KiswahCard, UmrahPeople, UmrahStats, kUmrahPrizes, umrahNum;
 import 'umrah_tree.dart';
@@ -198,7 +199,10 @@ class PromoFace extends StatelessWidget {
   /// The card of the Umrah contest: the Kaaba stands as its mark, and the days left beside its button.
   final bool kaaba;
   final String note;
-  const PromoFace({super.key, required this.title, required this.text, required this.button, this.onTap, this.kaaba = false, this.note = ''});
+
+  /// The mark of another card of the strip, drawn in the same place and to the same measure.
+  final Widget? art;
+  const PromoFace({super.key, required this.title, required this.text, required this.button, this.onTap, this.kaaba = false, this.note = '', this.art});
   @override
   Widget build(BuildContext context) {
     final tone = paneTone(context);
@@ -213,7 +217,9 @@ class PromoFace extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              kaaba
+              art != null
+                  ? SizedBox(width: 84, child: Align(alignment: Alignment.topCenter, child: art))
+                  : kaaba
                   ? Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Transform.rotate(
@@ -493,6 +499,21 @@ class _ErrsScreenState extends State<ErrsScreen> {
                 if (e.$4.isNotEmpty) Text('${tr('الهاتف')}: ${e.$4}', style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
                 Text([if (e.$5.isNotEmpty) '${tr('الإصدار')} ${e.$5}', if (e.$7 > 0) '${tr('آخر مرة')} ${_day(e.$7)}'].join(' • '), style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
                 const SizedBox(height: 10),
+                // the reader it last came from, where he has an account: a word to him inside the app
+                if ((ErrLog.who[e.$1] ?? '').isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SoftButton(
+                        label: tr('راسل صاحب العطل'),
+                        icon: Sf.mail_outline_rounded,
+                        height: 44,
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DmScreen(who: ErrLog.who[e.$1]!, name: tr('صاحب العطل'))))),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(tr('صاحبه لم يدخل بحساب، فلا تصله رسالة'), style: TextStyle(fontSize: 12, color: soft, height: 1.6)),
+                  ),
                 SoftButton(
                     label: tr('أُصلح، احذفه من القائمة'),
                     soft: true,

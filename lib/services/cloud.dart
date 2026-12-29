@@ -166,6 +166,7 @@ class Cloud extends ChangeNotifier {
     _watching = true;
     _db.collection('config').doc('main').snapshots().listen((d) {
       config = d.data() ?? {};
+      _arenaFrom(config);
       notifyListeners();
     }, onError: (_) {});
     _db.collection('mods').snapshots().listen((q) {
@@ -176,6 +177,55 @@ class Cloud extends ChangeNotifier {
       bans = {for (final d in q.docs) d.id: d.data()};
       notifyListeners();
     }, onError: (_) {});
+  }
+
+  // ------------------------------------------------ «ميدان الحفظ» begun anew by the developer
+  /// What the developer set: the day the arena began anew and the name of that beginning. Kept on the
+  /// phone as well, so that the day's page is right before the internet answers.
+  void _arenaFrom(Map<String, dynamic> c) {
+    final st = (c['arStart'] as num?)?.toInt() ?? 0, gen = (c['arGen'] as num?)?.toInt() ?? 0;
+    final on = gen > 0 && st > kArenaStart && st <= arenaDay() + 1;
+    final s = on ? st : kArenaStart, g = on ? gen : 0;
+    if (s == arenaStart && g == arenaGen) return;
+    arenaStart = s;
+    arenaGen = g;
+    _dayDocAt = 0;
+    SharedPreferences.getInstance().then((p) {
+      p.setInt('arStart', s);
+      p.setInt('arGen', g);
+    }).catchError((_) {});
+    arenaLoad(force: true);
+  }
+
+  /// Called once as the app opens: what this phone was last told about the arena's beginning.
+  static Future<void> arenaRecall() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final s = p.getInt('arStart') ?? kArenaStart, g = p.getInt('arGen') ?? 0;
+      if (g > 0 && s > kArenaStart && s <= arenaDay() + 1) {
+        arenaStart = s;
+        arenaGen = g;
+      }
+    } catch (_) {}
+  }
+
+  /// The developer's word to those who took part before, shown once after the arena begins anew (empty: none).
+  String get arenaMsg => '${config['arMsg'] ?? ''}'.trim();
+
+  /// A field of the day's document as this beginning of the arena names it: the first beginning keeps
+  /// the plain names, which the older versions go on reading and writing; a new one has its own.
+  String _ak(String k) => arenaGen == 0 ? k : '$k$arenaGen';
+
+  /// The developer begins the arena anew: today's page is page 1, and the best of the day are counted afresh.
+  Future<bool> arenaRestart(String msg) async {
+    if (!isDev) return false;
+    try {
+      final c = {'arStart': arenaDay(), 'arGen': DateTime.now().millisecondsSinceEpoch ~/ 1000, 'arMsg': msg.trim()};
+      await _db.collection('config').doc('main').set(c, SetOptions(merge: true));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> setConfig(Map<String, dynamic> m) async {
@@ -864,9 +914,14 @@ class Cloud extends ChangeNotifier {
   }
 
   /// The best of today, in order: the higher share first, then the fewer tries, then who came first.
-  List<Map<String, dynamic>> get arenaTop =>
-      _dayDocDay == arenaDay() ? [for (final e in (dayDoc['top'] as List? ?? const [])) Map<String, dynamic>.from(e as Map)] : [];
-  int get arenaCount => _dayDocDay == arenaDay() ? ((dayDoc['c'] as num?)?.toInt() ?? 0) : 0;
+  /// For the pictures of a test: the best of the day as given.
+  static List<Map<String, dynamic>>? peekTop;
+  List<Map<String, dynamic>> get arenaTop => peekTop ??
+      (_dayDocDay == arenaDay() ? [for (final e in (dayDoc[_ak('top')] as List? ?? const [])) Map<String, dynamic>.from(e as Map)] : []);
+  int get arenaCount => _dayDocDay == arenaDay() ? ((dayDoc[_ak('c')] as num?)?.toInt() ?? 0) : 0;
+
+  /// How many names the day's list keeps: the three on the stand and a hundred after them.
+  static const int kArenaKeep = 103;
 
   static int _order(Map<String, dynamic> a, Map<String, dynamic> b) {
     int v(Map<String, dynamic> m, String k) => (m[k] as num?)?.toInt() ?? 0;
@@ -885,14 +940,14 @@ class Cloud extends ChangeNotifier {
     try {
       await _db.runTransaction((tx) async {
         final m = (await tx.get(ref)).data() ?? {};
-        final top = [for (final e in (m['top'] as List? ?? const [])) Map<String, dynamic>.from(e as Map)];
+        final top = [for (final e in (m[_ak('top')] as List? ?? const [])) Map<String, dynamic>.from(e as Map)];
         top.removeWhere((e) => e['u'] == uid);
         top.add({'u': uid, 'n': name.length > 40 ? name.substring(0, 40) : name, 'p': pct, 'a': tries, 't': DateTime.now().millisecondsSinceEpoch});
         top.sort(_order);
         tx.set(ref, {
-          'page': arenaPage(d),
-          'top': top.length > 50 ? top.sublist(0, 50) : top,
-          if (first) 'c': FieldValue.increment(1),
+          _ak('page'): arenaPage(d),
+          _ak('top'): top.length > kArenaKeep ? top.sublist(0, kArenaKeep) : top,
+          if (first) _ak('c'): FieldValue.increment(1),
           ...?act,
         }, SetOptions(merge: true));
       });
@@ -947,7 +1002,7 @@ class Cloud extends ChangeNotifier {
     try {
       final m = (await _dayRef(d).get()).data() ?? {};
       int v(String k) => (m[k] as num?)?.toInt() ?? 0;
-      return {'act': v('act'), 'rd': v('rd'), 'ls': v('ls'), 'ts': v('ts'), 'c': v('c')};
+      return {'act': v('act'), 'rd': v('rd'), 'ls': v('ls'), 'ts': v('ts'), 'c': v('c') + (arenaGen == 0 ? 0 : v(_ak('c')))};
     } catch (_) {
       return {};
     }

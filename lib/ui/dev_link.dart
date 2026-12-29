@@ -98,6 +98,9 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
 
   String get _link => '${kSite}go.html?r=$_mark';
 
+  /// A page of this link's two numbers alone (who pressed it, who took the app), for the one it was made for.
+  String get _stat => '${kSite}stat.html?r=$_mark';
+
   @override
   void initState() {
     super.initState();
@@ -476,6 +479,29 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
                 },
               ),
               IconButton(tooltip: tr('مشاركة'), icon: const Icon(Sf.ios_share_rounded), onPressed: () => Share.share(_link)),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          SoftCard(
+            radius: 24,
+            padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('رابط الأرقام'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(tr('ترسله لصاحب هذا الرابط، فيرى عدد من ضغطوه ومن نزّلوا التطبيق، لا غير'), style: TextStyle(fontSize: 12, height: 1.6, color: softInk(context))),
+                ]),
+              ),
+              IconButton(
+                tooltip: tr('نسخ'),
+                icon: const Icon(Sf.copy_rounded),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: _stat));
+                  if (context.mounted) toast(context, tr('تم النسخ'));
+                },
+              ),
+              IconButton(tooltip: tr('مشاركة'), icon: const Icon(Sf.ios_share_rounded), onPressed: () => Share.share(_stat)),
             ]),
           ),
           const SizedBox(height: 14),

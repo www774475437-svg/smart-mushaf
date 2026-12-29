@@ -245,7 +245,7 @@ List<Widget> _leafKids(BuildContext context,
     {required String bookId, required int page, required BookLeaf leaf, required double f, required bool last, ValueChanged<String>? onPick, LeafAct? onAct}) {
   final brown = brownOf(context);
   final soft = softInk(context);
-  final marks = bookId.isEmpty ? const <BookMark>[] : BookMarks.I.coloured(bookId, page);
+  final marks = bookId.isEmpty ? const <BookMark>[] : BookMarks.I.colouredOn(bookId, page, [for (final p in leaf.paras) p.$1]);
   return [
     for (var k = 0; k < leaf.paras.length; k++)
       if (leaf.paras[k].$2)

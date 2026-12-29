@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'kutub.dart' show bookPlain;
+
 /// What the reader kept from a book: a page mark, coloured words, or a quotation.
 class BookMark {
   /// 'b' a page mark, 'h' coloured words, 'q' a quotation.
@@ -70,6 +72,39 @@ class BookMarks extends ChangeNotifier {
         for (final m in all)
           if (m.kind == 'h' && m.book == book && m.page == page) m,
       ];
+
+  /// The coloured words of one page, each where its words stand now. When a book's text was tidied after
+  /// he coloured it, a colouring whose words moved is found again by its words and set there, and kept so.
+  List<BookMark> colouredOn(String book, int page, List<String> paras) {
+    var moved = false;
+    final out = <BookMark>[];
+    for (var i = 0; i < all.length; i++) {
+      final m = all[i];
+      if (m.kind != 'h' || m.book != book || m.page != page) continue;
+      var x = m;
+      final t = m.text.trim();
+      if (t.isNotEmpty) {
+        final inside = m.para >= 0 && m.para < paras.length && m.start >= 0 && m.start < m.end && m.end <= paras[m.para].length;
+        if (!inside || paras[m.para].substring(m.start, m.end).trim() != t) {
+          final w = bookPlain(t).trim();
+          if (w.isNotEmpty) {
+            for (final k in [if (m.para >= 0 && m.para < paras.length) m.para, for (var j = 0; j < paras.length; j++) j]) {
+              final at = paras[k].indexOf(w);
+              if (at < 0) continue;
+              x = BookMark(kind: m.kind, book: m.book, title: m.title, page: m.page, cite: m.cite, text: w, para: k, start: at, end: at + w.length, color: m.color, time: m.time);
+              all[i] = x;
+              moved = true;
+              break;
+            }
+          }
+        }
+      }
+      out.add(x);
+    }
+    // kept without a call to the listeners: this runs while the page is being drawn
+    if (moved) _p?.setString('bookMarks', jsonEncode([for (final m in all) m.toJson()]));
+    return out;
+  }
 
   bool marked(String book, int page) => all.any((m) => m.kind == 'b' && m.book == book && m.page == page);
 

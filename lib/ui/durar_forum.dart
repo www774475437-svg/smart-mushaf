@@ -16,6 +16,7 @@ import '../services/dev_alerts.dart';
 import '../services/readers.dart' show DevGuests;
 import '../services/settings.dart';
 import '../services/use_time.dart';
+import 'promo_strip.dart' show StripDevScreen;
 import 'durar_account.dart';
 import 'durar_more.dart';
 import 'ads_dev.dart';
@@ -1120,12 +1121,32 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
         ('مسابقة العمرة', [
           _Tool(Sf.trending_up_rounded, _green, 'إحصاءات المسابقة', 'كم سجّلوا، وكم اقتربوا من السحب، ومن أين هم', () => _go(const UmrahStatsScreen())),
           _Tool(Sf.campaign_outlined, _gold, 'بطاقة الإعلان والسحب', 'العنوان والأيام والشروط ودرجة السحب والفائزون', () => _go(const PromoDevScreen())),
+          _Tool(Sf.layers_rounded, _blue, 'بطاقات الشريط', 'ما يتقلّب في أعلى «تصفح»: إعلاناتك، وإظهار كل بطاقة وترتيبها', () => _go(const StripDevScreen())),
           _Tool(Sf.flag_outlined, const Color(0xFF8A5E24), 'بلاغات أسماء المسابقة', 'كل اسم وكم بلّغوا عنه، تحذفه أو تبقيه', () => _go(const UmrahFlagsScreen())),
         ]),
         ('درر والمنتدى', [
           _Tool(Sf.campaign_outlined, _gold, 'إعلان للجميع', c.notice.isEmpty ? 'سطر فوق «درر»، تفتحه وتغلقه' : c.notice, () async {
             final v = await _ask(context, 'إعلان للجميع', initial: c.notice, hint: 'اتركه فارغًا لإغلاقه', lines: 3);
             if (v != null) c.announce(v);
+          }),
+          _Tool(Sf.emoji_events_rounded, _gold, 'ابدأ الميدان من جديد', arenaGen == 0 ? 'يعود ميدان الحفظ إلى الصفحة 1، برسالة تكتبها أو بدونها' : 'صفحة اليوم ${ar(arenaPage())} • يعود إلى الصفحة 1 متى ضغطت', () async {
+            final v = await _ask(context, 'رسالة لمن شارك من قبل',
+                initial: '', hint: 'اكتب رسالتك، أو اتركها فارغة فلا تظهر رسالة', lines: 4);
+            if (v == null || !context.mounted) return;
+            final sure = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(tr('هل أنت متأكد؟')),
+                content: Text(tr('يعود ميدان الحفظ إلى الصفحة 1 من اليوم، وتبدأ قائمة متصدّرين جديدة عند كل من عنده هذه النسخة وما بعدها. لا يُتراجع عنه.'), style: const TextStyle(height: 1.8)),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('ابدأ من جديد'))),
+                ],
+              ),
+            );
+            if (sure != true) return;
+            final ok = await c.arenaRestart(v);
+            if (context.mounted) toast(context, tr(ok ? 'بدأ الميدان من جديد: صفحة اليوم 1' : 'تعذّر الحفظ، تأكد من الإنترنت'));
           }),
           _Tool(Sf.auto_stories_outlined, _green, 'درر والتحديات', 'التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات', () => _go(const DevToolsScreen())),
           _Tool(Sf.edit_note_rounded, _green, 'نشر الأعضاء الدرر', 'إذا أوقفته لا ينشر أحد درّة', () => c.setConfig({'publish': !c.publishOn}), trailing: Switch(value: c.publishOn, onChanged: (v) => c.setConfig({'publish': v}))),
