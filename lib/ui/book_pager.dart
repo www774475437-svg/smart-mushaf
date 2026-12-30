@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -26,9 +27,29 @@ class BookLeaf {
 /// only for this reading; the next time the book opens small again.
 class BookSize {
   static const steps = [19.0, 21.0, 23.0, 26.0, 29.0, 32.0];
-  static final size = ValueNotifier<double>(steps.first);
-  static void reset() => size.value = steps.first;
+  static final size = _LetterSize(steps.first);
+  static void reset() => size.back(steps.first);
   static bool get small => size.value <= steps.first;
+}
+
+/// The size in use. A book that opens puts it back to the small one while its own page is being built, so the page
+/// that is still open under it hears of it only when that is done.
+class _LetterSize extends ChangeNotifier implements ValueListenable<double> {
+  double _v;
+  _LetterSize(this._v);
+  @override
+  double get value => _v;
+  set value(double v) {
+    if (v == _v) return;
+    _v = v;
+    notifyListeners();
+  }
+
+  void back(double v) {
+    if (v == _v) return;
+    _v = v;
+    WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
+  }
 }
 
 /// «ع ع»: each touch makes the book's letters one step larger; after the largest, small again.

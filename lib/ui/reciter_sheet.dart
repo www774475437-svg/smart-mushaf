@@ -388,7 +388,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 _section('التلاوات'),
                 const ReciterDotsKey(),
                 if (rs.loadingTimed) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
-                _group([for (final r in shown) _reciter(r)]),
+                // each row stands by itself in the list: only what is seen is built (two hundred rows built at once made
+                // the sheet come late and stop on its way out)
+                for (final (i, r) in shown.indexed) ReciterCardRow(first: i == 0, last: i == shown.length - 1, child: _reciter(r)),
                 const SizedBox(height: 12),
                 _group([
                   ListTile(

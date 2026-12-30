@@ -13,7 +13,7 @@ import '../services/settings.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'licenses.dart';
-import 'settings_screen.dart' show versionTap;
+import 'our_apps.dart' show MakerSign;
 import 'welcome.dart';
 
 /// «عن التطبيق»: the developer and how to reach him, what is new, the sources and the licences,
@@ -21,12 +21,14 @@ import 'welcome.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
+  static final _tones = <IconData, Color>{Sf.send_rounded: const Color(0xFF229ED9), Sf.lock_outline_rounded: const Color(0xFF8E8E93)};
+
   @override
   Widget build(BuildContext context) {
     final soft = softInk(context);
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('عن التطبيق'))),
-      body: ListTileTheme(
+      body: RowTones(tones: _tones, child: ListTileTheme(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
         child: ListView(padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20), children: [
           GroupCard(title: tr('المطوّر'), children: [
@@ -45,18 +47,9 @@ class AboutScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LegalScreen())),
             ),
           ]),
-          const SizedBox(height: 10),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => versionTap(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text('${tr('تبيان القرآن')} • ${tr('الإصدار')} ${const String.fromEnvironment('VER', defaultValue: '') == '' ? '1.0.${const String.fromEnvironment('BUILD', defaultValue: '0')}' : const String.fromEnvironment('VER')}',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w600)),
-            ),
-          ),
+          const MakerSign(),
         ]),
-      ),
+      )),
     );
   }
 }
@@ -124,14 +117,7 @@ class _LegalScreenState extends State<LegalScreen> {
               subtitle: tr('نص المصحف والتفاسير من مصادر مفتوحة (Tanzil، مجمع الملك فهد، Quran.com)، والتلاوات من EveryAyah و MP3Quran'),
               trailing: const SizedBox.shrink(),
             ),
-            // what stood at the foot of the contest's page: the picture's owner and licence, and whose the contest is
-            GroupTile(
-              icon: Sf.image_outlined,
-              color: const Color(0xFF8A5E24),
-              title: tr('صورة الكعبة في صفحة الجوائز'),
-              subtitle: 'Adli Wahid • CC BY-SA 4.0 • ${tr('معدّلة')}',
-              onTap: () => launchUrl(Uri.parse('https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj.jpg'), mode: LaunchMode.externalApplication).catchError((_) => false),
-            ),
+            // whose the contest is; the picture of the Kaaba stands among the licences
             GroupTile(
               icon: Sf.emoji_events_outlined,
               color: const Color(0xFF8A5E24),
@@ -143,7 +129,7 @@ class _LegalScreenState extends State<LegalScreen> {
               icon: Sf.gavel_rounded,
               color: const Color(0xFF607D8B),
               title: tr('التراخيص'),
-              subtitle: tr('أصحاب نماذج الصوت والمصادر المفتوحة ورخصهم'),
+              subtitle: tr('أصحاب نماذج الصوت والصور والمصادر المفتوحة ورخصهم'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LicensesScreen())),
             ),
           ]),

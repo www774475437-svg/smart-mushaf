@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show FrameTiming;
 
-import 'package:flutter/animation.dart' show AnimationController;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/common.dart' show rootTab, kTabBrowse, kTabListen, kTabMajlis, kTabLibrary, kTabSettings, kTabMushaf, kTabDurar;
 import 'err_log.dart';
+import 'settings.dart' show AppSettings;
 
 /// The light way for a weak phone: where drawing lags, the frosted glass (the heaviest thing a weak phone
 /// is asked to draw) becomes a plain face of the same colour, and nothing else of the look changes. The
@@ -181,12 +182,99 @@ class Lite {
   }
 }
 
-/// An ornament of a card that used to move without end (its colours drifting, its light passing, its rings
-/// opening). Each had the screen drawn again sixty times a second for as long as it was in sight, and a phone
-/// felt it, the strong ones too; so from 2026-12-29 all of them stand still, on every phone: the card keeps
-/// its colours, its clearness and its shape. [c] stays where it stands, and is still its owner's to close.
+/// An ornament of a card that moves without end: its colours drifting, its light passing, its rings opening, its
+/// rosette turning. Until 2026-12-29 each ran by itself, and had the screen drawn again sixty times a second (a
+/// hundred and twenty on some phones) whether it was in sight or not; they were stilled for that, and he asked for
+/// them back (2026-12-30). Now all of them go by one clock, thirty times a second, which their slowness never shows;
+/// and each stands still while it is out of sight, while its page is scrolled, while another page or a sheet is over
+/// it, and on a phone that is drawn the light way.
 class Endless {
   final AnimationController c;
-  const Endless(this.c, {bool reverse = false});
-  void dispose() {}
+
+  /// Whose ornament it is: where it stands on the screen is asked of him.
+  final State of;
+  final bool reverse;
+
+  /// Moves at one beat of so many: what covers a whole page goes ten times a second.
+  final int every;
+
+  /// In a test and in the store pictures nothing moves by itself.
+  static bool still = AppSettings.shots || WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  Endless(this.c, this.of, {this.reverse = false, this.every = 1}) {
+    if (still) return;
+    _at = c.value;
+    _all.add(this);
+    _clock ??= Timer.periodic(const Duration(milliseconds: 33), (_) => _beat());
+  }
+
+  static final Set<Endless> _all = {};
+  static Timer? _clock;
+  static final Stopwatch _w = Stopwatch()..start();
+  static int _last = 0, _n = 0;
+
+  static void _beat() {
+    final now = _w.elapsedMicroseconds;
+    // a long pause is not made up for with a leap
+    final dt = (now - _last).clamp(0, 100000);
+    _last = now;
+    _n++;
+    if (Lite.on.value) return;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return;
+    // whether each is in sight is asked four times a second
+    final look = _n % 8 == 0;
+    for (final e in _all.toList()) {
+      if (look) e._seen = e._inSight();
+      if (!e._seen || e._scrolled) continue;
+      e._due += dt;
+      if (_n % e.every != 0) continue;
+      e._go(e._due);
+      e._due = 0;
+    }
+  }
+
+  bool _seen = false;
+  double _at = 0;
+  int _due = 0;
+
+  void _go(int dt) {
+    final all = c.duration?.inMicroseconds ?? 0;
+    if (all <= 0) return;
+    _at = (_at + dt / all) % (reverse ? 2 : 1);
+    try {
+      c.value = reverse && _at > 1 ? 2 - _at : _at;
+    } catch (_) {}
+  }
+
+  bool get _scrolled {
+    if (!of.mounted) return false;
+    try {
+      return Scrollable.maybeOf(of.context)?.position.isScrollingNotifier.value ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _inSight() {
+    if (!of.mounted) return false;
+    try {
+      final x = of.context;
+      if (!TickerMode.of(x) || !(ModalRoute.of(x)?.isCurrent ?? true)) return false;
+      final r = x.findRenderObject();
+      if (r is! RenderBox || !r.attached || !r.hasSize) return false;
+      final y = r.localToGlobal(Offset.zero).dy;
+      return y < MediaQuery.sizeOf(x).height && y + r.size.height > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void dispose() {
+    _all.remove(this);
+    if (_all.isEmpty) {
+      _clock?.cancel();
+      _clock = null;
+    }
+  }
 }

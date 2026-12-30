@@ -123,8 +123,6 @@ class HomeScreen extends StatelessWidget {
                 // «أهدافي الأسبوعية» now lives in «التذكيرات» (الإعدادات), as he asked: nothing of it is lost
                 _TasmeeCard(page: lp, mistakes: st.mistakes.length),
                 const TestsCard(),
-                // «وضع الأطفال»: only in the builds he tries himself on the iPhone
-                const KidsDoor(),
                 if (DateTime.now().weekday == DateTime.friday)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
@@ -199,6 +197,8 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ]),
                 ),
+                // «وضع الأطفال»: under the tools and over the ayah of the day (asked 2026-12-30)
+                const KidsDoor(),
                 const _AyahOfDay(),
                 const SectionTitle('سور تُقرأ كثيرًا'),
                 SizedBox(
@@ -349,7 +349,7 @@ class _Door extends StatefulWidget {
 class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 14));
   // the colours drift for ever; on a weak phone they stand still (see Endless)
-  late final Endless _drift = Endless(_c);
+  late final Endless _drift = Endless(_c, this);
 
   @override
   void initState() {
@@ -378,6 +378,11 @@ class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
         child: SizedBox(
           height: 204,
           child: Stack(children: [
+            // the shade it throws is still, and is not drawn again with the colours
+            if (!dark)
+              const Positioned.fill(
+                child: DecoratedBox(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.all(Radius.circular(28)), boxShadow: [BoxShadow(color: Color(0x12000000), blurRadius: 18, offset: Offset(0, 6))])),
+              ),
             Positioned.fill(
               child: RepaintBoundary(
                 child: AnimatedBuilder(
@@ -401,7 +406,6 @@ class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
                           ],
                         ),
                         border: Border.all(color: dark ? Colors.white10 : tone.withValues(alpha: 0.16)),
-                        boxShadow: dark ? null : const [BoxShadow(color: Color(0x12000000), blurRadius: 18, offset: Offset(0, 6))],
                       ),
                     );
                   },

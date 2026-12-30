@@ -56,14 +56,14 @@ class NewVer {
     return false;
   }
 
-  /// The app's own page in the store of this phone.
-  static Future<void> open() async {
+  /// The app's own page in the store of this phone; with [rate], where a reader writes what he thinks of it.
+  static Future<void> open({bool rate = false}) async {
     try {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final ok = await launchUrl(Uri.parse('market://details?id=com.abualathari.smart_mushaf'), mode: LaunchMode.externalApplication).catchError((_) => false);
         if (!ok) await launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=com.abualathari.smart_mushaf'), mode: LaunchMode.externalApplication);
       } else {
-        await launchUrl(Uri.parse('https://apps.apple.com/app/id6840276566'), mode: LaunchMode.externalApplication);
+        await launchUrl(Uri.parse('https://apps.apple.com/app/id6840276566${rate ? '?action=write-review' : ''}'), mode: LaunchMode.externalApplication);
       }
     } catch (_) {}
   }

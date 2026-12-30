@@ -354,7 +354,7 @@ class IconSquare extends StatelessWidget {
   const IconSquare(this.icon, this.color, {super.key, this.size = 32});
   @override
   Widget build(BuildContext context) {
-    final c = color == Colors.red ? const Color(0xFFFF3B30) : rowTint(icon);
+    final c = color == Colors.red ? const Color(0xFFFF3B30) : (RowTones.of(context)?[icon] ?? rowTint(icon));
     return Container(
       width: size,
       height: size,
@@ -367,6 +367,16 @@ class IconSquare extends StatelessWidget {
       child: Icon(icon, color: Colors.white, size: size * 0.58),
     );
   }
+}
+
+/// The colours of the marks on one page, chosen for it, so that no two beside each other are alike; a mark that is
+/// not named keeps the colour it has everywhere ([rowTint]).
+class RowTones extends InheritedWidget {
+  final Map<IconData, Color> tones;
+  const RowTones({super.key, required this.tones, required super.child});
+  static Map<IconData, Color>? of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<RowTones>()?.tones;
+  @override
+  bool updateShouldNotify(RowTones o) => !identical(o.tones, tones);
 }
 
 Color rowTint(IconData icon) {
@@ -387,7 +397,11 @@ class Frost extends StatefulWidget {
 
   /// A veil over the whole page rather than a pane: it gets no plain face, only loses its frost.
   final bool veil;
-  const Frost({super.key, required this.sigma, required this.child, this.dark, this.veil = false});
+
+  /// How far a small window has come in, where the glass itself grows with it (see [GlassComing]): it is frosted
+  /// all the way, more and more, and never changes its face.
+  final double? come;
+  const Frost({super.key, required this.sigma, required this.child, this.dark, this.veil = false, this.come});
   @override
   State<Frost> createState() => _FrostState();
 }
@@ -431,7 +445,8 @@ class _FrostState extends State<Frost> {
   @override
   Widget build(BuildContext context) {
     final fade = context.dependOnInheritedWidgetOfExactType<_Fading>();
-    final moving = _moving || (fade?.moving ?? false);
+    final come = widget.come;
+    final moving = come == null && (_moving || (fade?.moving ?? false));
     final ground = _page ? Theme.of(context).scaffoldBackgroundColor : null;
     return ValueListenableBuilder<bool>(
         valueListenable: Lite.on,
@@ -439,17 +454,66 @@ class _FrostState extends State<Frost> {
         builder: (context, lite, child) {
           final night = widget.dark ?? isDark(context);
           final plain = lite
-              ? (night ? const Color(0xFF242427) : const Color(0xFFF3F3F6))
-              : (moving
-                  ? ((fade != null && fade.moving ? fade.under : null) ?? ground ?? (night ? const Color(0xEB242427) : const Color(0xEBF3F3F6)))
-                  : const Color(0x00000000));
+              ? (night ? const Color(0xFF242427) : const Color(0xFFF3F3F6)).withValues(alpha: come ?? 1)
+              : (moving ? ((fade != null && fade.moving ? fade.under : null) ?? ground ?? behindGlass(context)) : const Color(0x00000000));
           return ColoredBox(
             color: widget.veil ? const Color(0x00000000) : plain,
-            child: BackdropFilter(enabled: !lite && !moving, filter: ImageFilter.blur(sigmaX: widget.sigma, sigmaY: widget.sigma), child: child),
+            child: BackdropFilter(enabled: !lite && !moving, filter: ImageFilter.blur(sigmaX: widget.sigma * (come ?? 1), sigmaY: widget.sigma * (come ?? 1)), child: child),
           );
         },
       );
   }
+}
+
+/// The colour that frost would have over the page behind a window: the page's ground with a little of its writing in
+/// it, under the shade the window lays on the page. A window on its way wears it, so that when the frost takes its
+/// place nothing is seen to change (a white face turning grey at the end was a flash, 2026-12-30).
+Color behindGlass(BuildContext context) {
+  final night = isDark(context);
+  final ground = Color.lerp(Theme.of(context).scaffoldBackgroundColor, night ? Colors.white : Colors.black, 0.07)!;
+  return Color.alphaBlend(ModalRoute.of(context)?.barrierColor ?? const Color(0x00000000), ground);
+}
+
+/// A window or a sheet begins its way only when it has been drawn once. The first drawing of a long one takes longer
+/// than a frame, and its way was counted from before it: the window was first seen with most of its way behind it,
+/// which read as a jump (2026-12-30).
+class FirstDrawn extends StatefulWidget {
+  final Widget child;
+  const FirstDrawn({super.key, required this.child});
+  @override
+  State<FirstDrawn> createState() => _FirstDrawnState();
+}
+
+class _FirstDrawnState extends State<FirstDrawn> {
+  bool _seen = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_seen) return;
+    _seen = true;
+    final r = ModalRoute.of(context);
+    // ignore: invalid_use_of_protected_member
+    final c = r is TransitionRoute ? r?.controller : null;
+    if (c == null || !c.isAnimating || c.status != AnimationStatus.forward || c.value > 0.001) return;
+    c.stop();
+    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.scheduleFrameCallback((_) {
+          if (mounted && !c.isAnimating && c.status == AnimationStatus.forward) c.forward();
+        }));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// A small window of glass on its way in or out. The glass under it is not made faint as one picture (glass made faint
+/// frosts nothing: it had to wear a plain white face on the way, and turned grey at the end, which was a flash): it
+/// is frosted from the first moment, more and more, and what is written on it comes a moment after.
+class GlassComing extends InheritedWidget {
+  final Animation<double>? a;
+  const GlassComing({super.key, required this.a, required super.child});
+  @override
+  bool updateShouldNotify(GlassComing o) => !identical(o.a, a);
 }
 
 class _Fading extends InheritedWidget {
@@ -534,9 +598,21 @@ class Glass extends StatelessWidget {
   /// Over the mushaf page the glass follows the page's own day or night, not the app's.
   final bool? dark;
   const Glass({super.key, required this.child, this.radius = 28, this.tint = 1, this.lifted = true, this.near = false, this.dark});
+
+  static final Animatable<double> _soon = CurveTween(curve: const Interval(0, 0.55, curve: Curves.easeOut));
+  static final Animatable<double> _then = CurveTween(curve: const Interval(0.18, 0.85));
+
   @override
   Widget build(BuildContext context) {
-    final dark = this.dark ?? isDark(context);
+    final way = context.dependOnInheritedWidgetOfExactType<GlassComing>()?.a;
+    if (way == null) return _pane(context, null, child);
+    // what is on the pane may have glass of its own: that one stands as it is
+    final inner = GlassComing(a: null, child: FadeTransition(opacity: way.drive(_then), child: child));
+    return AnimatedBuilder(animation: way, child: inner, builder: (context, c) => _pane(context, _soon.transform(way.value.clamp(0.0, 1.0)), c!));
+  }
+
+  Widget _pane(BuildContext context, double? come, Widget child) {
+    final dark = this.dark ?? isDark(context), x = come ?? 1.0, tint = this.tint * x;
     final r = BorderRadius.circular(radius);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -545,8 +621,8 @@ class Glass extends StatelessWidget {
             ? [
                 near
                     ? BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.28 : 0.07), blurRadius: 6, offset: const Offset(0, 1.5))
-                    : BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 22, offset: const Offset(0, 8)),
-                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.2 : 0.04), blurRadius: 3, offset: const Offset(0, 1)),
+                    : BoxShadow(color: Colors.black.withValues(alpha: (dark ? 0.35 : 0.10) * x), blurRadius: 22, offset: const Offset(0, 8)),
+                BoxShadow(color: Colors.black.withValues(alpha: (dark ? 0.2 : 0.04) * x), blurRadius: 3, offset: const Offset(0, 1)),
               ]
             : null,
       ),
@@ -555,6 +631,7 @@ class Glass extends StatelessWidget {
         child: Frost(
           sigma: 26,
           dark: dark,
+          come: come,
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: r,
@@ -565,7 +642,7 @@ class Glass extends StatelessWidget {
                     ? [Colors.white.withValues(alpha: 0.12 * tint), Colors.white.withValues(alpha: 0.05 * tint)]
                     : [Colors.white.withValues(alpha: 0.50 * tint), Colors.white.withValues(alpha: 0.33 * tint)],
               ),
-              border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.9), width: 1.2),
+              border: Border.all(color: Colors.white.withValues(alpha: (dark ? 0.18 : 0.9) * x), width: 1.2),
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -575,9 +652,9 @@ class Glass extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   stops: const [0, 0.42, 1],
                   colors: [
-                    Colors.white.withValues(alpha: dark ? 0.07 : 0.22),
+                    Colors.white.withValues(alpha: (dark ? 0.07 : 0.22) * x),
                     Colors.white.withValues(alpha: 0),
-                    Colors.black.withValues(alpha: dark ? 0.06 : 0.015),
+                    Colors.black.withValues(alpha: (dark ? 0.06 : 0.015) * x),
                   ],
                 ),
               ),
@@ -976,11 +1053,13 @@ Future<T?> showGlassMenu<T>(BuildContext context, Offset at, List<(T, String, Ic
   HapticFeedback.selectionClick();
   return showGeneralDialog<T>(
     context: context,
+    // its glass comes in by itself (GlassComing): the window's own fading would take the frost away on the way
+    transitionBuilder: (_, __, ___, child) => child,
     barrierDismissible: true,
     barrierLabel: '',
     barrierColor: Colors.black.withValues(alpha: 0.06),
     transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (ctx, a, _) => _GlassMenu<T>(at: at, items: items, anim: a),
+    pageBuilder: (ctx, a, _) => FirstDrawn(child: _GlassMenu<T>(at: at, items: items, anim: a)),
   );
 }
 
@@ -991,6 +1070,8 @@ Future<T?> showGlassPanel<T>(BuildContext context, {required WidgetBuilder build
   final dir = Directionality.of(context);
   return showGeneralDialog<T>(
     context: context,
+    // its glass comes in by itself (GlassComing): the window's own fading would take the frost away on the way
+    transitionBuilder: (_, __, ___, child) => child,
     barrierDismissible: true,
     barrierLabel: '',
     barrierColor: Colors.black.withValues(alpha: 0.10),
@@ -999,33 +1080,30 @@ Future<T?> showGlassPanel<T>(BuildContext context, {required WidgetBuilder build
       final mq = MediaQuery.of(ctx);
       final w = math.min(344.0, mq.size.width - 24);
       final t = top > 0 ? top : mq.padding.top + 62;
-      return Stack(children: [
+      return FirstDrawn(child: Stack(children: [
         Positioned(
           left: left ? 12 : null,
           right: left ? null : 12,
           top: t,
           width: w,
-          child: AnimatedBuilder(
+          child: GlassComing(a: a, child: AnimatedBuilder(
             animation: a,
             builder: (_, child) {
-              final x = a.value.clamp(0.0, 1.0);
-              final v = Curves.easeOutBack.transform(x);
-              return Opacity(
-                opacity: x,
-                child: Transform.scale(scale: 0.25 + 0.75 * v, alignment: left ? Alignment.topLeft : Alignment.topRight, child: child),
-              );
+              final v = Curves.easeOutBack.transform(a.value.clamp(0.0, 1.0));
+              return Transform.scale(scale: 0.25 + 0.75 * v, alignment: left ? Alignment.topLeft : Alignment.topRight, child: child);
             },
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: math.max(200.0, mq.size.height - t - mq.padding.bottom - 24)),
               child: Glass(
                 radius: 30,
                 tint: 1.12,
-                child: Directionality(textDirection: dir, child: MoreBelow(child: Builder(builder: builder))),
+                // its own ground for the touch of a row to show on (under the glass's face it was hidden)
+                child: Directionality(textDirection: dir, child: Material(type: MaterialType.transparency, child: MoreBelow(child: Builder(builder: builder)))),
               ),
             ),
-          ),
+          )),
         ),
-      ]);
+      ]));
     },
   );
 }
@@ -1069,14 +1147,11 @@ class _GlassMenuState<T> extends State<_GlassMenu<T>> {
         top: top,
         width: w,
         height: h,
-        child: AnimatedBuilder(
+        child: GlassComing(a: widget.anim, child: AnimatedBuilder(
           animation: widget.anim,
           builder: (_, child) {
             final v = Curves.easeOutBack.transform(widget.anim.value.clamp(0.0, 1.0));
-            return Opacity(
-              opacity: widget.anim.value.clamp(0.0, 1.0),
-              child: Transform.scale(scale: 0.3 + 0.7 * v, alignment: Alignment(ax.clamp(-1.0, 1.0), down ? -1 : 1), child: child),
-            );
+            return Transform.scale(scale: 0.3 + 0.7 * v, alignment: Alignment(ax.clamp(-1.0, 1.0), down ? -1 : 1), child: child);
           },
           child: Glass(
             radius: 26,
@@ -1129,7 +1204,7 @@ class _GlassMenuState<T> extends State<_GlassMenu<T>> {
               ),
             ),
           ),
-        ),
+        )),
       ),
     ]);
   }
@@ -1187,11 +1262,13 @@ Future<T?> showGlassPick<T>(BuildContext context, Rect from, List<(T, String)> i
   final dir = Directionality.of(context);
   return showGeneralDialog<T>(
     context: context,
+    // its glass comes in by itself (GlassComing): the window's own fading would take the frost away on the way
+    transitionBuilder: (_, __, ___, child) => child,
     barrierDismissible: true,
     barrierLabel: '',
     barrierColor: Colors.black.withValues(alpha: 0.08),
     transitionDuration: const Duration(milliseconds: 280),
-    pageBuilder: (ctx, a, _) => Directionality(textDirection: dir, child: _GlassPickList<T>(from: from, items: items, value: value, anim: a)),
+    pageBuilder: (ctx, a, _) => FirstDrawn(child: Directionality(textDirection: dir, child: _GlassPickList<T>(from: from, items: items, value: value, anim: a))),
   );
 }
 
@@ -1261,12 +1338,11 @@ class _GlassPickListState<T> extends State<_GlassPickList<T>> {
         top: top,
         width: _w,
         height: _h,
-        child: AnimatedBuilder(
+        child: GlassComing(a: widget.anim, child: AnimatedBuilder(
           animation: widget.anim,
           builder: (_, child) {
-            final x = widget.anim.value.clamp(0.0, 1.0);
-            final v = Curves.easeOutBack.transform(x);
-            return Opacity(opacity: x, child: Transform.scale(scale: 0.3 + 0.7 * v, alignment: Alignment(ax, down ? -1 : 1), child: child));
+            final v = Curves.easeOutBack.transform(widget.anim.value.clamp(0.0, 1.0));
+            return Transform.scale(scale: 0.3 + 0.7 * v, alignment: Alignment(ax, down ? -1 : 1), child: child);
           },
           child: Glass(
             radius: 24,
@@ -1320,7 +1396,7 @@ class _GlassPickListState<T> extends State<_GlassPickList<T>> {
               ),
             ),
           ),
-        ),
+        )),
       ),
     ]);
   }
@@ -2355,7 +2431,7 @@ class _ProgressRingState extends State<ProgressRing> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    if (widget.alive) _live = Endless(_c);
+    if (widget.alive) _live = Endless(_c, this);
   }
 
   @override
@@ -2537,8 +2613,9 @@ class BarRoutes extends NavigatorObserver {
     _smallFor.remove(route);
     // back at the main sections: the bar stays as it is, in its place, until the page has gone; only
     // then does it give way to the sections' own bar, which stands in the same place in the same shape
+    // and a sheet that goes down over an opened page: the bar comes back when the sheet has gone, not over it on its way
     final a = route is ModalRoute ? route.animation : null;
-    if (_stack.length <= 1 && show.value && a != null && a.status != AnimationStatus.dismissed) {
+    if (((_stack.length <= 1 && show.value) || route is ModalBottomSheetRoute) && a != null && a.status != AnimationStatus.dismissed) {
       var done = false;
       void end() {
         if (done) return;

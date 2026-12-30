@@ -19,6 +19,7 @@ import 'glass_sheet.dart';
 import 'mushaf_ayah.dart';
 import 'page_route.dart';
 import 'reader.dart';
+import 'reciters_screen.dart' show ReciterCardRow;
 
 /// «القرآن الكريم: كلمة في صورة»: its door on «تصفح», the page of all the words surah by surah, and the
 /// page of one word: its picture, and under it the ayah and its tafsir as the mushaf's own pages show them.
@@ -120,7 +121,7 @@ class KalimaBanner extends StatefulWidget {
 
 class _KalimaBannerState extends State<KalimaBanner> with SingleTickerProviderStateMixin {
   late final AnimationController _turn = AnimationController(vsync: this, duration: const Duration(seconds: 54));
-  late final Endless _go = Endless(_turn);
+  late final Endless _go = Endless(_turn, this);
 
   @override
   void initState() {
@@ -375,25 +376,27 @@ class _KalimaScreenState extends State<KalimaScreen> {
             padding: const EdgeInsets.only(bottom: 10),
             child: Center(child: Text(tr('اختر السورة'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
           ),
-          SoftCard(
-            radius: 24,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(children: [
-              ListTile(
-                title: Text(tr('كل السور'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                trailing: Text(ar(counts.values.fold<int>(0, (a, b) => a + b)), style: TextStyle(color: softInk(ctx))),
-                onTap: () => Navigator.pop(ctx, 0),
-              ),
-              for (final e in counts.entries) ...[
-                Divider(height: 1, indent: 16, color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.08)),
-                ListTile(
-                  title: Text('${ar(e.key)}. ${tr('سورة')} ${surahName(e.key)}', style: TextStyle(fontWeight: e.key == _surah ? FontWeight.w800 : FontWeight.w500, color: e.key == _surah ? brownOf(ctx) : null)),
-                  trailing: Text(ar(e.value), style: TextStyle(color: softInk(ctx))),
-                  onTap: () => Navigator.pop(ctx, e.key),
-                ),
-              ],
-            ]),
+          // a row of the list each, so that only what is seen of the surahs is built
+          ReciterCardRow(
+            first: true,
+            last: counts.isEmpty,
+            child: ListTile(
+              title: Text(tr('كل السور'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              trailing: Text(ar(counts.values.fold<int>(0, (a, b) => a + b)), style: TextStyle(color: softInk(ctx))),
+              onTap: () => Navigator.pop(ctx, 0),
+            ),
           ),
+          for (final (i, e) in counts.entries.indexed)
+            ReciterCardRow(
+              first: false,
+              last: i == counts.length - 1,
+              indent: 16,
+              child: ListTile(
+                title: Text('${ar(e.key)}. ${tr('سورة')} ${surahName(e.key)}', style: TextStyle(fontWeight: e.key == _surah ? FontWeight.w800 : FontWeight.w500, color: e.key == _surah ? brownOf(ctx) : null)),
+                trailing: Text(ar(e.value), style: TextStyle(color: softInk(ctx))),
+                onTap: () => Navigator.pop(ctx, e.key),
+              ),
+            ),
         ]),
       ),
     );

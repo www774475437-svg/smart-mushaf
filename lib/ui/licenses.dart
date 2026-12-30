@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart' hide Icon;
 
+import 'package:url_launcher/url_launcher.dart';
+
 import 'browse_kit.dart';
 import 'common.dart';
 
@@ -9,6 +11,12 @@ class LicensesScreen extends StatelessWidget {
   const LicensesScreen({super.key});
 
   static const _items = <(String, String, String, String)>[
+    (
+      'صورة الكعبة في صفحة الجوائز — The Kaaba during Hajj',
+      'Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)',
+      'Photograph by Adli Wahid, shown in the prizes page. Changes were made: it was cropped and edited. The edited picture is under the same licence: creativecommons.org/licenses/by-sa/4.0',
+      'commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj.jpg'
+    ),
     (
       'Tarteel AI — whisper-base-ar-quran, whisper-tiny-ar-quran',
       'Apache License 2.0',
@@ -135,7 +143,12 @@ class LicensesScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(it.$3, style: TextStyle(fontSize: 13, height: 1.5, color: soft)),
                   const SizedBox(height: 4),
-                  Text(it.$4, style: TextStyle(fontSize: 12, color: soft.withValues(alpha: 0.8))),
+                  // the work's own page opens with a tap
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: it.$4.contains(' ') ? null : () => launchUrl(Uri.parse('https://${it.$4}'), mode: LaunchMode.externalApplication).catchError((_) => false),
+                    child: Text(it.$4, style: TextStyle(fontSize: 12, color: soft.withValues(alpha: 0.8), decoration: it.$4.contains(' ') ? null : TextDecoration.underline, decorationColor: soft.withValues(alpha: 0.35))),
+                  ),
                 ]),
               ),
             ),

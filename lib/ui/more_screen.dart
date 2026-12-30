@@ -217,7 +217,7 @@ class ChromaBanner extends StatefulWidget {
 class _ChromaBannerState extends State<ChromaBanner> with SingleTickerProviderStateMixin {
   // the rings keep opening out from the mark, slowly, as on a page that opens from where it was pressed
   late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(seconds: 9));
-  late final Endless _open = Endless(_wave);
+  late final Endless _open = Endless(_wave, this);
 
   @override
   void initState() {

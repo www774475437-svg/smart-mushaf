@@ -127,15 +127,18 @@ class ReciterRow extends StatelessWidget {
 /// each carries its own piece of the card: round corners on the first and the last, a line between.
 class ReciterCardRow extends StatelessWidget {
   final bool first, last;
+
+  /// Where the line above it begins.
+  final double indent;
   final Widget child;
-  const ReciterCardRow({super.key, required this.first, required this.last, required this.child});
+  const ReciterCardRow({super.key, required this.first, required this.last, this.indent = 74, required this.child});
   @override
   Widget build(BuildContext context) => Material(
         color: reciterCard(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(first ? 26 : 0), bottom: Radius.circular(last ? 26 : 0)),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!first) Divider(height: 1, indent: 74, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)),
+          if (!first) Divider(height: 1, indent: indent, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)),
           child,
         ]),
       );

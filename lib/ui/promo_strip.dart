@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/cloud.dart';
 import '../services/durar_store.dart';
 import '../services/kalima.dart';
+import '../services/kids.dart' show kKidsOn;
 import '../services/promo.dart';
 import '../services/support.dart';
 import '../services/use_time.dart';
@@ -19,6 +20,8 @@ import 'durar.dart' show DurarAvatar, DurraScreen;
 import 'harvest.dart';
 import 'kalima.dart';
 import 'khatma.dart';
+import 'kids.dart' show openKids;
+import 'kids_banner.dart';
 import 'page_route.dart';
 import '../services/settings.dart';
 import 'prayer_screen.dart';
@@ -35,6 +38,7 @@ const Map<String, String> kStripNames = {
   'kalima': 'كلمة في صورة',
   'majlis': 'المقرأة',
   'support': 'ادعم التطبيق',
+  'kids': 'وضع الأطفال',
 };
 
 /// Where the button of a developer's announcement may lead: a page of the app by its name, or a link.
@@ -53,6 +57,7 @@ const List<(String, String)> kStripTo = [
   ('adhkar', 'الأذكار'),
   ('ask', 'اسأل تبيان'),
   ('support', 'ادعم التطبيق'),
+  ('kids', 'وضع الأطفال'),
   ('link', 'رابط'),
 ];
 
@@ -325,6 +330,8 @@ mixin _Cards<T extends StatefulWidget> on State<T> {
         _go(const AskScreen());
       case 'support':
         if (SupportStore.I.shown) _go(const SupportScreen());
+      case 'kids':
+        if (kKidsOn) openKids(context);
       case 'link':
         _link(to);
     }
@@ -398,6 +405,9 @@ mixin _Cards<T extends StatefulWidget> on State<T> {
         final n = KalimaStore.I.items.length;
         return _Card(id, tr('كلمة في صورة'), tr('غريب القرآن موضّحًا بالصور، سورةً سورة.'), tr('تصفّحها'), n > 0 ? '${ar(n)} ${tr('كلمة')}' : '', () => _go(const KalimaScreen()),
             art: const StripArt('kalima'));
+      case 'kids':
+        if (!kKidsOn) return null;
+        return _Card(id, tr('وضع الأطفال'), '', '', '', () => openKids(context), face: const KidsBanner(strip: true));
       case 'support':
         if (!SupportStore.I.shown) return null;
         return _Card(id, tr('ادعم التطبيق'), '', '', '', () => _go(const SupportScreen()), face: SupportFace(onTap: () => _go(const SupportScreen())));

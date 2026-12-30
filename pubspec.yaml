@@ -76,6 +76,7 @@ flutter:
     - assets/adhan/
     - assets/sym/
     - assets/support/
+    - assets/apps/
   fonts:
     - family: AmiriQuran
       fonts:

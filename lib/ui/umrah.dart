@@ -2236,7 +2236,7 @@ class _Hero extends StatefulWidget {
 
 class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
   late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(seconds: 18));
-  late final Endless _live = Endless(_breath, reverse: true);
+  late final Endless _live = Endless(_breath, this, reverse: true);
   @override
   void initState() {
     super.initState();
@@ -2284,7 +2284,7 @@ class _LiveBack extends StatefulWidget {
 
 class _LiveBackState extends State<_LiveBack> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 26));
-  late final Endless _live = Endless(_c);
+  late final Endless _live = Endless(_c, this, every: 3);
   @override
   void initState() {
     super.initState();
@@ -2865,7 +2865,7 @@ class _Tilt extends StatefulWidget {
 class _TiltState extends State<_Tilt> with TickerProviderStateMixin {
   late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
   late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(seconds: 7));
-  late final Endless _live = Endless(_breath);
+  late final Endless _live = Endless(_breath, this);
   double _x = 0, _y = 0, _x0 = 0, _y0 = 0;
   bool _held = false;
 
@@ -3277,6 +3277,8 @@ Future<String?> _pickLand(BuildContext context) {
   final dir = Directionality.of(context);
   return showGeneralDialog<String>(
     context: context,
+    // its glass comes in by itself (GlassComing): the window's own fading would take the frost away on the way
+    transitionBuilder: (_, __, ___, child) => child,
     barrierDismissible: true,
     barrierLabel: '',
     barrierColor: Colors.black.withValues(alpha: 0.16),
@@ -3287,23 +3289,22 @@ Future<String?> _pickLand(BuildContext context) {
       // what the keyboard leaves of the screen
       final free = mq.size.height - mq.padding.top - mq.viewInsets.bottom - 24;
       final h = math.min(480.0, math.max(200.0, free - 12));
-      return Stack(children: [
+      return FirstDrawn(child: Stack(children: [
         Positioned(
           left: (mq.size.width - w) / 2,
           width: w,
           top: mq.padding.top + 12 + math.max(0.0, (free - 12 - h) / 2),
           height: h,
-          child: AnimatedBuilder(
+          child: GlassComing(a: a, child: AnimatedBuilder(
             animation: a,
             builder: (_, child) {
-              final x = a.value.clamp(0.0, 1.0);
-              final v = Curves.easeOutBack.transform(x);
-              return Opacity(opacity: x, child: Transform.scale(scale: 0.6 + 0.4 * v, child: child));
+              final v = Curves.easeOutBack.transform(a.value.clamp(0.0, 1.0));
+              return Transform.scale(scale: 0.6 + 0.4 * v, child: child);
             },
             child: Glass(radius: 30, tint: 1.75, child: Directionality(textDirection: dir, child: const _LandPick())),
-          ),
+          )),
         ),
-      ]);
+      ]));
     },
   );
 }

@@ -113,6 +113,39 @@ void main() {
         t.takeException();
       }
 
+      // what is built though it is far from sight: one child of a list taller than two and a half screens, with much in it
+      final heavy = <String, int>{};
+      void weigh(String who) {
+        if (!const bool.fromEnvironment('WEIGH')) return;
+        void look(Element e) {
+          final r = e.renderObject;
+          if (e is RenderObjectElement && r is RenderBox && r.hasSize && r.size.height > cs.$3 * 2.5 && (r.parentData is SliverMultiBoxAdaptorParentData || r.parent.runtimeType.toString() == '_RenderSingleChildViewport' || r.parent is RenderSliverToBoxAdapter)) {
+            var n = 0;
+            void c(Element x) {
+              n++;
+              x.visitChildren(c);
+            }
+
+            c(e);
+            if (n > 1200) {
+              String? where;
+              e.visitAncestorElements((a) {
+                final w = a.widget.runtimeType.toString();
+                if (RegExp(r'(Screen|Sheet|Page|Tab|List|Card|Section|Body|View|Picker)$').hasMatch(w) && !w.startsWith('ListView') && !w.startsWith('Sliver')) {
+                  where = w;
+                  return false;
+                }
+                return true;
+              });
+              heavy['$who in $where ${r.size.height.round()}'] = n;
+            }
+          }
+          e.visitChildren(look);
+        }
+
+        WidgetsBinding.instance.rootElement!.visitChildren(look);
+      }
+
       rootTab.value = AppSettings.I.openMushaf ? kTabMushaf : kTabBrowse; // as main() does
       bindUmrahTab();
       await t.pumpWidget(RepaintBoundary(key: key, child: const SmartMushafApp()));
@@ -125,7 +158,12 @@ void main() {
         at = p.key;
         try {
           nav!.push(MaterialPageRoute<void>(builder: (_) => p.key == 'durar.DurarScreen' ? Material(child: p.value()) : p.value()));
+          final sw = Stopwatch()..start();
+          await t.pump(const Duration(milliseconds: 16));
+          final ms = sw.elapsedMilliseconds;
           await rest(4);
+          if (const bool.fromEnvironment('WEIGH')) debugPrint('FIRST ${ms}ms ${p.key}');
+          weigh(p.key);
           if (shots) {
             await t.runAsync(() async {
               final img = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: 1.5);
@@ -146,6 +184,7 @@ void main() {
               if (box is RenderBox && box.hasSize && box.localToGlobal(Offset.zero).dy < cs.$3 - 125) {
                 await t.tapAt(box.localToGlobal(box.size.center(Offset.zero)));
                 await rest(3);
+                weigh(at);
                 pressed++;
               }
               if (box is! RenderBox || !box.hasSize || pressed == was) continue;
@@ -187,6 +226,9 @@ void main() {
       FlutterError.onError = old;
       for (final f in found.entries) {
         debugPrint('ALL ${cs.$1} | ${f.value.length} | ${f.value.take(4).join(',')} | ${f.key}');
+      }
+      for (final h in (heavy.entries.toList()..sort((a, b) => b.value - a.value)).take(60)) {
+        debugPrint('HEAVY ${h.value} ${h.key}');
       }
       debugPrint('ALL ${cs.$1}: ${allPages.length} pages, $pressed presses, ${found.length} notes');
     }, timeout: const Timeout(Duration(minutes: 40)));

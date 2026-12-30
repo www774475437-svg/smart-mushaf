@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'our_apps.dart';
 import 'page_route.dart';
+import '../services/new_ver.dart';
 import '../services/lite.dart';
 import '../services/share.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -80,7 +82,7 @@ class SettingsScreen extends StatelessWidget {
       // the list runs on under the floating bar, as on every main page (its own room at the end
       // clears the bar); it is not cut off above it
       // and at the head it melts under the clock instead of being cut across by a straight line
-      body: _MeltHead(child: ListenableBuilder(
+      body: RowTones(tones: _tones, child: _MeltHead(child: ListenableBuilder(
         listenable: Listenable.merge([AppSettings.I, Reciters.I, _setQ, if (kDurarOn) Cloud.I]),
         builder: (context, _) {
           return ListView(
@@ -121,7 +123,7 @@ class SettingsScreen extends StatelessWidget {
             ],
           );
         },
-      )),
+      ))),
     ));
   }
 
@@ -315,49 +317,87 @@ class SettingsScreen extends StatelessWidget {
       case 'about':
         return [
           GroupTile(
-            icon: Sf.ios_share_rounded,
-            color: const Color(0xFF8A5E24),
-            title: tr('الأجر بالنشر'),
-            subtitle: tr('ادعُ غيرك إلى التطبيق'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareAppScreen())),
-          ),
-          if (SupportStore.I.shown)
-            GroupTile(
-              icon: Sf.card_giftcard_rounded,
-              color: const Color(0xFF2F7D5B),
-              title: tr('ادعم التطبيق'),
-              subtitle: tr('ساهم في انتشاره، والدالُّ على الخير كفاعله'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupportScreen())),
-            ),
-          // every tip of the app shows again, one at a time, where it belongs
-          GroupTile(
-            icon: Sf.lightbulb_outline_rounded,
+            icon: Sf.star_rounded,
             color: const Color(0xFFE0A400),
-            title: tr('أعد التلميحات'),
-            subtitle: tr('تظهر لك تلميحات التطبيق من جديد، كل واحدة في مكانها'),
-            onTap: () {
-              Hints.reset();
-              toast(context, tr('ستظهر التلميحات من جديد'));
-            },
+            title: tr('قيّم التطبيق'),
+            subtitle: tr('رأيك في صفحة التطبيق في المتجر'),
+            onTap: () => NewVer.open(rate: true),
           ),
-          GroupTile(
-            icon: Sf.help_outline_rounded,
-            color: const Color(0xFF34C759),
-            title: tr('المساعدة'),
-            subtitle: tr('أسئلة وأجوبة، وتواصل معنا داخل التطبيق'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
-          ),
-          GroupTile(
-            icon: Sf.info_outline_rounded,
-            color: const Color(0xFF607D8B),
-            title: tr('عن التطبيق'),
-            subtitle: tr('المطوّر، والخصوصية والمصادر'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
-          ),
+          ..._shareRows(context),
+          _hintsRow(context),
+          ..._helpRows(context),
         ];
     }
     return const [];
   }
+
+  List<Widget> _shareRows(BuildContext context) => [
+        GroupTile(
+          icon: Sf.ios_share_rounded,
+          color: const Color(0xFF8A5E24),
+          title: tr('الأجر بالنشر'),
+          subtitle: tr('ادعُ غيرك إلى التطبيق'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareAppScreen())),
+        ),
+        if (SupportStore.I.shown)
+          GroupTile(
+            icon: Sf.card_giftcard_rounded,
+            color: const Color(0xFF2F7D5B),
+            title: tr('ادعم التطبيق'),
+            subtitle: tr('ساهم في انتشاره، والدالُّ على الخير كفاعله'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupportScreen())),
+          ),
+      ];
+
+  /// Every tip of the app shows again, one at a time, where it belongs.
+  Widget _hintsRow(BuildContext context) => GroupTile(
+        icon: Sf.lightbulb_outline_rounded,
+        color: const Color(0xFFE0A400),
+        title: tr('أعد التلميحات'),
+        subtitle: tr('تظهر لك تلميحات التطبيق من جديد، كل واحدة في مكانها'),
+        onTap: () {
+          Hints.reset();
+          toast(context, tr('ستظهر التلميحات من جديد'));
+        },
+      );
+
+  List<Widget> _helpRows(BuildContext context) => [
+        GroupTile(
+          icon: Sf.help_outline_rounded,
+          color: const Color(0xFF34C759),
+          title: tr('المساعدة'),
+          subtitle: tr('أسئلة وأجوبة، وتواصل معنا داخل التطبيق'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
+        ),
+        GroupTile(
+          icon: Sf.info_outline_rounded,
+          color: const Color(0xFF607D8B),
+          title: tr('عن التطبيق'),
+          subtitle: tr('المطوّر، والخصوصية والمصادر'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
+        ),
+      ];
+
+  /// The marks of this page, each its own colour, and none like the one above it.
+  static final _tones = <IconData, Color>{
+    Sf.cloud_done_rounded: const Color(0xFF007AFF),
+    Sf.backup_rounded: const Color(0xFF007AFF),
+    Sf.palette_rounded: const Color(0xFFFF9500),
+    Sf.menu_book_rounded: const Color(0xFF34C759),
+    Sf.headphones_rounded: const Color(0xFFFF2D55),
+    Sf.lightbulb_rounded: const Color(0xFF5856D6),
+    Sf.notifications_active_rounded: const Color(0xFFFF3B30),
+    Sf.event_available_rounded: const Color(0xFF30B0C7),
+    Sf.language_rounded: const Color(0xFF007AFF),
+    Sf.phone_iphone_rounded: const Color(0xFF8E8E93),
+    Sf.speed_rounded: const Color(0xFF34C759),
+    Sf.lightbulb_outline_rounded: const Color(0xFFFFB300),
+    Sf.help_outline_rounded: const Color(0xFF34C759),
+    Sf.info_outline_rounded: const Color(0xFF5856D6),
+    Sf.ios_share_rounded: const Color(0xFF32ADE6),
+    Sf.card_giftcard_rounded: const Color(0xFFC08A2E),
+    Sf.star_rounded: const Color(0xFFFFB300),
+  };
 
   static const partTitles = {
     'mode': 'المظهر',
@@ -611,28 +651,34 @@ class SettingsScreen extends StatelessWidget {
             subtitle: kLangNative[st.lang] ?? st.lang,
             onTap: () => open('اللغة والمصحف الموضوعي', const ['lang'])),
         StatefulBuilder(
-          builder: (_, set) => SwitchListTile(
-            secondary: const IconSquare(Sf.phone_iphone_rounded, Color(0xFF8A5E24)),
-            title: Text(tr('هزّ الهاتف للإبلاغ عن خطأ')),
-            subtitle: Text(tr('خمس هزات وأنت داخل التطبيق')),
-            value: Shake.on,
-            onChanged: (v) => set(() => Shake.on = v),
+          builder: (_, set) => GroupTile(
+            icon: Sf.phone_iphone_rounded,
+            color: const Color(0xFF8A5E24),
+            title: tr('هزّ الهاتف للإبلاغ عن خطأ'),
+            subtitle: tr('خمس هزات وأنت داخل التطبيق'),
+            trailing: Switch(value: Shake.on, onChanged: (v) => set(() => Shake.on = v)),
+            onTap: () => set(() => Shake.on = !Shake.on),
           ),
         ),
         // a weak or full phone is drawn the light way: his to turn on or off (Android alone)
         if (Lite.canChoose)
           ValueListenableBuilder<bool>(
             valueListenable: Lite.on,
-            builder: (_, lite, child) => SwitchListTile(
-              secondary: const IconSquare(Sf.speed_rounded, Color(0xFF2E7D6B)),
-              title: Text(tr('الوضع الخفيف')),
-              subtitle: Text(tr('أسرع على الهاتف الضعيف أو الممتلئ: الزجاج الشفاف يصير لونًا ثابتًا، والحركة الزخرفية تسكن')),
-              value: lite,
-              onChanged: (v) => Lite.choose(v),
+            builder: (_, lite, child) => GroupTile(
+              icon: Sf.speed_rounded,
+              color: const Color(0xFF2E7D6B),
+              title: tr('الوضع الخفيف'),
+              subtitle: tr('أسرع على الهاتف الضعيف أو الممتلئ: الزجاج الشفاف يصير لونًا ثابتًا، والحركة الزخرفية تسكن'),
+              trailing: Switch(value: lite, onChanged: (v) => Lite.choose(v)),
+              onTap: () => Lite.choose(!lite),
             ),
           ),
-        ...part(context, 'about'),
+        _hintsRow(context),
       ]),
+      GroupCard(title: tr('حول التطبيق'), children: _helpRows(context)),
+      GroupCard(title: tr('شارك في الأجر'), children: _shareRows(context)),
+      // while he searches the settings only what he searches for is there
+      if (_setQ.value.trim().isEmpty) ...const [RateCard(), OurApps(), MakerSign()],
     ];
   }
 

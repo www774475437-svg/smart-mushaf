@@ -78,7 +78,7 @@ Future<void> openWatchCard(BuildContext context, {VoidCallback? onPlay}) async {
     barrierLabel: 'watch',
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 380),
-    pageBuilder: (_, __, ___) => const _WatchCard(),
+    pageBuilder: (_, __, ___) => const FirstDrawn(child: _WatchCard()),
     transitionBuilder: (ctx, anim, _, child) {
       final c = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
       final dark = isDark(ctx);

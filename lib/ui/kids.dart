@@ -16,6 +16,7 @@ import '../services/tr.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'glass_sheet.dart';
+import 'kids_banner.dart';
 import 'kids_city.dart';
 import 'page_route.dart';
 import 'sf.dart';
@@ -125,45 +126,12 @@ class _KidRound extends StatelessWidget {
 TextStyle _quran(double size, {Color? color, double height = 1.6}) =>
     TextStyle(fontFamily: quranFont(), fontSize: size, color: color, height: height);
 
-/// The door on «تصفح». Nothing at all where the mode is not offered.
+/// The door on «تصفح», under the tools and before «آية اليوم» (asked 2026-12-30). Nothing at all where the mode is not
+/// offered.
 class KidsDoor extends StatelessWidget {
   const KidsDoor({super.key});
   @override
-  Widget build(BuildContext context) {
-    if (!kKidsOn) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: ListenableBuilder(
-        listenable: KidsStore.I,
-        builder: (context, _) {
-          final st = KidsStore.I;
-          const tone = Color(0xFF2F7D6B);
-          return SoftCard(
-            radius: 26,
-            tint: tone,
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-            onTap: () => openKids(context),
-            child: Row(children: [
-              const _KidsMark(size: 66),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('وضع الأطفال'), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.45)),
-                  Text(
-                    st.done == 0 ? tr('من الأشكال والحروف إلى حفظ القرآن، مرحلة مرحلة') : '${tr('المرحلة')} ${ar(st.current + 1)} • ${ar(st.starsAll)} ${tr('نجمة')}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5),
-                  ),
-                ]),
-              ),
-              FwdIcon(size: 17, color: softInk(context)),
-            ]),
-          );
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => kKidsOn ? const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 2), child: KidsBanner()) : const SizedBox.shrink();
 }
 
 Future<void> openKids(BuildContext context) async {
@@ -2754,20 +2722,8 @@ class _KidsParentState extends State<KidsParent> {
   }
 }
 
-/// The mark of the children's mode on its door: three letter blocks, one standing on two, each a cube with its
-/// lit top and its shaded side.
-class _KidsMark extends StatelessWidget {
-  final double size;
-  const _KidsMark({this.size = 66});
-  @override
-  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _BlocksPaint(isDark(context))));
-}
-
-class _BlocksPaint extends CustomPainter {
-  final bool dark;
-  const _BlocksPaint(this.dark);
-  @override
-  void paint(Canvas c, Size s) {
+/// The three blocks of the first letters, one on two.
+void paintKidBlocks(Canvas c, Size s, bool dark) {
     final u = s.width / 66;
     // the soft shade they throw on the card
     c.drawOval(Rect.fromLTWH(4 * u, 57 * u, 58 * u, 7 * u), Paint()..color = Colors.black.withValues(alpha: dark ? 0.35 : 0.10));
@@ -2809,10 +2765,6 @@ class _BlocksPaint extends CustomPainter {
     block(33, 33, 'أ', const Color(0xFF2F8F7A), 0.02);
     block(3, 33, 'ب', const Color(0xFFE98A2B), -0.03);
     block(17, 6.5, 'ت', const Color(0xFF4A7FD6), 0.07);
-  }
-
-  @override
-  bool shouldRepaint(_BlocksPaint o) => o.dark != dark;
 }
 
 /// How the parent keeps the child inside the app: the phone's own lock on one app, step by step.

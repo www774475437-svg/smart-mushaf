@@ -5,10 +5,32 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart' show VelocityTracker;
 import 'package:flutter/material.dart' as m;
 import 'package:flutter/material.dart' hide showModalBottomSheet;
-import 'common.dart' show MoreBelow, sheetTop, GlassCircle, isDark;
+import 'common.dart' show FirstDrawn, MoreBelow, sheetTop, GlassCircle, behindGlass, isDark;
 import 'sf.dart';
 import '../services/lite.dart';
 import '../services/tr.dart';
+
+/// How a sheet goes: it leaves at an even pace, a little softer at the end, to the very foot of the screen. (Flutter's
+/// own way back gathers speed all along: the half of the way took most of the time, and the rest was gone in two
+/// frames, 2026-12-30.)
+const Curve _kSheetGoes = Cubic(0.35, 0.5, 0.7, 0.9);
+final AnimationStyle _kSheetWay = AnimationStyle(
+  duration: const Duration(milliseconds: 290),
+  reverseCurve: _kSheetGoes.flipped,
+  reverseDuration: const Duration(milliseconds: 300),
+);
+
+/// Takes away the sheet [c] stands in, going on at the very pace the finger left it with ([speed], in points a
+/// second, down); [height] is what is still seen of it.
+void _leave(BuildContext c, {double speed = 0, double height = 0}) {
+  final r = ModalRoute.of(c);
+  if (r is m.ModalBottomSheetRoute && speed > 0 && height > 0) {
+    // the pace of the curve's first moment is 1.43 of its whole way
+    // ignore: invalid_use_of_protected_member
+    r.controller?.reverseDuration = Duration(milliseconds: (height * 1430 / speed).clamp(170.0, 320.0).round());
+  }
+  Navigator.of(c).maybePop();
+}
 
 /// Every sheet that rises from the bottom of the app, as on the iPhone now: a pane of frosted glass that
 /// floats a little inside the screen's edges with round corners all about it, its handle drawn in the glass.
@@ -30,7 +52,8 @@ Future<T?> showModalBottomSheet<T>({
     return m.showModalBottomSheet<T>(
       context: context,
       constraints: limit,
-      builder: (c) => SheetPullClose(child: builder(c)),
+      sheetAnimationStyle: _kSheetWay,
+      builder: (c) => FirstDrawn(child: SheetPullClose(child: builder(c))),
       backgroundColor: backgroundColor,
       shape: shape,
       barrierColor: barrierColor,
@@ -44,6 +67,7 @@ Future<T?> showModalBottomSheet<T>({
   return m.showModalBottomSheet<T>(
     context: context,
     constraints: limit,
+    sheetAnimationStyle: _kSheetWay,
     backgroundColor: Colors.transparent,
     elevation: 0,
     shape: const RoundedRectangleBorder(),
@@ -53,7 +77,7 @@ Future<T?> showModalBottomSheet<T>({
     showDragHandle: false,
     useSafeArea: useSafeArea,
     // built under the glass, so that a sheet inside may take the glass's hand (SheetGrip)
-    builder: (c) => GlassSheet(handle: showDragHandle ?? false, child: Builder(builder: builder)),
+    builder: (c) => FirstDrawn(child: GlassSheet(handle: showDragHandle ?? false, child: Builder(builder: builder))),
   );
 }
 
@@ -130,7 +154,12 @@ class _OneSheetState extends State<OneSheet> {
     if (at > _rest.at - 0.02) return;
     if (v > 350 || (at < _rest.at * 0.66 && v > -250)) {
       _gone = true;
-      Navigator.of(context).maybePop();
+      _leave(context, speed: v > 350 ? v : 0, height: _ctl.pixels);
+      // the sheet's own way of settling to its smallest size begins with this same lift of the finger: it is
+      // stopped, so that the sheet only goes down, as one piece
+      Future.microtask(() {
+        if (mounted && _ctl.isAttached) _ctl.jumpTo(_ctl.size);
+      });
     }
   }
 
@@ -157,10 +186,32 @@ class _OneSheetState extends State<OneSheet> {
             snap: true,
             snapSizes: _rest.at < 1 ? [_rest.at] : const [],
             snapAnimationDuration: const Duration(milliseconds: 220),
-            builder: widget.builder,
+            // Pulled down, the sheet goes lower with what is in it, and what is in it is not laid out again and again
+            // in a smaller and smaller room: a long list lost its rows on the way, and the phone stood still for the
+            // time of it (2026-12-30).
+            builder: (c, sc) => ClipRect(
+              child: CustomSingleChildLayout(delegate: _Whole(_ctl, _rest.at), child: widget.builder(c, sc)),
+            ),
           ),
         ),
       );
+}
+
+/// What is in a sheet keeps the height it has at rest while the sheet is lower than that.
+class _Whole extends SingleChildLayoutDelegate {
+  final DraggableScrollableController ctl;
+  final double rest;
+  const _Whole(this.ctl, this.rest);
+  @override
+  Size getSize(BoxConstraints c) => c.biggest;
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) {
+    final full = ctl.isAttached ? ctl.sizeToPixels(rest) : 0.0;
+    return BoxConstraints.tightFor(width: c.maxWidth, height: full > c.maxHeight ? full : c.maxHeight);
+  }
+
+  @override
+  bool shouldRelayout(_Whole o) => o.rest != rest || o.ctl != ctl;
 }
 
 class GlassSheet extends StatefulWidget {
@@ -245,7 +296,7 @@ class _GlassSheetState extends State<GlassSheet> {
     if (v < -500 || (rest < 1 && at > (rest + 1) / 2)) {
       _ctl.animateTo(1.0, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
     } else if (v > 400 || at < rest * 0.7) {
-      Navigator.of(context).maybePop();
+      _leave(context, speed: v > 400 ? v : 0, height: _ctl.pixels);
     } else {
       _ctl.animateTo(rest, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
     }
@@ -297,15 +348,18 @@ class _GlassSheetState extends State<GlassSheet> {
                   child: IgnorePointer(
                     child: AnimatedOpacity(
                       opacity: clear ? 0 : 1,
-                      duration: Duration(milliseconds: clear ? 260 : 90),
+                      // at the first move the even colour is there at once: while it was coming in, the frost had already
+                      // gone, and what lies behind was seen sharp through the sheet for a moment (2026-12-30)
+                      duration: Duration(milliseconds: clear ? 260 : 0),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: dark
-                                ? const [Color(0xFF262629), Color(0xFF1A1A1D)]
-                                : const [Color(0xFFF7F7F9), Color(0xFFEFEFF4)],
+                            // the very colour the crystal has at rest, so the one is not seen to turn into the other
+                            colors: [
+                              for (final c in dark ? const [Color(0xC4262629), Color(0xD01A1A1D)] : const [Color(0xCCF9F9FB), Color(0xD4F2F2F6)]) Color.alphaBlend(c, behindGlass(context)),
+                            ],
                           ),
                         ),
                       ),

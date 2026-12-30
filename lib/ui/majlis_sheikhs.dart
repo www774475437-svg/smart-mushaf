@@ -166,6 +166,15 @@ class _SheikhsSectionState extends State<SheikhsSection> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SheikhsPager(branch: widget.branch, start: i))),
                 ),
               ),
+          // until the circles are opened to people, it is said plainly that these are examples and that it is coming
+          if (mc.loaded && list.isNotEmpty && !mc.open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 22, 8, 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(tr('بإذن الله يتوفر قريبًا'), textAlign: TextAlign.center, style: TextStyle(fontFamily: AppSettings.I.lang == 'ar' ? 'Ruqaa' : null, fontSize: 38, height: 1.5, fontWeight: FontWeight.w700, color: ink)),
+              ),
+            ),
         ]);
       },
     );
@@ -249,6 +258,9 @@ class _SheikhCard extends StatelessWidget {
                     Flexible(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800))),
                     if (!s.shown) ...[const SizedBox(width: 6), _Chip(tr('مخفي'), softInk(context))],
                   ]),
+                  // an example of a sheikh's page, not one who teaches now
+                  if (s.demo || !MajlisCloud.I.open)
+                    Text(tr(s.branch == 1 ? 'مثال لصفحة المعلّمة' : 'مثال لصفحة الشيخ'), style: TextStyle(fontSize: 13, height: 1.6, fontWeight: FontWeight.w700, color: softInk(context))),
                   const SizedBox(height: 3),
                   FutureBuilder<(double, int)>(
                     future: MajlisCloud.I.stars(s),

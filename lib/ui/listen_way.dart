@@ -142,6 +142,8 @@ Future<T?> _footGlass<T>(BuildContext context, {required WidgetBuilder builder})
   final dir = Directionality.of(context);
   return showGeneralDialog<T>(
     context: context,
+    // its glass comes in by itself (GlassComing): the window's own fading would take the frost away on the way
+    transitionBuilder: (_, __, ___, child) => child,
     barrierDismissible: true,
     barrierLabel: '',
     barrierColor: Colors.black.withValues(alpha: 0.10),
@@ -149,22 +151,21 @@ Future<T?> _footGlass<T>(BuildContext context, {required WidgetBuilder builder})
     pageBuilder: (ctx, a, _) {
       final mq = MediaQuery.of(ctx);
       final w = math.min(344.0, mq.size.width - 24);
-      return Stack(children: [
+      return FirstDrawn(child: Stack(children: [
         Positioned(
           left: (mq.size.width - w) / 2,
           width: w,
           bottom: mq.padding.bottom + 96,
-          child: AnimatedBuilder(
+          child: GlassComing(a: a, child: AnimatedBuilder(
             animation: a,
             builder: (_, child) {
-              final x = a.value.clamp(0.0, 1.0);
-              final v = Curves.easeOutBack.transform(x);
-              return Opacity(opacity: x, child: Transform.scale(scale: 0.25 + 0.75 * v, alignment: Alignment.bottomCenter, child: child));
+              final v = Curves.easeOutBack.transform(a.value.clamp(0.0, 1.0));
+              return Transform.scale(scale: 0.25 + 0.75 * v, alignment: Alignment.bottomCenter, child: child);
             },
             child: Glass(radius: 30, tint: 1.12, child: Directionality(textDirection: dir, child: Builder(builder: builder))),
-          ),
+          )),
         ),
-      ]);
+      ]));
     },
   );
 }
