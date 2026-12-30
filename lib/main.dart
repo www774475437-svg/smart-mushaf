@@ -148,6 +148,8 @@ Future<void> main() async {
     if (UserStore.I.broken.isNotEmpty) ErrLog.note('لم يُقرأ جزء من تقدّم القارئ المحفوظ، فأُخذ من نسخة الأمس: ${UserStore.I.broken}', null);
   });
   if (!AppSettings.shots) Lite.init();
+  // the section it opens on is known before the first picture is drawn
+  rootTab.value = AppSettings.I.openMushaf ? kTabMushaf : kTabBrowse;
   runApp(const SmartMushafApp());
   // the phone shaken five times: the pane that tells the developer of a fault
   Shake.start(() {
@@ -598,15 +600,6 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     return false;
   }
 
-  /// A page with lists of its own ends above the bar instead of running under it.
-  Widget _aboveBar(Widget w) => Builder(builder: (c) {
-        final b = MediaQuery.of(c).padding.bottom;
-        return Padding(
-          padding: EdgeInsets.only(bottom: b),
-          child: MediaQuery.removePadding(context: c, removeBottom: true, child: w),
-        );
-      });
-
   /// The mushaf has its own bar, so the room this bar takes below is never its concern. While this bar
   /// is held over it for the flight of the lens (on the way in from another section), the page would
   /// otherwise be told that a whole bar stands under it: it rose by that much, and came down again when
@@ -627,9 +620,9 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     final pages = <Widget>[
       Wide(child: HomeScreen(onTab: _show)),
       const Wide(child: ListenScreen()),
-      Wide(child: _aboveBar(const MajlisScreen())),
+      const Wide(child: MajlisScreen()),
       const Wide(child: LibraryScreen()),
-      Wide(child: _aboveBar(const SettingsScreen())),
+      const Wide(child: SettingsScreen()),
       _ownBar(MushafScreen(page: UserStore.I.lastPage.clamp(1, 604), embedded: true)),
       kDurarOn ? const Wide(child: DurarScreen()) : const SizedBox.shrink(),
     ];

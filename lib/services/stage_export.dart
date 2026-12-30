@@ -42,6 +42,9 @@ class StageExport extends ChangeNotifier {
 
   double? progress;
   String what = '';
+
+  /// Where the last video stands when it was made to be shared ([run] with keep false).
+  String? made;
   bool _stop = false;
   bool get busy => progress != null;
 
@@ -96,11 +99,13 @@ class StageExport extends ChangeNotifier {
   }
 
   /// Makes the video of surah [s] with [r]'s voice and keeps it in the photos. Gives null when done, else
-  /// what stopped it, in words for the reader.
-  Future<String?> run(int s, Reciter r) async {
+  /// what stopped it, in words for the reader. With [keep] false it is not kept in the photos but left in [made],
+  /// to be shared.
+  Future<String?> run(int s, Reciter r, {bool keep = true}) async {
     if (!supported) return 'حفظ الفيديو متاح على الآيفون الآن، ويأتي على أندرويد قريبًا.';
     if (busy) return 'يُصنع فيديو الآن؛ انتظر حتى يتم.';
     _stop = false;
+    made = null;
     final q = QuranData.I;
     final dir = Directory('${(await getTemporaryDirectory()).path}/stage_export');
     try {
@@ -225,7 +230,8 @@ class StageExport extends ChangeNotifier {
           }
       ];
       _set('يُكتب الفيديو', 0.55);
-      final ok = await _ch.invokeMethod<bool>('export', {
+      final ok = await _ch.invokeMethod<Object>('export', {
+        'keep': keep,
         'audio': audio,
         'overlays': list,
         'bgVideo': bgVideo,
@@ -233,6 +239,11 @@ class StageExport extends ChangeNotifier {
         'w': w,
         'h': h,
       });
+      if (!keep) {
+        if (ok is! String || !File(ok).existsSync()) return 'تعذّر صنع الفيديو.';
+        this.made = ok;
+        return null;
+      }
       if (ok != true) return 'تعذّر حفظ الفيديو.';
       return null;
     } on PlatformException catch (e) {

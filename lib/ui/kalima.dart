@@ -523,7 +523,7 @@ class _KalimaScreenState extends State<KalimaScreen> {
   }
 }
 
-/// Whose work the pictures are, and the way to their channel: under every page of the section.
+/// Whose work the pictures are, and the way to their channel: once, at the end of the section's page.
 class KalimaCredit extends StatelessWidget {
   const KalimaCredit({super.key});
   @override
@@ -594,7 +594,7 @@ class _KalimaInTalkState extends State<KalimaInTalk> {
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 12, 11),
                 child: Row(children: [
-                  Expanded(child: Text(tr('من مشروع «القرآن الكريم: كلمة في صورة»'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: soft))),
+                  Expanded(child: Text('${tr('سورة')} ${surahName(it.s)}: ${ar(it.a)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: soft))),
                   FwdIcon(size: 15, color: soft),
                 ]),
               ),
@@ -687,8 +687,8 @@ class _KalimaWordState extends State<_KalimaWord> {
         if (mounted) toast(context, tr('تعذّر إحضار الصورة. تأكد من الإنترنت.'));
       } else {
         final png = f.path.endsWith('.png');
-        await Share.shareXFiles([XFile(f.path, mimeType: png ? 'image/png' : 'image/jpeg', name: 'kalima_${it.id}.${png ? 'png' : 'jpg'}')],
-            text: '${it.words} • ${tr('سورة')} ${surahName(it.s)}: ${ar(it.a)}\n${tr('من مشروع «القرآن الكريم: كلمة في صورة»')} $kKalimaChannel');
+        // the picture alone, with no link and no words sent after it: the project's name is written in it (asked 2026-12-30)
+        await Share.shareXFiles([XFile(f.path, mimeType: png ? 'image/png' : 'image/jpeg', name: 'kalima_${it.id}.${png ? 'png' : 'jpg'}')]);
       }
     } catch (_) {
       if (mounted) toast(context, tr('تعذّرت المشاركة'));
@@ -749,8 +749,6 @@ class _KalimaWordState extends State<_KalimaWord> {
       SoftButton(label: tr(_busy ? 'جارٍ التجهيز…' : 'مشاركة الصورة'), icon: Sf.ios_share_rounded, onTap: _busy ? null : _share),
       const SizedBox(height: 10),
       SoftButton(label: tr('افتحها في المصحف'), icon: Sf.menu_book_rounded, soft: true, onTap: () => MushafScreen.open(context, ay.page, flashG: ay.g)),
-      const SizedBox(height: 16),
-      const KalimaCredit(),
     ]);
   }
 }

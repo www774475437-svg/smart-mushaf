@@ -523,7 +523,7 @@ class Demo {
       await still('02_tasmee', () async {
         AppSettings.I.tasTourSeen = true;
         TasmeeScreen.peekOn = true;
-        TasmeeScreen.peekRead = (71, {22, 23, 48}, {37});
+        TasmeeScreen.peekRead = (71, {22, 23, 50}, {37});
         await open(const TasmeeScreen(page: 3));
         await wait(1400);
       });

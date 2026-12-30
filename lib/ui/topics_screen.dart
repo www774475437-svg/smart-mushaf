@@ -34,8 +34,10 @@ class _TopicsScreenState extends State<TopicsScreen> {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
           children: [
-            Container(
-              decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+            Material(
+              color: card,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
               child: Column(children: [
                 // a small picture of a page: bands of the seven colours as they fall on the lines
                 Padding(

@@ -241,6 +241,7 @@ class _MushafScreenState extends State<MushafScreen> {
       final p = page;
       Future.microtask(() => UserStore.I.setLastPage(p));
     }
+    _drop.dispose();
     _ipl.itemPositions.removeListener(_onPos);
     TasmeeScreen.left.removeListener(_fromTasmee);
     AudioCtl.I.removeListener(_onAudio);
@@ -818,11 +819,17 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => bars = !bars),
+                    // drawn down on a page that does not scroll: the search comes down (asked 2026-12-30)
+                    onVerticalDragStart: _canDrop(mode) ? (_) => _drop.value = 0 : null,
+                    onVerticalDragUpdate: _canDrop(mode) ? _dropMove : null,
+                    onVerticalDragEnd: _canDrop(mode) ? (d) => _dropEnd(d.primaryVelocity ?? 0) : null,
+                    onVerticalDragCancel: _canDrop(mode) ? () => _dropEnd(0) : null,
                     child: _SoftLanding(landed: _landed, child: scroll ? _scrollView() : (mode == 2 ? _bookScroll() : _pageView())),
                   ),
                 ),
               ),
               _topBar(col),
+              Positioned(top: MediaQuery.of(context).padding.top + 8, left: 0, right: 0, child: _dropMark(col)),
               // the tip leaves with the buttons and comes back with them: it never sits alone over the page
               if (_hint != null)
                 Positioned(
@@ -913,6 +920,61 @@ class _MushafScreenState extends State<MushafScreen> {
       },
     );
   }
+
+  // ---- the search, drawn down over the page
+
+  /// How far the finger has drawn it: the round mark of the search comes down with the finger, and at its end the
+  /// search itself opens.
+  final ValueNotifier<double> _drop = ValueNotifier(0);
+  bool _dropped = false;
+  static const _dropWay = 96.0;
+
+  bool _canDrop(int mode) => mode == 0 && AppSettings.I.books.isEmpty && AppSettings.I.numOf('zoom', 100) <= 100;
+
+  void _dropMove(DragUpdateDetails d) {
+    // two fingers bring the page closer; they draw nothing down
+    if (_dropped || _fingers.length > 1 || _pinching) return;
+    _drop.value = (_drop.value + d.delta.dy / _dropWay).clamp(0.0, 1.0);
+    if (_drop.value >= 1) _dropOpen();
+  }
+
+  void _dropEnd(double v) {
+    if (_dropped) {
+      _dropped = false;
+      return;
+    }
+    if (v > 700 && _drop.value > 0.22) {
+      _dropOpen();
+      _dropped = false;
+      return;
+    }
+    _drop.value = 0;
+  }
+
+  void _dropOpen() {
+    _dropped = true;
+    _drop.value = 0;
+    HapticFeedback.lightImpact();
+    Navigator.of(context).push(DropRoute(builder: (_) => const SearchScreen()));
+  }
+
+  Widget _dropMark(PageColors col) => ValueListenableBuilder<double>(
+        valueListenable: _drop,
+        builder: (context, v, child) => IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: (v * 1.6).clamp(0.0, 1.0),
+            duration: Duration(milliseconds: v == 0 ? 160 : 0),
+            child: Transform.translate(offset: Offset(0, 74 * v - 34), child: Transform.scale(scale: 0.72 + 0.28 * v, child: child)),
+          ),
+        ),
+        child: Center(
+          child: Glass(
+            dark: st_night,
+            radius: 25,
+            child: SizedBox(width: 50, height: 50, child: Icon(Sf.search_rounded, size: 23, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810))),
+          ),
+        ),
+      );
 
   /// The round button that opens the recitation on this page.
   Widget _micButton() => AppSettings.I.numOf('micShown', 1) == 1

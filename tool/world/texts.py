@@ -17,6 +17,16 @@ L = json.load(open(HERE + '/locales.json', encoding='utf-8'))
 API = 'https://quran-align.www774475437.workers.dev/i18n/tibyan/'
 RTL = {'ar', 'ur', 'fa', 'ps', 'ckb', 'sd', 'ug', 'dv'}
 NAME = 'Tibyan Al-Quran'
+# في Google يُبحث بكلمات العنوان أولاً: بعد الاسم كلمة الحفظ بلغة أهلها (طلبه 2026-12-30: كلمات مفتاحية مناسبة)، والعنوان كله 30 حرفاً
+PLAY_MORE = {'en': 'Hifz & Tasmee', 'fr': 'Mémorisation', 'tr': 'Kuran ezberi', 'id': 'Hafalan Quran', 'ms': 'Hafazan Quran', 'ur': 'حفظ قرآن', 'fa': 'حفظ قرآن',
+             'es': 'Memorizar', 'de': 'Koran lernen', 'ru': 'Хифз Корана', 'pt': 'Memorização', 'bn': 'হিফজ কুরআন', 'az': 'Quran əzbəri', 'it': 'Memorizzare',
+             'nl': 'Koran leren', 'pl': 'Nauka Koranu', 'sv': 'Koran hifz', 'uk': 'Хіфз Корану', 'hi': 'हिफ़्ज़', 'zh': '古兰经背诵', 'zht': '古蘭經背誦',
+             'ja': 'クルアーン暗記', 'ko': '꾸란 암송', 'sq': 'Mëso Kuranin', 'sw': 'Hifadhi Quran', 'fil': 'Hifz Quran', 'kk': 'Құран жаттау', 'ky': 'Куран жаттоо'}
+
+
+def play_title(c):
+    t = NAME + ': ' + PLAY_MORE.get(c, PLAY_MORE['en'])
+    return t if len(t) <= 30 else NAME
 
 KEYS = []
 for l in open(ROOT + '/tool/i18n/keys.tsv', encoding='utf-8'):
@@ -127,7 +137,7 @@ def main():
         T[c] = {'dir': 'rtl' if c in RTL else 'ltr', 'done': n, 'total': len(FIELDS),
                 # صفحة اللغة تُفتح حين تكتمل نصوصها كلها إلا واحداً أو اثنين، وعناوين صورها العشر الأولى كلها
                 'ready': n >= len(FIELDS) - 2 and ncap >= 10,
-                'title': 'تبيان القرآن' if c == 'ar' else NAME, 'subtitle': src['subtitle'], 'promo': src['promo'],
+                'title': 'تبيان القرآن' if c == 'ar' else NAME, 'play_title': '' if c == 'ar' else play_title(c), 'subtitle': src['subtitle'], 'promo': src['promo'],
                 'keywords': src[KW], 'short': src['short'], 'full': src['full'], 'news': src[NEWS], 'play_news': src[PLAY_NEWS],
                 'banner_tag': src['banner_tag'], 'holy_quran': src['holy_quran'], 'caps': caps}
         if c not in ('ar', 'en') and T[c]['ready']:

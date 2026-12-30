@@ -32,6 +32,23 @@ Future<void> showGharibSheet(BuildContext context, LWord w, List<GharibRef> refs
   );
 }
 
+/// One whole entry of a dictionary, opened from «البحث».
+Future<void> showGharibEntry(BuildContext context, GharibRef r) {
+  return showModalBottomSheet(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => OneSheet(
+      initial: 0.6,
+      builder: (ctx, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(16, 2, 16, 28), children: [
+        Text(r.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.6)),
+        const SizedBox(height: 10),
+        _BookCard(r: r),
+      ]),
+    ),
+  );
+}
+
 class _BookCard extends StatefulWidget {
   final GharibRef r;
   const _BookCard({required this.r});

@@ -75,6 +75,28 @@ class Kitab {
   }
 }
 
+/// A place in a book that a search found.
+class KitabHit {
+  final String id;
+  final Kitab book;
+  final int page;
+  final String words;
+  const KitabHit(this.id, this.book, this.page, this.words);
+}
+
+/// The pages that hold [q] (its letters alone), each with the words about it as the book writes them.
+List<(int, String)> _findPages((List<String>, String, int) a) {
+  final (pages, q, most) = a;
+  final out = <(int, String)>[];
+  for (var i = 0; i < pages.length && out.length < most; i++) {
+    if (!normalizeAr(pages[i]).contains(q)) continue;
+    // the line that holds it, cut about the place
+    final line = pages[i].split('\n').firstWhere((l) => normalizeAr(l).contains(q), orElse: () => pages[i]);
+    out.add((i, wordsAbout(line, q)));
+  }
+  return out;
+}
+
 Map<String, dynamic> _decode(Uint8List b) => jsonDecode(utf8.decode(GZipDecoder().decodeBytes(b))) as Map<String, dynamic>;
 
 final _bookImg = RegExp(r"\|?<img\b[^>]*>\|?");
@@ -123,6 +145,8 @@ class Kutub extends ChangeNotifier {
     if (loading) return;
     loading = true;
     error = null;
+    // pages ask for this while they are being put up: what listens is told after that, never in the middle of it
+    await Future<void>.value();
     final p = _p ??= await SharedPreferences.getInstance();
     have = (p.getStringList('kutubHave') ?? const []).toSet();
     try {
@@ -226,6 +250,24 @@ class Kutub extends ChangeNotifier {
       const [],
       heads,
     );
+  }
+
+  /// Where the books on this phone speak of what is searched: the book, its page, and the words about it.
+  Future<List<KitabHit>> findInside(String query, {int each = 40}) async {
+    final n = normalizeAr(query);
+    if (n.length < 3) return const [];
+    final out = <KitabHit>[];
+    final ids = [kAsbabBook, for (final b in list) if (have.contains(b.id)) b.id];
+    for (final id in ids) {
+      try {
+        final k = await open(id);
+        if (k == null) continue;
+        for (final (p, words) in await compute(_findPages, (k.pages, n, each))) {
+          out.add(KitabHit(id, k, p, words));
+        }
+      } catch (_) {}
+    }
+    return out;
   }
 
   Future<Kitab?> open(String id) async {

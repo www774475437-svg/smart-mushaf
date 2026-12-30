@@ -113,6 +113,7 @@ void main() {
         t.takeException();
       }
 
+      rootTab.value = AppSettings.I.openMushaf ? kTabMushaf : kTabBrowse; // as main() does
       bindUmrahTab();
       await t.pumpWidget(RepaintBoundary(key: key, child: const SmartMushafApp()));
       await rest(4);
@@ -180,7 +181,7 @@ void main() {
         }
       }
       await t.pumpWidget(const SizedBox());
-      await t.pump(const Duration(seconds: 120));
+      await t.pump(const Duration(minutes: 11));
       final e = t.takeException();
       if (e != null) note('END $e');
       FlutterError.onError = old;

@@ -20,6 +20,14 @@ class GharibRef {
   const GharibRef(this.book, this.author, this.edition, this.title, this.paragraphs, this.at, this.start, this.end);
 }
 
+/// A word found by a search: its name, what is said of it, its ayah (or -1) and, from a dictionary, the whole entry.
+class GharibHit {
+  final String word, text;
+  final int g;
+  final GharibRef? ref;
+  const GharibHit(this.word, this.text, this.g, this.ref);
+}
+
 dynamic _decode(Uint8List b) => jsonDecode(utf8.decode(GZipDecoder().decodeBytes(b)));
 
 /// A word that the reader pressed and that has no meaning in the books:
@@ -169,6 +177,74 @@ class Gharib {
     if (te < 0) return null;
     final e = _entries[te] as List, b = _books[2] as Map;
     return (g: tg, word: q.ayahs[tg].text.split(' ')[ti], book: '${b['name']}', author: '${b['author']}', text: '${e[2]}'.trim());
+  }
+
+  // ---- searched by «البحث» ----
+
+  /// The first ayah (and the word in it) of every entry of «التبيان», in the order of the mushaf.
+  List<({int g, int word, int e})>? _places;
+  List<({int g, int word, int e})> get _byAyah {
+    final had = _places;
+    if (had != null) return had;
+    final out = <({int g, int word, int e})>[];
+    final seen = <int>{};
+    for (var g = 0; g < _words.length && g < QuranData.I.ayahs.length; g++) {
+      final m = _words[g] as Map;
+      if (m.isEmpty) continue;
+      final ks = [for (final k in m.keys) int.parse('$k')]..sort();
+      for (final k in ks) {
+        for (final r in m['$k'] as List) {
+          final e = (r as List)[0] as int;
+          if ((_entries[e] as List)[0] == 2 && seen.add(e)) out.add((g: g, word: k, e: e));
+        }
+      }
+    }
+    return _places = out;
+  }
+
+  /// The words of the mushaf that «التبيان في تفسير غريب القرآن» explains, whose name or meaning holds what is
+  /// searched; those whose name holds it come first.
+  List<GharibHit> findWords(String query, {int limit = 200}) {
+    final n = normalizeAr(query);
+    if (!ready || n.length < 2) return const [];
+    final first = <GharibHit>[], then = <GharibHit>[];
+    for (final p in _byAyah) {
+      final e = _entries[p.e] as List;
+      final title = '${e[1]}', text = '${e[2]}';
+      final named = normalizeAr(title).contains(n);
+      if (!named && !normalizeAr(text).contains(n)) continue;
+      (named ? first : then).add(GharibHit(title, text.replaceAll('\n', ' ').trim(), p.g, null));
+      if (first.length >= limit) break;
+    }
+    return [...first, ...then].take(limit).toList();
+  }
+
+  /// The entries of the two dictionaries («المفردات» للراغب و«عمدة الحفاظ») whose root holds what is searched, then
+  /// those that speak of it in their opening lines.
+  List<GharibHit> findRoots(String query, {int limit = 120}) {
+    final n = normalizeAr(query);
+    if (!ready || n.length < 2) return const [];
+    final bare = n.startsWith('ال') && n.length > 4 ? n.substring(2) : n;
+    final first = <GharibHit>[], then = <GharibHit>[];
+    for (var i = 0; i < _entries.length; i++) {
+      final e = _entries[i] as List;
+      final bk = e[0] as int;
+      if (bk == 2) continue;
+      final title = '${e[1]}', text = '${e[2]}';
+      final t = normalizeAr(title);
+      final own = t == n || t == bare;
+      final b = _books[bk] as Map;
+      final ref = GharibRef('${b['name']}', '${b['author']}', '${b['ed']}', title, text.split('\n'), 0, 0, 0);
+      if (own) {
+        first.insert(0, GharibHit(title, text.replaceAll('\n', ' ').trim(), -1, ref));
+      } else if (t.contains(bare) && bare.length > 2) {
+        first.add(GharibHit(title, text.replaceAll('\n', ' ').trim(), -1, ref));
+      } else if (then.length < limit && n.length > 2) {
+        final head = text.length > 700 ? text.substring(0, 700) : text;
+        if (head.contains(query.trim()) || normalizeAr(head).contains(n)) then.add(GharibHit(title, text.replaceAll('\n', ' ').trim(), -1, ref));
+      }
+    }
+    return [...first, ...then].take(limit).toList();
   }
 
   int _order(String book) {

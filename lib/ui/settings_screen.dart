@@ -34,6 +34,38 @@ import 'topics_screen.dart';
 import 'welcome.dart';
 import 'hints.dart';
 
+/// What scrolls up under the clock melts into the page there.
+class _MeltHead extends StatelessWidget {
+  final Widget child;
+  const _MeltHead({required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final ground = Theme.of(context).scaffoldBackgroundColor;
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(children: [
+      child,
+      PositionedDirectional(
+        start: 0,
+        end: 0,
+        top: 0,
+        height: top + 14,
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [ground, ground, ground.withValues(alpha: 0)],
+                stops: [0, top / (top + 14) * 0.72, 1],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -45,11 +77,12 @@ class SettingsScreen extends StatelessWidget {
       Scaffold(
       // the list runs on under the floating bar, as on every main page (its own room at the end
       // clears the bar); it is not cut off above it
-      body: SafeArea(bottom: false, child: ListenableBuilder(
+      // and at the head it melts under the clock instead of being cut across by a straight line
+      body: _MeltHead(child: ListenableBuilder(
         listenable: Listenable.merge([AppSettings.I, Reciters.I, _setQ, if (kDurarOn) Cloud.I]),
         builder: (context, _) {
           return ListView(
-            padding: EdgeInsets.only(bottom: barRoom(context) + 20),
+            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: barRoom(context) + 20),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),

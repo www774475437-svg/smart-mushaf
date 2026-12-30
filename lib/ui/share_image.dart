@@ -12,6 +12,30 @@ import 'common.dart';
 import 'mushaf_ayah.dart';
 import 'mushaf_lines.dart';
 
+/// The shapes of a picture's frame.
+const List<String> kCardShapes = ['إطار', 'إطاران', 'زوايا', 'بلا إطار'];
+
+/// The grounds of a picture.
+// the first is the app's own page; the rest are for whoever wants another colour
+const List<List<Color>> kCardGrounds = [
+    [Color(0xFFFBF8F1), Color(0xFFFBF8F1)],
+    [Color(0xFFF7F1E1), Color(0xFFEADDBA)],
+    [Color(0xFF062A22), Color(0xFF0F5C4A)],
+    [Color(0xFF3B2A12), Color(0xFF7A5A26)],
+    [Color(0xFF0E0E10), Color(0xFF2A2A30)],
+    // light ones
+    [Color(0xFFF3F6EC), Color(0xFFDDE7CB)],
+    [Color(0xFFF9F0EB), Color(0xFFECD8CC)],
+    [Color(0xFFF0F4F8), Color(0xFFD8E3EC)],
+    [Color(0xFFF4F2F7), Color(0xFFE0DBEA)],
+    // dark ones
+    [Color(0xFF0B1B33), Color(0xFF1F3F6E)],
+    [Color(0xFF3A0F16), Color(0xFF7A2A33)],
+    [Color(0xFF0C2F36), Color(0xFF1C6570)],
+    [Color(0xFF26312A), Color(0xFF55685A)],
+    [Color(0xFF2B1B3A), Color(0xFF5A3F78)],
+  ];
+
 class ShareImageScreen extends StatefulWidget {
   final int g;
   final String? tafsir, tafsirName;
@@ -32,30 +56,8 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
 
   /// The shape of the card: one frame, two frames, corners only, or no frame at all.
   int shape = 0;
-  static const List<String> _shapes = ['إطار', 'إطاران', 'زوايا', 'بلا إطار'];
-
-  // the first is the app's own page; the rest are for whoever wants another colour
-  static const List<List<Color>> _bgs = [
-    [Color(0xFFFBF8F1), Color(0xFFFBF8F1)],
-    [Color(0xFFF7F1E1), Color(0xFFEADDBA)],
-    [Color(0xFF062A22), Color(0xFF0F5C4A)],
-    [Color(0xFF3B2A12), Color(0xFF7A5A26)],
-    [Color(0xFF0E0E10), Color(0xFF2A2A30)],
-    // light ones
-    [Color(0xFFF3F6EC), Color(0xFFDDE7CB)],
-    [Color(0xFFF9F0EB), Color(0xFFECD8CC)],
-    [Color(0xFFF0F4F8), Color(0xFFD8E3EC)],
-    [Color(0xFFF4F2F7), Color(0xFFE0DBEA)],
-    // dark ones
-    [Color(0xFF0B1B33), Color(0xFF1F3F6E)],
-    [Color(0xFF3A0F16), Color(0xFF7A2A33)],
-    [Color(0xFF0C2F36), Color(0xFF1C6570)],
-    [Color(0xFF26312A), Color(0xFF55685A)],
-    [Color(0xFF2B1B3A), Color(0xFF5A3F78)],
-  ];
-
   /// A light ground takes dark letters, and a dark one light letters.
-  bool get light => _bgs[bg].first.computeLuminance() > 0.5;
+  bool get light => kCardGrounds[bg].first.computeLuminance() > 0.5;
 
   Future<void> _share() async {
     setState(() => busy = true);
@@ -97,11 +99,11 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
-                  colors: _bgs[bg],
+                  colors: kCardGrounds[bg],
                 ),
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: _Framed(
+              child: CardFrame(
                 shape: shape,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -151,11 +153,11 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
           const SizedBox(height: 10),
           Row(
             children: [
-              for (var i = 0; i < _shapes.length; i++)
+              for (var i = 0; i < kCardShapes.length; i++)
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsetsDirectional.only(end: i == _shapes.length - 1 ? 0 : 8),
-                    child: _ShapeChoice(shape: i, label: tr(_shapes[i]), on: i == shape, onTap: () => setState(() => shape = i)),
+                    padding: EdgeInsetsDirectional.only(end: i == kCardShapes.length - 1 ? 0 : 8),
+                    child: ShapeChoice(shape: i, label: tr(kCardShapes[i]), on: i == shape, onTap: () => setState(() => shape = i)),
                   ),
                 ),
             ],
@@ -167,14 +169,14 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
             spacing: 10,
             runSpacing: 10,
             children: [
-              for (var i = 0; i < _bgs.length; i++)
+              for (var i = 0; i < kCardGrounds.length; i++)
                 GestureDetector(
                   onTap: () => setState(() => bg = i),
                   child: Container(
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: _bgs[i]),
+                      gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: kCardGrounds[i]),
                       shape: BoxShape.circle,
                       border: Border.all(color: i == bg ? kGoldDeep : Colors.black12, width: i == bg ? 3 : 1),
                     ),
@@ -211,10 +213,10 @@ class _ShareImageScreenState extends State<ShareImageScreen> {
 }
 
 /// The card's frame in its four shapes, drawn in the gold of the app.
-class _Framed extends StatelessWidget {
+class CardFrame extends StatelessWidget {
   final int shape;
   final Widget child;
-  const _Framed({required this.shape, required this.child});
+  const CardFrame({super.key, required this.shape, required this.child});
   @override
   Widget build(BuildContext context) {
     final line = kGold.withValues(alpha: 0.7);
@@ -275,12 +277,12 @@ class _CornersPaint extends CustomPainter {
 }
 
 /// One of the shapes to choose: a small drawing of it and its name.
-class _ShapeChoice extends StatelessWidget {
+class ShapeChoice extends StatelessWidget {
   final int shape;
   final String label;
   final bool on;
   final VoidCallback onTap;
-  const _ShapeChoice({required this.shape, required this.label, required this.on, required this.onTap});
+  const ShapeChoice({super.key, required this.shape, required this.label, required this.on, required this.onTap});
   @override
   Widget build(BuildContext context) {
     final brown = accentOf(isDark(context));
@@ -305,7 +307,7 @@ class _ShapeChoice extends StatelessWidget {
                 child: SizedBox(
                   width: 68,
                   height: 52,
-                  child: _Framed(shape: shape, child: Center(child: Container(width: 26, height: 2.4, decoration: BoxDecoration(color: brown.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(2))))),
+                  child: CardFrame(shape: shape, child: Center(child: Container(width: 26, height: 2.4, decoration: BoxDecoration(color: brown.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(2))))),
                 ),
               ),
             ),

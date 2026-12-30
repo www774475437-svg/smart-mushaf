@@ -30,6 +30,57 @@ String normalizeAr(String s) {
   return b.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
+/// The letters of [s] made one as [normalizeAr] makes them, each with its place in [s].
+(String, List<int>) _letters(String s) {
+  final b = StringBuffer();
+  final at = <int>[];
+  var i = 0;
+  for (final r in s.runes) {
+    final w = r > 0xFFFF ? 2 : 1;
+    final n = String.fromCharCode(r) == ' ' ? ' ' : normalizeAr(String.fromCharCode(r));
+    for (var k = 0; k < n.length; k++) {
+      at.add(i);
+    }
+    b.write(n);
+    i += w;
+  }
+  return (b.toString(), at);
+}
+
+/// Where [query] stands in [text], whatever the marks on either: from where to where, in [text]'s own letters.
+List<(int, int)> placesOf(String text, String query) {
+  final q = normalizeAr(query);
+  if (q.isEmpty) return const [];
+  final (n, at) = _letters(text);
+  final out = <(int, int)>[];
+  var from = 0;
+  while (true) {
+    final i = n.indexOf(q, from);
+    if (i < 0) break;
+    final last = i + q.length;
+    // with the marks that stand on its last letter
+    out.add((at[i], last < at.length ? at[last] : text.length));
+    from = last;
+  }
+  return out;
+}
+
+/// The words of [text] about the place where [query] stands in it: cut at spaces, with dots where it was cut.
+String wordsAbout(String text, String query, {int before = 60, int after = 130}) {
+  final t = text.replaceAll('\n', ' ').trim();
+  final p = placesOf(t, query);
+  if (p.isEmpty) return t.length <= before + after ? t : '${t.substring(0, _space(t, before + after))}…';
+  var a = p.first.$1 - before, b = p.first.$2 + after;
+  a = a <= 0 ? 0 : _space(t, a) + 1;
+  b = b >= t.length ? t.length : _space(t, b);
+  return '${a > 0 ? '…' : ''}${t.substring(a, b)}${b < t.length ? '…' : ''}';
+}
+
+int _space(String t, int at) {
+  final i = t.lastIndexOf(' ', at);
+  return i <= 0 ? at : i;
+}
+
 /// Removes tashkeel only (for copying text without diacritics).
 String stripTashkeel(String s) {
   final b = StringBuffer();

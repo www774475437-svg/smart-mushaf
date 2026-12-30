@@ -54,6 +54,9 @@ try:
     have = sorted(l['language'] for l in ok(s.get(f'{B}/edits/{edit}/listings'), 'read listings').get('listings', []))
     for loc in have:
         t = (W.get(L.get(loc, '')) or '').strip()
+        # Google keeps 500 letters: the first lines (the newest) that fit
+        while len(t) > 500 and '\n' in t:
+            t = t.rsplit('\n', 1)[0]
         if loc != 'ar' and t and len(t) <= 500:
             notes.append({'language': loc, 'text': t})
     print('release notes in', len(notes), 'languages')
@@ -81,6 +84,12 @@ if os.environ.get('LISTING') in ('1', '2'):
             ok(s.delete(f'{B}/edits/{edit}/listings/{lang}/phoneScreenshots'), f'old pictures removed {lang}')
             for f in shots:
                 ok(s.post(f'{up}/phoneScreenshots?uploadType=media', data=open(f, 'rb').read(), headers={'Content-Type': 'image/png'}), f'picture {os.path.basename(f)} {lang}')
+        # the tablets have a place of their own there: the same pictures taken on a tablet
+        wide = sorted(glob.glob('art/ipad_[0-9][0-9].png'))[:8] if os.environ.get('LISTING') == '1' else []
+        for kind in ('sevenInchScreenshots', 'tenInchScreenshots') if wide else ():
+            ok(s.delete(f'{B}/edits/{edit}/listings/{lang}/{kind}'), f'old {kind} removed {lang}')
+            for f in wide:
+                ok(s.post(f'{up}/{kind}?uploadType=media', data=open(f, 'rb').read(), headers={'Content-Type': 'image/png'}), f'{kind} {os.path.basename(f)} {lang}')
         if os.environ.get('LISTING') == '1' and os.path.exists('art/play_banner.png'):
             s.delete(f'{B}/edits/{edit}/listings/{lang}/featureGraphic')
             ok(s.post(f'{up}/featureGraphic?uploadType=media', data=open('art/play_banner.png', 'rb').read(), headers={'Content-Type': 'image/png'}), f'wide picture {lang}')

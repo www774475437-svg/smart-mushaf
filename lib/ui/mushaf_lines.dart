@@ -1135,7 +1135,8 @@ class SurahFrame extends StatelessWidget {
       final ink = night ? const Color(0xFFE8C46E) : col.text;
       return Center(
         child: GestureDetector(
-          // a long press on the name opens the card of the surah
+          // one touch on the name opens the sheet of the surah (a long press, as it was, still does)
+          onTap: () => showSurahCard(context, s),
           onLongPress: () => showSurahCard(context, s),
           behavior: HitTestBehavior.opaque,
           child: SizedBox(

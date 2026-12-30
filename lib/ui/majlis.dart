@@ -1,4 +1,5 @@
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
@@ -186,12 +187,16 @@ class _MajlisScreenState extends State<MajlisScreen> {
             BarIcon(tooltip: tr('حسابي'), icon: const Icon(Sf.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),
           ]),
           floatingActionButton: st.dev && st.viewAs == Role.dev
-              ? FloatingActionButton.extended(
-                  onPressed: _create,
-                  backgroundColor: kEmerald,
-                  foregroundColor: Colors.white,
-                  icon: const Icon(Sf.add_rounded),
-                  label: Text(tr('إنشاء محفظة')))
+              // the page runs under the floating bar, so its button stands over the bar by the bar's height
+              ? Padding(
+                  padding: EdgeInsets.only(bottom: math.max(0.0, MediaQuery.paddingOf(context).bottom - MediaQuery.viewPaddingOf(context).bottom)),
+                  child: FloatingActionButton.extended(
+                      onPressed: _create,
+                      backgroundColor: kEmerald,
+                      foregroundColor: Colors.white,
+                      icon: const Icon(Sf.add_rounded),
+                      label: Text(tr('إنشاء محفظة'))),
+                )
               : null,
           body: Stack(children: [
            ListView(

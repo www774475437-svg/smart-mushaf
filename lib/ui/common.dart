@@ -2214,7 +2214,10 @@ class SoftButton extends StatelessWidget {
   final VoidCallback? onTap;
   final bool soft;
   final double height;
-  const SoftButton({super.key, required this.label, this.icon, this.onTap, this.soft = false, this.height = 54});
+
+  /// What it does, for a button that is a mark alone ([label] empty).
+  final String? tip;
+  const SoftButton({super.key, required this.label, this.icon, this.onTap, this.soft = false, this.height = 54, this.tip});
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
@@ -2257,8 +2260,9 @@ class SoftButton extends StatelessWidget {
                 child: SizedBox(
                   height: height,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (icon != null) ...[Icon(icon, color: ink, size: 21), const SizedBox(width: 8)],
-                    Flexible(
+                    if (icon != null) Icon(icon, color: ink, size: label.isEmpty ? 25 : 21, semanticLabel: tip),
+                    if (icon != null && label.isNotEmpty) const SizedBox(width: 8),
+                    if (label.isNotEmpty) Flexible(
                         child: Text(label,
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: height < 44 ? 14 : 15.5, fontWeight: FontWeight.w800, color: ink))),
                   ]),
@@ -2606,7 +2610,7 @@ EdgeInsets barPad(BuildContext c, EdgeInsets e) => e.copyWith(bottom: e.bottom +
 
 /// Opens «القرآن كروما» (the verse-video maker) inside the app, in the system's in-app browser page, so it adds
 /// nothing to the app's size. With a surah and an ayah it starts from that ayah; the user then picks where to stop.
-Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
+Future<void> openChroma(BuildContext context, {int? surah, int? ayah, int? to}) async {
   // after its month as a guest here, the button leads to the full app's page in the store
   if (chromaExpired()) {
     await openChromaStore();
@@ -2617,7 +2621,7 @@ Future<void> openChroma(BuildContext context, {int? surah, int? ayah}) async {
   final c = accentOf(dark);
   String h(double v) => (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
   final ac = '${h(c.r)}${h(c.g)}${h(c.b)}';
-  final q = 'app=tibyan&dark=${dark ? 1 : 0}&ac=$ac${surah == null ? '' : '&s=$surah&from=${ayah ?? 1}&to=${ayah ?? 1}'}';
+  final q = 'app=tibyan&dark=${dark ? 1 : 0}&ac=$ac${surah == null ? '' : '&s=$surah&from=${ayah ?? 1}&to=${to ?? ayah ?? 1}'}';
   final u = Uri.parse('https://chromaquran.com/?$q');
   // on phones and tablets the editor is a page of this app, sharing its downloaded recitations; elsewhere it
   // opens in the system's browser page

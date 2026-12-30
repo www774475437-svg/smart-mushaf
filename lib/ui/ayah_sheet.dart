@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
@@ -27,15 +29,16 @@ const List<Color> kFasilColors = [Color(0xFFB3352E), Color(0xFFC9A227), Color(0x
 const List<String> kFasilNames = ['الأحمر', 'الأصفر', 'الأخضر', 'الأزرق'];
 
 Color _sheetBg(BuildContext c) => isDark(c) ? const Color(0xFF060608) : const Color(0xFFF2F2F7);
-Color _cardBg(BuildContext c) => isDark(c) ? const Color(0xFF111113) : const Color(0xFFFFFFFF);
+
+/// The faces on the sheet are a little see-through, as on every sheet of the app.
+Color _cardBg(BuildContext c) => Theme.of(c).colorScheme.surface.withValues(alpha: isDark(c) ? 0.55 : 0.84);
 
 Future<void> showAyahSheet(BuildContext context, int g) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black26,
+    // on the app's own crystal, as every sheet of it
+    showDragHandle: true,
     builder: (_) => AyahSheet(g: g),
   );
 }
@@ -115,8 +118,10 @@ class _AyahSheetState extends State<AyahSheet> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Container(
-              decoration: BoxDecoration(color: _cardBg(ctx), borderRadius: BorderRadius.circular(16)),
+            Material(
+              color: _cardBg(ctx),
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   ListTile(
@@ -161,8 +166,10 @@ class _AyahSheetState extends State<AyahSheet> {
               padding: EdgeInsets.fromLTRB(6, 18, 6, 8),
               child: Text(tr('أو اختر الآية التي تقف عندها'), style: TextStyle(fontWeight: FontWeight.w700)),
             ),
-            Container(
-              decoration: BoxDecoration(color: _cardBg(ctx), borderRadius: BorderRadius.circular(16)),
+            Material(
+              color: _cardBg(ctx),
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   for (var x = g; x <= surahEnd && x < g + 300; x++) ...[
@@ -231,8 +238,10 @@ class _AyahSheetState extends State<AyahSheet> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            Container(
-              decoration: BoxDecoration(color: _cardBg(ctx), borderRadius: BorderRadius.circular(16)),
+            Material(
+              color: _cardBg(ctx),
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   ListTile(
@@ -308,8 +317,10 @@ class _AyahSheetState extends State<AyahSheet> {
               const SizedBox(height: 4),
               Center(child: Text(tr('اضغط على اللون لتضع فاصله عند هذه الآية'), style: TextStyle(fontSize: 12.5))),
               const SizedBox(height: 12),
-              Container(
-                decoration: BoxDecoration(color: _cardBg(ctx), borderRadius: BorderRadius.circular(16)),
+              Material(
+                color: _cardBg(ctx),
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
                     for (var i = 0; i < 4; i++) ...[
@@ -355,24 +366,7 @@ class _AyahSheetState extends State<AyahSheet> {
     final green = Theme.of(context).colorScheme.primary;
     return OneSheet(
       initial: 0.5,
-      builder: (ctx, sc) => Container(
-        // what scrolls up keeps to the sheet's rounded head and melts into it there, instead of
-        // being cut across by a straight line
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: _sheetBg(context),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_sheetBg(context), _sheetBg(context).withValues(alpha: 0)],
-            stops: const [0, 0.03],
-          ),
-        ),
-        child: ListenableBuilder(
+      builder: (ctx, sc) => ListenableBuilder(
           listenable: Listenable.merge([UserStore.I, Reciters.I]),
           builder: (context, _) {
             final st = UserStore.I;
@@ -388,7 +382,7 @@ class _AyahSheetState extends State<AyahSheet> {
             }
             return ListView(
               controller: sc,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
               children: [
                 Row(
                   children: [
@@ -460,8 +454,10 @@ class _AyahSheetState extends State<AyahSheet> {
                           children: [
                             Icon(Sf.format_list_bulleted_rounded, color: green),
                             const SizedBox(width: 10),
-                            Text(tr('الكل'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
-                            const Spacer(),
+                            Expanded(
+                              child: Text(tr('الكل'),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                            ),
                             const FwdIcon(color: Colors.grey),
                           ],
                         ),
@@ -478,7 +474,13 @@ class _AyahSheetState extends State<AyahSheet> {
                         child: Row(children: [
                           Icon(Sf.play_arrow_rounded, color: green, size: 28),
                           const SizedBox(width: 8),
-                          Text(tr('تشغيل'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(tr('تشغيل'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                            ),
+                          ),
                         ]),
                       ),
                     ),
@@ -489,8 +491,15 @@ class _AyahSheetState extends State<AyahSheet> {
                         child: Row(children: [
                           Icon(Sf.play_arrow_rounded, color: green, size: 28),
                           const SizedBox(width: 8),
-                          Text(tr('تشغيل إلى'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
-                          const Spacer(),
+                          // a little smaller where the phone is narrow or the language long, never past the edge
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(tr('تشغيل إلى'), style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
                           const FwdIcon(color: Colors.grey),
                         ]),
                       ),
@@ -673,7 +682,6 @@ class _AyahSheetState extends State<AyahSheet> {
               ],
             );
           },
-        ),
       ),
     );
   }
@@ -686,8 +694,12 @@ List<String> _ids(String k) => AppSettings.I.textOf(k).split('\n').where((e) => 
 List<TafsirSource> shownTafsirs({bool all = false}) {
   final st = AppSettings.I;
   if (st.textOf('tafDef2').isEmpty) {
-    st.setText('tafDef2', '1');
-    if (st.tafsirId != 'muyassar') st.tafsirId = 'muyassar';
+    // this list is asked for while pages are being drawn: the writing is done just after
+    scheduleMicrotask(() {
+      if (st.textOf('tafDef2').isNotEmpty) return;
+      st.setText('tafDef2', '1');
+      if (st.tafsirId != 'muyassar') st.tafsirId = 'muyassar';
+    });
   }
   final order = _ids('tafOrder');
   final hidden = _ids('tafHide').toSet();
@@ -915,8 +927,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
               padding: EdgeInsets.fromLTRB(6, 18, 6, 6),
               child: Text(tr('آيات متشابهة'), style: TextStyle(color: kGoldDeep, fontSize: 15)),
             ),
-            Container(
-              decoration: BoxDecoration(color: _cardBg(context), borderRadius: BorderRadius.circular(16)),
+            Material(
+              color: _cardBg(context),
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   for (final o in q.similar[g]!)

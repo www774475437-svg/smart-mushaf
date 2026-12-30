@@ -6,6 +6,7 @@ import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, Material
 import 'package:flutter/services.dart';
 
 import '../services/readers.dart';
+import '../services/readers_book.dart';
 import '../services/settings.dart';
 import '../services/tr.dart';
 import '../services/use_time.dart';
@@ -101,6 +102,8 @@ class ReaderRow extends StatelessWidget {
             _pill('${tr('بدأ')} ${_agoDays(ago)}${more ? ' ${tr('أو أكثر')}' : ''}', const Color(0xFF2F6C8A), dark),
             _pill('${tr('فتحه')} ${r.days == 1 ? 'يومًا واحدًا' : r.days == 2 ? 'يومين' : _daysAr(r.days)}', const Color(0xFF82602E), dark),
             if (run > 1) _pill('${tr('متتابعة')} ${run >= 14 ? '${ar(14)}+' : _daysAr(run)}', const Color(0xFFC26A12), dark),
+            // which version he has: green where it is the latest that is out
+            if (r.ver.isNotEmpty) _pill('${tr('النسخة')} ${r.ver}', r.ver == ReadersBook.I.newest ? kGuestGreen : const Color(0xFF6B6F76), dark),
             if (off > 1) _pill('${tr('غاب')} ${off == 2 ? 'يومين' : _daysAr(off)}', const Color(0xFFC0453A), dark),
           ]),
         ]),
@@ -233,8 +236,12 @@ class _ReadersScreenState extends State<ReadersScreen> {
     return [
       _row3([
         _tile(n(u.count), 'استعملوه', sub: was(n(b.count))),
-        _tile(n(u.fresh), 'بدؤوا فيه', sub: tr('أول يوم لهم')),
-        _tile(n(u.left), 'لم يفتحوه بعده', sub: tr('إلى الآن')),
+        _tile(n(u.fresh), 'جدد', sub: tr('أول يوم لهم')),
+        _tile(u.count < 0 || u.fresh < 0 ? '—' : ar(math.max(0, u.count - u.fresh)), 'قدامى عادوا', sub: tr('كان عندهم قبله')),
+      ]),
+      const SizedBox(height: 10),
+      _row3([
+        _tile(n(u.left), 'لم يفتحوه بعد هذا اليوم', sub: tr('إلى الآن')),
       ]),
       const SizedBox(height: 10),
       _row3([
@@ -262,6 +269,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
       _bad = false;
     });
     // the numbers and the names are brought apart, so one that fails does not hide the other
+    ReadersBook.I.load().ignore();
     await DayUse.load();
     final a = ReadersSum.read().then<ReadersSum?>((v) => v).catchError((Object _) => null);
     await DevGuests.I.load();
@@ -297,19 +305,129 @@ class _ReadersScreenState extends State<ReadersScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Widget _tile(String num, String label, {String? sub}) => SoftCard(
+  Widget _tile(String num, String label, {String? sub, VoidCallback? onTap}) => SoftCard(
         radius: 22,
+        onTap: onTap,
         padding: const EdgeInsets.fromLTRB(10, 13, 10, 11),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
           FittedBox(fit: BoxFit.scaleDown, child: Text(num, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, height: 1.25))),
           Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: softInk(context))),
           if (sub != null) Text(sub, maxLines: 1, style: TextStyle(fontSize: 11, color: softInk(context))),
         ]),
       );
 
-  Widget _row3(List<Widget> l) => Row(children: [
-        for (final (i, w) in l.indexed) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: w)],
-      ]);
+  Widget _row3(List<Widget> l) => IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, w) in l.indexed) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: w)],
+        ]),
+      );
+
+  void _who(String title, List<ReaderUse> l) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReaderListScreen(title: title, list: l)));
+
+  /// What is counted from the papers themselves, at the head of the page: who has the app now, who is new to it
+  /// today and who came back to it; then the versions in people's hands. Each number opens those behind it.
+  List<Widget> _book(ReadersSum s, int day) {
+    final b = ReadersBook.I;
+    final soft = softInk(context);
+    if (!b.ready) {
+      return [
+        SoftCard(
+          radius: 22,
+          child: b.failed
+              ? Text(tr('تعذّر إحضار تفاصيل القرّاء. تأكد من الإنترنت ثم اضغط «تحديث».'), textAlign: TextAlign.center, style: TextStyle(height: 1.7, color: soft))
+              : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
+                  const SizedBox(width: 12),
+                  Text(tr('يُحضر تفاصيل القرّاء…'), style: TextStyle(color: soft, fontWeight: FontWeight.w600)),
+                ]),
+        ),
+        const SizedBox(height: 10),
+      ];
+    }
+    final have = b.having(day), fresh = b.fresh(day), back = b.back(day);
+    return [
+      SoftCard(
+        radius: 24,
+        tint: brownOf(context),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 15),
+        onTap: () => _who('التطبيق في هواتفهم', have),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('التطبيق في هواتفهم'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5)),
+              Text(tr('نزّلوه وفتحوه في آخر 30 يومًا'), style: TextStyle(fontSize: 12.5, height: 1.6, color: soft)),
+            ]),
+          ),
+          Text(ar(have.length), style: const TextStyle(fontSize: 31, fontWeight: FontWeight.w800, height: 1.2)),
+          const SizedBox(width: 6),
+          FwdIcon(size: 18, color: soft),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      _row3([
+        _tile(ar(fresh.length), 'جدد اليوم', sub: tr('أول يوم لهم'), onTap: () => _who('جدد اليوم', fresh)),
+        _tile(ar(back.length), 'قدامى عادوا اليوم', sub: tr('كان عندهم قبله'), onTap: () => _who('قدامى عادوا اليوم', back)),
+      ]),
+      const SizedBox(height: 10),
+    ];
+  }
+
+  Widget _versions() {
+    final l = ReadersBook.I.versions();
+    final last = ReadersBook.latest(l);
+    if (last == null) return const SizedBox.shrink();
+    final soft = softInk(context);
+    final all = l.fold<int>(0, (n, v) => n + v.who.length);
+    final most = l.fold<int>(1, (n, v) => math.max(n, v.who.length));
+    final moved = ReadersBook.moved(last);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _row3([
+        _tile(ar(last.who.length), 'معهم آخر نسخة', sub: '${last.ver} • ${ar((last.who.length * 100 / math.max(1, all)).round())}%', onTap: () => _who('${tr('آخر نسخة')} ${last.ver}', last.who)),
+        _tile(ar(moved.length), 'حدّثوا إليها', sub: tr('كانت معهم نسخة قبلها'), onTap: () => _who('حدّثوا إلى آخر نسخة', moved)),
+        _tile(ar(math.max(0, all - last.who.length)), 'على غيرها', sub: tr('لم يحدّثوا بعد'),
+            onTap: () => _who('على نسخ أخرى', [for (final r in ReadersBook.I.all) if (r.ver != last.ver) r])),
+      ]),
+      const SizedBox(height: 10),
+      SoftCard(
+        radius: 22,
+        padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(tr('النسخ في أيدي الناس'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800))),
+          const SizedBox(height: 6),
+          for (final v in _allVers ? l : l.take(6))
+            InkWell(
+              onTap: () => _who(v.ver.isEmpty ? 'نسخة غير معروفة' : '${tr('النسخة')} ${v.ver}', v.who),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 9, 12, 9),
+                child: Row(children: [
+                  SizedBox(
+                      width: 96,
+                      child: Text(v.ver.isEmpty ? tr('غير معروفة') : v.ver, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: v == last ? kGuestGreen : null))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: LinearProgressIndicator(value: v.who.length / most, minHeight: 9, color: v == last ? kGuestGreen : brownOf(context).withValues(alpha: 0.75), backgroundColor: brownOf(context).withValues(alpha: 0.10)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(width: 84, child: Text(countAr(v.who.length, 'شخص', 'شخصان', 'أشخاص', 'شخصًا'), maxLines: 1, textAlign: TextAlign.end, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: soft))),
+                  FwdIcon(size: 16, color: soft.withValues(alpha: 0.7)),
+                ]),
+              ),
+            ),
+          if (l.length > 6)
+            TextButton(
+              onPressed: () => setState(() => _allVers = !_allVers),
+              child: Text(tr(_allVers ? 'أقل' : 'كل النسخ'), style: TextStyle(fontWeight: FontWeight.w800, color: brownOf(context))),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 10),
+    ]);
+  }
+
+  bool _allVers = false;
 
   /// The page of a day that has passed: its numbers, the bars, and those who used the app on it.
   List<Widget> _dayView(ReadersSum s, int today, Color soft) {
@@ -361,6 +479,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
         ],
         if (s != null && _pick != null) ..._dayView(s, day, soft),
         if (s != null && _pick == null) ...[
+          ListenableBuilder(listenable: ReadersBook.I, builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _book(s, day))),
           _row3([
             _tile(ar(s.today), 'استعملوه اليوم', sub: '${tr('أمس')} ${ar(s.yesterday)}'),
             _tile(ar(s.known), 'منهم بحساب', sub: '${tr('بلا تسجيل')} ${ar(math.max(0, s.today - s.known))}'),
@@ -375,7 +494,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
           const SizedBox(height: 10),
           // who stayed and who went: by the last day each copy of the app was opened
           _row3([
-            _tile(s.gone30 < 0 ? '—' : ar(math.max(0, s.all - s.gone30)), 'نشطون', sub: tr('فتحوه في آخر 30 يومًا')),
+            _tile(s.gone30 < 0 ? '—' : ar(math.max(0, s.all - s.gone30)), 'نشطون', sub: tr('في آخر 30 يومًا')),
             _tile(s.gone7 < 0 ? '—' : ar(s.gone7), 'غابوا أسبوعًا', sub: tr('7 أيام أو أكثر')),
             _tile(s.gone30 < 0 ? '—' : ar(s.gone30), 'غابوا شهرًا', sub: tr('30 يومًا أو أكثر')),
           ]),
@@ -386,6 +505,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
             _tile(s.now[2] < 0 ? '—' : ar(s.now[2]), 'تسميع اليوم', sub: '${tr('أمس')} ${s.before[2] < 0 ? '—' : ar(s.before[2])}'),
           ]),
           const SizedBox(height: 10),
+          ListenableBuilder(listenable: ReadersBook.I, builder: (context, _) => ReadersBook.I.ready ? _versions() : const SizedBox.shrink()),
           _bars(day, s.days),
           const SizedBox(height: 14),
         ],
@@ -469,6 +589,49 @@ Future<void> openReader(BuildContext context, ReaderUse r) => showModalBottomShe
           );
         },
       );
+
+/// Those behind one of the numbers of «القرّاء», the last seen first, each opening his own days.
+class ReaderListScreen extends StatelessWidget {
+  final String title;
+  final List<ReaderUse> list;
+  const ReaderListScreen({super.key, required this.title, required this.list});
+
+  @override
+  Widget build(BuildContext context) {
+    final ios = list.where((r) => r.os == 'ios').length;
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr(title))),
+      body: ListView.builder(
+        padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 40)),
+        itemCount: list.length + 1,
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+              child: Text(
+                  list.isEmpty
+                      ? tr('لا أحد هنا الآن.')
+                      : '${countAr(list.length, 'شخص', 'شخصان', 'أشخاص', 'شخصًا')}${ios > 0 ? ' • ${tr('منهم على الآيفون')} ${ar(ios)}' : ''}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: softInk(context))),
+            );
+          }
+          // one long white pane, drawn row by row as it comes into sight
+          final first = i == 1, end = i == list.length;
+          return Material(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(first ? 24 : 0), bottom: Radius.circular(end ? 24 : 0)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: [
+              if (!first) Divider(height: 1, indent: 16, endIndent: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07)),
+              ReaderRow(list[i - 1]),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
 
 /// Fourteen days as bars, each with its number over it and its date under it.
 class UseBars extends StatelessWidget {

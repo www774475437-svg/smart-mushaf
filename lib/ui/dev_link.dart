@@ -104,7 +104,9 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   /// Those who came back after the hours set for the link; where none are set, all who joined.

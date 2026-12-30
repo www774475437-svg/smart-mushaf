@@ -72,6 +72,26 @@ class Topics {
     } catch (_) {}
   }
 
+  /// The passages whose subject holds what is searched: from which ayah to which, and the subject.
+  List<(int, int, String)> find(String query, {int limit = 200}) {
+    final n = normalizeAr(query);
+    final out = <(int, int, String)>[];
+    if (!ready || n.length < 2) return out;
+    final q = QuranData.I;
+    for (var g = 0; g < _topicOf.length;) {
+      var e = g;
+      while (e + 1 < _topicOf.length && _topicOf[e + 1] == _topicOf[g] && q.ayahs[e + 1].s == q.ayahs[g].s) {
+        e++;
+      }
+      if (_topicOf[g].isNotEmpty && normalizeAr(_topicOf[g]).contains(n)) {
+        out.add((g, e, _topicOf[g]));
+        if (out.length >= limit) break;
+      }
+      g = e + 1;
+    }
+    return out;
+  }
+
   int? familyOf(int g) => (!ready || g < 0 || g >= _fam.length || _fam[g] == 255) ? null : _fam[g];
   String topicOf(int g) => (!ready || g < 0 || g >= _topicOf.length) ? '' : _topicOf[g];
 }

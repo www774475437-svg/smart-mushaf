@@ -83,13 +83,13 @@ for b0 in range(0, len(todo), BATCH):
     E = f"{A}/edits/{ed['id']}"
     for loc, code in todo[b0:b0 + BATCH]:
         t = T[code]
-        r = call('PUT', f'{E}/listings/{loc}', 'listing ' + loc, json={'language': loc, 'title': t['title'][:30], 'shortDescription': t['short'][:80], 'fullDescription': t['full'][:4000]})
+        r = call('PUT', f'{E}/listings/{loc}', 'listing ' + loc, json={'language': loc, 'title': (t.get('play_title') or t['title'])[:30], 'shortDescription': t['short'][:80], 'fullDescription': t['full'][:4000]})
         if r is None:
             stat['bad'].append(loc + ':texts'); continue
         stat['texts'] += 1
         if PICS == '/' or e.get('SHOTS', '1') != '1': continue
         good = True
-        for kind, pat in (('featureGraphic', 'fg.jpg'), ('phoneScreenshots', 'play_*.jpg')):
+        for kind, pat in (('featureGraphic', 'fg.jpg'), ('phoneScreenshots', 'play_*.jpg'), ('sevenInchScreenshots', 'ipad_*.jpg'), ('tenInchScreenshots', 'ipad_*.jpg')):
             files = sorted(glob.glob(PICS + code + '/' + pat), key=num)[:8]
             if not files: good = False; continue
             blobs = [open(f, 'rb').read() for f in files]

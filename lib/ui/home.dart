@@ -12,6 +12,7 @@ import '../data/surah_names.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import '../services/wird_run.dart';
+import 'about_screen.dart' show ShareAppScreen;
 import 'adhkar.dart';
 import 'mushaf_ayah.dart';
 import 'ask.dart';
@@ -191,11 +192,10 @@ class HomeScreen extends StatelessWidget {
                       _Tool('قضاء رمضان', Sf.nights_stay_rounded, const Color(0xFF8C3B6A),
                           left > 0 ? 'بقي ${ar(left)}' : 'سجّل أيامك', () => go(const QadaScreen())),
                     ),
-                    // the last of them alone, the whole width
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _ToolWide('المزيد', Sf.apps_rounded, const Color(0xFF4F5B66), 'التفسير الذكي وأعداد القرآن والزكاة وخريطة الحفظ',
-                          () => go(MoreScreen(onTab: onTab))),
+                    // «الأجر بالنشر» beside «المزيد», in the same cards (asked 2026-12-30)
+                    _pair(
+                      _Tool('الأجر بالنشر', Sf.ios_share_rounded, const Color(0xFF2F7D5B), 'ادعُ غيرك إلى التطبيق', () => go(const ShareAppScreen())),
+                      _Tool('المزيد', Sf.apps_rounded, const Color(0xFF4F5B66), 'التفسير الذكي والزكاة', () => go(MoreScreen(onTab: onTab))),
                     ),
                   ]),
                 ),
@@ -606,34 +606,6 @@ class _Tool extends StatelessWidget {
       ]),
     );
   }
-}
-
-/// The same tile over the whole width: its mark, and its words beside it.
-class _ToolWide extends StatelessWidget {
-  final String title, note;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-  const _ToolWide(this.title, this.icon, this.color, this.note, this.onTap);
-
-  @override
-  Widget build(BuildContext context) => SoftCard(
-        radius: 26,
-        tint: color,
-        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-        onTap: onTap,
-        child: Row(children: [
-          Orb(icon, color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr(title), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
-              Text(tr(note), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.5)),
-            ]),
-          ),
-          FwdIcon(size: 17, color: softInk(context)),
-        ]),
-      );
 }
 
 class _Stat extends StatelessWidget {

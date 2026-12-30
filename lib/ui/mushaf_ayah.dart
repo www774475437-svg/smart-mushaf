@@ -168,3 +168,84 @@ class _MushafAyahState extends State<MushafAyah> {
     return taj ? Transform.translate(offset: Offset(0, fs * 0.095), child: t) : t;
   }
 }
+
+/// Ayahs written on one after another as in the mushaf, each with its number at its end: a part of a surah on a
+/// picture. The letters of its pages must be ready before it is drawn ([ready]); where the mushaf's own letters
+/// cannot be had, the ayahs are written in the app's Quran letters.
+class MushafFlow extends StatelessWidget {
+  final int from, to;
+  final double size;
+  final Color ink;
+  final bool dark, tajweed;
+
+  /// With «بسم الله الرحمن الرحيم» on a line of its own at the head.
+  final bool basmala;
+  const MushafFlow(this.from, this.to, {super.key, this.size = 22, required this.ink, this.dark = false, this.tajweed = true, this.basmala = false});
+
+  static Iterable<int> _pages(int from, int to, bool basmala) => {
+        if (basmala) 1,
+        for (var g = from; g <= to; g++)
+          for (final e in mushafWordsOf(g)) e.$1
+      };
+
+  /// Brings the letters of these ayahs' pages.
+  static Future<void> ready(int from, int to, {bool dark = false, bool tajweed = true, bool basmala = false}) async {
+    final lay = MushafLayout.I;
+    for (final p in _pages(from, to, basmala)) {
+      try {
+        await lay.ensureFont(p).timeout(const Duration(seconds: 10));
+        if (tajweed) await lay.ensureTaj(p, dark).timeout(const Duration(seconds: 10));
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lay = MushafLayout.I;
+    final q = QuranData.I;
+    final mark = dark ? const Color(0xFFE2C377) : const Color(0xFFA5803A);
+    final words = [for (var g = from; g <= to; g++) ...mushafWordsOf(g)];
+    final glyphs = lay.ready && lay.qcf && words.isNotEmpty && words.every((e) => e.$2.c.isNotEmpty) && _pages(from, to, basmala).every(lay.fontReady);
+    if (!glyphs) {
+      return Text.rich(
+        TextSpan(children: [
+          if (basmala) TextSpan(text: '${q.ayahs[0].text}\n'),
+          for (var g = from; g <= to; g++) ...[
+            TextSpan(text: q.ayahs[g].text),
+            TextSpan(text: ' ${ayahMark(q.ayahs[g].a)} ', style: TextStyle(color: mark)),
+          ],
+        ]),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.rtl,
+        style: TextStyle(fontFamily: quranFont(), fontSize: size * 0.9, height: 1.9, color: ink),
+      );
+    }
+    Widget word(int page, LWord wd) {
+      final taj = tajweed && lay.tajReady(page, dark);
+      final t = Text(wd.c,
+          textDirection: TextDirection.rtl,
+          softWrap: false,
+          style: TextStyle(fontFamily: taj ? lay.tajFamily(page, dark) : lay.fam(page), fontSize: size, height: 1.42, color: wd.end ? mark : ink));
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: size * 0.06),
+        // the coloured font keeps its letters a little higher in the line than the plain one
+        child: taj ? Transform.translate(offset: Offset(0, size * 0.095), child: t) : t,
+      );
+    }
+
+    Widget wrap(List<(int, LWord)> l) => Wrap(
+          textDirection: TextDirection.rtl,
+          alignment: WrapAlignment.center,
+          runSpacing: size * 0.20,
+          spacing: size * 0.04,
+          children: [for (final e in l) word(e.$1, e.$2)],
+        );
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (basmala) ...[
+        wrap([for (final e in mushafWordsOf(0)) if (!e.$2.end) e]),
+        SizedBox(height: size * 0.35),
+      ],
+      wrap(words),
+    ]);
+  }
+}

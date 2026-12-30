@@ -827,6 +827,7 @@ class StageChannel: NSObject, FlutterPlugin {
 
   func build(_ m: [String: Any], result: @escaping FlutterResult) throws {
     let W = (m["w"] as? Int) ?? 1920, H = (m["h"] as? Int) ?? 1080
+    let keep = (m["keep"] as? Bool) ?? true
     let size = CGSize(width: W, height: H)
     let rect = CGRect(origin: .zero, size: size)
     let comp = AVMutableComposition()
@@ -935,7 +936,8 @@ class StageChannel: NSObject, FlutterPlugin {
         self.timer = nil
       }
       if ex.status == .completed {
-        self.save(out, result)
+        // to be shared: the app is told where it stands, and it is not put in the photos
+        if keep { self.save(out, result) } else { DispatchQueue.main.async { result(out.path) } }
       } else {
         DispatchQueue.main.async { result(FlutterError(code: "fail", message: ex.error?.localizedDescription ?? "", details: nil)) }
       }

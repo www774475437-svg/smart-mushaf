@@ -1,9 +1,13 @@
 
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart' show VelocityTracker;
 import 'package:flutter/material.dart' as m;
 import 'package:flutter/material.dart' hide showModalBottomSheet;
 import 'common.dart' show MoreBelow, sheetTop, GlassCircle, isDark;
 import 'sf.dart';
+import '../services/lite.dart';
 import '../services/tr.dart';
 
 /// Every sheet that rises from the bottom of the app, as on the iPhone now: a pane of frosted glass that
@@ -180,12 +184,49 @@ class _GlassSheetState extends State<GlassSheet> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _ctl.isAttached) setState(() => _grip = true);
+      if (!mounted) return;
+      if (_ctl.isAttached) {
+        setState(() => _grip = true);
+        _ctl.addListener(_stir);
+      }
     });
+  }
+
+  /// The pane is crystal when it is at rest: what lies behind shows through it, frosted. While it rises, falls or
+  /// is drawn by the finger it wears its own even colour (nothing to frost, so nothing lags), and the one melts into
+  /// the other.
+  Animation<double>? _way;
+  bool _rests = false;
+  Timer? _still;
+
+  void _stir() {
+    _still?.cancel();
+    if (_rests) setState(() => _rests = false);
+    _still = Timer(const Duration(milliseconds: 180), _settle);
+  }
+
+  void _settle() {
+    final r = _way == null || _way!.status == AnimationStatus.completed;
+    if (mounted && r != _rests) setState(() => _rests = r);
+  }
+
+  void _onWay(AnimationStatus s) => _settle();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final a = ModalRoute.of(context)?.animation;
+    if (identical(a, _way) && a != null) return;
+    _way?.removeStatusListener(_onWay);
+    _way = a;
+    a?.addStatusListener(_onWay);
+    _rests = a == null || a.status == AnimationStatus.completed;
   }
 
   @override
   void dispose() {
+    _still?.cancel();
+    _way?.removeStatusListener(_onWay);
     _ctl.dispose();
     super.dispose();
   }
@@ -225,20 +266,59 @@ class _GlassSheetState extends State<GlassSheet> {
         ),
         child: ClipRRect(
           borderRadius: r,
-          // The pane is nine tenths its own colour, and what is blurred behind it hardly shows; but the blur of so
-          // wide a pane was drawn again at every frame of its rise and its fall, and that was the lag in them. The
-          // last tenth is now in the colours themselves: the same look, and nothing to blur.
-          child: RepaintBoundary(
+          // The blur of so wide a pane drawn again at every frame of its rise and its fall was a lag in them: so it
+          // is frosted only at rest (see [_stir]).
+          child: ValueListenableBuilder<bool>(
+            valueListenable: Lite.on,
+            builder: (context, lite, inner) {
+              final clear = _rests && !lite;
+              return Stack(children: [
+                Positioned.fill(
+                  child: BackdropFilter(
+                    enabled: clear,
+                    filter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: dark
+                            ? const [Color(0xC4262629), Color(0xD01A1A1D)]
+                            : const [Color(0xCCF9F9FB), Color(0xD4F2F2F6)],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedOpacity(
+                      opacity: clear ? 0 : 1,
+                      duration: Duration(milliseconds: clear ? 260 : 90),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: dark
+                                ? const [Color(0xFF262629), Color(0xFF1A1A1D)]
+                                : const [Color(0xFFF7F7F9), Color(0xFFEFEFF4)],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                inner!,
+              ]);
+            },
+            child: RepaintBoundary(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: r,
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: dark
-                      ? const [Color(0xFF262629), Color(0xFF1A1A1D)]
-                      : const [Color(0xFFF7F7F9), Color(0xFFEFEFF4)],
-                ),
                 border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.14 : 0.85), width: 1),
               ),
               child: Material(
@@ -268,6 +348,7 @@ class _GlassSheetState extends State<GlassSheet> {
                 ]),
               ),
             ),
+          ),
           ),
         ),
       ),
