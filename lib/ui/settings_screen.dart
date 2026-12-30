@@ -23,6 +23,8 @@ import 'account.dart';
 import 'browse_kit.dart' show barRoom, softInk;
 import 'notifications_screen.dart';
 import 'weekly_goals.dart';
+import 'storage_screen.dart';
+import '../services/storage_map.dart' show kStorageOn;
 import 'app_icon.dart';
 import 'books.dart';
 import 'mushaf_lines.dart' show FaceMini;
@@ -397,6 +399,7 @@ class SettingsScreen extends StatelessWidget {
     Sf.ios_share_rounded: const Color(0xFF32ADE6),
     Sf.card_giftcard_rounded: const Color(0xFFC08A2E),
     Sf.star_rounded: const Color(0xFFFFB300),
+    Sf.pie_chart_rounded: const Color(0xFFF09A37),
   };
 
   static const partTitles = {
@@ -598,6 +601,8 @@ class SettingsScreen extends StatelessWidget {
             subtitle: tr('احفظ بياناتك في ملف أو رمز واسترجعها'),
             onTap: () => go(const BackupScreen()),
           ),
+        // what the app takes of the phone, and what may be given back
+        if (kStorageOn) const StorageTile(),
       ]),
       // light or dark, right here; the colours and the script on a page of their own
       GroupCard(title: tr('المظهر'), children: [

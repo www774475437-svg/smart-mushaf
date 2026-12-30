@@ -352,6 +352,12 @@ class RiwayaHand {
     return d;
   }
 
+  /// Its files are leaving the phone.
+  void forget(String id) {
+    _books.remove(id);
+    _recent.removeWhere((k) => k.startsWith('$id:'));
+  }
+
   /// For the tests: what failed before is tried again at once.
   void debugForget() => _failed.clear();
 

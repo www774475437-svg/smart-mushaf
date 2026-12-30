@@ -135,6 +135,12 @@ class RiwayaService {
     return d;
   }
 
+  /// Its files are leaving the phone: what was read of them is let go, and it is brought anew when asked for.
+  void forget(String id) {
+    _books.remove(id);
+    _cache.remove(id);
+  }
+
   Future<bool> isDownloaded(String id) async {
     if (id == 'hafs' || _books.containsKey(id)) return true;
     try {

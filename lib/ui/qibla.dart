@@ -848,7 +848,9 @@ class _QiblaMapState extends State<_QiblaMap> {
                 interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
               ),
               children: [
-                if (!qiblaStill) TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.tibyan.quran', maxZoom: 19),
+                if (!qiblaStill) TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.tibyan.quran', maxZoom: 19,
+                    // the map's pieces are kept to a small measure (left alone they may take a whole gigabyte)
+                    tileProvider: NetworkTileProvider(cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(maxCacheSize: 60000000))),
                 if (widget.world) ...[
                   PolylineLayer(polylines: [Polyline(points: _wayTo(widget.me), strokeWidth: 3.4, color: const Color(0xFF1F1B14))]),
                   MarkerLayer(markers: [

@@ -215,6 +215,14 @@ class Kutub extends ChangeNotifier {
     }
   }
 
+  /// The book's file is leaving the phone from the storage page.
+  void forget(String id) {
+    if (!have.remove(id)) return;
+    _open.remove(id);
+    _saveHave();
+    notifyListeners();
+  }
+
   Future<void> remove(KitabInfo b) async {
     have.remove(b.id);
     _open.remove(b.id);

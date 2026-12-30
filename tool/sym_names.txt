@@ -90,6 +90,7 @@ f5ae	seal	burst
 f5b0	calendar	calendar
 f5b2	calendar.badge.plus	calendar_badge_plus
 f5c6	chart.bar.fill	chart_bar_fill
+f5c8	chart.pie.fill	chart_pie_fill
 f5c9	checkmark.rectangle	checkmark_rectangle
 f5ca	checkmark.rectangle.fill	checkmark_rectangle_fill
 f5cb	checkmark.seal	checkmark_seal

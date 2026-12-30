@@ -51,6 +51,7 @@ import 'services/dev_alerts.dart';
 import 'services/readers.dart';
 import 'services/refs.dart';
 import 'services/say.dart';
+import 'services/storage_map.dart';
 import 'services/shake.dart';
 import 'services/err_log.dart';
 import 'ui/site_gate.dart';
@@ -135,6 +136,8 @@ Future<void> main() async {
       } catch (_) {}
     }(),
   ]);
+  // what is old and temporary leaves by itself, well after the first page has settled
+  Timer(const Duration(seconds: 25), StorageMap.I.sweep);
   CarWatch.start();
   WirdRun.I.load();
   Say.init();

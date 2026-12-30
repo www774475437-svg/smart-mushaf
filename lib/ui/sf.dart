@@ -69,6 +69,7 @@ class Sf {
   static const IconData check_box_rounded = IconData(0xf5d0, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf633']); // cup:checkmark_square_fill
   static const IconData check_circle_outline_rounded = IconData(0xf3fe, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf634']); // cup:checkmark_circle
   static const IconData check_circle_rounded = IconData(0xf3ff, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf635']); // cup:checkmark_circle_fill
+  static const IconData pie_chart_rounded = IconData(0xf5c8, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf009a']); // cup:chart_pie_fill
   static const IconData check_rounded = IconData(0xf8c1, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf636']); // cup:checkmark_alt
   static const IconData chevron_left_rounded = IconData(0xf3d2, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf63a'], matchTextDirection: true); // cup:chevron_left
   static const IconData chevron_right_rounded = IconData(0xf3d3, fontFamily: _f, fontPackage: _p, fontFamilyFallback: ['kf63b'], matchTextDirection: true); // cup:chevron_right

@@ -16,6 +16,7 @@ import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart' show kLibraryUrl;
 import 'settings.dart';
+import 'storage_map.dart';
 import 'surah_dur.dart';
 import 'word_timing.dart';
 import '../ui/app_icon.dart' show AppIconSwitch, kAppIcons;
@@ -111,6 +112,7 @@ class AudioCtl extends ChangeNotifier {
           // the surah heard now comes first
           if (!free || downloads.isNotEmpty || !isSurahDownloaded(r, s)) return;
           _tried[key] = now;
+          unawaited(dropHeard());
           await downloadSurah(r, n, quiet: true);
           return;
         }
@@ -1155,6 +1157,12 @@ class AudioCtl extends ChangeNotifier {
   Future<void> downloadSurah(Reciter r, int s, {bool quiet = false}) async {
     final key = '${r.id}|$s';
     if (downloads.containsKey(key) || _docs.isEmpty) return;
+    // brought by the app itself, it is let go once heard; asked for by him, it stays
+    if (!quiet) {
+      await _mark(key, false);
+    } else if (!isSurahDownloaded(r, s)) {
+      await _mark(key, true);
+    }
     if (!quiet) error = null;
     downloads[key] = 0;
     notifyListeners();
@@ -1246,7 +1254,76 @@ class AudioCtl extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------------- what came by itself ----------------
+
+  /// The surahs the app brought by itself, going on from one to the next: "reciter|surah" -> when.
+  Map<String, int>? _auto0;
+  Future<Map<String, int>> _marks() async {
+    final have = _auto0;
+    if (have != null) return have;
+    final p = await SharedPreferences.getInstance();
+    final m = <String, int>{};
+    for (final e in p.getStringList('autoBrought') ?? const <String>[]) {
+      final i = e.lastIndexOf('|');
+      if (i > 0) m[e.substring(0, i)] = int.tryParse(e.substring(i + 1)) ?? 0;
+    }
+    return _auto0 = m;
+  }
+
+  Future<void> _mark(String key, bool on) async {
+    try {
+      final m = await _marks();
+      if (on ? m.containsKey(key) : !m.containsKey(key)) return;
+      on ? m[key] = DateTime.now().millisecondsSinceEpoch : m.remove(key);
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList('autoBrought', [for (final e in m.entries) '${e.key}|${e.value}']);
+    } catch (_) {}
+  }
+
+  /// Lets go of what the app brought by itself, as he chose: once it was heard (the surahs behind the one before
+  /// this), after a week, or never. [opening]: the app has just opened, and what is more than a day old was heard.
+  Future<void> dropHeard({bool opening = false}) async {
+    if (!kStorageOn) return;
+    try {
+      final days = StorageMap.I.autoDays;
+      if (days < 0) return;
+      final m = await _marks();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final r = playingReciter, s = active ? nowSurah : null;
+      for (final e in [...m.entries]) {
+        final i = e.key.lastIndexOf('|');
+        final id = e.key.substring(0, i), n = int.tryParse(e.key.substring(i + 1)) ?? 0;
+        if (downloads.containsKey(e.key)) continue;
+        // the one heard now, the one before it and what is made ready after it stay
+        if (s != null && r?.id == id && n >= s - 1) continue;
+        final old = now - e.value;
+        final go = days == 0 ? (old > 86400000 || (!opening && s != null && r?.id == id && n < s - 1)) : old > days * 86400000;
+        if (!go) continue;
+        for (final x in Reciters.I.everything) {
+          if (x.id == id) {
+            await deleteSurah(x, n);
+            break;
+          }
+        }
+        await _mark(e.key, false);
+      }
+    } catch (_) {}
+  }
+
+  /// The files of a reciter ([safe] is the name of his folder) are leaving the phone: a playing that reads them ends.
+  Future<void> leaveFiles(String safe) async {
+    final r = playingReciter;
+    if (active && r != null && _safe(r.id) == safe && !fromNet) await stop();
+    for (final k in [...(await _marks()).keys]) {
+      if (_safe(k.substring(0, k.lastIndexOf('|'))) == safe) await _mark(k, false);
+    }
+  }
+
+  /// What is kept on the phone has changed: the pages that show it are drawn anew.
+  void touch() => notifyListeners();
+
   Future<void> deleteSurah(Reciter r, int s) async {
+    unawaited(_mark('${r.id}|$s', false));
     try {
       if (r.perAyah) {
         final n = QuranData.I.surahCount[s];

@@ -94,6 +94,15 @@ class KidsVoice extends ChangeNotifier {
     }
   }
 
+  /// Its files are leaving the phone; the first of them is opened again from inside the app when it is next asked for.
+  Future<void> forget() async {
+    await hush();
+    _stop = true;
+    _have.clear();
+    _loading = null;
+    notifyListeners();
+  }
+
   bool hasPack(int k) => _have.contains(k);
 
   Future<bool> _bring(int k) async {

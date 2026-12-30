@@ -503,8 +503,8 @@ window.__tbS=window.__tbS||[];(window.__tbA||[]).forEach(function(a){try{if(a.st
     }
   }
 
-  /// One ayah of a reciter: from this app's downloads when it is there; otherwise fetched once and kept in the
-  /// same place, where this app's own player finds it too. Returns the file as base64, or '' to let the editor
+  /// One ayah of a reciter: from this app's downloads when it is there; otherwise fetched once and kept among the
+  /// temporary files, which leave by themselves: he did not ask for it to be downloaded. Returns the file as base64, or '' to let the editor
   /// fetch it itself.
   Future<String> _audio(String url) async {
     final m = _ayahUrl.firstMatch(url);
@@ -513,12 +513,14 @@ window.__tbS=window.__tbS||[];(window.__tbA||[]).forEach(function(a){try{if(a.st
     final f = File('$_docs/audio/$folder/${m.group(2)}.mp3');
     try {
       if (f.existsSync() && f.lengthSync() > 1000) return base64Encode(await f.readAsBytes());
+      final k = File('${(await getTemporaryDirectory()).path}/chroma_ayat/$folder/${m.group(2)}.mp3');
+      if (k.existsSync() && k.lengthSync() > 1000) return base64Encode(await k.readAsBytes());
       final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
       if (r.statusCode != 200 || r.bodyBytes.length < 1000) return '';
-      await f.parent.create(recursive: true);
-      final tmp = File('${f.path}.part');
+      await k.parent.create(recursive: true);
+      final tmp = File('${k.path}.part');
       await tmp.writeAsBytes(r.bodyBytes, flush: true);
-      await tmp.rename(f.path);
+      await tmp.rename(k.path);
       return base64Encode(r.bodyBytes);
     } catch (_) {
       return '';
