@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_mushaf/data/layout.dart';
 import 'package:smart_mushaf/data/quran.dart';
+import 'package:smart_mushaf/services/kids.dart' show kKidsOn;
 import 'package:smart_mushaf/services/cloud.dart';
 import 'package:smart_mushaf/services/durar_store.dart';
 import 'package:smart_mushaf/services/promo.dart';
@@ -177,7 +178,8 @@ void main() {
     PromoStore.I.ads = [...keep, const StripAd(id: 'a3', title: 'إعلان انتهى', text: 'مضى يومه.', button: 'افتح', ends: '2026-01-01')];
     await show(() => const StripAllScreen(dev: true), high: 1900);
     await snap('all_cards_dev');
-    expect(find.byType(Switch).evaluate().length, PromoStore.I.stripIds().length);
+    // the children's card is there only where their mode is
+    expect(find.byType(Switch).evaluate().length, PromoStore.I.stripIds().where((x) => x != 'kids' || kKidsOn).length);
     expect(find.text('مخفية عن الناس'), findsOneWidget);
     expect(find.text('انتهى يومه'), findsOneWidget);
     PromoStore.I.ads = keep;

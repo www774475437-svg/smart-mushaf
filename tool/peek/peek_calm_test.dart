@@ -23,7 +23,7 @@ class _Spin extends StatefulWidget {
 
 class _SpinState extends State<_Spin> with SingleTickerProviderStateMixin {
   late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 3));
-  late final Endless e = Endless(c);
+  late final Endless e = Endless(c, this);
   @override
   void initState() {
     super.initState();
@@ -51,7 +51,7 @@ void main() {
             rest ? const TickerMode(enabled: false, child: _Spin()) : const _Spin(),
           ]),
         );
-    // the ornaments of the cards stand still on every phone: nothing asks for a frame, shown or behind
+    // the ornaments ask for no frame of their own, shown or behind: one slow clock turns those in sight
     for (final lite in [false, true]) {
       Lite.on.value = lite;
       for (final (i, rest) in [(0, false), (0, true), (1, false)]) {
