@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import '../services/mic_once.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/quran.dart';
@@ -1759,7 +1760,7 @@ class _KidsLessonState extends State<KidsLesson> {
     await KidsVoice.I.hush();
     try {
       _sttReady = _sttReady ||
-          await _stt.initialize(
+          await _stt.ready(
             onError: (_) {
               if (mounted) setState(() => _listening = false);
             },

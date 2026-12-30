@@ -11,6 +11,7 @@ import 'browse_kit.dart';
 import 'common.dart';
 import 'hints.dart';
 import 'listen.dart' show ReciterMark;
+import 'reader.dart' show AudioBar;
 import 'listen_way.dart';
 import 'watch_kit.dart' show ReciterDots, ReciterDotsKey;
 
@@ -429,13 +430,15 @@ class ReciterSurahsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: GlassAppBar(actions: [FavReciterButton(r.id), const SizedBox(width: 4)]),
-      body: ListenableBuilder(
+      body: Stack(children: [
+        ListenableBuilder(
         listenable: AudioCtl.I,
         builder: (context, _) {
           final a = AudioCtl.I;
           final have = [for (var s = 1; s <= 114; s++) if (r.hasSurah(s)) s];
           return ListView.builder(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 30),
+            // while something is recited the last surahs keep clear of the strip of the player
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + (a.active ? 96 : 30)),
             itemCount: 115,
             itemBuilder: (_, i) {
               if (i == 0) {
@@ -572,6 +575,9 @@ class ReciterSurahsScreen extends StatelessWidget {
           );
         },
       ),
+        // the strip of the player, here as on «استمع»: over the bar while something is recited
+        Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom + 4, child: const AudioBar()),
+      ]),
     );
   }
 }

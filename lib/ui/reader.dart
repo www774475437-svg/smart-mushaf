@@ -2600,7 +2600,11 @@ class _PageThumb extends SliderComponentShape {
 class _PageBubble extends SliderComponentShape {
   final int page;
   final bool night;
-  const _PageBubble(this.page, this.night);
+
+  /// Only while the finger is on the handle: let go, the word is gone at once, and does not stay a moment over
+  /// the reciter's strip above it.
+  final bool held;
+  const _PageBubble(this.page, this.night, this.held);
   @override
   Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(200, 64);
   @override
@@ -2615,6 +2619,7 @@ class _PageBubble extends SliderComponentShape {
       required double value,
       required double textScaleFactor,
       required Size sizeWithOverflow}) {
+    if (!held) return;
     final t = Curves.easeOutBack.transform(activationAnimation.value.clamp(0.0, 1.0));
     if (t <= 0.01) return;
     final c = context.canvas;
@@ -2733,7 +2738,7 @@ class _PageSliderState extends State<_PageSlider> {
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
         overlayColor: Colors.transparent,
         showValueIndicator: ShowValueIndicator.onlyForContinuous,
-        valueIndicatorShape: _PageBubble(page, night),
+        valueIndicatorShape: _PageBubble(page, night, _at != null),
         valueIndicatorColor: night ? const Color(0xF22A2A2E) : const Color(0xF7FFFFFF),
         valueIndicatorTextStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 14, fontWeight: FontWeight.w700, color: night ? Colors.white : const Color(0xFF1F1B14)),
       ),

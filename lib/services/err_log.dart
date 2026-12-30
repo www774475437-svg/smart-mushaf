@@ -56,13 +56,22 @@ class ErrLog with WidgetsBindingObserver {
       WidgetsBinding.instance.addObserver(I);
       final p = _p = await SharedPreferences.getInstance();
       // the last time, the app ended while it was open and in sight: it was shut by a fault
+      final began = p.getInt('errBegan') ?? 0;
       if (p.getBool('errAlive') == true) {
         final at = p.getString('errWhere') ?? '';
+        // what that opening knew before it ended, for a phone that does not say why it ended an app (Android 10
+        // and older): its memory ran short, or the app hung for a while
+        final before = [
+          if (began > 0 && (p.getInt('errMem') ?? 0) >= began) 'ضاقت ذاكرة الهاتف قبله',
+          if (began > 0 && (p.getInt('errHang') ?? 0) >= began) 'تجمّد قبله',
+        ];
         Future.delayed(const Duration(seconds: 6), () async {
           final w = await _why();
-          if (w != null) _send('died|$at', ['توقف التطبيق وهو مفتوح', if (w.isNotEmpty) w].join(' • '), at);
+          if (w != null) _send('died|$at', ['توقف التطبيق وهو مفتوح', if (w.isNotEmpty) w, ...before].join(' • '), at);
         });
       }
+      await p.setInt('errBegan', DateTime.now().millisecondsSinceEpoch);
+      _watchHangs();
       // alive only while the app is in sight. The phone also starts it unseen (for a widget, an alert, the
       // player), and when the system ends it then, nothing failed and no reader saw anything
       await p.setBool('errAlive', WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
@@ -90,6 +99,32 @@ class ErrLog with WidgetsBindingObserver {
     } catch (_) {
       return '';
     }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    _p?.setInt('errMem', DateTime.now().millisecondsSinceEpoch);
+  }
+
+  /// The app's own clock, looked at once a second: where a second took more than five while the app was in
+  /// sight, the app had hung, and no reader could touch anything. Told with the page it was on (twice in an
+  /// opening at most), and kept, so an ending that follows it is known for what it was.
+  static int _beatAt = 0, _hangs = 0;
+  static bool _wasUp = false;
+  static void _watchHangs() {
+    Timer.periodic(const Duration(seconds: 1), (_) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final up = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      final gap = now - _beatAt;
+      // only where it was in sight before and after: the phone stills an app that is behind another
+      if (_beatAt > 0 && up && _wasUp && gap > 5000 && gap < 120000 && _hangs < 2) {
+        _hangs++;
+        _p?.setInt('errHang', now);
+        note('تجمّد التطبيق لحظات', null, more: '${gap ~/ 1000} ث');
+      }
+      _beatAt = now;
+      _wasUp = up;
+    });
   }
 
   @override

@@ -56,6 +56,9 @@ class StageOverlay extends StatefulWidget {
 
   /// The screen locked from the settings: touches do nothing until it is opened again.
   final ValueNotifier<bool> locked;
+
+  /// On the whole screen: how far the buttons keep from each edge (the phone's corners, its camera, its line).
+  final EdgeInsets inset;
   const StageOverlay(
       {super.key,
       required this.stage,
@@ -64,7 +67,8 @@ class StageOverlay extends StatefulWidget {
       required this.onExpand,
       required this.onTafsir,
       required this.onSettings,
-      required this.locked});
+      required this.locked,
+      this.inset = EdgeInsets.zero});
   @override
   State<StageOverlay> createState() => StageOverlayState();
 }
@@ -179,6 +183,10 @@ class StageOverlayState extends State<StageOverlay> {
     final visible = _show && !locked;
     const white = TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700);
     final airplay = !kIsWeb && Platform.isIOS;
+    // on the whole screen the buttons stand inside the phone's rounded corners and clear of its camera
+    final pad = widget.inset;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final padStart = rtl ? pad.right : pad.left, padEnd = rtl ? pad.left : pad.right;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _tap,
@@ -202,10 +210,10 @@ class StageOverlayState extends State<StageOverlay> {
                 ),
               ),
               // the way down, and at the other end the settings, the screens and the next surah by itself
-              PositionedDirectional(top: 4, start: 6, child: _mark(widget.full ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_down, widget.onDown, tip: 'تصغير')),
+              PositionedDirectional(top: 4 + pad.top, start: 6 + padStart, child: _mark(widget.full ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_down, widget.onDown, tip: 'تصغير')),
               PositionedDirectional(
-                top: 4,
-                end: 6,
+                top: 4 + pad.top,
+                end: 6 + padEnd,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   _AutoNext(on: st.continueNext, onChanged: (v) {
                     st.continueNext = v;
@@ -229,8 +237,8 @@ class StageOverlayState extends State<StageOverlay> {
               ),
               // the time and «تفسير», and the whole screen
               PositionedDirectional(
-                bottom: 8,
-                end: 10,
+                bottom: 8 + pad.bottom,
+                end: 10 + padEnd,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   _chip(
                     Row(mainAxisSize: MainAxisSize.min, children: [
@@ -260,8 +268,8 @@ class StageOverlayState extends State<StageOverlay> {
                 ]),
               ),
               PositionedDirectional(
-                bottom: 4,
-                start: 6,
+                bottom: 4 + pad.bottom,
+                start: 6 + padStart,
                 child: _mark(widget.full ? CupertinoIcons.fullscreen_exit : CupertinoIcons.fullscreen, widget.onExpand, size: 22, tip: 'الشاشة الكاملة'),
               ),
             ]),

@@ -543,6 +543,7 @@ class _ErrsScreenState extends State<ErrsScreen> {
 int errGrade(String m) {
   if (m.startsWith('تأخر الرسم')) return 2;
   if (m.startsWith('توقف التطبيق')) return 0;
+  if (m.startsWith('تجمّد التطبيق')) return 1;
   if (m.startsWith('توقفت صفحة المحرر') || m.startsWith('اسأل تبيان لم يُجب') || m.startsWith('chroma pick')) return 1;
   return 0;
 }

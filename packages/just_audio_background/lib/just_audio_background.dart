@@ -208,6 +208,12 @@ class _JustAudioPlayer extends AudioPlayerPlatform {
   final playerDataController =
       StreamController<PlayerDataMessage>.broadcast(sync: true);
 
+  /// The older way of closing a player, which the player falls back on when the phone refuses the newer one
+  /// (an Infinix with Android 10 did): there is nothing more to close here, and it must not be a fault.
+  @override
+  Future<DisposeResponse> dispose(DisposeRequest request) async =>
+      DisposeResponse();
+
   _JustAudioPlayer({required this.initRequest}) : super(initRequest.id) {
     eventController.onCancel = _playerAudioHandler.cancelStreamSubscriptions;
     _playerAudioHandler._initPlayer(initRequest);

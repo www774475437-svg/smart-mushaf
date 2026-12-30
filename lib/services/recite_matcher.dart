@@ -249,6 +249,7 @@ MatchOut matchRecitation({
   int junk = 0,
   Map<String, int> seen = const {},
   bool fresh = false,
+  String? lead,
 }) {
   final st = Map<String, int>.of(baseState);
   if (baseIdx >= words.length || from >= heard.length) return MatchOut(baseIdx, st, junk);
@@ -360,10 +361,36 @@ MatchOut matchRecitation({
   final tk = tashkeel && raw != null && raw.length == heard.length;
   final said = <String, String>{};
   var idx = baseIdx;
-  for (final r in res) {
+  // the one heard word that the letters of an expected word were taken from, when they all came from one
+  int tokenOf(List<int> r) {
+    final s = starts[r[0] - wb];
+    var t = -1;
+    for (var x = s; x < s + r[2]; x++) {
+      final hb = a.by[x];
+      if (hb < 0 || hb >= tok.length) continue;
+      if (t == -1) t = tok[hb];
+      if (tok[hb] != t) return -2;
+    }
+    return t;
+  }
+
+  for (var n = 0; n < res.length; n++) {
+    final r = res[n];
     final w = words[r[0]];
     var v = red(r) ? 2 : 1;
     if (v == 2 && ((tried && r[0] - wb < k0) || (seen[w.key] ?? 0) >= _seenMin[lv])) v = 1;
+    // Two things the listener does to a word that was said rightly (a reader was blamed for «بسم» and «إياك»,
+    // 2026-12-30), neither of them his mistake:
+    // the first word after the microphone opens loses its beginning, and is written as something else («قلم»):
+    // it is not a mistake when the two words after it were heard well;
+    if (v == 2 && lead != null && w.key == lead && n + 2 < res.length && good(res[n + 1][1], res[n + 1][2]) && good(res[n + 2][1], res[n + 2][2])) v = 1;
+    // and a word said right after another with no breath between them is written joined to it («الدين إياك» as
+    // «الدينك»), its beginning swallowed in the joining: one heard word gave the whole of the word before, heard
+    // well, and the end of this one. A word left out, or another said in its place, is never written so.
+    if (v == 2 && n > 0 && r[1] >= 1 && a.hit[starts[r[0] - wb] + r[2] - 1] == 1 && good(res[n - 1][1], res[n - 1][2])) {
+      final t = tokenOf(r);
+      if (t >= 0 && t == tokenOf(res[n - 1])) v = 1;
+    }
     if (v == 1 && tk) {
       // the vowels are judged only when the engine wrote this very word, whole, as one word
       final s = starts[r[0] - wb];

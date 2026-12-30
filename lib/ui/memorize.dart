@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import '../services/mic_once.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
@@ -555,13 +556,17 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
     matched = matchWords(exp, h);
   }
 
+  bool _starting = false;
   Future<void> _listen() async {
     if (listening) {
       await _stt.stop();
       return;
     }
     if (!ready) {
-      ready = await _stt.initialize(
+      // a second press while the microphone is being made ready is one asking, not two
+      if (_starting) return;
+      _starting = true;
+      ready = await _stt.ready(
         onError: (e) {
           if (mounted) setState(() => listening = false);
         },
@@ -572,6 +577,7 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
           }
         },
       );
+      _starting = false;
     }
     // the page may have been left while the microphone was being made ready
     if (!mounted) return;

@@ -330,6 +330,9 @@ class _Door extends StatefulWidget {
 
   /// In place of the painted picture, and in place of the quiet note at the foot.
   final Widget? artChild, foot;
+
+  /// A picture of the card's own that moves with the card's slow clock, as the sun and the moon of the adhkar do.
+  final Widget Function(double v)? artOf;
   final Color? lineColor;
   const _Door(
       {required this.title,
@@ -339,6 +342,7 @@ class _Door extends StatefulWidget {
       required this.tone,
       required this.onTap,
       this.artChild,
+      this.artOf,
       this.foot,
       this.lineColor});
 
@@ -419,7 +423,7 @@ class _DoorState extends State<_Door> with SingleTickerProviderStateMixin {
                     RepaintBoundary(
                       child: AnimatedBuilder(
                         animation: _c,
-                        builder: (_, __) => CustomPaint(size: const Size(112, 72), painter: _DoorArt(widget.art, _c.value, dark)),
+                        builder: (_, __) => widget.artOf?.call(_c.value) ?? CustomPaint(size: const Size(112, 72), painter: _DoorArt(widget.art, _c.value, dark)),
                       ),
                     ),
                 const SizedBox(height: 8),
@@ -720,34 +724,51 @@ class _SeasonDoor extends StatelessWidget {
       art: 0,
       tone: tone,
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
-      artChild: SizedBox(
-        width: 112,
-        height: 72,
-        child: Stack(clipBehavior: Clip.none, children: [
-          const PositionedDirectional(
-            start: 58,
-            top: 0,
-            child: _Face(size: 44, color: Color(0xFFB8862F), child: Icon(Sf.nightlight_round, color: Colors.white, size: 22)),
-          ),
-          PositionedDirectional(
-            start: 18,
-            top: 12,
-            child: _Face(
-              size: 58,
-              color: tone,
-              child: n == 0
-                  ? const Icon(Sf.celebration_rounded, color: Colors.white, size: 26)
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text(ar(n), style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800, height: 1.1)),
-                      ),
-                    ),
+      // the two faces move as the sun and the moon of the adhkar do: the one in front rises and settles a hair,
+      // the crescent behind swings slowly round it and rocks a little
+      artOf: (v) {
+        final a = v * 2 * math.pi;
+        final bob = 1.4 * math.sin(a * 2);
+        final ang = -0.52 + 0.26 * math.sin(a);
+        final side = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+        return SizedBox(
+          width: 112,
+          height: 72,
+          child: Stack(clipBehavior: Clip.none, children: [
+            PositionedDirectional(
+              start: 58,
+              top: 0,
+              child: Transform.translate(
+                offset: Offset(side * (38 * math.cos(ang) - 33), 38 * math.sin(ang) + 19 + bob),
+                child: _Face(
+                    size: 44,
+                    color: const Color(0xFFB8862F),
+                    child: Transform.rotate(angle: 0.12 * math.sin(a), child: const Icon(Sf.nightlight_round, color: Colors.white, size: 22))),
+              ),
             ),
-          ),
-        ]),
-      ),
+            PositionedDirectional(
+              start: 18,
+              top: 12,
+              child: Transform.translate(
+                offset: Offset(0, bob),
+                child: _Face(
+                  size: 58,
+                  color: tone,
+                  child: n == 0
+                      ? const Icon(Sf.celebration_rounded, color: Colors.white, size: 26)
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(ar(n), style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800, height: 1.1)),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ]),
+        );
+      },
       foot: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Text('${hijriText(today, shift)} هـ',
             maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: softInk(context), fontWeight: FontWeight.w700, height: 1.5)),

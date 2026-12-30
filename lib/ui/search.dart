@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import '../services/mic_once.dart';
 
 import '../data/browse_data.dart';
 import '../data/gharib.dart';
@@ -159,7 +160,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     if (!_sttReady) {
       try {
-        _sttReady = await _stt.initialize(
+        _sttReady = await _stt.ready(
           onError: (e) {
             if (mounted) setState(() => listening = false);
           },

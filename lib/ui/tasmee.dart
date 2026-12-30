@@ -5,6 +5,7 @@ import 'page_route.dart';
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import '../services/mic_once.dart';
 
 import '../data/layout.dart';
 import '../data/quran.dart';
@@ -92,6 +93,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   int idx = 0;
   bool ready = false;
   bool on = false; // the user wants listening
+
+  /// The word expected when the microphone last opened: the listener loses the beginning of the first word it
+  /// hears, and that word is not blamed for it (see the matcher).
+  String? _leadKey;
 
   // The bars over the page, as in the mushaf: a touch anywhere on the page shows them and hides them, and once
   // he begins to recite they rest in sight for the mushaf's own time, then leave him the whole page.
@@ -578,7 +583,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       if (pick == null) return;
     }
     if (!ready) {
-      ready = await _stt.initialize(
+      ready = await _stt.ready(
         onError: (e) {
           if (mounted) setState(() => listening = false);
           _relisten();
@@ -620,6 +625,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       heard = '';
       _done = '';
       if (OfflineAsr.I.running) return; // the microphone is already open: go on with the new page
+      _leadKey = idx < words.length ? words[idx].key : null;
       await OfflineAsr.I.use(_kind);
       final e = await OfflineAsr.I.start((t, fin, faint) {
         if (!mounted || !on) return;
@@ -645,6 +651,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       return;
     }
+    _leadKey = idx < words.length ? words[idx].key : null;
     try {
       await _stt.listen(
         onResult: (r) {
@@ -715,6 +722,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           }
           idx = p;
           _startKey = words[p].key;
+          _leadKey = _startKey;
           _begun = true;
           _lastProg = DateTime.now();
           _rebase();
@@ -754,6 +762,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       junk: settle && _peak > _junk ? _peak : _junk,
       seen: _seen,
       fresh: !_begun && !widget.follow,
+      lead: _leadKey,
     );
     final i = out.idx;
     final st = out.state;

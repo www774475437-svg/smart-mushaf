@@ -1309,6 +1309,18 @@ Future<void> openWatchFull(BuildContext context, {GlobalKey? from}) {
   }
 
   final start = src();
+  final view = View.of(context);
+  if ((view.physicalSize / view.devicePixelRatio).shortestSide < 600) {
+    // a phone turns its own screen for this page: the page comes under a short black and the picture shows when the
+    // screen has turned, so there is one turning to see, the phone's (see [_WatchFullState])
+    return Navigator.of(context).push(PageRouteBuilder<void>(
+      opaque: false,
+      transitionDuration: const Duration(milliseconds: 150),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, __, ___) => const _WatchFull(),
+      transitionsBuilder: (context, anim, __, child) => FadeTransition(opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut), child: child),
+    ));
+  }
   return Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: Duration(milliseconds: start == null ? 280 : 520),
@@ -1367,6 +1379,19 @@ class _WatchFullState extends State<_WatchFull> {
   /// picture alone is turned as before.
   bool _turnsScreen = false;
 
+  /// The phone stood upright when this page came: it stands so again when the page goes, even with the phone's own
+  /// turning locked (it used to stay on its side then, 2026-12-30).
+  bool _upright = false;
+
+  /// The picture is in sight. On a phone it waits, under black, until the screen has turned, and goes under black
+  /// again before the screen turns back: so the only turning seen is the phone's own, once in and once out. (It used
+  /// to be turned by the app first and by the phone after it, which was three turns and a stretched picture.)
+  bool _shown = false, _began = false, _leaving = false, _gone = false;
+  Timer? _wait;
+
+  /// Each coming and going of this page has its number, so a late word of an earlier one changes nothing.
+  static int _seq = 0;
+
   /// As the app was before this page: free to follow the phone wherever its settings allow.
   static void _release() => SystemChrome.setPreferredOrientations(const []);
 
@@ -1374,28 +1399,87 @@ class _WatchFullState extends State<_WatchFull> {
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    // this page comes into being when its way in has ended (the picture grows and turns first),
-    // so the screen turns only after that, and nothing jumps on the way
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if (!_began) {
+      _began = true;
       final v = View.of(context);
       final shortest = (v.physicalSize / v.devicePixelRatio).shortestSide;
-      if (shortest >= 600) return;
-      _turnsScreen = true;
-      // the picture takes the whole of the turned screen, edge to edge, as in YouTube
-      wholeScreen.value++;
-      SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeRight, DeviceOrientation.landscapeLeft]);
-      // upright again as soon as the way back begins, so the page returns standing
-      ModalRoute.of(context)?.animation?.addStatusListener((st) {
-        if (st == AnimationStatus.reverse && _turnsScreen) _release();
-      });
-    });
+      if (shortest < 600) {
+        _turnsScreen = true;
+        _upright = size.height > size.width;
+        _seq++;
+        SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeRight, DeviceOrientation.landscapeLeft]);
+        // the picture takes the whole of the turned screen, edge to edge, as in YouTube
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) wholeScreen.value++;
+        });
+        if (_upright) {
+          // a phone that will not turn (it happens) is not left under black: the picture comes turned, as on a tablet
+          _wait = Timer(const Duration(milliseconds: 900), () {
+            if (mounted && !_shown && !_leaving) setState(() => _shown = true);
+          });
+        } else {
+          _shown = true;
+        }
+      } else {
+        _shown = true;
+      }
+    }
+    // the screen has turned: the picture comes
+    if (_turnsScreen && !_leaving && !_shown && size.width > size.height) {
+      _wait?.cancel();
+      _shown = true;
+    }
+    // on the way out the screen stands upright again: the page goes
+    if (_leaving && _upright && size.height > size.width) WidgetsBinding.instance.addPostFrameCallback((_) => _pop());
+  }
+
+  /// The way out, by its button, by the phone's own way back, or by two touches.
+  void _leave() {
+    if (_leaving || _gone) return;
+    if (!_turnsScreen) {
+      _pop();
+      return;
+    }
+    _leaving = true;
+    setState(() => _shown = false);
+    _wait?.cancel();
+    if (_upright) {
+      SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+      // should the screen not tell of its turning, the page goes all the same
+      _wait = Timer(const Duration(milliseconds: 800), _pop);
+    } else {
+      _wait = Timer(const Duration(milliseconds: 160), _pop);
+    }
+  }
+
+  void _pop() {
+    if (_gone || !mounted) return;
+    _gone = true;
+    _wait?.cancel();
+    Navigator.of(context).pop();
   }
 
   @override
   void dispose() {
+    _wait?.cancel();
     if (_turnsScreen) {
-      _release();
+      final mine = ++_seq;
+      if (_upright) {
+        // taken away some other way than its own: upright all the same
+        if (!_leaving) SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+        // free again once it stands, unless the whole screen was opened anew meanwhile
+        Future.delayed(const Duration(milliseconds: 700), () {
+          if (_seq == mine) _release();
+        });
+      } else {
+        _release();
+      }
       // after this frame: nothing may be rebuilt while the page is being taken away
       Future.microtask(() => wholeScreen.value = (wholeScreen.value - 1).clamp(0, 99));
     }
@@ -1408,15 +1492,24 @@ class _WatchFullState extends State<_WatchFull> {
     keepBarAway(context);
     final size = MediaQuery.sizeOf(context);
     final turn = size.height > size.width;
+    // The buttons keep clear of the phone's rounded corners, its camera and the line at its foot; the picture itself
+    // still fills the screen to its edges. Read from the screen itself, since the page is drawn edge to edge. Where
+    // the picture alone is turned, the screen's sides are the picture's top and bottom.
+    final vp = MediaQueryData.fromView(View.of(context)).viewPadding;
+    final raw = turn ? EdgeInsets.fromLTRB(vp.top, vp.right, vp.bottom, vp.left) : vp;
+    final side = _turnsScreen ? 22.0 : 8.0;
+    final safe = EdgeInsets.fromLTRB(math.max(raw.left, side), math.max(raw.top, 2), math.max(raw.right, side), math.max(raw.bottom, 4));
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final body = LayoutBuilder(builder: (context, c) {
       final paneW = (c.maxWidth * 0.42).clamp(300.0, 460.0);
       return Stack(fit: StackFit.expand, children: [
         StageOverlay(
           full: true,
           locked: stageLocked,
+          inset: safe,
           stage: const WatchStage(full: true),
-          onDown: () => Navigator.of(context).maybePop(),
-          onExpand: () => Navigator.of(context).maybePop(),
+          onDown: _leave,
+          onExpand: _leave,
           onSettings: () => setState(() => _side = 'settings'),
           onTafsir: () => setState(() => _side = 'tafsir'),
         ),
@@ -1424,9 +1517,9 @@ class _WatchFullState extends State<_WatchFull> {
         AnimatedPositionedDirectional(
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutCubic,
-          top: 10,
-          bottom: 2,
-          end: _side == null ? -paneW - 20 : 6,
+          top: 10 + safe.top,
+          bottom: 2 + safe.bottom,
+          end: _side == null ? -paneW - 20 - safe.horizontal : 6 + (rtl ? safe.left : safe.right),
           width: paneW,
           child: _side == null
               ? const SizedBox.shrink()
@@ -1447,9 +1540,20 @@ class _WatchFullState extends State<_WatchFull> {
         ),
       ]);
     });
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: turn ? RotatedBox(quarterTurns: 1, child: body) : body,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _leave();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: AnimatedOpacity(
+          opacity: _shown ? 1 : 0,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          child: turn ? RotatedBox(quarterTurns: 1, child: body) : body,
+        ),
+      ),
     );
   }
 }

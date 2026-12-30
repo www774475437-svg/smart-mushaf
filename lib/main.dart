@@ -218,6 +218,8 @@ class _Bright with WidgetsBindingObserver {
 class SmartMushafApp extends StatelessWidget {
   const SmartMushafApp({super.key});
 
+  static final ThemeData _light = buildTheme(false), _dark = buildTheme(true);
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -235,9 +237,14 @@ class SmartMushafApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          theme: buildTheme(false),
-          darkTheme: buildTheme(true),
+          // The two faces of the app are made once and kept. They used to be made anew whenever any setting
+          // changed; the app then took the new one for a different face and crossed over to it through a fifth of
+          // a second, building every page again at each frame of it: on a weak phone that was a long catch.
+          theme: _light,
+          darkTheme: _dark,
           themeMode: night ? ThemeMode.dark : ThemeMode.light,
+          // night and day change at once: a slow crossing builds the whole app again at every frame of it
+          themeAnimationDuration: Duration.zero,
           // a wide screen (iPad, an unfolded phone): the app keeps a phone's comfortable width in the middle
           navigatorKey: BarRoutes.navKey,
           navigatorObservers: [BarRoutes.I, ErrLog.nav, Hints.routes],
