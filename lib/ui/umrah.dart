@@ -143,7 +143,8 @@ class UmrahPeople {
   static Stream<List<(String, String, String)>> _kept(bool inDraw) {
     late final StreamController<List<(String, String, String)>> out;
     StreamSubscription<dynamic>? a, b;
-    var asked = false, shut = false, mine = false;
+    Timer? wait;
+    var asked = false, shut = false, mine = false, heard = false;
     void live() {
       if (shut || b != null) return;
       b = _live(inDraw).listen(out.add, onError: (_) {});
@@ -162,9 +163,14 @@ class UmrahPeople {
         mine = Cloud.I.part.isNotEmpty && Refs.joined(await SharedPreferences.getInstance());
       } catch (_) {}
       if (shut) return;
+      // the page never waits on that paper: where it says nothing for some seconds, the papers themselves are read
+      wait = Timer(const Duration(seconds: 4), () {
+        if (!heard) live();
+      });
       try {
         a = UmrahList.doc(inDraw).snapshots().listen((d) {
           if (shut) return;
+          heard = true;
           final k = UmrahList.read(d.data());
           final age = DateTime.now().millisecondsSinceEpoch - (k?.full ?? 0);
           // not there: the papers themselves are read, and one who takes part makes it for those after him
@@ -181,8 +187,12 @@ class UmrahPeople {
           b?.cancel();
           b = null;
           out.add(taken(k, inDraw));
-        }, onError: (_) => live());
+        }, onError: (_) {
+          heard = true;
+          live();
+        });
       } catch (_) {
+        heard = true;
         live();
       }
     }
@@ -191,6 +201,7 @@ class UmrahPeople {
       onListen: () => unawaited(start()),
       onCancel: () {
         shut = true;
+        wait?.cancel();
         a?.cancel();
         b?.cancel();
       },
