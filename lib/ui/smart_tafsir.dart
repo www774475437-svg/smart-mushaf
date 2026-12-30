@@ -207,8 +207,8 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                 ),
               ],
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
               children: [
                 TextButton.icon(
                   onPressed: () => MushafScreen.open(context, page),

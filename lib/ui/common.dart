@@ -394,7 +394,7 @@ class Frost extends StatefulWidget {
 class _FrostState extends State<Frost> {
   /// The coming and going of the window or sheet this pane belongs to, where it belongs to one.
   Animation<double>? _way;
-  bool _moving = false;
+  bool _moving = false, _page = false;
 
   static bool _runs(AnimationStatus s) => s == AnimationStatus.forward || s == AnimationStatus.reverse;
 
@@ -408,10 +408,12 @@ class _FrostState extends State<Frost> {
     super.didChangeDependencies();
     // a window or a sheet on its way in or out is redrawn many times a second, and frosting what lies
     // behind it each time is the heaviest drawing in the app: while it moves it wears a plain face, and
-    // takes its frost the moment it rests. Panes that belong to a page (the bars, the round buttons) are
-    // not touched by this.
+    // takes its frost the moment it rests. So does a pane at the top of a page while the page comes or goes:
+    // nothing but the page's own ground lies under it then, so its plain face is that very ground, and the
+    // change is not seen. The panes over the mushaf are given their ground by [GlassFade].
     final r = ModalRoute.of(context);
-    final a = r is PopupRoute ? r.animation : null;
+    _page = r is PageRoute;
+    final a = r is PopupRoute || (r is PageRoute && !r.isFirst && widget.dark == null) ? r!.animation : null;
     if (identical(a, _way)) return;
     _way?.removeStatusListener(_onWay);
     _way = a;
@@ -426,19 +428,92 @@ class _FrostState extends State<Frost> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+  Widget build(BuildContext context) {
+    final fade = context.dependOnInheritedWidgetOfExactType<_Fading>();
+    final moving = _moving || (fade?.moving ?? false);
+    final ground = _page ? Theme.of(context).scaffoldBackgroundColor : null;
+    return ValueListenableBuilder<bool>(
         valueListenable: Lite.on,
         child: widget.child,
         builder: (context, lite, child) {
           final night = widget.dark ?? isDark(context);
           final plain = lite
               ? (night ? const Color(0xFF242427) : const Color(0xFFF3F3F6))
-              : (_moving ? (night ? const Color(0xEB242427) : const Color(0xEBF3F3F6)) : const Color(0x00000000));
+              : (moving
+                  ? ((fade != null && fade.moving ? fade.under : null) ?? ground ?? (night ? const Color(0xEB242427) : const Color(0xEBF3F3F6)))
+                  : const Color(0x00000000));
           return ColoredBox(
             color: widget.veil ? const Color(0x00000000) : plain,
-            child: BackdropFilter(enabled: !lite && !_moving, filter: ImageFilter.blur(sigmaX: widget.sigma, sigmaY: widget.sigma), child: child),
+            child: BackdropFilter(enabled: !lite && !moving, filter: ImageFilter.blur(sigmaX: widget.sigma, sigmaY: widget.sigma), child: child),
           );
         },
+      );
+  }
+}
+
+class _Fading extends InheritedWidget {
+  final bool moving;
+  final Color? under;
+  const _Fading({required this.moving, required this.under, required super.child});
+  @override
+  bool updateShouldNotify(_Fading o) => o.moving != moving || o.under != under;
+}
+
+/// Panes of glass that come in over a page and leave it (the bars of the mushaf). Glass that is made faint
+/// cannot frost what lies behind it: the letters of the page stood sharp through the bars all the way in, and
+/// were gone at once at the end, which read as a jerk. While they come and go the panes wear [under], the
+/// colour the frost itself has over this page, so the page is covered evenly and nothing jumps; and the phone
+/// is spared the frosting of every moment on the way.
+class GlassFade extends StatefulWidget {
+  final bool show;
+
+  /// How far off its place it comes from, in its own size.
+  final Offset from;
+  final Color? under;
+  final Widget child;
+  const GlassFade({super.key, required this.show, required this.child, this.from = Offset.zero, this.under});
+  @override
+  State<GlassFade> createState() => _GlassFadeState();
+}
+
+class _GlassFadeState extends State<GlassFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 280), reverseDuration: const Duration(milliseconds: 220), value: widget.show ? 1 : 0);
+  late final Animation<double> _a = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInOut);
+  late Animation<Offset> _p = Tween(begin: widget.from, end: Offset.zero).animate(_a);
+  late bool _moving = !widget.show;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addStatusListener((s) {
+      final m = s != AnimationStatus.completed;
+      if (m != _moving && mounted) setState(() => _moving = m);
+    });
+  }
+
+  @override
+  void didUpdateWidget(GlassFade old) {
+    super.didUpdateWidget(old);
+    if (old.from != widget.from) _p = Tween(begin: widget.from, end: Offset.zero).animate(_a);
+    if (old.show != widget.show) widget.show ? _c.forward() : _c.reverse();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        ignoring: !widget.show,
+        child: SlideTransition(
+          position: _p,
+          child: RepaintBoundary(
+            child: FadeTransition(opacity: _a, child: _Fading(moving: _moving, under: widget.under, child: widget.child)),
+          ),
+        ),
       );
 }
 

@@ -557,9 +557,36 @@ Route<dynamic>? umrahRoute;
 /// face: what came of his link, the ways of sharing, the steps of sharing, those who take part passing
 /// one after another, his registration, and the conditions the developer wrote.
 class UmrahScreen extends StatefulWidget {
-  const UmrahScreen({super.key});
+  /// Opened from the bar: it comes as the other sections come, whole and at once as it was left, with no piece
+  /// of it rising into its place by itself.
+  final bool section;
+  const UmrahScreen({super.key, this.section = false});
   @override
   State<UmrahScreen> createState() => _UmrahScreenState();
+}
+
+/// For one who has joined: his card's numbers, as this phone last knew them, are read while the app is at rest,
+/// and the picture of the House is opened, so that the first coming to the page is whole as well.
+Future<void> warmUmrah(BuildContext context) async {
+  try {
+    if (!Lite.on.value) unawaited(precacheImage(const AssetImage('assets/images/kaaba.webp'), context));
+    final p = await SharedPreferences.getInstance();
+    final c = (p.getString('umrahCnt') ?? '').split(',');
+    if (_UmrahScreenState._kept != null || !Refs.joined(p) || c.length != 2) return;
+    final today = await UmrahPts.today();
+    final code = await Refs.code();
+    _UmrahScreenState._kept ??= (
+      as: p.getString('umrahName') ?? '',
+      land: p.getString('umrahLand') ?? '',
+      no: p.getInt('umrahNo') ?? 0,
+      reach: p.getBool('umrahReach') == true,
+      done: true,
+      count: (int.tryParse(c[0]) ?? 0, int.tryParse(c[1]) ?? 0),
+      pts: UmrahPts.peek ?? p.getInt('umrahPts') ?? 0,
+      today: today,
+      code: code,
+    );
+  } catch (_) {}
 }
 
 class _UmrahScreenState extends State<UmrahScreen> {
@@ -592,9 +619,35 @@ class _UmrahScreenState extends State<UmrahScreen> {
   bool _howOpen = true;
   final _sc = ScrollController();
 
+  /// What the page last showed, kept while the app is open: coming back to it, the first moment already has
+  /// it, as a section left and come back to. What is new is then asked for and corrects it, as always.
+  static ({String as, String land, int no, bool reach, bool done, (int, int)? count, int pts, (bool, bool, bool, bool, bool, bool) today, String code})? _kept;
+  void _keep() {
+    if (!_known || _loading) return;
+    _kept = (as: _as, land: _myLand, no: _no, reach: _reachSent, done: _done, count: _count, pts: _pts, today: _today, code: _code);
+  }
+
+  /// Whether he has turned to another part of the page: those come up softly, as they always did.
+  bool _turned = false;
+  Widget _rise(int i, Widget child) => widget.section && (i < 2 || !_turned) ? child : _Rise(i, child: child);
+
   @override
   void initState() {
     super.initState();
+    final k = _kept;
+    if (widget.section && k != null && k.done && UmrahPeople.peek == null) {
+      _as = k.as;
+      _myLand = k.land;
+      _no = k.no;
+      _reachSent = k.reach;
+      _done = k.done;
+      _count = k.count;
+      _pts = k.pts;
+      _today = k.today;
+      _code = k.code;
+      _known = true;
+      _loading = false;
+    }
     Cloud.I.addListener(_again);
     PromoStore.I.addListener(_again);
     umrahShown++;
@@ -610,6 +663,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
 
   @override
   void dispose() {
+    _keep();
     Cloud.I.removeListener(_again);
     PromoStore.I.removeListener(_again);
     umrahShown = math.max(0, umrahShown - 1);
@@ -1850,9 +1904,12 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                _Rise(0, child: _scoreCard()),
+                _rise(0, _scoreCard()),
                 const SizedBox(height: 14),
-                _Rise(1, child: Seg<int>(values: const [0, 2, 3], selected: _tab, label: (i) => const ['مشاركتي', '', 'الجوائز', 'المشاركون'][i], onChanged: (i) => setState(() => _tab = i))),
+                _rise(1, Seg<int>(values: const [0, 2, 3], selected: _tab, label: (i) => const ['مشاركتي', '', 'الجوائز', 'المشاركون'][i], onChanged: (i) => setState(() {
+                          _turned = true;
+                          _tab = i;
+                        }))),
                 const SizedBox(height: 14),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
@@ -1863,7 +1920,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                   child: Column(
                     key: ValueKey(_tab),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [for (var i = 0; i < part.length; i++) _Rise(i + 2, child: part[i])],
+                    children: [for (var i = 0; i < part.length; i++) _rise(i + 2, part[i])],
                   ),
                 ),
               ]),
@@ -1913,6 +1970,12 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
   /// The number shown, how long it takes to climb there, and the asking for the new number.
   int _shown = 0;
   Duration _climb = const Duration(milliseconds: 1100);
+
+  /// The names and the number as they last stood, while the app is open: opened again they are there at once,
+  /// and the number does not climb anew from nothing.
+  static List<(String, String)> _lastL = const [];
+  static int _lastN = 0, _lastI = 0;
+  int _begin = 0;
   static const _every = 45;
   Timer? _poll;
   int _still = 0;
@@ -1978,13 +2041,22 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
       _beat.forward(from: 0);
     });
     UmrahPeople.own.addListener(_mineToo);
+    final again = _lastL.isNotEmpty && UmrahPeople.peek == null;
+    if (again) {
+      _l = _lastL;
+      _i = _lastI;
+      _shown = _begin = _lastN;
+      if (_l.length > _rows) _beat.forward(from: 0);
+    }
     UmrahPeople.latest().then((l) {
       if (!mounted || l.isEmpty) return;
-      setState(() {
-        _l = l.reversed.toList();
-        _shown = UmrahPeople.total ?? 0;
-      });
-      if (l.length > _rows) _beat.forward(from: 0);
+      if (!again) {
+        setState(() {
+          _l = l.reversed.toList();
+          _shown = UmrahPeople.total ?? 0;
+        });
+        if (l.length > _rows) _beat.forward(from: 0);
+      }
       if (UmrahPeople.peek == null) {
         _poll = Timer.periodic(const Duration(seconds: _every), (_) => _ask());
         Timer(const Duration(seconds: 3), _ask);
@@ -1995,6 +2067,11 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
   @override
   void dispose() {
     UmrahPeople.own.removeListener(_mineToo);
+    if (_l.isNotEmpty && _shown > 0) {
+      _lastL = _l;
+      _lastN = _shown;
+      _lastI = _i;
+    }
     _poll?.cancel();
     _beat.dispose();
     super.dispose();
@@ -2064,7 +2141,7 @@ class _JoinersState extends State<_Joiners> with SingleTickerProviderStateMixin 
           ),
           const SizedBox(width: 8),
           TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: all.toDouble()),
+            tween: Tween(begin: _begin.toDouble(), end: all.toDouble()),
             duration: _climb,
             curve: _climb.inSeconds > 2 ? Curves.linear : Curves.easeOutCubic,
             builder: (_, v, __) => Text(umrahNum(v.round()),

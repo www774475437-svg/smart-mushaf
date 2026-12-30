@@ -17,6 +17,7 @@ import '../services/settings.dart';
 import '../services/offline_asr.dart';
 import '../services/mutashabih.dart';
 import '../services/recite_matcher.dart';
+import '../services/rate_ask.dart';
 import '../services/store.dart';
 import 'browse_kit.dart' show brownOf, softInk;
 import 'common.dart';
@@ -1271,7 +1272,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           ),
         );
       },
-    );
+    ).then((_) {
+      // a recitation finished well, once he has read its count and closed it
+      if (done && pct >= 90) RateAsk.joy();
+    });
   }
 
   Widget _dlRow(Color green) => _dl != null

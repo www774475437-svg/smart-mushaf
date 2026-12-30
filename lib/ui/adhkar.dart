@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../data/browse_data.dart';
 import '../data/quran.dart';
 import '../services/day_store.dart';
+import '../services/rate_ask.dart';
 import '../services/umrah_pts.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
@@ -329,6 +330,7 @@ class _DhikrScreenState extends State<DhikrScreen> {
     }
     // the Umrah contest: the remembrances of the morning and evening said whole, each by his own presses
     if (widget.cat.id == 0) UmrahPts.earn(adhkarSaid: true);
+    if (items.length > 1) RateAsk.joy();
     final ds = DayStore.I;
     final k = widget.dayKey ?? (widget.cat.id == 0 ? (DateTime.now().hour < 12 ? 'adhkarM' : 'adhkarE') : null);
     if (k == null || !ds.items.contains(k) || ds.isDone(k)) return;

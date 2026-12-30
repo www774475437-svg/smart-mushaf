@@ -62,7 +62,10 @@ class _TasbihScreenState extends State<TasbihScreen> {
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('المسبحة'))),
       body: SafeArea(
-        child: Column(children: [
+        child: LayoutBuilder(builder: (context, room) {
+          // a short phone gets a smaller ring, so that nothing under it is cut
+          final side = (room.maxHeight - 330).clamp(140.0, 250.0);
+          return Column(children: [
           SizedBox(
             height: 46,
             child: ListView(
@@ -100,6 +103,9 @@ class _TasbihScreenState extends State<TasbihScreen> {
           GestureDetector(
             onTap: _tap,
             child: SizedBox(
+              width: side,
+              height: side,
+              child: FittedBox(child: SizedBox(
               width: 250,
               height: 250,
               child: Stack(alignment: Alignment.center, children: [
@@ -130,6 +136,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                   ]),
                 ),
               ]),
+              )),
             ),
           ),
           const SizedBox(height: 14),
@@ -178,7 +185,8 @@ class _TasbihScreenState extends State<TasbihScreen> {
               ),
             ]),
           ),
-        ]),
+          ]);
+        }),
       ),
     );
   }

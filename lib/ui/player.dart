@@ -627,9 +627,9 @@ class _Listen extends StatelessWidget {
         const _Scrub(),
         const SizedBox(height: 10),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          round(CupertinoIcons.goforward_10, () => skip(-10), size: 23, tip: 'ارجع 10 ثوان'),
-          round(CupertinoIcons.forward_end_fill, () => _stepSurah(-1), size: 21, tip: 'السورة السابقة'),
-          round(CupertinoIcons.forward_fill, a.previous, size: 27, tip: 'الآية السابقة'),
+          Flexible(child: round(CupertinoIcons.goforward_10, () => skip(-10), size: 23, tip: 'ارجع 10 ثوان')),
+          Flexible(child: round(CupertinoIcons.forward_end_fill, () => _stepSurah(-1), size: 21, tip: 'السورة السابقة')),
+          Flexible(child: round(CupertinoIcons.forward_fill, a.previous, size: 27, tip: 'الآية السابقة')),
           Pulse(
             low: 0.92,
             child: GestureDetector(
@@ -651,9 +651,9 @@ class _Listen extends StatelessWidget {
               ))),
             ),
           ),
-          round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية'),
-          round(CupertinoIcons.backward_end_fill, () => _stepSurah(1), size: 21, tip: 'السورة التالية'),
-          round(CupertinoIcons.gobackward_10, () => skip(10), size: 23, tip: 'تقدّم 10 ثوان'),
+          Flexible(child: round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية')),
+          Flexible(child: round(CupertinoIcons.backward_end_fill, () => _stepSurah(1), size: 21, tip: 'السورة التالية')),
+          Flexible(child: round(CupertinoIcons.gobackward_10, () => skip(10), size: 23, tip: 'تقدّم 10 ثوان')),
         ]),
         const SizedBox(height: 22),
         // the controls: one pane of glass, not a box for each
@@ -858,9 +858,9 @@ class _Watch extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            round(CupertinoIcons.goforward_10, () => skip(-10), size: 23, tip: 'ارجع 10 ثوان'),
-            round(CupertinoIcons.forward_end_fill, () => _stepSurah(-1), size: 21, tip: 'السورة السابقة'),
-            round(CupertinoIcons.forward_fill, a.previous, size: 27, tip: 'الآية السابقة'),
+            Flexible(child: round(CupertinoIcons.goforward_10, () => skip(-10), size: 23, tip: 'ارجع 10 ثوان')),
+            Flexible(child: round(CupertinoIcons.forward_end_fill, () => _stepSurah(-1), size: 21, tip: 'السورة السابقة')),
+            Flexible(child: round(CupertinoIcons.forward_fill, a.previous, size: 27, tip: 'الآية السابقة')),
             Pulse(
               low: 0.92,
               child: GestureDetector(
@@ -882,9 +882,9 @@ class _Watch extends StatelessWidget {
                 ))),
               ),
             ),
-            round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية'),
-            round(CupertinoIcons.backward_end_fill, () => _stepSurah(1), size: 21, tip: 'السورة التالية'),
-            round(CupertinoIcons.gobackward_10, () => skip(10), size: 23, tip: 'تقدّم 10 ثوان'),
+            Flexible(child: round(CupertinoIcons.backward_fill, a.next, size: 27, tip: 'الآية التالية')),
+            Flexible(child: round(CupertinoIcons.backward_end_fill, () => _stepSurah(1), size: 21, tip: 'السورة التالية')),
+            Flexible(child: round(CupertinoIcons.gobackward_10, () => skip(10), size: 23, tip: 'تقدّم 10 ثوان')),
           ]),
         );
       }),
@@ -1296,9 +1296,16 @@ class _StageBoxState extends State<_StageBox> {
 Future<void> openWatchFull(BuildContext context, {GlobalKey? from}) {
   HapticFeedback.selectionClick();
   Rect? src() {
-    final box = from?.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
+    // the page it came out of may be gone by the time it closes
+    final c = from?.currentContext;
+    if (c == null || !c.mounted) return null;
+    try {
+      final box = c.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+      return box.localToGlobal(Offset.zero) & box.size;
+    } catch (_) {
+      return null;
+    }
   }
 
   final start = src();

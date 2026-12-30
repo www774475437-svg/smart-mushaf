@@ -16,8 +16,18 @@ class AppSettings extends ChangeNotifier {
   static final AppSettings I = AppSettings._();
   late SharedPreferences _p;
 
+  /// Whether what is kept has been read.
+  static bool ready = false;
+
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
+    ready = true;
+    // the recitation going on by itself from a surah to the next is turned on for all, once (2026-12-29);
+    // whoever turns it off after this, off it stays
+    if (numOf('contOn') == 0) {
+      putNum('contOn', 1);
+      if (_p.getBool('continueNext') == false) await _p.setBool('continueNext', true);
+    }
   }
 
   void _set(String k, Object v) {

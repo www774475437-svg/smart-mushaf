@@ -42,7 +42,7 @@ class _SpinState extends State<_Spin> with SingleTickerProviderStateMixin {
 }
 
 void main() {
-  testWidgets('a section behind rests, and wakes when shown', (t) async {
+  testWidgets('the ornaments of the cards stand still', (t) async {
     Lite.on.value = false;
     Widget app(int i, bool rest) => Directionality(
           textDirection: TextDirection.rtl,
@@ -51,30 +51,16 @@ void main() {
             rest ? const TickerMode(enabled: false, child: _Spin()) : const _Spin(),
           ]),
         );
-    // as it was: the hidden section's motion asks for frame after frame
-    await t.pumpWidget(app(0, false));
-    await t.pump(const Duration(milliseconds: 100));
-    expect(SchedulerBinding.instance.transientCallbackCount, greaterThan(0));
-    // as it is now: nothing asks for a frame
-    await t.pumpWidget(app(0, true));
-    await t.pump(const Duration(milliseconds: 100));
-    expect(SchedulerBinding.instance.transientCallbackCount, 0);
-    // shown again, it moves
-    await t.pumpWidget(app(1, false));
-    await t.pump(const Duration(milliseconds: 100));
-    expect(SchedulerBinding.instance.transientCallbackCount, greaterThan(0));
-    final st = t.state<_SpinState>(find.byType(_Spin));
-    final was = st.c.value;
-    await t.pump(const Duration(milliseconds: 300));
-    expect(st.c.value, isNot(was));
-    // the light way holds the endless motion still, and lets it go again
-    Lite.on.value = true;
-    await t.pump(const Duration(milliseconds: 100));
-    expect(st.c.isAnimating, isFalse);
-    expect(SchedulerBinding.instance.transientCallbackCount, 0);
+    // the ornaments of the cards stand still on every phone: nothing asks for a frame, shown or behind
+    for (final lite in [false, true]) {
+      Lite.on.value = lite;
+      for (final (i, rest) in [(0, false), (0, true), (1, false)]) {
+        await t.pumpWidget(app(i, rest));
+        await t.pump(const Duration(milliseconds: 100));
+        expect(SchedulerBinding.instance.transientCallbackCount, 0);
+      }
+    }
     Lite.on.value = false;
-    await t.pump(const Duration(milliseconds: 100));
-    expect(st.c.isAnimating, isTrue);
     await t.pumpWidget(const SizedBox());
   });
 

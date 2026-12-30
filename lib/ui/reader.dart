@@ -16,7 +16,6 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
-import '../services/lite.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
 import '../services/notify.dart';
@@ -819,17 +818,14 @@ class _MushafScreenState extends State<MushafScreen> {
                   top: MediaQuery.of(context).padding.top + 62,
                   left: 14,
                   right: 14,
-                  child: IgnorePointer(
-                    ignoring: !bars,
-                    child: AnimatedOpacity(
-                      opacity: bars ? 1 : 0,
-                      duration: const Duration(milliseconds: 220),
-                      child: HintCard(
-                        id: _hint!,
-                        text: _hints[_hint!]!,
-                        icon: _hint == 'book_pinch' ? Sf.pinch_rounded : Sf.touch_app_rounded,
-                        onClose: () => setState(() => _hint = null),
-                      ),
+                  child: GlassFade(
+                    show: bars,
+                    under: _under(col),
+                    child: HintCard(
+                      id: _hint!,
+                      text: _hints[_hint!]!,
+                      icon: _hint == 'book_pinch' ? Sf.pinch_rounded : Sf.touch_app_rounded,
+                      onClose: () => setState(() => _hint = null),
                     ),
                   ),
                 ),
@@ -855,11 +851,9 @@ class _MushafScreenState extends State<MushafScreen> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: IgnorePointer(
-                  ignoring: bars,
-                  child: AnimatedOpacity(
-                    opacity: bars ? 0 : 1,
-                    duration: const Duration(milliseconds: 200),
+                child: GlassFade(
+                    show: !bars,
+                    under: _under(col),
                     child: SafeArea(
                       top: false,
                       child: Padding(
@@ -898,7 +892,6 @@ class _MushafScreenState extends State<MushafScreen> {
                         ]),
                       ),
                     ),
-                  ),
                 ),
               ),
             ],
@@ -1360,15 +1353,10 @@ class _MushafScreenState extends State<MushafScreen> {
       top: 0,
       left: 0,
       right: 0,
-      child: IgnorePointer(
-        ignoring: !bars,
-        child: AnimatedSlide(
-          offset: bars ? Offset.zero : const Offset(0, -0.35),
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-          child: AnimatedOpacity(
-          opacity: bars ? 1 : 0,
-          duration: const Duration(milliseconds: 220),
+      child: GlassFade(
+          show: bars,
+          from: const Offset(0, -0.35),
+          under: _under(col),
           child: SafeArea(
             bottom: false,
             child: Padding(
@@ -1463,26 +1451,22 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
           ),
-          ),
-        ),
       ),
     );
   }
 
   bool get st_night => AppSettings.I.theme == ReadTheme.night;
 
+  /// The colour the page has under frosted glass: its paper with the ink of its letters spread in it.
+  Color _under(PageColors col) => Color.lerp(col.bg, col.text, st_night ? 0.05 : 0.10)!;
+
   Widget _bottomArea(PageColors col) {
     final ic = accentOf(st_night);
-    return AnimatedSlide(
-      // it sinks softly away with the top line, and rises again with it
-      offset: bars ? Offset.zero : const Offset(0, 0.12),
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-      child: IgnorePointer(
-      ignoring: !bars,
-      child: AnimatedOpacity(
-        opacity: bars ? 1 : 0,
-        duration: const Duration(milliseconds: 200),
+    return GlassFade(
+        // it sinks softly away with the top line, and rises again with it
+        show: bars,
+        from: const Offset(0, 0.12),
+        under: _under(col),
         // on a tablet the player, the slider and the bar keep the width they have on a phone, in the middle
         child: Align(
           alignment: Alignment.bottomCenter,
@@ -1609,8 +1593,6 @@ class _MushafScreenState extends State<MushafScreen> {
         ),
           ),
         ),
-      ),
-    ),
     );
   }
 
