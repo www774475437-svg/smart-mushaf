@@ -728,6 +728,39 @@ class AudioCtl extends ChangeNotifier {
     }
   }
 
+  bool _clipOn = false;
+
+  /// A recording kept on the phone (the children's lessons), heard to its end. False when it could not be, or when
+  /// something else took its place.
+  Future<bool> clipFile(String path, {Duration limit = const Duration(seconds: 40)}) async {
+    try {
+      if (active) await stop();
+      _queue = [];
+      _continue = false;
+      _timing = null;
+      await player.setLoopMode(LoopMode.off);
+      await player.setSpeed(1.0);
+      await player.setAudioSource(AudioSource.uri(Uri.file(path), tag: MediaItem(id: 'clip:${_tagN++}', title: 'وضع الأطفال', album: 'تبيان القرآن')));
+      _clipOn = true;
+      await player.play().timeout(limit);
+      final whole = _clipOn;
+      _clipOn = false;
+      await player.stop();
+      return whole;
+    } catch (_) {
+      _clipOn = false;
+      return false;
+    }
+  }
+
+  Future<void> clipStop() async {
+    if (!_clipOn) return;
+    _clipOn = false;
+    try {
+      await player.stop();
+    } catch (_) {}
+  }
+
   /// The whole adhan of a muezzin, from the library, for hearing him before choosing him.
   Future<bool> playAdhan(String id, String name) async {
     try {
