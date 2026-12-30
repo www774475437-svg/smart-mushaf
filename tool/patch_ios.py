@@ -769,6 +769,9 @@ class StageChannel: NSObject, FlutterPlugin {
     case "cancel":
       session?.cancelExport()
       result(true)
+    case "mirrored":
+      // the phone's screen is shown on another one now
+      DispatchQueue.main.async { result(UIScreen.screens.count > 1) }
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -781,7 +784,9 @@ class StageChannel: NSObject, FlutterPlugin {
     let p = picker ?? AVRoutePickerView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
     p.alpha = 0.02
     p.isUserInteractionEnabled = false
-    if #available(iOS 13.0, *) { p.prioritizesVideoDevices = true }
+    // the voice alone goes this way. Asked for as a video, a computer or a television opened an empty page for a
+    // picture that never came; the picture goes by the phone's own mirroring of its screen (see showScreens in Dart)
+    if #available(iOS 13.0, *) { p.prioritizesVideoDevices = false }
     if p.superview == nil { root.addSubview(p) }
     picker = p
     for v in p.subviews {

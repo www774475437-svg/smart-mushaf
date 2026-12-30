@@ -213,7 +213,7 @@ class StageOverlayState extends State<StageOverlay> {
                     toast(context, tr(v ? 'التشغيل التلقائي مفعّل' : 'التشغيل التلقائي متوقف'));
                   }),
                   const SizedBox(width: 4),
-                  if (airplay) _mark(CupertinoIcons.tv, StageExport.route, size: 22, tip: 'عرض على شاشة أخرى'),
+                  if (airplay) _mark(CupertinoIcons.tv, () => showScreens(context), size: 22, tip: 'عرض على شاشة أخرى'),
                   _mark(CupertinoIcons.gear_alt, widget.onSettings, size: 23, tip: 'الإعدادات'),
                 ]),
               ),
@@ -470,6 +470,105 @@ class _StageSettingsListState extends State<StageSettingsList> {
         const SizedBox(height: 8),
       ]),
     );
+  }
+}
+
+/// The two ways to another screen. What is watched is drawn by the app on the phone itself, so it reaches a
+/// television or a computer as the phone's own screen does, by the phone's mirroring, which no app may turn on
+/// for its reader: the way to it is told here in three steps, and the pane says when the picture has reached it.
+/// The voice alone may be sent from here.
+Future<void> showScreens(BuildContext context) => showGlassPanel<void>(
+      context,
+      builder: (c) => SafeArea(top: false, bottom: false, child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 16), child: ScreensPane(onClose: () => Navigator.of(c).maybePop()))),
+    );
+
+class ScreensPane extends StatefulWidget {
+  final VoidCallback onClose;
+
+  /// For the pictures of the app's pages.
+  final bool? peek;
+  const ScreensPane({super.key, required this.onClose, this.peek});
+  @override
+  State<ScreensPane> createState() => _ScreensPaneState();
+}
+
+class _ScreensPaneState extends State<ScreensPane> {
+  Timer? _look;
+  late bool _there = widget.peek ?? false;
+
+  Future<void> _see() async {
+    final m = await StageExport.mirrored();
+    if (mounted && m != _there) setState(() => _there = m);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.peek != null) return;
+    _see();
+    _look = Timer.periodic(const Duration(seconds: 1), (_) => _see());
+  }
+
+  @override
+  void dispose() {
+    _look?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final soft = softInk(context);
+    const green = Color(0xFF2E8B63);
+    Widget step(int n, String t) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: ink.withValues(alpha: 0.08)),
+              child: Text('$n', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: ink, height: 1.2)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(tr(t), style: TextStyle(fontSize: 14.5, height: 1.6, color: ink))),
+          ]),
+        );
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr('الصورة والصوت على شاشة أخرى'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink)),
+      if (_there)
+        Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 4),
+          child: Row(children: [
+            const Icon(Sf.check_circle_rounded, color: green, size: 24),
+            const SizedBox(width: 10),
+            Expanded(child: Text(tr('الصورة تظهر الآن على الشاشة الأخرى. اقلب هاتفك على جنبه لتملأها.'), style: TextStyle(fontSize: 14.5, height: 1.6, color: ink))),
+          ]),
+        )
+      else ...[
+        step(1, 'افتح مركز التحكم: اسحب من أعلى الشاشة عند البطارية إلى أسفل.'),
+        step(2, 'اضغط «انعكاس الشاشة»: مربّعان أحدهما فوق الآخر.'),
+        step(3, 'اختر التلفاز أو الحاسوب، ثم ارجع إلى هنا واقلب هاتفك على جنبه.'),
+      ],
+      const SizedBox(height: 16),
+      Divider(height: 1, color: ink.withValues(alpha: 0.10)),
+      const SizedBox(height: 12),
+      Text(tr('الصوت وحده'), style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink)),
+      const SizedBox(height: 2),
+      Text(tr('إلى سماعة أو تلفاز، والصورة تبقى في هاتفك'), style: TextStyle(fontSize: 13, height: 1.6, color: soft)),
+      const SizedBox(height: 10),
+      SoftButton(
+        label: tr('اختر السماعة'),
+        icon: CupertinoIcons.speaker_2,
+        height: 46,
+        soft: true,
+        onTap: () {
+          widget.onClose();
+          // the pane goes first, then the phone's own list comes
+          Future.delayed(const Duration(milliseconds: 360), StageExport.route);
+        },
+      ),
+    ]);
   }
 }
 

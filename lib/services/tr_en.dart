@@ -2858,4 +2858,12 @@ const Map<String, String> kEnMore = {
   'منذ بدأت مع تبيان': 'Since you began with Tibyan',
   'نحو': 'About',
   'هذه الأرقام من هاتفك وحده، ولا يراها أحد حتى تشاركها أنت.': 'These numbers are from your phone alone; no one sees them until you share them.',
+  'الصورة والصوت على شاشة أخرى': 'Picture and sound on another screen',
+  'الصورة تظهر الآن على الشاشة الأخرى. اقلب هاتفك على جنبه لتملأها.': 'The picture is on the other screen now. Turn your phone on its side to fill it.',
+  'افتح مركز التحكم: اسحب من أعلى الشاشة عند البطارية إلى أسفل.': 'Open Control Centre: swipe down from the top of the screen, by the battery.',
+  'اضغط «انعكاس الشاشة»: مربّعان أحدهما فوق الآخر.': 'Press “Screen Mirroring”: two overlapping rectangles.',
+  'اختر التلفاز أو الحاسوب، ثم ارجع إلى هنا واقلب هاتفك على جنبه.': 'Choose the television or computer, then come back here and turn your phone on its side.',
+  'الصوت وحده': 'Sound only',
+  'إلى سماعة أو تلفاز، والصورة تبقى في هاتفك': 'To a speaker or a television; the picture stays on your phone',
+  'اختر السماعة': 'Choose a speaker',
 };
