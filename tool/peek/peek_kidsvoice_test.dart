@@ -54,14 +54,15 @@ void main() {
     final asked = <String>[];
     // the parcels as they stand on the server
     Uint8List parcel(int k) {
-      final f = File('tool/kids/out/p$k.bin');
-      if (f.existsSync()) return f.readAsBytesSync();
       final names = kidClips().keys.where((c) => kidPackOf(c) == k).toList();
       final t = utf8.encode(jsonEncode({for (final (i, n) in names.indexed) n: [i * 4, 4]}));
       final b = BytesBuilder()..add((ByteData(4)..setUint32(0, t.length)).buffer.asUint8List())..add(t);
       for (var i = 0; i < names.length; i++) {
         b.add([1, 2, 3, i & 255]);
       }
+      // as long as the app's table says it is, or it would be taken for one cut on its way
+      final size = (jsonDecode(File('assets/kids/voice/index.json').readAsStringSync())['size'] as Map)['p$k'] as int;
+      b.add(Uint8List(size - b.length));
       return b.toBytes();
     }
 
@@ -76,6 +77,10 @@ void main() {
     expect(v.hasPack(0), isTrue, reason: 'the first parcel is inside the app');
     final st = KidsStore.I;
     final road = st.road;
+    // and every word of its lessons is in it, a recording that can be heard
+    for (final c in kidClips().keys.where((c) => kidPackOf(c) == 0)) {
+      expect(File('${dir.path}/$c.mp3').lengthSync(), greaterThan(2500), reason: c);
+    }
     // the first stages need nothing from outside
     for (final s in road.takeWhile((s) => s.kind != KidKind.habit)) {
       expect(kidPackFor(s), 0, reason: s.id);

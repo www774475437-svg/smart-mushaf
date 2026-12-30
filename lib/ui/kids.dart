@@ -1054,6 +1054,7 @@ class _TraceState extends State<_Trace> {
   final List<List<Offset>> _lines = [];
   final ValueNotifier<int> _beat = ValueNotifier(0);
   List<Offset>? _spots;
+  List<int> _piece = const [];
   Set<int> _hit = {};
   double _side = 0;
   bool _done = false, _reading = false;
@@ -1088,12 +1089,45 @@ class _TraceState extends State<_Trace> {
       final d = await im.toByteData(format: ui.ImageByteFormat.rawRgba);
       im.dispose();
       if (d == null || !mounted) return;
-      _spots = [
+      final on = <(int, int)>[
         for (var y = 0; y < n; y += 2)
           for (var x = 0; x < n; x += 2)
-            if (d.getUint8((y * n + x) * 4 + 3) > 110) Offset(x / n, y / n),
+            if (d.getUint8((y * n + x) * 4 + 3) > 110) (x, y),
       ];
+      // the letter's separate pieces, its body and each of its dots: none may be left out
+      final piece = List<int>.filled(on.length, -1), where = {for (final (k, o) in on.indexed) o: k};
+      var c0 = 0;
+      for (var k = 0; k < on.length; k++) {
+        if (piece[k] >= 0) continue;
+        final way = [k];
+        piece[k] = c0;
+        while (way.isNotEmpty) {
+          final (x, y) = on[way.removeLast()];
+          for (final dx in const [-2, 0, 2]) {
+            for (final dy in const [-2, 0, 2]) {
+              final j = where[(x + dx, y + dy)];
+              if (j != null && piece[j] < 0) {
+                piece[j] = c0;
+                way.add(j);
+              }
+            }
+          }
+        }
+        c0++;
+      }
+      _piece = piece;
+      _spots = [for (final (x, y) in on) Offset(x / n, y / n)];
     } catch (_) {}
+  }
+
+  /// Whether the finger passed over every piece of it: a letter without its dot is another letter.
+  bool _pieces() {
+    final all = <int, int>{}, got = <int, int>{};
+    for (var k = 0; k < _piece.length; k++) {
+      all[_piece[k]] = (all[_piece[k]] ?? 0) + 1;
+      if (_hit.contains(k)) got[_piece[k]] = (got[_piece[k]] ?? 0) + 1;
+    }
+    return all.entries.every((e) => (got[e.key] ?? 0) * 2 >= e.value);
   }
 
   void _at(Offset o, {bool start = false}) {
@@ -1113,7 +1147,7 @@ class _TraceState extends State<_Trace> {
         final t = len == 0 ? 0.0 : (((s - from).dx * v.dx + (s - from).dy * v.dy) / len).clamp(0.0, 1.0);
         if ((from + v * t - s).distance <= r) _hit.add(k);
       }
-      if (_hit.length * 100 >= spots.length * widget.need) {
+      if (_hit.length * 100 >= spots.length * widget.need && _pieces()) {
         _done = true;
         HapticFeedback.lightImpact();
         widget.onDone();

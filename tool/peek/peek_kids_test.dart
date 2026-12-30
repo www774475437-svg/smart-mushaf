@@ -203,6 +203,36 @@ void main() {
     }
     expect(st.miss.containsKey('w:0'), isFalse);
 
+    // a letter gone over with the finger: half of it is not enough, all of it is, and the lesson goes on
+    final ba = at((s) => s.id == 'L1');
+    await open(KidsLesson(index: ba, debugStep: 1));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await t.pump(const Duration(milliseconds: 100));
+    final pad = t.getRect(find.byType(CustomPaint).evaluate().map((e) => find.byWidget(e.widget)).firstWhere((f) => t.getSize(f).width > 250 && t.getSize(f).width == t.getSize(f).height));
+    Future<void> rub(double from, double to) async {
+      for (var y = pad.top + pad.height * from; y < pad.top + pad.height * to; y += pad.height * 0.07) {
+        final g = await t.startGesture(Offset(pad.left + 6, y));
+        for (var x = 0.1; x < 1; x += 0.1) {
+          await g.moveTo(Offset(pad.left + pad.width * x, y));
+        }
+        await g.up();
+        await t.pump(const Duration(milliseconds: 20));
+      }
+    }
+
+    await rub(0.05, 0.45);
+    expect(find.text('أحسنت'), findsNothing);
+    await save('kids_trace_half');
+    // the whole body without its dot is not the letter ba
+    await rub(0.45, 0.70);
+    expect(find.text('أحسنت'), findsNothing);
+    await rub(0.70, 0.95);
+    expect(find.text('أحسنت'), findsOneWidget);
+    await save('kids_trace_done');
+    await t.pump(const Duration(milliseconds: 900));
+    await t.pump(const Duration(milliseconds: 400));
+    expect((t.state(find.byType(KidsLesson)) as dynamic).step.kind, 'pick');
+
     // a test is passed only by its measure
     final te = at((s) => s.kind == KidKind.test);
     Future<void> sit(bool good) async {
