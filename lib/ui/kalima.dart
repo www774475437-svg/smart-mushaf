@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'package:flutter/rendering.dart' show SliverConstraints, SliverGridLayout;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -88,6 +89,20 @@ class KalimaDoor extends StatelessWidget {
       child: KalimaBanner(onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const KalimaScreen()))),
     );
   }
+}
+
+/// Two pictures beside each other, each with the room its two lines of writing need under it, on a narrow
+/// phone too.
+class _Two extends SliverGridDelegate {
+  const _Two();
+  @override
+  SliverGridLayout getLayout(SliverConstraints c) {
+    final w = (c.crossAxisExtent - 12) / 2;
+    return SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: math.max(w / 0.74, w + 55)).getLayout(c);
+  }
+
+  @override
+  bool shouldRelayout(_Two old) => false;
 }
 
 /// The face of the section, in the look of the project's own cover: its name in the project's own
@@ -301,7 +316,9 @@ class _KalimaPictureState extends State<KalimaPicture> {
                     ? IconButton(
                         tooltip: tr('أعد المحاولة'),
                         icon: Icon(Sf.refresh_rounded, color: tone),
-                        onPressed: () => setState(() => _f = KalimaStore.I.file(it)),
+                        onPressed: () => setState(() {
+                          _f = KalimaStore.I.file(it);
+                        }),
                       )
                     : SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: tone.withValues(alpha: 0.7))),
               ),
@@ -493,7 +510,7 @@ class _KalimaScreenState extends State<KalimaScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.74),
+                    gridDelegate: const _Two(),
                     delegate: SliverChildBuilderDelegate((context, i) => _tile(shown, starts[k] + i), childCount: (k + 1 < starts.length ? starts[k + 1] : shown.length) - starts[k]),
                   ),
                 ),
@@ -719,7 +736,9 @@ class _KalimaWordState extends State<_KalimaWord> {
               if (s.hasError || (s.data ?? '').isEmpty) {
                 return Column(children: [
                   Text(tr('تعذّر إحضار التفسير. تأكد من اتصال الشبكة.'), textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
-                  TextButton(onPressed: () => setState(() => _tafsir = _load()), child: Text(tr('أعد المحاولة'))),
+                  TextButton(onPressed: () => setState(() {
+                          _tafsir = _load();
+                        }), child: Text(tr('أعد المحاولة'))),
                 ]);
               }
               return Align(alignment: AlignmentDirectional.centerStart, child: SelectableText(s.data!, style: const TextStyle(fontSize: 16.5, height: 1.95)));

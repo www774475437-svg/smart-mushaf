@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'rate_ask.dart';
 
 class Bookmark {
   final int g;
@@ -319,6 +320,7 @@ class UserStore extends ChangeNotifier {
     planPos += planPer;
     planDoneDay = dayNumber();
     _save();
+    RateAsk.joy();
   }
 
   void stopPlan() {
@@ -454,6 +456,7 @@ class UserStore extends ChangeNotifier {
     if (!memorized.remove(s)) {
       memorized.add(s);
       review[s] = [0, dayNumber() + reviewSteps[0]];
+      RateAsk.joy();
     } else {
       review.remove(s);
     }
@@ -607,6 +610,7 @@ class UserStore extends ChangeNotifier {
     if (!khatmaDone.remove(day)) {
       khatmaDone.add(day);
       _khatmaCheck();
+      RateAsk.joy();
     }
     _save();
   }

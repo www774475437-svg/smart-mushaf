@@ -43,7 +43,12 @@ class _CertAskState extends State<_CertAsk> {
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb) _askCamera();
+    if (!kIsWeb) {
+      // the word before the camera is a sheet of its own: it is opened once this page stands
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _askCamera();
+      });
+    }
   }
 
   /// The camera is asked for once, after a word on why; refused, the sheet turns to the number.

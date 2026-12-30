@@ -349,7 +349,9 @@ class _AudioTafsirScreenState extends State<AudioTafsirScreen> {
                   child: Column(children: [
                     Text(tr('تعذّر جلب قائمة التفاسير. تحقق من الإنترنت.'), textAlign: TextAlign.center),
                     const SizedBox(height: 8),
-                    TextButton(onPressed: () => setState(() => _list = AudioTafsirService.list()), child: Text(tr('أعد المحاولة'))),
+                    TextButton(onPressed: () => setState(() {
+                          _list = AudioTafsirService.list();
+                        }), child: Text(tr('أعد المحاولة'))),
                   ]),
                 )
               else

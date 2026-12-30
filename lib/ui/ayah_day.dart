@@ -141,7 +141,9 @@ class _AyahDayScreenState extends State<AyahDayScreen> {
                 if (s.hasError || (s.data ?? '').isEmpty) {
                   return Column(children: [
                     Text(tr('تعذّر إحضار التفسير. تأكد من اتصال الشبكة.'), textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
-                    TextButton(onPressed: () => setState(() => _tafsir = _load()), child: Text(tr('أعد المحاولة'))),
+                    TextButton(onPressed: () => setState(() {
+                          _tafsir = _load();
+                        }), child: Text(tr('أعد المحاولة'))),
                   ]);
                 }
                 return Align(

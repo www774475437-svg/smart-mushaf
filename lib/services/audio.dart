@@ -61,7 +61,60 @@ class AudioCtl extends ChangeNotifier {
   bool _opening = false;
   int _begin() {
     _opening = true;
+    _heard = 0;
     return ++_open;
+  }
+
+  /// What comes after the surah now recited is made ready while it is recited, so one follows the other with
+  /// no waiting. The way he chose is kept to: heard from the network, only the times of the next one's ayahs
+  /// are asked for (a small thing); brought to the phone, the next one is brought too, and then the one after it.
+  int _heard = 0, _lastSec = -1;
+  bool _readying = false;
+  final Map<String, int> _tried = {};
+
+  void _tick(Duration pos) {
+    if (pos.inSeconds == _lastSec) return;
+    _lastSec = pos.inSeconds;
+    if (!active || _opening || !player.playing || customTitle != null) return;
+    // it is truly being listened to: a surah opened and closed at once brings nothing
+    if (++_heard >= 8 && _heard % 4 == 0) unawaited(_readyNext());
+  }
+
+  Future<void> _readyNext() async {
+    final r = playingReciter, s = nowSurah;
+    if (_readying || !_continue || kIsWeb || _docs.isEmpty || r == null || s == null || _part) return;
+    _readying = true;
+    try {
+      var n = s;
+      for (var i = 0; i < 2; i++) {
+        n++;
+        while (n <= 114 && !r.hasSurah(n)) {
+          n++;
+        }
+        if (n > 114) return;
+        final key = '${r.id}|$n';
+        final now = DateTime.now().millisecondsSinceEpoch;
+        // what did not come is asked for again after two minutes, not at every moment
+        final free = now - (_tried[key] ?? 0) > 120000;
+        if (way == 1) {
+          if (isSurahDownloaded(r, n)) continue;
+          // the surah heard now comes first
+          if (!free || downloads.isNotEmpty || !isSurahDownloaded(r, s)) return;
+          _tried[key] = now;
+          await downloadSurah(r, n, quiet: true);
+          return;
+        }
+        if (i > 0) return;
+        if (r.timed && free && !_timingCache.containsKey(key)) {
+          _tried[key] = now;
+          await _loadTiming(r, n);
+        }
+        return;
+      }
+    } catch (_) {
+    } finally {
+      _readying = false;
+    }
   }
 
   /// A recitation was asked for and its sound has not come yet: it is being opened or brought, or the
@@ -114,7 +167,14 @@ class AudioCtl extends ChangeNotifier {
     if (wayFixed || auto) {
       if (way == 1) {
         Future.microtask(() {
-          if (k == _open && active) bringThenPlay();
+          if (k != _open || !active) return;
+          // going on from one surah to the next nothing is waited for: it is heard from the network at once,
+          // and brought to the phone beside that
+          if (auto) {
+            if (!downloads.containsKey('${r.id}|$s')) unawaited(downloadSurah(r, s, quiet: true));
+          } else {
+            bringThenPlay();
+          }
         });
       }
       return;
@@ -206,6 +266,7 @@ class AudioCtl extends ChangeNotifier {
     player
         .createPositionStream(steps: 1 << 20, minPeriod: const Duration(milliseconds: 30), maxPeriod: const Duration(milliseconds: 50))
         .listen((pos) {
+      _tick(pos);
       final t = _timing;
       // while another recitation is being opened (its file and timings are on their way), the old sound
       // still runs: its place must not light its ayah again, nor carry the mushaf back to its page
@@ -1080,10 +1141,11 @@ class AudioCtl extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> downloadSurah(Reciter r, int s) async {
+  /// [quiet]: brought by the app itself ahead of its time; if it does not come, nothing is said of it.
+  Future<void> downloadSurah(Reciter r, int s, {bool quiet = false}) async {
     final key = '${r.id}|$s';
     if (downloads.containsKey(key) || _docs.isEmpty) return;
-    error = null;
+    if (!quiet) error = null;
     downloads[key] = 0;
     notifyListeners();
     try {
@@ -1168,7 +1230,7 @@ class AudioCtl extends ChangeNotifier {
         if (r.timed) await _loadTiming(r, s);
       }
     } catch (e) {
-      error = await _why(e, 'تعذّر تنزيل السورة');
+      if (!quiet) error = await _why(e, 'تعذّر تنزيل السورة');
     }
     downloads.remove(key);
     notifyListeners();

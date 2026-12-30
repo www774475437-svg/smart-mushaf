@@ -59,6 +59,16 @@ class StageExport extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Whether the phone's screen is shown on another screen now.
+  static Future<bool> mirrored() async {
+    if (!supported) return false;
+    try {
+      return await _ch.invokeMethod<bool>('mirrored') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void cancel() {
     _stop = true;
     if (supported) _ch.invokeMethod('cancel').catchError((_) => null);

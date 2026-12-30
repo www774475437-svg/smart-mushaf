@@ -20,7 +20,7 @@ Future<bool> explainPermission(BuildContext context, {required IconData icon, re
       final brown = brownOf(ctx);
       return SafeArea(
         top: false,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(

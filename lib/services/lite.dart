@@ -181,40 +181,12 @@ class Lite {
   }
 }
 
-/// A motion that never ends and only adorns: it runs as it always did, and stands still on a phone drawn
-/// the light way (and starts or stops at once when the light way is turned on or off). Made in the
-/// state's initState with its controller, and closed in its dispose before the controller is.
+/// An ornament of a card that used to move without end (its colours drifting, its light passing, its rings
+/// opening). Each had the screen drawn again sixty times a second for as long as it was in sight, and a phone
+/// felt it, the strong ones too; so from 2026-12-29 all of them stand still, on every phone: the card keeps
+/// its colours, its clearness and its shape. [c] stays where it stands, and is still its owner's to close.
 class Endless {
   final AnimationController c;
-  final bool reverse;
-  Endless(this.c, {this.reverse = false}) {
-    Lite.on.addListener(_set);
-    _still.addListener(_set);
-    _set();
-  }
-
-  /// While a page moves under the finger the ornaments stand still: every moment of theirs had the whole
-  /// screen drawn once more, on top of the page's own motion. They go on from where they stood a moment after.
-  static final ValueNotifier<bool> _still = ValueNotifier<bool>(false);
-  static Timer? _rest;
-  static void pageMoves() {
-    _rest?.cancel();
-    _rest = Timer(const Duration(milliseconds: 280), () => _still.value = false);
-    _still.value = true;
-  }
-
-  void _set() {
-    try {
-      if (Lite.on.value || _still.value) {
-        c.stop();
-      } else if (!c.isAnimating) {
-        c.repeat(reverse: reverse);
-      }
-    } catch (_) {}
-  }
-
-  void dispose() {
-    Lite.on.removeListener(_set);
-    _still.removeListener(_set);
-  }
+  const Endless(this.c, {bool reverse = false});
+  void dispose() {}
 }

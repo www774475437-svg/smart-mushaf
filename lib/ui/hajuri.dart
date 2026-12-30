@@ -119,7 +119,9 @@ class _HajuriTafsirScreenState extends State<HajuriTafsirScreen> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(tr('تعذّر تحميل قائمة الدروس، تأكد من الإنترنت.'), textAlign: TextAlign.center, style: const TextStyle(height: 1.7)),
                   const SizedBox(height: 14),
-                  SizedBox(width: 200, child: SoftButton(height: 48, soft: true, icon: Sf.replay_rounded, label: tr('أعد المحاولة'), onTap: () => setState(() => f = HajuriTafsir.load()))),
+                  SizedBox(width: 200, child: SoftButton(height: 48, soft: true, icon: Sf.replay_rounded, label: tr('أعد المحاولة'), onTap: () => setState(() {
+                          f = HajuriTafsir.load();
+                        }))),
                 ]),
               ),
             );

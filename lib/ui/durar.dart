@@ -1274,9 +1274,9 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                 const SizedBox(height: 10),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   if (me) ...[
-                    SizedBox(width: 170, child: SoftButton(label: tr('حرّر اسمك'), icon: Sf.edit_outlined, height: 46, onTap: _rename)),
+                    Flexible(flex: 17, child: SizedBox(width: 170, child: SoftButton(label: tr('حرّر اسمك'), icon: Sf.edit_outlined, height: 46, onTap: _rename))),
                     const SizedBox(width: 10),
-                    SizedBox(
+                    Flexible(flex: 15, child: SizedBox(
                         width: 150,
                         child: SoftButton(
                             label: tr('راسل المطوّر'),
@@ -1289,7 +1289,7 @@ class _DurarProfileScreenState extends State<DurarProfileScreen> {
                                 return;
                               }
                               Navigator.of(context).push(MaterialPageRoute(builder: (_) => Cloud.I.isDev ? const InboxScreen() : DmScreen(who: Cloud.I.uid, name: name)));
-                            })),
+                            }))),
                   ] else
                     SizedBox(width: 180, child: SoftButton(label: tr(following ? 'تتابعه' : 'متابعة'), icon: following ? Sf.check_rounded : Sf.person_add_alt_rounded, height: 46, soft: following, onTap: () => s.toggleFollow(name))),
                 ]),

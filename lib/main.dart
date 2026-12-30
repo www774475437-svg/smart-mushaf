@@ -71,16 +71,21 @@ import 'ui/help_screen.dart' show tellByShake;
 import 'ui/memorize.dart';
 import 'ui/settings_screen.dart';
 
+/// What the bar does when «الجوائز» is pressed.
+void bindUmrahTab() {
+  onUmrahTab = () {
+    // already in sight: a second press opens no second page
+    if (umrahShown > 0) return;
+    BarRoutes.navKey.currentState?.push(_SectionRoute(builder: (_) => const _SectionFade(child: UmrahScreen(section: true)))..pageName = 'UmrahScreen');
+  };
+}
+
 Future<void> main() async {
   TibyanBinding.ensure();
   // before anything of the reader's is written: is this phone new to the app? (the Umrah contest counts only new phones)
   await Refs.stamp();
   await AppSettings.I.init();
-  onUmrahTab = () {
-    // already in sight: a second press opens no second page
-    if (umrahShown > 0) return;
-    BarRoutes.navKey.currentState?.push(_SectionRoute(builder: (_) => const UmrahScreen()));
-  };
+  bindUmrahTab();
   // The interface's language. On the very first opening it is the phone's own language (Arabic
   // and English are inside the app; another language waits a moment for its pack); he changes
   // it from the top of the welcome page. Store pictures are taken in Arabic unless UILANG says otherwise.
@@ -156,6 +161,27 @@ class _SectionRoute<T> extends MaterialPageRoute<T> {
   Duration get reverseTransitionDuration => Duration.zero;
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => child;
+}
+
+/// The same coming in as the sections have when the bar goes from one to another: from a third of its strength
+/// to the whole, over the ground of the app.
+class _SectionFade extends StatefulWidget {
+  final Widget child;
+  const _SectionFade({required this.child});
+  @override
+  State<_SectionFade> createState() => _SectionFadeState();
+}
+
+class _SectionFadeState extends State<_SectionFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 190), value: 0.3)..forward();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(color: Theme.of(context).scaffoldBackgroundColor, child: FadeTransition(opacity: _c, child: widget.child));
 }
 
 class _Bright with WidgetsBindingObserver {
@@ -344,6 +370,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // a phone the parent locked on the children's road opens on it
+      RateAsk.child = () => KidsStore.I.locked;
       KidsStore.I.load().then((_) {
         if (mounted) openKidsIfLocked(context);
       });
@@ -369,6 +396,10 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         // the developer's word after he begins «ميدان الحفظ» anew, once, to those who took part before
         Future.delayed(const Duration(seconds: 7), () {
           if (mounted && !carModeOpen) arenaAnewTell(context);
+        });
+        // the prizes' page made ready while the app is at rest
+        Future.delayed(const Duration(seconds: 5), () {
+          if (mounted) warmUmrah(context);
         });
         // the phone's own rating card, on its days only, a while after the app has opened
         Future.delayed(const Duration(seconds: 40), () {
@@ -777,16 +808,7 @@ final _framedKey = GlobalKey();
 Widget _framed(BuildContext context, Widget? nav, bool whole) {
   // the app takes the whole screen, a tablet's too: the mushaf fills it (two pages when it lies on its
   // side), and each page of lists keeps a comfortable width of its own (Wide)
-  return nav == null ? const SizedBox.shrink() : KeyedSubtree(
-    key: _framedKey,
-    child: NotificationListener<ScrollUpdateNotification>(
-      onNotification: (_) {
-        Endless.pageMoves();
-        return false;
-      },
-      child: _WithBar(child: nav),
-    ),
-  );
+  return nav == null ? const SizedBox.shrink() : KeyedSubtree(key: _framedKey, child: _WithBar(child: nav));
 }
 
 /// The whole app as one picture, for the store pictures (SHOTS=1 only).

@@ -998,13 +998,16 @@ class MedalsScreen extends StatelessWidget {
       body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 8, 16, 120)), children: [
         Text('نلت ${ar(got)} من ${ar(l.length)}', textAlign: TextAlign.center, style: TextStyle(color: softInk(context), fontWeight: FontWeight.w600)),
         const SizedBox(height: 12),
-        GridView.count(
+        // on a narrow phone a card keeps the height its words need
+        LayoutBuilder(builder: (context, b) {
+          final w = (b.maxWidth - 10) / 2;
+          return GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: 1.05,
+          childAspectRatio: w / math.max(w / 1.05, 152),
           children: [
             for (final m in l)
               SoftCard(
@@ -1026,7 +1029,8 @@ class MedalsScreen extends StatelessWidget {
                 ]),
               ),
           ],
-        ),
+        );
+        }),
       ]),
     );
   }
