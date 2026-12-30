@@ -14,12 +14,18 @@ import 'package:smart_mushaf/services/promo.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/arena.dart';
-import 'package:smart_mushaf/ui/common.dart';
+import 'package:smart_mushaf/ui/common.dart' hide Icon;
+import 'package:smart_mushaf/ui/sf.dart' as sfi show Icon;
 import 'package:smart_mushaf/ui/durar.dart';
 import 'package:smart_mushaf/ui/durar_how.dart';
 import 'package:smart_mushaf/ui/harvest.dart';
 import 'package:smart_mushaf/services/use_time.dart';
 import 'package:smart_mushaf/ui/promo_strip.dart';
+import 'package:smart_mushaf/ui/smart_tafsir.dart';
+import 'package:smart_mushaf/ui/fiqh_book.dart';
+import 'package:smart_mushaf/ui/adhkar.dart';
+import 'package:smart_mushaf/data/browse_data.dart';
+import 'package:smart_mushaf/ui/umrah.dart';
 
 /// The strip of cards at the head of «تصفح», the page of «درر» with its head that goes up with the
 /// quotes, the arena's hundred after the three, and the developer's cards.
@@ -135,6 +141,45 @@ void main() {
       );
     }, high: 1300);
     await snap('strip_cards');
+    // the names over the stand: today's; and, while nobody has come today, yesterday's, said to be so
+    expect(find.text('أثر'), findsOneWidget);
+    final all = Cloud.peekTop;
+    Cloud.peekTop = [];
+    Cloud.peekLast = [for (final n in ['السيدة زينب', 'محمد عيد', 'عبد الرحمن الطويل']) {'u': n, 'n': n, 'p': 98, 'a': 1, 't': now}];
+    await show(() => Scaffold(body: ListView(padding: const EdgeInsets.only(top: 60), children: [for (var k = 0; k < 7; k++) PromoStrip(onTab: (_) {}, still: k)])), high: 1300);
+    await snap('strip_yesterday');
+    expect(find.text('زينب'), findsOneWidget);
+    expect(find.text('عبد الرحمن'), findsOneWidget);
+    expect(find.text('متقنو أمس'), findsOneWidget);
+    Cloud.peekTop = all;
+    Cloud.peekLast = null;
+
+    // the dots open every card, one under another: a reader finds no switch, the developer finds one for each, the
+    // hidden card and the ended announcement among them
+    await show(() => Scaffold(body: ListView(padding: const EdgeInsets.only(top: 60), children: [PromoStrip(onTab: (_) {}, still: 0)])));
+    await t.pump(const Duration(milliseconds: 300));
+    final dots = find.byKey(const ValueKey('stripDots'));
+    debugPrint('dots at ${t.getRect(dots)}');
+    await t.tap(dots);
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(StripAllScreen), findsOneWidget);
+    expect(find.descendant(of: find.byType(StripAllScreen), matching: find.byType(Switch)), findsNothing);
+    PromoStore.I.hidden = ['kalima'];
+    await show(() => const StripAllScreen(dev: false), high: 1500);
+    await snap('all_cards');
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text('كلمة في صورة'), findsNothing);
+    final keep = PromoStore.I.ads;
+    PromoStore.I.ads = [...keep, const StripAd(id: 'a3', title: 'إعلان انتهى', text: 'مضى يومه.', button: 'افتح', ends: '2026-01-01')];
+    await show(() => const StripAllScreen(dev: true), high: 1900);
+    await snap('all_cards_dev');
+    expect(find.byType(Switch).evaluate().length, PromoStore.I.stripIds().length);
+    expect(find.text('مخفية عن الناس'), findsOneWidget);
+    expect(find.text('انتهى يومه'), findsOneWidget);
+    PromoStore.I.ads = keep;
+    PromoStore.I.hidden = [];
 
     await show(() => const Scaffold(body: DurarScreen()));
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
@@ -146,6 +191,68 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await show(() => const Scaffold(body: DurarScreen()));
     await snap('strip_durar');
+    // the forum is hidden at first: a reader finds no mark of it; for the developer the mark is there, and red;
+    // once shown it is as the other marks
+    Finder forum() => find.byWidgetPredicate((w) => w is IconButton && w.icon is sfi.Icon && (w.icon as sfi.Icon).icon == Sf.forum_outlined);
+    expect(Cloud.I.forumHidden, isTrue);
+    expect(forum(), findsNothing);
+    DurarScreen.peekMod = true;
+    await t.pumpWidget(const SizedBox());
+    await show(() => const Scaffold(body: DurarScreen()));
+    await snap('durar_dev');
+    expect(((t.widget<IconButton>(forum()).icon) as sfi.Icon).color, const Color(0xFFC0392B));
+    Cloud.I.config = {'forumOn': true};
+    DurarScreen.peekMod = false;
+    await t.pumpWidget(const SizedBox());
+    await show(() => const Scaffold(body: DurarScreen()));
+    await snap('durar_shown');
+    expect(((t.widget<IconButton>(forum()).icon) as sfi.Icon).color, isNot(const Color(0xFFC0392B)));
+    Cloud.I.config = {};
+    DurarScreen.peekMod = null;
+
+    // the participants: for the developer alone, when each of them registered
+    int ago(int m) => DateTime.now().millisecondsSinceEpoch - m * 60000;
+    expect(UmrahPeople.joined(DateTime(2026, 12, 29, 6, 5).millisecondsSinceEpoch, now: DateTime(2026, 12, 29, 23, 10)), 'سجّل قبل 17 ساعة • 29-12-2026، 6:05 ص');
+    expect(UmrahPeople.joined(DateTime(2026, 12, 26, 12, 0).millisecondsSinceEpoch, now: DateTime(2026, 12, 29, 13, 0)), 'سجّل قبل 3 أيام • 26-12-2026، 12:00 م');
+    UmrahPeople.peekCount = (120, 40);
+    UmrahPeople.peekAll = 681;
+    UmrahPeople.peek = const [('علي احمد الصماتي', 'اليمن'), ('طيبه محمد سعيد الضبياني', 'اليمن'), ('عبد المنعم منصور', 'مصر'), ('المشارك 629', ''), ('هند', 'سوريا'), ('رغد حامد', 'الإمارات')];
+    MyGuests.peek = {'عبد المنعم منصور', 'هند'};
+    for (final dev in [false, true]) {
+      UmrahPeople.peekWhen = dev ? {'علي احمد الصماتي': ago(1), 'طيبه محمد سعيد الضبياني': ago(12), 'عبد المنعم منصور': ago(130), 'المشارك 629': ago(17 * 60), 'هند': ago(26 * 60), 'رغد حامد': ago(5 * 1440)} : null;
+      await t.pumpWidget(const SizedBox());
+      await t.runAsync(() async {
+        final sp = await SharedPreferences.getInstance();
+        await sp.setString('umrahName', 'أحمد');
+        await sp.setString('refCode', 'k7m2x9qa');
+      });
+      await show(() => const UmrahScreen(), high: 1100);
+      await snap('people0');
+      await t.drag(find.byType(ListView).first, const Offset(0, -420));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tap(find.text('المشاركون').hitTestable().first);
+      await t.pump(const Duration(milliseconds: 600));
+      await snap(dev ? 'people_dev' : 'people');
+      expect(find.textContaining('سجّل قبل'), dev ? findsWidgets : findsNothing);
+    }
+    UmrahPeople.peekWhen = null;
+
+    // the slim cards of «فقه الأدعية والأذكار», in the colours of the app
+    await t.runAsync(() async {
+      await AdhkarData.I.load();
+      await FiqhBook.I.load();
+    });
+    AppSettings.I.setNum('fiqhPage', 12);
+    await t.pumpWidget(const SizedBox());
+    await show(() => const AdhkarScreen());
+    await snap('fiqh_card');
+    await show(() => const FiqhBookScreen());
+    await snap('fiqh_page');
+    await show(() => const SmartTafsirScreen());
+    await snap('smart_tafsir_head');
+    UmrahPeople.peek = null;
+    MyGuests.peek = null;
+    await t.pumpWidget(const SizedBox());
 
     await show(() => const ArenaScreen(), high: 1900);
     await snap('strip_arena');
@@ -158,5 +265,7 @@ void main() {
     await show(() => const DurarHowScreen());
     await snap('strip_how');
     Cloud.peekTop = null;
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 90));
   });
 }

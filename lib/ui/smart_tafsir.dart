@@ -69,22 +69,18 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
       body: ListView(
         padding: barPad(context, const EdgeInsets.fromLTRB(16, 4, 16, 30)),
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF1C1914)]),
-              borderRadius: BorderRadius.circular(22),
-            ),
+          DarkHead(
+            padding: const EdgeInsets.all(14),
             child: Column(
               children: [
                 Row(
                   children: [
-                    Icon(Sf.lightbulb_rounded, color: Colors.white, size: 34),
+                    Icon(Sf.lightbulb_rounded, color: paneTone(context), size: 28),
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         tr('اقرأ تفسير الصفحة كاملة من ثمانية تفاسير، واستمع إليه بصوت مقروء، وابحث عن أي معنى داخل التفاسير.'),
-                        style: TextStyle(color: Colors.white, height: 1.7),
+                        style: TextStyle(color: paneInk(context), fontSize: 14, height: 1.7),
                       ),
                     ),
                   ],
@@ -95,7 +91,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                            foregroundColor: paneInk(context), side: BorderSide(color: paneInk(context).withValues(alpha: 0.3))),
                         onPressed: () => showSoon(context),
                         icon: const Icon(Sf.question_answer_rounded),
                         label: Text(tr('اسأل عن الصفحة')),
@@ -105,7 +101,7 @@ class _SmartTafsirScreenState extends State<SmartTafsirScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                            foregroundColor: paneInk(context), side: BorderSide(color: paneInk(context).withValues(alpha: 0.3))),
                         onPressed: () => showSoon(context, title: tr('تفسير ابن عثيمين')),
                         icon: const Icon(Sf.menu_book_rounded),
                         label: Text(tr('ابن عثيمين')),

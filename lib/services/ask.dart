@@ -59,6 +59,12 @@ class AskTalk {
   /// An answer came in it that he has not seen yet; and whether one is on its way now.
   bool fresh;
   bool busy = false;
+
+  /// Not kept: what is being done now for the answer on its way («يفتح «التفسير الميسر»»), and since when; the
+  /// answer being written word after word; and which asking this is, so that one he stopped answers no more.
+  String step = '';
+  int since = 0, turn = 0;
+  AskMsg? writing;
   AskTalk(this.id, this.at, [List<AskMsg>? m, this.pin = false, this.name = '', this.fresh = false]) : msgs = m ?? [];
 
   /// Nothing was asked in it yet (the welcome alone does not make a talk).
@@ -106,6 +112,55 @@ class AskStore extends ChangeNotifier {
   List<AskTalk> get recent => [for (final t in past) if (!t.pin) t];
   String name = '';
   bool get busy => _cur.busy;
+  String get step => _cur.step;
+  int get since => _cur.since;
+  AskMsg? get writing => _cur.writing;
+
+  /// Says what is being done for the answer, while it is on its way.
+  void _step(AskTalk t, String s) {
+    if (!t.busy || t.step == s) return;
+    t.step = s;
+    if (identical(t, _cur)) notifyListeners();
+  }
+
+  /// The answer has been written to its end (or he asked for all of it at once).
+  void wrote() {
+    if (_cur.writing == null) return;
+    _cur.writing = null;
+    notifyListeners();
+  }
+
+  /// The square button: an answer being written comes whole at once; one still on its way is waited for no more.
+  void stop() {
+    final t = _cur;
+    if (!t.busy) return wrote();
+    t.turn++;
+    t.busy = false;
+    t.step = '';
+    _hold(false);
+    _add(AskMsg(false, tr('أوقفتَ الجواب.'), _now, own: true));
+  }
+
+  /// For the pictures of a test: an answer as if it had just come before his eyes.
+  @visibleForTesting
+  void layIn(AskMsg m) {
+    msgs.add(m);
+    _cur.writing = m;
+    notifyListeners();
+  }
+
+  /// A word of the app's own, after the short moment in which one sees that he was heard.
+  Future<void> _say(AskTalk t, String text) async {
+    final turn = ++t.turn;
+    t.busy = true;
+    t.step = '';
+    t.since = _now;
+    notifyListeners();
+    await Future<void>.delayed(const Duration(milliseconds: 520));
+    if (t.turn != turn) return;
+    t.busy = false;
+    _came(t, AskMsg(false, text, _now, own: true));
+  }
 
   /// Some other talk holds an answer he has not seen: a small yellow mark on the three lines.
   bool get news => talks.any((t) => t.fresh && !identical(t, _cur));
@@ -234,6 +289,7 @@ class AskStore extends ChangeNotifier {
 
   /// A new talk beside the others: the open one stays in «محادثاتي» if anything was asked in it.
   void newTalk() {
+    _cur.writing = null;
     if (_cur.empty) {
       _cur.msgs.clear();
     } else {
@@ -256,6 +312,7 @@ class AskStore extends ChangeNotifier {
     }
     if (to == null) return;
     if (_cur.empty) talks.remove(_cur);
+    _cur.writing = null;
     _cur = to;
     to.fresh = false;
     _askedName = false;
@@ -590,6 +647,8 @@ class AskStore extends ChangeNotifier {
     t.at = m.at;
     final sees = identical(t, _cur) && _here && looking.any((f) => f());
     if (!sees) t.fresh = true;
+    // before his eyes it is written, not set down whole at once
+    t.writing = sees ? m : null;
     _save();
     notifyListeners();
     if (sees || !talks.contains(t)) return;
@@ -658,6 +717,8 @@ class AskStore extends ChangeNotifier {
   /// The tafsirs a question names.
   static List<String> _named(String n) => [for (final e in _books.entries) if (n.contains(e.key)) e.value];
 
+  static String _opens(String book) => '${tr('يفتح')} «${tr(book)}»';
+
   /// The books' own words on an ayah, when that is what he asks for; null for any other question.
   Future<String?> _fromBook(AskTalk t, int g, String q) async {
     final n = normalizeAr(q);
@@ -666,6 +727,7 @@ class AskStore extends ChangeNotifier {
     final hi = t.msgs.where((m) => !m.mine && !m.own).isEmpty ? 'أهلًا بك.\n' : '';
     if (n.contains('نزول') || n.contains('نزلت')) {
       final why = QuranData.I.asbab[g];
+      _step(t, tr('يبحث في أسباب النزول'));
       if (why == null) return '${hi}ليس في «الصحيح المسند من أسباب النزول» للوادعي سبب نزول للآية $place.\n\nهل تريد تفسيرها؟';
       return '${hi}سبب نزول الآية $place من «الصحيح المسند من أسباب النزول» للشيخ مقبل الوادعي:\n\n${_cutAt(why, 2600)}\n\nهل تريد تفسيرها؟';
     }
@@ -679,6 +741,7 @@ class AskStore extends ChangeNotifier {
     final ids = named.isNotEmpty ? named.take(1).toList() : (more ? [for (final id in order) if (!given(id)) id] : [AppSettings.I.tafsirId, 'muyassar', 'saadi']);
     for (final id in ids) {
       try {
+        _step(t, _opens(TafsirService.I.byId(id).name));
         final x = (await TafsirService.I.get(id, g).timeout(const Duration(seconds: 14))).trim();
         if (x.isEmpty) continue;
         return '${hi}معنى الآية $place من «${TafsirService.I.byId(id).name}»:\n\n${_cutAt(x, 2600)}\n\nهل تريد تفسيرها من كتاب آخر، كابن كثير أو الطبري؟';
@@ -690,11 +753,12 @@ class AskStore extends ChangeNotifier {
 
   /// The answer to a question about a word, and the picture that goes under it (0: none); null where neither
   /// the book of the uncommon words nor the pictures know the word.
-  Future<(String, int)?> _ofWord(String q, int? at) async {
+  Future<(String, int)?> _ofWord(AskTalk t, String q, int? at) async {
     await KalimaStore.I.load();
     final it = KalimaStore.I.find(q, g: at);
     final asked = KalimaStore.wordsAsked(q, plainly: it == null);
     if (asked == null) return null;
+    _step(t, tr('يبحث عن معنى الكلمة'));
     await Gharib.I.load();
     final own = Gharib.I.short(asked, KalimaStore.near, g: at ?? it?.g);
     if (it == null && own == null) return null;
@@ -708,6 +772,7 @@ class AskStore extends ChangeNotifier {
     var got = own != null;
     for (final id in {'muyassar', AppSettings.I.tafsirId}) {
       try {
+        _step(t, _opens(TafsirService.I.byId(id).name));
         final x = (await TafsirService.I.get(id, g).timeout(const Duration(seconds: 4))).trim();
         if (x.isEmpty) continue;
         out.write('\n\nومعنى الآية من «${TafsirService.I.byId(id).name}»:\n${_cutAt(x, 1500)}');
@@ -743,7 +808,7 @@ class AskStore extends ChangeNotifier {
     if (g == null && !deep) {
       final hi = _greet(q) ?? _quick(q);
       if (hi != null) {
-        _add(AskMsg(false, hi, _now, own: true));
+        await _say(talk, hi);
         return;
       }
     }
@@ -752,19 +817,33 @@ class AskStore extends ChangeNotifier {
     if (told != null && g == null) {
       setName(told);
       _askedName = false;
-      _add(AskMsg(false, 'تشرّفت بك يا $name.\nاسألني عن أي شيء في التطبيق، أو عن معنى آية أو كلمة.', _now, own: true));
+      await _say(talk, 'تشرّفت بك يا $name.\nاسألني عن أي شيء في التطبيق، أو عن معنى آية أو كلمة.');
       return;
     }
     // the question of his name was passed over for another: a later short word is not taken for a name
     _askedName = false;
     wide = null;
+    final turn = ++talk.turn;
+    bool gone() => talk.turn != turn;
+    final t0 = _now;
+    // what the phone has at hand comes in an instant: it is given a moment, so that he sees what was opened
+    Future<void> moment() async {
+      final left = 900 - (_now - t0);
+      if (left > 0) await Future<void>.delayed(Duration(milliseconds: left));
+    }
+
+    talk.writing = null;
     talk.busy = true;
+    talk.since = t0;
+    talk.step = tr(deep ? 'يبحث عن جواب أوسع' : 'ينظر في السؤال');
     notifyListeners();
     _hold(true);
     final at = g ?? ayahIn(q) ?? _same(talk, q);
     // the meaning of an ayah, or the cause of its coming down, is given from the book itself, word for word:
     // no assistant writes it, so nothing is added to what the scholars said
     final book = at == null ? null : await _fromBook(talk, at, q);
+    if (book != null) await moment();
+    if (gone()) return;
     if (book != null) {
       talk.busy = false;
       _came(talk, AskMsg(false, book, _now));
@@ -775,7 +854,9 @@ class AskStore extends ChangeNotifier {
     // ayah, word for word, with the word's picture under it where it has one. No assistant writes any of it,
     // and with no internet, or when the day's questions are over, the word is still answered.
     if (kKalimaOn && !deep) {
-      final x = await _ofWord(q, at);
+      final x = await _ofWord(talk, q, at);
+      if (x != null) await moment();
+      if (gone()) return;
       if (x != null) {
         talk.busy = false;
         _came(talk, AskMsg(false, x.$1, _now, k: x.$2));
@@ -785,11 +866,18 @@ class AskStore extends ChangeNotifier {
     }
     String? answer;
     var failed = '', seen = '';
+    Timer? slow;
     try {
+      _step(talk, tr(at == null ? 'يبحث في كتب التطبيق' : 'يقرأ الآية وتفسيرها'));
       final ctx = at == null ? _surahCtx(q) : await _ctx(at, q);
       final said = [for (final m in talk.msgs) if (!m.own) m];
       final hist = said.length > 9 ? said.sublist(said.length - 9, said.length - 1) : said.sublist(0, said.length - 1);
       final token = await Cloud.I.user?.getIdToken();
+      if (gone()) return;
+      _step(talk, tr('يكتب الجواب'));
+      slow = Timer(const Duration(seconds: 14), () {
+        if (!gone()) _step(talk, tr('ما زال يكتب الجواب'));
+      });
       if (token == null) {
         failed = 'auth';
       } else if (off && !Cloud.I.isDev) {
@@ -807,9 +895,12 @@ class AskStore extends ChangeNotifier {
                 }))
             .timeout(const Duration(seconds: 50));
         var r = await put();
-        // the model behind the server was busy for a moment: asked once more before he is told of it
-        if (r.statusCode >= 500) {
-          await Future<void>.delayed(const Duration(milliseconds: 2500));
+        // the model behind the server was busy for a moment: asked twice more, a little later each time, before he is told
+        for (final wait in const [2500, 6000]) {
+          if (r.statusCode < 500 || gone()) break;
+          _step(talk, tr('يعيد المحاولة'));
+          await Future<void>.delayed(Duration(milliseconds: wait));
+          if (gone()) break;
           r = await put();
         }
 
@@ -834,7 +925,11 @@ class AskStore extends ChangeNotifier {
     } catch (e) {
       failed = 'net';
       seen = e.runtimeType.toString();
+    } finally {
+      slow?.cancel();
     }
+    // he stopped it while it was on its way
+    if (gone()) return;
     // cut off because he left the app while it was on its way: asked once more when he is back
     if (failed == 'net' && !again && !_here) {
       await _back();

@@ -74,8 +74,12 @@ import 'ui/settings_screen.dart';
 /// What the bar does when «الجوائز» is pressed.
 void bindUmrahTab() {
   onUmrahTab = () {
-    // already in sight: a second press opens no second page
-    if (umrahShown > 0) return;
+    // already in sight: a second press opens no second page, and takes the one in sight back to its head
+    if (umrahShown > 0) {
+      final r = umrahRoute;
+      if (r is ModalRoute && r.isCurrent) pageToTop(r.subtreeContext);
+      return;
+    }
     BarRoutes.navKey.currentState?.push(_SectionRoute(builder: (_) => const _SectionFade(child: UmrahScreen(section: true)))..pageName = 'UmrahScreen');
   };
 }
@@ -553,6 +557,23 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     }
   }
 
+  /// The sections' own pages, by their places in the bar.
+  final _at = [for (var k = 0; k < 7; k++) GlobalKey()];
+  int _openedAt = 0;
+
+  /// A press on the bar: another section opens; the mark of the open one takes its page back to its head (not the
+  /// mushaf's). Two quick presses on the small circle do the same, whatever mark comes under the finger as the bar
+  /// opens.
+  void _press(int i) {
+    final twice = DateTime.now().millisecondsSinceEpoch - _openedAt < 500;
+    if (_i != kTabMushaf && (i == _i || twice)) {
+      if (_small) setState(() => _setSmall(false));
+      pageToTop(_at[_i].currentContext);
+      return;
+    }
+    _show(i);
+  }
+
   bool _onScroll(UserScrollNotification n) {
     if (_i == kTabMushaf || n.metrics.axis != Axis.vertical || !AppSettings.I.navShrink) return false;
     if (n.direction == ScrollDirection.reverse && !_small && n.metrics.pixels > 30) {
@@ -621,7 +642,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
             // sixty times a second while a page was only being read. The mushaf alone keeps moving when
             // behind, so that it still follows the reciter's voice to its page.
             child: IndexedStack(index: _i, children: [
-              for (var k = 0; k < pages.length; k++) TickerMode(enabled: k == _i || k == kTabMushaf, child: HeroMode(enabled: k == _i, child: pages[k])),
+              for (var k = 0; k < pages.length; k++) TickerMode(enabled: k == _i || k == kTabMushaf, child: HeroMode(enabled: k == _i, child: KeyedSubtree(key: _at[k], child: pages[k]))),
             ]),
           ),
         ),
@@ -638,10 +659,13 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
                     key: ValueKey('rootBar$_barGen'),
                     selected: _i,
                     collapsed: _small,
-                    onExpand: () => setState(() => _setSmall(false)),
-                    onTap: _show,
+                    onExpand: () {
+                      _openedAt = DateTime.now().millisecondsSinceEpoch;
+                      setState(() => _setSmall(false));
+                    },
+                    onTap: _press,
                     onSearch: () => _go(const SearchScreen()),
-                    onMic: () => _go(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true)),
+                    onMic: () => _go(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true, fromMushaf: true)),
                   ),
                 ),
               ),
@@ -736,6 +760,7 @@ class _WithBar extends StatelessWidget {
                                     collapsed: small,
                                     solo: solo,
                                     onExpand: () {
+                                      _overOpenedAt = DateTime.now().millisecondsSinceEpoch;
                                       b.small.value = false;
                                       // over a page with its own tools the bar opens for a moment, then folds again
                                       if (b.topSolo) {
@@ -745,6 +770,11 @@ class _WithBar extends StatelessWidget {
                                       }
                                     },
                                     onTap: (i) {
+                                      // two quick presses on the small circle over the prizes' page: back to its head
+                                      if (prizes && DateTime.now().millisecondsSinceEpoch - _overOpenedAt < 500) {
+                                        onUmrahTab?.call();
+                                        return;
+                                      }
                                       // two quick taps on the mushaf's icon: مصحف المدينة itself again,
                                       // whatever book or reading was open in its place
                                       if (i == kTabMushaf) {
@@ -773,7 +803,7 @@ class _WithBar extends StatelessWidget {
                                       b.toTab(i);
                                     },
                                     onSearch: () => _push(const SearchScreen()),
-                                    onMic: () => _push(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true)),
+                                    onMic: () => _push(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true, fromMushaf: true)),
                                    ),
                                    ),
                                   ),
@@ -832,3 +862,6 @@ Future<void> _saveShot(String name, {double ratio = 3.0}) async {
 
 /// When the mushaf's icon in the bar was last tapped (two quick taps go back to مصحف المدينة).
 int _mushafTapMs = 0;
+
+/// When the small circle over an opened page was last opened into the bar.
+int _overOpenedAt = 0;

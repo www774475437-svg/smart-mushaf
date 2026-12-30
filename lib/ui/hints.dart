@@ -10,14 +10,20 @@ import 'common.dart';
 /// The tips of the app, every one the same card («تلميحة»), each shown once, one at a time: when one
 /// is closed the next waiting one comes up after a moment. They float above the bottom of the page.
 class Hints {
-  static final List<(String, String, IconData)> _wait = [];
+  static final List<(String, double, Widget Function(VoidCallback close))> _wait = [];
   static OverlayEntry? _entry;
   static String? _now;
 
-  /// Shows the tip [id] once, if it has not been closed before.
-  static void show(BuildContext context, String id, String text, {IconData icon = Sf.touch_app_rounded}) {
-    if (AppSettings.I.hintSeen(id) || _now == id || _wait.any((w) => w.$1 == id)) return;
-    _wait.add((id, text, icon));
+  /// Shows the tip [id] once, if it has not been closed before; [over] is what it stands above at the foot of the page.
+  static void show(BuildContext context, String id, String text, {IconData icon = Sf.touch_app_rounded, double over = 104}) {
+    if (AppSettings.I.hintSeen(id)) return;
+    card(context, id, (close) => HintCard(id: id, text: text, icon: icon, onClose: close), over: over);
+  }
+
+  /// Any small card shown in the tips' own place and turn, one at a time: [build] is given what takes it away.
+  static void card(BuildContext context, String id, Widget Function(VoidCallback close) build, {double over = 104}) {
+    if (_now == id || _wait.any((w) => w.$1 == id)) return;
+    _wait.add((id, over, build));
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay != null && _entry == null) Timer(const Duration(milliseconds: 700), () => _next(overlay));
   }
@@ -29,6 +35,8 @@ class Hints {
       _entry?.remove();
       _entry = null;
       _now = null;
+      // a page calls this while it is being taken down: the arrow is told just after
+      scheduleMicrotask(() => MoreBelow.tip.value = _entry != null);
     }
   }
 
@@ -38,7 +46,7 @@ class Hints {
       _wait.removeAt(0);
     }
     if (_wait.isEmpty) return;
-    final (id, text, icon) = _wait.removeAt(0);
+    final (id, over, build) = _wait.removeAt(0);
     _now = id;
     late OverlayEntry e;
     e = OverlayEntry(
@@ -47,7 +55,7 @@ class Hints {
         return Positioned(
           left: 14,
           right: 14,
-          bottom: mq.padding.bottom + 104,
+          bottom: mq.padding.bottom + over,
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
             duration: const Duration(milliseconds: 320),
@@ -57,19 +65,15 @@ class Hints {
               textDirection: uiRtl ? TextDirection.rtl : TextDirection.ltr,
               child: Material(
                 type: MaterialType.transparency,
-                child: HintCard(
-                  id: id,
-                  text: text,
-                  icon: icon,
-                  onClose: () {
-                    // a second press while it is going, or a press just as its page took it away: it is gone already
-                    if (!identical(_entry, e)) return;
-                    e.remove();
-                    _entry = null;
-                    _now = null;
-                    Timer(const Duration(milliseconds: 900), () => _next(overlay));
-                  },
-                ),
+                child: build(() {
+                  // a second press while it is going, or a press just as its page took it away: it is gone already
+                  if (!identical(_entry, e)) return;
+                  e.remove();
+                  _entry = null;
+                  _now = null;
+                  MoreBelow.tip.value = false;
+                  Timer(const Duration(milliseconds: 900), () => _next(overlay));
+                }),
               ),
             ),
           ),
@@ -78,6 +82,7 @@ class Hints {
     );
     _entry = e;
     overlay.insert(e);
+    MoreBelow.tip.value = true;
   }
 
   /// The tips of the main sections, each shown when its section is opened (and taken away if it is left).

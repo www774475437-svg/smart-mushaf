@@ -362,8 +362,9 @@ class CountPlacesScreen extends StatelessWidget {
           child: Row(children: [
             Text('${ar(total)} ${tr('مرة')}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brown)),
             const SizedBox(width: 8),
-            Text('${tr('في')} ${ar(places.length)} ${tr('آية')}', style: TextStyle(fontSize: 13.5, color: softInk(context))),
-            const Spacer(),
+            Expanded(
+              child: Text('${tr('في')} ${ar(places.length)} ${tr('آية')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: softInk(context))),
+            ),
             if (places.isNotEmpty)
               FilledButton.tonalIcon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CountFlipScreen(title: title, places: places, start: 0))),

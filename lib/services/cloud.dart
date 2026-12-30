@@ -151,7 +151,11 @@ class Cloud extends ChangeNotifier {
 
   /// 0 everyone, 1 moderators only, 2 the developer alone.
   int get forumWho => (config['who'] as num?)?.toInt() ?? 0;
-  bool get forumHidden => config['hidden'] == true;
+  /// The forum is hidden from the readers until the developer shows it (he asked that this be its first state).
+  bool get forumHidden => config['forumOn'] != true;
+
+  /// Shows the forum to the readers or hides it ('hidden' is what the older versions read).
+  Future<void> showForum(bool on) => setConfig({'forumOn': on, 'hidden': !on});
   int get forumGap => (config['gap'] as num?)?.toInt() ?? 30;
   int get forumDaily => (config['daily'] as num?)?.toInt() ?? 0;
   String get forumRules => '${config['rules'] ?? kForumRules}';
@@ -939,8 +943,24 @@ class Cloud extends ChangeNotifier {
       _dayDocDay = d;
       _dayDocAt = now;
       notifyListeners();
+      // nobody yet today: the stand shows the three of yesterday (one more read, once a day)
+      if (arenaTop.isEmpty && _lastDay != d) {
+        final y = (await _dayRef(d - 1).get()).data();
+        _last = [for (final e in ((y ?? const {})[_ak('top')] as List? ?? const []).take(3)) Map<String, dynamic>.from(e as Map)];
+        _lastDay = d;
+        if (_last.isNotEmpty) notifyListeners();
+      }
     } catch (_) {}
   }
+
+  List<Map<String, dynamic>> _last = const [];
+  int _lastDay = -1;
+
+  /// For the pictures of a test.
+  static List<Map<String, dynamic>>? peekLast;
+
+  /// The three best of yesterday's page, where they are known.
+  List<Map<String, dynamic>> get arenaYesterday => peekLast ?? (_lastDay == arenaDay() ? _last : const []);
 
   /// The best of today, in order: the higher share first, then the fewer tries, then who came first.
   /// For the pictures of a test: the best of the day as given.

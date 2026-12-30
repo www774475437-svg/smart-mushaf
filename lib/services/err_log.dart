@@ -32,7 +32,7 @@ class ErrLog with WidgetsBindingObserver {
   static Route<dynamic>? _top;
 
   /// Faults that are the network's or the phone's, not the app's: they are not told.
-  static const _skip = ['overflowed', 'SocketException', 'ClientException', 'HandshakeException', 'TimeoutException', 'Failed host lookup', 'HTTP request failed', 'Connection closed', 'Connection reset', 'Software caused connection abort', 'PlayerInterruptedException', 'Loading interrupted', 'unavailable', 'network', 'Exception: offline', 'wakelock requires a foreground activity', 'No space left on device'];
+  static const _skip = ['overflowed', 'SocketException', 'ClientException', 'HandshakeException', 'TimeoutException', 'Failed host lookup', 'HTTP request failed', 'Connection closed', 'Connection reset', 'Software caused connection abort', 'PlayerInterruptedException', 'Loading interrupted', 'unavailable', 'network', 'Exception: offline', 'wakelock requires a foreground activity', 'No space left on device', 'invalid selection start'];
 
   /// The page in sight now, by its name in the code.
   static String get where {
@@ -218,25 +218,20 @@ class ErrLog with WidgetsBindingObserver {
     }
   }
 
-  /// The faults gone over on 2026-12-29: what was mended by the version after 2026.12.90 is taken off the list
-  /// whenever an older version tells of it, and so is what was light, told once or twice, or of an old version
-  /// alone. What matters stays: the lag told by many phones, the assistant's server, and all that came later.
+  /// The faults gone over on 2026-12-30, all told by 2026.12.90 or a version before it. Whatever such a version told
+  /// until then is taken off the list; so is what an old version still tells of a fault that is mended ([_mended]),
+  /// or of the drawing's lag, which was made lighter after it. What comes from the versions after it, or is new, stays.
+  static const _until = 1798608440000;
   static const _mended = {
     'e18d43196', 'eebe4c9dd', 'e658b3dec', 'edb754038', 'eec356acd', 'e23f40735', 'e93e4823b', 'e5c512c79', 'ec148f042', 'eac67a7cb', 'eec903cdd', 'e6bab8169',
-    'e569d5848', // told by a phone whose clock runs ahead
+    'eeed550d8', 'eb69bdfec',
   };
-  static const _stays = {
-    'e24e2e5ea', 'e5566e28a', 'e57b4e563', 'e5bd1b0c2', 'e83c38d91', 'e9d43ff4f', 'ea114df80', 'eb336bc28', 'eb6628a9d', 'ebd76c1fb', 'ec59d19f1', 'ed819ffa5',
-    'ed9e831f8', 'eddb05cac', 'ee2b5b2ba', 'eb2c76a5a',
-    // stops not explained yet
-    'ead6ffb37', 'eb7dc1b2c', 'ec7842d5e', 'eeed550d8',
-  };
-  static bool _over(String id, Map<String, dynamic> x) => over(id, '${x['v'] ?? ''}', (x['at'] as num?)?.toInt() ?? 0);
-  static bool over(String id, String ver, int at) {
+  static bool _over(String id, Map<String, dynamic> x) => over(id, '${x['v'] ?? ''}', (x['at'] as num?)?.toInt() ?? 0, '${x['m'] ?? ''}');
+  static bool over(String id, String ver, int at, String m) {
     final p = ver.split('.').map(int.tryParse).toList();
     final old = p.length != 3 || p.contains(null) || p[0]! * 10000 + p[1]! * 100 + p[2]! <= 2026 * 10000 + 12 * 100 + 90;
-    if (!old || _stays.contains(id)) return false;
-    return _mended.contains(id) || at <= 1798591300000;
+    // a phone whose clock runs ahead says a later hour than it is: its lag goes with the rest
+    return old && (at <= _until || _mended.contains(id) || m.startsWith('تأخر الرسم'));
   }
 
   /// A fault that was mended is taken off the list.

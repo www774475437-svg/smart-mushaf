@@ -525,7 +525,7 @@ class ForumAdminScreen extends StatelessWidget {
                     title: Text(tr('إخفاء المنتدى عن الجميع')),
                     subtitle: Text(tr('لا يراه إلا أنت والمشرفون')),
                     value: c.forumHidden,
-                    onChanged: (v) => c.setConfig({'hidden': v})),
+                    onChanged: (v) => c.showForum(!v)),
               ]),
             ),
             const SizedBox(height: 12),
@@ -1150,7 +1150,7 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
           }),
           _Tool(Sf.auto_stories_outlined, _green, 'درر والتحديات', 'التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات', () => _go(const DevToolsScreen())),
           _Tool(Sf.edit_note_rounded, _green, 'نشر الأعضاء الدرر', 'إذا أوقفته لا ينشر أحد درّة', () => c.setConfig({'publish': !c.publishOn}), trailing: Switch(value: c.publishOn, onChanged: (v) => c.setConfig({'publish': v}))),
-          _Tool(Sf.forum_outlined, _blue, 'المنتدى ظاهر للجميع', 'إظهاره وإخفاؤه', () => c.setConfig({'hidden': !c.forumHidden}), trailing: Switch(value: !c.forumHidden, onChanged: (v) => c.setConfig({'hidden': !v}))),
+          _Tool(Sf.forum_outlined, _blue, 'المنتدى ظاهر للجميع', 'إظهاره وإخفاؤه', () => c.showForum(c.forumHidden), trailing: Switch(value: !c.forumHidden, onChanged: (v) => c.showForum(v))),
         ]),
         ('الإشراف', [
           _Tool(Sf.admin_panel_settings_outlined, _plum, 'المشرفون', '${ar(c.mods.length)} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => _go(const ModsScreen())),

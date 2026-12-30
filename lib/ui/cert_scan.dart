@@ -119,12 +119,17 @@ class _CertAskState extends State<_CertAsk> {
                 ),
               ),
             ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: tab == 0 ? _camera(brown, soft) : _number(brown, soft),
+          // a short phone, or one with its keyboard up: this part is drawn up by the finger, nothing is cut
+          Flexible(
+            child: SingleChildScrollView(
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  child: tab == 0 ? _camera(brown, soft) : _number(brown, soft),
+                ),
+              ),
             ),
           ),
         ]),

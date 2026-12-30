@@ -65,7 +65,9 @@ class _BookSavedListState extends State<BookSavedList> {
             ),
           ),
           if (tab == 0)
-            Padding(
+            // on a narrow phone the row goes under the finger, nothing is cut
+            SizedBox(width: double.infinity, child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Row(children: [
                 for (var c = -1; c < kMarkColors.length; c++)
@@ -96,7 +98,7 @@ class _BookSavedListState extends State<BookSavedList> {
                     ),
                   ),
               ]),
-            ),
+            )),
           Expanded(
             child: rows.isEmpty
                 ? Center(

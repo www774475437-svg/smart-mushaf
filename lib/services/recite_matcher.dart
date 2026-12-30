@@ -164,6 +164,11 @@ class MatchOut {
 const int _back = 14, _far = 80, _jumpWords = 3, _jumpMin = 8, _cap = 12;
 /// The most words that stray letters may explain (a variable so the measuring tool can try others).
 int junkJump = 30;
+/// Before his first word is heard more is asked of what lands on the page, and it may jump over fewer words,
+/// so somebody talking near him is not taken for his beginning. Measured on twenty minutes of ordinary Arabic
+/// speech and twenty seven whole pages: words uncovered by the speech 111 → 11, the pages the same.
+const int _freshLetters = 8, _freshJump = 8;
+const double _freshShare = 0.65, _freshShort = 0.8;
 const double _goodShare = 0.6, _accept = 0.5, _acceptJump = 0.7, _tried = 0.5;
 
 // The three levels (forgiving, medium, exact): a word is a mistake when less than this share of
@@ -243,6 +248,7 @@ MatchOut matchRecitation({
   bool tashkeel = true,
   int junk = 0,
   Map<String, int> seen = const {},
+  bool fresh = false,
 }) {
   final st = Map<String, int>.of(baseState);
   if (baseIdx >= words.length || from >= heard.length) return MatchOut(baseIdx, st, junk);
@@ -291,6 +297,7 @@ MatchOut matchRecitation({
     }
     final jump = a.start > a.at ? first(a) - b0 : 0;
     if (jump > _jumpWords && h.length < _jumpMin) return false;
+    if (fresh && got / h.length < (h.length < _freshLetters ? _freshShort : _freshShare)) return false;
     return got / h.length >= (jump > _jumpWords ? _acceptJump : _accept);
   }
 
@@ -316,7 +323,7 @@ MatchOut matchRecitation({
     over += lens[k];
   }
   // …but stray sounds never carry him far: noise gathers in a quiet room too
-  final explained = junk >= over * _tried && k0 - b0 <= junkJump;
+  final explained = junk >= over * _tried && k0 - b0 <= (fresh ? _freshJump : junkJump);
   // a jump to another place is followed only when stray sounds explain the words in between
   if (k0 - b0 > _jumpWords && !explained) return MatchOut(baseIdx, st, junk + h.length, true);
   final tried = k0 > b0 && explained && (k0 - b0 > _jumpWords || _nearTry[lv]);
@@ -502,6 +509,21 @@ const List<List<String>> _openers = [
   ['اعوذ', 'بالله', 'من', 'الشيطان', 'الرجيم'],
   ['بسم', 'الله', 'الرحمن', 'الرحيم'],
 ];
+
+/// What came with no voice in it (a whisper, or nothing at all): whether it is the very words expected at [at],
+/// or a word or two about them: three words at least, and nearly all of them, one after another.
+bool whisperFits(List<MWord> words, List<String> heard, int at) {
+  if (heard.length < 3) return false;
+  for (var off = at - 2; off <= at + 2; off++) {
+    var same = 0;
+    for (var j = 0; j < heard.length; j++) {
+      final k = off + j;
+      if (k >= 0 && k < words.length && sameWord(heard[j], words[k].norm)) same++;
+    }
+    if (same >= 3 && same / heard.length >= 0.75) return true;
+  }
+  return false;
+}
 
 /// How many of the words heard from [from] are the isti'adha and the basmala said before an
 /// ayah (whole, or as far as they have been said yet): they are not part of what is recited.

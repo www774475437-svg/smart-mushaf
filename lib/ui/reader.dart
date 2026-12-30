@@ -159,6 +159,7 @@ class _MushafScreenState extends State<MushafScreen> {
     selectedG = widget.flashG;
     _pc = PageController(initialPage: page - 1);
     _ipl.itemPositions.addListener(_onPos);
+    TasmeeScreen.left.addListener(_fromTasmee);
     AudioCtl.I.addListener(_onAudio);
     WirdRun.I.addListener(_onWird);
     WirdRun.I.load();
@@ -189,6 +190,15 @@ class _MushafScreenState extends State<MushafScreen> {
     _fromIndex(r.$1, r.$2);
     if (!bars) setState(() => bars = true);
     _armHide();
+  }
+
+  /// He recited from here and turned the pages there: the mushaf stands at the page he ended at, so that leaving
+  /// the recitation is no leap from one place to another.
+  void _fromTasmee() {
+    final p = TasmeeScreen.left.value;
+    if (p == null || !mounted || !_onScreen) return;
+    TasmeeScreen.left.value = null;
+    if (p != page) _goTo(p, animate: false);
   }
 
   /// The mushaf's place was opened or left.
@@ -232,6 +242,7 @@ class _MushafScreenState extends State<MushafScreen> {
       Future.microtask(() => UserStore.I.setLastPage(p));
     }
     _ipl.itemPositions.removeListener(_onPos);
+    TasmeeScreen.left.removeListener(_fromTasmee);
     AudioCtl.I.removeListener(_onAudio);
     WirdRun.I.removeListener(_onWird);
     _followTimer?.cancel();
@@ -872,7 +883,7 @@ class _MushafScreenState extends State<MushafScreen> {
                               customBorder: const CircleBorder(),
                               onTap: () {
                                 AudioCtl.I.stop();
-                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
+                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true, fromMushaf: true)));
                               },
                               child: SizedBox(width: kTopH, height: kTopH, child: Icon(Sf.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
                             ),
@@ -1583,7 +1594,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
                   onMic: () {
                     AudioCtl.I.stop();
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true, fromMushaf: true)));
                   },
                 ),
                 ),

@@ -12,6 +12,7 @@ import '../services/share.dart';
 
 import '../services/majlis_store.dart';
 import '../services/settings.dart';
+import 'browse_kit.dart' show DarkHead, paneInk, paneTone, softInk;
 import 'common.dart';
 import 'majlis.dart';
 import 'cert_scan.dart';
@@ -499,24 +500,22 @@ class StudentProfileScreen extends StatelessWidget {
       body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-                gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3C362D), Color(0xFF1C1914)]), borderRadius: BorderRadius.circular(22)),
+          child: DarkHead(
+            padding: const EdgeInsets.all(14),
             child: Row(children: [
-              const CircleAvatar(radius: 26, backgroundColor: Colors.white12, child: Icon(Sf.person_rounded, color: kGold, size: 30)),
+              CircleAvatar(radius: 23, backgroundColor: paneTone(context).withValues(alpha: 0.12), child: Icon(Sf.person_rounded, color: paneTone(context), size: 26)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(m.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 18)),
-                  Text('${tr('رقم')} ${m.number} • ${h.name}', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-                  Text('${tr('عند')} ${h.sheikh} • ${tr('منذ')} ${dateText(m.joined)}', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+                  Text(m.name, style: TextStyle(color: paneInk(context), fontWeight: FontWeight.w700, fontSize: 18)),
+                  Text('${tr('رقم')} ${m.number} • ${h.name}', style: TextStyle(color: softInk(context), fontSize: 12.5)),
+                  Text('${tr('عند')} ${h.sheikh} • ${tr('منذ')} ${dateText(m.joined)}', style: TextStyle(color: softInk(context), fontSize: 12.5)),
                 ]),
               ),
               if (m.grade >= 0)
                 Column(children: [
-                  Text(ar(m.grade), style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 24)),
-                  Text(tr('الدرجة'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                  Text(ar(m.grade), style: TextStyle(color: paneTone(context), fontWeight: FontWeight.w800, fontSize: 24)),
+                  Text(tr('الدرجة'), style: TextStyle(color: softInk(context), fontSize: 11)),
                 ]),
             ]),
           ),

@@ -93,6 +93,9 @@ class FiqhHere extends StatelessWidget {
       );
 }
 
+/// The numbers of a book's own words, written 1 2 3 as everywhere in the app.
+String _plainDigits(String t) => t.replaceAllMapped(RegExp('[\u0660-\u0669]'), (m) => String.fromCharCode(m[0]!.codeUnitAt(0) - 0x0660 + 0x30));
+
 /// The book's front: its card, where the reader stopped, and its chapters under the three volumes.
 class FiqhBookScreen extends StatefulWidget {
   const FiqhBookScreen({super.key});
@@ -144,43 +147,27 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                gradient: const LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF1C1914)],
-                ),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('فقه الأدعية والأذكار'),
-                    style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.5)),
-                Text(b.author, style: const TextStyle(color: Color(0xFFF1D9A6), fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.7)),
-                const SizedBox(height: 8),
-                Text(b.info, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.7)),
-                const SizedBox(height: 14),
+            child: DarkHead(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
+                  TintSquare(Sf.auto_stories_rounded, paneTone(context), size: 42),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFF6E3B8),
-                        foregroundColor: const Color(0xFF3F3220),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      onPressed: () => _open(last >= 0 && last < b.pages.length ? last : 0),
-                      icon: const Icon(Sf.menu_book_rounded, size: 20),
-                      label: Text(
-                        last > 0 && last < b.pages.length
-                            ? 'متابعة القراءة • ج${ar(b.pages[last].vol)} ص${ar(b.pages[last].no)}'
-                            : 'ابدأ القراءة',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
-                      ),
-                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tr('فقه الأدعية والأذكار'),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneInk(context), fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.45)),
+                      Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneTone(context), fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.5)),
+                    ]),
                   ),
                 ]),
+                const SizedBox(height: 10),
+                SoftButton(
+                  height: 40,
+                  icon: Sf.menu_book_rounded,
+                  label: last > 0 && last < b.pages.length ? '${tr('متابعة القراءة')} • ج${ar(b.pages[last].vol)} ص${ar(b.pages[last].no)}' : tr('ابدأ القراءة'),
+                  onTap: () => _open(last >= 0 && last < b.pages.length ? last : 0),
+                ),
               ]),
             ),
           ),
@@ -237,6 +224,11 @@ class _FiqhBookScreenState extends State<FiqhBookScreen> {
                 for (final c in vols[v]) (c.title, 'ص${ar(b.pages[c.page].no)}', () => _open(c.page)),
               ]),
             ],
+            // the printing the book was taken from, after its chapters
+            Padding(
+              padding: const EdgeInsets.fromLTRB(26, 14, 26, 0),
+              child: Text(_plainDigits(b.info), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: softInk(context), height: 1.7)),
+            ),
           ],
         ],
       ),

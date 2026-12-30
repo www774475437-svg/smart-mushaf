@@ -122,9 +122,36 @@ class PromoStore extends ChangeNotifier {
     return null;
   }
 
-  Future<bool> saveStrip({List<StripAd>? ads, List<String>? hidden, List<String>? order}) async {
+  /// Whether the card [id] is shown to the readers, as the developer left it.
+  bool cardOn(String id) => adOf(id)?.on ?? (id == 'main' ? on : !hidden.contains(id));
+
+  /// Shows a card to the readers or hides it.
+  Future<bool> showCard(String id, bool v) {
+    final f = id == 'main'
+        ? saveStrip(main: v)
+        : (adOf(id) != null
+            ? saveStrip(ads: [for (final x in ads) x.id == id ? x.copy(on: v) : x])
+            : saveStrip(hidden: [for (final x in hidden) if (x != id) x, if (!v) id]));
+    // without the internet the writing waits: he is told rather than left with a switch that does not answer
+    return f.timeout(const Duration(seconds: 12), onTimeout: () => false);
+  }
+
+  /// The record of the strip was read, and it is there.
+  bool _there = false;
+
+  /// The first card's own words, to be written with the first thing saved here when nothing was ever saved: a
+  /// record without them would take the card away from everyone.
+  Future<Map<String, dynamic>> _words() async {
+    if (_there) return const {};
+    final d = await FirebaseFirestore.instance.collection('config').doc('promo').get(const GetOptions(source: Source.server));
+    return d.exists ? const {} : {'on': on, 'title': title, 'text': text, 'button': button, 'link': link, 'umrah': umrah, 'gate': gate};
+  }
+
+  Future<bool> saveStrip({List<StripAd>? ads, List<String>? hidden, List<String>? order, bool? main}) async {
     try {
       await FirebaseFirestore.instance.collection('config').doc('promo').set({
+        ...await _words(),
+        if (main != null) 'on': main,
         if (ads != null) 'cards': [for (final a in ads) a.map],
         if (hidden != null) 'hide': hidden,
         if (order != null) 'order': order,
@@ -146,6 +173,7 @@ class PromoStore extends ChangeNotifier {
       _sub = FirebaseFirestore.instance.collection('config').doc('promo').snapshots().listen((d) {
         // nothing written yet: the card stays as it stands above
         if (!d.exists) return;
+        _there = true;
         final m = d.data() ?? const <String, dynamic>{};
         on = m['on'] == true;
         title = '${m['title'] ?? ''}';

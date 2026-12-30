@@ -219,14 +219,8 @@ void showTafsirOfDay(BuildContext context) {
     builder: (c) => StatefulBuilder(builder: (c, set) {
       final g = ds.tafsirG.clamp(0, q.ayahs.length - 1);
       final src = TafsirService.I.byId(ds.tafsirId);
-      return DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 1.0,
-        maxChildSize: 1.0,
-        minChildSize: 0.2,
-        snap: true,
-        snapSizes: const [0.5],
-        snapAnimationDuration: const Duration(milliseconds: 260),
+      return OneSheet(
+        initial: 1.0,
         builder: (c, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
           Text('${src.name} • ${q.ayahs[g].ref}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),
           const SizedBox(height: 10),

@@ -609,9 +609,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   else
                     ListCard([...audioHits, for (final t in hits) BookTile(t, key: ValueKey('h${t.id}'), onChanged: () => setState(() {}))]),
                 ] else ...[
-                  // «درر» stands first, large, with one of its quotes in it; the mushaf under it, lower
+                  // «درر» stands first, large, with one of its quotes in it. (The mushaf's own card, «تقرأ الآن», is gone
+                  // from here, as he asked: the mushaf's page has it all at its head.)
                   if (kDurarOn && !kDurarInBar) const _DurarFace(),
-                  _NowReading(lp: lp, books: books),
                   // the books he has been reading, where he left them
                   if (going.isNotEmpty) Shelf(title: 'أكمل القراءة', items: going),
                   Shelf(
@@ -1118,61 +1118,6 @@ class KitabBook extends StatelessWidget {
 }
 
 
-/// What the mushaf shows now, as the top of the library: the mushaf itself as it looks, what is read in
-/// it and in which reading, the place he stopped, and «متابعة القراءة»; the cover and its arrow open
-/// the readings and their printings.
-class _NowReading extends StatelessWidget {
-  final int lp;
-  final List<String> books;
-  const _NowReading({required this.lp, required this.books});
-
-  @override
-  Widget build(BuildContext context) {
-    final q = QuranData.I;
-    final brown = brownOf(context);
-    final soft = softInk(context);
-    final rw = mushafEditionLabel();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: DarkHead(
-        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => showRiwayaChoice(context), child: MushafCover(size: 62, riwaya: AppSettings.I.riwaya)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('تقرأ الآن'), style: TextStyle(color: soft, fontSize: 12, fontWeight: FontWeight.w700)),
-                Text(bookLabel(books), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneInk(context), fontSize: 17.5, fontWeight: FontWeight.w800, height: 1.45)),
-                InkWell(
-                  onTap: () => showRiwayaChoice(context),
-                  child: Text(rw, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brown, fontSize: 12, height: 1.5, fontWeight: FontWeight.w700)),
-                ),
-                Text('سورة ${surahName(q.surahOfPage(lp))} • صفحة ${ar(lp)} • الجزء ${ar(q.juzOfPage(lp))}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 12, height: 1.6)),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 9),
-          // how far into the mushaf the place is
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(value: lp / 604, minHeight: 4, backgroundColor: brown.withValues(alpha: 0.12), color: brown),
-          ),
-          const SizedBox(height: 11),
-          Row(children: [
-            Expanded(flex: 6, child: SoftButton(label: tr('متابعة القراءة'), height: 38, onTap: () => MushafScreen.open(context, lp))),
-            const SizedBox(width: 8),
-            Expanded(flex: 4, child: SoftButton(label: tr('تغيير'), soft: true, height: 38, onTap: () => showBookPicker(context))),
-            const SizedBox(width: 8),
-            Expanded(flex: 4, child: SoftButton(label: tr('الرواية'), soft: true, height: 38, onTap: () => showRiwayaChoice(context))),
-          ]),
-        ]),
-      ),
-    );
-  }
-}
-
 /// «درر» at the head of the library, in the place the mushaf's card had and of its size: not a mark
 /// alone but one of the quotes themselves, with its source, and the way in.
 class _DurarFace extends StatefulWidget {
@@ -1242,10 +1187,9 @@ class _DurarFaceState extends State<_DurarFace> {
   }
 }
 
-/// For the pictures taken of the app's pages: the head of the library as it stands, «درر» first and
-/// the mushaf under it.
+/// For the pictures taken of the app's pages: the head of the library as it stands.
 class LibraryHeadPeek extends StatelessWidget {
   const LibraryHeadPeek({super.key});
   @override
-  Widget build(BuildContext context) => ListView(children: const [_DurarFace(), _NowReading(lp: 83, books: [])]);
+  Widget build(BuildContext context) => ListView(children: const [_DurarFace()]);
 }

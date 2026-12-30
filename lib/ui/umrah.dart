@@ -91,6 +91,38 @@ class UmrahPeople {
   /// For the pictures only: the window that asks who invited him opens by itself.
   static bool peekBy = false;
 
+  /// For the developer alone: when each of them registered (or last wrote his name), by the name of his paper.
+  static final Map<String, int> when = {};
+  static void _keep(DocumentSnapshot<Map<String, dynamic>> d) {
+    final at = (d.data()?['at'] as num?)?.toInt() ?? 0;
+    if (at > 0) when[d.id] = at;
+  }
+
+  /// «سجّل قبل 17 ساعة • 28-12-2026، 6:10 م».
+  static String joined(int at, {DateTime? now}) {
+    final m = ((now ?? DateTime.now()).millisecondsSinceEpoch - at) ~/ 60000;
+    String n(int v, String one, String two, String few, String many) => v == 1 ? one : (v == 2 ? two : '${ar(v)} ${v <= 10 ? few : many}');
+    final ago = m < 1
+        ? 'الآن'
+        : m < 60
+            ? 'قبل ${n(m, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')}'
+            : m < 48 * 60
+                ? 'قبل ${n(m ~/ 60, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}'
+                : 'قبل ${n(m ~/ 1440, 'يوم', 'يومين', 'أيام', 'يومًا')}';
+    final d = DateTime.fromMillisecondsSinceEpoch(at);
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return 'سجّل $ago • ${ar(d.day)}-${ar(d.month)}-${ar(d.year)}، ${ar(h)}:${ar(d.minute).padLeft(2, ar(0))} ${d.hour < 12 ? 'ص' : 'م'}';
+  }
+
+  /// For the pictures only: the page as the developer sees it, each name with its moment.
+  static Map<String, int>? peekWhen;
+  static bool get _dev => peekWhen != null || Cloud.I.isDev;
+  static String of((String, String, String) e) {
+    if (!_dev) return '';
+    final at = peekWhen?[e.$1] ?? when[e.$3] ?? 0;
+    return at > 0 ? joined(at) : '';
+  }
+
   /// [inDraw]: only those whose score has reached the draw (names alone; no one sees another's score).
   static Stream<List<(String, String, String)>> watch({bool inDraw = false}) {
     final p = peek;
@@ -102,6 +134,7 @@ class UmrahPeople {
     try {
       final c = FirebaseFirestore.instance.collection('umrah');
       return (inDraw ? c.where('in', isEqualTo: true).limit(60) : c.orderBy('at', descending: true).limit(60)).snapshots().map((q) {
+        q.docs.forEach(_keep);
         if (!inDraw) {
           var low = 0;
           for (final d in q.docs) {
@@ -113,8 +146,8 @@ class UmrahPeople {
           _lastIn = q.docs.length < 60 ? null : q.docs.last;
         }
         final l = [for (final d in q.docs) (Refs.label('${d.data()['n'] ?? ''}', (d.data()['k'] as num?)?.toInt() ?? 0), '${d.data()['c'] ?? ''}'.trim(), d.id)];
-        // not a ranking: they pass in no order of merit
-        l.shuffle(math.Random(DateTime.now().day));
+        // not a ranking: they pass in no order of merit (the developer sees who came last first)
+        if (inDraw || !Cloud.I.isDev) l.shuffle(math.Random(DateTime.now().day));
         return l;
       }).handleError((_) {});
     } catch (_) {
@@ -134,6 +167,7 @@ class UmrahPeople {
       var low = at;
       final l = <(String, String, String)>[];
       for (final d in q.docs) {
+        _keep(d);
         final m = d.data();
         final t = (m['at'] as num?)?.toInt() ?? 0;
         if (t > 0 && t < low) low = t;
@@ -158,6 +192,7 @@ class UmrahPeople {
     try {
       final q = await FirebaseFirestore.instance.collection('umrah').where('in', isEqualTo: true).startAfterDocument(from).limit(60).get();
       _nextIn = q.docs.length < 60 ? null : q.docs.last;
+      q.docs.forEach(_keep);
       return ([for (final x in q.docs) (Refs.label('${x.data()['n'] ?? ''}', (x.data()['k'] as num?)?.toInt() ?? 0), '${x.data()['c'] ?? ''}'.trim(), x.id)], _nextIn != null);
     } catch (_) {
       return null;
@@ -1208,7 +1243,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
         row(Sf.mic_rounded, _cRecite, '30', tr('سمّع نصف صفحة من حفظك'), _today.$2, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
         row(Sf.mic_rounded, _cRecite, '100', tr('سمّع 10 صفحات متتالية من حفظك'), _today.$4, () => open(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604)))),
         row(Sf.school_rounded, _cTest, '150', tr('أجب 10 أجوبة صحيحة في اختبار الحفظ'), _today.$5, () => open(const QuizScreen(kind: 2))),
-        row(Sf.nightlight_round, _cDhikr, '20', tr('قل أذكار الصباح والمساء كاملة'), _today.$6, () => open(const AdhkarScreen())),
+        row(Sf.nightlight_round, _cDhikr, '20', tr('اقرأ أذكار الصباح والمساء كاملة'), _today.$6, () => open(const AdhkarScreen())),
         const SizedBox(height: 4),
       ]),
     );
@@ -2508,6 +2543,9 @@ class MyGuests extends ChangeNotifier {
       final got = await Future.wait([
         for (final d in docs.take(40)) FirebaseFirestore.instance.collection('umrah').doc(d.id).get().then<DocumentSnapshot<Map<String, dynamic>>?>((v) => v).catchError((_) => null),
       ]);
+      for (final d in got) {
+        if (d != null) UmrahPeople._keep(d);
+      }
       _people = [
         for (final d in got)
           if (d != null && d.data() != null) (Refs.label('${d.data()!['n'] ?? ''}', (d.data()!['k'] as num?)?.toInt() ?? 0), '${d.data()!['c'] ?? ''}'.trim(), d.id),
@@ -2695,8 +2733,10 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     final mine = widget.mine || (Cloud.I.isDev && DevGuests.I.has(e.$3)) || MyGuests.I.has(e.$3) || (MyGuests.peek?.contains(e.$1) ?? false);
     final brown = mine ? kGuestGreen : brownOf(context);
     final first = e.$1.characters.isEmpty ? '' : e.$1.characters.first;
+    // under the name, for the developer alone: how long ago he registered, and the day and the hour
+    final joined = UmrahPeople.of(e);
     return SizedBox(
-      height: 46,
+      height: joined.isEmpty ? 46 : 60,
       child: Row(children: [
         Container(
           width: 34,
@@ -2707,17 +2747,20 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
         ),
         const SizedBox(width: 11),
         Expanded(
-          child: Row(children: [
-            Flexible(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: mine ? kGuestGreen : null))),
-            if (mine && !widget.mine) ...[
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: Text(e.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: mine ? kGuestGreen : null))),
+              if (mine && !widget.mine) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: kGuestGreen.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(10)),
+                  child: Text(tr('انضم عن طريقك'), maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kGuestGreen, height: 1.5)),
+                ),
+              ],
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: kGuestGreen.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(10)),
-                child: Text(tr('انضم عن طريقك'), maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kGuestGreen, height: 1.5)),
-              ),
-            ],
-            const SizedBox(width: 8),
+            ]),
+            if (joined.isNotEmpty) Text(joined, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w600, color: softInk(context))),
           ]),
         ),
         if (e.$2.isNotEmpty) Text(e.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: softInk(context))),

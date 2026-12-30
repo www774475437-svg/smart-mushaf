@@ -389,7 +389,7 @@ class _StatsScreenState extends State<StatsScreen> {
               TintSquare(statIcons[kind], statTones[kind], size: 46),
               const SizedBox(height: 12),
               Text(
-                  [tr('اقرأ صفحة اليوم، فيبدأ رسمك من هنا.'), tr('سمِّع صفحة واحدة اليوم، وسترى تقدّمك هنا يومًا بعد يوم.'), tr('قل أذكارك اليوم، وسيظهر أثرها هنا.')][kind],
+                  [tr('اقرأ صفحة اليوم، فيبدأ رسمك من هنا.'), tr('سمِّع صفحة واحدة اليوم، وسترى تقدّمك هنا يومًا بعد يوم.'), tr('اقرأ أذكارك اليوم، وسيظهر أثرها هنا.')][kind],
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.8)),
               Text(tr('قليل دائم خير من كثير منقطع.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.8)),

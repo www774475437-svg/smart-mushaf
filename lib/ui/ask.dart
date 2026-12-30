@@ -14,6 +14,7 @@ import '../data/surah_names.dart';
 import '../services/ask.dart';
 import '../services/ask_guide.dart' show kAskShotsBase;
 import '../services/cloud.dart';
+import '../services/lite.dart';
 import '../services/notify.dart';
 import '../services/settings.dart';
 import '../services/store.dart' show UserStore;
@@ -200,6 +201,47 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
 
   bool _inSight() => mounted && (ModalRoute.of(context)?.isCurrent ?? true);
 
+  // ---- the talk as it moves: the question just asked rises to the head of the page, and its answer is written
+  // under it, downward, with nothing over it moving; what was said before lies above, a pull of the finger away
+  ScrollController _sc = ScrollController(keepScrollOffset: false);
+  final _mid = GlobalKey(), _turn = GlobalKey();
+  final _keys = <AskMsg, GlobalKey>{};
+  String _tId = '';
+  int _tAt = 0;
+
+  /// The first question of a talk rises from the place of writing; true for the one just asked.
+  bool _rises = false;
+
+  /// Called while the page is built, before it is laid out: a question newly asked in this talk is first set where
+  /// the eye would find it, right after what was said before, and glides from there to the head of the page.
+  void _follow(int at) {
+    if (_tId != a.curId) {
+      final old = _sc;
+      _sc = ScrollController(keepScrollOffset: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      _tId = a.curId;
+      _tAt = at;
+      _rises = DateTime.now().millisecondsSinceEpoch - at < 1500;
+      _keys.clear();
+      return;
+    }
+    if (at == _tAt) return;
+    final had = _tAt;
+    _tAt = at;
+    final box = _turn.currentContext?.findRenderObject() as RenderBox?;
+    if (had == 0 || at < had || !_sc.hasClients || box == null || !box.hasSize) {
+      _rises = at > had;
+      return;
+    }
+    _rises = false;
+    _sc.position.correctPixels(_sc.offset - box.size.height - _pad);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _sc.hasClients) _sc.animateTo(0, duration: const Duration(milliseconds: 520), curve: Curves.easeOutCubic);
+    });
+  }
+
+  static const double _pad = 10;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed && _inSight()) a.seen();
@@ -241,6 +283,9 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     a.looking.remove(_inSight);
     WidgetsBinding.instance.removeObserver(this);
     _drawer.dispose();
+    _sc.dispose();
+    // left while it was being written: it is there whole when he comes back
+    if (a.writing != null) WidgetsBinding.instance.addPostFrameCallback((_) => a.wrote());
     _c.dispose();
     _focus.dispose();
     super.dispose();
@@ -266,9 +311,12 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
       if (!mounted || a.busy) return;
     }
     _c.clear();
+    // the keyboard goes down with the question, and the page is the answer's
+    FocusManager.instance.primaryFocus?.unfocus();
     HapticFeedback.selectionClick();
     final g = _g;
     _g = null;
+    a.wrote();
     a.send(t, g: g);
   }
 
@@ -428,8 +476,70 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     );
   }
 
+  /// The talk itself. The last question and its answer begin at the head of the page and go downward; all that was
+  /// said before them is laid above, so that an answer being written moves nothing.
+  Widget _talk(BuildContext context, List<AskMsg> l, String note) {
+    final soft = softInk(context);
+    final k0 = math.max(0, l.lastIndexWhere((m) => m.mine));
+    _follow(l.isEmpty ? 0 : l[k0].at);
+    Widget line(int k) => KeyedSubtree(
+          key: _keys[l[k]] ??= GlobalKey(),
+          child: _Bubble(l[k], ask: _askOf(l, k), over: _over(l, k), last: k == l.length - 1 && !a.busy, onRetry: a.retry, writing: identical(l[k], a.writing)),
+        );
+    final quiet = !a.busy && a.writing == null;
+    final talk = LayoutBuilder(
+      builder: (context, box) => CustomScrollView(
+        key: ValueKey(a.curId),
+        controller: _sc,
+        center: _mid,
+        physics: _KeepFoot(() => _kb),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            sliver: SliverList(delegate: SliverChildBuilderDelegate((_, i) => line(k0 - 1 - i), childCount: k0)),
+          ),
+          SliverPadding(
+            key: _mid,
+            padding: const EdgeInsets.fromLTRB(16, _pad, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: ConstrainedBox(
+                // the page under a short answer stays empty, so that its question keeps the head of the page
+                constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - _pad)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  Column(key: _turn, crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                    for (var k = k0; k < l.length; k++)
+                      if (k == k0)
+                        _Rise(key: ValueKey('ask${l[k].at}'), from: _rises ? box.maxHeight * 0.55 : 0, child: line(k))
+                      else
+                        line(k),
+                  ]),
+                  if (a.busy) _Working(key: ValueKey('work${a.since}'), step: a.step, since: a.since),
+                  // the word about the assistant comes last, when the answer is whole
+                  AnimatedOpacity(
+                    duration: Duration(milliseconds: quiet ? 320 : 0),
+                    opacity: quiet ? 1 : 0,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 14, bottom: 8),
+                      child: Text(note, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    // the small arrow, where the answer goes on under what is in sight
+    return MoreBelow(bottom: 10, over: 64, toEnd: true, wait: 600, child: talk);
+  }
+
+  /// The keyboard is up.
+  bool _kb = false;
+
   @override
   Widget build(BuildContext context) {
+    _kb = MediaQuery.viewInsetsOf(context).bottom > 0;
     final soft = softInk(context);
     final dark = isDark(context);
     final cs = Theme.of(context).colorScheme;
@@ -468,23 +578,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
               Expanded(
                 child: fresh
                     ? _hero(context)
-                    : ListView.builder(
-                        reverse: true,
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                        // the word about the assistant, then what is on its way, then the talk
-                        itemCount: l.length + 1 + (a.busy ? 1 : 0),
-                        itemBuilder: (context, i) {
-                          if (i == 0) {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 14, bottom: 2),
-                              child: Text(note, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
-                            );
-                          }
-                          if (a.busy && i == 1) return const Align(alignment: AlignmentDirectional.centerStart, child: _Typing());
-                          final k = l.length - 1 - (i - 1 - (a.busy ? 1 : 0));
-                          return _Bubble(l[k], ask: _askOf(l, k), over: _over(l, k), last: k == l.length - 1 && !a.busy, onRetry: a.retry);
-                        },
-                      ),
+                    : _talk(context, l, note),
               ),
               if (!Cloud.I.signedIn)
                 Padding(
@@ -511,7 +605,12 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                   ]),
                 ),
               // ready questions over the place of writing: to begin with, or to go on from the last answer
-              if (!a.busy) _chips(fresh),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: a.busy || a.writing != null ? const SizedBox(width: double.infinity) : _chips(fresh),
+              ),
               // the place of writing: one wide pane with round ends, and the dark round button that sends
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
@@ -548,12 +647,18 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                       ),
                     ),
                     const SizedBox(width: 8),
+                    // it sends; and while an answer is on its way or being written, it is the square that stops it
                     _Round(
-                      icon: Sf.arrow_upward_rounded,
-                      tip: tr('أرسل'),
-                      face: a.busy ? sendFace.withValues(alpha: 0.35) : sendFace,
+                      icon: a.busy || a.writing != null ? Sf.stop_rounded : Sf.arrow_upward_rounded,
+                      tip: tr(a.busy || a.writing != null ? 'أوقف' : 'أرسل'),
+                      face: sendFace,
                       ink: dark ? const Color(0xFF1F1B14) : Colors.white,
-                      onTap: a.busy ? null : _send,
+                      onTap: a.busy || a.writing != null
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              a.stop();
+                            }
+                          : _send,
                     ),
                   ]),
                 ),
@@ -773,7 +878,7 @@ class AskPaper extends StatelessWidget {
             Text(q.text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.7, color: ink)),
             const SizedBox(height: 8),
           ],
-          _AskText(answer.text),
+          _Written(answer.text),
           const Padding(padding: EdgeInsets.only(top: 16, bottom: 10), child: Divider(height: 1, color: Color(0x33826030))),
           const Text('tibyanalquran.com', textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kAskTone)),
         ]),
@@ -1176,7 +1281,10 @@ class _Bubble extends StatelessWidget {
 
   /// The question this line answers.
   final AskMsg? ask;
-  const _Bubble(this.m, {this.last = false, this.onRetry, this.over = -1, this.ask});
+
+  /// It is being written now, before his eyes.
+  final bool writing;
+  const _Bubble(this.m, {this.last = false, this.onRetry, this.over = -1, this.ask, this.writing = false});
 
   static final _ref = RegExp(r'\[\[(\d{1,3}):(\d{1,3})\]\]');
 
@@ -1223,8 +1331,7 @@ class _Bubble extends StatelessWidget {
     }).replaceAll('**', '');
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        _AskText(m.text),
+      child: _Written(m.text, on: writing, done: AskStore.I.wrote, after: [
         if (m.pic.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _Shot(m.pic)),
         if (m.k > 0 && kKalimaOn) KalimaInTalk(m.k),
         for (final g in gs.where((g) => g != over).take(3))
@@ -1344,14 +1451,11 @@ class _Small extends StatelessWidget {
 
 /// An answer's words, set in order: its paragraphs, its points each on a line with a dot, what it
 /// marks strong written strong, and an ayah it names written as its place (a press opens the mushaf).
-class _AskText extends StatelessWidget {
-  final String text;
-  const _AskText(this.text);
-
+class _AskText {
   static final _mark = RegExp(r'\[\[(\d{1,3}):(\d{1,3})\]\]|\*\*(.+?)\*\*');
 
-  List<InlineSpan> _spans(BuildContext context, String line) {
-    final out = <InlineSpan>[];
+  static List<TextSpan> _spans(BuildContext context, String line, {bool press = true}) {
+    final out = <TextSpan>[];
     var at = 0;
     final tone = isDark(context) ? Color.lerp(kAskTone, Colors.white, 0.45)! : kAskTone;
     for (final x in _mark.allMatches(line)) {
@@ -1366,7 +1470,7 @@ class _AskText extends StatelessWidget {
           out.add(TextSpan(
             text: '${surahName(s)}: ${ar(a)}',
             style: TextStyle(fontWeight: FontWeight.w800, color: tone),
-            recognizer: TapGestureRecognizer()..onTap = () => MushafScreen.open(context, q.ayahs[g].page, flashG: g),
+            recognizer: press ? (TapGestureRecognizer()..onTap = () => MushafScreen.open(context, q.ayahs[g].page, flashG: g)) : null,
           ));
         }
       }
@@ -1376,74 +1480,307 @@ class _AskText extends StatelessWidget {
     return out;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(fontSize: 17.5, height: 1.75, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface, fontFamily: DefaultTextStyle.of(context).style.fontFamily);
-    final rows = <Widget>[];
+  static TextStyle style(BuildContext context) =>
+      TextStyle(fontSize: 17.5, height: 1.75, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface, fontFamily: DefaultTextStyle.of(context).style.fontFamily);
+
+  /// The lines of an answer: its words, whether it is a point of a list, and whether a small room stands over it.
+  static List<(String, bool, bool)> lines(String text) {
+    final out = <(String, bool, bool)>[];
+    var room = false;
     for (final raw in text.split('\n')) {
-      final line = raw.trimRight();
-      if (line.trim().isEmpty) {
-        if (rows.isNotEmpty) rows.add(const SizedBox(height: 6));
+      final t = raw.trim();
+      if (t.isEmpty) {
+        room = out.isNotEmpty;
         continue;
       }
-      final t = line.trimLeft();
       final point = t.startsWith('- ') || t.startsWith('• ') || t.startsWith('* ');
-      final body = point ? t.substring(2) : t.replaceFirst(RegExp(r'^#+\s*'), '');
-      final rich = Text.rich(TextSpan(style: style, children: _spans(context, body)));
-      rows.add(point
-          ? Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 12.5, end: 9),
-                  child: Container(width: 6, height: 6, decoration: const BoxDecoration(color: kAskTone, shape: BoxShape.circle)),
-                ),
-                Expanded(child: rich),
-              ]),
-            )
-          : rich);
+      out.add((point ? t.substring(2) : t.replaceFirst(RegExp(r'^#+\s*'), ''), point, room));
+      room = false;
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: rows);
+    return out;
+  }
+
+  static final _word = RegExp(r'\S+\s*|\s+');
+
+  /// How many words of a line come one after another.
+  static int count(BuildContext context, String line) {
+    var n = 0;
+    for (final x in _spans(context, line, press: false)) {
+      n += _word.allMatches(x.text ?? '').length;
+    }
+    return n;
+  }
+
+  /// How many words are still growing out of faintness behind the last one written.
+  static const int trail = 10;
+
+  /// One line. [head]: how many of its words have begun to show; null: all of it is there.
+  static Widget line(BuildContext context, (String, bool, bool) l, {double? head}) {
+    final st = style(context);
+    double of(int w) => head == null ? 1 : ((head - w) / trail).clamp(0.0, 1.0);
+    var spans = _spans(context, l.$1, press: head == null);
+    if (head != null) {
+      final out = <TextSpan>[];
+      var w = 0;
+      for (final x in spans) {
+        final base = x.style?.color ?? st.color!;
+        TextSpan bit(String t, double v) => TextSpan(text: t, style: (x.style ?? const TextStyle()).copyWith(color: base.withValues(alpha: base.a * v)));
+        // the words already there go as one, and those not begun yet keep their place unseen, so no line moves
+        final b = StringBuffer();
+        var now = -1.0;
+        for (final m in _word.allMatches(x.text ?? '')) {
+          final v = of(w++);
+          if (v != now && b.isNotEmpty) {
+            out.add(bit(b.toString(), now));
+            b.clear();
+          }
+          now = v;
+          b.write(m.group(0));
+        }
+        if (b.isNotEmpty) out.add(bit(b.toString(), now));
+      }
+      spans = out;
+    }
+    final rich = Text.rich(TextSpan(style: st, children: spans));
+    final row = l.$2
+        ? Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 12.5, end: 9),
+                child: Container(width: 6, height: 6, decoration: BoxDecoration(color: kAskTone.withValues(alpha: of(0)), shape: BoxShape.circle)),
+              ),
+              Expanded(child: rich),
+            ]),
+          )
+        : rich;
+    return l.$3 ? Padding(padding: const EdgeInsets.only(top: 6), child: row) : row;
   }
 }
 
-/// Three quiet dots while the answer is on its way.
-class _Typing extends StatefulWidget {
-  const _Typing();
+/// An answer: its words, then what goes with it (a picture, the ayahs, the small buttons). While it is being
+/// written the words come one after another, each growing out of faintness, and what goes with it follows them, one
+/// thing after another; nothing already written moves.
+class _Written extends StatefulWidget {
+  final String text;
+  final bool on;
+  final List<Widget> after;
+  final VoidCallback? done;
+  const _Written(this.text, {this.on = false, this.after = const [], this.done});
   @override
-  State<_Typing> createState() => _TypingState();
+  State<_Written> createState() => _WrittenState();
 }
 
-class _TypingState extends State<_Typing> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
+class _WrittenState extends State<_Written> with SingleTickerProviderStateMixin {
+  AnimationController? _a;
+  List<(String, bool, bool)> _lines = const [];
+  List<int> _from = const [];
+  final _whole = <int, Widget>{};
+  int _words = 0;
+  double _pace = 30;
+
+  /// When the words are all there, in seconds; and how long until the next of what goes with them.
+  double get _textEnd => (_words + _AskText.trail) / _pace;
+  static const double _gap = 0.24, _grow = 0.34;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // the light or the dark, the size of the letters: what was kept is made anew
+    _whole.clear();
+    _measure();
+    if (widget.on && _a == null) _begin();
+  }
+
+  void _measure() {
+    _lines = _AskText.lines(widget.text);
+    var n = 0;
+    _from = [
+      for (final l in _lines) (() {
+        final at = n;
+        n += _AskText.count(context, l.$1);
+        return at;
+      })(),
+    ];
+    _words = n;
+    // a short answer comes at the pace of a quick reader; a long one no slower than seven seconds in all
+    _pace = math.max(30, n / 7);
+  }
+
+  void _begin() {
+    final all = _textEnd + widget.after.length * _gap + _grow;
+    _a = AnimationController(vsync: this, duration: Duration(milliseconds: (all * 1000).round()))
+      ..addListener(_tick)
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.completed) widget.done?.call();
+      })
+      ..forward();
+  }
+
+  // a weak phone draws the coming words fewer times in a second
+  int _drawn = -1;
+  void _tick() {
+    final k = (_now * (Lite.on.value ? 20 : 60)).floor();
+    if (k == _drawn && !(_a?.isCompleted ?? true)) return;
+    _drawn = k;
+    setState(() {});
+  }
+
+  double get _now => _a == null ? double.infinity : _a!.value * _a!.duration!.inMilliseconds / 1000;
+
+  @override
+  void didUpdateWidget(covariant _Written old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) {
+      _whole.clear();
+      _measure();
+    }
+    // he asked for all of it at once
+    if (old.on && !widget.on && _a != null && !_a!.isCompleted) _a!.value = 1;
+  }
 
   @override
   void dispose() {
+    _a?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final going = _a != null && !_a!.isCompleted;
+    final t = going ? _now : double.infinity;
+    final head = t * _pace;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      for (final (i, l) in _lines.indexed)
+        if (!going || head >= (i + 1 < _from.length ? _from[i + 1] : _words) + _AskText.trail)
+          _whole[i] ??= _AskText.line(context, l)
+        else if (head > _from[i])
+          _AskText.line(context, l, head: head - _from[i]),
+      for (final (i, w) in widget.after.indexed)
+        if (!going || t > _textEnd + i * _gap)
+          _Come(
+            key: ValueKey('after$i'),
+            v: going ? Curves.easeOutCubic.transform(((t - _textEnd - i * _gap) / _grow).clamp(0.0, 1.0)) : 1,
+            child: w,
+          ),
+    ]);
+  }
+}
+
+/// What comes with an answer rises a little out of faintness into its place.
+class _Come extends StatelessWidget {
+  final double v;
+  final Widget child;
+  const _Come({super.key, required this.v, required this.child});
+  @override
+  Widget build(BuildContext context) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 10 * (1 - v)), child: child));
+}
+
+/// The first question of a talk rises from the place of writing to the head of the page.
+class _Rise extends StatelessWidget {
+  final double from;
+  final Widget child;
+  const _Rise({super.key, required this.from, required this.child});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: from > 0 ? 0 : 1, end: 1),
+        duration: const Duration(milliseconds: 520),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, w) => Opacity(opacity: (0.35 + v * 0.65).clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, from * (1 - v)), child: w)),
+        child: child,
+      );
+}
+
+/// The foot of the talk stays in sight when the keyboard comes up under it.
+class _KeepFoot extends ScrollPhysics {
+  final bool Function() up;
+  const _KeepFoot(this.up, {super.parent});
+  @override
+  _KeepFoot applyTo(ScrollPhysics? ancestor) => _KeepFoot(up, parent: buildParent(ancestor));
+  @override
+  double adjustPositionForNewDimensions({required ScrollMetrics oldPosition, required ScrollMetrics newPosition, required bool isScrolling, required double velocity}) {
+    if (up() && !isScrolling && newPosition.viewportDimension < oldPosition.viewportDimension && (oldPosition.maxScrollExtent - oldPosition.pixels).abs() < 2) return newPosition.maxScrollExtent;
+    return super.adjustPositionForNewDimensions(oldPosition: oldPosition, newPosition: newPosition, isScrolling: isScrolling, velocity: velocity);
+  }
+}
+
+/// While the answer is on its way: three quiet dots, what is being done for it, and, when it takes long, for how
+/// many seconds.
+class _Working extends StatefulWidget {
+  final String step;
+  final int since;
+  const _Working({super.key, required this.step, required this.since});
+  @override
+  State<_Working> createState() => _WorkingState();
+}
+
+class _WorkingState extends State<_Working> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
+  Timer? _t;
+  int _secs = 0;
+  bool _in = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      final s = (DateTime.now().millisecondsSinceEpoch - widget.since) ~/ 1000;
+      if (mounted && (s != _secs || !_in)) {
+        setState(() {
+          _secs = s;
+          _in = true;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
     _a.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(20)),
-        child: AnimatedBuilder(
-          animation: _a,
-          builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < 3; i++)
-              Container(
-                width: 7,
-                height: 7,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: kAskTone.withValues(alpha: 0.25 + 0.65 * (1 - ((_a.value * 3 - i).abs().clamp(0.0, 1.5) / 1.5))),
-                ),
-              ),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    final st = TextStyle(fontSize: 15.5, height: 1.6, fontWeight: FontWeight.w600, color: soft);
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 260),
+      opacity: _in ? 1 : 0,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+        child: Row(children: [
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _a,
+              builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < 3; i++)
+                  Transform.translate(
+                    offset: Offset(0, -3 * math.max(0, math.sin((_a.value * 2 * math.pi) - i * 0.9))),
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: kAskTone.withValues(alpha: 0.45 + 0.55 * math.max(0, math.sin((_a.value * 2 * math.pi) - i * 0.9)))),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Flexible(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              layoutBuilder: (cur, prev) => Stack(alignment: AlignmentDirectional.centerStart, children: [...prev, if (cur != null) cur]),
+              child: Text(widget.step, key: ValueKey(widget.step), maxLines: 1, overflow: TextOverflow.ellipsis, style: st),
+            ),
+          ),
+          if (_secs >= 3) Text('  ${ar(_secs)} ${tr('ث')}', style: st.copyWith(fontWeight: FontWeight.w500)),
+        ]),
+      ),
+    );
+  }
 }
 
 /// The developer's word on the assistant, in his box: stopped or running, shown or hidden on «تصفح»,

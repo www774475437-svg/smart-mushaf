@@ -25,13 +25,14 @@ import 'hints.dart';
 import 'hifz_extras.dart';
 import 'memorize.dart';
 import 'mushaf_lines.dart';
+import 'page_flick.dart';
 import 'reader.dart' show PaperEdge;
 import 'tasmee_modes.dart';
 
 typedef _W = MWord;
 
 /// Recite inside the mushaf page: words are hidden and appear as you read them.
-class TasmeeScreen extends StatefulWidget implements WholePage {
+class TasmeeScreen extends StatefulWidget implements WholePage, TurnsPages {
   /// For the pictures taken of the app's pages only: the page as it stands while he recites.
   static bool peekOn = false;
 
@@ -50,8 +51,14 @@ class TasmeeScreen extends StatefulWidget implements WholePage {
   /// Shows the two tabs at the head («الصفحة كاملة» and «آية آية»): he came from «الحفظ والتسميع», where
   /// the whole page is the first way and reciting ayah by ayah is one press away.
   final bool verseTabs;
+
+  /// Opened from the mushaf's own page: leaving it, the mushaf stands at the page he ended at.
+  final bool fromMushaf;
   const TasmeeScreen(
-      {super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false, this.verseTabs = false});
+      {super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false, this.verseTabs = false, this.fromMushaf = false});
+
+  /// The page he ended at, told to the mushaf under this one as he leaves.
+  static final ValueNotifier<int?> left = ValueNotifier<int?>(null);
 
   /// What the last finished recitation came to (right words, the others, when), for the pages that send him here to be examined.
   static (int, int, int)? lastResult;
@@ -83,23 +90,133 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   bool ready = false;
   bool on = false; // the user wants listening
 
-  // The bars over the page, as in the mushaf: once he begins to recite they rest in sight for the
-  // mushaf's own time, then go down and leave him the whole page; a touch at the foot of the screen
-  // brings them back for the same time.
+  // The bars over the page, as in the mushaf: a touch anywhere on the page shows them and hides them, and once
+  // he begins to recite they rest in sight for the mushaf's own time, then leave him the whole page.
   bool _bars = true, _wasOn = false;
   Timer? _barsT;
 
   void _armBars() {
     _barsT?.cancel();
-    if (!on) return;
+    if (!on || _tour >= 0) return;
     _barsT = Timer(kBarsRest, () {
       if (mounted && on && _bars) setState(() => _bars = false);
     });
   }
 
-  void _showBars() {
-    if (!_bars) setState(() => _bars = true);
-    _armBars();
+  void _flipBars() {
+    setState(() => _bars = !_bars);
+    if (_bars) _armBars();
+  }
+
+  // ---- the pages turn under the finger, to the right and to the left, as the mushaf's do
+  late final PageController _pc = PageController(initialPage: widget.page.clamp(1, 604) - 1);
+  final PageAim _aim = PageAim();
+  final Set<int> _aimOn = {};
+  int _aimFirst = -1;
+
+  void _aimDown(PointerDownEvent e) {
+    final first = _aimOn.isEmpty;
+    _aimOn.add(e.pointer);
+    if (!first) return;
+    _aimFirst = e.pointer;
+    _aim.downAt = e.timeStamp;
+    _aim.held = null;
+    if (!_pc.hasClients) return;
+    final pos = _pc.position;
+    final span = pos.viewportDimension;
+    if (!pos.hasPixels || span <= 0) return;
+    final cur = pos.pixels / span, near = cur.roundToDouble();
+    final resting = (cur - near).abs() < 0.02;
+    final t = _aim.target;
+    _aim.from = cur;
+    _aim.base = resting || t == null || (t - cur).abs() > 3.05 ? near : t;
+    if (resting) _aim.target = null;
+  }
+
+  void _aimUp(PointerEvent e) {
+    if (e is PointerUpEvent && e.pointer == _aimFirst) _aim.held = e.timeStamp - _aim.downAt;
+    _aimOn.remove(e.pointer);
+  }
+
+  /// What the pages he turned away from hold: coming back to one, it is as he left it.
+  final Map<int, _Kept> _kept = {};
+
+  /// The pages came to rest on another one: he is there now, and goes on from it.
+  void _rested(int p) {
+    if (p == page || p < 1 || p > 604 || !mounted) return;
+    if (idx > _first || _startKey != null) _kept[page] = _keepNow();
+    final back = _kept.remove(p);
+    final was = on;
+    if (!_offline) _stt.cancel();
+    setState(() {
+      page = p;
+      listening = false;
+      _anchored = false;
+      _build();
+      if (back != null) _restore(back);
+    });
+    if (widget.fromMushaf) UserStore.I.setLastPage(p);
+    if (was) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && on) _listen();
+      });
+    }
+  }
+
+  _Kept _keepNow() => _Kept(page, words, Map.of(state), Map.of(_said), Map.of(_holds), Map.of(_wpos), idx, _first, _skipped, _startKey);
+
+  void _restore(_Kept k) {
+    words = k.words;
+    state
+      ..clear()
+      ..addAll(k.state);
+    _said
+      ..clear()
+      ..addAll(k.said);
+    _holds
+      ..clear()
+      ..addAll(k.holds);
+    _wpos
+      ..clear()
+      ..addAll(k.wpos);
+    idx = k.idx;
+    _first = k.first;
+    _skipped = k.skipped;
+    _startKey = k.startKey;
+    _redSeen = state.values.where((v) => v == 2).length;
+    _rebase();
+  }
+
+  /// The pages he turned away from in the middle are counted with the rest when the sitting ends.
+  void _foldKept() {
+    if (_kept.isEmpty) return;
+    final now = _keepNow();
+    final here = page;
+    for (final k in _kept.values.toList()) {
+      page = k.page;
+      _restore(k);
+      _saveMistakes();
+      _bank();
+    }
+    _kept.clear();
+    page = here;
+    _restore(now);
+  }
+
+  /// The page changed by itself (the next one after a page is finished, or where he recites from): the pages
+  /// follow it there.
+  void _bring({bool near = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pc.hasClients) return;
+      final at = _pc.page?.round() ?? page - 1;
+      if (at == page - 1) return;
+      _aim.target = null;
+      if (near && (at - (page - 1)).abs() == 1) {
+        _pc.animateToPage(page - 1, duration: const Duration(milliseconds: 420), curve: Curves.easeInOut);
+      } else {
+        _pc.jumpToPage(page - 1);
+      }
+    });
   }
 
   // two fingers bring the page closer, as in the mushaf (and by the same measure, kept with it)
@@ -113,7 +230,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       final p = _fingers.values.toList();
       _pinchDist = (p[0] - p[1]).distance;
       _pinchFrom = AppSettings.I.numOf('zoom', 100).clamp(100, 240).toInt();
+      if (!_pinching) setState(() => _pinching = true);
     }
+  }
+
+  bool _pinching = false;
+  void _pinchUp(PointerEvent e) {
+    _fingers.remove(e.pointer);
+    if (_pinching && _fingers.length < 2) setState(() => _pinching = false);
   }
 
   void _pinchMove(PointerMoveEvent e) {
@@ -166,13 +290,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   /// from then on he is in that place, page after page, and no other place of the Quran is looked for
   /// until he stops. Finding where he reads is for the beginning only.
   bool _anchored = false;
+  bool _begun = false; // his first word since he pressed «ابدأ» was heard: until then a talker near him is not followed
   int _skipped = 0; // ayahs he jumped over on this page, shown under it
   int _sSkip = 0;
   int _tour = AppSettings.I.tasTourSeen ? -1 : 0; // which first-time tip is showing
   bool _prompting = false; // the reciter is reading the ayah he stopped at
   DateTime _began = DateTime.now();
 
+  final Set<int> _slipsTold = {};
   void _newSession() {
+    _kept.clear();
+    _slipsTold.clear();
     _sOk = _sRed = _sHint = _sTk = _sPages = _sSkip = 0;
     _sWords.clear();
     _slips.clear();
@@ -199,9 +327,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     super.initState();
     if (TasmeeScreen.peekOn) on = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Hints.show(context, 'tasmee_modes', tr('زر «أوضاع الحفظ والتسميع» في الأعلى يختار طريقة التسميع، وزر الخيارات بجانبه يضبطها كما تحب.'),
-          icon: Sf.tune_rounded);
+      if (mounted && _tour < 0) _tip();
     });
     keepBarAway(context);
     page = widget.page.clamp(1, 604);
@@ -257,10 +383,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     on = false;
     _tick?.cancel();
     _buzz?.cancel();
+    _pc.dispose();
     _stt.cancel();
     OfflineAsr.I.close();
     super.dispose();
   }
+
+  /// The tip about the two buttons at the head: over the panes at the foot, and after the first-time tips, not with them.
+  void _tip() => Hints.show(context, 'tasmee_modes', tr('زر «أوضاع الحفظ والتسميع» في الأعلى يختار طريقة التسميع، وزر الخيارات بجانبه يضبطها كما تحب.'),
+      icon: Sf.tune_rounded, over: 162);
 
   /// «آية آية»: the same passage (or the ayahs of this page) one ayah at a time, in this page's place.
   void _toVerses() {
@@ -378,6 +509,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       _summary();
       return;
     }
+    _begun = false;
     if (_offline) {
       on = true;
       setState(() => err = null);
@@ -479,8 +611,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       _done = '';
       if (OfflineAsr.I.running) return; // the microphone is already open: go on with the new page
       await OfflineAsr.I.use(_kind);
-      final e = await OfflineAsr.I.start((t, fin) {
+      final e = await OfflineAsr.I.start((t, fin, faint) {
         if (!mounted || !on) return;
+        // no voice in it: a whisper counts when its words are the very words expected; the room's own sound
+        // never does, and nothing of it is shown
+        if (faint && (widget.follow || !whisperFits(words, [for (final w in t.split(' ')) if (normalizeAr(w).isNotEmpty) normalizeAr(w)], idx))) {
+          if (heard != _done) setState(() => heard = _done);
+          return;
+        }
         heard = '$_done $t'.trim();
         if (fin) _done = heard;
         _quiet = !fin;
@@ -516,12 +654,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   /// Follows the recitation. The whole transcript of this listening session is matched
   /// again on every result, so a word the engine corrects later is corrected here too.
   /// A tap on a word that carries a mark says what the mark is: how the word is written, and what
-  /// was heard in its place. Any other word behaves as the page always did: a tap leaves while
-  /// nobody is reciting.
+  /// was heard in its place. Any other word is the page: a touch shows the bars or hides them.
   void _wordTap(String key) {
     final v = state[key] ?? 0;
     if (v != 2 && v != 3 && v != 4 && v != 6) {
-      if (!on && !widget.follow) Navigator.maybePop(context);
+      _flipBars();
       return;
     }
     final w = words.where((x) => x.key == key).firstOrNull;
@@ -568,6 +705,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           }
           idx = p;
           _startKey = words[p].key;
+          _begun = true;
           _lastProg = DateTime.now();
           _rebase();
         }
@@ -605,6 +743,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       tashkeel: AppSettings.I.tasTashkeel && !widget.follow,
       junk: settle && _peak > _junk ? _peak : _junk,
       seen: _seen,
+      fresh: !_begun && !widget.follow,
     );
     final i = out.idx;
     final st = out.state;
@@ -682,6 +821,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     }
     if (i > idx) {
       _lastProg = DateTime.now();
+      _begun = true;
       _jumped = false;
       _slipTo = null;
     }
@@ -836,6 +976,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       UserStore.I.setLastPage(page);
       final ay = q.ayahs[hit.endG];
       toast(context, 'انتقلتُ إلى موضع قراءتك: سورة ${surahName(ay.s)} • صفحة ${ar(page)}');
+      _kept.remove(page);
+      _bring();
     }
     _stray.clear();
     _jumped = false;
@@ -882,20 +1024,6 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       _listen();
     }
   }
-
-  /// A small bordered square with only an icon (the page arrows).
-  Widget _sq(IconData icon, String tip, Color c, VoidCallback onTap) => Tooltip(
-        message: tip,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(9),
-          onTap: onTap,
-          child: SizedBox(
-            width: 34,
-            height: 52,
-            child: Icon(icon, color: c, size: 22),
-          ),
-        ),
-      );
 
   /// A side action: icon above its name, in a soft tile.
   Widget _tile(IconData icon, String label, Color c, VoidCallback onTap) => InkWell(
@@ -963,6 +1091,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
     }
     for (final g in _slips.keys) {
+      if (!_slipsTold.add(g)) continue; // counted once in a sitting, not again with every page after it
       by[g] ??= [];
       kinds[g] = (kinds[g] ?? 0) | 16;
     }
@@ -1038,6 +1167,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   /// What happened in this session: how much was right, what went wrong and where.
   void _summary({bool done = false}) {
     if (widget.follow || !mounted) return;
+    _foldKept();
     var ok = _sOk, red = _sRed, hint = _sHint, tk = _sTk, skip = _sSkip;
     final by = <int, List<String>>{for (final e in _sWords.entries) e.key: List.of(e.value)};
     if (!done) {
@@ -1509,11 +1639,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     if (_offline && !auto) OfflineAsr.I.pause();
     on = auto;
     setState(() {
+      // the page he finished keeps its words while it slides away
+      _gone = (page, Map.of(state));
       page = n;
+      _kept.remove(n);
       listening = false;
       _build();
     });
+    _bring(near: true);
   }
+
+  (int, Map<String, int>)? _gone;
 
   // the mushaf reads from right to left in every language of the interface
   @override
@@ -1537,130 +1673,69 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final dark = isDark(context);
     final ink = dark ? Colors.white : const Color(0xFF1C1810);
     final soft = softInk(context);
-    // the bars rest in sight until he begins; from then on they keep the mushaf's own time
+    // when he begins or stops the bars are there; while he recites they keep the mushaf's own time
     if (on != _wasOn) {
       _wasOn = on;
       _bars = true;
       _armBars();
     }
-    final shown = !on || _bars;
+    final shown = _bars;
     final screen = MediaQuery.of(context);
-    return Scaffold(
+    final under = Color.lerp(col.bg, col.text, dark ? 0.05 : 0.10)!;
+    return PopScope(
+      onPopInvokedWithResult: (did, _) {
+        if (did && widget.fromMushaf) TasmeeScreen.left.value = page;
+      },
+      child: Scaffold(
       backgroundColor: col.bg,
-      // the page is the mushaf's own page, whole: the bars lie over it and leave it
-      extendBodyBehindAppBar: true,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(kToolbarHeight),
-        child: IgnorePointer(
-          ignoring: !shown,
-          child: AnimatedSlide(
-            offset: shown ? Offset.zero : const Offset(0, -1.6),
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            child: GlassAppBar(
-        backgroundColor: col.bg,
-        surfaceTintColor: Colors.transparent,
-        // nothing scrolls under this bar: the page's card keeps its own colour to its edge
-        fade: false,
-        automaticallyImplyLeading: false,
-        leading: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 14),
-            child: Tooltip(
-              message: tr('خروج'),
-              child: Pulse(
-                low: 0.9,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    Navigator.maybePop(context);
-                  },
-                  child: const CrystalBack(icon: Sf.close_rounded),
-                ),
-              ),
-            ),
-          ),
-        ),
-        title: Column(
-          children: [
-            Text(widget.follow ? 'القراءة بالمتابعة • صفحة ${ar(page)}' : widget.rangeName != null ? 'تسميع ${widget.rangeName} • صفحة ${ar(page)}' : 'تسميع صفحة ${ar(page)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            Text.rich(
-              TextSpan(style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600), children: [
-                TextSpan(text: 'سورة ${surahName(q.surahOfPage(page))}'),
-                if (widget.follow)
-                  TextSpan(text: ' • قرأت ${ar(okN + badN)} كلمة')
-                else ...[
-                  const TextSpan(text: ' • '),
-                  TextSpan(text: 'صحيح ${ar(okN)}', style: const TextStyle(color: Color(0xFF34C759))),
-                  const TextSpan(text: ' • '),
-                  TextSpan(text: 'خطأ ${ar(badN)}', style: const TextStyle(color: Color(0xFFFF3B30))),
-                  if (tkN > 0) TextSpan(text: ' • تشكيل ${ar(tkN)}', style: const TextStyle(color: Color(0xFFFF9500))),
-                ],
-              ]),
-            ),
-          ],
-        ),
-        actions: [
-          // the other ways of reciting, when he did not come from one of them
-          if (widget.rangeName == null && !widget.follow)
-            BarIcon(
-                tooltip: tr('أوضاع الحفظ والتسميع'),
-                icon: const Icon(Sf.dashboard_customize_outlined),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasmeeModesScreen()))),
-          BarIcon(tooltip: tr('خيارات التسميع'), icon: const Icon(Sf.tune_rounded), onPressed: _options),
-          BarIcon(
-            tooltip: tr('إظهار الصفحة'),
-            icon: Icon(peekAll ? Sf.visibility_off_outlined : Sf.visibility_outlined),
-            onPressed: () => setState(() => peekAll = !peekAll),
-          ),
-        ],
-      ),
-          ),
-        ),
-      ),
       body: Stack(children: [
-        // the very page of the mushaf, with its frame, its head and its plate, on the whole screen
+        // the very pages of the mushaf, with their frame, their heads and their plates, on the whole screen: they
+        // turn under the finger as in the mushaf, and a touch anywhere on them shows the bars or hides them
         Positioned.fill(
           child: MediaQuery(
             data: screen,
             child: Listener(
               behavior: HitTestBehavior.translucent,
-              onPointerDown: _pinchDown,
+              onPointerDown: (e) {
+                _pinchDown(e);
+                _aimDown(e);
+              },
               onPointerMove: _pinchMove,
-              onPointerUp: (e) => _fingers.remove(e.pointer),
-              onPointerCancel: (e) => _fingers.remove(e.pointer),
-              child: PaperEdge(
-                page: page,
-                // a tap on the page leaves while nobody is reciting
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: (!on && !widget.follow) ? () => Navigator.maybePop(context) : null,
-                  child: MushafLinesPage(
-                    key: ValueKey('t$page'),
-                    page: page,
-                    recite: peekAll ? null : state,
-                    reciteOpen: widget.follow,
-                    reciteStart: _startKey,
-                    onLongPress: (_) {},
-                    onWordTap: peekAll ? null : (key, _) => _wordTap(key),
-                  ),
+              onPointerUp: (e) {
+                _aimUp(e);
+                _pinchUp(e);
+              },
+              onPointerCancel: (e) {
+                _aimUp(e);
+                _pinchUp(e);
+              },
+              child: NotificationListener<ScrollEndNotification>(
+                onNotification: (n) {
+                  if (n.depth != 0 || n.metrics.axis != Axis.horizontal || n.metrics.viewportDimension <= 0) return false;
+                  final at = n.metrics.pixels / n.metrics.viewportDimension;
+                  if ((at - at.round()).abs() > 0.02) return false;
+                  if (_gone != null && at.round() + 1 == page) _gone = null;
+                  _rested(at.round() + 1);
+                  return false;
+                },
+                child: PageView.builder(
+                  controller: _pc,
+                  itemCount: 604,
+                  allowImplicitScrolling: true,
+                  pageSnapping: false,
+                  physics: _pinching ? const NeverScrollableScrollPhysics() : QuickPagePhysics(aim: _aim),
+                  itemBuilder: (_, i) => _leaf(i + 1),
                 ),
               ),
             ),
           ),
         ),
-        // while the bars are down, a touch at the foot of the screen (or at its head) brings them back
-        if (!shown) ...[
-          Positioned(left: 0, right: 0, bottom: 0, height: screen.padding.bottom + 84, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _showBars)),
-          Positioned(left: 0, right: 0, top: 0, height: screen.padding.top + 44, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _showBars)),
-        ],
-        if (widget.verseTabs && !widget.follow && shown)
+        _topBar(col, dark, ink, soft, okN, badN, tkN, shown, under),
+        if (widget.verseTabs && !widget.follow && shown && !on)
           Positioned(
             left: 18,
             right: 18,
-            top: screen.padding.top + kToolbarHeight + 2,
+            top: screen.padding.top + kTopH + 14,
             child: LensTabs(
               selected: 0,
               onChanged: (i) {
@@ -1752,11 +1827,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 Flexible(child: Text('متشابه: انتقلت إلى ${q.ayahs[_slipTo!].ref}', style: const TextStyle(fontSize: 13))),
               ]),
             ),
-          if (heard.isNotEmpty && on && AppSettings.I.tasShowHeard)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(heard.length > 70 ? '…${heard.substring(heard.length - 70)}' : heard, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-            ),
+          // the bars are down: what is heard shows small at the very foot (with the bars it is in their own line)
+          if (!shown && heard.isNotEmpty && on && AppSettings.I.tasShowHeard)
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _heardLine(soft)),
           if (!on && !widget.follow && _tour < 0)
             Builder(builder: (_) {
               // the ayahs of this page he slipped at more than once before
@@ -1805,10 +1878,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 [Sf.tune_rounded, 'الخيارات والملخص', 'من أعلى الصفحة تختار مستوى الدقة والنموذج. وعند الإيقاف يظهر ملخص بأخطائك ومواضعها.'],
               ];
               final t = tips[_tour.clamp(0, tips.length - 1)];
-              void close() => setState(() {
-                    _tour = -1;
-                    AppSettings.I.tasTourSeen = true;
-                  });
+              void close() {
+                setState(() {
+                  _tour = -1;
+                  AppSettings.I.tasTourSeen = true;
+                });
+                _tip();
+              }
+
               final dark = isDark(context);
               final tone = Theme.of(context).colorScheme.primary;
               final face = Theme.of(context).colorScheme.surface;
@@ -1937,13 +2014,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
             child: Glass(
-              radius: 32,
+              radius: 30,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
-                child: Row(
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(
                   children: [
-                    _sq(Sf.chevron_right_rounded, 'الصفحة السابقة', ink, () => _go(-1)),
-                    const SizedBox(width: 4),
                     _tile(Sf.restart_alt_rounded, 'إعادة', const Color(0xFF007AFF), () => setState(() {
                           _stt.cancel();
                           if (_offline) OfflineAsr.I.pause();
@@ -1980,34 +2056,18 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     ),
                     const SizedBox(width: 6),
                     _tile(Sf.lightbulb_outline_rounded, 'ذكّرني', const Color(0xFFFF9500), _hint),
-                    const SizedBox(width: 4),
-                    _sq(Sf.chevron_left_rounded, 'الصفحة التالية', ink, () => _go(1)),
                   ],
                 ),
+                // right under the button, in the same pane: the model that listens, and while he recites what it
+                // hears
+                SizedBox(
+                  height: 34,
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: _modelLine(green, soft))),
+                ),
+                ]),
               ),
             ),
           ),
-          if (OfflineAsr.supported)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-              child: !_model
-                  ? _dlRow(green)
-                  : !_offline
-                  ? Text(tr('التسميع بالإنترنت'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600))
-                  : ValueListenableBuilder<bool>(
-                      valueListenable: OfflineAsr.I.busy,
-                      builder: (_, b, __) => Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Sf.offline_bolt_rounded, size: 16, color: Color(0xFF34C759)),
-                          const SizedBox(width: 6),
-                          Text('بلا إنترنت • النموذج ${_mName(_kind)} • تظهر الكلمات وأنت تقرأ',
-                              style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-            ),
           SizedBox(height: screen.padding.bottom + 6),
                   ]),
           ),
@@ -2018,8 +2078,152 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           ),
         ),
       ]),
+    ),
     );
   }
+
+  /// One page of the mushaf in its place among the others: the one he is at with what he has read of it, the one
+  /// he has just finished as he left it, and every other covered.
+  Widget _leaf(int p) {
+    final here = p == page;
+    final gone = _gone;
+    final was = _kept[p];
+    final st = here ? state : (gone != null && gone.$1 == p ? gone.$2 : (was?.state ?? const <String, int>{}));
+    return PaperEdge(
+      page: p,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _flipBars,
+        child: MushafLinesPage(
+          key: ValueKey('t$p'),
+          page: p,
+          recite: peekAll ? null : st,
+          reciteOpen: widget.follow,
+          reciteStart: here ? _startKey : was?.startKey,
+          onLongPress: (_) {},
+          onWordTap: peekAll || !here ? null : (key, _) => _wordTap(key),
+        ),
+      ),
+    );
+  }
+
+  Widget _heardLine(Color soft) => Text(heard.length > 70 ? '…${heard.substring(heard.length - 70)}' : heard,
+      maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.4));
+
+  Widget _modelLine(Color green, Color soft) {
+    if (!OfflineAsr.supported) return const SizedBox.shrink();
+    if (!_model) return _dlRow(green);
+    if (on && heard.isNotEmpty && AppSettings.I.tasShowHeard && !widget.follow) return _heardLine(soft);
+    if (!_offline) return Text(tr('التسميع بالإنترنت'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w600));
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Sf.offline_bolt_rounded, size: 20, color: Color(0xFF34C759)),
+        const SizedBox(width: 6),
+        Text('بلا إنترنت • النموذج ${_mName(_kind)} • تظهر الكلمات وأنت تقرأ', style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
+
+  /// The head: three panes of glass, of the size and in the place of the mushaf's own, and nothing behind them, so
+  /// the page's first line is not covered.
+  Widget _topBar(PageColors col, bool dark, Color ink, Color soft, int okN, int badN, int tkN, bool shown, Color under) {
+    final cs = MediaQuery.sizeOf(context).width < 380 ? 40.0 : kTopH;
+    Widget mark(IconData icon, String tip, VoidCallback onTap) => Tooltip(
+          message: tip,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: SizedBox(width: cs - 2, height: cs, child: Center(child: Icon(icon, color: ink, size: cs < kTopH ? cs * 0.5 : kTopIcon))),
+          ),
+        );
+    Widget group(List<Widget> marks) => Pulse(
+          low: 0.94,
+          child: Glass(
+            dark: dark,
+            radius: cs / 2,
+            child: Padding(padding: EdgeInsets.symmetric(horizontal: marks.length == 1 ? 1 : 4), child: Row(mainAxisSize: MainAxisSize.min, children: marks)),
+          ),
+        );
+    final name = widget.follow ? 'القراءة بالمتابعة • صفحة ${ar(page)}' : widget.rangeName != null ? 'تسميع ${widget.rangeName} • صفحة ${ar(page)}' : 'تسميع صفحة ${ar(page)}';
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: GlassFade(
+        show: shown,
+        from: const Offset(0, -0.35),
+        under: under,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+            child: Row(children: [
+              TopMorph(side: 'lead', child: group([mark(Sf.close_rounded, tr('خروج'), () => Navigator.maybePop(context))])),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Center(
+                  child: Glass(
+                    dark: dark,
+                    radius: cs / 2,
+                    child: Container(
+                      height: cs,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(name, maxLines: 1, style: TextStyle(fontSize: 14.5, height: 1.35, fontWeight: FontWeight.w700, color: ink)),
+                          Text.rich(
+                            TextSpan(style: TextStyle(fontSize: 11.5, height: 1.35, color: soft, fontWeight: FontWeight.w600), children: [
+                              TextSpan(text: 'سورة ${surahName(QuranData.I.surahOfPage(page))}'),
+                              if (widget.follow)
+                                TextSpan(text: ' • قرأت ${ar(okN + badN)} كلمة')
+                              else ...[
+                                const TextSpan(text: ' • '),
+                                TextSpan(text: 'صحيح ${ar(okN)}', style: const TextStyle(color: Color(0xFF2FA84F))),
+                                const TextSpan(text: ' • '),
+                                TextSpan(text: 'خطأ ${ar(badN)}', style: const TextStyle(color: Color(0xFFE5392F))),
+                                if (tkN > 0) TextSpan(text: ' • تشكيل ${ar(tkN)}', style: const TextStyle(color: Color(0xFFE08600))),
+                              ],
+                            ]),
+                            maxLines: 1,
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TopMorph(
+                side: 'trail',
+                child: group([
+                  // the other ways of reciting, when he did not come from one of them
+                  if (widget.rangeName == null && !widget.follow)
+                    mark(Sf.dashboard_customize_outlined, tr('أوضاع الحفظ والتسميع'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasmeeModesScreen()))),
+                  mark(Sf.tune_rounded, tr('خيارات التسميع'), _options),
+                  mark(peekAll ? Sf.visibility_off_outlined : Sf.visibility_outlined, tr('إظهار الصفحة'), () => setState(() => peekAll = !peekAll)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A page he turned away from in the middle of it, as he left it.
+class _Kept {
+  final int page, idx, first, skipped;
+  final List<_W> words;
+  final Map<String, int> state, holds, wpos;
+  final Map<String, String> said;
+  final String? startKey;
+  const _Kept(this.page, this.words, this.state, this.said, this.holds, this.wpos, this.idx, this.first, this.skipped, this.startKey);
 }
 
 /// What a marked word's sheet says: the word as the mushaf writes it, and under it what was heard in

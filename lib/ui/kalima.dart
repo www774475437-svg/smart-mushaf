@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'package:flutter/rendering.dart' show SliverConstraints, SliverGridLayout;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,6 +15,7 @@ import '../services/settings.dart';
 import '../services/share.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'glass_sheet.dart';
 import 'mushaf_ayah.dart';
 import 'page_route.dart';
 import 'reader.dart';
@@ -367,10 +368,8 @@ class _KalimaScreenState extends State<KalimaScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.7,
-        maxChildSize: 0.92,
+      builder: (ctx) => OneSheet(
+        initial: 0.7,
         builder: (ctx, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

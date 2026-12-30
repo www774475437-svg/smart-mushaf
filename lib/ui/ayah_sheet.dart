@@ -353,14 +353,8 @@ class _AyahSheetState extends State<AyahSheet> {
   @override
   Widget build(BuildContext context) {
     final green = Theme.of(context).colorScheme.primary;
-    return DraggableScrollableSheet(
-      initialChildSize: 0.5,
-      maxChildSize: 1.0,
-      expand: false,
-      minChildSize: 0.2,
-      snap: true,
-      snapSizes: const [0.5],
-      snapAnimationDuration: const Duration(milliseconds: 260),
+    return OneSheet(
+      initial: 0.5,
       builder: (ctx, sc) => Container(
         // what scrolls up keeps to the sheet's rounded head and melts into it there, instead of
         // being cut across by a straight line

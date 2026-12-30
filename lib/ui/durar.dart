@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'mushaf_ayah.dart';
 import 'page_route.dart';
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
@@ -300,9 +301,15 @@ class _DurarMiniState extends State<DurarMini> {
       return;
     }
     if (_pc.offset != 0) return;
+    _nodding = true;
     await _pc.animateTo(13, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
     if (mounted && _pc.hasClients && _pc.offset < 20) await _pc.animateTo(0, duration: const Duration(milliseconds: 420), curve: Curves.easeOutBack);
+    _nodding = false;
   }
+
+  /// It rises by itself now: its settling goes a hair past the end, and that is no pull of the page. (It was taken
+  /// for one, and stopped the library's page under the finger that was turning it.)
+  bool _nodding = false;
 
   @override
   void dispose() {
@@ -313,6 +320,7 @@ class _DurarMiniState extends State<DurarMini> {
 
   /// What is pulled past the ends moves the page round the card.
   bool _past(OverscrollNotification n) {
+    if (_nodding && n.dragDetails == null) return true;
     final p = Scrollable.maybeOf(context)?.position;
     if (p != null && p.hasContentDimensions) {
       p.jumpTo((p.pixels + n.overscroll).clamp(p.minScrollExtent, p.maxScrollExtent));
@@ -403,6 +411,13 @@ class DurraAyah extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final o = own(ayah, g);
+    // a whole ayah: the very letters of the mushaf with the colours of tajweed, as «آية اليوم» is written
+    if (o != null) {
+      return SizedBox(
+        width: double.infinity,
+        child: MushafAyah(g, size: size + 1, ink: Theme.of(context).colorScheme.onSurface, dark: isDark(context), align: WrapAlignment.start),
+      );
+    }
     return Text('﴿${o?.$1 ?? ayah}﴾',
         textDirection: TextDirection.rtl,
         style: TextStyle(fontFamily: o?.$2 ?? 'UthmanicHafs', fontFamilyFallback: const ['UthmanicHafs'], fontSize: size, height: 1.9, color: brownOf(context)));
@@ -643,6 +658,8 @@ class _Empty extends StatelessWidget {
 }
 
 class DurarScreen extends StatefulWidget {
+  /// For the pictures of a test: as the developer sees the page, or as a reader does.
+  static bool? peekMod;
   const DurarScreen({super.key});
   @override
   State<DurarScreen> createState() => _DurarScreenState();
@@ -916,10 +933,19 @@ class _DurarScreenState extends State<DurarScreen> {
                           ),
                         ),
                         TopPane([
-                        IconButton(
-                              tooltip: tr('المنتدى'),
-                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
-                              icon: Icon(Sf.forum_outlined, size: kTopIcon, color: ink)),
+                          // the forum: while it is hidden the readers do not find its mark at all, and for the
+                          // developer (and who watches over it with him) the mark is red; shown, it is as the rest
+                          ListenableBuilder(
+                            listenable: Cloud.I,
+                            builder: (context, _) {
+                              final off = Cloud.I.forumHidden;
+                              if (off && !(DurarScreen.peekMod ?? Cloud.I.isMod)) return const SizedBox.shrink();
+                              return IconButton(
+                                  tooltip: tr(off ? 'المنتدى مخفي عن الناس' : 'المنتدى'),
+                                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForumScreen())),
+                                  icon: Icon(Sf.forum_outlined, size: kTopIcon, color: off ? const Color(0xFFC0392B) : ink));
+                            },
+                          ),
                           ListenableBuilder(
                             listenable: Cloud.I,
                             builder: (context, _) => IconButton(

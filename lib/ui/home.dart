@@ -62,7 +62,8 @@ class HomeScreen extends StatelessWidget {
             final hour = DateTime.now().hour;
             final evening = hour >= 15 || hour < 3;
             final left = AppSettings.I.numOf('qadaOwed', 0) - AppSettings.I.numOf('qadaDone', 0);
-            return HeadedList(
+            // the small arrow over the bar tells that the page goes on below
+            return MoreBelow(atTop: true, bottom: MediaQuery.paddingOf(context).bottom + 6, child: HeadedList(
               padding: EdgeInsets.only(bottom: barRoom(context)),
               head: BigHead('تصفح', actions: [
                 (Sf.search_rounded, tr('البحث'), () => go(const SearchScreen())),
@@ -76,9 +77,10 @@ class HomeScreen extends StatelessWidget {
                 // the developer's own card (the Umrah contest, an announcement), when he shows it
                 // (it turns by itself through the app's own cards as well: the quote of the day, the arena…)
                 PromoStrip(onTab: onTab),
-                // the two large doors: remembrances and supplications
+                // the two large doors: remembrances and supplications (the strip keeps the room over them itself,
+                // as part of what its dots answer to)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: _Door(
@@ -233,7 +235,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                 ],
               ],
-            );
+            ));
           },
         ),
       ),

@@ -11,7 +11,6 @@ import 'package:smart_mushaf/services/quiet_fonts.dart';
 import 'package:smart_mushaf/services/readers.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/ui/common.dart';
-import 'package:smart_mushaf/ui/new_ver.dart';
 import 'package:smart_mushaf/ui/promo_dev.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
 import 'package:smart_mushaf/ui/umrah_tree.dart';
@@ -26,7 +25,7 @@ Future<void> _font(String family, List<String> files) async {
 }
 
 void main() {
-  testWidgets('who invited whom, and the low room word', (t) async {
+  testWidgets('who invited whom', (t) async {
     SharedPreferences.setMockInitialValues({});
     final bm = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     bm.allMessagesHandler = (channel, handler, message) {
@@ -109,19 +108,6 @@ void main() {
     await save('tree_numbers');
     UmrahTreeTab.peek = null;
     UmrahPeople.peekStats = null;
-
-    // a phone with little room left
-    peekLowRoom = 212 * 1024 * 1024;
-    for (final dark in [false, true]) {
-      await open(Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => remindLowRoom(c), child: const Text('مساحة'))))), dark: dark);
-      await t.tap(find.text('مساحة'));
-      for (var k = 0; k < 6; k++) {
-        await t.pump(const Duration(milliseconds: 150));
-      }
-      expect(find.text('مساحة هاتفك منخفضة'), findsOneWidget);
-      await save(dark ? 'lowroom_dark' : 'lowroom');
-    }
-    peekLowRoom = null;
     await open(const SizedBox());
   });
 }

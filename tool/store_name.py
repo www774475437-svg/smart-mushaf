@@ -1,5 +1,5 @@
 """اسم التطبيق وحده في المتجرين (العربية): من tool/store/name.txt و subtitle.txt.
-لا يسحب نسخة من المراجعة ولا يلمس صورة ولا وصفًا. أبل تقبل الاسم فقط إن كانت معلومات التطبيق مفتوحة للتعديل."""
+لا يسحب نسخة من المراجعة ولا يلمس صورة. وفي جوجل يكتب معه السطر القصير والوصف العربي من tool/store. أبل تقبل الاسم فقط إن كانت معلومات التطبيق مفتوحة للتعديل."""
 import json, os, time, urllib.request, urllib.error
 rd = lambda f: open('tool/store/' + f, encoding='utf-8').read().strip()
 NAME, SUB = rd('name.txt'), rd('subtitle.txt')
@@ -40,8 +40,10 @@ if os.environ.get('WHERE', 'both') in ('both', 'google'):
     B = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.abualathari.smart_mushaf'
     ed = call('POST', B + '/edits', cr.token, {})[1]['id']
     print('GOOGLE was', call('GET', f'{B}/edits/{ed}/listings/ar', cr.token)[1].get('title'))
-    c, r = call('PATCH', f'{B}/edits/{ed}/listings/ar', cr.token, {'title': NAME})
-    print('GOOGLE title', c, r if c >= 300 else r.get('title'))
+    short, full = rd('play_short.txt'), rd('description.txt')
+    assert len(short) <= 80 and len(full) <= 4000
+    c, r = call('PATCH', f'{B}/edits/{ed}/listings/ar', cr.token, {'title': NAME, 'shortDescription': short, 'fullDescription': full})
+    print('GOOGLE title', c, r if c >= 300 else (r.get('title'), r.get('shortDescription')))
     if c < 300:
         c, r = call('POST', f'{B}/edits/{ed}:commit', cr.token)
         print('GOOGLE commit', c, r if c >= 300 else 'sent')

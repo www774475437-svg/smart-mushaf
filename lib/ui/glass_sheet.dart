@@ -1,7 +1,8 @@
 
+import 'package:flutter/gestures.dart' show VelocityTracker;
 import 'package:flutter/material.dart' as m;
 import 'package:flutter/material.dart' hide showModalBottomSheet;
-import 'common.dart' show MoreBelow, sheetTop, GlassCircle, isDark, Frost;
+import 'common.dart' show MoreBelow, sheetTop, GlassCircle, isDark;
 import 'sf.dart';
 import '../services/tr.dart';
 
@@ -52,15 +53,110 @@ Future<T?> showModalBottomSheet<T>({
   );
 }
 
-/// The hand a glass sheet gives to a sheet inside it that rises and rests (a DraggableScrollableSheet):
-/// that sheet takes this controller, and then the handle drawn in the glass moves it with the finger,
-/// up to the top line, down to the middle, and away.
+/// The hand a glass sheet gives to a sheet inside it that rises and rests ([OneSheet]): that sheet takes this
+/// controller, and then the handle drawn in the glass moves it with the finger, up to the top line and away.
 class SheetGrip extends InheritedWidget {
   final DraggableScrollableController ctl;
-  const SheetGrip({super.key, required this.ctl, required super.child});
-  static DraggableScrollableController? of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<SheetGrip>()?.ctl;
+  final SheetRest rest;
+  const SheetGrip({super.key, required this.ctl, required this.rest, required super.child});
+  static SheetGrip? of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<SheetGrip>();
   @override
   bool updateShouldNotify(SheetGrip old) => old.ctl != ctl;
+}
+
+/// Where a sheet rests now: where it opened, or the whole height once he has brought it there.
+class SheetRest {
+  double at = 1;
+}
+
+/// A sheet that comes and goes in one move: pulled down it goes away at once, and does not stop half way (he
+/// asked it, 2026-12-29). One that opens lower than the top is brought to the top by a pull up, and from there too
+/// a pull down takes it away.
+class OneSheet extends StatefulWidget {
+  final double initial;
+  final ScrollableWidgetBuilder builder;
+  const OneSheet({super.key, this.initial = 1.0, required this.builder});
+  @override
+  State<OneSheet> createState() => _OneSheetState();
+}
+
+class _OneSheetState extends State<OneSheet> {
+  DraggableScrollableController? _own;
+  late SheetRest _rest;
+  late DraggableScrollableController _ctl;
+  VelocityTracker? _speed;
+  int _finger = -1;
+  bool _gone = false;
+  bool _set = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_set) return;
+    _set = true;
+    final g = SheetGrip.of(context);
+    _ctl = g?.ctl ?? (_own = DraggableScrollableController());
+    _rest = (g?.rest ?? SheetRest())..at = widget.initial;
+  }
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
+
+  void _down(PointerDownEvent e) {
+    if (_finger >= 0) return;
+    _finger = e.pointer;
+    _speed = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position);
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (e.pointer == _finger) _speed?.addPosition(e.timeStamp, e.position);
+  }
+
+  void _up(PointerEvent e) {
+    if (e.pointer != _finger) return;
+    _finger = -1;
+    final v = e is PointerUpEvent ? (_speed?.getVelocity().pixelsPerSecond.dy ?? 0) : 0.0;
+    _speed = null;
+    if (_gone || !_ctl.isAttached) return;
+    final at = _ctl.size;
+    // it has not left its place: the finger only moved what is in it
+    if (at > _rest.at - 0.02) return;
+    if (v > 350 || (at < _rest.at * 0.66 && v > -250)) {
+      _gone = true;
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  bool _moved(DraggableScrollableNotification n) {
+    if (n.extent > 0.985 && _rest.at < 1) setState(() => _rest.at = 1);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _up,
+        onPointerCancel: _up,
+        child: NotificationListener<DraggableScrollableNotification>(
+          onNotification: _moved,
+          child: DraggableScrollableSheet(
+            controller: _ctl,
+            expand: false,
+            initialChildSize: widget.initial,
+            maxChildSize: 1.0,
+            minChildSize: 0.2,
+            snap: true,
+            snapSizes: _rest.at < 1 ? [_rest.at] : const [],
+            snapAnimationDuration: const Duration(milliseconds: 220),
+            builder: widget.builder,
+          ),
+        ),
+      );
 }
 
 class GlassSheet extends StatefulWidget {
@@ -74,6 +170,7 @@ class GlassSheet extends StatefulWidget {
 
 class _GlassSheetState extends State<GlassSheet> {
   final _ctl = DraggableScrollableController();
+  final _rest = SheetRest();
 
   /// Whether a sheet inside took the controller: only then does the handle answer the finger itself
   /// (elsewhere the pull on the handle stays the sheet's own, as it always was).
@@ -101,19 +198,15 @@ class _GlassSheetState extends State<GlassSheet> {
   void _dragEnd(DragEndDetails d) {
     if (!_ctl.isAttached) return;
     final v = d.primaryVelocity ?? 0, at = _ctl.size;
-    // a quick pull decides by its way; a slow one by where the sheet was left
-    double? to;
-    if (v < -700) {
-      to = 1.0;
-    } else if (v > 700) {
-      to = at > 0.55 ? 0.5 : null;
-    } else {
-      to = at >= 0.75 ? 1.0 : (at >= 0.3 ? 0.5 : null);
-    }
-    if (to == null) {
+    // a quick pull decides by its way; a slow one by where the sheet was left: up to the top, back to where it
+    // rested, or away in one move
+    final rest = _rest.at;
+    if (v < -500 || (rest < 1 && at > (rest + 1) / 2)) {
+      _ctl.animateTo(1.0, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+    } else if (v > 400 || at < rest * 0.7) {
       Navigator.of(context).maybePop();
     } else {
-      _ctl.animateTo(to, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+      _ctl.animateTo(rest, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
     }
   }
 
@@ -132,9 +225,10 @@ class _GlassSheetState extends State<GlassSheet> {
         ),
         child: ClipRRect(
           borderRadius: r,
-          child: Frost(
-            sigma: 30,
-            dark: dark,
+          // The pane is nine tenths its own colour, and what is blurred behind it hardly shows; but the blur of so
+          // wide a pane was drawn again at every frame of its rise and its fall, and that was the lag in them. The
+          // last tenth is now in the colours themselves: the same look, and nothing to blur.
+          child: RepaintBoundary(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: r,
@@ -142,8 +236,8 @@ class _GlassSheetState extends State<GlassSheet> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: dark
-                      ? const [Color(0xE02A2A2E), Color(0xE61C1C1F)]
-                      : const [Color(0xE6FBFBFD), Color(0xEBF2F2F7)],
+                      ? const [Color(0xFF262629), Color(0xFF1A1A1D)]
+                      : const [Color(0xFFF7F7F9), Color(0xFFEFEFF4)],
                 ),
                 border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.14 : 0.85), width: 1),
               ),
@@ -170,7 +264,7 @@ class _GlassSheetState extends State<GlassSheet> {
                         ),
                       ),
                     ),
-                  Flexible(child: SheetGrip(ctl: _ctl, child: SheetPullClose(child: MoreBelow(child: child)))),
+                  Flexible(child: SheetGrip(ctl: _ctl, rest: _rest, child: SheetPullClose(child: MoreBelow(child: child)))),
                 ]),
               ),
             ),

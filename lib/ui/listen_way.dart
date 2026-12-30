@@ -30,7 +30,7 @@ Future<void> showListenWays(BuildContext context,
           borderRadius: BorderRadius.circular(12),
           onTap: f,
           child: Container(
-            height: 132,
+            constraints: const BoxConstraints(minHeight: 132),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
             decoration: BoxDecoration(border: Border.all(color: green.withValues(alpha: 0.35)), borderRadius: BorderRadius.circular(12)),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -45,15 +45,17 @@ Future<void> showListenWays(BuildContext context,
       );
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
     builder: (ctx) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           Text(sub, style: TextStyle(fontSize: 12.5, color: Theme.of(ctx).hintColor)),
           const SizedBox(height: 14),
-          Row(children: [
+          // the two stand at one height, whichever has the longer words
+          IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             way(kNetIcon, 'استماع بالإنترنت', 'الاستماع عند توفر الإنترنت فقط', () {
               Navigator.pop(ctx);
               onNet();
@@ -63,7 +65,7 @@ Future<void> showListenWays(BuildContext context,
               Navigator.pop(ctx);
               onKeep();
             }),
-          ]),
+          ])),
           const SizedBox(height: 6),
           if (onSample != null)
             Center(

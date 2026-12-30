@@ -114,52 +114,33 @@ const _explainedAt = <int, Map<int, int>>{
   129: {0: 607, 3: 658, 11: 658},
 };
 
-/// The big slanted card that opens the book «فقه الأدعية والأذكار».
+/// The slim card that opens the book «فقه الأدعية والأذكار», in the colours of the app's other cards.
 class FiqhBookCard extends StatelessWidget {
   const FiqhBookCard({super.key});
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(26),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiqhBookScreen())),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 18, 20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            gradient: const LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [Color(0xFF3C362D), Color(0xFF2A251E), Color(0xFF1C1914)],
-            ),
-            boxShadow: const [BoxShadow(color: Color(0x335A4020), blurRadius: 16, offset: Offset(0, 6))],
-          ),
-          child: Row(children: [
-            Container(
-              width: 62,
-              height: 62,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0x66F1D9A6)),
+      child: DarkHead(
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(26),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiqhBookScreen())),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 12, 9),
+            child: Row(children: [
+              TintSquare(Sf.auto_stories_rounded, paneTone(context), size: 42),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('فقه الأدعية والأذكار'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: paneInk(context), fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.45)),
+                  Text(tr('شرح الأذكار والأدعية ومعانيها، لعبد الرزاق البدر'),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: softInk(context), fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.5)),
+                ]),
               ),
-              child: const Icon(Sf.auto_stories_rounded, color: Color(0xFFF6E3B8), size: 34),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('فقه الأدعية والأذكار'),
-                    style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, height: 1.5)),
-                Text(tr('عبد الرزاق بن عبد المحسن البدر'),
-                    style: TextStyle(color: Color(0xFFF1D9A6), fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.6)),
-                SizedBox(height: 4),
-                Text(tr('شرح الأذكار والأدعية ومعانيها في ثلاثة أجزاء'),
-                    style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5)),
-              ]),
-            ),
-            const FwdIcon(color: Color(0xFFF1D9A6), size: 28),
-          ]),
+              FwdIcon(color: softInk(context), size: 20),
+            ]),
+          ),
         ),
       ),
     );
@@ -506,15 +487,8 @@ class _DhikrCard extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        controller: SheetGrip.of(ctx),
-        expand: false,
-        initialChildSize: 1.0,
-        maxChildSize: 1.0,
-        minChildSize: 0.2,
-        snap: true,
-        snapSizes: const [0.5],
-        snapAnimationDuration: const Duration(milliseconds: 260),
+      builder: (ctx) => OneSheet(
+        initial: 1.0,
         builder: (ctx, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(18, 0, 18, 30), children: [
           Text(tr('الشرح'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           Text(tr('من التفسير الميسر'), style: TextStyle(fontSize: 12.5, color: softInk(ctx))),

@@ -221,15 +221,8 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (ctx) => DraggableScrollableSheet(
-          controller: SheetGrip.of(ctx),
-          expand: false,
-          initialChildSize: size,
-          maxChildSize: 1.0,
-          minChildSize: 0.2,
-          snap: true,
-          snapSizes: const [0.5],
-          snapAnimationDuration: const Duration(milliseconds: 260),
+        builder: (ctx) => OneSheet(
+          initial: size,
           builder: (ctx, sc) => body(sc),
         ),
       );

@@ -143,7 +143,7 @@ Future<void> editWeekGoal(BuildContext context, {int at = -1}) async {
     showDragHandle: true,
     builder: (c) => StatefulBuilder(
       builder: (c, set) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SheetHeader(title: tr('هدف كل أسبوع'), onClose: () => Navigator.pop(c)),

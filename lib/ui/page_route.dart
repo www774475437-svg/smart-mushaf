@@ -5,7 +5,7 @@ import 'package:flutter/material.dart' as m;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 
-import 'common.dart' show Wide, WholePage;
+import 'common.dart' show TurnsPages, Wide, WholePage;
 
 /// Every page of the app opens in its own place, not from the side, and the very way the sections of
 /// the bottom bar change: it comes clear, quickly, and nothing else moves (2026-12-28: it used to grow
@@ -16,6 +16,9 @@ import 'common.dart' show Wide, WholePage;
 class MaterialPageRoute<T> extends m.MaterialPageRoute<T> {
   MaterialPageRoute({required super.builder, super.settings, super.maintainState, super.fullscreenDialog, super.allowSnapshotting});
 
+  /// Its leaves turn under the finger: the edge of the screen belongs to them, and the page is left by its cross.
+  final ValueNotifier<bool> noEdge = ValueNotifier<bool>(false);
+
   /// The name of the page this route shows, kept for the report of a fault: where the reader was.
   String? pageName;
 
@@ -23,6 +26,7 @@ class MaterialPageRoute<T> extends m.MaterialPageRoute<T> {
   Widget buildContent(BuildContext context) {
     final w = super.buildContent(context);
     pageName ??= w.runtimeType.toString();
+    if (w is TurnsPages && !noEdge.value) Future.microtask(() => noEdge.value = true);
     // on a tablet a page of lists keeps a comfortable width; a page of the mushaf takes the whole screen
     return w is WholePage ? w : Wide(child: w);
   }
@@ -173,7 +177,10 @@ class _EdgeSwipeState extends State<_EdgeSwipe> {
         top: 0,
         bottom: 0,
         width: edge,
-        child: GestureDetector(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: widget.route.noEdge,
+          builder: (_, off, strip) => off ? const SizedBox.shrink() : strip!,
+          child: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onHorizontalDragStart: (_) {
             if (!widget.route._canSwipeBack) return;
@@ -193,6 +200,7 @@ class _EdgeSwipeState extends State<_EdgeSwipe> {
             _on = false;
             widget.route._dragEnd(0);
           },
+        ),
         ),
       ),
     ]);

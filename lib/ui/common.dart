@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
 import 'package:flutter/material.dart' as mat show Icon;
+import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderProxyBox;
 import 'package:flutter/services.dart';
 
 import '../data/layout.dart';
@@ -606,6 +607,7 @@ class GlassDialog extends StatelessWidget {
     const r = BorderRadius.all(Radius.circular(30));
     const shape = StadiumBorder();
     const pad = EdgeInsets.symmetric(horizontal: 20, vertical: 12);
+    final route = ModalRoute.of(context);
     // the app's own font, as on every button
     final label = (th.textTheme.labelLarge ?? const TextStyle()).copyWith(fontSize: 15, fontWeight: FontWeight.w800);
     return Dialog(
@@ -646,7 +648,7 @@ class GlassDialog extends StatelessWidget {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
-                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      child: _InSight(route: route, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (icon != null) ...[
                           IconTheme.merge(data: IconThemeData(size: 30, color: ink), child: Center(child: icon!)),
                           const SizedBox(height: 10),
@@ -669,7 +671,7 @@ class GlassDialog extends StatelessWidget {
                           const SizedBox(height: 16),
                           OverflowBar(alignment: MainAxisAlignment.end, overflowAlignment: OverflowBarAlignment.end, spacing: 8, overflowSpacing: 8, children: actions!),
                         ],
-                      ]),
+                      ])),
                     ),
                   ),
                 ),
@@ -680,6 +682,24 @@ class GlassDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Takes a touch only while its window is the one in sight. Two quick presses on a slow phone come together: the
+/// first closes the window, and the second then closed whatever stood under it, with an answer that was not its own.
+class _InSight extends SingleChildRenderObjectWidget {
+  final ModalRoute<Object?>? route;
+  const _InSight({required this.route, super.child});
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderInSight(route);
+  @override
+  void updateRenderObject(BuildContext context, covariant _RenderInSight o) => o.route = route;
+}
+
+class _RenderInSight extends RenderProxyBox {
+  ModalRoute<Object?>? route;
+  _RenderInSight(this.route);
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => (route?.isCurrent ?? true) && super.hitTest(result, position: position);
 }
 
 /// A round crystal button, one size everywhere.
@@ -1660,6 +1680,10 @@ const double kWideMax = 900;
 /// A page that takes the whole of a wide screen: the mushaf and the pages that show it.
 abstract interface class WholePage {}
 
+/// A page whose leaves turn under the finger to the right and the left: a finger drawn from the edge turns a leaf
+/// there, and does not take the page away.
+abstract interface class TurnsPages {}
+
 /// Keeps a page of lists and cards to a comfortable width in the middle of a wide screen (a tablet),
 /// on the app's own ground. On a phone, and while a page has asked for the whole screen, it is not there.
 class Wide extends StatelessWidget {
@@ -1687,6 +1711,32 @@ class Wide extends StatelessWidget {
 
 /// A request to show one of the main sections, made from a page that sits above them.
 final ValueNotifier<int?> navRequest = ValueNotifier<int?>(null);
+
+/// A press on the mark of the section that is open takes its page back to its head. What scrolls up and down in
+/// [c] is found by itself, whatever the page is made of; a page already at its head is left as it is.
+void pageToTop(BuildContext? c) {
+  if (c == null || !c.mounted) return;
+  void walk(Element e) {
+    final w = e.widget;
+    if (w is Offstage && w.offstage || w is TickerMode && !w.enabled) return;
+    if (e is StatefulElement && e.state is ScrollableState) {
+      final s = e.state as ScrollableState;
+      if (axisDirectionToAxis(s.axisDirection) == Axis.vertical) {
+        final p = s.position;
+        if (!p.hasContentDimensions || !p.hasPixels || p.pixels <= p.minScrollExtent + 1) return;
+        // from far down it does not pass through everything on the way
+        final far = p.viewportDimension * 2.5;
+        if (p.pixels - p.minScrollExtent > far * 1.4) p.jumpTo(p.minScrollExtent + far);
+        p.animateTo(p.minScrollExtent, duration: const Duration(milliseconds: 460), curve: Curves.easeOutCubic);
+        return;
+      }
+    }
+    e.visitChildren(walk);
+  }
+
+  HapticFeedback.selectionClick();
+  walk(c as Element);
+}
 
 /// A press on the bar: the place the lens flew from, the place it flies to, and when. The bar is three bars
 /// in truth (the sections', the mushaf's own, and the one over opened pages), and a press on one often
@@ -2955,14 +3005,38 @@ double sheetTop(BuildContext c) => screenTopInset(c) + 70;
 /// on it carries the list down by most of a screen.
 class MoreBelow extends StatefulWidget {
   final Widget child;
-  const MoreBelow({super.key, required this.child});
+
+  /// A tip of the app is floating over the page («تلميحة»): the arrow waits until it is closed.
+  static final ValueNotifier<bool> tip = ValueNotifier(false);
+
+  /// How high over the foot it stands: above the bar, on a page that has it.
+  final double bottom;
+
+  /// On a page of its own: it is there while the page stands at its head, and goes once he has begun to move it,
+  /// so that it never covers what he is reading.
+  final bool atTop;
+
+  /// How much must be left below for it to show; and whether a press goes to the very end.
+  final double over;
+  final bool toEnd;
+
+  /// How long (in thousandths of a second) there must be more below before it shows: a page still gliding shows none.
+  final int wait;
+  const MoreBelow({super.key, required this.child, this.bottom = 12, this.atTop = false, this.over = 12, this.toEnd = false, this.wait = 0});
   @override
   State<MoreBelow> createState() => _MoreBelowState();
 }
 
 class _MoreBelowState extends State<MoreBelow> {
-  bool _more = false;
+  bool _more = false, _want = false;
+  Timer? _late;
   BuildContext? _list;
+
+  @override
+  void dispose() {
+    _late?.cancel();
+    super.dispose();
+  }
 
   bool _on(Notification n) {
     ScrollMetrics? m;
@@ -2975,12 +3049,20 @@ class _MoreBelowState extends State<MoreBelow> {
       c = n.context;
     }
     if (m != null && m.axis == Axis.vertical) {
-      final more = m.extentAfter > 12;
+      final more = m.extentAfter > widget.over && (!widget.atTop || m.pixels < 48);
       _list = c;
-      if (more != _more) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _more = more);
-        });
+      if (more != _want) {
+        _want = more;
+        _late?.cancel();
+        if (more && widget.wait > 0) {
+          _late = Timer(Duration(milliseconds: widget.wait), () {
+            if (mounted) setState(() => _more = _want);
+          });
+        } else {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _more = _want);
+          });
+        }
       }
     }
     return false;
@@ -2991,7 +3073,7 @@ class _MoreBelowState extends State<MoreBelow> {
     if (c == null) return;
     final p = Scrollable.maybeOf(c)?.position;
     if (p == null) return;
-    p.animateTo(math.min(p.maxScrollExtent, p.pixels + p.viewportDimension * 0.75),
+    p.animateTo(widget.toEnd ? p.maxScrollExtent : math.min(p.maxScrollExtent, p.pixels + p.viewportDimension * 0.75),
         duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
   }
 
@@ -3002,22 +3084,14 @@ class _MoreBelowState extends State<MoreBelow> {
       child: Stack(children: [
         widget.child,
         PositionedDirectional(
-          bottom: 12,
+          bottom: widget.bottom,
           start: 0,
           end: 0,
           child: Center(
-            child: IgnorePointer(
-              ignoring: !_more,
-              child: AnimatedOpacity(
-                opacity: _more ? 1 : 0,
-                duration: const Duration(milliseconds: 220),
-                child: AnimatedSlide(
-                  offset: _more ? Offset.zero : const Offset(0, 0.4),
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  child: GlassCircle(Sf.arrow_downward_rounded, size: 40, onTap: _down),
-                ),
-              ),
+            child: ValueListenableBuilder<bool>(
+              valueListenable: MoreBelow.tip,
+              builder: (_, tip, arrow) => GlassFade(show: _more && !(tip && widget.atTop), from: const Offset(0, 0.4), child: arrow!),
+              child: GlassCircle(Sf.arrow_downward_rounded, size: 40, onTap: _down),
             ),
           ),
         ),

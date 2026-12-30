@@ -63,14 +63,8 @@ class _SurahCard extends StatelessWidget {
           ),
         );
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.5,
-      maxChildSize: 1.0,
-      expand: false,
-      minChildSize: 0.2,
-      snap: true,
-      snapSizes: const [0.5],
-      snapAnimationDuration: const Duration(milliseconds: 260),
+    return OneSheet(
+      initial: 0.5,
       builder: (_, ctl) => Container(
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,

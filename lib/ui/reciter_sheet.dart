@@ -292,15 +292,8 @@ class _ReciterSheetState extends State<_ReciterSheet> {
   Widget build(BuildContext context) {
     final green = brownOf(context);
     final soft = softInk(context);
-    return DraggableScrollableSheet(
-      controller: SheetGrip.of(context),
-      initialChildSize: 1.0,
-      maxChildSize: 1.0,
-      expand: false,
-      minChildSize: 0.2,
-      snap: true,
-      snapSizes: const [0.5],
-      snapAnimationDuration: const Duration(milliseconds: 260),
+    return OneSheet(
+      initial: 1.0,
       builder: (ctx, sc) => Material(
         type: MaterialType.transparency,
         child: ListenableBuilder(

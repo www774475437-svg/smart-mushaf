@@ -158,7 +158,7 @@ class OfflineAsr {
   ReceivePort? _from;
   final AudioRecorder _rec = AudioRecorder();
   StreamSubscription<Uint8List>? _mic;
-  void Function(String text, bool isFinal)? _onText;
+  void Function(String text, bool isFinal, bool faint)? _onText;
   bool running = false;
 
   /// True while a stretch of speech is being written down.
@@ -166,7 +166,9 @@ class OfflineAsr {
 
   /// Loads the model (once) and opens the microphone. Each recognised stretch goes to [onText].
   /// Returns a message when it cannot start, null when it started.
-  Future<String?> start(void Function(String text, bool isFinal) onText) async {
+  /// A stretch in which no voice was heard is told as [faint]: it is a whisper, or only the room's own sound,
+  /// and counts only where its words are the very words expected.
+  Future<String?> start(void Function(String text, bool isFinal, bool faint) onText) async {
     if (!supported) return 'التسميع بلا إنترنت يعمل في التطبيق، لا في الموقع.';
     if (!await installed(kind)) return 'حمّل نموذج الصوت أولًا.';
     if (!await _rec.hasPermission()) return 'اسمح للتطبيق باستخدام الميكروفون.';
@@ -186,7 +188,7 @@ class OfflineAsr {
           busy.value = m[1] as bool;
         } else if (m is List && (m[0] == 'p' || m[0] == 'f')) {
           final t = (m[1] as String).trim();
-          if (running && (t.isNotEmpty || m[0] == 'f')) _onText?.call(t, m[0] == 'f');
+          if (running && (t.isNotEmpty || m[0] == 'f')) _onText?.call(t, m[0] == 'f', m.length > 2 && m[2] == true);
         }
       });
       try {
@@ -283,7 +285,7 @@ void _worker(List<dynamic> args) {
   }
   const win = 512;
   var pending = Float32List(0);
-  final gate = _Gate();
+  final gate = VoiceGate();
   var lastPartial = 0, step = minStep; // samples
 
   String write(Float32List samples) {
@@ -303,7 +305,7 @@ void _worker(List<dynamic> args) {
     }
     out.send(['busy', true]);
     try {
-      out.send(['f', write(seg)]);
+      out.send(['f', write(seg), !gate.wasVoice]);
     } catch (_) {}
     out.send(['busy', false]);
   }
@@ -311,7 +313,8 @@ void _worker(List<dynamic> args) {
   // the stretch being said now is written down before it ends
   void partial() {
     final n = gate.cur.length * win;
-    if (!gate.on || n < minLen || n - lastPartial < step) return;
+    // nothing is written while no voice has been heard in it yet: the model makes words out of a room's hum
+    if (!gate.on || !gate.voice || n < minLen || n - lastPartial < step) return;
     lastPartial = n;
     final t0 = DateTime.now();
     try {
@@ -356,7 +359,18 @@ void _worker(List<dynamic> args) {
 /// detector (Silero) was made for talking: on long melodic recitation it went deaf for minutes
 /// (measured on whole pages by 16 reciters). The same rules are in tool/gate.py, which the
 /// measurements run on.
-class _Gate {
+///
+/// Loudness alone took a room's own sound (a fan, a touch, the air) for recitation, and the model wrote words out
+/// of it that nobody said («الرحمن الرحيم»), which then uncovered words on the page. So each stretch also tells
+/// whether a voice was heard in it ([VoiceEar]): measured, no room sound has one, and every one of the 385
+/// stretches of ordinary people reciting into their phones has it.
+class VoiceGate {
+  final VoiceEar _ear = VoiceEar();
+  int _n = 0, _at = 0;
+
+  /// A voice was heard in the stretch being said now; and in the stretch that has just ended.
+  bool get voice => on && _ear.last >= _at;
+  bool wasVoice = false;
   static const start = 2, stop = 11, preN = 8, maxF = 280, look = 78;
   static const ratio = 2.0, low = 0.0015, under = 0.05;
   double? floor;
@@ -380,6 +394,7 @@ class _Gate {
 
   /// Takes one frame of 512 samples; returns the stretches that ended with it (usually none).
   List<Float32List> feed(Float32List w) {
+    _ear.feed(w, _n++);
     var sum = 0.0;
     for (final x in w) {
       sum += x * x;
@@ -403,6 +418,7 @@ class _Gate {
       if (run >= start) {
         on = true;
         quiet = 0;
+        _at = _n - pre.length;
         cur = List.of(pre);
         lv = List.filled(pre.length, 0.0, growable: true);
         pre = [];
@@ -415,6 +431,7 @@ class _Gate {
     quiet = loud ? 0 : quiet + 1;
     if (quiet >= stop) {
       out.add(_join(cur));
+      wasVoice = voice;
       on = false;
       cur = [];
       lv = [];
@@ -432,6 +449,8 @@ class _Gate {
       }
       k++;
       out.add(_join(cur.sublist(0, k)));
+      wasVoice = _ear.any(_at, _n - n + k);
+      _at = _n - n + k;
       cur = cur.sublist(k);
       lv = lv.sublist(k);
     }
@@ -440,9 +459,91 @@ class _Gate {
 
   List<Float32List> flush() {
     final out = on && cur.isNotEmpty ? [_join(cur)] : <Float32List>[];
+    wasVoice = voice;
     on = false;
     cur = [];
     lv = [];
     return out;
+  }
+}
+
+/// Hears whether there is a voice: the vowels of a human voice, spoken or recited, repeat themselves some seventy to
+/// five hundred times a second, and the sounds of a room do not. Each frame of 512 samples (at 16 kHz) is freed of
+/// the deep rumble and brought to 8 kHz, and compared with itself a little later; three frames in a row that agree
+/// (a tenth of a second) are a voice.
+class VoiceEar {
+  static const _w = 512, _hop = 256, _lag0 = 16, _lag1 = 115;
+  static const need = 0.6;
+
+  // a band of 140 to 3400 Hz (Butterworth, second order each side)
+  static const _b = [
+    [0.21266543273443872, 0.42533086546887744, 0.21266543273443872],
+    [1.0, -2.0, 1.0],
+  ];
+  static const _a = [
+    [-0.31978901550005423, 0.2077391901158419],
+    [-1.9224681540340671, 0.9255784293263465],
+  ];
+  final List<List<double>> _z = [
+    [0, 0],
+    [0, 0],
+  ];
+  final Float64List _buf = Float64List(_w + _lag1);
+  int _have = 0, _run = 0;
+
+  /// The last frame in which a voice was heard, and the frames before it, for a stretch that is cut in two.
+  int last = -1;
+  final List<int> _seen = [];
+  bool any(int from, int to) => _seen.any((k) => k >= from && k < to);
+
+  void feed(Float32List w, int frame) {
+    // the older sound moves back, the new one takes its place at the end
+    _buf.setRange(0, _buf.length - _hop, _buf, _hop);
+    var o = _buf.length - _hop;
+    for (var i = 0; i < w.length; i++) {
+      var x = w[i].toDouble();
+      for (var s = 0; s < 2; s++) {
+        final z = _z[s], b = _b[s], a = _a[s];
+        final y = b[0] * x + z[0];
+        z[0] = b[1] * x - a[0] * y + z[1];
+        z[1] = b[2] * x - a[1] * y;
+        x = y;
+      }
+      if (i.isEven && o < _buf.length) _buf[o++] = x;
+    }
+    _have += _hop;
+    if (_have < _buf.length) return;
+    _run = _agree() > need ? _run + 1 : 0;
+    if (_run >= 3) {
+      last = frame;
+      _seen.add(frame);
+      if (_seen.length > 600) _seen.removeRange(0, 200);
+    }
+  }
+
+  /// How well the sound agrees with itself a little later: 1 for a pure tone, near 0 for a hiss.
+  double _agree() {
+    var ea = 0.0;
+    for (var i = 0; i < _w; i++) {
+      ea += _buf[i] * _buf[i];
+    }
+    if (ea < 1e-10) return 0;
+    var e = 0.0;
+    for (var i = _lag0; i < _lag0 + _w; i++) {
+      e += _buf[i] * _buf[i];
+    }
+    var best = 0.0;
+    for (var l = _lag0; l < _lag1; l++) {
+      var c = 0.0;
+      for (var i = 0; i < _w; i++) {
+        c += _buf[i] * _buf[i + l];
+      }
+      if (c > 0 && e > 1e-12) {
+        final v = c / sqrt(ea * e);
+        if (v > best) best = v;
+      }
+      e += (l + _w < _buf.length ? _buf[l + _w] * _buf[l + _w] : 0) - _buf[l] * _buf[l];
+    }
+    return best;
   }
 }

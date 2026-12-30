@@ -51,6 +51,7 @@ void main(List<String> args) {
     final fix = SelfFix();
     var lifted = 0;
     for (final e in c['events'] as List) {
+      if (e.length > 3 && e[3] == false) continue; // no voice was heard in it (the app's VoiceGate)
       final at = (e[0] as num).toDouble();
       final fin = e[1] == 'f';
       final heard = '$done ${e[2]}'.trim();
@@ -68,6 +69,7 @@ void main(List<String> args) {
           baseState: baseState,
           quiet: !fin,
           strict: strict,
+          fresh: idx == 0,
           junk: fin && peak > junk ? peak : junk,
           seen: seen);
       if (out.idx >= idx) {

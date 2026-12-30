@@ -929,14 +929,8 @@ class _BookPickerState extends State<_BookPicker> {
         return ra != rb ? ra.compareTo(rb) : a.compareTo(b);
       });
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 1.0,
-      maxChildSize: 1.0,
-      minChildSize: 0.2,
-      snap: true,
-      snapSizes: const [0.5],
-      snapAnimationDuration: const Duration(milliseconds: 260),
+    return OneSheet(
+      initial: 1.0,
       builder: (c, sc) => GlassSheet(
         handle: true,
         child: Column(children: [
@@ -1179,15 +1173,8 @@ Future<void> showLanguagePicker(BuildContext context) {
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (c) => DraggableScrollableSheet(
-      controller: SheetGrip.of(c),
-      expand: false,
-      initialChildSize: 0.5,
-      maxChildSize: 1.0,
-      minChildSize: 0.2,
-      snap: true,
-      snapSizes: const [0.5],
-      snapAnimationDuration: const Duration(milliseconds: 260),
+    builder: (c) => OneSheet(
+      initial: 0.5,
       builder: (c, sc) => ListView(controller: sc, children: [
         Center(child: Text(tr('اللغة'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
         Padding(
@@ -1230,17 +1217,9 @@ Future<void> showRiwayaChoice(BuildContext context) => showModalBottomSheet<void
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      // like every long sheet: it opens to the one line at the top, a pull down rests it in the middle,
-      // and a quick one, or another from the middle, closes it
-      builder: (c) => DraggableScrollableSheet(
-        controller: SheetGrip.of(c),
-        expand: false,
-        initialChildSize: 1.0,
-        maxChildSize: 1.0,
-        minChildSize: 0.2,
-        snap: true,
-        snapSizes: const [0.5],
-        snapAnimationDuration: const Duration(milliseconds: 260),
+      // like every long sheet: it opens to the one line at the top, and a pull down takes it away in one move
+      builder: (c) => OneSheet(
+        initial: 1.0,
         builder: (_, sc) => _RiwayaChoice(sc: sc),
       ),
     );

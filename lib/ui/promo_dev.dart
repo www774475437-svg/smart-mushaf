@@ -202,7 +202,8 @@ class PromoFace extends StatelessWidget {
 
   /// The mark of another card of the strip, drawn in the same place and to the same measure.
   final Widget? art;
-  const PromoFace({super.key, required this.title, required this.text, required this.button, this.onTap, this.kaaba = false, this.note = '', this.art});
+  final double artWidth;
+  const PromoFace({super.key, required this.title, required this.text, required this.button, this.onTap, this.kaaba = false, this.note = '', this.art, this.artWidth = 84});
   @override
   Widget build(BuildContext context) {
     final tone = paneTone(context);
@@ -218,7 +219,7 @@ class PromoFace extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               art != null
-                  ? SizedBox(width: 84, child: Align(alignment: Alignment.topCenter, child: art))
+                  ? SizedBox(width: artWidth, child: Align(alignment: Alignment.topCenter, child: art))
                   : kaaba
                   ? Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -255,7 +256,12 @@ class PromoFace extends StatelessWidget {
                     ),
                     if (note.isNotEmpty) ...[
                       const SizedBox(width: 10),
-                      Flexible(child: Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: softInk(context)))),
+                      Flexible(
+                        // a short one is made a little smaller on a narrow phone rather than cut
+                        child: note.length < 26
+                            ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(note, maxLines: 1, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: softInk(context))))
+                            : Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: softInk(context))),
+                      ),
                     ],
                     ]),
                 ]),

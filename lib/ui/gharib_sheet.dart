@@ -14,15 +14,8 @@ Future<void> showGharibSheet(BuildContext context, LWord w, List<GharibRef> refs
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (ctx) => DraggableScrollableSheet(
-      controller: SheetGrip.of(ctx),
-      expand: false,
-      initialChildSize: 0.5,
-      maxChildSize: 1.0,
-      minChildSize: 0.2,
-      snap: true,
-      snapSizes: const [0.5],
-      snapAnimationDuration: const Duration(milliseconds: 260),
+    builder: (ctx) => OneSheet(
+      initial: 0.5,
       builder: (ctx, sc) => ListView(
         controller: sc,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
