@@ -286,7 +286,7 @@ match /umrahBy/{u} {
 // paper sent again is taken as it is); the developer alone reads who and how much.
 match /support/{id} { allow read, delete: if isDev(); allow create, update: if (resource == null || request.resource.data == resource.data) && id.size() > 8 && id.size() < 80 && request.resource.data.keys().hasOnly(['u', 'n', 'c', 'o', 'at', 't']) && request.resource.data.c in [2, 5, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 300, 500, 700] && request.resource.data.n is string && request.resource.data.n.size() <= 40 && (request.resource.data.u == '' || isMe(request.resource.data.u)) && request.resource.data.o in ['ios', 'android'] && request.resource.data.at is int && request.resource.data.t is bool; }
 
-// 2026-12-30 (13) NOT PUBLISHED YET: the names the contest page shows, kept in one paper (umrahList/last: the last sixty who came;
+// 2026-12-30 (13) PUBLISHED 2026-12-30 4:24 pm (Detroit): the names the contest page shows, kept in one paper (umrahList/last: the last sixty who came;
 // umrahList/in: the first sixty of those in the draw), so that one who opens the page reads one paper and not sixty.
 // Read by all; written by one who takes part (he has a paper of his own in umrah) or by the developer; sixty lines at most.
 match /umrahList/{d} {
