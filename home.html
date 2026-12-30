@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تبيان القرآن - تسميع وحفظ</title>
+<meta name="description" content="المصحف الذكي للتسميع والحفظ: مصحف المدينة كاملًا، وتسميع بالصوت بلا إنترنت، وتلاوات كبار القرّاء، وتفاسير وكتب، وأذان وأذكار. مجاني بلا إعلانات.">
+<meta property="og:site_name" content="تبيان القرآن">
+<meta property="og:title" content="تبيان القرآن - تسميع وحفظ">
+<meta property="og:description" content="مصحف المدينة كاملًا، وتسميع بالصوت بلا إنترنت، وتلاوات وتفاسير وأذان وأذكار. مجاني بلا إعلانات.">
+<meta property="og:image" content="https://tibyanalquran.com/home/icon.png">
+<meta property="og:url" content="https://tibyanalquran.com/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-itunes-app" content="app-id=6840276566">
+<link rel="icon" href="home/icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* the app's own colours, panes and buttons */
+:root{--ground:#f2f2f7;--face:rgba(255,255,255,.72);--edge:rgba(255,255,255,.95);--ink:#1f1b14;--soft:#8c8577;--brown:#8a5e24;--btn1:#4a4134;--btn2:#2a2318;--btnink:#fff;--shade:rgba(40,30,10,.10);--line:rgba(60,60,67,.12)}
+@media (prefers-color-scheme:dark){:root{--ground:#000;--face:rgba(255,255,255,.08);--edge:rgba(255,255,255,.14);--ink:#f4f1ea;--soft:#b9ae96;--brown:#d2b27a;--btn1:#f6f4ef;--btn2:#dcd7cd;--btnink:#141008;--shade:rgba(0,0,0,.5);--line:rgba(255,255,255,.12)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:Tajawal,-apple-system,"Segoe UI",Tahoma,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden}
+/* two soft lights of the app's gold behind the panes, so the glass has something to show */
+body:before,body:after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none}
+body:before{width:340px;height:340px;top:-90px;right:-110px;background:radial-gradient(circle,#ecd9ae,transparent 70%)}
+body:after{width:320px;height:320px;bottom:-60px;left:-120px;background:radial-gradient(circle,#d9e4dd,transparent 70%)}
+@media (prefers-color-scheme:dark){body:before{background:radial-gradient(circle,#4b3716,transparent 70%)}body:after{background:radial-gradient(circle,#173128,transparent 70%)}}
+main{max-width:1040px;margin:0 auto;padding:max(26px,env(safe-area-inset-top)) 16px calc(34px + env(safe-area-inset-bottom))}
+.glass{background:var(--face);border:1px solid var(--edge);border-radius:28px;box-shadow:0 8px 26px var(--shade);-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3)}
+.head{max-width:560px;margin:0 auto;padding:30px 22px 24px;text-align:center}
+.head img{width:104px;height:104px;border-radius:24px;box-shadow:0 10px 26px var(--shade);display:block;margin:0 auto 14px}
+h1{font-size:30px;font-weight:800;margin:0;line-height:1.5}
+.sub{color:var(--brown);font-weight:700;font-size:16.5px;margin:2px 0 0;line-height:1.7}
+.say{color:var(--soft);font-size:16px;line-height:1.95;margin:12px 0 20px}
+.b{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border-radius:30px;padding:10px 20px;text-decoration:none;font-weight:800;font-size:17px;transition:transform .16s ease}
+.b:active{transform:scale(.97)}
+.b svg{width:22px;height:22px;flex:none}
+.chief{background:linear-gradient(var(--btn1),var(--btn2));color:var(--btnink);box-shadow:0 8px 20px var(--shade)}
+.second{background:var(--face);border:1px solid var(--edge);color:var(--ink);box-shadow:0 5px 16px var(--shade)}
+.btns{display:grid;gap:10px}
+.going{color:var(--soft);font-size:14px;margin:14px 0 0;min-height:21px;font-weight:500}
+.shots{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:26px 16px 12px;margin:0 -16px;scrollbar-width:none}
+.shots::-webkit-scrollbar{display:none}
+.shots figure{margin:0;flex:0 0 auto;width:min(58vw,232px);scroll-snap-align:center;text-align:center}
+.shots img{width:100%;display:block;border-radius:30px;border:5px solid #1b1612;outline:1px solid rgba(196,152,78,.7);box-shadow:0 12px 30px var(--shade);aspect-ratio:1320/2868;object-fit:cover;background:var(--face)}
+.shots figcaption{font-size:14.5px;font-weight:700;margin-top:12px;color:var(--ink)}
+.has{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.has div{padding:18px 16px 16px;border-radius:26px}
+.has svg{width:44px;height:44px;padding:11px;border-radius:50%;color:#fff;display:block;margin-bottom:12px;box-shadow:0 4px 12px var(--shade)}
+.has h2{font-size:16px;font-weight:800;margin:0;line-height:1.55}
+.has p{font-size:13.5px;color:var(--soft);margin:3px 0 0;line-height:1.7}
+.foot{text-align:center;color:var(--soft);font-size:13.5px;margin-top:28px;line-height:2}
+.foot a{color:var(--brown);text-decoration:none;font-weight:700;margin:0 8px}
+@media (min-width:760px){
+ main{padding-top:54px}
+ .shots{justify-content:center;overflow:visible}
+ .shots figure{width:206px}
+ .has{grid-template-columns:repeat(4,1fr)}
+ .btns.two{grid-template-columns:1fr 1fr}
+ .btns.two .b{font-size:15.5px;padding:10px 12px}
+}
+</style>
+</head>
+<body><main>
+<section class="glass head">
+<img src="home/icon.png" alt="">
+<h1>تبيان القرآن</h1>
+<p class="sub">المصحف الذكي للتسميع والحفظ</p>
+<p class="say">مصحف المدينة كاملًا، وتسميع بالصوت بلا إنترنت، وتلاوات كبار القرّاء، وتفاسير وكتب، وأذان وأذكار. مجاني بلا إعلانات.</p>
+<div class="btns two" id="btns">
+<a class="b chief" id="ios" href="https://apps.apple.com/app/id6840276566"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>نزّله على الآيفون</a>
+<a class="b chief" id="and" href="https://play.google.com/store/apps/details?id=com.abualathari.smart_mushaf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10.5l5 5 5-5M4.5 20.5h15"/></svg>نزّله على سامسونج وأندرويد</a>
+</div>
+<p class="going" id="going"></p>
+</section>
+
+<section class="shots" aria-label="صور من التطبيق">
+<figure><img src="home/tasmee.webp" alt="" loading="lazy"><figcaption>سمّع حفظك بصوتك</figcaption></figure>
+<figure><img src="home/night.webp" alt="" loading="lazy"><figcaption>وضع داكن مريح</figcaption></figure>
+<figure><img src="home/browse.webp" alt="" loading="lazy"><figcaption>يومك مع القرآن</figcaption></figure>
+<figure><img src="home/watch.webp" alt="" loading="lazy"><figcaption>شاهد الآية وتفسيرها</figcaption></figure>
+</section>
+
+<section class="has">
+<div class="glass"><svg viewBox="0 0 24 24" style="background:linear-gradient(#a57a3c,#82602e)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><h2>تسميع بالصوت</h2><p>يتابعك كلمة كلمة ويعرف أخطاءك، بلا إنترنت</p></div>
+<div class="glass"><svg viewBox="0 0 24 24" style="background:linear-gradient(#4f9a77,#2f7d5b)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/></svg><h2>مصحف المدينة</h2><p>بخطّه وصفحاته، وسبع روايات أخرى</p></div>
+<div class="glass"><svg viewBox="0 0 24 24" style="background:linear-gradient(#8a73bd,#6b4fa0)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6.5" rx="2"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="2"/></svg><h2>كبار القرّاء</h2><p>استمع وشاهد الآية مع تفسيرها، ونزّل ما تحب</p></div>
+<div class="glass"><svg viewBox="0 0 24 24" style="background:linear-gradient(#6f7d8b,#4f5b66)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><h2>الصلاة والأذكار</h2><p>الأذان والقبلة، وأذكار الصباح والمساء</p></div>
+</section>
+<p class="foot"><a href="support.html">المساعدة</a><a href="privacy.html">الخصوصية</a><br>تبيان القرآن</p>
+</main>
+<script>
+/* The page knows the phone and takes him to the store that is on it. Once only: one who comes back to read the page
+   is left in it. On a computer both stores stand for him to choose. */
+(function(){
+  var ua=navigator.userAgent||'',$=function(i){return document.getElementById(i);};
+  var isIos=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1), isAnd=/Android/i.test(ua);
+  // those that only read the page to show its card or to list it are not taken anywhere
+  if(/bot|crawl|spider|preview|facebookexternalhit|WhatsApp|Telegram/i.test(ua))return;
+  if(!isIos&&!isAnd)return;
+  var mine=isIos?$('ios'):$('and'), other=isIos?$('and'):$('ios');
+  other.className='b second'; $('btns').className='btns';
+  if(isAnd)$('btns').insertBefore(mine,other);
+  var q=new URLSearchParams(location.search), been=false;
+  try{been=sessionStorage.getItem('gone')==='1';}catch(e){}
+  if(been||q.get('stay')==='1')return;
+  $('going').textContent=isIos?'ننقلك إلى App Store…':'ننقلك إلى Google Play…';
+  setTimeout(function(){
+    try{sessionStorage.setItem('gone','1');}catch(e){}
+    location.href=mine.href;
+    setTimeout(function(){$('going').textContent='';},2500);
+  },700);
+})();
+</script>
+</body></html>
