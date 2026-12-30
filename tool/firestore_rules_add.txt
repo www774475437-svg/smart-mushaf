@@ -281,3 +281,7 @@ match /umrahBy/{u} {
   allow create: if request.auth != null && request.auth.uid == u && request.resource.data.keys().hasOnly(['r', 'at', 'g'])
     && request.resource.data.r is string && request.resource.data.r.size() < 41 && request.resource.data.at is int && request.resource.data.g == true;
 }
+
+// 2026-12-30 (published 03:17, Detroit): «ادعم التطبيق»: one who supports the app writes his support once (the same
+// paper sent again is taken as it is); the developer alone reads who and how much.
+match /support/{id} { allow read, delete: if isDev(); allow create, update: if (resource == null || request.resource.data == resource.data) && id.size() > 8 && id.size() < 80 && request.resource.data.keys().hasOnly(['u', 'n', 'c', 'o', 'at', 't']) && request.resource.data.c in [2, 5, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 300, 500, 700] && request.resource.data.n is string && request.resource.data.n.size() <= 40 && (request.resource.data.u == '' || isMe(request.resource.data.u)) && request.resource.data.o in ['ios', 'android'] && request.resource.data.at is int && request.resource.data.t is bool; }

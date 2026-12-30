@@ -288,9 +288,12 @@ class _ShareAppScreenState extends State<ShareAppScreen> {
 /// their rib and lined on the other, with fine breaks where the ink did not take.
 class SprigMark extends StatelessWidget {
   final double size;
-  const SprigMark({super.key, this.size = 90});
+
+  /// Its colour where it stands on a ground of its own; otherwise the page's ink.
+  final Color? ink;
+  const SprigMark({super.key, this.size = 90, this.ink});
   @override
-  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _Sprig(isDark(context) ? const Color(0xFFE6DCC6) : const Color(0xFF2B241A))));
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _Sprig(ink ?? (isDark(context) ? const Color(0xFFE6DCC6) : const Color(0xFF2B241A)))));
 }
 
 class _Sprig extends CustomPainter {

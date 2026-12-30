@@ -8,6 +8,9 @@ import '../services/settings.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/store.dart';
+import '../services/support.dart';
+import 'about_screen.dart' show ShareAppScreen;
+import 'support_screen.dart';
 import 'extras.dart';
 import 'browse_kit.dart';
 import 'car_mode.dart';
@@ -32,6 +35,21 @@ class MoreScreen extends StatelessWidget {
       body: ListView(
         padding: EdgeInsets.only(bottom: barRoom(context)),
         children: [
+          if (SupportStore.I.shown)
+            GroupCard(title: tr('الدلالة على الخير'), children: [
+              GroupTile(
+                  icon: Sf.volunteer_activism_rounded,
+                  color: const Color(0xFF2F7D5B),
+                  title: tr('ادعم التطبيق'),
+                  subtitle: tr('ساهم في انتشاره عبر الإعلانات'),
+                  onTap: () => go(const SupportScreen())),
+              GroupTile(
+                  icon: Sf.ios_share_rounded,
+                  color: const Color(0xFF8A5E24),
+                  title: tr('الأجر بالنشر'),
+                  subtitle: tr('ادعُ غيرك إلى التطبيق'),
+                  onTap: () => go(const ShareAppScreen())),
+            ]),
           GroupCard(title: tr('الحفظ'), children: [
             GroupTile(
                 icon: Sf.grid_view_rounded,

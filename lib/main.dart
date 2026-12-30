@@ -34,6 +34,7 @@ import 'ui/arena.dart' show arenaAnewTell;
 import 'ui/books.dart' show backToMadinah;
 import 'ui/car_mode.dart' show carModeOpen;
 import 'ui/common.dart';
+import 'services/support.dart';
 import 'ui/listen_way.dart' show askListenWay;
 import 'package:quick_actions/quick_actions.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -147,7 +148,11 @@ Future<void> main() async {
   ErrLog.init().then((_) {
     if (UserStore.I.broken.isNotEmpty) ErrLog.note('لم يُقرأ جزء من تقدّم القارئ المحفوظ، فأُخذ من نسخة الأمس: ${UserStore.I.broken}', null);
   });
-  if (!AppSettings.shots) Lite.init();
+  if (!AppSettings.shots) {
+    Lite.init();
+    // a support that was begun and not finished (the bank asked, the phone was shut) is finished quietly
+    Timer(const Duration(seconds: 12), SupportPay.resume);
+  }
   // the section it opens on is known before the first picture is drawn
   rootTab.value = AppSettings.I.openMushaf ? kTabMushaf : kTabBrowse;
   runApp(const SmartMushafApp());

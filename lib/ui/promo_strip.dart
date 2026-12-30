@@ -8,6 +8,7 @@ import '../services/cloud.dart';
 import '../services/durar_store.dart';
 import '../services/kalima.dart';
 import '../services/promo.dart';
+import '../services/support.dart';
 import '../services/use_time.dart';
 import 'adhkar.dart';
 import 'arena.dart';
@@ -22,6 +23,8 @@ import 'page_route.dart';
 import '../services/settings.dart';
 import 'prayer_screen.dart';
 import 'promo_dev.dart' show PromoFace;
+import 'about_screen.dart' show SprigMark;
+import 'support_screen.dart';
 import 'umrah.dart';
 
 /// The names of the strip's own cards, as the developer reads them in his box.
@@ -32,6 +35,7 @@ const Map<String, String> kStripNames = {
   'arena': 'ميدان الحفظ',
   'kalima': 'كلمة في صورة',
   'majlis': 'المقرأة',
+  'support': 'ادعم التطبيق',
 };
 
 /// Where the button of a developer's announcement may lead: a page of the app by its name, or a link.
@@ -49,6 +53,7 @@ const List<(String, String)> kStripTo = [
   ('khatma', 'الختمة'),
   ('adhkar', 'الأذكار'),
   ('ask', 'اسأل تبيان'),
+  ('support', 'ادعم التطبيق'),
   ('link', 'رابط'),
 ];
 
@@ -250,6 +255,23 @@ class _Stand extends StatelessWidget {
   }
 }
 
+/// The mark of «ادعم التطبيق»: the app's own printed sprig on a leaf of paper in a gilt edge.
+class _HelpLeaf extends StatelessWidget {
+  const _HelpLeaf();
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 78,
+        height: 58,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFFDF6), Color(0xFFF4E8CC), Color(0xFFE6D3A8)], stops: [0, 0.6, 1]),
+          border: Border.all(color: _gold2, width: 1),
+        ),
+        child: const SprigMark(size: 48, ink: Color(0xFF5A3C10)),
+      );
+}
+
 /// One card of the strip, ready to draw.
 class _Card {
   final String id, title, text, button, note;
@@ -317,6 +339,8 @@ mixin _Cards<T extends StatefulWidget> on State<T> {
         _go(const AdhkarScreen());
       case 'ask':
         _go(const AskScreen());
+      case 'support':
+        if (SupportStore.I.shown) _go(const SupportScreen());
       case 'link':
         _link(to);
     }
@@ -390,6 +414,9 @@ mixin _Cards<T extends StatefulWidget> on State<T> {
         final n = KalimaStore.I.items.length;
         return _Card(id, tr('كلمة في صورة'), tr('غريب القرآن موضّحًا بالصور، سورةً سورة.'), tr('تصفّحها'), n > 0 ? '${ar(n)} ${tr('كلمة')}' : '', () => _go(const KalimaScreen()),
             art: const StripArt('kalima'));
+      case 'support':
+        if (!SupportStore.I.shown) return null;
+        return _Card(id, tr('ادعم التطبيق'), tr(SupportStore.I.line), tr('ادعم الآن'), '', () => _go(const SupportScreen()), art: StripArt._lift(const _HelpLeaf(), angle: -0.08));
       case 'majlis':
         if (!kMajlisOn) return null;
         return _Card(id, tr('المقرأة'), tr('اقرأ على شيخ مجاز، ويصحّح لك تلاوتك وحفظك.'), tr('ادخل'), '', () => openTab(kTabMajlis), art: const StripArt('book'));
@@ -412,6 +439,8 @@ class _PromoStripState extends State<PromoStrip> with _Cards {
     super.initState();
     PromoStore.I.watch();
     PromoStore.I.addListener(_again);
+    if (kSupportHere) SupportStore.I.watch();
+    SupportStore.I.addListener(_again);
     Cloud.I.addListener(_again);
     DurarStore.I.addListener(_again);
     DurarStore.I.load();
@@ -457,6 +486,7 @@ class _PromoStripState extends State<PromoStrip> with _Cards {
 
   @override
   void dispose() {
+    SupportStore.I.removeListener(_again);
     PromoStore.I.removeListener(_again);
     Cloud.I.removeListener(_again);
     DurarStore.I.removeListener(_again);

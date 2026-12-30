@@ -16,7 +16,7 @@ const String _kOldTerms = 'تُعلن هنا الجائزة وآخر يوم وط
 
 /// The app's own cards in the strip: the developer's main card (the Umrah contest), the quote of the
 /// day, the arena, «كلمة في صورة» and «المقرأة».
-const List<String> kStripBuilt = ['main', 'harvest', 'durra', 'arena', 'kalima', 'majlis'];
+const List<String> kStripBuilt = ['main', 'harvest', 'durra', 'support', 'arena', 'kalima', 'majlis'];
 
 /// An announcement the developer wrote for the strip: its words, the mark drawn on it, where its
 /// button leads (a page of the app by its name, or a link), and its last day if he gave one.

@@ -13,6 +13,8 @@ import '../services/lang_pack.dart';
 import '../services/readers.dart';
 import '../services/settings.dart';
 import '../services/shake.dart';
+import '../services/support.dart';
+import 'support_screen.dart';
 import 'about_screen.dart';
 import 'help_screen.dart';
 import 'account.dart';
@@ -319,6 +321,14 @@ class SettingsScreen extends StatelessWidget {
             subtitle: tr('ادعُ غيرك إلى التطبيق'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareAppScreen())),
           ),
+          if (SupportStore.I.shown)
+            GroupTile(
+              icon: Sf.volunteer_activism_rounded,
+              color: const Color(0xFF2F7D5B),
+              title: tr('ادعم التطبيق'),
+              subtitle: tr('ساهم في انتشاره عبر الإعلانات'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupportScreen())),
+            ),
           // every tip of the app shows again, one at a time, where it belongs
           GroupTile(
             icon: Sf.lightbulb_outline_rounded,
