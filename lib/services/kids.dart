@@ -125,7 +125,7 @@ const List<KidHabit> kKidHabits = [
 /// The first things of all, before the letters: shapes, and where a dot stands and how many dots there are, for
 /// that is what tells a letter from its sister. A shape is written '#circle' and drawn by the page.
 const List<(String, String, String)> kKidShapes = [
-  ('#circle', 'دَائِرَةْ', 'الدَّائِرَةُ'),
+  ('#circle', 'دَائِرَة', 'الدَّائِرَةُ'),
   ('#square', 'مُرَبَّعْ', 'الْمُرَبَّعُ'),
   ('#triangle', 'مُثَلَّثْ', 'الْمُثَلَّثُ'),
   ('#line', 'خَطّْ', 'الْخَطُّ'),
