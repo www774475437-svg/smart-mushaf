@@ -810,7 +810,9 @@ class _MushafScreenState extends State<MushafScreen> {
                       _stir?.cancel();
                       _stir = null;
                       _calm?.cancel();
-                      _calm = Timer(const Duration(milliseconds: 1400), () {
+                      // the long strip is back the moment the pages stand (it used to wait a second and a half,
+                      // 2026-12-30); a hair's wait only, so the end of one pull and the start of the next are one move
+                      _calm = Timer(const Duration(milliseconds: 90), () {
                         if (mounted && _moving) setState(() => _moving = false);
                       });
                     }

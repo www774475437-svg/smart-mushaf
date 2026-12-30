@@ -288,15 +288,36 @@ class _ShareSurahScreenState extends State<ShareSurahScreen> {
     }
 
     ex.addListener(tell);
+    // making a video takes minutes, and its end was told by a word that passed in two seconds and was missed
+    // (2026-12-30): it is told in a window that stays until he closes it, kept or not
+    String? end;
+    var kept = false;
     await _do(() async {
       final err = await ex.run(widget.s, who, keep: keep);
-      if (err != null) return _stopped ? null : tr(err);
-      if (keep) return tr('حُفظ الفيديو في الصور');
+      if (err != null) {
+        if (!_stopped) end = tr(err).replaceAll('{n}', '${ex.needMb}');
+        return null;
+      }
+      if (keep) {
+        kept = true;
+        end = tr('حُفظ الفيديو في تطبيق الصور، وتجده في آخر صورك وفي ألبوم «الفيديوهات».');
+        return null;
+      }
       final f = ex.made;
       if (f != null) await Share.shareXFiles([XFile(f, mimeType: 'video/mp4')]);
       return null;
     });
     ex.removeListener(tell);
+    if (end != null && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => GlassDialog(
+          title: Text(tr(kept ? 'تم حفظ الفيديو' : 'لم يُحفظ الفيديو')),
+          content: Text(end!),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('حسنًا')))],
+        ),
+      );
+    }
   }
 
   void _cancel() {

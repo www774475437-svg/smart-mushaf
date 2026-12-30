@@ -13,6 +13,7 @@ import '../data/reciters.dart';
 import '../data/tafsir.dart';
 import '../ui/watch_kit.dart';
 import 'audio.dart';
+import 'err_log.dart';
 import 'pip.dart';
 import 'settings.dart';
 
@@ -45,6 +46,9 @@ class StageExport extends ChangeNotifier {
 
   /// Where the last video stands when it was made to be shared ([run] with keep false).
   String? made;
+
+  /// How much room the video asked for when the phone had none, in megabytes (0: the phone did not say).
+  int needMb = 0;
   bool _stop = false;
   bool get busy => progress != null;
 
@@ -248,8 +252,19 @@ class StageExport extends ChangeNotifier {
       return null;
     } on PlatformException catch (e) {
       if (e.code == 'denied') return 'اسمح للتطبيق بإضافة الصور من إعدادات الآيفون ثم أعد المحاولة.';
-      return _stop ? 'أُوقف.' : 'تعذّر صنع الفيديو.';
-    } catch (_) {
+      if (_stop) return 'أُوقف.';
+      // the phone has no room for it: said as it is, with how much it needs where the phone told
+      if (e.code == 'space') {
+        needMb = int.tryParse(e.message ?? '') ?? 0;
+        return needMb > 0 ? 'مساحة الهاتف لا تكفي لهذا الفيديو: يحتاج نحو {n} ميجابايت. احذف شيئًا من هاتفك ثم أعد المحاولة.' : 'مساحة الهاتف لا تكفي لهذا الفيديو. احذف شيئًا من هاتفك ثم أعد المحاولة.';
+      }
+      // why it failed goes to the developer's list of faults (the cause alone), so it is mended and not guessed at
+      ErrLog.note('فيديو السورة لم يُحفظ: ${e.code}', null, more: (e.message ?? '').length > 90 ? e.message!.substring(0, 90) : (e.message ?? ''));
+      if (e.code == 'away') return 'توقف صنع الفيديو لأن التطبيق خرج من الشاشة. أعد المحاولة وابقَ في التطبيق حتى يكتمل.';
+      if (e.code == 'save') return 'صُنع الفيديو ولم يقبله تطبيق الصور. أعد المحاولة، أو اضغط «مشاركة» ثم «حفظ الفيديو».';
+      return 'تعذّر صنع الفيديو. أعد المحاولة.';
+    } catch (e) {
+      if (!_stop) ErrLog.note('فيديو السورة لم يُحفظ: ${e.runtimeType}', null);
       return _stop ? 'أُوقف.' : 'تعذّر صنع الفيديو. تحقق من الإنترنت.';
     } finally {
       progress = null;

@@ -165,6 +165,10 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         _copy('$text\n\n${b.citeOf(page)}', 'نُسخ مع العزو');
       case 'clear':
         m.uncolour(b.id, page, para, s, e);
+      case 'share':
+        Share.share('$text\n\n${b.citeOf(page)}');
+      case 'durar':
+        publishDurra(context, text: text.trim(), book: b.id, title: b.title, author: b.author, cite: b.refOf(page), page: page);
       case 'quote':
         m.quote(b.id, b.title, page, b.refOf(page), text.trim());
         toast(context, tr('حُفظ الاقتباس في المحفوظات'));

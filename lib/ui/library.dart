@@ -636,9 +636,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       onAll: () => _go(ShelfScreen(title: tr('الكتب المنزَّلة'), books: mine)),
                       items: [for (final t in mine.take(10)) BookTile(t, key: ValueKey('m${t.id}'), shelf: true, onChanged: () => setState(() {}))],
                     ),
-                  Shelf(title: 'الكتب المسموعة', items: [for (final a in heardBooks) heardBook(a)]),
-                  Shelf(title: 'الأذكار والدعاء', items: dhikrBooks),
-                  // the other shelves, each a door to its books
+                  // «غريب القرآن» and the other doors stand here, and the heard books under the remembrances (asked 2026-12-30)
                   Shelf(
                     title: 'أبواب أخرى',
                     height: 150,
@@ -665,6 +663,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                     ],
                   ),
+                  Shelf(title: 'الأذكار والدعاء', items: dhikrBooks),
+                  Shelf(title: 'الكتب المسموعة', items: [for (final a in heardBooks) heardBook(a)]),
                   Shelf(
                     title: 'الحفظ والمراجعة',
                     height: 134,

@@ -3698,3 +3698,16 @@
 قيّمنا الآن	Rate us now
 شارك في الأجر	Share in the reward
 حول التطبيق	About the app
+حفظ صورة	Save picture
+حفظ فيديو	Save video
+حفظ الصوت	Save audio
+تم حفظ الفيديو	Video saved
+لم يُحفظ الفيديو	The video was not saved
+حُفظ الفيديو في تطبيق الصور، وتجده في آخر صورك وفي ألبوم «الفيديوهات».	The video was saved to Photos. You will find it at the end of your photos and in the “Videos” album.
+مساحة الهاتف لا تكفي لهذا الفيديو: يحتاج نحو {n} ميجابايت. احذف شيئًا من هاتفك ثم أعد المحاولة.	Your phone does not have enough space for this video: it needs about {n} MB. Free some space, then try again.
+مساحة الهاتف لا تكفي لهذا الفيديو. احذف شيئًا من هاتفك ثم أعد المحاولة.	Your phone does not have enough space for this video. Free some space, then try again.
+توقف صنع الفيديو لأن التطبيق خرج من الشاشة. أعد المحاولة وابقَ في التطبيق حتى يكتمل.	Making the video stopped because the app left the screen. Try again and stay in the app until it finishes.
+صُنع الفيديو ولم يقبله تطبيق الصور. أعد المحاولة، أو اضغط «مشاركة» ثم «حفظ الفيديو».	The video was made, but Photos did not accept it. Try again, or tap “Share”, then “Save Video”.
+تعذّر صنع الفيديو. أعد المحاولة.	Could not make the video. Try again.
+مع العزو	With source
+نشر	Publish

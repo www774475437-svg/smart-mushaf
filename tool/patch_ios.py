@@ -737,6 +737,9 @@ if 'StageChannel' not in a:
             a = imp + '\n' + a
     a += r'''
 
+/// The leave the phone gave to finish writing a video while the app is behind another.
+final class StageHeld { var id = UIBackgroundTaskIdentifier.invalid }
+
 class StageChannel: NSObject, FlutterPlugin {
   static let me = StageChannel()
   static var ch: FlutterMethodChannel?
@@ -914,16 +917,43 @@ class StageChannel: NSObject, FlutterPlugin {
       req.finish(with: out.cropped(to: rect), context: nil)
     }
     vc.renderSize = size
-    vc.frameDuration = CMTime(value: 1, timescale: moving ? 30 : 15)
+    // twenty four pictures a second, as films have: a fifth less to draw and to write than thirty, and nothing seen of it
+    vc.frameDuration = CMTime(value: 1, timescale: moving ? 24 : 15)
 
     let out = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tibyan_\(Int(Date().timeIntervalSince1970)).mp4")
     try? FileManager.default.removeItem(at: out)
-    guard let ex = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetHighestQuality) else { throw fail("session") }
+    // Written at the size asked for and no heavier: «the highest» wrote a file several times larger than the picture
+    // needs, slower to write and too big for a phone short of room (2026-12-30). Where the phone has no such
+    // writing, the highest is used as before.
+    let preset = H >= 1000 ? AVAssetExportPreset1920x1080 : (H >= 700 ? AVAssetExportPreset1280x720 : AVAssetExportPreset960x540)
+    guard let ex = AVAssetExportSession(asset: comp, presetName: preset) ?? AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetHighestQuality) else { throw fail("session") }
+    // the room it needs, twice (the file here, then its copy among the photos): told before minutes are spent on it
+    let perSecond: Double = H >= 1000 ? 1_050_000 : (H >= 700 ? 700_000 : 420_000)
+    let need = Int64(total.seconds * perSecond * 2) + 60_000_000
+    if let v = try? URL(fileURLWithPath: NSTemporaryDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+       let free = v.volumeAvailableCapacityForImportantUsage, free > 0, free < need {
+      DispatchQueue.main.async { result(FlutterError(code: "space", message: String(need / 1_000_000), details: nil)) }
+      return
+    }
     ex.outputURL = out
     ex.outputFileType = .mp4
     ex.videoComposition = vc
-    ex.shouldOptimizeForNetworkUse = true
+    // made ready for the network only when it is to be sent: that is a second writing of the whole file
+    ex.shouldOptimizeForNetworkUse = !keep
     session = ex
+    // a moment behind another app (a call, a notice pulled down) does not stop the writing
+    let held = StageHeld()
+    let letGo: () -> Void = {
+      DispatchQueue.main.async {
+        if held.id != .invalid {
+          UIApplication.shared.endBackgroundTask(held.id)
+          held.id = .invalid
+        }
+      }
+    }
+    DispatchQueue.main.sync {
+      held.id = UIApplication.shared.beginBackgroundTask(withName: "video") { letGo() }
+    }
     DispatchQueue.main.async {
       self.timer?.invalidate()
       self.timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { _ in
@@ -937,25 +967,54 @@ class StageChannel: NSObject, FlutterPlugin {
       }
       if ex.status == .completed {
         // to be shared: the app is told where it stands, and it is not put in the photos
-        if keep { self.save(out, result) } else { DispatchQueue.main.async { result(out.path) } }
+        if keep { self.save(out, result, done: letGo) } else { letGo(); DispatchQueue.main.async { result(out.path) } }
       } else {
-        DispatchQueue.main.async { result(FlutterError(code: "fail", message: ex.error?.localizedDescription ?? "", details: nil)) }
+        letGo()
+        try? FileManager.default.removeItem(at: out)
+        let e = ex.error as NSError?
+        // no room left; or the app was behind another for too long; or whatever else the phone says
+        let away = e?.domain == AVFoundationErrorDomain && (e?.code == AVError.Code.operationInterrupted.rawValue || e?.code == AVError.Code.sessionWasInterrupted.rawValue)
+        let code = StageChannel.noRoom(e) ? "space" : (away ? "away" : "fail")
+        DispatchQueue.main.async { result(FlutterError(code: code, message: code == "space" ? "" : "\(e?.domain ?? "") \(e?.code ?? 0) \(e?.localizedDescription ?? "")", details: nil)) }
       }
     }
   }
 
-  func save(_ url: URL, _ result: @escaping FlutterResult) {
+  /// The phone said it has no room: in writing the file, or in taking it among the photos.
+  static func noRoom(_ e: NSError?) -> Bool {
+    guard let e = e else { return false }
+    if e.domain == NSCocoaErrorDomain && e.code == NSFileWriteOutOfSpaceError { return true }
+    if e.domain == NSPOSIXErrorDomain && e.code == 28 { return true }
+    if e.domain == AVFoundationErrorDomain && e.code == AVError.Code.diskFull.rawValue { return true }
+    if e.domain == "PHPhotosErrorDomain" && e.code == 3305 { return true }
+    if let u = e.userInfo[NSUnderlyingErrorKey] as? NSError { return noRoom(u) }
+    return false
+  }
+
+  func save(_ url: URL, _ result: @escaping FlutterResult, done: @escaping () -> Void = {}) {
     let put = {
       PHPhotoLibrary.shared().performChanges({
         PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
       }) { ok, e in
         try? FileManager.default.removeItem(at: url)
+        done()
+        let n = e as NSError?
         DispatchQueue.main.async {
-          if ok { result(true) } else { result(FlutterError(code: "save", message: e?.localizedDescription ?? "", details: nil)) }
+          if ok {
+            result(true)
+          } else if StageChannel.noRoom(n) {
+            result(FlutterError(code: "space", message: "", details: nil))
+          } else {
+            result(FlutterError(code: "save", message: "\(n?.domain ?? "") \(n?.code ?? 0) \(n?.localizedDescription ?? "")", details: nil))
+          }
         }
       }
     }
-    let denied = { DispatchQueue.main.async { result(FlutterError(code: "denied", message: "", details: nil)) } }
+    let denied = {
+      try? FileManager.default.removeItem(at: url)
+      done()
+      DispatchQueue.main.async { result(FlutterError(code: "denied", message: "", details: nil)) }
+    }
     if #available(iOS 14, *) {
       PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
         if s == .authorized || s == .limited { put() } else { denied() }

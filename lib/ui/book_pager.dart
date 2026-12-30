@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:http/http.dart' as http;
@@ -107,7 +108,7 @@ class PdfSwitch extends StatelessWidget {
 }
 
 /// What the reader chose to do with the words he selected on a page.
-/// [act] is 'copy', 'cite', 'c0'/'c1'/'c2' (a marker colour), 'clear' or 'quote'.
+/// [act] is 'copy', 'cite', 'c0'/'c1'/'c2' (a marker colour), 'clear', 'quote', 'share' or 'durar' (published in «درر»).
 typedef LeafAct = void Function(int page, int para, int start, int end, String text, String act);
 
 /// The pages of a book turned right and left like a paper book, one printed page at a time.
@@ -234,31 +235,161 @@ List<TextSpan> _spans(BuildContext context, String t, List<BookMark> marks) {
   return out;
 }
 
-/// The choices shown over the words he selected.
-Widget _toolbar(BuildContext context, EditableTextState state, String bookId, int page, int para, LeafAct onAct) {
+/// A stretch of a page's paragraphs shown as one text, so that a selection can pass from one paragraph into the
+/// next: where each paragraph begins in that text, and its words.
+class _Run {
+  final int first;
+  final List<String> texts;
+  final List<int> starts;
+  const _Run(this.first, this.texts, this.starts);
+
+  /// The parts of a selection, paragraph by paragraph: (paragraph of the page, from, to) within that paragraph.
+  List<(int, int, int)> parts(int s, int e) => [
+        for (var i = 0; i < texts.length; i++)
+          if (math.min(e, starts[i] + texts[i].length) > math.max(s, starts[i]))
+            (first + i, math.max(s, starts[i]) - starts[i], math.min(e, starts[i] + texts[i].length) - starts[i]),
+      ];
+
+  /// The words of a selection, each paragraph on its own line.
+  String words(int s, int e) => [for (final p in parts(s, e)) texts[p.$1 - first].substring(p.$2, p.$3)].join('\n');
+}
+
+/// The choices shown over the words he selected: what is done with the words above, the colours under them.
+Widget _toolbar(BuildContext context, EditableTextState state, String bookId, int page, _Run run, LeafAct onAct) {
   final v = state.textEditingValue;
   final sel = v.selection;
   if (!sel.isValid || sel.isCollapsed) return AdaptiveTextSelectionToolbar.editableText(editableTextState: state);
   final s = sel.start.clamp(0, v.text.length), e = sel.end.clamp(0, v.text.length);
-  final t = v.text.substring(s, e);
+  final parts = run.parts(s, e);
+  if (parts.isEmpty) return const SizedBox.shrink();
+  final t = run.words(s, e);
   void go(String act) {
-    onAct(page, para, s, e, t, act);
+    if (act == 'clear' || RegExp(r'^c\d$').hasMatch(act)) {
+      // a colour, or its removal, is kept paragraph by paragraph
+      for (final p in parts) {
+        onAct(page, p.$1, p.$2, p.$3, run.texts[p.$1 - run.first].substring(p.$2, p.$3), act);
+      }
+    } else {
+      onAct(page, parts.first.$1, parts.first.$2, parts.first.$3, t, act);
+    }
     state.userUpdateTextEditingValue(v.copyWith(selection: TextSelection.collapsed(offset: e)), SelectionChangedCause.toolbar);
     state.hideToolbar();
   }
 
-  final has = BookMarks.I.coloured(bookId, page).any((m) => m.para == para && m.start < e && m.end > s);
-  return AdaptiveTextSelectionToolbar.buttonItems(
+  final marks = BookMarks.I.coloured(bookId, page);
+  final has = parts.any((p) => marks.any((m) => m.para == p.$1 && m.start < p.$3 && m.end > p.$2));
+  return _PickBar(
     anchors: state.contextMenuAnchors,
-    buttonItems: [
-      ContextMenuButtonItem(label: tr('نسخ'), onPressed: () => go('copy')),
-      ContextMenuButtonItem(label: tr('نسخ مع العزو'), onPressed: () => go('cite')),
-      for (var c = 0; c < kMarkNames.length; c++) ContextMenuButtonItem(label: '${tr('تظليل')} ${tr(kMarkNames[c])}', onPressed: () => go('c$c')),
-      if (has) ContextMenuButtonItem(label: tr('إزالة التظليل'), onPressed: () => go('clear')),
-      ContextMenuButtonItem(label: tr('اقتباس'), onPressed: () => go('quote')),
-      ContextMenuButtonItem(label: tr('تحديد الكل'), onPressed: () => state.selectAll(SelectionChangedCause.toolbar)),
-    ],
+    has: has,
+    whole: s == 0 && e >= v.text.length,
+    onGo: go,
+    onAll: () => state.selectAll(SelectionChangedCause.toolbar),
   );
+}
+
+/// The small board over selected words. Above: copy, copy with the source, quote, share, publish. Under them the
+/// three colours, the removal of a colour, and «الكل».
+class _PickBar extends StatelessWidget {
+  final TextSelectionToolbarAnchors anchors;
+  final bool has, whole;
+  final ValueChanged<String> onGo;
+  final VoidCallback onAll;
+  const _PickBar({required this.anchors, required this.has, required this.whole, required this.onGo, required this.onAll});
+
+  static const double _h = 112, _edge = 8, _away = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final brown = brownOf(context);
+    final ink = dark ? Colors.white : const Color(0xFF1C1810);
+    final soft = softInk(context);
+    final top = MediaQuery.paddingOf(context).top + _edge;
+    final above = anchors.primaryAnchor, below = anchors.secondaryAnchor ?? anchors.primaryAnchor;
+    final fits = above.dy - _away - top >= _h;
+    final shift = Offset(_edge, top);
+
+    Widget act(IconData i, String label, String a) => InkWell(
+          onTap: () => onGo(a),
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: 62,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(i, size: 20, color: ink),
+                const SizedBox(height: 4),
+                Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: soft, height: 1.3)),
+              ]),
+            ),
+          ),
+        );
+    Widget dot(int c) => Semantics(
+          button: true,
+          label: '${tr('تظليل')} ${tr(kMarkNames[c])}',
+          child: InkWell(
+            onTap: () => onGo('c$c'),
+            customBorder: const CircleBorder(),
+            child: Padding(
+              padding: const EdgeInsets.all(7),
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(color: Color(kMarkColors[c]), shape: BoxShape.circle, border: Border.all(color: ink.withValues(alpha: 0.14))),
+              ),
+            ),
+          ),
+        );
+    Widget word(String label, VoidCallback f) => InkWell(
+          onTap: f,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Text(tr(label), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
+          ),
+        );
+    final bar = Material(
+      color: dark ? const Color(0xFF2A2622) : Colors.white,
+      elevation: 10,
+      shadowColor: Colors.black.withValues(alpha: dark ? 0.6 : 0.28),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: ink.withValues(alpha: 0.08))),
+      clipBehavior: Clip.antiAlias,
+      child: Directionality(
+        textDirection: Directionality.of(context),
+        child: IntrinsicWidth(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                act(CupertinoIcons.doc_on_doc, 'نسخ', 'copy'),
+                act(CupertinoIcons.doc_text, 'مع العزو', 'cite'),
+                act(CupertinoIcons.bookmark, 'اقتباس', 'quote'),
+                act(CupertinoIcons.share, 'مشاركة', 'share'),
+                if (kDurarOn) act(CupertinoIcons.paperplane, 'نشر', 'durar'),
+              ]),
+            ),
+            Container(height: 0.6, margin: const EdgeInsets.symmetric(horizontal: 12), color: ink.withValues(alpha: 0.10)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+              child: Row(children: [
+                for (var c = 0; c < kMarkNames.length; c++) dot(c),
+                if (has) word('إزالة التظليل', () => onGo('clear')),
+                const Spacer(),
+                if (!whole) word('تحديد الكل', onAll),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(_edge, top, _edge, _edge),
+      child: CustomSingleChildLayout(
+        delegate: TextSelectionToolbarLayoutDelegate(anchorAbove: above - shift - const Offset(0, _away), anchorBelow: below - shift + const Offset(0, 24), fitsAbove: fits),
+        child: bar,
+      ),
+    );
+  }
 }
 
 /// What a page holds, top to bottom: its paragraphs and headings, its footnotes, the reader's own note.
@@ -267,30 +398,61 @@ List<Widget> _leafKids(BuildContext context,
   final brown = brownOf(context);
   final soft = softInk(context);
   final marks = bookId.isEmpty ? const <BookMark>[] : BookMarks.I.colouredOn(bookId, page, [for (final p in leaf.paras) p.$1]);
+  // A stretch of paragraphs between two headings is one text, so a selection passes from a paragraph into the next
+  // (each paragraph used to be a text of its own, and the selection stopped at its end, 2026-12-30). Between two
+  // paragraphs stands an empty line as tall as the space that was between them, whatever the size of the letters.
+  final sc = MediaQuery.textScalerOf(context);
+  final unit = sc.scale(20) / 20;
+  final space = TextStyle(fontSize: _gap / 2 / (unit > 0 ? unit : 1), height: 2);
+  final body = <Widget>[];
+  for (var k = 0; k < leaf.paras.length;) {
+    if (leaf.paras[k].$2) {
+      body.add(Padding(
+        padding: const EdgeInsets.only(bottom: _headGap),
+        child: Text(leaf.paras[k].$1, textAlign: TextAlign.center, style: _head(f, brown)),
+      ));
+      k++;
+      continue;
+    }
+    final first = k;
+    final texts = <String>[], starts = <int>[];
+    final spans = <InlineSpan>[];
+    var at = 0;
+    for (; k < leaf.paras.length && !leaf.paras[k].$2; k++) {
+      if (k > first) {
+        spans
+          ..add(const TextSpan(text: '\n'))
+          ..add(TextSpan(text: '\n', style: space));
+        at += 2;
+      }
+      final t = leaf.paras[k].$1;
+      starts.add(at);
+      texts.add(t);
+      spans.addAll(_spans(context, t, [for (final m in marks) if (m.para == k) m]));
+      at += t.length;
+    }
+    final run = _Run(first, texts, starts);
+    body.add(Padding(
+      padding: const EdgeInsets.only(bottom: _gap),
+      child: SelectableText.rich(
+        TextSpan(children: spans),
+        textAlign: TextAlign.justify,
+        textDirection: TextDirection.rtl,
+        style: _body(f),
+        // each line as tall as its own letters, and no taller: the empty line between two paragraphs is then just the
+        // space between them (the usual least height of a line would make it a whole line)
+        strutStyle: const StrutStyle(fontSize: 1, height: 1, leading: 0),
+        contextMenuBuilder: onAct == null || bookId.isEmpty ? null : (ctx, st) => _toolbar(ctx, st, bookId, page, run, onAct),
+        onSelectionChanged: onPick == null
+            ? null
+            : (sel, _) {
+                if (sel.isValid && !sel.isCollapsed) onPick(run.words(sel.start, sel.end));
+              },
+      ),
+    ));
+  }
   return [
-    for (var k = 0; k < leaf.paras.length; k++)
-      if (leaf.paras[k].$2)
-        Padding(
-          padding: const EdgeInsets.only(bottom: _headGap),
-          child: Text(leaf.paras[k].$1, textAlign: TextAlign.center, style: _head(f, brown)),
-        )
-      else
-        Padding(
-          padding: const EdgeInsets.only(bottom: _gap),
-          child: SelectableText.rich(
-            TextSpan(children: _spans(context, leaf.paras[k].$1, [for (final m in marks) if (m.para == k) m])),
-            textAlign: TextAlign.justify,
-            textDirection: TextDirection.rtl,
-            style: _body(f),
-            contextMenuBuilder: onAct == null || bookId.isEmpty ? null : (ctx, st) => _toolbar(ctx, st, bookId, page, k, onAct),
-            onSelectionChanged: onPick == null
-                ? null
-                : (sel, _) {
-                    final t = leaf.paras[k].$1;
-                    if (sel.isValid && !sel.isCollapsed && sel.end <= t.length) onPick(t.substring(sel.start, sel.end));
-                  },
-          ),
-        ),
+    ...body,
     if (leaf.notes.isNotEmpty) ...[
       SizedBox(
         height: _rule,

@@ -30,6 +30,7 @@ import 'hints.dart';
 import 'listen_way.dart';
 import 'mushaf_ayah.dart';
 import 'stage_controls.dart';
+import 'surah_share.dart' show ShareSurahScreen;
 import 'chroma_page.dart' show ChromaName;
 import 'watch_card.dart' show FloatingWatch;
 import 'reciter_sheet.dart';
@@ -162,7 +163,7 @@ class MiniPlayer extends StatelessWidget {
       )),
     );
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 200),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (c, an) => FadeTransition(opacity: an, child: ScaleTransition(scale: Tween(begin: 0.92, end: 1.0).animate(an), child: c)),
@@ -689,6 +690,7 @@ class _Listen extends StatelessWidget {
             ]),
           ]),
         ),
+        if (s != null && a.customTitle == null) ...[const SizedBox(height: 10), SaveRow(s)],
         const SizedBox(height: 18),
         GroupCard(title: tr('خيارات التلاوة'), children: [
           if (a.customTitle == null)
@@ -702,6 +704,48 @@ class _Listen extends StatelessWidget {
           ),
         ]),
       ],
+    );
+  }
+}
+
+/// From the player itself: the surah now recited kept on the phone or sent, as a picture, as a video or as its voice.
+/// Each opens the page of sharing the surah on its own part. One pane of glass, as the buttons above it.
+class SaveRow extends StatelessWidget {
+  final int s;
+  const SaveRow(this.s, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final ink = dark ? Colors.white : const Color(0xFF1C1810);
+    final soft = softInk(context);
+    Widget cell(IconData i, String label, int tab) => Expanded(
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShareSurahScreen(s: s, tab: tab)));
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(height: 26, child: Center(child: Icon(i, size: 22, color: ink))),
+                const SizedBox(height: 5),
+                Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: soft, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ),
+        );
+    final vhair = Container(width: 0.6, height: 34, color: ink.withValues(alpha: 0.10));
+    return Glass(
+      radius: 26,
+      lifted: false,
+      child: Row(children: [
+        cell(CupertinoIcons.photo, 'حفظ صورة', 0),
+        vhair,
+        cell(CupertinoIcons.film, 'حفظ فيديو', 1),
+        vhair,
+        cell(CupertinoIcons.waveform, 'حفظ الصوت', 2),
+      ]),
     );
   }
 }
@@ -1092,6 +1136,7 @@ class _Watch extends StatelessWidget {
           trailing: Switch(value: st.numOf('wGlow', 1) == 1, onChanged: (v) => st.setNum('wGlow', v ? 1 : 0)),
         ),
       ]),
+      if (a.customTitle == null && s != null) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: SaveRow(s)),
       if (a.customTitle == null && s != null && g == null)
         Padding(
           padding: const EdgeInsets.only(top: 12),
