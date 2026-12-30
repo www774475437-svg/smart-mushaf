@@ -195,11 +195,14 @@ class ErrLog with WidgetsBindingObserver {
   static Future<List<ErrRow>?> list() async {
     try {
       final q = await FirebaseFirestore.instance.collection('errs').orderBy('at', descending: true).limit(200).get();
+      final gone = [for (final d in q.docs) if (_over(d.id, d.data())) d.id];
+      if (gone.isNotEmpty) unawaited(Future.wait([for (final id in gone) drop(id)]));
+      final left = [for (final d in q.docs) if (!gone.contains(d.id)) d];
       who
         ..clear()
-        ..addAll({for (final d in q.docs) d.id: '${d.data()['u'] ?? ''}'.trim()});
+        ..addAll({for (final d in left) d.id: '${d.data()['u'] ?? ''}'.trim()});
       return [
-        for (final d in q.docs)
+        for (final d in left)
           (
             d.id,
             '${d.data()['m'] ?? ''}',
@@ -213,6 +216,27 @@ class ErrLog with WidgetsBindingObserver {
     } catch (_) {
       return null;
     }
+  }
+
+  /// The faults gone over on 2026-12-29: what was mended by the version after 2026.12.90 is taken off the list
+  /// whenever an older version tells of it, and so is what was light, told once or twice, or of an old version
+  /// alone. What matters stays: the lag told by many phones, the assistant's server, and all that came later.
+  static const _mended = {
+    'e18d43196', 'eebe4c9dd', 'e658b3dec', 'edb754038', 'eec356acd', 'e23f40735', 'e93e4823b', 'e5c512c79', 'ec148f042', 'eac67a7cb', 'eec903cdd', 'e6bab8169',
+    'e569d5848', // told by a phone whose clock runs ahead
+  };
+  static const _stays = {
+    'e24e2e5ea', 'e5566e28a', 'e57b4e563', 'e5bd1b0c2', 'e83c38d91', 'e9d43ff4f', 'ea114df80', 'eb336bc28', 'eb6628a9d', 'ebd76c1fb', 'ec59d19f1', 'ed819ffa5',
+    'ed9e831f8', 'eddb05cac', 'ee2b5b2ba', 'eb2c76a5a',
+    // stops not explained yet
+    'ead6ffb37', 'eb7dc1b2c', 'ec7842d5e', 'eeed550d8',
+  };
+  static bool _over(String id, Map<String, dynamic> x) => over(id, '${x['v'] ?? ''}', (x['at'] as num?)?.toInt() ?? 0);
+  static bool over(String id, String ver, int at) {
+    final p = ver.split('.').map(int.tryParse).toList();
+    final old = p.length != 3 || p.contains(null) || p[0]! * 10000 + p[1]! * 100 + p[2]! <= 2026 * 10000 + 12 * 100 + 90;
+    if (!old || _stays.contains(id)) return false;
+    return _mended.contains(id) || at <= 1798591300000;
   }
 
   /// A fault that was mended is taken off the list.

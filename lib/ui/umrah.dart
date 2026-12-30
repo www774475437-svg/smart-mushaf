@@ -2802,23 +2802,21 @@ class _TiltState extends State<_Tilt> with TickerProviderStateMixin {
             return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
               // its shadow on the wall behind, moving against the lean (a blur drawn again at every frame: a
               // weak phone is spared it)
-              if (!Lite.on.value) Transform.translate(
+              if (!Lite.on.value) Positioned.fill(child: Transform.translate(
                 offset: Offset(-ry * 46, 26 + rx * 30),
-                child: Opacity(
-                  opacity: 0.55,
-                  child: ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                    child: Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0013)
-                        ..rotateX(rx)
-                        ..rotateY(ry),
-                      child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0x99000000), BlendMode.srcIn), child: child),
+                // a plain rounded shadow of the card's own size: the soft edge hides the lean, and it costs
+                // next to nothing, where blurring the card's picture did so at every frame
+                child: Transform.scale(
+                  scaleX: math.cos(ry),
+                  scaleY: math.cos(rx),
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                      boxShadow: [BoxShadow(color: Color(0x54000000), blurRadius: 27)],
                     ),
                   ),
                 ),
-              ),
+              )),
               Transform(
                 alignment: Alignment.center,
                 transform: Matrix4.identity()

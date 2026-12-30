@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show FrameTiming;
 
@@ -150,11 +151,12 @@ class Lite {
       }
       if (_n < 90) return;
       final lagged = _slow * 100 >= _n * 34 || _stalls >= 4;
-      final slow = _slow, b = _buildMs, ra = _rasterMs;
+      final n = _n, stalls = _stalls, slow = _slow, b = _buildMs, ra = _rasterMs;
       _n = _slow = _stalls = _buildMs = _rasterMs = 0;
       // where the drawing lagged goes to the developer's list of faults (twice in an opening at most),
       // so the lag is mended in its own place
-      if (lagged && _told < 2) {
+      // only what he could truly feel is told: most of the frames late, or many of them hung
+      if ((slow * 100 >= n * 60 || stalls >= 8) && _told < 2) {
         _told++;
         // on a main page its section is named, and with every telling goes what the slow frames cost: their
         // making in the app, and their drawing on the screen, so the one who mends knows which of the two it is
@@ -187,12 +189,23 @@ class Endless {
   final bool reverse;
   Endless(this.c, {this.reverse = false}) {
     Lite.on.addListener(_set);
+    _still.addListener(_set);
     _set();
+  }
+
+  /// While a page moves under the finger the ornaments stand still: every moment of theirs had the whole
+  /// screen drawn once more, on top of the page's own motion. They go on from where they stood a moment after.
+  static final ValueNotifier<bool> _still = ValueNotifier<bool>(false);
+  static Timer? _rest;
+  static void pageMoves() {
+    _rest?.cancel();
+    _rest = Timer(const Duration(milliseconds: 280), () => _still.value = false);
+    _still.value = true;
   }
 
   void _set() {
     try {
-      if (Lite.on.value) {
+      if (Lite.on.value || _still.value) {
         c.stop();
       } else if (!c.isAnimating) {
         c.repeat(reverse: reverse);
@@ -200,5 +213,8 @@ class Endless {
     } catch (_) {}
   }
 
-  void dispose() => Lite.on.removeListener(_set);
+  void dispose() {
+    Lite.on.removeListener(_set);
+    _still.removeListener(_set);
+  }
 }

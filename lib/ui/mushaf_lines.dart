@@ -753,6 +753,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               children: kids,
             ),
           );
+          // while the page is recited or listened to, a word that changes has its own line drawn again,
+          // not the whole page
+          if (widget.recite != null || audioG != null) child = RepaintBoundary(child: child);
         } else {
           child = const SizedBox.shrink();
         }

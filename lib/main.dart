@@ -777,7 +777,16 @@ final _framedKey = GlobalKey();
 Widget _framed(BuildContext context, Widget? nav, bool whole) {
   // the app takes the whole screen, a tablet's too: the mushaf fills it (two pages when it lies on its
   // side), and each page of lists keeps a comfortable width of its own (Wide)
-  return nav == null ? const SizedBox.shrink() : KeyedSubtree(key: _framedKey, child: _WithBar(child: nav));
+  return nav == null ? const SizedBox.shrink() : KeyedSubtree(
+    key: _framedKey,
+    child: NotificationListener<ScrollUpdateNotification>(
+      onNotification: (_) {
+        Endless.pageMoves();
+        return false;
+      },
+      child: _WithBar(child: nav),
+    ),
+  );
 }
 
 /// The whole app as one picture, for the store pictures (SHOTS=1 only).
