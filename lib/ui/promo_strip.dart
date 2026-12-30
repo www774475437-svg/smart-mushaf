@@ -23,7 +23,6 @@ import 'page_route.dart';
 import '../services/settings.dart';
 import 'prayer_screen.dart';
 import 'promo_dev.dart' show PromoFace;
-import 'about_screen.dart' show SprigMark;
 import 'support_screen.dart';
 import 'umrah.dart';
 
@@ -255,23 +254,6 @@ class _Stand extends StatelessWidget {
   }
 }
 
-/// The mark of «ادعم التطبيق»: the app's own printed sprig on a leaf of paper in a gilt edge.
-class _HelpLeaf extends StatelessWidget {
-  const _HelpLeaf();
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 78,
-        height: 58,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFFDF6), Color(0xFFF4E8CC), Color(0xFFE6D3A8)], stops: [0, 0.6, 1]),
-          border: Border.all(color: _gold2, width: 1),
-        ),
-        child: const SprigMark(size: 48, ink: Color(0xFF5A3C10)),
-      );
-}
-
 /// One card of the strip, ready to draw.
 class _Card {
   final String id, title, text, button, note;
@@ -279,7 +261,9 @@ class _Card {
   final double artWidth;
   final bool kaaba;
   final VoidCallback onTap;
-  const _Card(this.id, this.title, this.text, this.button, this.note, this.onTap, {this.art, this.artWidth = 84, this.kaaba = false});
+  /// A card with a face of its own stands in the strip as it is.
+  final Widget? face;
+  const _Card(this.id, this.title, this.text, this.button, this.note, this.onTap, {this.art, this.artWidth = 84, this.kaaba = false, this.face});
 }
 
 /// At the head of «تصفح»: one wide card at a time, which gives way to the next by itself, calmly, every
@@ -416,7 +400,7 @@ mixin _Cards<T extends StatefulWidget> on State<T> {
             art: const StripArt('kalima'));
       case 'support':
         if (!SupportStore.I.shown) return null;
-        return _Card(id, tr('ادعم التطبيق'), tr(SupportStore.I.line), tr('ادعم الآن'), '', () => _go(const SupportScreen()), art: StripArt._lift(const _HelpLeaf(), angle: -0.08));
+        return _Card(id, tr('ادعم التطبيق'), '', '', '', () => _go(const SupportScreen()), face: SupportFace(onTap: () => _go(const SupportScreen())));
       case 'majlis':
         if (!kMajlisOn) return null;
         return _Card(id, tr('المقرأة'), tr('اقرأ على شيخ مجاز، ويصحّح لك تلاوتك وحفظك.'), tr('ادخل'), '', () => openTab(kTabMajlis), art: const StripArt('book'));
@@ -525,7 +509,7 @@ class _PromoStripState extends State<PromoStrip> with _Cards {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Pulse(
                     low: 0.98,
-                    child: PromoFace(key: ValueKey(it.id), title: it.title, text: it.text, button: it.button, note: it.note, onTap: it.onTap, kaaba: it.kaaba, art: it.art, artWidth: it.artWidth),
+                    child: it.face ?? PromoFace(key: ValueKey(it.id), title: it.title, text: it.text, button: it.button, note: it.note, onTap: it.onTap, kaaba: it.kaaba, art: it.art, artWidth: it.artWidth),
                   ),
                 );
               },
@@ -640,7 +624,7 @@ class _StripAllScreenState extends State<StripAllScreen> with _Cards {
   }
 
   Widget _one(BuildContext context, _Card it, bool dev) {
-    final face = PromoFace(key: ValueKey(it.id), title: it.title, text: it.text, button: it.button, note: it.note, onTap: it.onTap, kaaba: it.kaaba, art: it.art, artWidth: it.artWidth);
+    final face = it.face ?? PromoFace(key: ValueKey(it.id), title: it.title, text: it.text, button: it.button, note: it.note, onTap: it.onTap, kaaba: it.kaaba, art: it.art, artWidth: it.artWidth);
     if (!dev) return face;
     final on = p.cardOn(it.id), past = p.adOf(it.id)?.past ?? false;
     final soft = softInk(context);

@@ -323,10 +323,10 @@ class SettingsScreen extends StatelessWidget {
           ),
           if (SupportStore.I.shown)
             GroupTile(
-              icon: Sf.volunteer_activism_rounded,
+              icon: Sf.card_giftcard_rounded,
               color: const Color(0xFF2F7D5B),
               title: tr('ادعم التطبيق'),
-              subtitle: tr('ساهم في انتشاره عبر الإعلانات'),
+              subtitle: tr('ساهم في انتشاره، والدالُّ على الخير كفاعله'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupportScreen())),
             ),
           // every tip of the app shows again, one at a time, where it belongs

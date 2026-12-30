@@ -38,10 +38,10 @@ class MoreScreen extends StatelessWidget {
           if (SupportStore.I.shown)
             GroupCard(title: tr('الدلالة على الخير'), children: [
               GroupTile(
-                  icon: Sf.volunteer_activism_rounded,
+                  icon: Sf.card_giftcard_rounded,
                   color: const Color(0xFF2F7D5B),
                   title: tr('ادعم التطبيق'),
-                  subtitle: tr('ساهم في انتشاره عبر الإعلانات'),
+                  subtitle: tr('ساهم في انتشاره، والدالُّ على الخير كفاعله'),
                   onTap: () => go(const SupportScreen())),
               GroupTile(
                   icon: Sf.ios_share_rounded,

@@ -4,12 +4,15 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart' show InAppPurchaseAndroidPlatformAddition;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'durar_store.dart';
+import 'readers.dart' show DayUse;
+import 'settings.dart' show AppSettings;
 import 'use_time.dart' show arenaDay;
 
 /// «ادعم التطبيق» (asked 2026-12-30): a reader who wishes helps the app's announcements with an amount of his
@@ -41,21 +44,89 @@ class SupportPic {
 /// they are of, or 0 when they are of all the days.
 class SupportNums {
   final int people, read, listen, recite, day, at;
-  const SupportNums({this.people = 0, this.read = 0, this.listen = 0, this.recite = 0, this.day = 0, this.at = 0});
+
+  /// Which of [kSupportSpans] they are of.
+  final String span;
+  const SupportNums({this.people = 0, this.read = 0, this.listen = 0, this.recite = 0, this.day = 0, this.at = 0, this.span = 'y'});
   factory SupportNums.from(Map m) {
     int n(String k) => (m[k] as num?)?.toInt() ?? 0;
-    return SupportNums(people: n('u'), read: n('rd'), listen: n('ls'), recite: n('ts'), day: n('day'), at: n('at'));
+    final s = '${m['span'] ?? ''}';
+    return SupportNums(
+        people: n('u'), read: n('rd'), listen: n('ls'), recite: n('ts'), day: n('day'), at: n('at'), span: kSupportSpans.contains(s) ? s : (n('day') > 0 ? 'y' : 'all'));
   }
-  Map<String, dynamic> get map => {'u': people, 'rd': read, 'ls': listen, 'ts': recite, 'day': day, 'at': at};
+  Map<String, dynamic> get map => {'u': people, 'rd': read, 'ls': listen, 'ts': recite, 'day': day, 'at': at, 'span': span};
+
+  /// For the pictures of a test: what each choice would give.
+  static Map<String, SupportNums>? peek;
+
+  /// The app's numbers over [span], counted by the server itself from the readers' papers; the developer alone can
+  /// ask. Null where any part of them could not be brought: a half is never shown for a whole.
+  static Future<SupportNums?> count(String span) async {
+    if (peek != null) return peek![span];
+    if (!Cloud.I.isDev) return null;
+    final today = arenaDay(), now = DateTime.now().millisecondsSinceEpoch;
+    final c = FirebaseFirestore.instance.collection('use');
+    try {
+      if (span == 'all') {
+        Future<int> total(String k) async => (await c.aggregate(sum(k)).get()).getSum(k)?.round() ?? 0;
+        final n = (await c.where('l', isGreaterThan: 0).count().get()).count ?? 0;
+        final r = await Future.wait([total('rd'), total('ls'), total('ts')]);
+        return n < 1 || r[0] < 1 || r[1] < 1 ? null : SupportNums(people: n, read: r[0], listen: r[1], recite: r[2], at: now, span: span);
+      }
+      await DayUse.load();
+      if (span == 'now' || span == 'y') {
+        final d = span == 'now' ? today : today - 1;
+        final u = await DayUse.of(d);
+        return u == null || u.count < 1 || u.read < 0 || u.listen < 0 || u.recite < 0 ? null : SupportNums(people: u.count, read: u.read, listen: u.listen, recite: u.recite, day: d, at: now, span: span);
+      }
+      final len = span == 'm' ? 30 : 7;
+      if (DayUse.first(today) > today - len + 1) return null;
+      var r = 0, l = 0, t = 0;
+      for (final u in await Future.wait([for (var i = 0; i < len; i++) DayUse.of(today - i)])) {
+        if (u == null || u.read < 0 || u.listen < 0 || u.recite < 0) return null;
+        r += u.read;
+        l += u.listen;
+        t += u.recite;
+      }
+      // who opened it on any of these days: his last day is among them
+      final n = (await c.where('l', isGreaterThan: today - len).count().get()).count ?? 0;
+      return n < 1 ? null : SupportNums(people: n, read: r, listen: l, recite: t, day: today, at: now, span: span);
+    } catch (_) {
+      return null;
+    }
+  }
 }
+
+/// What the numbers of the page may be of, as the developer chooses: today as it goes, yesterday, the last seven days,
+/// the last thirty, or all since the counting began.
+const List<String> kSupportSpans = ['now', 'y', 'w', 'm', 'all'];
 
 /// The day whose numbers stand until the developer's box writes newer ones: 2026-12-29, as his own page gave them
 /// (1,692 readers, 181 hours 33 minutes of reading, 108 hours 17 minutes of listening, 1,526 recitations).
 const SupportNums _kFirstNums = SupportNums(people: 1692, read: 181 * 60 + 33, listen: 108 * 60 + 17, recite: 1526, day: 20816);
 
-const String kSupportLine = 'ساهم في نشر «تبيان القرآن» عبر الإعلانات.';
-const String kSupportAbout =
-    'بدعمك نعلن عن التطبيق فيراه من لا يعرفه، فينزّله ويقرأ ويستمع ويسمّع حفظه. وكل دعم يصلنا يُصرف على نشر التطبيق وتطويره.';
+const String kSupportLine = 'ساهم في نشر تبيان القرآن';
+
+/// The words under the line.
+const String kSupportSub = 'تُستخدم مشاركتكم بإذن الله في إعلانات جوجل، ليصل التطبيق إلى أكبر عدد من الناس وينتفعوا به.\nوالدالُّ على الخير كفاعله، وجزاكم الله خيرًا.';
+
+/// The same in a few words, for the card that turns at the head of «تصفح».
+const String kSupportShort = 'ليصل إلى أكبر عدد من الناس، والدالُّ على الخير كفاعله.';
+const String kSupportBtn = 'ساهم الآن';
+
+/// The words of the page and of its card by their keys in the developer's settings: he changes any of them, and one
+/// left empty goes back to the app's own.
+const Map<String, String> kSupportWords = {
+  'line': kSupportLine,
+  'sub': kSupportSub,
+  'short': kSupportShort,
+  'btn': kSupportBtn,
+  's1': 'تساهم بما تيسّر لك',
+  's2': 'فنعلن عن التطبيق لمن لا يعرفه',
+  's3': 'فينزّله ويقرأ ويستمع ويحفظ، ولك مثل أجره بإذن الله',
+  'about': kSupportAbout,
+};
+const String kSupportAbout = 'كل ما يصلنا يُصرف على نشر التطبيق وتطويره.';
 
 /// The words and pictures of the page, as the developer keeps them in config/support.
 class SupportStore extends ChangeNotifier {
@@ -63,8 +134,17 @@ class SupportStore extends ChangeNotifier {
   static final SupportStore I = SupportStore._();
 
   bool on = true;
-  String line = kSupportLine, about = kSupportAbout;
+  Map<String, String> _words = const {};
+
+  /// The words of [k] as he wrote them, or the app's own.
+  String raw(String k) => _words[k] ?? kSupportWords[k]!;
+
+  /// The same as the reader sees them: on the iPhone the ads are not called by another company's name.
+  String word(String k) => defaultTargetPlatform == TargetPlatform.android ? raw(k) : raw(k).replaceAll('إعلانات جوجل', 'الإعلانات').replaceAll('جوجل', 'الإعلانات');
   SupportNums nums = _kFirstNums;
+
+  /// Which numbers he chose to be shown.
+  String span = 'w';
   List<SupportPic> pics = const [
     SupportPic(id: 'a1', asset: 'assets/support/1.webp', cap: 'أرقام إعلانات التطبيق كما هي: 27 – 30 ديسمبر'),
     SupportPic(id: 'a2', asset: 'assets/support/2.webp', cap: 'كم مرة ظهر الإعلان للناس، وكم منهم ضغطه'),
@@ -88,10 +168,11 @@ class SupportStore extends ChangeNotifier {
   @visibleForTesting
   void take(Map<String, dynamic> m) {
     on = m['on'] != false;
-    final l = '${m['line'] ?? ''}'.trim(), a = '${m['about'] ?? ''}'.trim();
-    line = l.isEmpty ? kSupportLine : l;
-    about = a.isEmpty ? kSupportAbout : a;
-    if (m['nums'] is Map) nums = SupportNums.from(m['nums'] as Map);
+    _words = {
+      for (final k in kSupportWords.keys)
+        if ('${m[k] ?? ''}'.trim().isNotEmpty) k: '${m[k]}'.trim(),
+    };
+    if (kSupportSpans.contains(m['span'])) span = '${m['span']}';
     if (m['pics'] is List) pics = [for (final x in m['pics'] as List) if (x is Map) SupportPic.from(x)];
     notifyListeners();
   }
@@ -146,36 +227,102 @@ class SupportStore extends ChangeNotifier {
     return ok;
   }
 
-  /// The numbers of the page, counted by the server itself from the readers' papers; written from the developer's
-  /// phone when he opens his box, not more than once in six hours.
-  Future<void> freshNums({bool force = false}) async {
-    if (!Cloud.I.isDev) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (!force && now - nums.at < 6 * 3600000) return;
+  // The numbers stand in a paper of their own (config/support_now), which the page alone listens to: they change
+  // every few minutes, and the words are read by all.
+  static DocumentReference<Map<String, dynamic>> get _nowDoc => FirebaseFirestore.instance.collection('config').doc('support_now');
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _numSub;
+
+  void watchNums() {
+    if (_numSub != null) return;
     try {
-      final c = FirebaseFirestore.instance.collection('use').where('l', isGreaterThan: 0);
-      final n = (await c.count().get()).count ?? 0;
-      Future<int> total(String k) async => (await FirebaseFirestore.instance.collection('use').aggregate(sum(k)).get()).getSum(k)?.round() ?? 0;
-      final r = await Future.wait([total('rd'), total('ls'), total('ts')]);
-      // a count that came back empty never takes the place of a true one
-      if (n < 1 || r[0] < 1 || r[1] < 1) return;
-      await save({'nums': SupportNums(people: n, read: r[0], listen: r[1], recite: r[2], at: now).map});
+      _numSub = _nowDoc.snapshots().listen((d) {
+        if (d.exists) takeNums(d.data() ?? const {});
+      }, onError: (_) {});
     } catch (_) {}
+  }
+
+  void restNums() {
+    _numSub?.cancel();
+    _numSub = null;
+  }
+
+  @visibleForTesting
+  void takeNums(Map<String, dynamic> m) {
+    final n = SupportNums.from(m);
+    if (n.people < 1 || n.at < nums.at) return;
+    nums = n;
+    notifyListeners();
+  }
+
+  /// Writes [n] for all to see.
+  Future<bool> _show(SupportNums n) async {
+    try {
+      await _nowDoc.set(n.map).timeout(const Duration(seconds: 15));
+      nums = n;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// He chose which numbers are shown: they are counted and shown at once.
+  Future<bool> choose(String s, {SupportNums? had}) async {
+    final n = had ?? await SupportNums.count(s);
+    if (n == null) return false;
+    if (!await save({'span': s})) return false;
+    span = s;
+    return _show(n);
+  }
+
+  bool _busyNums = false;
+
+  /// New numbers from the developer's phone: today's every five minutes while his app is open, the others once an hour.
+  Future<void> freshNums({bool force = false}) async {
+    if (!Cloud.I.isDev || _busyNums) return;
+    _busyNums = true;
+    try {
+      final r = await Future.wait([_doc.get(), _nowDoc.get()]).timeout(const Duration(seconds: 20));
+      take(r[0].data() ?? const {});
+      if (r[1].exists) takeNums(r[1].data() ?? const {});
+      final age = DateTime.now().millisecondsSinceEpoch - nums.at;
+      if (!force && nums.span == span && age < (span == 'now' ? 4 : 60) * 60000) return;
+      final n = await SupportNums.count(span);
+      if (n != null) await _show(n);
+    } catch (_) {
+    } finally {
+      _busyNums = false;
+    }
+  }
+
+  Timer? _keep;
+
+  /// From the start of the app, on the developer's own phone alone.
+  void keepNums() {
+    if (_keep != null || !Cloud.I.isDev || AppSettings.shots) return;
+    _keep = Timer.periodic(const Duration(minutes: 5), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) freshNums();
+    });
+    freshNums();
   }
 }
 
 /// One support, as it stands in the developer's list.
 class Gift {
   final String id, uid, name, os;
+
+  /// What he wrote with it, if he wrote.
+  final String note;
   final int dollars, at;
 
   /// Made in the store's own trial (TestFlight, a tester's account): no money in it.
   final bool trial;
-  const Gift({required this.id, this.uid = '', this.name = '', this.os = '', this.dollars = 0, this.at = 0, this.trial = false});
+  const Gift({required this.id, this.uid = '', this.name = '', this.note = '', this.os = '', this.dollars = 0, this.at = 0, this.trial = false});
   factory Gift.from(String id, Map m) => Gift(
       id: id,
       uid: '${m['u'] ?? ''}',
       name: '${m['n'] ?? ''}',
+      note: '${m['w'] ?? ''}',
       os: '${m['o'] ?? ''}',
       dollars: (m['c'] as num?)?.toInt() ?? 0,
       at: (m['at'] as num?)?.toInt() ?? 0,
@@ -215,7 +362,7 @@ class SupportPay extends ChangeNotifier {
   bool has(int d) => peek?.containsKey(d) ?? _goods.containsKey(d);
 
   /// The price as the reader's own store writes it, in his own money.
-  String price(int d) => peek?[d] ?? _goods[d]?.price ?? '\$$d';
+  String price(int d) => (peek?[d] ?? _goods[d]?.price ?? '\$$d').replaceFirst(RegExp(r'[.,٫]00(?![0-9])'), '');
   bool get ready => peek != null || _goods.isNotEmpty;
 
   /// At the opening of the app: only for one who began a support that was not finished (the phone was shut, the bank
@@ -267,8 +414,9 @@ class SupportPay extends ChangeNotifier {
     if (step != PayStep.busy) _set(PayStep.idle);
   }
 
-  /// The store's own sheet for [d] dollars. [name]: what the reader chose to be called, or nothing.
-  Future<void> give(int d, String name) async {
+  /// The store's own sheet for [d] dollars. [name]: what the reader chose to be called; [note]: what he wrote with
+  /// it; both may be empty.
+  Future<void> give(int d, String name, [String note = '']) async {
     final g = _goods[d];
     if (g == null || step == PayStep.busy) return;
     _set(PayStep.busy);
@@ -276,6 +424,7 @@ class SupportPay extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       await p.setBool('supBegan', true);
       await p.setString('supName', name.trim());
+      await p.setString('supNote', note.trim());
       final ok = await InAppPurchase.instance.buyConsumable(purchaseParam: PurchaseParam(productDetails: g));
       // «false»: the sheet did not come up
       if (!ok && step == PayStep.busy) _set(PayStep.failed);
@@ -354,10 +503,11 @@ class SupportPay extends ChangeNotifier {
     final id = mark(raw);
     final done = p.getStringList('supDone') ?? const [];
     if (done.contains(id)) return false;
-    final name = (p.getString('supName') ?? '').trim();
+    final name = (p.getString('supName') ?? '').trim(), note = (p.getString('supNote') ?? '').trim();
     final m = {
       'u': Cloud.I.signedIn ? Cloud.I.uid : '',
       'n': name.length > 40 ? String.fromCharCodes(name.runes.take(36)) : name,
+      if (note.isNotEmpty) 'w': note.length > 500 ? String.fromCharCodes(note.runes.take(240)) : note,
       'c': d,
       'o': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
       'at': DateTime.now().millisecondsSinceEpoch,
@@ -365,6 +515,7 @@ class SupportPay extends ChangeNotifier {
     };
     await p.setStringList('supDone', [...done.length > 60 ? done.sublist(done.length - 60) : done, id]);
     await p.setStringList('supWait', [...p.getStringList('supWait') ?? const [], jsonEncode({'id': id, 'm': m})]);
+    await p.remove('supNote');
     unawaited(_flush());
     return true;
   }

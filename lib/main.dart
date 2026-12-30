@@ -170,6 +170,7 @@ Future<void> main() async {
   // round numbers reached by the contest and the app, for the developer's own account and no other
   Future.delayed(const Duration(seconds: 15), () {
     if (Cloud.I.isDev) DevAlerts.start();
+    SupportStore.I.keepNums();
   });
   // the Umrah contest: a day of true use is counted for one who registered in it
   Future.delayed(const Duration(seconds: 9), UmrahPts.watchUse);

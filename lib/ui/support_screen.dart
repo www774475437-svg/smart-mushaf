@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../services/promo.dart';
 import '../services/settings.dart';
 import '../services/support.dart';
+import '../services/use_time.dart' show arenaDay;
 import 'about_screen.dart' show ShareAppScreen, SprigMark;
 import 'browse_kit.dart';
 import 'common.dart';
@@ -44,7 +45,7 @@ class SupportScreen extends StatefulWidget {
 }
 
 class _SupportScreenState extends State<SupportScreen> {
-  final _name = TextEditingController();
+  final _name = TextEditingController(), _note = TextEditingController();
   final pay = SupportPay.I, store = SupportStore.I;
   int _sum = 10;
 
@@ -55,6 +56,7 @@ class _SupportScreenState extends State<SupportScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       store.watch();
+      store.watchNums();
       pay.rest();
       pay.load();
     });
@@ -66,7 +68,9 @@ class _SupportScreenState extends State<SupportScreen> {
   @override
   void dispose() {
     pay.removeListener(_heard);
+    store.restNums();
     _name.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -77,6 +81,7 @@ class _SupportScreenState extends State<SupportScreen> {
     if (s == _was) return;
     _was = s;
     if (s == PayStep.done) {
+      _note.clear();
       _thanks(pay.made);
       pay.rest();
     } else if (s == PayStep.failed) {
@@ -135,8 +140,8 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 
   Widget _grid(List<Widget> l, int cols) => LayoutBuilder(builder: (context, box) {
-        final w = (box.maxWidth - 10 * (cols - 1)) / cols - 0.01;
-        return Wrap(spacing: 10, runSpacing: 10, children: [for (final t in l) SizedBox(width: w, child: t)]);
+        final w = (box.maxWidth - 8 * (cols - 1)) / cols - 0.01;
+        return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in l) SizedBox(width: w, child: t)]);
       });
 
   Widget _amount(BuildContext context, int d, {required bool on, required VoidCallback onTap}) => _Pick(on: on, onTap: onTap, label: pay.price(d));
@@ -151,109 +156,341 @@ class _SupportScreenState extends State<SupportScreen> {
         builder: (context, _) {
           final more = kSupportMore.contains(_sum);
           return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 24), children: [
+            _Head(store),
+            const SizedBox(height: 14),
+            // all of the paying in one pane: the amount, the name, the button
             SoftCard(
-              radius: 26,
-              tint: kGold,
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-              child: Column(children: [
-                const SprigMark(size: 76),
-                const SizedBox(height: 12),
-                Text(tr(store.line), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.7)),
-                const SizedBox(height: 6),
-                Text(tr('التطبيق مجاني كله، والدعم اختياري ولا يفتح ميزة.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: soft, height: 1.7)),
-              ]),
-            ),
-            _head(context, 'اختر المبلغ'),
-            if (pay.closed)
-              SoftCard(
-                radius: 24,
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-                child: Column(children: [
+              radius: 28,
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(tr('اختر المبلغ'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 14),
+                if (pay.closed) ...[
                   Text(tr('لم يُفتح المتجر على هذا الهاتف الآن. تأكد من الإنترنت، ومن دخولك إلى حسابك في المتجر.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.8, color: soft)),
                   const SizedBox(height: 14),
                   SoftButton(label: tr('أعد المحاولة'), soft: true, height: 46, onTap: pay.load),
-                ]),
-              )
-            else ...[
-              _grid([
-                for (final d in kSupportMain) _amount(context, d, on: d == _sum, onTap: () => setState(() => _sum = d)),
-                _Pick(on: more, onTap: _other, label: more ? pay.price(_sum) : tr('مبلغ آخر')),
-              ], 4),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _name,
-                maxLength: 36,
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(hintText: tr('اسمك (اختياري)'), helperText: tr('يراه المطوّر وحده'), counterText: '', prefixIcon: const Icon(Sf.person_outline_rounded)),
-              ),
-              const SizedBox(height: 14),
-              SoftButton(
-                label: pay.step == PayStep.busy || !pay.ready ? tr('لحظة…') : '${tr('ادعم بمبلغ')} \u2066${pay.price(_sum)}\u2069',
-                icon: Sf.volunteer_activism_rounded,
-                onTap: pay.step == PayStep.busy || !pay.ready ? null : () => pay.has(_sum) ? pay.give(_sum, _name.text) : toast(context, tr('هذا المبلغ غير متاح في متجرك، اختر غيره.')),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                child: Text(tr('يُدفع مرة واحدة بلا اشتراك، من حسابك في متجر هاتفك.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.7)),
-              ),
-            ],
-            ..._numbers(context),
+                ] else ...[
+                  _grid([
+                    for (final d in kSupportMain) _amount(context, d, on: d == _sum, onTap: () => setState(() => _sum = d)),
+                    _Pick(on: more, onTap: _other, label: more ? pay.price(_sum) : tr('مبلغ آخر')),
+                  ], 4),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _name,
+                    maxLength: 36,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                        hintText: tr('اسمك (اختياري)'),
+                        counterText: '',
+                        prefixIcon: const Icon(Sf.person_outline_rounded),
+                        filled: true,
+                        fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.045)),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _note,
+                    maxLength: 240,
+                    minLines: 1,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                        hintText: tr('رسالة مع دعمك (اختيارية)'),
+                        helperText: tr('يراهما المطوّر وحده'),
+                        counterText: '',
+                        prefixIcon: const Icon(Sf.edit_outlined),
+                        filled: true,
+                        fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.045)),
+                  ),
+                  const SizedBox(height: 14),
+                  GoldButton(
+                    label: pay.step == PayStep.busy || !pay.ready ? tr('لحظة…') : '${tr('ساهم بمبلغ')} \u2066${pay.price(_sum)}\u2069',
+                    onTap: pay.step == PayStep.busy || !pay.ready ? null : () => pay.has(_sum) ? pay.give(_sum, _name.text, _note.text) : toast(context, tr('هذا المبلغ غير متاح في متجرك، اختر غيره.')),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(tr('يُدفع مرة واحدة، من حسابك في متجر هاتفك.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+                ],
+              ]),
+            ),
             if (store.pics.isNotEmpty) ...[
               _head(context, 'صور من الإعلانات'),
               SupportPics(store.pics),
             ],
-            _head(context, 'أين يذهب الدعم؟'),
+            _head(context, 'كيف يصل دعمك؟'),
             SoftCard(
-              radius: 24,
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-              child: Column(children: [
-                Text(tr(store.about), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15.5, height: 1.9)),
-                Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Container(height: 0.6, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12))),
-                Text(tr('«مَن دَلَّ على خيرٍ فله مثلُ أجرِ فاعلِه»'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.8)),
-                Text(tr('رواه مسلم'), style: TextStyle(fontSize: 12.5, color: soft)),
-                const SizedBox(height: 14),
-                Text(tr('ومن لم يستطع فلينشر التطبيق، فهو من الدلالة على الخير.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: soft, height: 1.7)),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: SoftButton(label: tr('شارك التطبيق'), icon: Sf.ios_share_rounded, soft: true, height: 48, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareAppScreen()))),
-                ),
+              radius: 28,
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _Step(1, store.word('s1')),
+                _Step(2, store.word('s2')),
+                _Step(3, store.word('s3'), last: true),
+                Padding(padding: const EdgeInsets.only(top: 14), child: Text(tr(store.word('about')), textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, height: 1.8, color: soft))),
               ]),
+            ),
+            const SizedBox(height: 14),
+            GoldPane(
+              radius: 28,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+                child: Column(children: [
+                  Text(tr('«مَن دَلَّ على خيرٍ فله مثلُ أجرِ فاعلِه»'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.8, color: kPaleGold)),
+                  Text(tr('رواه مسلم'), style: const TextStyle(fontSize: 12.5, color: kCream)),
+                  const SizedBox(height: 14),
+                  Text(tr('ومن لم يستطع فلينشر التطبيق، فهو من الدلالة على الخير.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13.5, color: kCream, height: 1.7)),
+                  const SizedBox(height: 14),
+                  GoldButton(label: tr('شارك التطبيق'), line: true, height: 50, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareAppScreen()))),
+                ]),
+              ),
             ),
           ]);
         },
       ),
     );
   }
+}
 
-  List<Widget> _numbers(BuildContext context) {
-    final n = store.nums;
-    if (n.people < 1) return const [];
-    final one = n.day > 0;
-    final when = one ? '${tr('في يوم واحد')}: ${supportDay(n.day)}' : '${tr('منذ بدء العدّ إلى')} ${supportDay(n.at ~/ 86400000)}';
-    Widget tile(IconData i, int v, String label) => SoftCard(
-          radius: 22,
-          padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(i, size: 22, color: brownOf(context)),
-            const SizedBox(height: 6),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(_k(v), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, height: 1.25))),
-            Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: softInk(context))),
-          ]),
-        );
-    return [
-      _head(context, 'التطبيق في أرقام', sub: when),
-      _grid([
-        tile(Sf.groups_rounded, n.people, one ? 'فتحوا التطبيق' : 'يستعملون التطبيق'),
-        tile(Sf.menu_book_rounded, n.read, 'دقيقة قراءة'),
-        tile(Sf.headphones_rounded, n.listen, 'دقيقة استماع'),
-        if (n.recite > 0) tile(Sf.record_voice_over_rounded, n.recite, 'مرة تسميع'),
-      ], 2),
-    ];
+/// The words on the dark pane: the pale gold of its titles and the cream of what is under them.
+const Color kPaleGold = Color(0xFFF1D9A6), kCream = Color(0xFFD9CDB4);
+
+/// The pane of «ادعم التطبيق», the colours of the app's own mark: near black with the gold's warmth at its head, a
+/// lattice of thin rings hardly seen, and a gilt edge. The same by day and by night.
+class GoldPane extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  const GoldPane({super.key, required this.child, this.radius = 28});
+  @override
+  Widget build(BuildContext context) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: const RadialGradient(center: Alignment(0, -0.75), radius: 1.35, colors: [Color(0xFF4A3920), Color(0xFF261D12), Color(0xFF15110B)], stops: [0, 0.5, 1]),
+          boxShadow: [BoxShadow(color: const Color(0xFF2A1E0C).withValues(alpha: 0.22), blurRadius: 20, offset: const Offset(0, 9))],
+        ),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0xFFD2AC62).withValues(alpha: 0.55), width: 0.9)),
+        child: CustomPaint(painter: const _Rings(), child: Material(type: MaterialType.transparency, child: child)),
+      );
+}
+
+/// Thin rings crossing one another, as on the leaves of the app's pictures in the stores.
+class _Rings extends CustomPainter {
+  const _Rings();
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7
+      ..color = const Color(0xFFE9CF8E).withValues(alpha: 0.075);
+    const r = 46.0;
+    for (var y = 0.0; y < s.height + r; y += r) {
+      for (var x = (y / r).round().isEven ? 0.0 : r; x < s.width + r; x += r * 2) {
+        c.drawCircle(Offset(x, y), r, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rings old) => false;
+}
+
+/// A button of the same gold; [line]: only its edge, for the second one of a page.
+class GoldButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final bool line;
+  final double height;
+  const GoldButton({super.key, required this.label, this.onTap, this.line = false, this.height = 58});
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(height / 2);
+    return Opacity(
+      opacity: onTap == null ? 0.55 : 1,
+      child: Pulse(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: r,
+            gradient: line ? null : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF3DFA9), Color(0xFFD9B566), Color(0xFFC1974A)], stops: [0, 0.55, 1]),
+            border: Border.all(color: line ? const Color(0xFFD9B566).withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.5), width: 1),
+            boxShadow: line ? null : [BoxShadow(color: const Color(0xFFB8893A).withValues(alpha: 0.34), blurRadius: 16, offset: const Offset(0, 7))],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: r,
+              onTap: onTap,
+              child: SizedBox(
+                height: height,
+                width: double.infinity,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: line ? 16 : 18.5, fontWeight: FontWeight.w800, color: line ? kPaleGold : const Color(0xFF2A2014)))),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
-/// One amount: a card pressed once; the chosen one wears the app's brown.
+/// The app's golden book with a glow under it.
+class _Book extends StatelessWidget {
+  final double size;
+  const _Book(this.size);
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size * 1.2,
+        height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          Container(
+            decoration: const BoxDecoration(gradient: RadialGradient(colors: [Color(0x66E9CF8E), Color(0x22E9CF8E), Color(0x00E9CF8E)], stops: [0, 0.5, 1])),
+          ),
+          Image.asset('assets/images/book.png', width: size, filterQuality: FilterQuality.medium),
+        ]),
+      );
+}
+
+/// A short title on one line, made a little smaller on a narrow phone; a long one takes its lines.
+Widget _oneLine(String t, TextStyle s) =>
+    t.length < 30 ? FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1, style: s)) : Text(t, textAlign: TextAlign.center, style: s);
+
+/// What the numbers are of, in words. Today's say the hour they were counted at; once that day is over they are a day
+/// like any other.
+String supportWhen(SupportNums n) {
+  final t = DateTime.fromMillisecondsSinceEpoch(n.at);
+  switch (n.span) {
+    case 'now' when n.day == arenaDay():
+      return '${tr('اليوم، حتى الساعة')} ${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${AppSettings.I.lang == 'ar' ? (t.hour < 12 ? 'ص' : 'م') : (t.hour < 12 ? 'AM' : 'PM')}';
+    case 'w':
+      return '${tr('في آخر 7 أيام، إلى')} ${supportDay(n.day)}';
+    case 'm':
+      return '${tr('في آخر 30 يومًا، إلى')} ${supportDay(n.day)}';
+    case 'all':
+      return '${tr('منذ بدء العدّ إلى')} ${t.day}/${t.month}/${t.year}';
+    default:
+      return '${tr('في يوم واحد')}: ${supportDay(n.day)}';
+  }
+}
+
+/// The head of the page: the book, what it is for, and what the app does for people in true numbers.
+class _Head extends StatelessWidget {
+  final SupportStore s;
+  const _Head(this.s);
+  @override
+  Widget build(BuildContext context) {
+    final n = s.nums;
+    Widget num(int v, String label) => Expanded(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text(_k(v), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.3, color: kPaleGold))),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(tr(label), maxLines: 1, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kCream))),
+          ]),
+        );
+    Widget rule() => Container(width: 0.7, height: 36, margin: const EdgeInsets.symmetric(horizontal: 6), color: const Color(0xFFE9CF8E).withValues(alpha: 0.28));
+    return GoldPane(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+        child: Column(children: [
+          _Book(MediaQuery.sizeOf(context).height < 700 ? 84 : 112),
+          const SizedBox(height: 4),
+          _oneLine(tr(s.word('line')), const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.5, color: kPaleGold)),
+          const SizedBox(height: 6),
+          for (final (i, l) in tr(s.word('sub')).split('\n').indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+              child: Text(l, textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.8, color: i == 0 ? kCream : kPaleGold, fontWeight: i == 0 ? FontWeight.w400 : FontWeight.w700)),
+            ),
+          if (n.people > 0) ...[
+            Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Container(height: 0.7, color: const Color(0xFFE9CF8E).withValues(alpha: 0.22))),
+            Row(children: [
+              num(n.people, n.span == 'all' ? 'يستعملون التطبيق' : 'فتحوا التطبيق'),
+              rule(),
+              num(n.read, 'دقيقة قراءة'),
+              rule(),
+              num(n.listen, 'دقيقة استماع'),
+            ]),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              // the green point stands only while the numbers are truly of these minutes
+              if (n.span == 'now' && DateTime.now().millisecondsSinceEpoch - n.at < 12 * 60000)
+                Container(width: 7, height: 7, margin: const EdgeInsetsDirectional.only(end: 6), decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF6BBF7A))),
+              Flexible(child: Text(supportWhen(n), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: kCream.withValues(alpha: 0.8)))),
+            ]),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// The card of «ادعم التطبيق» in the strip at the head of «تصفح», to the measure of the other cards.
+class SupportFace extends StatelessWidget {
+  final VoidCallback? onTap;
+  const SupportFace({super.key, this.onTap});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 148,
+        child: GoldPane(
+          radius: 26,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 12, 16, 12),
+              child: Row(children: [
+                const _Book(92),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(tr(SupportStore.I.word('line')), maxLines: 1, style: const TextStyle(color: kPaleGold, fontSize: 18.5, fontWeight: FontWeight.w800, height: 1.4))),
+                    const SizedBox(height: 2),
+                    Text(tr(SupportStore.I.word('short')), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kCream, fontSize: 12.5, height: 1.6)),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 10, 6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF3DFA9), Color(0xFFCBA254)]),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(tr(SupportStore.I.word('btn')), style: const TextStyle(color: Color(0xFF2A2014), fontSize: 13, fontWeight: FontWeight.w800)),
+                        const SizedBox(width: 2),
+                        const FwdIcon(color: Color(0xFF2A2014), size: 15),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+/// One of the three steps by which a support reaches a new reader.
+class _Step extends StatelessWidget {
+  final int n;
+  final String t;
+  final bool last;
+  const _Step(this.n, this.t, {this.last = false});
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Column(children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFEFD79C), Color(0xFFC59C4E)])),
+              child: Text(ar(n), style: const TextStyle(fontSize: 15.5, height: 1.2, fontWeight: FontWeight.w800, color: Color(0xFF2A2014))),
+            ),
+            if (!last) Expanded(child: Container(width: 1.4, margin: const EdgeInsets.symmetric(vertical: 3), color: const Color(0xFFC59C4E).withValues(alpha: 0.45))),
+          ]),
+          const SizedBox(width: 12),
+          Expanded(child: Padding(padding: EdgeInsets.only(top: 2, bottom: last ? 0 : 20), child: Text(tr(t), style: const TextStyle(fontSize: 15.5, height: 1.7, fontWeight: FontWeight.w600)))),
+        ]),
+      );
+}
+
+/// One amount, pressed once; the chosen one is gilt.
 class _Pick extends StatelessWidget {
   final bool on;
   final String label;
@@ -261,23 +498,29 @@ class _Pick extends StatelessWidget {
   const _Pick({required this.on, required this.label, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    final brown = brownOf(context), cs = Theme.of(context).colorScheme;
-    final ink = on ? (ThemeData.estimateBrightnessForColor(brown) == Brightness.dark ? Colors.white : Colors.black) : cs.onSurface;
+    final cs = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       selected: on,
       child: Pulse(
-        child: Material(
-          color: on ? brown : cs.surface,
-          borderRadius: BorderRadius.circular(20),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              height: 60,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink))),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 56,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            color: on ? null : cs.onSurface.withValues(alpha: 0.045),
+            gradient: on ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF1DBA2), Color(0xFFC9A052)]) : null,
+            boxShadow: on ? [BoxShadow(color: const Color(0xFFB8893A).withValues(alpha: 0.32), blurRadius: 10, offset: const Offset(0, 4))] : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: on ? const Color(0xFF2A2014) : cs.onSurface)))),
+              ),
             ),
           ),
         ),
@@ -467,7 +710,7 @@ class SupportDevScreen extends StatefulWidget {
 
 class _SupportDevScreenState extends State<SupportDevScreen> {
   final s = SupportStore.I;
-  late final _line = TextEditingController(text: s.line), _about = TextEditingController(text: s.about);
+  late final Map<String, TextEditingController> _words = {for (final k in kSupportWords.keys) k: TextEditingController(text: s.raw(k))};
   List<Gift>? _l;
   bool _bad = false, _busy = false;
 
@@ -477,16 +720,42 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       s.watch();
       PromoStore.I.watch();
-      s.freshNums();
       _load();
+      s.freshNums().whenComplete(() {
+        if (mounted) _count();
+      });
     });
   }
 
   @override
   void dispose() {
-    _line.dispose();
-    _about.dispose();
+    for (final c in _words.values) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  /// What each choice would show, so he chooses with his eyes on them.
+  Map<String, SupportNums?> _nums = const {};
+  bool _counting = false;
+  Future<void> _count() async {
+    if (_counting) return;
+    setState(() => _counting = true);
+    // the week brings its days with it, and yesterday and today are then of the same count
+    for (final k in const ['w', 'now', 'y', 'all', 'm']) {
+      final n = await SupportNums.count(k);
+      if (!mounted) return;
+      setState(() => _nums = {..._nums, k: n ?? _nums[k]});
+    }
+    setState(() => _counting = false);
+  }
+
+  Future<void> _freshNums() async {
+    await _count();
+    final n = _nums[s.span];
+    if (!mounted) return;
+    if (n == null) return toast(context, tr('تعذّر العدّ الآن'));
+    await _do(() => s.choose(s.span, had: n), ok: 'تجددت الأرقام');
   }
 
   Future<void> _load() async {
@@ -563,6 +832,30 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
         listenable: Listenable.merge([s, PromoStore.I]),
         builder: (context, _) => ListView(padding: EdgeInsets.fromLTRB(0, 8, 0, barRoom(context) + 24), children: [
           ..._gifts(context),
+          GroupCard(title: tr('الأرقام التي يراها الناس'), children: [
+            for (final (k, t) in const [('now', 'اليوم مباشرة'), ('y', 'أمس'), ('w', 'آخر أسبوع'), ('m', 'آخر شهر'), ('all', 'منذ بدء العدّ')])
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                selected: s.span == k,
+                enabled: !_busy && (_nums[k] != null || _counting),
+                title: Text(tr(t), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                    _nums[k] != null
+                        ? '${_k(_nums[k]!.people)} ${tr('شخص')} • ${_k(_nums[k]!.read)} ${tr('دقيقة قراءة')} • ${_k(_nums[k]!.listen)} ${tr('دقيقة استماع')}'
+                        : tr(_counting ? 'لحظة…' : k == 'm' ? 'لم يكتمل عدّ 30 يومًا بعد' : 'تعذّر العدّ الآن'),
+                    style: TextStyle(fontSize: 12.5, height: 1.6, color: soft)),
+                trailing: Icon(s.span == k ? Sf.check_circle_rounded : Sf.circle_outlined, color: s.span == k ? const Color(0xFF1E7A5A) : soft.withValues(alpha: 0.5)),
+                onTap: _nums[k] == null ? null : () => _do(() => s.choose(k, had: _nums[k]), ok: 'ظهرت للناس'),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SoftButton(label: tr(_counting ? 'لحظة…' : 'حدّث الأرقام الآن'), soft: true, height: 46, onTap: _counting || _busy ? null : _freshNums),
+                const SizedBox(height: 8),
+                Text(tr('«اليوم مباشرة» يتجدد كل 5 دقائق ما دام التطبيق مفتوحًا على هاتفك، ويرى الناس ساعة آخر تحديث. وغيره يتجدد كل ساعة.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+              ]),
+            ),
+          ]),
           GroupCard(title: tr('الإظهار'), children: [
             SwitchListTile(title: Text(tr('ظاهر للجميع')), subtitle: Text(tr('في الإعدادات و«المزيد»')), value: s.on, onChanged: _busy ? null : (v) => _do(() => s.save({'on': v}))),
             SwitchListTile(
@@ -576,12 +869,32 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                TextField(controller: _line, minLines: 1, maxLines: 3, decoration: InputDecoration(labelText: tr('السطر الأول'))),
-                const SizedBox(height: 12),
-                TextField(controller: _about, minLines: 3, maxLines: 8, decoration: InputDecoration(labelText: tr('أين يذهب الدعم؟'))),
-                const SizedBox(height: 12),
-                SoftButton(label: tr(_busy ? 'لحظة…' : 'حفظ الكلام'), height: 48, onTap: _busy ? null : () => _do(() => s.save({'line': _line.text.trim(), 'about': _about.text.trim()}))),
+                for (final (k, label) in const [
+                  ('line', 'العنوان'),
+                  ('sub', 'الكلام تحت العنوان'),
+                  ('short', 'كلام البطاقة المتحركة'),
+                  ('btn', 'زر البطاقة المتحركة'),
+                  ('s1', 'الخطوة الأولى'),
+                  ('s2', 'الخطوة الثانية'),
+                  ('s3', 'الخطوة الثالثة'),
+                  ('about', 'السطر تحت الخطوات'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: TextField(controller: _words[k], minLines: 1, maxLines: 8, decoration: InputDecoration(labelText: tr(label))),
+                  ),
+                SoftButton(
+                  label: tr(_busy ? 'لحظة…' : 'حفظ الكلام'),
+                  height: 48,
+                  onTap: _busy
+                      ? null
+                      : () => _do(() => s.save({
+                            // what is left as the app has it is not written, so a later version may better it
+                            for (final e in _words.entries) e.key: e.value.text.trim() == kSupportWords[e.key] ? '' : e.value.text.trim(),
+                          })),
+                ),
                 const SizedBox(height: 8),
+                Text(tr('إن تركت خانةً فارغة رجع كلام التطبيق.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
                 Text(tr('لا تكتب «تبرّع» ولا «صدقة»: لا يقبلها المتجران إلا من جمعية خيرية مسجّلة، وقد يُرفض التطبيق بسببها.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
               ]),
             ),
@@ -693,7 +1006,10 @@ class _GiftRow extends StatelessWidget {
     final soft = softInk(context);
     return ListTile(
       title: Text(g.name.isEmpty ? tr('قارئ بلا اسم') : g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text('${t.day}/${t.month}/${t.year} • ${tr(g.os == 'ios' ? 'آيفون' : 'أندرويد')}${g.trial ? ' • ${tr('تجربة، بلا مال')}' : ''}', style: TextStyle(fontSize: 12.5, color: soft)),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (g.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: SelectableText(g.note, style: TextStyle(fontSize: 14.5, height: 1.7, color: Theme.of(context).colorScheme.onSurface))),
+        Text('${t.day}/${t.month}/${t.year} • ${tr(g.os == 'ios' ? 'آيفون' : 'أندرويد')}${g.trial ? ' • ${tr('تجربة، بلا مال')}' : ''}', style: TextStyle(fontSize: 12.5, color: soft)),
+      ]),
       trailing: Text(_usd(g.dollars), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: g.trial ? soft : brownOf(context))),
     );
   }
