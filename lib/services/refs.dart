@@ -9,6 +9,7 @@ import 'package:play_install_referrer/play_install_referrer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
+import 'umrah_list.dart';
 
 /// The place this phone had in the contest: whose, his name and land where he gave them, his number, and whether
 /// it was without an account.
@@ -112,6 +113,8 @@ class Refs {
       final k = ((await _db.collection('umrah').count().get().timeout(const Duration(seconds: 20))).count ?? 0) + 1;
       final m = <String, dynamic>{'n': '', 'c': '', 'r': await code(), 'k': k, 'at': DateTime.now().millisecondsSinceEpoch};
       await _place(me).set(m).timeout(const Duration(seconds: 20));
+      // his line goes into the list all read as one paper (the page opens on one read, not sixty)
+      unawaited(UmrahList.came(UmrahEntry(me, k: k, at: m['at'] as int)));
       await _learn(m);
       await _keep('', '', k);
       return null;
@@ -128,7 +131,10 @@ class Refs {
       if (me.isEmpty) return false;
       final p = await SharedPreferences.getInstance();
       final was = p.getString('umrahName') ?? '';
-      await _place(me).set({'n': n, 'c': c, if (n.isNotEmpty && n != was) 'at': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true)).timeout(const Duration(seconds: 20));
+      final again = n.isNotEmpty && n != was, at = DateTime.now().millisecondsSinceEpoch;
+      await _place(me).set({'n': n, 'c': c, if (again) 'at': at}, SetOptions(merge: true)).timeout(const Duration(seconds: 20));
+      final line = UmrahEntry(me, n: n, c: c, k: p.getInt('umrahNo') ?? 0, at: again ? at : 0);
+      unawaited(again ? UmrahList.came(line).then((_) => UmrahList.wrote(line)) : UmrahList.wrote(line));
       await p.setString('umrahName', n);
       await p.setString('umrahLand', c);
       await _keep(n, c, p.getInt('umrahNo') ?? 0);
@@ -143,6 +149,8 @@ class Refs {
     try {
       final me = Cloud.I.part;
       if (me.isNotEmpty) {
+        // while his place is still his (the server lets only one who takes part write the list)
+        await UmrahList.left(me).timeout(const Duration(seconds: 10), onTimeout: () {});
         await _place(me).delete().timeout(const Duration(seconds: 20));
         try {
           await _pts(me).delete();
@@ -214,6 +222,7 @@ class Refs {
     }
     b.delete(_place(from));
     await b.commit().timeout(const Duration(seconds: 20));
+    unawaited(UmrahList.went(from, me));
     await _learn(mine ?? was);
     final m = mine ?? was;
     await _keep('${m['n'] ?? ''}', '${m['c'] ?? ''}', (m['k'] as num?)?.toInt() ?? 0);

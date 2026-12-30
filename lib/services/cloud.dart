@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'durar_store.dart';
 import 'store.dart';
 import 'refs.dart';
+import 'umrah_list.dart';
 import 'readers.dart';
 import 'use_time.dart';
 
@@ -508,6 +509,8 @@ class Cloud extends ChangeNotifier {
       for (final d in [...DurarStore.I.all.where((d) => d.mine && d.cid.isNotEmpty)]) {
         await remove(d);
       }
+      // his line leaves the list of names all read, while his place is still his
+      await UmrahList.left(id).timeout(const Duration(seconds: 10), onTimeout: () {});
       for (final ref in [
         _db.collection('faceReq').doc(id),
         _db.collection('private').doc(id).collection('data').doc('main'),

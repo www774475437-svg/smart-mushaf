@@ -16,6 +16,7 @@ import '../services/promo.dart';
 import '../services/readers.dart' show DevGuests;
 import '../services/refs.dart';
 import '../services/store.dart';
+import '../services/umrah_list.dart';
 import '../services/umrah_pts.dart';
 import '../services/settings.dart';
 import 'account.dart';
@@ -132,6 +133,86 @@ class UmrahPeople {
       if (inDraw && d != null) return Stream.value([for (final (k, e) in d.take(60).indexed) (e.$1, e.$2, 'in$k')]);
       return Stream.value([for (final e in inDraw ? p.take(2) : p) (e.$1, e.$2, '')]);
     }
+    // the developer sees each as he comes, with his moment; everyone else reads the one paper that holds them all
+    return Cloud.I.isDev ? _live(inDraw) : _kept(inDraw);
+  }
+
+  /// The names from the one paper all read (umrahList): one read for the page, and one for each change of it
+  /// while the page is open. Where that paper is not there, cannot be read, or has grown old and this reader
+  /// cannot mend it, the names are read from everyone's papers as before ([_live]).
+  static Stream<List<(String, String, String)>> _kept(bool inDraw) {
+    late final StreamController<List<(String, String, String)>> out;
+    StreamSubscription<dynamic>? a, b;
+    var asked = false, shut = false, mine = false;
+    void live() {
+      if (shut || b != null) return;
+      b = _live(inDraw).listen(out.add, onError: (_) {});
+    }
+
+    // only one who takes part may write that paper: he reads it whole again when it is old. Where he could
+    // not, the papers themselves are read.
+    Future<void> mend() async {
+      if (asked) return;
+      asked = true;
+      if (!await UmrahList.mend(inDraw)) live();
+    }
+
+    Future<void> start() async {
+      try {
+        mine = Cloud.I.part.isNotEmpty && Refs.joined(await SharedPreferences.getInstance());
+      } catch (_) {}
+      if (shut) return;
+      try {
+        a = UmrahList.doc(inDraw).snapshots().listen((d) {
+          if (shut) return;
+          final k = UmrahList.read(d.data());
+          final age = DateTime.now().millisecondsSinceEpoch - (k?.full ?? 0);
+          // not there: the papers themselves are read, and one who takes part makes it for those after him
+          if (k == null) {
+            live();
+            if (mine) unawaited(mend());
+            return;
+          }
+          if (age > UmrahList.fresh) {
+            // grown old: one who can mend it shows it and mends it; one who cannot reads the papers themselves
+            if (!mine && age > UmrahList.old) return live();
+            if (mine) unawaited(mend());
+          }
+          b?.cancel();
+          b = null;
+          out.add(taken(k, inDraw));
+        }, onError: (_) => live());
+      } catch (_) {
+        live();
+      }
+    }
+
+    out = StreamController<List<(String, String, String)>>(
+      onListen: () => unawaited(start()),
+      onCancel: () {
+        shut = true;
+        a?.cancel();
+        b?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
+  /// The kept paper as the page shows it; and where the names after it begin.
+  static List<(String, String, String)> taken(UmrahKept k, bool inDraw) {
+    if (!inDraw) {
+      final low = k.l.fold<int>(0, (a, e) => e.at > 0 && (a == 0 || e.at < a) ? e.at : a);
+      oldestAt = k.more ? low : 0;
+    } else {
+      _lastIn = null;
+      _lastInId = k.more && k.l.isNotEmpty ? k.l.last.id : null;
+    }
+    final l = [for (final e in k.l) (Refs.label(e.n, e.k), e.c, e.id)];
+    l.shuffle(math.Random(DateTime.now().day));
+    return l;
+  }
+
+  static Stream<List<(String, String, String)>> _live(bool inDraw) {
     try {
       final c = FirebaseFirestore.instance.collection('umrah');
       return (inDraw ? c.where('in', isEqualTo: true).limit(60) : c.orderBy('at', descending: true).limit(60)).snapshots().map((q) {
@@ -145,6 +226,7 @@ class UmrahPeople {
           oldestAt = q.docs.length < 60 ? 0 : low;
         } else {
           _lastIn = q.docs.length < 60 ? null : q.docs.last;
+          _lastInId = null;
         }
         final l = [for (final d in q.docs) (Refs.label('${d.data()['n'] ?? ''}', (d.data()['k'] as num?)?.toInt() ?? 0), '${d.data()['c'] ?? ''}'.trim(), d.id)];
         // not a ranking: they pass in no order of merit (the developer sees who came last first)
@@ -184,13 +266,21 @@ class UmrahPeople {
   /// sixty at a time as the passing names come near their end. [first] starts from the end of the first sixty.
   /// True while there may be more after these; null where they could not be read.
   static DocumentSnapshot<Map<String, dynamic>>? _lastIn, _nextIn;
+
+  /// Where the first sixty came from the one paper all read: the name of the last of them.
+  static String? _lastInId;
   static List<(String, String)>? peekIn;
   static Future<(List<(String, String, String)>, bool)?> moreIn({required bool first, int have = 60}) async {
     final d = peekIn;
     if (d != null) return ([for (final (k, e) in d.indexed.skip(have).take(60)) (e.$1, e.$2, 'in$k')], d.length > have + 60);
-    final from = first ? _lastIn : _nextIn;
-    if (peek != null || from == null) return (const <(String, String, String)>[], false);
+    var from = first ? _lastIn : _nextIn;
+    if (peek != null || (from == null && !(first && _lastInId != null))) return (const <(String, String, String)>[], false);
     try {
+      // the names after the last of the kept sixty: his own paper says where they begin (one read)
+      if (from == null) {
+        from = await FirebaseFirestore.instance.collection('umrah').doc(_lastInId).get();
+        if (!from.exists) return (const <(String, String, String)>[], false);
+      }
       final q = await FirebaseFirestore.instance.collection('umrah').where('in', isEqualTo: true).startAfterDocument(from).limit(60).get();
       _nextIn = q.docs.length < 60 ? null : q.docs.last;
       q.docs.forEach(_keep);
@@ -470,6 +560,7 @@ class UmrahPeople {
       if (p.getBool('umrahIn') == true || Cloud.I.part.isEmpty) return;
       await FirebaseFirestore.instance.collection('umrah').doc(Cloud.I.part).set({'in': true}, SetOptions(merge: true));
       await p.setBool('umrahIn', true);
+      unawaited(UmrahList.reached(UmrahEntry(Cloud.I.part, n: p.getString('umrahName') ?? '', c: p.getString('umrahLand') ?? '', k: p.getInt('umrahNo') ?? 0)));
     } catch (_) {}
   }
 
@@ -570,6 +661,8 @@ class UmrahPeople {
     try {
       final db = FirebaseFirestore.instance;
       if (drop) await db.collection('umrah').doc(id).delete();
+      // off the list all read as one paper too, at once
+      if (drop) await UmrahList.left(id).timeout(const Duration(seconds: 10), onTimeout: () {});
       await db.collection('umrahFlag').doc(id).delete();
       return true;
     } catch (_) {

@@ -285,3 +285,18 @@ match /umrahBy/{u} {
 // 2026-12-30 (published 03:17, Detroit): «ادعم التطبيق»: one who supports the app writes his support once (the same
 // paper sent again is taken as it is); the developer alone reads who and how much.
 match /support/{id} { allow read, delete: if isDev(); allow create, update: if (resource == null || request.resource.data == resource.data) && id.size() > 8 && id.size() < 80 && request.resource.data.keys().hasOnly(['u', 'n', 'c', 'o', 'at', 't']) && request.resource.data.c in [2, 5, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 300, 500, 700] && request.resource.data.n is string && request.resource.data.n.size() <= 40 && (request.resource.data.u == '' || isMe(request.resource.data.u)) && request.resource.data.o in ['ios', 'android'] && request.resource.data.at is int && request.resource.data.t is bool; }
+
+// 2026-12-30 (13) NOT PUBLISHED YET: the names the contest page shows, kept in one paper (umrahList/last: the last sixty who came;
+// umrahList/in: the first sixty of those in the draw), so that one who opens the page reads one paper and not sixty.
+// Read by all; written by one who takes part (he has a paper of his own in umrah) or by the developer; sixty lines at most.
+match /umrahList/{d} {
+  allow read: if true;
+  allow create, update: if request.auth != null
+    && (isDev() || exists(/databases/$(database)/documents/umrah/$(request.auth.uid)))
+    && (d == 'last' || d == 'in')
+    && request.resource.data.keys().hasOnly(['l', 'full', 'more'])
+    && request.resource.data.l is list && request.resource.data.l.size() <= 60
+    && request.resource.data.full is int && request.resource.data.full <= request.time.toMillis() + 600000
+    && request.resource.data.more is bool;
+  allow delete: if isDev();
+}
