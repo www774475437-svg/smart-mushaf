@@ -17,6 +17,8 @@ import 'common.dart';
 import 'reader.dart';
 import '../data/kutub.dart';
 import 'kutub.dart';
+import '../data/tafsir.dart';
+import 'library.dart' show openTafsirLeaf;
 
 /// «ملاحظاتي»: every note he wrote on an ayah, in the order of the mushaf.
 class NotesScreen extends StatefulWidget {
@@ -63,6 +65,7 @@ class _NotesScreenState extends State<NotesScreen> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () async {
+                  if (openTafsirLeaf(context, id, page)) return;
                   final b = await Kutub.I.open(id);
                   if (b == null || !context.mounted) {
                     if (context.mounted) toast(context, tr('الكتاب غير محمَّل. حمّله من «كتب أهل العلم»'));
@@ -75,7 +78,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(
-                          child: Text('${Kutub.I.info(id)?.title ?? id} • ${tr('صفحة')} ${ar(page + 1)}',
+                          child: Text('${id.startsWith('tf_') ? TafsirService.I.byId(id.substring(3)).name : Kutub.I.info(id)?.title ?? id} • ${tr('صفحة')} ${ar(page + 1)}',
                               style: const TextStyle(fontWeight: FontWeight.w800, color: kEmerald, fontSize: 13.5))),
                       IconButton(
                         tooltip: tr('حذف الملاحظة'),

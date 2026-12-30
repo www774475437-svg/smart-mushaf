@@ -204,6 +204,19 @@ class Gharib {
 
   /// The words of the mushaf that «التبيان في تفسير غريب القرآن» explains, whose name or meaning holds what is
   /// searched; those whose name holds it come first.
+  /// The entries' titles and opening lines in the plain spelling the search compares with. Made once, away from the
+  /// screen's thread, when the search page opens; until then each is worked out as it is met.
+  List<String> _plainT = const [], _plainX = const [];
+  Future<void>? _easing;
+  Future<void> easeSearch() => _easing ??= () async {
+        await load();
+        if (!ready || kIsWeb) return;
+        final (t, x) = await compute(_plainAll, [for (final e in _entries) ((e as List)[0] as int, '${e[1]}', '${e[2]}')]);
+        _plainT = t;
+        _plainX = x;
+      }();
+  String _titleOf(int i, String t) => i < _plainT.length ? _plainT[i] : normalizeAr(t);
+
   List<GharibHit> findWords(String query, {int limit = 200}) {
     final n = normalizeAr(query);
     if (!ready || n.length < 2) return const [];
@@ -211,8 +224,8 @@ class Gharib {
     for (final p in _byAyah) {
       final e = _entries[p.e] as List;
       final title = '${e[1]}', text = '${e[2]}';
-      final named = normalizeAr(title).contains(n);
-      if (!named && !normalizeAr(text).contains(n)) continue;
+      final named = _titleOf(p.e, title).contains(n);
+      if (!named && !(p.e < _plainX.length ? _plainX[p.e] : normalizeAr(text)).contains(n)) continue;
       (named ? first : then).add(GharibHit(title, text.replaceAll('\n', ' ').trim(), p.g, null));
       if (first.length >= limit) break;
     }
@@ -231,7 +244,7 @@ class Gharib {
       final bk = e[0] as int;
       if (bk == 2) continue;
       final title = '${e[1]}', text = '${e[2]}';
-      final t = normalizeAr(title);
+      final t = _titleOf(i, title);
       final own = t == n || t == bare;
       final b = _books[bk] as Map;
       final ref = GharibRef('${b['name']}', '${b['author']}', '${b['ed']}', title, text.split('\n'), 0, 0, 0);
@@ -241,7 +254,7 @@ class Gharib {
         first.add(GharibHit(title, text.replaceAll('\n', ' ').trim(), -1, ref));
       } else if (then.length < limit && n.length > 2) {
         final head = text.length > 700 ? text.substring(0, 700) : text;
-        if (head.contains(query.trim()) || normalizeAr(head).contains(n)) then.add(GharibHit(title, text.replaceAll('\n', ' ').trim(), -1, ref));
+        if (head.contains(query.trim()) || (i < _plainX.length ? _plainX[i] : normalizeAr(head)).contains(n)) then.add(GharibHit(title, text.replaceAll('\n', ' ').trim(), -1, ref));
       }
     }
     return [...first, ...then].take(limit).toList();
@@ -254,3 +267,9 @@ class Gharib {
     return 99;
   }
 }
+
+/// Of every entry: its title, and its text (of the two dictionaries the opening lines alone), in the plain spelling.
+(List<String>, List<String>) _plainAll(List<(int, String, String)> l) => (
+      [for (final e in l) normalizeAr(e.$2)],
+      [for (final e in l) normalizeAr(e.$1 != 2 && e.$3.length > 700 ? e.$3.substring(0, 700) : e.$3)],
+    );

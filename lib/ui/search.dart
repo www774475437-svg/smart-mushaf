@@ -134,7 +134,7 @@ class _SearchScreenState extends State<SearchScreen> {
     // brought once the page stands: some of them tell the pages behind that they have come
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Gharib.I.load();
+      Gharib.I.easeSearch();
       Topics.I.load();
       Kutub.I.load();
       AdhkarData.I.load();
@@ -230,22 +230,22 @@ class _SearchScreenState extends State<SearchScreen> {
     if (ay.isEmpty) ay = q.looseSearch(v);
     setState(() {
       // a letter alone names nearly every surah: the surahs wait for more of the name
-      surahs = n.length < 2 ? const [] : [for (var s = 1; s <= 114; s++) if (normalizeAr(surahName(s)).contains(n)) s];
+      surahs = n.length < 2 ? const [] : [for (var s = 1; s <= 114; s++) if (normKept(surahName(s)).contains(n)) s];
       ayahs = ay;
       words = Gharib.I.findWords(v);
       topics = Topics.I.find(v);
-      titles = n.length < 2 ? const [] : [for (final b in Kutub.I.list) if (normalizeAr('${b.title} ${b.author}').contains(n)) b];
-      reciters = n.length < 3 ? const [] : [for (final r in recitersFound(v)) if (normalizeAr(r.name).contains(n)) r];
+      titles = n.length < 2 ? const [] : [for (final b in Kutub.I.list) if (normKept('${b.title} ${b.author}').contains(n)) b];
+      reciters = n.length < 3 ? const [] : [for (final r in recitersFound(v)) if (normKept(r.name).contains(n)) r];
       adhkar = n.length < 2
           ? const []
           : [
               for (final c in AdhkarData.I.cats)
-                if (normalizeAr(c.title).contains(n))
+                if (normKept(c.title).contains(n))
                   (c, c.items.isEmpty ? '' : c.items.first.text)
                 else
-                  for (final d in c.items.where((d) => normalizeAr(d.text).contains(n)).take(1)) (c, d.text),
+                  for (final d in c.items.where((d) => normKept(d.text).contains(n)).take(1)) (c, d.text),
             ];
-      pictures = !kKalimaOn || n.length < 2 ? const [] : [for (final it in KalimaStore.I.items) if (normalizeAr(it.words).contains(n)) it];
+      pictures = !kKalimaOn || n.length < 2 ? const [] : [for (final it in KalimaStore.I.items) if (normKept(it.words).contains(n)) it];
       tafsir = const [];
       roots = const [];
       inside = const [];

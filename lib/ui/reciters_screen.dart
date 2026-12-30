@@ -39,7 +39,7 @@ List<Reciter> recitersFound(String q) {
     if (rs.isTwin(r)) continue;
     // in a search each of his recitations has its own row, told apart by its kind; the same recitation
     // from two sources shows once
-    final key = q.isNotEmpty ? '${normalizeAr(r.name)}|${reciterKind(r)}' : normalizeAr(r.name.split('(').first.trim());
+    final key = q.isNotEmpty ? '${normKept(r.name)}|${reciterKind(r)}' : normKept(r.name.split('(').first.trim());
     if (r.custom || seen.add(key)) list.add(r);
   }
   // the recitations timed word by word (the green dot) come first, then the rest, each part by name

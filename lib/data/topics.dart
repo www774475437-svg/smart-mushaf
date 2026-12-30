@@ -83,7 +83,7 @@ class Topics {
       while (e + 1 < _topicOf.length && _topicOf[e + 1] == _topicOf[g] && q.ayahs[e + 1].s == q.ayahs[g].s) {
         e++;
       }
-      if (_topicOf[g].isNotEmpty && normalizeAr(_topicOf[g]).contains(n)) {
+      if (_topicOf[g].isNotEmpty && normKept(_topicOf[g]).contains(n)) {
         out.add((g, e, _topicOf[g]));
         if (out.length >= limit) break;
       }

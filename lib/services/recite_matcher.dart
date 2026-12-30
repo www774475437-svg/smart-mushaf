@@ -84,7 +84,12 @@ bool nearWord(String heard, String expected) {
 /// The strong letters of a word, each with its short vowel (a, u, i) when one is written.
 List<List<int>> _vowels(String w) {
   final out = <List<int>>[];
+  var tail = false;
   for (final r in w.runes) {
+    // a hamza written on the stretch after a letter («بِـَٔايَٰتِنَا»): the models write that letter with the hamza's
+    // vowel, so the letter's own is not compared there
+    if (tail && r == 0x0654 && out.isNotEmpty) out.last[1] = -1;
+    tail = r == 0x0640;
     var v = 0;
     if (r == 0x064E || r == 0x064B || r == 0x08F0) v = 1;
     if (r == 0x064F || r == 0x064C || r == 0x08F1) v = 2;

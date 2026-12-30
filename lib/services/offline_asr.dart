@@ -23,6 +23,7 @@ class OfflineAsr {
   OfflineAsr._();
   static final OfflineAsr I = OfflineAsr._();
 
+  static const String _raw = 'https://raw.githubusercontent.com/www774475437-svg/smart-mushaf-store';
   static const String _store = 'https://github.com/www774475437-svg/smart-mushaf-store/releases/download';
 
   /// The two models: «base» hears best, «tiny» is about twice as fast (for older phones).
@@ -35,6 +36,12 @@ class OfflineAsr {
       'model.int8.onnx': ['asr-quran-ctc2-a75', 18000000],
       'tokens.txt': ['asr-quran-ctc2-a75', 100],
       'silero_vad.onnx': ['asr-quran-base', 500000],
+    },
+    // «pro» is «ctc» taught anew to write each letter with its vowel (two lessons on reciters and on ordinary
+    // people's phones, 2026-12-30): as small and as fast, and it sees a wrong vowel. Downloaded, beside «ctc».
+    'pro': {
+      'model.int8.onnx': ['$_raw/asr-pro', 18900000],
+      'tokens.txt': ['$_raw/asr-pro', 3000],
     },
     // «fc» is mohammed/fastconformer-quran-ar (CC-BY-4.0, from NVIDIA's Arabic FastConformer):
     // large, writes full tashkeel. Measured on the same pages: a little better than «ctc» on the
@@ -56,7 +63,7 @@ class OfflineAsr {
       'silero_vad.onnx': ['asr-quran-base', 500000],
     },
   };
-  static const Map<String, int> totalBytes = {'ctc': 19500000, 'fc': 173900000, 'base': 161200000, 'tiny': 104300000};
+  static const Map<String, int> totalBytes = {'ctc': 19500000, 'pro': 18954380, 'fc': 173900000, 'base': 161200000, 'tiny': 104300000};
 
   static bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -116,7 +123,7 @@ class OfflineAsr {
           continue;
         }
         final tmp = File('${f.path}.part');
-        final r = await client.send(http.Request('GET', Uri.parse('$_store/${e.value[0]}/${e.key}')));
+        final r = await client.send(http.Request('GET', Uri.parse('${'${e.value[0]}'.startsWith('http') ? '' : '$_store/'}${e.value[0]}/${e.key}')));
         if (r.statusCode != 200) throw Exception('http ${r.statusCode}');
         final sink = tmp.openWrite();
         var last = 0;
@@ -249,7 +256,7 @@ void _worker(List<dynamic> args) {
   final out = args[0] as SendPort;
   final dir = args[1] as String;
   final kind = args[2] as String;
-  final ctc = kind == 'ctc', fc = kind == 'fc';
+  final ctc = kind == 'ctc' || kind == 'pro', fc = kind == 'fc';
   // the fast model writes what is being said three times a second
   final minStep = ctc ? 4800 : (fc ? 6400 : 9600), minLen = ctc || fc ? 6400 : 11200;
   late so.OfflineRecognizer rec;

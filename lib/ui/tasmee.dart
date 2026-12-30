@@ -322,8 +322,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   String get _kind => _have.contains(AppSettings.I.tasModel) ? AppSettings.I.tasModel : (_have.contains('ctc') || _have.isEmpty ? 'ctc' : _have.first);
   bool get _offline => _model && AppSettings.I.tasOffline;
   String? _dlKind;
-  String _mName(String k) => k == 'ctc' ? 'الفوري' : (k == 'fc' ? 'القوي' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق'));
+  String _mName(String k) => k == 'ctc' ? 'الفوري' : k == 'pro' ? 'الفوري برو' : (k == 'fc' ? 'القوي' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق'));
   bool _askedModel = false;
+
+  /// It begins listening as it opens, with its sound, from wherever it is opened and not from the mushaf alone (asked
+  /// 2026-12-30); but not where he follows the page without being heard, or is first asked for the way he wants.
+  bool get _begins => widget.autoStart || (!widget.follow && !widget.verseTabs);
   String _done = ''; // what was written down for good in this listening session
   bool _quiet = false; // a guess made while the words are still being said
   Timer? _tick;
@@ -347,11 +351,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       heard = [for (final w in words.sublist((idx - 6).clamp(0, idx), idx)) w.norm].join(' ');
     }
-    for (final k in const ['ctc', 'fc', 'base', 'tiny']) {
+    for (final k in const ['ctc', 'pro', 'fc', 'base', 'tiny']) {
       OfflineAsr.I.installed(k).then((v) {
         if (mounted && v) setState(() => _have.add(k));
         // the model that comes with the app is ready: begin, unless the first-time tips are showing
-        if (mounted && v && k == 'ctc' && widget.autoStart && !on && _tour < 0 && _offline) _toggle();
+        if (mounted && v && k == 'ctc' && _begins && !on && _tour < 0 && _offline) _toggle();
       });
     }
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -395,12 +399,16 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   void dispose() {
     _barsT?.cancel();
     Hints.drop('tasmee_modes');
+    // left while he was being heard: the sound of the end is heard here too
+    final heardTillNow = on && listening && AppSettings.I.tasChime;
     on = false;
     _tick?.cancel();
     _buzz?.cancel();
     _pc.dispose();
     _stt.cancel();
-    OfflineAsr.I.close();
+    OfflineAsr.I.close().then((_) {
+      if (heardTillNow) AudioCtl.I.chime('stop');
+    });
     super.dispose();
   }
 
@@ -1603,11 +1611,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     head('نموذج الصوت'),
                     // the two older checking models are offered only to those who already have them
                     () {
-                      final ks = ['ctc', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
+                      final ks = ['ctc', 'pro', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
                       return chips([
                         'الفوري (داخل التطبيق)',
+                        _have.contains('pro') ? 'الفوري برو (بالتشكيل)' : 'الفوري برو بالتشكيل (تحميل 19 م.ب)',
                         _have.contains('fc') ? 'القوي (بالتشكيل)' : 'القوي بالتشكيل (تحميل 174 م.ب)',
-                        for (final k in ks.skip(2)) _mName(k),
+                        for (final k in ks.skip(3)) _mName(k),
                       ], ks.indexOf(_kind), (i) {
                         final k = ks[i];
                         _stopAll();
@@ -1624,7 +1633,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text(tr('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت مع أصوات الناس. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.'),
+                        child: Text(tr('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت في الصفحات الطويلة. الفوري برو بخفته نفسها ويدقق التشكيل، وهو جديد نجرّبه. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.'),
                             style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                     ),
@@ -2103,7 +2112,26 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   /// One page of the mushaf in its place among the others: the one he is at with what he has read of it, the one
   /// he has just finished as he left it, and every other covered.
+  /// The pages beside the open one, ready for his finger: each stays the very same drawing while nothing of it
+  /// changes, so a word heard on the open page does not draw the other two again (2026-12-30).
+  final Map<int, (Object?, Object?, bool, Widget)> _beside = {};
+
   Widget _leaf(int p) {
+    if (p == page) {
+      _beside.remove(p);
+      return _leafOf(p);
+    }
+    final gone = _gone != null && _gone!.$1 == p ? _gone!.$2 : null;
+    final was = _kept[p];
+    final b = _beside[p];
+    if (b != null && identical(b.$1, gone) && identical(b.$2, was) && b.$3 == peekAll) return b.$4;
+    if (_beside.length > 6) _beside.clear();
+    final w = _leafOf(p);
+    _beside[p] = (gone, was, peekAll, w);
+    return w;
+  }
+
+  Widget _leafOf(int p) {
     final here = p == page;
     final gone = _gone;
     final was = _kept[p];

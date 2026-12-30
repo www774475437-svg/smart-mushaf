@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 
@@ -204,6 +205,9 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
   String? _fontGone;
 
   /// Natural width of each line at font size 100.
+  /// The lines of words as last drawn while reciting or listening: what each was made of, and the line itself.
+  final Map<int, (List<Object?>, Widget)> _lineKept = {};
+
   List<double> _measure(List<LLine> lines, String font, bool glyphs) => _measureFor(widget.page, lines, font, glyphs);
 
   static final Map<String, double> _spaces = {};
@@ -638,6 +642,23 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               }
             }
           }
+          // While he recites or listens the page is built again with every word, and nearly always one line of the
+          // fifteen has changed: a line whose words, colours and measures are what they were is kept as it stands
+          // (each word heard used to build every word of the page again, 2026-12-30). Nothing the line is made of is
+          // left out of what is compared; its touches ask the page as it is at the moment of the touch.
+          List<Object?>? kept;
+          if (!hand && !zoomed && khG == null && widget.marks == null && (widget.recite != null || audioG != null)) {
+            kept = [
+              l, page, full, lineH, ...bgs, ...fgs, gap, fs, cellH, font, taj, glyphs, rw, st.silver, st.silver ? lay.fam(page) : null, //
+              widget.reciteStart != null && widget.reciteStart!.startsWith('$i:') ? widget.reciteStart : null,
+              widget.onWordTap != null, widget.onWordDoubleTap != null,
+            ];
+            final was = _lineKept[i];
+            if (was != null && listEquals(was.$1, kept)) {
+              rows.add(was.$2);
+              continue;
+            }
+          }
           final rad = Radius.circular(cellH * 0.22);
           for (var k = 0; k < n; k++) {
             final wd = l.words[k];
@@ -806,6 +827,14 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           // while the page is recited or listened to, a word that changes has its own line drawn again,
           // not the whole page
           if (widget.recite != null || audioG != null) child = RepaintBoundary(child: child);
+          if (kept != null) {
+            final row = full
+                ? Expanded(child: Center(child: child))
+                : SizedBox(height: lineH, child: OverflowBox(maxHeight: lineH * 1.6, child: Center(child: child)));
+            _lineKept[i] = (kept, row);
+            rows.add(row);
+            continue;
+          }
         } else {
           child = const SizedBox.shrink();
         }

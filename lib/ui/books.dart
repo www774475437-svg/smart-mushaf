@@ -183,10 +183,14 @@ class BookPage extends StatefulWidget {
   /// Vertical reading: the whole mushaf as one strip of ayahs with their tafsir, starting at [page];
   /// [onPage] tells which page of the mushaf the top of the screen is in.
   final bool continuous;
+
+  /// Opened from the library as a book of its own, not as the mushaf: it does not go after the reciter, and the
+  /// mushaf's juz, its ribbon and the plate of its page do not lie over the tafsir's words (asked 2026-12-30).
+  final bool own;
   final BookScrollCtl? controller;
   final ValueChanged<int>? onPage;
   const BookPage(
-      {super.key, required this.page, required this.books, this.selectedG, required this.onLongPress, this.continuous = false, this.controller, this.onPage});
+      {super.key, required this.page, required this.books, this.selectedG, required this.onLongPress, this.continuous = false, this.own = false, this.controller, this.onPage});
   @override
   State<BookPage> createState() => _BookPageState();
 }
@@ -357,7 +361,7 @@ class _BookPageState extends State<BookPage> {
   /// The page moves down with the reciter: the ayah he is reading is brought to the top.
   /// The list builds only what is on screen, so an ayah far below is first approached by an estimate.
   void _follow() {
-    if (!mounted || !AudioCtl.I.active) return;
+    if (!mounted || widget.own || !AudioCtl.I.active) return;
     final g = AudioCtl.I.currentG;
     if (g == null || g == _followed) return;
     if (widget.continuous) {
@@ -574,7 +578,7 @@ class _BookPageState extends State<BookPage> {
             ]),
           ),
           // the juz and the surah float over the page, which runs under them to the very top
-          Positioned(
+          if (!widget.own) Positioned(
             top: 0,
             left: 0,
             right: 0,
@@ -608,7 +612,7 @@ class _BookPageState extends State<BookPage> {
               ),
             ),
           ),
-          PositionedDirectional(
+          if (!widget.own) PositionedDirectional(
             start: 12,
             top: mq.padding.top + 4,
             child: ValueListenableBuilder<int>(
@@ -616,7 +620,7 @@ class _BookPageState extends State<BookPage> {
               builder: (context, tg, _) => PageRibbon(page: widget.continuous ? q.ayahs[tg].page : widget.page, night: AppSettings.I.theme == ReadTheme.night),
             ),
           ),
-          PositionedDirectional(
+          if (!widget.own) PositionedDirectional(
             end: 8,
             bottom: 6 + mq.padding.bottom,
             child: IgnorePointer(

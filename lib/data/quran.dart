@@ -9,6 +9,12 @@ dynamic decodeJson(String s) => jsonDecode(s);
 
 /// Removes tashkeel and unifies letter shapes so that searching and
 /// comparing recitation is forgiving.
+final Map<String, String> _normKept = {};
+
+/// [normalizeAr] for the app's own fixed texts (names, titles, adhkar), which every letter typed in the search asks
+/// for again: each is worked out once and kept. Not for what the reader types.
+String normKept(String s) => _normKept[s] ??= normalizeAr(s);
+
 String normalizeAr(String s) {
   final b = StringBuffer();
   for (final r in s.runes) {
@@ -184,10 +190,10 @@ class QuranData {
     final n = norm;
     final hits = <List<int>>[];
     for (var i = 0; i < n.length; i++) {
-      final have = n[i].split(' ').toSet();
+      final line = ' ${n[i]} ';
       var c = 0;
       for (final w in ws) {
-        if (have.contains(w)) c++;
+        if (line.contains(' $w ')) c++;
       }
       if (c >= need) hits.add([i, c]);
     }

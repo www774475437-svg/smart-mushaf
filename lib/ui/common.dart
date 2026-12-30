@@ -110,7 +110,13 @@ Color accentOf(bool dark) {
   return dark ? a.$3 : a.$2;
 }
 
-ThemeData buildTheme(bool dark) {
+final Map<(bool, int), ThemeData> _themes = {};
+
+/// The app's look by day or by night. Made once for each and kept: making it is heavy, and a page that made it anew
+/// with every word heard (the tasmee) redrew everything on it each time (2026-12-30).
+ThemeData buildTheme(bool dark) => _themes[(dark, AppSettings.I.accent)] ??= _makeTheme(dark);
+
+ThemeData _makeTheme(bool dark) {
   final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7); // the grey of the phone's settings
   final scheme = ColorScheme.fromSeed(
     seedColor: const Color(0xFF8A7A5E),

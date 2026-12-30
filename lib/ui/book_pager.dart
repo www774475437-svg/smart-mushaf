@@ -2,7 +2,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, defaultTargetPlatform;
+import 'package:flutter/gestures.dart' show Drag, HorizontalDragGestureRecognizer, PointerDeviceKind;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +11,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../data/book_marks.dart';
+import '../services/settings.dart';
 import '../services/tr.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -21,7 +23,57 @@ class BookLeaf {
   final List<String> notes;
   final String badge;
   final String? myNote;
-  const BookLeaf(this.paras, this.notes, this.badge, {this.myNote});
+
+  /// Which of the paragraphs are ayahs, written in the mushaf's own hand (a tafsir read as a book).
+  final Set<int> ayahs;
+  const BookLeaf(this.paras, this.notes, this.badge, {this.myNote, this.ayahs = const {}});
+}
+
+/// How the books' pages are shown, chosen by the reader in «أدوات القراءة» and kept: the vowel marks and the footnotes
+/// hidden or not, and the ground of the page white or of paper.
+class BookLook extends ChangeNotifier {
+  BookLook._();
+  static final BookLook I = BookLook._();
+  bool get noMarks => AppSettings.I.numOf('bkNoMarks') == 1;
+  bool get noNotes => AppSettings.I.numOf('bkNoNotes') == 1;
+  bool get paper => AppSettings.I.numOf('bkPaper') == 1;
+  void _put(String k, bool v) {
+    AppSettings.I.setNum(k, v ? 1 : 0);
+    notifyListeners();
+  }
+
+  set noMarks(bool v) => _put('bkNoMarks', v);
+  set noNotes(bool v) => _put('bkNoNotes', v);
+  set paper(bool v) => _put('bkPaper', v);
+
+  /// The ground of a book's page: clean white, or the soft colour of paper; by night black.
+  Color ground(BuildContext context) => isDark(context) ? (paper ? const Color(0xFF14110C) : Colors.black) : (paper ? const Color(0xFFFBF4E4) : Colors.white);
+}
+
+/// [t] without its vowel marks, and for every letter left where it stood in [t]. An ayah between its flowered
+/// brackets keeps its marks: the Quran is never shown without them.
+(String, List<int>) bareWords(String t) {
+  final b = StringBuffer();
+  final at = <int>[];
+  var ayah = false;
+  for (var i = 0; i < t.length; i++) {
+    final c = t.codeUnitAt(i);
+    if (c == 0xFD3F) ayah = true;
+    if (c == 0xFD3E) ayah = false;
+    if (!ayah && ((c >= 0x064B && c <= 0x0652) || c == 0x0670)) continue;
+    b.writeCharCode(c);
+    at.add(i);
+  }
+  return (b.toString(), at);
+}
+
+/// A line of poetry: two halves of like length with «…» between them. Only its colour tells it, nothing of it changes.
+bool isVerse(String t) {
+  if (t.length > 150 || t.length < 24) return false;
+  final m = RegExp(r'\s(?:…|\.{3}|\*{1,3})\s').allMatches(t).toList();
+  if (m.length != 1) return false;
+  final a = m.first.start, b = t.length - m.first.end;
+  return a >= 10 && b >= 10 && a / b > 0.5 && a / b < 2.0 && !t.substring(0, a).contains(':') && !t.contains('﴿');
 }
 
 /// The size of a book's letters: small each time a book is opened. Made larger, it stays larger
@@ -111,6 +163,44 @@ class PdfSwitch extends StatelessWidget {
 /// [act] is 'copy', 'cite', 'c0'/'c1'/'c2' (a marker colour), 'clear', 'quote', 'share' or 'durar' (published in «درر»).
 typedef LeafAct = void Function(int page, int para, int start, int end, String text, String act);
 
+/// On Android the words of a page took a sideways pull for themselves, so a page did not turn when the finger was on
+/// its words (2026-12-30). A clear sheet over the page hears the pull first and hands it to the pages. A long press
+/// still selects, a touch and an up and down pull go through it.
+class _TurnFirst extends StatelessWidget {
+  final PageController controller;
+  final Widget child;
+  const _TurnFirst({required this.controller, required this.child});
+
+  static Drag? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    if (defaultTargetPlatform == TargetPlatform.iOS) return child;
+    void done() => _drag = null;
+    return Stack(children: [
+      Positioned.fill(child: child),
+      Positioned.fill(
+        child: RawGestureDetector(
+          behavior: HitTestBehavior.translucent,
+          excludeFromSemantics: true,
+          gestures: {
+            HorizontalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<HorizontalDragGestureRecognizer>(
+              () => HorizontalDragGestureRecognizer(supportedDevices: const {PointerDeviceKind.touch, PointerDeviceKind.stylus}),
+              (r) => r
+                ..onStart = (d) {
+                  _drag = controller.hasClients ? controller.position.drag(d, done) : null;
+                }
+                ..onUpdate = ((d) => _drag?.update(d))
+                ..onEnd = ((d) => _drag?.end(d))
+                ..onCancel = (() => _drag?.cancel()),
+            ),
+          },
+        ),
+      ),
+    ]);
+  }
+}
+
 /// The pages of a book turned right and left like a paper book, one printed page at a time.
 /// At the small size a page never scrolls: its letters are set just small enough for the whole
 /// page to show. Made larger, the page can be read up and down. After the last page the book ends.
@@ -122,18 +212,23 @@ class BookPager extends StatelessWidget {
   final ValueChanged<int> onPage;
   final ValueChanged<String>? onPick;
   final LeafAct? onAct;
+
+  /// A touch on the page, not a selection: the reader's own bars come and go.
+  final VoidCallback? onTap;
   const BookPager(
-      {super.key, this.bookId = '', required this.count, required this.leafAt, required this.controller, required this.onPage, this.onPick, this.onAct});
+      {super.key, this.bookId = '', required this.count, required this.leafAt, required this.controller, required this.onPage, this.onPick, this.onAct, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([BookSize.size, BookMarks.I]),
+      listenable: Listenable.merge([BookSize.size, BookMarks.I, BookLook.I]),
       builder: (context, _) => PageView.builder(
         controller: controller,
         itemCount: count,
         onPageChanged: onPage,
-        itemBuilder: (context, i) => _LeafView(
+        itemBuilder: (context, i) => _TurnFirst(
+          controller: controller,
+          child: _LeafView(
           bookId: bookId,
           page: i,
           leaf: leafAt(i),
@@ -142,7 +237,8 @@ class BookPager extends StatelessWidget {
           last: i == count - 1,
           onPick: onPick,
           onAct: onAct,
-        ),
+          onTap: onTap,
+        )),
       ),
     );
   }
@@ -157,6 +253,7 @@ class BookScroll extends StatelessWidget {
   final ItemPositionsListener positions;
   final ValueChanged<String>? onPick;
   final LeafAct? onAct;
+  final VoidCallback? onTap;
   const BookScroll(
       {super.key,
       this.bookId = '',
@@ -166,13 +263,14 @@ class BookScroll extends StatelessWidget {
       required this.controller,
       required this.positions,
       this.onPick,
-      this.onAct});
+      this.onAct,
+      this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return ListenableBuilder(
-      listenable: Listenable.merge([BookSize.size, BookMarks.I]),
+      listenable: Listenable.merge([BookSize.size, BookMarks.I, BookLook.I]),
       builder: (context, _) => ScrollablePositionedList.builder(
         itemCount: count,
         initialScrollIndex: start.clamp(0, math.max(0, count - 1)),
@@ -187,7 +285,7 @@ class BookScroll extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: _leafKids(context, bookId: bookId, page: i, leaf: leaf, f: BookSize.size.value, last: i == count - 1, onPick: onPick, onAct: onAct),
+                children: _leafKids(context, bookId: bookId, page: i, leaf: leaf, f: BookSize.size.value, last: i == count - 1, onPick: onPick, onAct: onAct, onTap: onTap),
               ),
             ),
             Padding(
@@ -212,26 +310,41 @@ const double _gap = 12, _headGap = 20, _noteGap = 4, _rule = 22, _endH = 46;
 
 TextStyle _body(double f) => TextStyle(fontFamily: 'Scheherazade', fontSize: f, height: 1.95);
 TextStyle _head(double f, Color c) => TextStyle(fontSize: f + 1, fontWeight: FontWeight.w800, color: c, height: 1.7);
+TextStyle _ayah(double f, Color c) => TextStyle(fontFamily: 'UthmanicHafs', fontFamilyFallback: const ['Scheherazade'], fontSize: f + 2, height: 1.95, color: c);
 TextStyle _note(double f, Color c) => TextStyle(fontFamily: 'Scheherazade', fontSize: f - 5, height: 1.8, color: c);
 
 /// A paragraph cut into plain and coloured stretches.
-List<TextSpan> _spans(BuildContext context, String t, List<BookMark> marks) {
-  if (marks.isEmpty) return [TextSpan(text: t)];
+List<TextSpan> _spans(BuildContext context, String t, List<BookMark> marks, {TextStyle? style, List<int>? map}) {
+  if (marks.isEmpty) return [TextSpan(text: t, style: style)];
+  int here(int x) {
+    if (map == null) return x;
+    var a = 0, b = map.length;
+    while (a < b) {
+      final m = (a + b) >> 1;
+      if (map[m] < x) {
+        a = m + 1;
+      } else {
+        b = m;
+      }
+    }
+    return a;
+  }
+
   final ms = [...marks]..sort((a, b) => a.start.compareTo(b.start));
   final out = <TextSpan>[];
   var at = 0;
   final dark = isDark(context);
   for (final m in ms) {
-    final s = m.start.clamp(at, t.length), e = m.end.clamp(s, t.length);
+    final s = here(m.start).clamp(at, t.length), e = here(m.end).clamp(s, t.length);
     if (e <= s) continue;
-    if (s > at) out.add(TextSpan(text: t.substring(at, s)));
+    if (s > at) out.add(TextSpan(text: t.substring(at, s), style: style));
     final c = Color(kMarkColors[m.color.clamp(0, kMarkColors.length - 1)]);
     out.add(TextSpan(
         text: t.substring(s, e),
-        style: TextStyle(backgroundColor: c.withValues(alpha: dark ? 0.42 : 0.62), color: dark ? Colors.white : const Color(0xFF1B1408))));
+        style: (style ?? const TextStyle()).copyWith(backgroundColor: c.withValues(alpha: dark ? 0.42 : 0.62), color: dark ? Colors.white : const Color(0xFF1B1408))));
     at = e;
   }
-  if (at < t.length) out.add(TextSpan(text: t.substring(at)));
+  if (at < t.length) out.add(TextSpan(text: t.substring(at), style: style));
   return out;
 }
 
@@ -241,7 +354,22 @@ class _Run {
   final int first;
   final List<String> texts;
   final List<int> starts;
-  const _Run(this.first, this.texts, this.starts);
+
+  /// The paragraphs as the book has them, and where each letter shown stands in them (null: shown whole).
+  final List<String> whole;
+  final List<List<int>?> maps;
+  const _Run(this.first, this.texts, this.starts, this.whole, this.maps);
+
+  /// A stretch of a paragraph as it is shown, in the paragraph as the book has it.
+  (int, int) inBook(int i, int s, int e) {
+    final m = maps[i];
+    if (m == null || e <= s) return (s, e);
+    var b = m[e - 1] + 1;
+    while (b < whole[i].length && (e >= m.length || b < m[e])) {
+      b++;
+    }
+    return (m[s], b);
+  }
 
   /// The parts of a selection, paragraph by paragraph: (paragraph of the page, from, to) within that paragraph.
   List<(int, int, int)> parts(int s, int e) => [
@@ -267,7 +395,8 @@ Widget _toolbar(BuildContext context, EditableTextState state, String bookId, in
     if (act == 'clear' || RegExp(r'^c\d$').hasMatch(act)) {
       // a colour, or its removal, is kept paragraph by paragraph
       for (final p in parts) {
-        onAct(page, p.$1, p.$2, p.$3, run.texts[p.$1 - run.first].substring(p.$2, p.$3), act);
+        final (a, b) = run.inBook(p.$1 - run.first, p.$2, p.$3);
+        onAct(page, p.$1, a, b, run.whole[p.$1 - run.first].substring(a, b), act);
       }
     } else {
       onAct(page, parts.first.$1, parts.first.$2, parts.first.$3, t, act);
@@ -277,7 +406,10 @@ Widget _toolbar(BuildContext context, EditableTextState state, String bookId, in
   }
 
   final marks = BookMarks.I.coloured(bookId, page);
-  final has = parts.any((p) => marks.any((m) => m.para == p.$1 && m.start < p.$3 && m.end > p.$2));
+  final has = parts.any((p) {
+    final (a, b) = run.inBook(p.$1 - run.first, p.$2, p.$3);
+    return marks.any((m) => m.para == p.$1 && m.start < b && m.end > a);
+  });
   return _PickBar(
     anchors: state.contextMenuAnchors,
     has: has,
@@ -394,8 +526,12 @@ class _PickBar extends StatelessWidget {
 
 /// What a page holds, top to bottom: its paragraphs and headings, its footnotes, the reader's own note.
 List<Widget> _leafKids(BuildContext context,
-    {required String bookId, required int page, required BookLeaf leaf, required double f, required bool last, ValueChanged<String>? onPick, LeafAct? onAct}) {
+    {required String bookId, required int page, required BookLeaf leaf, required double f, required bool last, ValueChanged<String>? onPick, LeafAct? onAct, VoidCallback? onTap}) {
   final brown = brownOf(context);
+  final dark = isDark(context);
+  final ink = dark ? const Color(0xFFEDE9E0) : const Color(0xFF201C16);
+  final verse = dark ? const Color(0xFFE0B98A) : const Color(0xFF7A4A24);
+  final bare = BookLook.I.noMarks;
   final soft = softInk(context);
   final marks = bookId.isEmpty ? const <BookMark>[] : BookMarks.I.colouredOn(bookId, page, [for (final p in leaf.paras) p.$1]);
   // A stretch of paragraphs between two headings is one text, so a selection passes from a paragraph into the next
@@ -415,7 +551,8 @@ List<Widget> _leafKids(BuildContext context,
       continue;
     }
     final first = k;
-    final texts = <String>[], starts = <int>[];
+    final texts = <String>[], starts = <int>[], whole = <String>[];
+    final maps = <List<int>?>[];
     final spans = <InlineSpan>[];
     var at = 0;
     for (; k < leaf.paras.length && !leaf.paras[k].$2; k++) {
@@ -425,20 +562,26 @@ List<Widget> _leafKids(BuildContext context,
           ..add(TextSpan(text: '\n', style: space));
         at += 2;
       }
-      final t = leaf.paras[k].$1;
+      final own = leaf.paras[k].$1;
+      final ayah = leaf.ayahs.contains(k);
+      final (t, map) = bare && !ayah ? bareWords(own) : (own, null);
       starts.add(at);
       texts.add(t);
-      spans.addAll(_spans(context, t, [for (final m in marks) if (m.para == k) m]));
+      whole.add(own);
+      maps.add(map);
+      spans.addAll(_spans(context, t, [for (final m in marks) if (m.para == k) m],
+          map: map, style: ayah ? _ayah(f, dark ? kGold : const Color(0xFF6B4413)) : (isVerse(own) ? TextStyle(color: verse) : null)));
       at += t.length;
     }
-    final run = _Run(first, texts, starts);
+    final run = _Run(first, texts, starts, whole, maps);
     body.add(Padding(
       padding: const EdgeInsets.only(bottom: _gap),
       child: SelectableText.rich(
         TextSpan(children: spans),
         textAlign: TextAlign.justify,
         textDirection: TextDirection.rtl,
-        style: _body(f),
+        style: _body(f).copyWith(color: ink),
+        onTap: onTap,
         // each line as tall as its own letters, and no taller: the empty line between two paragraphs is then just the
         // space between them (the usual least height of a line would make it a whole line)
         strutStyle: const StrutStyle(fontSize: 1, height: 1, leading: 0),
@@ -453,7 +596,7 @@ List<Widget> _leafKids(BuildContext context,
   }
   return [
     ...body,
-    if (leaf.notes.isNotEmpty) ...[
+    if (leaf.notes.isNotEmpty && !BookLook.I.noNotes) ...[
       SizedBox(
         height: _rule,
         child: Align(
@@ -464,7 +607,7 @@ List<Widget> _leafKids(BuildContext context,
       for (final n in leaf.notes)
         Padding(
           padding: const EdgeInsets.only(bottom: _noteGap),
-          child: SelectableText(n, textDirection: TextDirection.rtl, style: _note(f, soft)),
+          child: SelectableText(bare ? bareWords(n).$1 : n, onTap: onTap, textDirection: TextDirection.rtl, style: _note(f, soft)),
         ),
     ],
     if (leaf.myNote != null)
@@ -496,8 +639,9 @@ class _LeafView extends StatelessWidget {
   final bool fit, last;
   final ValueChanged<String>? onPick;
   final LeafAct? onAct;
+  final VoidCallback? onTap;
   const _LeafView(
-      {required this.bookId, required this.page, required this.leaf, required this.size, required this.fit, required this.last, this.onPick, this.onAct});
+      {required this.bookId, required this.page, required this.leaf, required this.size, required this.fit, required this.last, this.onPick, this.onAct, this.onTap});
 
   static const _pad = EdgeInsets.fromLTRB(20, 12, 20, 8);
 
@@ -510,10 +654,17 @@ class _LeafView extends StatelessWidget {
     }
 
     var total = 0.0;
+    final bare = BookLook.I.noMarks;
+    var k = -1;
     for (final p in leaf.paras) {
-      total += p.$2 ? h(p.$1, _head(f, Colors.black), TextAlign.center) + _headGap : h(p.$1, _body(f), TextAlign.justify) + _gap;
+      k++;
+      total += p.$2
+          ? h(p.$1, _head(f, Colors.black), TextAlign.center) + _headGap
+          : leaf.ayahs.contains(k)
+              ? h(p.$1, _ayah(f, Colors.black), TextAlign.justify) + _gap
+              : h(bare ? bareWords(p.$1).$1 : p.$1, _body(f), TextAlign.justify) + _gap;
     }
-    if (leaf.notes.isNotEmpty) {
+    if (leaf.notes.isNotEmpty && !BookLook.I.noNotes) {
       total += _rule;
       for (final n in leaf.notes) {
         total += h(n, _note(f, Colors.black), TextAlign.start) + _noteGap;
@@ -555,7 +706,7 @@ class _LeafView extends StatelessWidget {
             }
           }
         }
-        final kids = _leafKids(context, bookId: bookId, page: page, leaf: leaf, f: f, last: last, onPick: onPick, onAct: onAct);
+        final kids = _leafKids(context, bookId: bookId, page: page, leaf: leaf, f: f, last: last, onPick: onPick, onAct: onAct, onTap: onTap);
         return scroll
             ? ListView(padding: _pad.copyWith(bottom: _pad.bottom + 40), children: kids)
             // it fits, and does not move; should a line fall a hair below, it can still be reached
