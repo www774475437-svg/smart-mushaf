@@ -25,6 +25,35 @@ void Function(BuildContext context, int page)? mushafHeadTap;
 /// Set by the open mushaf: a press on the page's number opens «وضع التصفح».
 void Function(BuildContext context, int page)? mushafPageTap;
 
+/// A phone (not a tablet) lying on its side: wide and very short, where every line of height counts.
+bool lyingPhone(Size s) => s.shortestSide < 600 && s.width > s.height * 1.15;
+
+/// The mushaf lying open on a phone's side. Its two pages take the whole height, each beside the other at the
+/// middle, and what stood over and under them (the juz, the surah, the ribbon, the number) stands in the outer
+/// margin, as in a printed mushaf: so the writing is larger by about a third.
+class OpenBook {
+  /// The width of the writing, of the outer margin, and how far that margin is from the screen's edge.
+  final double text, side, outer, top, bottom;
+  static const double gutter = 13;
+
+  /// The margin at each end of the lines of one page read across the screen: the round buttons stand in it.
+  static const double margin = 60;
+  static double ends(EdgeInsets edge) => math.max(margin, math.max(edge.left, edge.right));
+
+  /// How tall a page is where the mushaf is read downwards: the screen's own height on the upright phone; on its
+  /// side, what the lines need at the whole width of it.
+  static double down(MediaQueryData mq) =>
+      lyingPhone(mq.size) ? (mq.size.width - ends(mq.padding) * 2) * 1.4 + 82 : mq.size.height - mq.padding.vertical - 2;
+  const OpenBook._(this.text, this.side, this.outer, this.top, this.bottom);
+  factory OpenBook.of(Size screen, EdgeInsets edge) {
+    final outer = math.max(8.0, math.max(edge.left, edge.right));
+    final top = math.max(7.0, edge.top), bottom = math.max(7.0, edge.bottom * 0.7);
+    final h = screen.height - top - bottom, half = screen.width / 2;
+    final text = math.min(h * 0.79, half - gutter - outer - 54);
+    return OpenBook._(text, half - gutter - outer - text, outer, top, bottom);
+  }
+}
+
 class MushafLinesPage extends StatefulWidget {
   final int page;
   final int? selectedG;
@@ -329,6 +358,15 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     // and in page turning it is one leaf that scrolls whole, its head and its foot with it, under the head of
     // the screen and under its foot: nothing of it is cut or faded (asked 2026-12-28)
     final loose = zoomed && !widget.compact;
+    // the phone on its side: two pages open, or (where he turned that off, or reads downwards) one page as wide
+    // as the screen, read downwards, not a small one in its middle
+    final scr = MediaQuery.sizeOf(context);
+    final lying = widget.headLink && !widget.still && lyingPhone(scr);
+    // the page he recites from memory takes the whole height in the same way, alone in the middle
+    final alone = reciting && !zoomed && !widget.compact && lyingPhone(scr);
+    final openBook = (lying && !zoomed && !widget.compact && st.numOf('spreadOff', 0) == 0) || alone;
+    final wide = lying && plain && !zoomed && !openBook;
+    final across = wide && !widget.compact;
     final headRow = SizedBox(
             height: 30,
             child: Row(
@@ -386,8 +424,15 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         );
       }
       // (the closer leaf has the screen whole: its lines are measured for the room they had inside its margins)
-      final w = loose ? c.maxWidth - 24 : c.maxWidth;
-      final h = loose ? math.max(200.0, c.maxHeight - edge.vertical - 98) : (c.maxHeight.isFinite ? c.maxHeight : MediaQuery.of(context).size.height * 0.78);
+      // on its side the phone's own cut (its island, its corners) is at the ends of the lines: they keep clear of it
+      // (and of the round buttons, which stand there too)
+      final ends = lying && (loose || across) ? OpenBook.ends(edge) : 12.0;
+      final w = loose || across ? c.maxWidth - ends * 2 : c.maxWidth;
+      final h = wide
+          ? w * 1.4
+          : loose
+              ? math.max(200.0, c.maxHeight - edge.vertical - 98)
+              : (c.maxHeight.isFinite ? c.maxHeight : MediaQuery.of(context).size.height * 0.78);
       final ws = _measure(lines, font, glyphs);
       final maxW = ws.fold<double>(1, math.max);
       final full = lines.length >= 15;
@@ -404,7 +449,12 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       var fs = w * 100 / maxW * 0.995;
       fs = math.min(fs, lineH / (glyphs ? 1.45 : (rw ? 1.52 : 1.72)));
       if (!full) fs = math.min(ow * 100 / maxW * 0.87, lineH / (glyphs ? 1.02 : 1.5));
-      final lineH0 = lineH, fs0 = fs;
+      var lineH0 = lineH, fs0 = fs;
+      if (zoomed && lying) {
+        // the letters are as large as on the upright phone at the same closeness, not measured by the short height
+        fs0 = (scr.shortestSide - 24) * 100 / maxW * 0.995;
+        lineH0 = fs0 * 1.8;
+      }
       if (zoomed) {
         fs = fs0 * z;
       }
@@ -784,7 +834,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           bottom: edge.bottom + 150,
           lead: bare ? 0 : 42,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: ends),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (!bare) ...[headRow, const SizedBox(height: 12)],
               colz,
@@ -793,9 +843,21 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
           ),
         );
       }
+      // one page across the screen lying on its side: its lines as they are printed, read downwards
+      Widget over(Widget page) => across
+          ? _SoftScroll(
+              top: edge.top + 4,
+              bottom: edge.bottom + 90,
+              lead: 42,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: ends),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [headRow, const SizedBox(height: 12), page, footRow]),
+              ),
+            )
+          : page;
       if (hand) {
         final vb = hInfo!.vb;
-        return SizedBox(
+        return over(SizedBox(
           width: w,
           height: h,
           child: Stack(clipBehavior: Clip.none, children: [
@@ -809,9 +871,10 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
               ),
             ),
           ]),
-        );
+        ));
       }
-      return Column(mainAxisAlignment: MainAxisAlignment.center, children: rows);
+      final page15 = Column(mainAxisAlignment: MainAxisAlignment.center, children: rows);
+      return wide ? over(SizedBox(height: h, child: page15)) : page15;
     });
 
     if (!widget.showInfo) return Container(color: col.bg, padding: const EdgeInsets.all(6), child: body);
@@ -835,10 +898,48 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       child: body,
     );
 
-    if (loose) return Container(color: col.bg, child: tapBody);
+    if (loose || across) return Container(color: col.bg, child: tapBody);
+    if (openBook) {
+      final m = OpenBook.of(scr, MediaQuery.paddingOf(context));
+      final right = page.isOdd;
+      final quarter = quarterStartLabel(page);
+      final tiny = small.copyWith(fontSize: 13);
+      final margin = SizedBox(
+        width: m.side,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Column(children: [
+            Align(alignment: right ? Alignment.centerRight : Alignment.centerLeft, child: PageRibbon(page: page, night: night, onHold: widget.onRibbonHold)),
+            const SizedBox(height: 2),
+            FittedBox(fit: BoxFit.scaleDown, child: _headWord('الجزء ${first.juz}', tiny, page, arrow: false)),
+            FittedBox(fit: BoxFit.scaleDown, child: _headWord(surahName(first.s), tiny, page)),
+            if (_handPlain.contains(hKey) && lay.riwayaOn) FittedBox(fit: BoxFit.scaleDown, child: _HandBack(ink: small.color ?? col.text, onTap: () => _handAgain(lay.rwId))),
+            const Spacer(),
+            if ((quarter ?? '').isNotEmpty) FittedBox(fit: BoxFit.scaleDown, child: Text(quarter!, style: tiny.copyWith(fontSize: 12))),
+            const SizedBox(height: 2),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: mushafPageTap != null ? () => mushafPageTap!(context, page) : null,
+              child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(height: 30, child: PageNumberBadge(page: page, col: col))),
+            ),
+          ]),
+        ),
+      );
+      final writing = SizedBox(width: m.text, child: tapBody);
+      return Container(
+        color: col.bg,
+        padding: alone ? EdgeInsets.fromLTRB(m.outer, m.top, m.outer, m.bottom) : EdgeInsets.fromLTRB(right ? OpenBook.gutter : m.outer, m.top, right ? m.outer : OpenBook.gutter, m.bottom),
+        child: Row(
+          textDirection: TextDirection.ltr,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: right ? [if (alone) SizedBox(width: m.side), writing, margin] : [margin, writing, if (alone) SizedBox(width: m.side)],
+        ),
+      );
+    }
     final inner = Padding(
       // the lines keep a clear margin from both edges of the screen
-      padding: EdgeInsets.fromLTRB(12, 4, 12, widget.compact ? 0 : 4),
+      padding: wide ? EdgeInsets.fromLTRB(OpenBook.ends(MediaQuery.paddingOf(context)), 4, OpenBook.ends(MediaQuery.paddingOf(context)), 0) : EdgeInsets.fromLTRB(12, 4, 12, widget.compact ? 0 : 4),
       child: Column(
         children: [
           if (!bare) headRow,

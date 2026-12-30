@@ -1,8 +1,19 @@
 [
  {
-  "shot": "01_mushaf",
-  "title": "القرآن الكريم بمصحف المدينة النبوية",
-  "back": "03_browse"
+  "shot": "02_tasmee",
+  "title": "سمّع حفظك بصوتك والتطبيق يكشف أخطاءك",
+  "back": "01_mushaf"
+ },
+ {
+  "shot": "10_night",
+  "title": "وضع داكن يريح عينك",
+  "back": "11_night_browse",
+  "dark": true
+ },
+ {
+  "shot": "03_browse",
+  "title": "يومك مع القرآن في صفحة واحدة",
+  "back": "05_listen"
  },
  {
   "shot": "12_watch",
@@ -11,19 +22,14 @@
   "dark": true
  },
  {
-  "shot": "02_tasmee",
-  "title": "سمّع حفظك بصوتك والتطبيق يتابعك",
-  "back": "01_mushaf"
+  "shot": "01_mushaf",
+  "title": "مصحف المدينة النبوية كاملًا بلا إنترنت",
+  "back": "04_ayah"
  },
  {
   "shot": "13_tafsir",
   "title": "كل آية وتحتها تفسيرها أو ترجمتها",
   "back": "06_library"
- },
- {
-  "shot": "04_ayah",
-  "title": "اضغط على الآية: تفسير وتلاوة",
-  "back": "01_mushaf"
  },
  {
   "shot": "05_listen",
@@ -36,22 +42,6 @@
   "back": "01_mushaf"
  },
  {
-  "shot": "03_browse",
-  "title": "أذكارك وختمتك وصلاتك في صفحة واحدة",
-  "back": "05_listen"
- },
- {
-  "shot": "09_durar",
-  "title": "«درر»: فوائد القرّاء من القرآن وكتب العلم",
-  "back": "03_browse"
- },
- {
-  "shot": "10_night",
-  "title": "تصميم ليلي مريح للعين",
-  "back": "11_night_browse",
-  "dark": true
- },
- {
   "shot": "06_library",
   "title": "مكتبة التفاسير وكتب أهل العلم",
   "back": "05_listen"
@@ -59,6 +49,16 @@
  {
   "shot": "07_prayer",
   "title": "أوقات الصلاة بأصوات أذان مختارة",
+  "back": "03_browse"
+ },
+ {
+  "shot": "04_ayah",
+  "title": "اضغط على الآية: تفسير وتلاوة",
+  "back": "01_mushaf"
+ },
+ {
+  "shot": "09_durar",
+  "title": "«درر»: فوائد القرّاء من القرآن وكتب العلم",
   "back": "03_browse"
  },
  {

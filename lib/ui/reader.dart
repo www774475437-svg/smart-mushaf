@@ -385,7 +385,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   double get _itemH {
     final mq = MediaQuery.of(context);
-    return mq.size.height - mq.padding.vertical - 2;
+    return OpenBook.down(mq);
   }
 
   /// Where the middle of an ayah lies down the long vertical strip of pages.
@@ -857,7 +857,29 @@ class _MushafScreenState extends State<MushafScreen> {
               Positioned(left: 0, right: 0, bottom: 0, child: _bottomArea(col)),
               // when the bars have left, the reciting button stays within reach; not over a tafsir
               // or a translation, where it would cover the text (the one in the bar remains)
-              if (st.books.isEmpty)
+              // the phone on its side: in the margin at the right, off the writing
+              if (st.books.isEmpty && lyingPhone(sz))
+                Builder(builder: (context) {
+                  final m = OpenBook.of(sz, MediaQuery.paddingOf(context));
+                  return Positioned(
+                    right: _spread ? m.outer : (OpenBook.ends(MediaQuery.paddingOf(context)) - kTopH) / 2,
+                    width: _spread ? m.side : kTopH,
+                    top: 70,
+                    bottom: 52,
+                    child: Center(
+                      child: GlassFade(
+                        show: !bars,
+                        under: _under(col),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          if (autoOn && !autoWide) ...[_autoDial(col), const SizedBox(height: 10)],
+                          if (!autoOn && _closer && st.zoomBare) ...[_headsButton(), const SizedBox(height: 10)],
+                          _micButton(),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
+              if (st.books.isEmpty && (!lyingPhone(sz) || (autoOn && autoWide)))
               Positioned(
                 left: 0,
                 right: 0,
@@ -871,33 +893,12 @@ class _MushafScreenState extends State<MushafScreen> {
                         padding: const EdgeInsets.only(bottom: 5),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                           if (autoOn && autoWide) Padding(padding: const EdgeInsets.only(bottom: 8), child: _autoWideBar(col)),
-                          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          if (!lyingPhone(sz)) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           // the little dial of the automatic turning sits beside the reciting button
                           // and in its place, on a page brought closer, the one that shows its headings
                           SizedBox(width: 50, child: autoOn ? _autoDial(col) : (_closer && st.zoomBare ? _headsButton() : null)),
                           const SizedBox(width: 10),
-                          if (AppSettings.I.numOf('micShown', 1) == 1) Glass(
-                            dark: st_night,
-                            radius: kTopH / 2,
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () {
-                                AudioCtl.I.stop();
-                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true, fromMushaf: true)));
-                              },
-                              child: SizedBox(width: kTopH, height: kTopH, child: Icon(Sf.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
-                            ),
-                          ),
-                          // the button hidden: a long press on its very place brings it back
-                          if (AppSettings.I.numOf('micShown', 1) != 1)
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onLongPress: () {
-                                HapticFeedback.mediumImpact();
-                                AppSettings.I.setNum('micShown', 1);
-                              },
-                              child: const SizedBox(width: kTopH, height: kTopH),
-                            ),
+                          _micButton(),
                           const SizedBox(width: 60),
                           ]),
                         ]),
@@ -912,6 +913,30 @@ class _MushafScreenState extends State<MushafScreen> {
       },
     );
   }
+
+  /// The round button that opens the recitation on this page.
+  Widget _micButton() => AppSettings.I.numOf('micShown', 1) == 1
+      ? Glass(
+          dark: st_night,
+          radius: kTopH / 2,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () {
+              AudioCtl.I.stop();
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true, fromMushaf: true)));
+            },
+            child: SizedBox(width: kTopH, height: kTopH, child: Icon(Sf.mic_rounded, color: st_night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810), size: 22)),
+          ),
+        )
+      // the button hidden: a long press on its very place brings it back
+      : GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () {
+            HapticFeedback.mediumImpact();
+            AppSettings.I.setNum('micShown', 1);
+          },
+          child: const SizedBox(width: kTopH, height: kTopH),
+        );
 
   bool _moving = false;
   Timer? _calm;
@@ -1473,31 +1498,10 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Widget _bottomArea(PageColors col) {
     final ic = accentOf(st_night);
-    return GlassFade(
-        // it sinks softly away with the top line, and rises again with it
-        show: bars,
-        from: const Offset(0, 0.12),
-        under: _under(col),
-        // on a tablet the player, the slider and the bar keep the width they have on a phone, in the middle
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          heightFactor: 1,
-          child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (autoOn && AppSettings.I.books.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: autoWide ? _autoWideBar(col) : _autoDial(col),
-                ),
-              ),
-            // while the page is being chosen the player gives its place to the word over the finger: at once,
-            // for glass that fades is the heaviest thing a phone draws
-            ValueListenableBuilder<bool>(
+    final lying = lyingPhone(MediaQuery.sizeOf(context));
+    // while the page is being chosen the player gives its place to the word over the finger: at once,
+    // for glass that fades is the heaviest thing a phone draws
+    final voice = ValueListenableBuilder<bool>(
               valueListenable: _sliding,
               child: AudioBar(
                 page: page,
@@ -1509,11 +1513,10 @@ class _MushafScreenState extends State<MushafScreen> {
                 },
               ),
               builder: (_, sliding, child) => Visibility(visible: !sliding, maintainSize: true, maintainAnimation: true, maintainState: true, child: child!),
-            ),
-            const SizedBox(height: 6),
-            // the page slider floats on a pane of glass like the bar under it, so the page shows through
-            // it keeps one size, at rest and under the finger
-            Padding(
+            );
+    // the page slider floats on a pane of glass like the bar under it, so the page shows through
+    // it keeps one size, at rest and under the finger
+    final slide = Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Glass(
                 dark: st_night,
@@ -1578,7 +1581,37 @@ class _MushafScreenState extends State<MushafScreen> {
                   );
                 }),
               ),
-            ),
+            );
+    return GlassFade(
+        // it sinks softly away with the top line, and rises again with it
+        show: bars,
+        from: const Offset(0, 0.12),
+        under: _under(col),
+        // on a tablet the player, the slider and the bar keep the width they have on a phone, in the middle
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: lying ? 760 : 520),
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (autoOn && AppSettings.I.books.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: autoWide ? _autoWideBar(col) : _autoDial(col),
+                ),
+              ),
+            // on its side the phone has no height to spare: the player and the slider stand in one row
+            if (lying)
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: voice), Expanded(child: slide)])
+            else ...[
+              voice,
+              const SizedBox(height: 6),
+              slide,
+            ],
             Container(
               color: Colors.transparent,
               padding: const EdgeInsets.only(top: 4),
@@ -1924,7 +1957,7 @@ class _MushafPageState extends State<MushafPage> {
       if (widget.expand || AppSettings.I.numOf('zoom', 100) > 104) return PaperEdge(page: widget.page, child: pg);
       // vertical scrolling: the very same page with its lines the same size, the pages close together
       final mq = MediaQuery.of(context);
-      return SizedBox(height: mq.size.height - mq.padding.vertical - 2, child: PaperEdge(page: widget.page, child: pg));
+      return SizedBox(height: OpenBook.down(mq), child: PaperEdge(page: widget.page, child: pg));
     }
     final q = QuranData.I;
     final st = AppSettings.I;

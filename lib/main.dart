@@ -102,26 +102,38 @@ Future<void> main() async {
   }
   final pack = LangPack.I.use(AppSettings.I.lang);
   WidgetsBinding.instance.addObserver(_Bright());
-  await UserStore.I.init();
-  await Reciters.I.init();
-  try {
-    await JustAudioBackground.init(
-      androidNotificationChannelId: 'com.abualathari.smart_mushaf.audio',
-      androidNotificationChannelName: 'التلاوة',
-      androidNotificationOngoing: true,
-    );
-  } catch (_) {}
-  JustAudioBackground.canStep = AudioCtl.I.canStepSurah;
-  JustAudioBackground.onStep = AudioCtl.I.stepSurah;
-  await AudioCtl.I.init();
-  WordTiming.I.init();
-  await TafsirService.I.init();
-  await AppFonts.init();
-  // the real Apple symbols on iPhone: drawn once, before the first page shows
-  await SymAtlas.load().timeout(const Duration(milliseconds: 900), onTimeout: () {});
-  try {
-    await PrayerCtl.I.init();
-  } catch (_) {}
+  // What the first page needs is brought together and not one after another, so the app opens sooner on a slow
+  // phone. Only the player waits for something: for the reciters, and for the sound that plays behind the screen.
+  await Future.wait([
+    UserStore.I.init(),
+    () async {
+      await Future.wait([
+        Reciters.I.init(),
+        () async {
+          try {
+            await JustAudioBackground.init(
+              androidNotificationChannelId: 'com.abualathari.smart_mushaf.audio',
+              androidNotificationChannelName: 'التلاوة',
+              androidNotificationOngoing: true,
+            );
+          } catch (_) {}
+        }(),
+      ]);
+      JustAudioBackground.canStep = AudioCtl.I.canStepSurah;
+      JustAudioBackground.onStep = AudioCtl.I.stepSurah;
+      await AudioCtl.I.init();
+      WordTiming.I.init();
+    }(),
+    TafsirService.I.init(),
+    AppFonts.init(),
+    // the real Apple symbols on iPhone: drawn once, before the first page shows
+    SymAtlas.load().timeout(const Duration(milliseconds: 900), onTimeout: () {}),
+    () async {
+      try {
+        await PrayerCtl.I.init();
+      } catch (_) {}
+    }(),
+  ]);
   CarWatch.start();
   WirdRun.I.load();
   Say.init();
@@ -132,7 +144,9 @@ Future<void> main() async {
     if (kDurarOn) Cloud.I.init().then((_) => Cloud.I.flushActivity());
   });
   // the app's own faults are told to its developer (what failed and where; nothing of the reader's)
-  ErrLog.init();
+  ErrLog.init().then((_) {
+    if (UserStore.I.broken.isNotEmpty) ErrLog.note('لم يُقرأ جزء من تقدّم القارئ المحفوظ، فأُخذ من نسخة الأمس: ${UserStore.I.broken}', null);
+  });
   if (!AppSettings.shots) Lite.init();
   runApp(const SmartMushafApp());
   // the phone shaken five times: the pane that tells the developer of a fault

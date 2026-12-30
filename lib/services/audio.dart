@@ -31,7 +31,17 @@ class AudioCtl extends ChangeNotifier {
   AudioCtl._();
   static final AudioCtl I = AudioCtl._();
 
-  final AudioPlayer player = AudioPlayer();
+  // On a weak network the recitation is brought well ahead of what is heard, and after a break it waits for a few
+  // seconds more of it before it goes on, so it does not break again and again.
+  final AudioPlayer player = AudioPlayer(
+    audioLoadConfiguration: const AudioLoadConfiguration(
+      androidLoadControl: AndroidLoadControl(
+        minBufferDuration: Duration(seconds: 90),
+        maxBufferDuration: Duration(seconds: 240),
+        bufferForPlaybackAfterRebufferDuration: Duration(seconds: 6),
+      ),
+    ),
+  );
   String _docs = '';
   List<int> _queue = [];
   int? currentG;

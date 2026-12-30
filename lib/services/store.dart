@@ -107,6 +107,9 @@ class UserStore extends ChangeNotifier {
 
   static String dayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
 
+  /// The parts of the kept paper that could not be read at this opening, for the developer's list of faults.
+  String broken = '';
+
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
     lastPage = _p.getInt('lastPage') ?? 1;
@@ -114,53 +117,84 @@ class UserStore extends ChangeNotifier {
       final dz = _p.getString('dayDhikr');
       if (dz != null) dayDhikr = (jsonDecode(dz) as Map<String, dynamic>).map((k, v) => MapEntry(k, (v as num).toInt()));
     } catch (_) {}
+    final raw = _p.getString('userStore');
+    if (raw == null) return;
+    final lost = _read(raw);
+    if (lost == null || lost.isNotEmpty) {
+      // Something of it could not be read. What was read stays; the rest is taken from the copy put by the day
+      // before, and the paper itself is kept aside: nothing he memorised is lost by the next writing over it.
+      _p.setString('userStoreBad', raw);
+      broken = lost == null ? 'كله' : lost.join(' ');
+      final old = _p.getString('userStoreOld');
+      if (old != null) _read(old, only: lost);
+    } else if (_p.getInt('userStoreOldDay') != dayNumber()) {
+      // once a day a copy of it is put by
+      _p.setString('userStoreOld', raw);
+      _p.setInt('userStoreOldDay', dayNumber());
+    }
+  }
+
+  /// Reads what was kept, each part by itself, so a part that cannot be read does not take the others with it.
+  /// Gives the parts that could not be read; null where nothing of it could. [only]: these parts alone.
+  Set<String>? _read(String raw, {Set<String>? only}) {
+    final Map<String, dynamic> m;
     try {
-      final raw = _p.getString('userStore');
-      if (raw != null) {
-        final m = jsonDecode(raw) as Map<String, dynamic>;
-        bookmarks = (m['b'] as List? ?? []).map((e) => Bookmark.fromJson(e as Map<String, dynamic>)).toList();
-        final h = m['h'] as Map<String, dynamic>? ?? {};
-        highlights = h.map((k, v) => MapEntry(int.parse(k), v as int));
-        mistakes = (m['m'] as List? ?? []).map((e) => Mistake.fromJson(e as Map<String, dynamic>)).toList();
-        memorized = Set<int>.from((m['mem'] as List? ?? []).map((e) => e as int));
-        final ps = m['ps'] as Map<String, dynamic>? ?? {};
-        pageStatus = ps.map((k, v) => MapEntry(int.parse(k), v as int));
-        final rv = m['rv'] as Map<String, dynamic>? ?? {};
-        review = rv.map((k, v) => MapEntry(int.parse(k), List<int>.from(v as List)));
-        khatmaDays = m['kd'] as int? ?? 0;
-        khatmaStart = m['ks'] as int? ?? 0;
-        khatmaDone = Set<int>.from((m['kdn'] as List? ?? []).map((e) => e as int));
-        khatmaName = m['kn'] as String? ?? '';
-        khatmaPaused = m['kp'] as bool? ?? false;
-        khatmaLoop = m['kl'] as bool? ?? false;
-        khatmaPauseAt = m['kpa'] as int? ?? 0;
-        khatmaRem = m['kr'] as int? ?? -1;
-        khatmaHist = [for (final e in (m['kh'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
-        khatmaPlan = List<int>.from(m['kpl'] as List? ?? const []);
-        khatmaMade = m['kmd'] as int? ?? khatmaStart;
-        khatmaOpen = m['ko'] as bool? ?? false;
-        khatmaOthers = [for (final e in (m['kot'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
-        final fw = m['fw'] as Map<String, dynamic>? ?? {};
-        fawasil = fw.map((k, v) => MapEntry(int.parse(k), List<int>.from(v as List)));
-        final n = m['n'] as Map<String, dynamic>? ?? {};
-        notes = n.map((k, v) => MapEntry(int.parse(k), v as String));
-        final dp = m['dp'] as Map<String, dynamic>? ?? {};
-        dayPages = dp.map((k, v) => MapEntry(k, v as int));
-        final ds = m['ds'] as Map<String, dynamic>? ?? {};
-        dayStats = ds.map((k, v) => MapEntry(k, List<int>.from(v as List)));
-        final pl = List<int>.from(m['pl'] as List? ?? const []);
-        if (pl.length >= 6) {
-          planPos = pl[0];
-          planPer = pl[1];
-          planDoneDay = pl[2];
-          planHour = pl[3];
-          planMin = pl[4];
-          planNotify = pl[5] == 1;
-        }
-        _todayKey = m['tk'] as String? ?? '';
-        _todayPages = Set<int>.from((m['tp'] as List? ?? []).map((e) => e as int));
+      m = jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+    final lost = <String>{};
+    void part(String k, void Function() f) {
+      if (only != null && !only.contains(k)) return;
+      try {
+        f();
+      } catch (_) {
+        lost.add(k);
       }
-    } catch (_) {}
+    }
+
+    Map<String, dynamic> map(String k) => m[k] as Map<String, dynamic>? ?? {};
+    List<dynamic> list(String k) => m[k] as List? ?? const [];
+    part('b', () => bookmarks = list('b').map((e) => Bookmark.fromJson(e as Map<String, dynamic>)).toList());
+    part('h', () => highlights = map('h').map((k, v) => MapEntry(int.parse(k), v as int)));
+    part('m', () => mistakes = list('m').map((e) => Mistake.fromJson(e as Map<String, dynamic>)).toList());
+    part('mem', () => memorized = Set<int>.from(list('mem').map((e) => e as int)));
+    part('ps', () => pageStatus = map('ps').map((k, v) => MapEntry(int.parse(k), v as int)));
+    part('rv', () => review = map('rv').map((k, v) => MapEntry(int.parse(k), List<int>.from(v as List))));
+    part('khatma', () {
+      khatmaDays = m['kd'] as int? ?? 0;
+      khatmaStart = m['ks'] as int? ?? 0;
+      khatmaDone = Set<int>.from(list('kdn').map((e) => e as int));
+      khatmaName = m['kn'] as String? ?? '';
+      khatmaPaused = m['kp'] as bool? ?? false;
+      khatmaLoop = m['kl'] as bool? ?? false;
+      khatmaPauseAt = m['kpa'] as int? ?? 0;
+      khatmaRem = m['kr'] as int? ?? -1;
+      khatmaPlan = List<int>.from(list('kpl'));
+      khatmaMade = m['kmd'] as int? ?? khatmaStart;
+      khatmaOpen = m['ko'] as bool? ?? false;
+    });
+    part('kh', () => khatmaHist = [for (final e in list('kh')) Map<String, dynamic>.from(e as Map)]);
+    part('kot', () => khatmaOthers = [for (final e in list('kot')) Map<String, dynamic>.from(e as Map)]);
+    part('fw', () => fawasil = map('fw').map((k, v) => MapEntry(int.parse(k), List<int>.from(v as List))));
+    part('n', () => notes = map('n').map((k, v) => MapEntry(int.parse(k), v as String)));
+    part('dp', () => dayPages = map('dp').map((k, v) => MapEntry(k, v as int)));
+    part('ds', () => dayStats = map('ds').map((k, v) => MapEntry(k, List<int>.from(v as List))));
+    part('pl', () {
+      final pl = List<int>.from(list('pl'));
+      if (pl.length < 6) return;
+      planPos = pl[0];
+      planPer = pl[1];
+      planDoneDay = pl[2];
+      planHour = pl[3];
+      planMin = pl[4];
+      planNotify = pl[5] == 1;
+    });
+    part('tk', () {
+      _todayKey = m['tk'] as String? ?? '';
+      _todayPages = Set<int>.from(list('tp').map((e) => e as int));
+    });
+    return lost;
   }
 
   void _save() {

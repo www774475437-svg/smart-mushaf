@@ -30,6 +30,7 @@ import 'readers_dev.dart' show kGuestGreen;
 import 'reciters_screen.dart';
 import 'search.dart';
 import 'tasmee.dart';
+import 'umrah_one.dart' show openEntrant;
 
 /// One who reached the draw: his name, his land, his chances, how many of those who joined by him did so with an account, how many joined by him, and his own points of use.
 typedef UmrahRow = (String, String, int, int, int, int);
@@ -2727,7 +2728,12 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     toast(context, r == 1 ? tr('وصل بلاغك، شكرًا لك') : r == 0 ? tr('سبق أن بلّغت عن هذا الاسم') : r == -1 ? tr('ادخل بحسابك أولًا') : tr('تعذّر الإرسال، تأكد من الإنترنت'));
   }
 
-  Widget _row((String, String, String) e) => Builder(builder: (c) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _flag(e, c), child: _rowFace(e)));
+  /// A press on a name: a reader may say it is not fit to be shown; the developer sees where its points came from
+  /// (and says the same by a long press).
+  Widget _row((String, String, String) e) => Builder(
+      builder: (c) => UmrahPeople._dev
+          ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => openEntrant(context, e), onLongPress: () => _flag(e, c), child: _rowFace(e))
+          : GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _flag(e, c), child: _rowFace(e)));
 
   Widget _rowFace((String, String, String) e) {
     final mine = widget.mine || (Cloud.I.isDev && DevGuests.I.has(e.$3)) || MyGuests.I.has(e.$3) || (MyGuests.peek?.contains(e.$1) ?? false);

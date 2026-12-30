@@ -34,6 +34,7 @@ import 'ui/settings_screen.dart';
 import 'ui/prayer_screen.dart';
 import 'ui/search.dart';
 import 'ui/tasmee.dart';
+import 'ui/watch_kit.dart' show WatchBgs;
 
 class Demo {
   static const bool on = String.fromEnvironment('DEMO') == '1';
@@ -497,7 +498,7 @@ class Demo {
       // ---------- the still pictures of the store page, each page as a person leaves it
       Future<void> still(String name, Future<void> Function() f) async {
         try {
-          await f().timeout(const Duration(seconds: 40));
+          await f().timeout(const Duration(seconds: 75));
         } catch (e) {
           // ignore: avoid_print
           print('DEMO still "$name" failed: $e');
@@ -517,12 +518,17 @@ class Demo {
         await tapAt(at(0.5, 0.62));
         await wait(1200);
       });
+      // in the middle of a recitation: what he read is uncovered, a slip in red, a word he was told in gold, and the
+      // rest of the page is still covered
       await still('02_tasmee', () async {
+        AppSettings.I.tasTourSeen = true;
+        TasmeeScreen.peekOn = true;
+        TasmeeScreen.peekRead = (71, {22, 23, 48}, {37});
         await open(const TasmeeScreen(page: 3));
-        await wait(3000);
-        if (!await tapText('تخط', contains: true)) await tapText(tr('تخطٍّ'));
-        await wait(1500);
+        await wait(1400);
       });
+      TasmeeScreen.peekOn = false;
+      TasmeeScreen.peekRead = null;
       home();
       await still('03_browse', () async {
         show(kTabBrowse);
@@ -599,28 +605,40 @@ class Demo {
         show(kTabMushaf);
         mushafRequest.value = (3, null);
         await wait(1500);
-        AppSettings.I.setText('wbg', 's6');
+        // stars over a lake, brought before the page opens; where they do not come, the app's own sunset
+        await WatchBgs.I.load();
+        for (var i = 0; i < 40 && WatchBgs.I.library.isEmpty; i++) {
+          await wait(250);
+        }
+        final lake = WatchBgs.I.library.where((b) => b.id == 'n:night1').firstOrNull;
+        AppSettings.I.setText('wbg', lake == null ? 's6' : lake.id);
         AppSettings.I.setText('wSub', 'muyassar');
         final q = QuranData.I;
         AudioCtl.I.playRange(q.gOf(2, 6), q.gOf(2, 16));
-        await wait(6000);
+        await wait(5000);
         final c = BarRoutes.navKey.currentContext;
-        if (c != null) openNowPlaying(c);
-        await wait(3000);
-        await tapText('مشاهدة');
-        await wait(9000);
+        if (c != null) openNowPlaying(c, watch: true);
+        await wait(5000);
+        // An ayah passes softly into the next, and a picture taken in that moment shows the two over each other
+        // (it happened, and it stood in the store). So the next ayah is waited for, and the picture is taken after
+        // it has settled and long before it ends.
+        final was = AudioCtl.I.currentG;
+        for (var i = 0; i < 200 && AudioCtl.I.currentG == was; i++) {
+          await wait(100);
+        }
+        await wait(600);
       });
       try {
         await AudioCtl.I.stop();
       } catch (_) {}
       home();
-      mushafRequest.value = (1, null);
+      mushafRequest.value = (562, null);
       await wait(1200);
       await still('10_night', () async {
         AppSettings.I.theme = ReadTheme.night;
         await wait(600);
         show(kTabMushaf);
-        await wait(2500);
+        await wait(3500);
       });
       await still('11_night_browse', () async {
         show(kTabBrowse);

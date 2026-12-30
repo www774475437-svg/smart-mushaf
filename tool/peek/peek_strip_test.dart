@@ -26,6 +26,8 @@ import 'package:smart_mushaf/ui/fiqh_book.dart';
 import 'package:smart_mushaf/ui/adhkar.dart';
 import 'package:smart_mushaf/data/browse_data.dart';
 import 'package:smart_mushaf/ui/umrah.dart';
+import 'package:smart_mushaf/ui/umrah_one.dart';
+import 'package:smart_mushaf/services/readers.dart' show ReaderUse;
 
 /// The strip of cards at the head of «تصفح», the page of «درر» with its head that goes up with the
 /// quotes, the arena's hundred after the three, and the developer's cards.
@@ -234,6 +236,33 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
       await snap(dev ? 'people_dev' : 'people');
       expect(find.textContaining('سجّل قبل'), dev ? findsWidgets : findsNothing);
+      if (dev) {
+        // a press on a name opens where his points came from
+        final d = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 86400000;
+        Entrant.peek = Entrant(
+          name: 'عبد المنعم منصور',
+          land: 'مصر',
+          id: 'x',
+          at: ago(3 * 1440),
+          joins: 6,
+          opens: 31,
+          pts: {'p': 2380, 'a': d, 's': 4, 'w': 0, 't': d - 1, 'l': d, 'q': 0, 'x': d - 5, 'z': d - 2},
+          by: 'رابطك: مجموعة الحفاظ',
+          guests: [('هند', 'سوريا', ago(300), 'a'), ('المشارك 629', '', ago(1500), 'b'), ('رغد حامد', 'الإمارات', ago(4000), 'c')],
+          use: const ReaderUse(id: 'u', uid: 'x', name: 'عبد المنعم منصور', days: 9, read: 320),
+        );
+        await t.tap(find.text('عبد المنعم منصور').hitTestable().last);
+        for (var i = 0; i < 8; i++) {
+          await t.pump(const Duration(milliseconds: 120));
+        }
+        expect(find.text('من أين جاءت'), findsOneWidget);
+        expect(find.text('11,380'), findsOneWidget);
+        await snap('entrant');
+        await t.drag(find.text('من أين جاءت'), const Offset(0, -900));
+        await t.pump(const Duration(milliseconds: 500));
+        await snap('entrant_low');
+        Entrant.peek = null;
+      }
     }
     UmrahPeople.peekWhen = null;
 

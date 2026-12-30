@@ -76,7 +76,8 @@ class HomeScreen extends StatelessWidget {
                 const AskCard(),
                 // the developer's own card (the Umrah contest, an announcement), when he shows it
                 // (it turns by itself through the app's own cards as well: the quote of the day, the arena…)
-                PromoStrip(onTab: onTab),
+                // its cards carry dates and days left, which grow old in a store picture
+                if (!AppSettings.shots) PromoStrip(onTab: onTab),
                 // the two large doors: remembrances and supplications (the strip keeps the room over them itself,
                 // as part of what its dots answer to)
                 Padding(

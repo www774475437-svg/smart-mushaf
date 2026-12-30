@@ -36,6 +36,9 @@ class TasmeeScreen extends StatefulWidget implements WholePage, TurnsPages {
   /// For the pictures taken of the app's pages only: the page as it stands while he recites.
   static bool peekOn = false;
 
+  /// With it, for the pictures only: how many words of the page he has read, those read wrong and those he was told.
+  static (int, Set<int>, Set<int>)? peekRead;
+
   final int page;
 
   /// Reading along: the page stays visible, the words turn green as they are read aloud,
@@ -332,6 +335,13 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     keepBarAway(context);
     page = widget.page.clamp(1, 604);
     _build();
+    if (TasmeeScreen.peekRead case (final n, final wrong, final told)?) {
+      idx = n.clamp(0, words.length);
+      for (var k = 0; k < idx; k++) {
+        state[words[k].key] = wrong.contains(k) ? 2 : (told.contains(k) ? 3 : 1);
+      }
+      heard = [for (final w in words.sublist((idx - 6).clamp(0, idx), idx)) w.norm].join(' ');
+    }
     for (final k in const ['ctc', 'fc', 'base', 'tiny']) {
       OfflineAsr.I.installed(k).then((v) {
         if (mounted && v) setState(() => _have.add(k));
