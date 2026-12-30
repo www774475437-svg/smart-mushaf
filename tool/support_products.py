@@ -87,7 +87,9 @@ if WHERE == 'apple':
             say('error' not in api('POST', '/v1/inAppPurchaseAvailabilities', {'data': {'type': 'inAppPurchaseAvailabilities',
                 'attributes': {'availableInNewTerritories': True},
                 'relationships': {'inAppPurchase': R, 'availableTerritories': {'data': [{'type': 'territories', 'id': t} for t in lands]}}}}), '  countries')
-        if not api('GET', f'/v2/inAppPurchases/{i}/iapPriceSchedule').get('data'):
+        # Apple gives an empty schedule to every new one: it is the prices in it that count
+        ps = api('GET', f'/v2/inAppPurchases/{i}/iapPriceSchedule').get('data')
+        if not ps or not api('GET', f"/v1/inAppPurchasePriceSchedules/{ps['id']}/manualPrices?limit=5").get('data'):
             pts = pages(f'/v2/inAppPurchases/{i}/pricePoints?filter[territory]=USA&limit=8000')
             want = [x for x in pts if abs(float(x['attributes'].get('customerPrice') or 0) - d) < 0.001] or \
                    [x for x in pts if abs(float(x['attributes'].get('customerPrice') or 0) - (d - 0.01)) < 0.001]
