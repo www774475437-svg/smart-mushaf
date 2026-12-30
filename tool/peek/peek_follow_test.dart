@@ -70,10 +70,18 @@ class _Just extends JustAudioPlatform {
   Future<DisposeAllPlayersResponse> disposeAllPlayers(DisposeAllPlayersRequest r) async => DisposeAllPlayersResponse();
 }
 
+/// Only this test's own server answers; nothing of the true network comes into it.
+class _Near extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? c) => super.createHttpClient(c)
+    ..findProxy = ((_) => 'DIRECT')
+    ..connectionFactory = (u, _, __) => u.host == '127.0.0.1' ? Socket.startConnect(u.host, u.port) : throw const SocketException('away');
+}
+
 void main() {
   test('one surah follows another with no waiting', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    HttpOverrides.global = null;
+    HttpOverrides.global = _Near();
     SharedPreferences.setMockInitialValues({'hajuri78': true});
     final dir = Directory.systemTemp.createTempSync('aud');
     final bm = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
