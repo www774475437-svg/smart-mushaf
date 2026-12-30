@@ -1,8 +1,15 @@
 name: Read the reviews
 
-# Reads what readers wrote in the two stores. Started by hand only; it answers nothing and changes nothing.
+# Reads what readers wrote in the two stores, or answers one review. Started by hand only.
 on:
   workflow_dispatch:
+    inputs:
+      at:
+        description: The time of the review to answer, as this prints it
+        default: ''
+      words:
+        description: The answer
+        default: ''
 
 permissions:
   contents: read
@@ -19,10 +26,13 @@ jobs:
           workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
           service_account: play-upload@muntaqayat.iam.gserviceaccount.com
       - env:
+          AT: ${{ inputs.at }}
+          WORDS: ${{ inputs.words }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           python3 -m pip install -q google-auth requests pyjwt cryptography
+          if [ -n "$AT" ]; then python3 tool/reviews.py play; exit; fi
           python3 tool/reviews.py play || true
           python3 tool/reviews.py apple || true

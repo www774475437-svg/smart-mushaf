@@ -1,12 +1,22 @@
-"""Reads what readers wrote about the app in the two stores. Reads only: answers nothing and changes nothing."""
+"""Reads what readers wrote about the app in the two stores. Answers one review on Google Play only when it is
+started by hand with the review's time (as printed here) and the answer's words."""
 import os, sys, json
 which = sys.argv[1]
 if which == 'play':
     import google.auth
     from google.auth.transport.requests import AuthorizedSession
     cred, _ = google.auth.default(scopes=['https://www.googleapis.com/auth/androidpublisher'])
-    r = AuthorizedSession(cred).get('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.abualathari.smart_mushaf/reviews?maxResults=100')
+    web = AuthorizedSession(cred)
+    r = web.get('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.abualathari.smart_mushaf/reviews?maxResults=100')
     print('PLAY', r.status_code, '' if r.ok else r.text[:300])
+    at, words = os.environ.get('AT', '').strip(), os.environ.get('WORDS', '').strip()
+    if at and words:
+        hit = [v for v in r.json().get('reviews', []) if any(c.get('userComment', {}).get('lastModified', {}).get('seconds') == at for c in v['comments'])]
+        if len(hit) != 1 or any('developerComment' in c for c in hit[0]['comments']) or len(words) > 350:
+            sys.exit(f'NOT SENT: found {len(hit)}, length {len(words)}, or it is answered already')
+        a = web.post(f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.abualathari.smart_mushaf/reviews/{hit[0]['reviewId']}:reply", json={'replyText': words})
+        print('SENT', a.status_code, a.text[:600])
+        sys.exit(0 if a.ok else 1)
     for v in (r.json().get('reviews', []) if r.ok else []):
         for c in v['comments']:
             u, d = c.get('userComment'), c.get('developerComment')
