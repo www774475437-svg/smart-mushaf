@@ -104,9 +104,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _load();
-    });
+    _load();
   }
 
   /// Those who came back after the hours set for the link; where none are set, all who joined.
@@ -182,7 +180,10 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
         _loading = false;
         _failed = true;
       });
-      toast(context, tr('تعذّر إحضار العدد. تأكد من اتصال الشبكة.'));
+      // said once the page stands, however soon it failed
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) toast(context, tr('تعذّر إحضار العدد. تأكد من اتصال الشبكة.'));
+      });
     }
   }
 

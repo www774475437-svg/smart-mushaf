@@ -4,7 +4,7 @@ be bought again and again: tibyan_support_10 is ten dollars). What is there alre
   python3 tool/support_products.py apple submit   and sends them to review
   python3 tool/support_products.py google         the articles at Google, and turns them on
 Google takes them only after a bundle with the billing permission was uploaded."""
-import hashlib, json, os, sys, time, urllib.request, urllib.error
+import hashlib, json, os, re, sys, time, urllib.request, urllib.error
 
 WHERE = sys.argv[1]
 SEND = len(sys.argv) > 2 and sys.argv[2] == 'submit'
@@ -157,7 +157,21 @@ else:
                                          'regionalPricingAndAvailabilityConfigs': [{'regionCode': k, 'availability': 'AVAILABLE', 'price': v['price']} for k, v in c.get('convertedRegionPrices', {}).items()],
                                          'newRegionsConfig': {'usdPrice': money(d), 'eurPrice': money(d, 'EUR'), 'availability': 'AVAILABLE'}}]}
             ver = (c.get('regionVersion') or {}).get('version')
-            if not ok(s.patch(f'{A}/onetimeproducts/{pid}?allowMissing=true&regionsVersion.version={ver}&updateMask=listings,purchaseOptions', json=body), pid):
+            U = f'{A}/onetimeproducts/{pid}?allowMissing=true&regionsVersion.version={ver}&updateMask=listings,purchaseOptions'
+            opt = body['purchaseOptions'][0]
+            left = []
+            r = s.patch(U, json=body)
+            # some lands have a highest price of their own: an amount above it is not offered there
+            while r.status_code == 400 and 'must be between' in r.text and len(left) < 60:
+                land = re.search(r'Price for ([A-Z]{2}) must', r.text)
+                if not land:
+                    break
+                left.append(land.group(1))
+                opt['regionalPricingAndAvailabilityConfigs'] = [x for x in opt['regionalPricingAndAvailabilityConfigs'] if x['regionCode'] != land.group(1)]
+                r = s.patch(U, json=body)
+            if left:
+                print('  not offered in', ' '.join(left))
+            if not ok(r, pid):
                 continue
         for base in ('oneTimeProducts', 'onetimeproducts'):
             r = s.post(f'{A}/{base}/{pid}/purchaseOptions:batchUpdateStates', json={'requests': [{'activatePurchaseOptionRequest':
