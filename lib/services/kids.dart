@@ -855,6 +855,24 @@ class KidsStore extends ChangeNotifier {
 
   int get today => days[dayKey(DateTime.now())]?[1] ?? 0;
 
+  /// What of the children's mode goes on the paper of the app's use (readers.dart), in numbers alone: the stages done and
+  /// their stars, the stage reached, the days and the minutes, the last day, whether the parent has set his code and
+  /// whether it is locked now, and how strong the road is. Never the child's name, his voice or what he answered. Null
+  /// when no child has begun.
+  Map<String, int>? get paper {
+    if (stars.isEmpty && days.isEmpty) return null;
+    var secs = 0, last = 0;
+    for (final e in days.entries) {
+      secs += e.value.isEmpty ? 0 : e.value.first;
+      final d = DateTime.tryParse(e.key);
+      if (d != null) last = math.max(last, dayNo(d));
+    }
+    return {
+      'n': done, 't': starsAll, 's': current + 1, 'd': days.length, 'm': secs ~/ 60, 'l': last, //
+      'p': code.isEmpty ? 0 : 1, 'o': locked ? 1 : 0, 'v': level,
+    };
+  }
+
   // ── what was missed
 
   static const _boxes = [1, 2, 4, 8, 16];

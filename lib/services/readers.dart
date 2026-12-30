@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'durar_store.dart';
 import 'err_log.dart';
+import 'kids.dart' show KidsStore, kKidsOn;
 import 'settings.dart';
 import 'use_time.dart';
 
@@ -83,6 +84,12 @@ class Readers with WidgetsBindingObserver {
       }
       final inn = Cloud.I.signedIn;
       final t = UseTime.I.totals;
+      // the children's mode sends nothing of its own: its few numbers go on this same paper, written once
+      Map<String, int>? kid;
+      if (kKidsOn) {
+        await KidsStore.I.load();
+        kid = KidsStore.I.paper;
+      }
       await FirebaseFirestore.instance.collection('use').doc(id).set({
         'u': inn ? Cloud.I.uid : '',
         'n': inn ? cut(DurarStore.I.shownName, 40) : '',
@@ -96,7 +103,7 @@ class Readers with WidgetsBindingObserver {
         'rd': t['rd'],
         'ls': t['ls'],
         'ts': t['ts'],
-        'h': UseTime.I.lately,
+        'h': {...UseTime.I.lately, if (kid != null) 'k': kid},
       });
     } catch (_) {
       _at = was;
@@ -419,6 +426,77 @@ class ReadersSum {
     var q = FirebaseFirestore.instance.collection('use').where('at', isGreaterThan: 0).orderBy('at', descending: true).limit(n);
     if (after != null) q = q.startAfter([after.at]);
     return [for (final d in (await q.get()).docs) ReaderUse.of(d.id, d.data())];
+  }
+}
+
+/// The children's mode over all the copies of the app: counted by the server itself, a few reads for all of it.
+class KidsSum {
+  /// Who has begun it, who was in it today and in the last seven days; those with the parent's code, and those locked now.
+  final int all, today, week, coded, locked;
+
+  /// The stages done by all of them together, their stars and their minutes.
+  final int stages, stars, minutes;
+
+  /// How many on each road (easy, middle, strong), and how many have done so many stages or more ([marks]).
+  final List<int> levels, over;
+  static const marks = [5, 10, 25, 50, 100];
+  const KidsSum({this.all = 0, this.today = 0, this.week = 0, this.coded = 0, this.locked = 0, this.stages = 0, this.stars = 0, this.minutes = 0, this.levels = const [0, 0, 0], this.over = const [0, 0, 0, 0, 0]});
+
+  static KidsSum? peek;
+  static List<KidUse>? peekTop;
+
+  static Future<KidsSum> read() async {
+    if (peek != null) return peek!;
+    final c = FirebaseFirestore.instance.collection('use');
+    // a number that could not be brought is a dash (-1), and does not hide the others
+    Future<int> n(Query<Map<String, dynamic>> q) async {
+      try {
+        return (await q.count().get()).count ?? 0;
+      } catch (_) {
+        return -1;
+      }
+    }
+
+    Future<int> s(String k) async {
+      try {
+        return (await c.where('h.k.$k', isGreaterThanOrEqualTo: 0).aggregate(sum('h.k.$k')).get()).getSum('h.k.$k')?.round() ?? 0;
+      } catch (_) {
+        return -1;
+      }
+    }
+
+    final d = KidsStore.dayNo();
+    final r = await Future.wait([
+      n(c.where('h.k.n', isGreaterThanOrEqualTo: 0)),
+      n(c.where('h.k.l', isGreaterThanOrEqualTo: d)),
+      n(c.where('h.k.l', isGreaterThanOrEqualTo: d - 6)),
+      n(c.where('h.k.p', isEqualTo: 1)),
+      n(c.where('h.k.o', isEqualTo: 1)),
+      s('n'), s('t'), s('m'),
+      for (var v = 0; v < 3; v++) n(c.where('h.k.v', isEqualTo: v)),
+      for (final m in marks) n(c.where('h.k.n', isGreaterThanOrEqualTo: m)),
+    ]);
+    return KidsSum(all: r[0], today: r[1], week: r[2], coded: r[3], locked: r[4], stages: r[5], stars: r[6], minutes: r[7], levels: r.sublist(8, 11), over: r.sublist(11));
+  }
+
+  /// The furthest ten.
+  static Future<List<KidUse>> top() async {
+    if (peekTop != null) return peekTop!;
+    final q = await FirebaseFirestore.instance.collection('use').where('h.k.n', isGreaterThan: 0).orderBy('h.k.n', descending: true).limit(10).get();
+    return [for (final d in q.docs) KidUse.of(d.id, d.data())];
+  }
+}
+
+/// One child's road, by the copy of the app he learns on; never his name.
+class KidUse {
+  final ReaderUse who;
+  final int stages, stars, stage, days, minutes, last;
+  final bool coded, locked;
+  const KidUse(this.who, {this.stages = 0, this.stars = 0, this.stage = 0, this.days = 0, this.minutes = 0, this.last = 0, this.coded = false, this.locked = false});
+  static KidUse of(String id, Map<String, dynamic> m) {
+    final k = (m['h'] as Map?)?['k'] as Map? ?? const {};
+    int n(String x) => k[x] is num ? (k[x] as num).toInt() : 0;
+    return KidUse(ReaderUse.of(id, m), stages: n('n'), stars: n('t'), stage: n('s'), days: n('d'), minutes: n('m'), last: n('l'), coded: n('p') == 1, locked: n('o') == 1);
   }
 }
 

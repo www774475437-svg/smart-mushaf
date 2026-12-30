@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../services/share.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/kids.dart' show kKidsOn;
 import '../services/readers.dart' show Readers;
 import '../services/refs.dart';
 import '../services/majlis_store.dart' show kSite;
@@ -84,7 +85,7 @@ class _LegalScreenState extends State<LegalScreen> {
             padding: const EdgeInsets.fromLTRB(26, 10, 26, 0),
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: '${tr('يصل إلى المطوّر: أيام الاستعمال ودقائق القراءة والاستماع وعدد التسميع ونوع الهاتف، ليُحسَّن التطبيق. ولا يصله ما تقرؤه ولا مكانك.')} '),
+                TextSpan(text: '${tr('يصل إلى المطوّر: أيام الاستعمال ودقائق القراءة والاستماع وعدد التسميع ونوع الهاتف، ليُحسَّن التطبيق. ولا يصله ما تقرؤه ولا مكانك.')}${kKidsOn ? ' ${tr('ومن وضع الأطفال: عدد المراحل والنجوم والدقائق، وهل وُضع رمز ولي الأمر، ولا يصل اسم الطفل ولا صوته.')}' : ''} '),
                 WidgetSpan(
                   alignment: PlaceholderAlignment.baseline,
                   baseline: TextBaseline.alphabetic,

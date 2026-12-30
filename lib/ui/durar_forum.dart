@@ -23,6 +23,9 @@ import 'ads_dev.dart';
 import 'ask.dart';
 import 'browse_kit.dart';
 import 'dev_link.dart';
+import 'kids_dev.dart';
+import 'majlis.dart' show DevDashboard;
+import 'player.dart' show WatchBgDevScreen;
 import 'promo_dev.dart';
 import 'readers_dev.dart';
 import 'support_screen.dart' show SupportDevScreen;
@@ -1107,6 +1110,47 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
         child: Text(umrahNum(n), style: const TextStyle(fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white)),
       );
 
+  /// A group of the box as a card: its pages as marks, four in a row, and its switches as lines under them.
+  Widget _board(String title, List<_Tool> l) {
+    final marks = [for (final x in l) if (x.trailing == null) x], lines = [for (final x in l) if (x.trailing != null) x];
+    return GroupCard(title: tr(title), children: [
+      if (marks.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+          child: LayoutBuilder(builder: (context, box) {
+            final n = box.maxWidth > 560 ? 6 : 4;
+            return Wrap(children: [
+              for (final x in marks)
+                SizedBox(
+                  width: (box.maxWidth / n).floorToDouble(),
+                  child: InkWell(
+                    onTap: x.onTap,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(3, 8, 3, 8),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Stack(clipBehavior: Clip.none, children: [
+                          IconSquare(x.icon, x.color, size: 46),
+                          if (x.wait > 0) PositionedDirectional(top: -8, end: -10, child: _badge(x.wait)),
+                        ]),
+                        const SizedBox(height: 7),
+                        // two lines' room for every name, so the rows stand level
+                        SizedBox(
+                          height: 34,
+                          child: Text(tr(x.title),
+                              textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.4)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+            ]);
+          }),
+        ),
+      for (final x in lines) GroupTile(icon: x.icon, color: x.color, title: tr(x.title), subtitle: tr(x.sub), trailing: x.trailing, onTap: x.onTap),
+    ]);
+  }
+
   List<(String, List<_Tool>)> _groups(Cloud c) => [
         ('ينتظر ردّك', [
           _Tool(Sf.mark_email_unread_outlined, _blue, 'الرسائل', 'رسائل القرّاء، والمسجّلون في المسابقة، والفائزون', () => _go(const InboxScreen()), wait: _n?.inbox ?? 0),
@@ -1153,6 +1197,11 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
           _Tool(Sf.auto_stories_outlined, _green, 'درر والتحديات', 'التثبيت، سؤال الأسبوع، طلبات التحديات والحدود، السجلات', () => _go(const DevToolsScreen())),
           _Tool(Sf.edit_note_rounded, _green, 'نشر الأعضاء الدرر', 'إذا أوقفته لا ينشر أحد درّة', () => c.setConfig({'publish': !c.publishOn}), trailing: Switch(value: c.publishOn, onChanged: (v) => c.setConfig({'publish': v}))),
           _Tool(Sf.forum_outlined, _blue, 'المنتدى ظاهر للجميع', 'إظهاره وإخفاؤه', () => c.showForum(c.forumHidden), trailing: Switch(value: !c.forumHidden, onChanged: (v) => c.showForum(v))),
+        ]),
+        ('المحتوى والأقسام', [
+          _Tool(Sf.school_rounded, _blue, 'وضع الأطفال', 'كم طفلًا بدأ، وكم مرحلة أنهوا، ومن وضع الرمز، والمتفوقون', () => _go(const KidsDevScreen())),
+          _Tool(Sf.image_outlined, _green, 'خلفيات المشاهدة', 'الخلفيات التي تظهر للجميع في «المشاهدة»', () => _go(const WatchBgDevScreen())),
+          _Tool(Sf.groups_rounded, _plum, 'لوحة المقرأة', 'الحلقات والمشايخ والاشتراكات', () => _go(const DevDashboard())),
         ]),
         ('الإشراف', [
           _Tool(Sf.admin_panel_settings_outlined, _plum, 'المشرفون', '${ar(c.mods.length)} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => _go(const ModsScreen())),
@@ -1231,20 +1280,25 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
                     ]),
                   ]),
                 ),
-                _alerts(),
               ],
+              // every page of the box one touch away: each group a card of marks with their names under them, and what is
+              // only opened or closed as a line with its switch. In a search the found ones come as lines with their words
               for (final (t, l) in groups)
                 if (l.isNotEmpty)
-                  GroupCard(title: tr(t), children: [
-                    for (final x in l)
-                      GroupTile(
-                          icon: x.icon,
-                          color: x.color,
-                          title: tr(x.title),
-                          subtitle: tr(x.sub),
-                          trailing: x.trailing ?? (x.wait > 0 ? _badge(x.wait) : null),
-                          onTap: x.onTap),
-                  ]),
+                  if (q.isEmpty)
+                    _board(t, l)
+                  else
+                    GroupCard(title: tr(t), children: [
+                      for (final x in l)
+                        GroupTile(
+                            icon: x.icon,
+                            color: x.color,
+                            title: tr(x.title),
+                            subtitle: tr(x.sub),
+                            trailing: x.trailing ?? (x.wait > 0 ? _badge(x.wait) : null),
+                            onTap: x.onTap),
+                    ]),
+              if (q.isEmpty) _alerts(),
               if (q.isEmpty || normalizeAr('مساعد تبيان اسأل').contains(q)) const AskDevCard(),
               if (!any && q.isNotEmpty) Padding(padding: const EdgeInsets.all(40), child: Text(tr('لا شيء بهذه الكلمة.'), textAlign: TextAlign.center, style: TextStyle(color: softInk(context)))),
             ]),

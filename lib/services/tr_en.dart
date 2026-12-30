@@ -3164,4 +3164,5 @@ const Map<String, String> kEnMore = {
   'أكبر': 'Larger',
   'حجم الخط': 'Text size',
   'الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت في الصفحات الطويلة. الفوري برو بخفته نفسها ويدقق التشكيل، وهو جديد نجرّبه. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.': 'The instant model is light and fast and does not see the vowels; it is the steadiest on long pages. Instant Pro is just as light and checks the vowels; it is new and on trial. The strong one checks the vowels and suits clear, proficient recitation, and may stop more with an unclear voice.',
+  'ومن وضع الأطفال: عدد المراحل والنجوم والدقائق، وهل وُضع رمز ولي الأمر، ولا يصل اسم الطفل ولا صوته.': 'And from Kids mode: the number of stages, stars and minutes, and whether a parent code is set. The child’s name and voice are never sent.',
 };
