@@ -277,16 +277,22 @@ class SupportStore extends ChangeNotifier {
 
   bool _busyNums = false;
 
-  /// New numbers from the developer's phone: today's every five minutes while his app is open, the others once an hour.
+  /// How long the numbers stand before they are counted anew: today's half an hour (the readers' phones themselves
+  /// tell of their minutes no oftener), the others an hour. A minute less, so a round of the timer is not missed.
+  static int restOf(String span) => (span == 'now' ? 29 : 59) * 60000;
+
+  /// New numbers from the developer's phone, for everyone: one count, and one paper that all read.
   Future<void> freshNums({bool force = false}) async {
     if (!Cloud.I.isDev || _busyNums) return;
+    int age() => DateTime.now().millisecondsSinceEpoch - nums.at;
+    // known here to be new enough: nothing is asked for
+    if (!force && nums.span == span && nums.at > 0 && age() >= 0 && age() < restOf(span)) return;
     _busyNums = true;
     try {
       final r = await Future.wait([_doc.get(), _nowDoc.get()]).timeout(const Duration(seconds: 20));
       take(r[0].data() ?? const {});
       if (r[1].exists) takeNums(r[1].data() ?? const {});
-      final age = DateTime.now().millisecondsSinceEpoch - nums.at;
-      if (!force && nums.span == span && age < (span == 'now' ? 4 : 60) * 60000) return;
+      if (!force && nums.span == span && age() >= 0 && age() < restOf(span)) return;
       final n = await SupportNums.count(span);
       if (n != null) await _show(n);
     } catch (_) {

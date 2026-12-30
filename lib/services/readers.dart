@@ -12,6 +12,7 @@ import 'durar_store.dart';
 import 'err_log.dart';
 import 'kids.dart' show KidsStore, kKidsOn;
 import 'settings.dart';
+import 'kept_nums.dart';
 import 'use_time.dart';
 
 /// How much the app is used, for its developer: every copy of the app has one paper of its own, under a mark
@@ -330,7 +331,12 @@ class ReaderUse {
     return RegExp(r'^[2-9]\d\.\d').hasMatch(x) ? '20$x' : x;
   }
 
-  static ReaderUse of(String id, Map<String, dynamic> m) => ReaderUse(
+  /// A phone whose date runs ahead writes days that have not come: they are taken back to today, and the days before
+  /// them with them, so that what is said of him agrees.
+  static ReaderUse of(String id, Map<String, dynamic> m, {int? today}) {
+    final ahead = max(0, _i(m['l']) - (today ?? arenaDay()));
+    int day(Object? v) => _i(v) > 0 ? _i(v) - ahead : _i(v);
+    return ReaderUse(
         id: id,
         uid: '${m['u'] ?? ''}',
         name: '${m['n'] ?? ''}',
@@ -339,8 +345,8 @@ class ReaderUse {
         ver: _ver('${m['v'] ?? ''}'),
         via: _v.firstMatch('${m['v'] ?? ''}')?.group(1) ?? '',
         back: int.tryParse(_v.firstMatch('${m['v'] ?? ''}')?.group(2) ?? '0', radix: 36) ?? 0,
-        first: _i(m['f']),
-        last: _i(m['l']),
+        first: day(m['f']),
+        last: day(m['l']),
         at: _i(m['at']),
         days: _i(m['dy']),
         read: _i(m['rd']),
@@ -349,9 +355,10 @@ class ReaderUse {
         lately: {
           if (m['h'] is Map)
             for (final e in (m['h'] as Map).entries)
-              if (e.value is Map && '${e.key}'.length > 1) (int.tryParse('${e.key}'.substring(1)) ?? 0): [_n((e.value as Map)['r']), _n((e.value as Map)['l']), _n((e.value as Map)['t'])],
+              if (e.value is Map && '${e.key}'.length > 1) (int.tryParse('${e.key}'.substring(1)) ?? 0) - ahead: [_n((e.value as Map)['r']), _n((e.value as Map)['l']), _n((e.value as Map)['t'])],
         },
       );
+  }
 }
 
 /// The numbers over all of them. Counted by the server itself, so they cost a few reads and not one for each reader.
@@ -369,19 +376,48 @@ class ReadersSum {
   /// brought). A copy that was deleted is among them: once deleted it says nothing, so this is as near as
   /// the app itself can come to «who left».
   final int gone7, gone30;
+
+  /// When they were brought; and whether some of them could not be, and stand as they were then.
+  final int at;
+  final bool part;
   const ReadersSum(
-      {this.gone7 = -1, this.gone30 = -1, this.all = 0, this.today = 0, this.known = 0, this.yesterday = 0, this.days = const [], this.now = const [0, 0, 0], this.before = const [0, 0, 0], this.ios = -1, this.android = -1});
+      {this.at = 0, this.part = false, this.gone7 = -1, this.gone30 = -1, this.all = 0, this.today = 0, this.known = 0, this.yesterday = 0, this.days = const [], this.now = const [0, 0, 0], this.before = const [0, 0, 0], this.ios = -1, this.android = -1});
 
   static ReadersSum? peek;
   static List<ReaderUse>? peekList;
+
+  static const _key = 'devReadersSum';
+
+  /// In one row, as they are kept: the total, today without an account, today's three, yesterday's three, the fourteen
+  /// days, the two kinds of phone, and those gone.
+  static ReadersSum _row(KeptNums k) {
+    final r = k.n, days = r.sublist(8, 22);
+    return ReadersSum(
+        at: k.at, part: k.part, ios: r[22], android: r[23], gone7: r[24], gone30: r[25],
+        all: r[0], today: days.last, known: r[1] < 0 || days.last < 0 ? -1 : max(0, days.last - r[1]), yesterday: days[12], days: days, now: r.sublist(2, 5), before: r.sublist(5, 8));
+  }
+
+  /// Those brought last today, for the page to stand on until the new ones come (or if they do not).
+  static Future<ReadersSum?> kept() async {
+    if (peek != null) return null;
+    final k = await KeptNums.read(_key);
+    return k == null || k.n.length != 26 ? null : _row(k);
+  }
 
   static Future<ReadersSum> read() async {
     if (peek != null) return peek!;
     final c = FirebaseFirestore.instance.collection('use');
     final d = arenaDay();
     Query<Map<String, dynamic>> on(int day, String k) => c.where('h.d$day.$k', isGreaterThanOrEqualTo: 0);
-    Future<int> n(Query<Map<String, dynamic>> q) async => (await q.count().get()).count ?? 0;
-    // a sum that could not be brought is shown as a dash, and does not hide the rest of the page
+    // one that could not be brought is -1, and hides none of the others
+    Future<int> n(Query<Map<String, dynamic>> q) async {
+      try {
+        return (await q.count().get()).count ?? -1;
+      } catch (_) {
+        return -1;
+      }
+    }
+
     Future<int> s(int day, String k) async {
       try {
         return (await on(day, k).aggregate(sum('h.d$day.$k')).get()).getSum('h.d$day.$k')?.round() ?? 0;
@@ -389,35 +425,22 @@ class ReadersSum {
         return -1;
       }
     }
+
+    Query<Map<String, dynamic>> gone(int days) => c.where('l', isGreaterThan: 0).where('l', isLessThanOrEqualTo: d - days);
+    final at = DateTime.now().millisecondsSinceEpoch;
     final r = await Future.wait([
       n(c.where('l', isGreaterThan: 0)),
       n(c.where('l', isEqualTo: d).where('u', isEqualTo: '')),
       s(d, 'r'), s(d, 'l'), s(d, 't'),
       s(d - 1, 'r'), s(d - 1, 'l'), s(d - 1, 't'),
       for (var i = 13; i >= 0; i--) n(on(d - i, 'r')),
+      n(c.where('o', isEqualTo: 'ios')), n(c.where('o', isEqualTo: 'android')), n(gone(7)), n(gone(30)),
     ]);
-    final days = r.sublist(8);
-    // the two kinds of phone are counted apart, and a count that fails does not hide the rest
-    Future<int> kind(String o) async {
-      try {
-        return await n(c.where('o', isEqualTo: o));
-      } catch (_) {
-        return -1;
-      }
-    }
-
-    Future<int> gone(int days) async {
-      try {
-        return await n(c.where('l', isGreaterThan: 0).where('l', isLessThanOrEqualTo: d - days));
-      } catch (_) {
-        return -1;
-      }
-    }
-
-    final k = await Future.wait([kind('ios'), kind('android'), gone(7), gone(30)]);
-    return ReadersSum(
-        gone7: k[2], gone30: k[3],
-        all: r[0], today: days.last, known: max(0, days.last - r[1]), yesterday: days[12], days: days, now: r.sublist(2, 5), before: r.sublist(5, 8), ios: k[0], android: k[1]);
+    if (r.every((x) => x < 0)) throw StateError('none of the numbers came');
+    final k = KeptNums.over(await KeptNums.read(_key), r, at);
+    // the row is of one day: the day may have turned while they were on their way
+    if (arenaDay() == d) await k.keep(_key);
+    return _row(k);
   }
 
   /// A page of them, the last seen first.

@@ -31,6 +31,7 @@ import 'readers_dev.dart';
 import 'support_screen.dart' show SupportDevScreen;
 import 'umrah.dart' show umrahNum;
 import 'common.dart';
+import 'fresh_line.dart';
 
 String _ago(int ms) {
   final d = DateTime.now().millisecondsSinceEpoch - ms;
@@ -974,6 +975,12 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
   Future<void> _load() async {
     if (!Cloud.I.isDev && !DevBoxScreen.peek) return;
     setState(() => _busy = true);
+    // today's last numbers stand until the new ones come
+    if (_n == null) {
+      final k = await DevNow.kept();
+      if (!mounted) return;
+      if (k != null && _n == null) setState(() => _n = k);
+    }
     final n = await DevNow.read();
     // what was just reached is told and written before the list of words is read
     if (n.contest >= 0 && n.app >= 0 && DevNow.peek == null) await DevAlerts.take(n.contest, n.app);
@@ -1002,7 +1009,8 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
             'يستعملون التطبيق: ${_v(n.app)}، واليوم ${_v(n.appDay)}\n'
             'المسابقة: ${_v(n.contest)}، واليوم ${_v(n.contestDay)}\n'
             'رابط المطوّر: ${_v(n.presses)} ضغطة، وانضم ${_v(n.joined)}\n'
-            'رسائل تنتظر: ${_v(n.inbox)}، وبلاغات: ${_v(n.reports)}'));
+            'رسائل تنتظر: ${_v(n.inbox)}، وبلاغات: ${_v(n.reports)}'
+            '${n.at > 0 ? '\nآخر تحديث ${freshHour(n.at)}' : ''}'));
     if (mounted) toast(context, tr('نُسخ ملخّص اليوم'));
   }
 
@@ -1275,9 +1283,10 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
                     Row(children: [
                       _cell(Sf.touch_app_rounded, _v(n?.presses), 'ضغطوا رابطك', _gold, sub: n == null ? ' ' : '${tr('انضموا')} ${_v(n.joined)}', onTap: () => _go(const DevLinkScreen())),
                       const SizedBox(width: 10),
-                      _cell(Sf.mark_email_unread_outlined, _v(n == null ? null : math.max(0, n.waits)), 'ينتظر ردّك', (n?.waits ?? 0) > 0 ? _red : _grey,
+                      _cell(Sf.mark_email_unread_outlined, _v(n == null ? null : (n.inbox < 0 || n.reports < 0 ? -1 : n.waits)), 'ينتظر ردّك', (n?.waits ?? 0) > 0 ? _red : _grey,
                           sub: n == null ? ' ' : '${tr('أعطال')} ${_v(n.errs)}', onTap: () => _go(const InboxScreen())),
                     ]),
+                    FreshLine(n?.at ?? 0, part: n?.part ?? false, busy: _busy, padding: const EdgeInsets.fromLTRB(6, 9, 6, 0)),
                   ]),
                 ),
               ],
@@ -1330,7 +1339,8 @@ class _DevNumbers extends StatefulWidget {
 class _DevNumbersState extends State<_DevNumbers> {
   Map<String, int> n = {};
   List<Map<String, int>> days = [];
-  bool busy = true;
+  bool busy = true, part = false;
+  int at = 0;
 
   @override
   void initState() {
@@ -1340,11 +1350,16 @@ class _DevNumbersState extends State<_DevNumbers> {
 
   Future<void> _load() async {
     setState(() => busy = true);
+    final now = DateTime.now().millisecondsSinceEpoch;
     final r = await Future.wait([Cloud.I.devCounts(), Cloud.I.devDays(14)]);
     if (!mounted) return;
+    final c = r[0] as Map<String, int>, d = r[1] as List<Map<String, int>>;
     setState(() {
-      n = r[0] as Map<String, int>;
-      days = r[1] as List<Map<String, int>>;
+      // what could not be brought stays as it was, and is never shown as a nought
+      part = c.length < Cloud.devCountsLen || d.any((x) => x.isEmpty);
+      if (!part || at == 0) at = c.isEmpty && d.every((x) => x.isEmpty) ? at : now;
+      n = {...n, ...c};
+      days = [for (final (i, x) in d.indexed) x.isEmpty && days.length == d.length ? days[i] : x];
       busy = false;
     });
   }
@@ -1355,8 +1370,9 @@ class _DevNumbersState extends State<_DevNumbers> {
     final soft = softInk(context);
     final today = days.isEmpty ? const <String, int>{} : days.last;
     final yest = days.length < 2 ? const <String, int>{} : days[days.length - 2];
-    String h(int m) => m < 60 ? '${ar(m)} د' : '${ar(m ~/ 60)} س ${m % 60 == 0 ? '' : '${ar(m % 60)} د'}'.trim();
-    String v(String k) => busy && !n.containsKey(k) ? '…' : ar(n[k] ?? 0);
+    String h(int? m) => m == null ? '—' : m < 60 ? '${ar(m)} د' : '${ar(m ~/ 60)} س ${m % 60 == 0 ? '' : '${ar(m % 60)} د'}'.trim();
+    String v(String k) => n.containsKey(k) ? ar(n[k]!) : (busy ? '…' : '—');
+    String a(int? x) => x == null ? '—' : ar(x);
     const green = Color(0xFF2E7D5B), red = Color(0xFFC0453A), blue = Color(0xFF2F6C8A), gold = Color(0xFFA5803A);
 
     Widget tile(IconData i, String num, String label, {Color? tone, String? sub}) {
@@ -1430,19 +1446,20 @@ class _DevNumbersState extends State<_DevNumbers> {
         Expanded(child: head('الإحصائيات')),
         IconButton(onPressed: busy ? null : _load, icon: Icon(Sf.refresh_rounded, color: soft)),
       ]),
+      FreshLine(at, part: part, busy: busy),
       grid([
         tile(Sf.groups_rounded, v('users'), 'المسجَّلون'),
         tile(Sf.person_add_alt_1_rounded, v('uDay'), 'جدد اليوم', tone: green),
         tile(Sf.event_rounded, v('uWeek'), 'هذا الأسبوع', tone: blue),
         tile(Sf.calendar_month_rounded, v('uMonth'), 'هذا الشهر'),
-        tile(Sf.local_fire_department_outlined, days.isEmpty ? '…' : ar(today['act'] ?? 0), 'نشطون اليوم', tone: gold, sub: 'أمس ${ar(yest['act'] ?? 0)}'),
-        tile(Sf.workspace_premium_rounded, days.isEmpty ? '…' : ar(today['c'] ?? 0), 'أتقنوا اليوم', tone: green, sub: 'أمس ${ar(yest['c'] ?? 0)}'),
+        tile(Sf.local_fire_department_outlined, days.isEmpty ? '…' : a(today['act']), 'نشطون اليوم', tone: gold, sub: 'أمس ${a(yest['act'])}'),
+        tile(Sf.workspace_premium_rounded, days.isEmpty ? '…' : a(today['c']), 'أتقنوا اليوم', tone: green, sub: 'أمس ${a(yest['c'])}'),
       ]),
       head('القراءة والاستماع'),
       grid([
-        tile(Sf.menu_book_rounded, h(today['rd'] ?? 0), 'قراءة اليوم', sub: 'أمس ${h(yest['rd'] ?? 0)}'),
-        tile(Sf.headphones_rounded, h(today['ls'] ?? 0), 'استماع اليوم', sub: 'أمس ${h(yest['ls'] ?? 0)}'),
-        tile(Sf.record_voice_over_rounded, ar(today['ts'] ?? 0), 'تسميع اليوم', sub: 'أمس ${ar(yest['ts'] ?? 0)}'),
+        tile(Sf.menu_book_rounded, h(today['rd']), 'قراءة اليوم', sub: 'أمس ${h(yest['rd'])}'),
+        tile(Sf.headphones_rounded, h(today['ls']), 'استماع اليوم', sub: 'أمس ${h(yest['ls'])}'),
+        tile(Sf.record_voice_over_rounded, a(today['ts']), 'تسميع اليوم', sub: 'أمس ${a(yest['ts'])}'),
       ]),
       const SizedBox(height: 10),
       chart,
@@ -1475,7 +1492,8 @@ class DevSummaryCard extends StatefulWidget {
 
 class _DevSummaryCardState extends State<DevSummaryCard> {
   Map<String, int> n = {}, day = {};
-  bool busy = true;
+  bool busy = true, part = false;
+  int at = 0;
 
   @override
   void initState() {
@@ -1485,11 +1503,14 @@ class _DevSummaryCardState extends State<DevSummaryCard> {
 
   Future<void> _load() async {
     setState(() => busy = true);
+    final now = DateTime.now().millisecondsSinceEpoch;
     final r = await Future.wait([Cloud.I.devCounts(), Cloud.I.devDay(arenaDay())]);
     if (!mounted) return;
     setState(() {
-      n = r[0];
-      day = r[1];
+      part = r[0].length < Cloud.devCountsLen || r[1].isEmpty;
+      if (!part || at == 0) at = r[0].isEmpty && r[1].isEmpty ? at : now;
+      n = {...n, ...r[0]};
+      if (r[1].isNotEmpty) day = r[1];
       busy = false;
     });
   }
@@ -1514,6 +1535,7 @@ class _DevSummaryCardState extends State<DevSummaryCard> {
           ),
         );
     final waiting = (n['inbox'] ?? 0) + (n['reports'] ?? 0);
+    String v(int? x) => x == null ? '—' : ar(x);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
@@ -1532,16 +1554,17 @@ class _DevSummaryCardState extends State<DevSummaryCard> {
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          num(ar(day['act'] ?? 0), 'نشطون اليوم'),
-          num(ar(n['uDay'] ?? 0), 'جدد اليوم', tone: const Color(0xFF2E7D5B)),
-          num(ar(n['users'] ?? 0), 'المسجَّلون'),
+          num(v(day['act']), 'نشطون اليوم'),
+          num(v(n['uDay']), 'جدد اليوم', tone: const Color(0xFF2E7D5B)),
+          num(v(n['users']), 'المسجَّلون'),
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          num(ar(n['dDay'] ?? 0), 'درر اليوم'),
-          num(ar(n['fDay'] ?? 0), 'المنتدى اليوم'),
-          num(ar(waiting), 'ينتظرك', tone: waiting > 0 ? const Color(0xFFC0453A) : null),
+          num(v(n['dDay']), 'درر اليوم'),
+          num(v(n['fDay']), 'المنتدى اليوم'),
+          num(n.containsKey('inbox') || n.containsKey('reports') ? ar(waiting) : '—', 'ينتظرك', tone: waiting > 0 ? const Color(0xFFC0453A) : null),
         ]),
+        FreshLine(at, part: part, busy: busy, padding: const EdgeInsets.only(top: 9)),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(

@@ -13,13 +13,17 @@ import '../services/use_time.dart';
 import 'browse_kit.dart' show SoftCard, brownOf, softInk;
 import 'common.dart';
 import 'durar_forum.dart' show DmScreen;
+import 'fresh_line.dart';
 import 'glass_sheet.dart';
 import 'page_route.dart';
 
+String _num(int n) => n < 0 ? '—' : ar(n);
 String _mins(int m) => m < 0 ? '—' : m < 60 ? '${ar(m)} د' : '${ar(m ~/ 60)} س${m % 60 == 0 ? '' : ' ${ar(m % 60)} د'}';
 
 String _when(int ms) {
   final d = DateTime.now().millisecondsSinceEpoch - ms;
+  // his phone wrote an hour that has not come
+  if (d < -600000) return tr('ساعة هاتفه متقدمة');
   if (d < 120000) return 'الآن';
   if (d < 3600000) return 'قبل ${ar(d ~/ 60000)} د';
   if (d < 86400000) return 'قبل ${ar(d ~/ 3600000)} س';
@@ -259,7 +263,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(tr('من استعمله في كل يوم'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
-          UseBars([for (final (i, n) in days.indexed) (today - days.length + 1 + i, n)], sel: _pick ?? today, onTap: _go),
+          UseBars([for (final (i, n) in days.indexed) (today - days.length + 1 + i, math.max(0, n))], sel: _pick ?? today, onTap: _go),
         ]),
       );
 
@@ -270,6 +274,12 @@ class _ReadersScreenState extends State<ReadersScreen> {
     });
     // the numbers and the names are brought apart, so one that fails does not hide the other
     ReadersBook.I.load().ignore();
+    // today's last numbers stand until the new ones come
+    if (_s == null) {
+      final k = await ReadersSum.kept();
+      if (!mounted) return;
+      if (k != null && _s == null) setState(() => _s = k);
+    }
     await DayUse.load();
     final a = ReadersSum.read().then<ReadersSum?>((v) => v).catchError((Object _) => null);
     await DevGuests.I.load();
@@ -476,14 +486,22 @@ class _ReadersScreenState extends State<ReadersScreen> {
         if (s != null) ...[
           _dayBar(day),
           const SizedBox(height: 10),
+          ListenableBuilder(
+              listenable: ReadersBook.I,
+              builder: (context, _) {
+                final b = ReadersBook.I;
+                // where the readers' own papers did not come, what is counted from them is of an older hour
+                final old = b.failed && b.ready && b.at > 0 && b.at < s.at;
+                return FreshLine(old ? b.at : s.at, part: _bad || s.part || b.failed, busy: _busy || b.busy);
+              }),
         ],
         if (s != null && _pick != null) ..._dayView(s, day, soft),
         if (s != null && _pick == null) ...[
           ListenableBuilder(listenable: ReadersBook.I, builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _book(s, day))),
           _row3([
-            _tile(ar(s.today), 'استعملوه اليوم', sub: '${tr('أمس')} ${ar(s.yesterday)}'),
-            _tile(ar(s.known), 'منهم بحساب', sub: '${tr('بلا تسجيل')} ${ar(math.max(0, s.today - s.known))}'),
-            _tile(ar(s.all), 'كل القرّاء'),
+            _tile(_num(s.today), 'استعملوه اليوم', sub: '${tr('أمس')} ${_num(s.yesterday)}'),
+            _tile(_num(s.known), 'منهم بحساب', sub: '${tr('بلا تسجيل')} ${s.today < 0 || s.known < 0 ? '—' : ar(math.max(0, s.today - s.known))}'),
+            _tile(_num(s.all), 'كل القرّاء'),
           ]),
           const SizedBox(height: 10),
           // the copies that have opened the app, the iPhone's apart from Android's
@@ -494,7 +512,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
           const SizedBox(height: 10),
           // who stayed and who went: by the last day each copy of the app was opened
           _row3([
-            _tile(s.gone30 < 0 ? '—' : ar(math.max(0, s.all - s.gone30)), 'نشطون', sub: tr('في آخر 30 يومًا')),
+            _tile(s.gone30 < 0 || s.all < 0 ? '—' : ar(math.max(0, s.all - s.gone30)), 'نشطون', sub: tr('في آخر 30 يومًا')),
             _tile(s.gone7 < 0 ? '—' : ar(s.gone7), 'غابوا أسبوعًا', sub: tr('7 أيام أو أكثر')),
             _tile(s.gone30 < 0 ? '—' : ar(s.gone30), 'غابوا شهرًا', sub: tr('30 يومًا أو أكثر')),
           ]),

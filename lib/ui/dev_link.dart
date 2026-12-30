@@ -8,6 +8,7 @@ import '../services/settings.dart';
 import '../services/share.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'fresh_line.dart';
 import 'page_route.dart';
 import 'readers_dev.dart';
 
@@ -94,7 +95,10 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
 
   /// The presses of the last two weeks: the beginning of the hour (his own time) and how many.
   Map<DateTime, int> _hours = const {};
-  bool _loading = true, _failed = false;
+  bool _loading = true, _failed = false, _old = false;
+
+  /// When the numbers on the page were brought.
+  int _at = 0;
 
   String get _link => '${kSite}go.html?r=$_mark';
 
@@ -127,9 +131,11 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
       _joined = 14;
       _kept = 9;
       _of = {for (final (i, e) in DevLinks.I.all.indexed) e.$1: (40 - i * 13, 31 - i * 11, 6 - i * 2, 4 - i * 2)};
+      _at = DateTime.now().millisecondsSinceEpoch;
       _loading = false;
       return;
     }
+    final began = DateTime.now().millisecondsSinceEpoch;
     try {
       final refs = FirebaseFirestore.instance.collection('refs');
       final from = DateTime.now().toUtc().subtract(const Duration(days: _days));
@@ -172,13 +178,16 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
         _kept = kept;
         _all = _num(b, 'o');
         _hours = h;
-        _loading = _failed = false;
+        _at = began;
+        _loading = _failed = _old = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _failed = true;
+        // those brought before stay, with their hour
+        _old = _at > 0;
+        _failed = !_old;
       });
       // said once the page stands, however soon it failed
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -467,6 +476,7 @@ class _DevLinkScreenState extends State<DevLinkScreen> {
           ]),
           const SizedBox(height: 10),
           _back2(context),
+          if (_at > 0) FreshLine(_at, part: _old, padding: const EdgeInsets.fromLTRB(6, 10, 6, 0)),
           const SizedBox(height: 14),
           SoftCard(
             radius: 24,

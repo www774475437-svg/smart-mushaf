@@ -12,6 +12,7 @@ import '../services/use_time.dart' show arenaDay;
 import 'about_screen.dart' show ShareAppScreen, SprigMark;
 import 'browse_kit.dart';
 import 'common.dart';
+import 'fresh_line.dart';
 import 'glass_sheet.dart';
 import 'page_route.dart';
 
@@ -410,8 +411,8 @@ class _Head extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              // the green point stands only while the numbers are truly of these minutes
-              if (n.span == 'now' && DateTime.now().millisecondsSinceEpoch - n.at < 12 * 60000)
+              // the green point stands only while the numbers are of this last half hour
+              if (n.span == 'now' && DateTime.now().millisecondsSinceEpoch - n.at < 35 * 60000)
                 Container(width: 7, height: 7, margin: const EdgeInsetsDirectional.only(end: 6), decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF6BBF7A))),
               Flexible(child: Text(supportWhen(n), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: kCream.withValues(alpha: 0.8)))),
             ]),
@@ -851,8 +852,10 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SoftButton(label: tr(_counting ? 'لحظة…' : 'حدّث الأرقام الآن'), soft: true, height: 46, onTap: _counting || _busy ? null : _freshNums),
-                const SizedBox(height: 8),
-                Text(tr('«اليوم مباشرة» يتجدد كل 5 دقائق ما دام التطبيق مفتوحًا على هاتفك، ويرى الناس ساعة آخر تحديث. وغيره يتجدد كل ساعة.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+                const SizedBox(height: 10),
+                // what the people see now, and of which hour it is
+                FreshLine(s.nums.at, busy: _counting),
+                Text(tr('«اليوم مباشرة» يتجدد كل نصف ساعة ما دام التطبيق مفتوحًا على هاتفك، ويرى الناس ساعة آخر تحديث. وغيره يتجدد كل ساعة.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
               ]),
             ),
           ]),

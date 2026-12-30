@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/widgets.dart';
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/umrah.dart' show umrahNum;
 import 'cloud.dart';
+import 'kept_nums.dart';
 import 'notify.dart';
 import 'readers.dart';
 import 'settings.dart';
@@ -15,13 +17,27 @@ import 'use_time.dart';
 /// The numbers the developer asks for first, each counted by the server itself (a read or so for each).
 class DevNow {
   final int app, appDay, contest, contestDay, presses, joined, inbox, reports, errs;
-  const DevNow({this.app = 0, this.appDay = 0, this.contest = 0, this.contestDay = 0, this.presses = 0, this.joined = 0, this.inbox = 0, this.reports = 0, this.errs = 0});
-  int get waits => inbox + reports;
+  const DevNow({this.at = 0, this.part = false, this.app = 0, this.appDay = 0, this.contest = 0, this.contestDay = 0, this.presses = 0, this.joined = 0, this.inbox = 0, this.reports = 0, this.errs = 0});
+  /// When they were brought; and whether some could not be, and stand as they were then.
+  final int at;
+  final bool part;
+  int get waits => max(0, inbox) + max(0, reports);
+
+  static const _key = 'devNow';
+  static DevNow _row(KeptNums k) => DevNow(
+      at: k.at, part: k.part, app: k.n[0], appDay: k.n[1], contest: k.n[2], contestDay: k.n[3], presses: k.n[4], joined: k.n[5], inbox: k.n[6], reports: k.n[7], errs: k.n[8]);
+
+  /// Those brought last today, to stand until the new ones come.
+  static Future<DevNow?> kept() async {
+    if (peek != null) return null;
+    final k = await KeptNums.read(_key);
+    return k == null || k.n.length != 9 ? null : _row(k);
+  }
 
   /// For the pictures only.
   static DevNow? peek;
 
-  /// A number that could not be brought is -1, and hides none of the others.
+  /// A number that could not be brought stays as it was today, or is -1 where it was not known; it hides none of the others.
   static Future<DevNow> read() async {
     if (peek != null) return peek!;
     final db = FirebaseFirestore.instance;
@@ -43,9 +59,10 @@ class DevNow {
       }
     }
 
+    final d = arenaDay();
     final r = await Future.wait([
       c(db.collection('use').where('l', isGreaterThan: 0)),
-      c(db.collection('use').where('l', isEqualTo: arenaDay())),
+      c(db.collection('use').where('l', isEqualTo: d)),
       c(db.collection('umrah')),
       c(db.collection('umrah').where('at', isGreaterThanOrEqualTo: day0)),
       f('$kDevMark-all', 'o'),
@@ -54,7 +71,12 @@ class DevNow {
       c(db.collection('reports')),
       c(db.collection('errs')),
     ]);
-    return DevNow(app: r[0], appDay: r[1], contest: r[2], contestDay: r[3], presses: r[4], joined: r[5], inbox: r[6], reports: r[7], errs: r[8]);
+    final was = await KeptNums.read(_key);
+    // none came: what is shown stays of its hour, and is said to be so
+    if (r.every((x) => x < 0)) return _row(KeptNums(was?.at ?? 0, was?.n.length == 9 ? was!.n : r, part: true));
+    final k = KeptNums.over(was, r, n.millisecondsSinceEpoch);
+    if (arenaDay() == d) await k.keep(_key);
+    return _row(k);
   }
 }
 

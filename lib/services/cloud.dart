@@ -1013,6 +1013,8 @@ class Cloud extends ChangeNotifier {
   /// For the developer: a day's totals (one read).
   /// The developer's numbers, each counted by the server itself (a thousand records cost one read):
   /// who signed up, and when; the quotes, the forum, the messages waiting, the reports.
+  /// How many numbers [devCounts] brings when none of them fails.
+  static const int devCountsLen = 10;
   Future<Map<String, int>> devCounts() async {
     final now = DateTime.now();
     final day0 = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;

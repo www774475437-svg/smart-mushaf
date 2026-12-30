@@ -37,6 +37,17 @@ class ReadersBook extends ChangeNotifier {
   static const _week = 7 * 86400000;
   static const _part = 1000;
 
+  /// The way the file is kept. Those kept before 2 may lack readers (a phone whose clock runs ahead had hidden all who
+  /// came after it), so they are brought afresh once.
+  static const _form = 2;
+
+  /// The time up to which nothing newer needs asking for: never past [now], for a phone whose clock runs ahead writes an
+  /// hour that has not come, and the papers of all the others are still to be asked for.
+  static int upToOf(Iterable<int> times, int now) => times.fold(0, (a, t) => t <= now && t > a ? t : a);
+
+  /// When the numbers here were last brought.
+  int at = 0;
+
   static const _keys = ['u', 'n', 'o', 'm', 'v', 'f', 'l', 'at', 'dy', 'rd', 'ls', 'ts', 'h'];
 
   Future<File> _file() async => File('${(await getApplicationSupportDirectory()).path}/readers_book.json');
@@ -59,7 +70,8 @@ class ReadersBook extends ChangeNotifier {
           final f = await _file();
           if (f.existsSync()) {
             final m = await compute(_open, await f.readAsString());
-            _whole = (m['whole'] as num?)?.toInt() ?? 0;
+            _whole = m['form'] == _form ? (m['whole'] as num?)?.toInt() ?? 0 : 0;
+            at = (m['got'] as num?)?.toInt() ?? 0;
             _upTo = (m['upTo'] as num?)?.toInt() ?? 0;
             for (final e in (m['p'] as Map).entries) {
               _raw['${e.key}'] = Map<String, dynamic>.from(e.value as Map);
@@ -71,25 +83,28 @@ class ReadersBook extends ChangeNotifier {
       final now = DateTime.now().millisecondsSinceEpoch;
       final afresh = now - _whole > _week;
       final got = <String, Map<String, dynamic>>{};
-      // a little before the newest here, for papers written at the same moments
-      var from = afresh ? 0 : max(0, _upTo - 60000);
+      // some minutes before the newest here, for phones whose clocks are a little late
+      final from = afresh ? 0 : max(0, min(_upTo, now) - 10 * 60000);
+      final ask = FirebaseFirestore.instance.collection('use').where('at', isGreaterThan: from).orderBy('at').limit(_part);
+      DocumentSnapshot<Map<String, dynamic>>? after;
       while (true) {
-        final q = await FirebaseFirestore.instance.collection('use').where('at', isGreaterThan: from).orderBy('at').limit(_part).get();
+        final q = await (after == null ? ask : ask.startAfterDocument(after)).get();
         for (final d in q.docs) {
           final m = d.data();
           got[d.id] = {for (final k in _keys) k: m[k]};
-          from = max(from, (m['at'] as num?)?.toInt() ?? 0);
         }
         if (q.docs.length < _part) break;
+        after = q.docs.last;
       }
       if (afresh) {
         _raw.clear();
         _whole = now;
       }
       _raw.addAll(got);
-      _upTo = max(from, _upTo);
+      _upTo = upToOf(_raw.values.map((m) => (m['at'] as num?)?.toInt() ?? 0), now);
+      at = now;
       _make();
-      final text = await compute(jsonEncode, {'whole': _whole, 'upTo': _upTo, 'p': _raw});
+      final text = await compute(jsonEncode, {'form': _form, 'whole': _whole, 'upTo': _upTo, 'got': at, 'p': _raw});
       await (await _file()).writeAsString(text, flush: true);
     } catch (_) {
       failed = true;
