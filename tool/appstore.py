@@ -197,6 +197,8 @@ want = int(e.get('MIN_BUILD') or 0)
 bs = [b for b in api('GET', f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=6').get('data', [])
       if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired') and int(b['attributes']['version']) >= want]
 build_ok = False
+# the very build asked for comes first: a later trial build (TestFlight) never takes the place of the store's
+bs.sort(key=lambda b: int(b['attributes']['version']) != want)
 if bs:
     build_ok = ok(api('PATCH', f'/v1/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': bs[0]['id']}}), 'build ' + bs[0]['attributes']['version'] + ' attached')
 else:
