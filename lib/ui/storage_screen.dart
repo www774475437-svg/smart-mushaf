@@ -75,8 +75,8 @@ class _StorageTileState extends State<StorageTile> {
               ]),
               onTap: open,
             ),
-            // the ring itself, large under the row, so that he sees at a glance what fills his phone and goes in to
-            // remove it (asked 2026-12-31)
+            // the ring itself under the row, so that he sees at a glance what fills his phone and goes in to remove
+            // it; smaller than on the page inside, for the settings are long (both asked 2026-12-31)
             if (s.ready && parts.isNotEmpty)
               Semantics(
                 button: true,
@@ -85,7 +85,7 @@ class _StorageTileState extends State<StorageTile> {
                   behavior: HitTestBehavior.opaque,
                   onTap: open,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
                     child: Center(
                       child: AbsorbPointer(
                         child: _Ring(
@@ -94,6 +94,7 @@ class _StorageTileState extends State<StorageTile> {
                           onTap: (_) {},
                           size: sizeText(s.total),
                           ground: Theme.of(context).colorScheme.surface,
+                          side: math.min(MediaQuery.sizeOf(context).width * 0.36, 150),
                         ),
                       ),
                     ),
@@ -496,7 +497,10 @@ class _Ring extends StatefulWidget {
 
   /// What lies under the ring, shown between its slices and in its middle; the page's own ground when not given.
   final Color? ground;
-  const _Ring({required this.parts, required this.touched, required this.onTap, required this.size, this.name, this.ground});
+
+  /// How wide the ring is; the page's own large one when not given.
+  final double? side;
+  const _Ring({required this.parts, required this.touched, required this.onTap, required this.size, this.name, this.ground, this.side});
   @override
   State<_Ring> createState() => _RingState();
 }
@@ -532,7 +536,7 @@ class _RingState extends State<_Ring> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final side = math.min(MediaQuery.sizeOf(context).width * 0.56, 250.0);
+    final side = widget.side ?? math.min(MediaQuery.sizeOf(context).width * 0.56, 250.0);
     final ground = widget.ground ?? Theme.of(context).scaffoldBackgroundColor;
     final ink = Theme.of(context).colorScheme.onSurface;
     final shown = _shown;
@@ -621,12 +625,13 @@ class _RingPaint extends CustomPainter {
         }
       }
       canvas.restore();
-      if (sweep > 0.44 && t > 0.75) {
+      // a share is written only where it has room
+      if (sweep > (big < 90 ? 0.8 : 0.44) && t > 0.75) {
         final mid = a + sweep / 2;
         final tp = TextPainter(
           text: TextSpan(
               text: _pct(v),
-              style: TextStyle(fontFamily: font, fontSize: math.min(big * 0.135, 8 + sweep * 9), fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: (t - 0.75) * 4 * (faded ? 0.6 : 1)))),
+              style: TextStyle(fontFamily: font, fontSize: math.min(big < 90 ? 10.5 : big * 0.135, 8 + sweep * 9), fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: (t - 0.75) * 4 * (faded ? 0.6 : 1)))),
           textDirection: TextDirection.ltr,
         )..layout();
         tp.paint(canvas, c + Offset(math.cos(mid), math.sin(mid)) * ((r + hole) / 2) - Offset(tp.width / 2, tp.height / 2));
