@@ -372,6 +372,27 @@ if DO == 'submit':
     for i in items:  # a version sent back by the reviewer goes again once what he asked for is marked as mended
         if i['attributes'].get('state') == 'REJECTED':
             ok(api('PATCH', f"/v1/reviewSubmissionItems/{i['id']}", {'data': {'type': 'reviewSubmissionItems', 'id': i['id'], 'attributes': {'resolved': True}}}), 'what the reviewer asked for is marked as mended')
+    if e.get('WITH_SUPPORT') == '1':
+        # the first articles for sale go in the same request as the version (Apple's rule): each one's draft is an item of it
+        have = {((x.get('relationships') or {}).get('inAppPurchaseVersion') or {}).get('data', {}).get('id')
+                for x in api('GET', f"/v1/reviewSubmissions/{sub['id']}/items?include=inAppPurchaseVersion&limit=200").get('data', []) if ((x.get('relationships') or {}).get('inAppPurchaseVersion') or {}).get('data')}
+        left = 0
+        for p in api('GET', f'/v1/apps/{aid}/inAppPurchasesV2?limit=200').get('data', []):
+            if not p['attributes']['productId'].startswith('tibyan_support_') or p['attributes'].get('state') == 'APPROVED':
+                continue
+            dv = next((x for x in api('GET', f"/v2/inAppPurchases/{p['id']}/versions?limit=20").get('data', [])
+                       if x['attributes'].get('state') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'READY_FOR_REVIEW')), None)
+            if dv and dv['id'] in have:
+                continue
+            good = bool(dv) and ok(api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+                'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
+                'inAppPurchaseVersion': {'data': {'type': 'inAppPurchaseVersions', 'id': dv['id']}}}}}), p['attributes']['productId'] + ' added to the request')
+            if not dv:
+                print('FAILED: no draft of', p['attributes']['productId'])
+            left += not good
+        if left:
+            print('FAILED: not sent, %d articles are not in the request' % left)
+            sys.exit(0)
     for k in range(20):  # the pictures just uploaded take Apple some minutes to make ready
         r = api('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}})
         if 'data' in r or 'try again later' not in str(r.get('msg')):

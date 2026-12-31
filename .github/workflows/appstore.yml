@@ -15,6 +15,9 @@ on:
       drop_tv:
         description: set aside the unsent Apple TV page before sending (1)
         required: false
+      with_support:
+        description: the support amounts go in the same request (1)
+        required: false
 
 jobs:
   page:
@@ -28,6 +31,7 @@ jobs:
       MIN_BUILD: ${{ inputs.min_build }}
       NEW_VERSION: ${{ inputs.new_version }}
       DROP_TV: ${{ inputs.drop_tv }}
+      WITH_SUPPORT: ${{ inputs.with_support }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
