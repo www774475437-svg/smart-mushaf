@@ -1,4 +1,4 @@
-Tibyan Al-Quran is a Quran reader and memorization aid: the Quran, tafsir, recitations, a recitation check, adhkar and prayer times. No account is needed for any of these.
+A Quran reader and memorization aid: the Quran, tafsir, recitations, a recitation check, adhkar, prayer times. No account is needed for these.
 
 HOW TO USE
 1. The app opens on the Quran. Swipe to turn pages; tap once to show or hide the bars.
@@ -8,29 +8,34 @@ HOW TO USE
 
 UMRAH CONTEST ("الجوائز" tab)
 - A free contest run and paid for by the developer alone. Apple is not a sponsor and is not involved; the rules in the app say so.
-- The official rules are in the app: "الجوائز" tab > the "الجوائز" segment > the cards "السحب" (draw) and "شروط المسابقة" (terms): who may take part, no purchase needed, the last day (27 February 2027), the three prizes (a full Umrah, an Umrah visa, 100 US dollars), how winners are chosen (a draw among those who reached the entry score) and when they are announced (1 March 2027, 9:00 pm Makkah time).
-- A reader signs in, registers a name (country optional) and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked. Winners are written to inside the app.
+- The official rules are in the app: "الجوائز" tab > the "الجوائز" segment > the cards "السحب" (draw) and "شروط المسابقة" (terms): who may take part, no purchase needed, the last day (27 February 2027), the three prizes (a full Umrah, an Umrah visa, 100 US dollars), the draw among those who reached the entry score, and its date (1 March 2027).
+- A reader signs in, registers a name and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked. 
 
 ACCOUNT AND USER CONTENT ("درر")
 - Readers publish short sourced quotes from the Quran and the books in the app, and may write in one forum page.
-- Sign-in is optional: Sign in with Apple and Google (Settings > "الحساب والنسخ"). Any Apple ID works; no demo account is needed.
+- Sign-in is optional: Sign in with Apple and Google (Settings > "الحساب والنسخ"). No demo account is needed.
 - Terms (no tolerance for objectionable content or abusive users) are accepted before the first sign-in.
 - Report: the "..." menu on every quote ("بلّغ عن الدرّة") and on forum messages ("بلاغ"). Block: the same menus ("احجب"). Offending content is removed and its user banned within 24 hours.
 - Account deletion in the app: Settings > "الحساب والنسخ" > "حذف الحساب". Contact: https://t.me/alhsaar4
 
 TEACHERS' CIRCLES ("المقرأة")
-- A directory of Quran teachers with a follow button (asks for sign-in).
-- Enrolment is closed in this version: "اشترك" only answers "الاشتراك يُفتح قريبًا" (opening soon). Nothing in the app can be bought, and no content is locked.
-- "معي رمز دعوة": a 6-digit code we give by hand, used once, for a teacher or a student we invited.
+- A directory of Quran teachers to follow (asks for sign-in).
+- Enrolment is closed in this version: "اشترك" only answers "الاشتراك يُفتح قريبًا" (opening soon). No content in the app is locked.
+- "معي رمز دعوة": a 6-digit code for a teacher or student we invited.
 
 EXTERNAL SERVICES
 - Audio and texts: everyayah.com, mp3quran.net, islamhouse.com, api.alquran.cloud, jsDelivr/GitHub.
 - Accounts, quotes, backup and the contest: Google Firebase.
-- "اسأل تبيان" (Ask Tibyan, a card in "تصفح", marked experimental): the typed question goes to our own server (a Cloudflare Worker), which gets the answer from Google Gemini or Cloudflare Workers AI; the meaning of a verse is quoted from the tafsir books in the app. Conversations stay on the device.
-- On an unexpected error a short technical report (error text, app version, device model) goes to our Firestore. For the contest each phone is counted once by a device mark.
+- "اسأل تبيان" (Ask Tibyan, a card in "تصفح", marked experimental): the typed question goes to our own server (Cloudflare), which uses Google Gemini or Cloudflare Workers AI; the meaning of a verse is quoted from the tafsir books in the app. Conversations stay on the device.
+- On an error a short technical report (text, version, device model) goes to our Firestore. For the contest each phone is counted once by a device mark.
 - Prayer times are calculated on the device; location is used only for that and the qibla.
-- Usage totals: days of use, minutes of reading and listening, recitation checks, phone model and app version go to our own Firestore under a random number made on the phone (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" turns it off and erases it. 
-- No third-party analytics, no advertising, no tracking. No payment can be made in this version.
+- Usage totals (days, minutes of reading and listening, recitation checks, phone model, app version) go to our own Firestore under a random number (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" turns it off and erases it.
+- No third-party analytics, no advertising, no tracking.
 
-The app is free, with no in-app purchases. Not offered in mainland China.
+SUPPORT THE APP ("ادعم التطبيق")
+- New in this version: an optional one-time tip to the developer by In-App Purchase (consumable, tibyan_support_2 to _700). It unlocks nothing: every feature is free.
+- Where: Settings (last group) > "ادعم التطبيق", or Browse > "المزيد" (More) > "ادعم التطبيق".
+- Not a charity donation; no effect on the contest. The amount, and a name or message if he writes one, are kept in our Firestore.
+
+The app is free. Not offered in mainland China.
 PERMISSIONS: Microphone (recitation check only). Location (optional). Photos (optional: profile picture). Background audio.
