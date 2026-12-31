@@ -26,7 +26,11 @@ import 'ui/kutub.dart';
 import 'ui/common.dart';
 import 'ui/books.dart' show showRiwayaChoice;
 import 'ui/hifz_method.dart';
-import 'ui/library.dart' show BookReadScreen;
+import 'ui/library.dart' show BookReadScreen, TafsirBookScreen;
+import 'ui/kalima.dart' show KalimaScreen;
+import 'ui/arena.dart' show ArenaScreen;
+import 'ui/kids.dart' show KidsMap;
+import 'services/kids.dart' show KidsStore;
 import 'ui/more_screen.dart';
 import 'ui/player.dart';
 import 'ui/reader.dart' show showReadingOptions;
@@ -564,6 +568,34 @@ class Demo {
         show(kTabDurar);
         await wait(5000);
       });
+      // ---- added 2026-12-31: more places for the store pictures (he asked for more after the first one) ----
+      await still('16_kalima', () async {
+        await open(const KalimaScreen());
+        await wait(8000);
+      });
+      home();
+      await still('17_book', () async {
+        AppSettings.I.setNum('bkLeaf_saadi', -1);
+        AppSettings.I.setNum('bkAt_saadi', 1);
+        await open(TafsirBookScreen(t: TafsirService.I.byId('saadi')));
+        await wait(7000);
+      });
+      home();
+      await still('18_arena', () async {
+        await open(const ArenaScreen());
+        await wait(7000);
+      });
+      home();
+      // the children's road: kept as a bare still only; it enters the store pictures when he opens it in the stores
+      await still('20_kids', () async {
+        KidsStore.debugOn = true;
+        await KidsStore.I.load();
+        KidsStore.I.introSeen = true;
+        await open(const KidsMap());
+        await wait(6000);
+      });
+      KidsStore.debugOn = false;
+      home();
       // ---- the pages that set the app apart ----
       await still('13_tafsir', () async {
         AppSettings.I.setNum('bkAt_muyassar', 1);

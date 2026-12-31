@@ -34,6 +34,7 @@ import 'surah_share.dart' show ShareSurahScreen;
 import 'chroma_page.dart' show ChromaName;
 import 'watch_card.dart' show FloatingWatch;
 import 'reciter_sheet.dart';
+import 'reciters_screen.dart' show ReciterStar;
 import 'repeat_sheet.dart';
 import 'watch_kit.dart';
 
@@ -619,6 +620,8 @@ class _Listen extends StatelessWidget {
           WayMark(color: acc, size: 16, press: true),
           Flexible(child: WaitText(pct: true, align: TextAlign.center, style: TextStyle(fontSize: 13, color: acc, fontWeight: FontWeight.w700))),
         ]),
+        // under it the reciter's star, the same as in his row: pressed, he is one of his own and heads the lists
+        if (a.customTitle == null) Center(child: ReciterStar(r.id, size: 23, width: 48, height: 34)),
         AnimatedSize(
           duration: const Duration(milliseconds: 220),
           child: a.waiting
@@ -1559,6 +1562,9 @@ class _WatchFullState extends State<_WatchFull> {
           onSettings: () => setState(() => _side = 'settings'),
           onTafsir: () => setState(() => _side = 'tafsir'),
         ),
+        // a touch on the video beside the open pane closes it (the tafsir and the settings alike)
+        if (_side != null)
+          Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setState(() => _side = null))),
         // the settings or the tafsir, in a pane of glass at the side, the video going on beside it
         AnimatedPositionedDirectional(
           duration: const Duration(milliseconds: 320),

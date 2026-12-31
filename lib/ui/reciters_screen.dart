@@ -120,20 +120,7 @@ class ReciterRow extends StatelessWidget {
         small('الاستماع والتنزيل', Sf.download_for_offline_outlined, onDownload),
         // between the two: his star. A reciter he stars goes up to the head of the list, and the star stays here,
         // filled (asked 2026-12-31)
-        ListenableBuilder(
-          listenable: AppSettings.I,
-          builder: (context, _) {
-            final on = favReciterIds().contains(r.id);
-            return mini(
-              on ? 'إزالة من المفضّلين' : 'إضافة إلى المفضّلين',
-              Icon(on ? Sf.star_rounded : Sf.star_border_rounded, size: 24, color: on ? const Color(0xFFC9A24A) : const Color(0xFFC9A24A).withValues(alpha: 0.8)),
-              () {
-                toggleFavReciter(r.id);
-                toast(context, tr(on ? 'أُزيل من المفضّلين' : 'أُضيف إلى المفضّلين، وصعد إلى أعلى القائمة'));
-              },
-            );
-          },
-        ),
+        ReciterStar(r.id),
         small('صفحة القارئ', Sf.info_outline_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r)))),
         if (r.custom) small('حذف', Sf.delete_outline_rounded, () => Reciters.I.removeCustom(r.id)),
       ]),
@@ -379,6 +366,40 @@ class _AllTabState extends State<_AllTab> {
         if (it is! Reciter) return widget.head(it as String);
         // a run of reciters is one card: round at its first row and at its last
         return ReciterCardRow(first: i == 1 || items[i - 2] is! Reciter, last: i == items.length || items[i] is! Reciter, child: widget.tile(it));
+      },
+    );
+  }
+}
+
+/// The star of a reciter, as it stands in his row: hollow until pressed, then filled, and he goes to the head of the
+/// lists. The same mark wherever a reciter is shown with a place for it (the rows, and under the Wi-Fi mark of the
+/// large player).
+class ReciterStar extends StatelessWidget {
+  final String id;
+  final double size;
+  final double width, height;
+  const ReciterStar(this.id, {super.key, this.size = 24, this.width = 32, this.height = 44});
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.I,
+      builder: (context, _) {
+        final on = favReciterIds().contains(id);
+        return Tooltip(
+          message: tr(on ? 'إزالة من المفضّلين' : 'إضافة إلى المفضّلين'),
+          child: InkResponse(
+            radius: 22,
+            onTap: () {
+              toggleFavReciter(id);
+              toast(context, tr(on ? 'أُزيل من المفضّلين' : 'أُضيف إلى المفضّلين، وصعد إلى أعلى القائمة'));
+            },
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: Center(child: Icon(on ? Sf.star_rounded : Sf.star_border_rounded, size: size, color: on ? const Color(0xFFC9A24A) : const Color(0xFFC9A24A).withValues(alpha: 0.8))),
+            ),
+          ),
+        );
       },
     );
   }

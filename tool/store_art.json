@@ -2,13 +2,41 @@
  {
   "shot": "02_tasmee",
   "title": "سمّع حفظك بصوتك والتطبيق يكشف أخطاءك",
-  "back": "01_mushaf"
+  "back": "01_mushaf",
+  "pad": true
+ },
+ {
+  "shot": "16_kalima",
+  "title": "غريب القرآن موضَّحًا بالصور كلمةً كلمة",
+  "back": "03_browse"
+ },
+ {
+  "shot": "09_durar",
+  "title": "«درر»: فوائد القرّاء من القرآن وكتب العلم",
+  "back": "03_browse"
  },
  {
   "shot": "10_night",
   "title": "وضع داكن يريح عينك",
   "back": "11_night_browse",
+  "dark": true,
+  "pad": true
+ },
+ {
+  "shot": "17_book",
+  "title": "كتب التفسير تقرؤها كتابًا وتقلّب صفحاتها",
+  "back": "06_library"
+ },
+ {
+  "shot": "12_watch",
+  "title": "شاهد الآية وتفسيرها والقارئ يتلو",
+  "back": "05_listen",
   "dark": true
+ },
+ {
+  "shot": "18_arena",
+  "title": "ميدان الحفظ: صفحة كل يوم مع الحفّاظ",
+  "back": "03_browse"
  },
  {
   "shot": "03_browse",
@@ -16,10 +44,9 @@
   "back": "05_listen"
  },
  {
-  "shot": "12_watch",
-  "title": "شاهد الآية وتفسيرها والقارئ يتلو",
-  "back": "05_listen",
-  "dark": true
+  "shot": "05_listen",
+  "title": "استمع إلى كبار القرّاء بتلاوة متصلة",
+  "back": "06_library"
  },
  {
   "shot": "01_mushaf",
@@ -29,11 +56,6 @@
  {
   "shot": "13_tafsir",
   "title": "كل آية وتحتها تفسيرها أو ترجمتها",
-  "back": "06_library"
- },
- {
-  "shot": "05_listen",
-  "title": "استمع إلى كبار القرّاء بتلاوة متصلة",
   "back": "06_library"
  },
  {
@@ -55,11 +77,6 @@
   "shot": "04_ayah",
   "title": "اضغط على الآية: تفسير وتلاوة",
   "back": "01_mushaf"
- },
- {
-  "shot": "09_durar",
-  "title": "«درر»: فوائد القرّاء من القرآن وكتب العلم",
-  "back": "03_browse"
  },
  {
   "shot": "08_adhkar",

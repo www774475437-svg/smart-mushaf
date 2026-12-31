@@ -11,6 +11,10 @@ BOLD = os.environ.get('BOLD', 'assets/fonts/Tajawal-Bold.ttf')
 ICON = os.environ.get('ICON', 'assets/images/logo.png')
 PAD = PRE.startswith('ipad')
 items = json.load(open('tool/store_art.json', encoding='utf-8'))
+# the tablets keep two pictures only, a light one and a dark one (he asked 2026-12-31: «والآيباد واللوحي تكفي صورتين،
+# داكن والعادي»): those marked "pad" in the list. The phones keep the whole list.
+if PAD:
+    items = [it for it in items if it.get('pad')]
 os.makedirs(OUT, exist_ok=True)
 TITLES = json.load(open(os.environ['TITLES'], encoding='utf-8')) if os.environ.get('TITLES') else None
 DIRN, LNG = os.environ.get('DIRN', 'rtl'), os.environ.get('LNG', 'ar')

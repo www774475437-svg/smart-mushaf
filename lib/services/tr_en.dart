@@ -3227,4 +3227,10 @@ const Map<String, String> kEnMore = {
   'ألغِ تثبيتها من أعلى «درر»': 'Unpin it from the top of Durar',
   'أُضيف إلى المفضّلين، وصعد إلى أعلى القائمة': 'Added to favourites and moved to the top of the list',
   'المفضّلون': 'Favourites',
+  'كالكتاب': 'As a book',
+  'نص متصل': 'Running text',
+  'المسابقة': 'Contest',
+  'ضغطوا رابطك': 'Pressed your link',
+  'أعطال': 'Faults',
+  'م': 'PM',
 };
