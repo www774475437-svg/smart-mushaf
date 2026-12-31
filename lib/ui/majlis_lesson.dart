@@ -591,7 +591,7 @@ class _LessonScreenState extends State<LessonScreen> {
 
   Future<void> _again(int page) async {
     TasmeeScreen.lastDone = false;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true, onePage: true)));
     if (!TasmeeScreen.lastDone || !mounted) return;
     setState(() => _did++);
     (await SharedPreferences.getInstance()).setInt(_k, _did);

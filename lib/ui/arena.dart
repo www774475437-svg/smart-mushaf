@@ -104,7 +104,7 @@ String _triesText(int a) => a <= 1 ? 'من المحاولة الأولى' : (a =
 Future<void> startArena(BuildContext context) async {
   final page = arenaPage();
   final before = DateTime.now().millisecondsSinceEpoch;
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true)));
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true, onePage: true)));
   final r = TasmeeScreen.lastResult;
   if (r == null || r.$3 < before || r.$1 + r.$2 == 0) return;
   final all = TasmeeScreen.lastWords > r.$1 + r.$2 ? TasmeeScreen.lastWords : r.$1 + r.$2;

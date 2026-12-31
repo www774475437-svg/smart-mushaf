@@ -9,11 +9,15 @@ import '../data/surah_names.dart';
 
 /// «وضع الأطفال»: a road of small stages, from shapes and letters to memorising the Quran.
 ///
-/// It is only in the builds he tries himself on the iPhone (TestFlight). A build made for the stores
-/// (--dart-define=STORE=1) carries no door to it, and neither does Android until he says it is complete.
-/// The version sent to App Review must therefore be a store build.
+/// Open on the phones, iPhone and Android, the stores' builds too (he said so on 2026-12-31; until then it was in
+/// TestFlight alone). A parent opens it and locks it with his code; the app itself stays an app for adults.
 const bool _storeBuild = String.fromEnvironment('STORE') == '1' || bool.fromEnvironment('STORE');
-bool get kKidsOn => KidsStore.debugOn || (!_storeBuild && defaultTargetPlatform == TargetPlatform.iOS);
+bool get kKidsOn =>
+    KidsStore.debugOn || (!kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android));
+
+/// Whether the child's few numbers (stages, stars, minutes) go to the developer with the day's paper. Only in his own
+/// trial builds: from the stores' builds nothing of a child's leaves the phone.
+bool get kKidsSends => KidsStore.debugOn || !_storeBuild;
 
 /// A letter of the alphabet: its shape and its name.
 class KidLetter {

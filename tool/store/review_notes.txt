@@ -11,6 +11,11 @@ UMRAH CONTEST ("الجوائز" tab)
 - The official rules are in the app: "الجوائز" tab > the "الجوائز" segment > the cards "السحب" (draw) and "شروط المسابقة" (terms): who may take part, no purchase needed, the last day (27 February 2027), the three prizes (a full Umrah, an Umrah visa, 100 US dollars), the draw among those who reached the entry score, and its date (1 March 2027).
 - A reader signs in, registers a name and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked. 
 
+LEARNING ROAD FOR A CHILD, OPENED BY A PARENT ("وضع الأطفال")
+- New in this version. Where: "تصفح" (Browse), the card under the tools. The app itself is for a general, adult audience and is not in the Kids Category; a parent may open this section for a child: shapes, letters, short words, then memorizing.
+- The parent sets a code there ("وليّ الأمر"); then the child cannot leave to the rest of the app without it. Inside it there are no links out, no purchases, no community content and no chat.
+- Nothing about the child is sent from the device: his name, stages and voice stay on it.
+
 ACCOUNT AND USER CONTENT ("درر")
 - Readers publish short sourced quotes from the Quran and the books in the app, and may write in one forum page.
 - Sign-in is optional: Sign in with Apple and Google (Settings > "الحساب والنسخ"). No demo account is needed.
@@ -29,7 +34,7 @@ EXTERNAL SERVICES
 - "اسأل تبيان" (Ask Tibyan, a card in "تصفح", marked experimental): the typed question goes to our own server (Cloudflare), which uses Google Gemini or Cloudflare Workers AI; the meaning of a verse is quoted from the tafsir books in the app. Conversations stay on the device.
 - On an error a short technical report (text, version, device model) goes to our Firestore. For the contest each phone is counted once by a device mark.
 - Location is used only on the device, for prayer times and the qibla.
-- Usage totals (days, minutes of reading and listening, recitation checks, phone model, app version) go to our own Firestore under a random number (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" turns it off and erases it.
+- Usage totals (days, times opened, minutes of reading and listening, recitation checks, phone model, app version) go to our own Firestore under a random number (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" turns it off and erases it.
 - No third-party analytics, no advertising, no tracking.
 
 SUPPORT THE APP ("ادعم التطبيق")

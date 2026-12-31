@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
@@ -37,6 +38,9 @@ class TasmeeScreen extends StatefulWidget implements WholePage, TurnsPages {
   /// For the pictures taken of the app's pages only: the page as it stands while he recites.
   static bool peekOn = false;
 
+  /// With it, for the tests only: what the microphone would have heard, as if it was said.
+  static void Function(String)? peekHear;
+
   /// With it, for the pictures only: how many words of the page he has read, those read wrong and those he was told.
   static (int, Set<int>, Set<int>)? peekRead;
 
@@ -56,10 +60,14 @@ class TasmeeScreen extends StatefulWidget implements WholePage, TurnsPages {
   /// the whole page is the first way and reciting ayah by ayah is one press away.
   final bool verseTabs;
 
+  /// This one page is what was asked (the arena's page of the day, the page the sheikh set): it ends at its end, and
+  /// the next page does not open by itself.
+  final bool onePage;
+
   /// Opened from the mushaf's own page: leaving it, the mushaf stands at the page he ended at.
   final bool fromMushaf;
   const TasmeeScreen(
-      {super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false, this.verseTabs = false, this.fromMushaf = false});
+      {super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false, this.verseTabs = false, this.fromMushaf = false, this.onePage = false});
 
   /// The page he ended at, told to the mushaf under this one as he leaves.
   static final ValueNotifier<int?> left = ValueNotifier<int?>(null);
@@ -337,7 +345,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   @override
   void initState() {
     super.initState();
-    if (TasmeeScreen.peekOn) on = true;
+    if (TasmeeScreen.peekOn) {
+      on = true;
+      TasmeeScreen.peekHear = (t) {
+        if (mounted) _consume([for (final w in t.split(' ')) if (normalizeAr(w).isNotEmpty) normalizeAr(w)]);
+      };
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _tour < 0) _tip();
     });
@@ -1155,7 +1168,19 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       _summary(done: true);
       return;
     }
-    if (AppSettings.I.tasAutoNext && on && page < 604) {
+    if (_nextByItself && on && page < 604) {
+      if (AppSettings.I.tasNextSecs > 0) {
+        // the next page opens under the summary and is listened to at once, so that no word of it is lost while the
+        // summary is before him; the summary goes by itself when its time is over and he has gone on reciting
+        final was = page;
+        _go(1);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _listen();
+          _summary(done: true, onward: was);
+        });
+        return;
+      }
       toast(context, wrong == 0 ? 'أحسنت! أتممت الصفحة بلا أخطاء' : 'أتممت الصفحة • ${ar(wrong)} كلمة تحتاج مراجعة');
       _go(1);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1165,6 +1190,23 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     }
     _stopAll();
     _summary(done: true);
+  }
+
+  BuildContext? _sumCtx; // the summary that stands open now
+
+  bool get _nextByItself => AppSettings.I.tasAutoNext && !widget.onePage;
+
+  /// The microphone closes, with what waits on it, and nothing else changes.
+  Future<void> _hush() async {
+    if (!on) return;
+    on = false;
+    _anchored = false;
+    if (_offline) {
+      await OfflineAsr.I.pause();
+    } else {
+      await _stt.stop();
+    }
+    if (mounted) setState(() => listening = false);
   }
 
   /// Adds the page as it stands to the session's totals (once: the page is left right after).
@@ -1192,8 +1234,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   }
 
   /// What happened in this session: how much was right, what went wrong and where.
-  void _summary({bool done = false}) {
+  ///
+  /// [onward]: the page he has just finished, while the next one is already open and heard under the summary.
+  void _summary({bool done = false, int? onward}) {
     if (widget.follow || !mounted) return;
+    // one summary at a time: one left open from the page before goes before the next comes
+    final open = _sumCtx;
+    if (open != null && open.mounted) Navigator.of(open).pop();
+    _sumCtx = null;
     _foldKept();
     var ok = _sOk, red = _sRed, hint = _sHint, tk = _sTk, skip = _sSkip;
     final by = <int, List<String>>{for (final e in _sWords.entries) e.key: List.of(e.value)};
@@ -1220,7 +1268,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final q = QuranData.I;
     final mins = DateTime.now().difference(_began).inMinutes;
     final pages = _sPages, slips = Map<int, int>.of(_slips);
-    if (done) _newSession(); // what comes next is a new session
+    // what comes next is a new session, unless he is going on: then it is the same one, and its last summary has it all
+    if (done && onward == null) _newSession();
     final dark = Theme.of(context).brightness == Brightness.dark;
     final ink = dark ? Colors.white : const Color(0xFF1B1B1D);
     showModalBottomSheet<void>(
@@ -1228,6 +1277,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (c) {
+        _sumCtx = c;
         Widget tile(String n, String label, Color color, IconData icon) => Expanded(
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -1274,7 +1324,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 Center(child: Text(tr('ملخص التسميع'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
                 Center(
                   child: Text(
-                    '${widget.rangeName ?? 'صفحة ${ar(page)}'}${pages > 1 ? ' • ${ar(pages)} صفحات' : ''}${mins > 0 ? ' • ${ar(mins)} دقيقة' : ''}',
+                    '${widget.rangeName ?? 'صفحة ${ar(onward ?? page)}'}${pages > 1 ? ' • ${ar(pages)} صفحات' : ''}${mins > 0 ? ' • ${ar(mins)} دقيقة' : ''}',
                     style: const TextStyle(fontSize: 12.5, color: kGoldDeep),
                   ),
                 ),
@@ -1396,6 +1446,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     icon: const Icon(Sf.rule_rounded, size: 19),
                     label: Text(tr('راجع أخطائي الآن'), style: const TextStyle(fontWeight: FontWeight.w800)),
                   ),
+                if (onward != null)
+                  _Onward(
+                    secs: AppSettings.I.tasNextSecs,
+                    // two words of the next page heard right (or he went to another place himself): he is going on
+                    going: () => mounted && on && (page != onward + 1 || state.values.where((v) => v == 1).length >= 2),
+                    leave: () {
+                      if (c.mounted) Navigator.pop(c);
+                    },
+                    // a minute with nothing recited: the microphone is not left open, and the summary stays
+                    quiet: _hush,
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                   child: Row(children: [
@@ -1407,6 +1468,13 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           // the page may have gone while its summary stood open over another (seen on 2026.12.100)
                           if (!mounted) return;
                           _newSession();
+                          if (onward != null) {
+                            // the next page was already open under this one: back to the page he asked for
+                            _hush();
+                            _go(onward - page);
+                            _kept.clear();
+                            return;
+                          }
                           setState(_build);
                         },
                         icon: const Icon(Sf.restart_alt_rounded, size: 20),
@@ -1419,7 +1487,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), padding: const EdgeInsets.symmetric(vertical: 12)),
                         onPressed: () {
                           Navigator.pop(c);
-                          if (done && widget.toG == null) _go(1);
+                          if (done && widget.toG == null && onward == null) _go(1);
                         },
                         icon: Icon(done && widget.toG == null ? Sf.chevron_left_rounded : Sf.check_rounded, size: 20),
                         label: Text(done && widget.toG == null ? tr('الصفحة التالية') : 'تم'),
@@ -1432,8 +1500,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         );
       },
     ).then((_) {
-      // a recitation finished well, once he has read its count and closed it
-      if (done && pct >= 90) RateAsk.joy();
+      if (_sumCtx?.mounted != true) _sumCtx = null;
+      // a recitation finished well, once he has read its count and closed it (and never while he is still reciting)
+      if (done && pct >= 90 && onward == null) RateAsk.joy();
     });
   }
 
@@ -1582,7 +1651,29 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         setState(() => _held = null);
                       }),
                   SwitchListTile(dense: true, title: Text(tr('الاهتزاز عند الخطأ')), value: a.tasVibrate, onChanged: (v) => set(() => a.tasVibrate = v)),
-                  SwitchListTile(dense: true, title: Text(tr('الانتقال للصفحة التالية تلقائيًا')), value: a.tasAutoNext, onChanged: (v) => set(() => a.tasAutoNext = v)),
+                  SwitchListTile(
+                      dense: true,
+                      title: Text(tr('الانتقال للصفحة التالية تلقائيًا')),
+                      subtitle: Text(tr('إذا أتممتَ الصفحة ظهر ملخصها مع عدّ تنازلي. فإن واصلتَ القراءة اختفى وحده وتابعك في الصفحة التالية بلا لمس، وإن توقفتَ بقي أمامك.'),
+                          style: const TextStyle(fontSize: 11.5)),
+                      value: a.tasAutoNext,
+                      onChanged: (v) => set(() => a.tasAutoNext = v)),
+                  if (a.tasAutoNext)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('مدة ظهور الملخص'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 6),
+                        Wrap(spacing: 8, runSpacing: 6, children: [
+                          for (final n in const [3, 10, 15, 0])
+                            ChoiceChip(
+                              label: Text(n == 0 ? tr('بلا ملخص') : (n == 3 ? tr('3 ثوانٍ') : (n == 10 ? tr('10 ثوانٍ') : tr('15 ثانية'))), style: const TextStyle(fontSize: 12.5)),
+                              selected: a.tasNextSecs == n,
+                              onSelected: (_) => set(() => a.tasNextSecs = n),
+                            ),
+                        ]),
+                      ]),
+                    ),
                   SwitchListTile(dense: true, title: Text(tr('إظهار ما يسمعه التطبيق')), value: a.tasShowHeard, onChanged: (v) {
                     set(() => a.tasShowHeard = v);
                     setState(() {});
@@ -1665,7 +1756,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final n = page + d;
     if (n < 1 || n > 604) return;
     _stt.cancel();
-    final auto = _offline && on && (widget.follow || widget.toG != null || AppSettings.I.tasAutoNext);
+    final auto = _offline && on && (widget.follow || widget.toG != null || _nextByItself);
     if (_offline && !auto) OfflineAsr.I.pause();
     on = auto;
     setState(() {
@@ -2321,6 +2412,101 @@ class MistakeBody extends StatelessWidget {
           ),
         Text(tr('اضغط أي كلمة ملوّنة في الصفحة لترى ما فيها'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: soft)),
       ]),
+    );
+  }
+}
+
+/// The count under the summary of a finished page: the seconds left, then the summary goes by itself if he is reciting
+/// the next page. If he is not, it stays, and goes as soon as he begins. A touch on it keeps it before him.
+class _Onward extends StatefulWidget {
+  final int secs;
+  final bool Function() going;
+  final VoidCallback leave;
+  final Future<void> Function() quiet;
+  const _Onward({required this.secs, required this.going, required this.leave, required this.quiet});
+  @override
+  State<_Onward> createState() => _OnwardState();
+}
+
+class _OnwardState extends State<_Onward> {
+  Timer? _t;
+  int _ms = 0;
+  bool _stay = false, _still = false, _left = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 250), (_) => _beat());
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  void _beat() {
+    if (!mounted || _left || _stay) return;
+    final before = _n;
+    _ms += 250;
+    if (_n > 0) {
+      if (_n != before) setState(() {});
+      return;
+    }
+    if (widget.going()) {
+      _left = true;
+      _t?.cancel();
+      widget.leave();
+      return;
+    }
+    if (before > 0) setState(() {});
+    if (!_still && _ms > widget.secs * 1000 + 60000) {
+      setState(() => _still = true);
+      widget.quiet();
+    }
+  }
+
+  int get _n => math.max(0, ((widget.secs * 1000 - _ms) / 1000).ceil());
+
+  @override
+  Widget build(BuildContext context) {
+    final b = brownOf(context), soft = softInk(context);
+    final n = _n;
+    final String line = _stay
+        ? 'توقف العدّ، والملخص باقٍ أمامك'
+        : (n > 0 ? 'ننتقل إلى الصفحة التالية إن واصلتَ القراءة' : (_still ? 'توقف الاستماع لأنك لم تقرأ' : 'أكمل القراءة من الصفحة التالية ليختفي الملخص'));
+    return InkWell(
+      onTap: _stay ? null : () => setState(() => _stay = true),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+        child: Row(children: [
+          SizedBox(
+            width: 46,
+            height: 46,
+            child: Stack(alignment: Alignment.center, children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: _stay || n == 0 ? 1 : 1 - (_ms / (widget.secs * 1000)).clamp(0.0, 1.0),
+                  strokeWidth: 3.5,
+                  color: b,
+                  backgroundColor: b.withValues(alpha: 0.15),
+                ),
+              ),
+              if (!_stay && n > 0)
+                Text(ar(n), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: b))
+              else
+                Icon(_stay ? Sf.pause_rounded : Sf.mic_rounded, size: 20, color: b),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr(line), style: const TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w700)),
+              Text(tr('يمكنك تغييرها أو إيقافها من الإعدادات'), style: TextStyle(fontSize: 12, height: 1.6, color: soft)),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }

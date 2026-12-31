@@ -153,8 +153,13 @@ class AppSettings extends ChangeNotifier {
   String get tasPromptReciter => _p.getString('tasPromptReciter') ?? 'ea:Maher_AlMuaiqly_64kbps';
   set tasPromptReciter(String v) => _set('tasPromptReciter', v);
 
-  bool get tasAutoNext => _p.getBool('tasAutoNext') ?? false;
-  set tasAutoNext(bool v) => _set('tasAutoNext', v);
+  /// «الانتقال إلى الصفحة التالية وحده»: on from the start (asked 2026-12-31). The page's summary stands for
+  /// [tasNextSecs] seconds before him, counting down, and goes by itself if he went on reciting. 0: at once and with no
+  /// summary, which is what the older switch did, and so it stays for one who had turned that on.
+  bool get tasAutoNext => _p.getBool('tasNext') ?? true;
+  set tasAutoNext(bool v) => _set('tasNext', v);
+  int get tasNextSecs => _p.getInt('tasNextSecs') ?? (_p.getBool('tasAutoNext') == true ? 0 : 3);
+  set tasNextSecs(int v) => _set('tasNextSecs', v);
 
   /// Open the mushaf at the last page as soon as the app starts.
   /// The bar folds into one circle while the page is scrolled down.

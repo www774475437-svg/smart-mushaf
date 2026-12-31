@@ -3821,3 +3821,14 @@
 مال حقيقي	Real money
 تجربة بلا مال	Trial, no money
 لا شيء هنا.	Nothing here.
+إذا أتممتَ الصفحة ظهر ملخصها مع عدّ تنازلي. فإن واصلتَ القراءة اختفى وحده وتابعك في الصفحة التالية بلا لمس، وإن توقفتَ بقي أمامك.	When you finish a page its summary shows with a countdown. Keep reciting and it goes by itself and follows you on the next page, hands free; stop and it stays.
+مدة ظهور الملخص	How long the summary shows
+بلا ملخص	No summary
+3 ثوانٍ	3 seconds
+10 ثوانٍ	10 seconds
+15 ثانية	15 seconds
+توقف العدّ، والملخص باقٍ أمامك	The count stopped; the summary stays
+ننتقل إلى الصفحة التالية إن واصلتَ القراءة	Going on to the next page if you keep reciting
+توقف الاستماع لأنك لم تقرأ	Listening stopped as nothing was recited
+أكمل القراءة من الصفحة التالية ليختفي الملخص	Recite on from the next page and the summary goes
+يمكنك تغييرها أو إيقافها من الإعدادات	You can change or turn this off in the options

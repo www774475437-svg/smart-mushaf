@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'durar_store.dart';
 import 'err_log.dart';
-import 'kids.dart' show KidsStore, kKidsOn;
+import 'kids.dart' show KidsStore, kKidsOn, kKidsSends;
 import 'settings.dart';
 import 'kept_nums.dart';
 import 'use_time.dart';
@@ -87,7 +87,7 @@ class Readers with WidgetsBindingObserver {
       final t = UseTime.I.totals;
       // the children's mode sends nothing of its own: its few numbers go on this same paper, written once
       Map<String, int>? kid;
-      if (kKidsOn) {
+      if (kKidsOn && kKidsSends) {
         await KidsStore.I.load();
         kid = KidsStore.I.paper;
       }
