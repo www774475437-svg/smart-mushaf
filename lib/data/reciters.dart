@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/lang_pack.dart';
+import 'reciter_surahs.dart';
 
 String pad3(int n) => n.toString().padLeft(3, '0');
 
@@ -31,7 +32,12 @@ class Reciter {
 
   String ayahUrl(int s, int a) => '$base${pad3(s)}${pad3(a)}.mp3';
   String surahUrl(int s) => id == kMukhtasarId ? '${base}ar-${pad3(s)}-mokhtasar-fe-tafceer.mp3' : '$base${pad3(s)}.mp3';
-  bool hasSurah(int s) => surahs == null || surahs!.contains(s);
+  /// Some reciters have not recorded the whole Quran. What MP3Quran's own list says now comes first
+  /// ([Reciters.all]); before it has come, what the app holds.
+  bool hasSurah(int s) {
+    final l = surahs ?? (readId == null || !timed ? null : Reciters.I.listOf(readId!) ?? kPartSurahs[readId]);
+    return l == null || l.contains(s);
+  }
   bool get perAyah => kind == RecKind.ayah;
 
   Map<String, dynamic> toJson() => {
@@ -173,6 +179,21 @@ class Reciters extends ChangeNotifier {
       sub: 'تلاوة متصلة • المصحف المجود', readId: 133);
 
   List<Reciter> all = [];
+  List<Reciter>? _listsOf;
+  Map<int, List<int>> _lists = const {};
+
+  /// The surahs of a reading as MP3Quran's list has them, when that list is on the phone.
+  List<int>? listOf(int read) {
+    if (!identical(_listsOf, all)) {
+      _listsOf = all;
+      _lists = {
+        for (final r in all)
+          if (r.id.startsWith('mq:') && (r.surahs?.isNotEmpty ?? false)) (int.tryParse(r.id.substring(3)) ?? -1): r.surahs!
+      };
+    }
+    return _lists[read];
+  }
+
   List<Reciter> custom = [];
 
   /// Whole-surah recitations with ayah timings: continuous sound + ayah highlight.

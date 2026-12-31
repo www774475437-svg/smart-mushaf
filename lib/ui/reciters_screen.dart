@@ -63,7 +63,7 @@ void reciterWays(BuildContext context, Reciter r, {required VoidCallback onNet})
     onNet: onNet,
     onKeep: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r))),
     onSample: () {
-      final s = r.hasSurah(1) ? 1 : (r.surahs?.first ?? 1);
+      final s = [for (var i = 1; i <= 114; i++) i].firstWhere(r.hasSurah, orElse: () => 1);
       AudioCtl.I.noAsk = true;
       AudioCtl.I.playSurah(s, reciter: r);
       toast(context, 'عيّنة: ${Reciters.I.label(r)} • سورة ${surahName(s)}');
@@ -167,7 +167,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
 
   /// A short hearing of the reciter, without choosing him and without leaving the page.
   void _sample(Reciter r) {
-    final s = r.hasSurah(1) ? 1 : (r.surahs?.first ?? 1);
+    final s = [for (var i = 1; i <= 114; i++) i].firstWhere(r.hasSurah, orElse: () => 1);
     AudioCtl.I.noAsk = true;
     AudioCtl.I.playSurah(s, reciter: r);
     toast(context, 'عيّنة: ${Reciters.I.label(r)} • سورة ${surahName(s)}');
@@ -482,8 +482,9 @@ class ReciterSurahsScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final name = Reciters.I.label(r);
     void play(int s) {
-      Reciters.I.select(r.id);
+      // the surah first: chosen before it, he would be asked for the surah now heard too
       AudioCtl.I.playSurah(s, reciter: r);
+      Reciters.I.select(r.id);
     }
 
     return Scaffold(

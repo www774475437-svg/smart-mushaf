@@ -149,6 +149,16 @@ class WordTiming {
     return null;
   }
 
+  /// The word times of a surah brought to be heard with no network are brought to the phone with it.
+  Future<void> keep(Reciter r, int surah) async {
+    final src = sourceOf(r);
+    if (src == null) return;
+    final key = src.startsWith('align:') ? '$src|$surah' : src;
+    if (_cache.containsKey('$src|$surah')) return;
+    _bring(src, surah);
+    await _loading[key];
+  }
+
   void _bring(String src, int surah) {
     final align = src.startsWith('align:');
     final key = align ? '$src|$surah' : src;

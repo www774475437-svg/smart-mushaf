@@ -15,6 +15,7 @@ import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart' show kLibraryUrl;
+import 'ayah_times.dart';
 import 'settings.dart';
 import 'storage_map.dart';
 import 'surah_dur.dart';
@@ -73,6 +74,8 @@ class AudioCtl extends ChangeNotifier {
   int _begin() {
     _opening = true;
     _heard = 0;
+    _wanted = null;
+    _heldG = null;
     return ++_open;
   }
 
@@ -374,12 +377,31 @@ class AudioCtl extends ChangeNotifier {
     return '$what. حاول مرة أخرى بعد قليل';
   }
 
+  /// Opens a recording for the asking number [k]. When one reciter is chosen upon another, the stopping of the one
+  /// left can reach the player late and cut short the opening of the one asked for: that is no fault of the
+  /// recording, and it is opened again. (Taken for a fault, it left the player closed, with no sound.)
+  Future<Duration?> _load(int k, AudioSource Function() src, {Duration? at, int? index}) async {
+    for (var i = 0;; i++) {
+      try {
+        return await player.setAudioSource(src(), initialPosition: at, initialIndex: index);
+      } on PlayerInterruptedException {
+        if (k != _open || i >= 4) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 60 * (i + 1)));
+        if (k != _open) rethrow;
+      }
+    }
+  }
+
   /// A playing that did not open: nothing is left as if it played, and its true reason is said.
   Future<void> _failed(int k, Object e, String what, void Function() clear) async {
+    // what was asked for is remembered a little: another reciter chosen now takes it up from the same place
+    if (customTitle == null) _wanted = (g: currentG, to: _reqTo, cont: _reqCont, s: surahPlaying, at: DateTime.now());
     _opening = false;
     active = false;
     clear();
     notifyListeners();
+    // the recitation that was being left does not go on sounding behind a player that is closed
+    unawaited(player.stop().catchError((_) {}));
     final w = await _why(e, what);
     if (k != _open) return;
     error = w;
@@ -456,6 +478,11 @@ class AudioCtl extends ChangeNotifier {
   /// Plays ayahs [fromG..toG] with the current reciter.
   /// [reciter]: a recitation for this playing only (the guided memorizing), the chosen one untouched.
   Future<void> playRange(int fromG, int toG, {bool continueAfter = false, bool forceAyah = false, Reciter? reciter}) async {
+    // asked for from a reciter who has not recorded this surah: it is said, and whatever plays goes on
+    {
+      final a = reciter ?? Reciters.I.current;
+      if (a.timed && !forceAyah && !a.hasSurah(QuranData.I.ayahs[fromG].s)) return _lacks();
+    }
     customTitle = null;
     _selId = Reciters.I.currentId;
     _reqTo = toG;
@@ -466,7 +493,7 @@ class AudioCtl extends ChangeNotifier {
       final t = Reciters.I.timedFor(r);
       final s = QuranData.I.ayahs[fromG].s;
       // unless what he brought to his phone is this one, ayah by ayah: that is what plays, with no network
-      if (t != null && (!isSurahDownloaded(r, s) || isSurahDownloaded(t, s))) {
+      if (t != null && t.hasSurah(s) && (!isSurahDownloaded(r, s) || isSurahDownloaded(t, s))) {
         await _playTimed(t, fromG, toG, continueAfter, fallback: true);
         return;
       }
@@ -520,7 +547,8 @@ class AudioCtl extends ChangeNotifier {
       await player.stop();
       await player.setLoopMode(rng == 0 ? LoopMode.all : LoopMode.off);
       await player.setSpeed(st.speed);
-      await player.setAudioSource(ConcatenatingAudioSource(children: children), initialIndex: 0);
+      if (k != _open) return;
+      await _load(k, () => ConcatenatingAudioSource(children: children), index: 0);
       if (k != _open) return;
       _opening = false;
       player.play();
@@ -534,12 +562,8 @@ class AudioCtl extends ChangeNotifier {
     final r = reciter ?? Reciters.I.current;
     _selId = r.id;
     final q = QuranData.I;
+    if (!r.hasSurah(s)) return _lacks();
     error = null;
-    if (!r.hasSurah(s)) {
-      error = 'هذه السورة غير متوفرة بصوت هذا القارئ';
-      notifyListeners();
-      return;
-    }
     if (r.perAyah || r.timed) {
       if (reciter != null && Reciters.I.currentId != r.id) Reciters.I.select(r.id);
       await playRange(q.surahStart[s], q.surahEndG(s), continueAfter: true);
@@ -559,7 +583,8 @@ class AudioCtl extends ChangeNotifier {
       await player.stop();
       await player.setLoopMode(AppSettings.I.repeatRange == 0 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(AppSettings.I.speed);
-      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: WordTiming.I.has(r), fromNet: _loose(r)));
+      if (k != _open) return;
+      final len = await _load(k, () => _src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: WordTiming.I.has(r), fromNet: _loose(r)));
       if (len != null) SurahDur.I.record(r, s, len);
       if (k != _open) return;
       _opening = false;
@@ -611,6 +636,9 @@ class AudioCtl extends ChangeNotifier {
         return null;
       }
     }
+    // the times of all the reciters are inside the app: nothing is asked of the network for them
+    final inside = await AyahTimes.of(r.readId, s);
+    if (inside != null) return _timingCache[key] = inside;
     File? f;
     if (_docs.isNotEmpty) f = File('$_docs/timing_${_safe(r.id)}_$s.json');
     List<List<int>>? read(String body) {
@@ -686,7 +714,13 @@ class AudioCtl extends ChangeNotifier {
       await playRange(fromG, toG, continueAfter: continueAfter, forceAyah: true);
       return;
     }
+    if (t == null) _heldG = fromG;
     if (kept) return _playKept(r, s, k);
+    // no one has timed this surah of his: asked for to its end, it is heard whole, without the light on its ayahs
+    if (t == null && a2 >= q.surahCount[s]) {
+      _maybeAsk(r, s, continueAfter);
+      return _playKept(r, s, k);
+    }
     if (t == null) {
       await _failed(k, Exception('timing'), 'تعذّر تحميل توقيت الآيات لهذا القارئ', () => currentG = null);
       return;
@@ -713,8 +747,8 @@ class AudioCtl extends ChangeNotifier {
       _timing = null;
       await player.setLoopMode(st.repeatRange == 0 && whole && a1 <= 1 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(st.speed);
-      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: true, fromNet: _loose(r)),
-          initialPosition: Duration(milliseconds: from));
+      if (k != _open) return;
+      final len = await _load(k, () => _src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: true, fromNet: _loose(r)), at: Duration(milliseconds: from));
       if (len != null) SurahDur.I.record(r, s, len);
       if (k != _open) return;
       _opening = false;
@@ -736,7 +770,7 @@ class AudioCtl extends ChangeNotifier {
     }
   }
 
-  /// A surah kept on the phone, from its beginning, without the light that follows its ayahs.
+  /// A surah kept on the phone (or one no one has timed), from its beginning, without the light that follows its ayahs.
   Future<void> _playKept(Reciter r, int s, int k) async {
     _timing = null;
     currentG = null;
@@ -746,7 +780,8 @@ class AudioCtl extends ChangeNotifier {
       await player.stop();
       await player.setLoopMode(AppSettings.I.repeatRange == 0 ? LoopMode.one : LoopMode.off);
       await player.setSpeed(AppSettings.I.speed);
-      final len = await player.setAudioSource(_src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: true, fromNet: false));
+      if (k != _open) return;
+      final len = await _load(k, () => _src(localSurah(r, s), r.surahUrl(s), 'سورة ${surahName(s)}', r.name, precise: true, fromNet: false));
       if (len != null) SurahDur.I.record(r, s, len);
       if (k != _open) return;
       _opening = false;
@@ -907,11 +942,21 @@ class AudioCtl extends ChangeNotifier {
           return;
         }
       } else if (_lastG >= 0 && _lastG < 6235) {
-        final nextG = _lastG + 1;
-        final s = q.ayahs[nextG].s;
-        _auto = true;
-        playRange(nextG, q.surahEndG(s), continueAfter: true);
-        return;
+        var nextG = _lastG + 1;
+        var s = q.ayahs[nextG].s;
+        // a surah the reciter has not recorded is passed over
+        final now = Reciters.I.current;
+        if (now.timed) {
+          while (s <= 114 && !now.hasSurah(s)) {
+            s++;
+            if (s <= 114) nextG = q.surahStart[s];
+          }
+        }
+        if (s <= 114) {
+          _auto = true;
+          playRange(nextG, q.surahEndG(s), continueAfter: true);
+          return;
+        }
       }
     }
     active = false;
@@ -941,8 +986,7 @@ class AudioCtl extends ChangeNotifier {
       await player.stop();
       await player.setLoopMode(LoopMode.off);
       await player.setSpeed(AppSettings.I.speed);
-      Future<void> open(String u) => player
-          .setAudioSource(AudioSource.uri(Uri.parse(u.replaceFirst('http://', 'https://')),
+      Future<void> open(String u) => _load(k, () => AudioSource.uri(Uri.parse(u.replaceFirst('http://', 'https://')),
               tag: MediaItem(id: '${_tagN++}:$u', title: sub, artist: title, album: 'تبيان القرآن', artUri: _art)))
           .timeout(const Duration(seconds: 25));
       try {
@@ -961,6 +1005,23 @@ class AudioCtl extends ChangeNotifier {
     }
   }
 
+  /// The ayah asked for of a surah that is heard whole because no one has timed it: a reciter chosen after
+  /// this one begins from it.
+  int? _heldG;
+
+  /// What was asked for and did not come, and when.
+  ({int? g, int to, bool cont, int? s, DateTime at})? _wanted;
+
+  /// The reciter asked for has not recorded this surah: it is said, and nothing that plays is touched.
+  Future<void> _lacks() async {
+    noAsk = false;
+    _auto = false;
+    error = null;
+    notifyListeners();
+    error = 'هذه السورة غير متوفرة بصوت هذا القارئ';
+    notifyListeners();
+  }
+
   String _selId = '';
   int _reqTo = 0;
   bool _reqCont = false;
@@ -969,9 +1030,31 @@ class AudioCtl extends ChangeNotifier {
   void _onReciterChanged() {
     final id = Reciters.I.currentId;
     if (id == _selId) return;
+    final was = _selId;
     _selId = id;
-    if (!active || customTitle != null) return;
+    if (customTitle != null) return;
     final q = QuranData.I;
+    if (!active) {
+      // the one before him did not open: what was asked for goes on with this one
+      final w = _wanted;
+      if (w == null || DateTime.now().difference(w.at).inMinutes >= 2) return;
+      if (w.g != null) {
+        playRange(w.g!, w.to >= w.g! ? w.to : q.surahEndG(q.ayahs[w.g!].s), continueAfter: w.cont);
+      } else if (w.s != null) {
+        playSurah(w.s!);
+      }
+      return;
+    }
+    // he has not recorded the surah now heard: the voice heard goes on, and stays the chosen one
+    final now = nowSurah;
+    if (now != null && !Reciters.I.current.hasSurah(now)) {
+      if (was.isNotEmpty && Reciters.I.byId(was) != null) {
+        _selId = was;
+        Reciters.I.select(was);
+      }
+      _lacks();
+      return;
+    }
     if (currentG != null) {
       final g = currentG!;
       final to = _reqTo >= g ? _reqTo : q.surahEndG(q.ayahs[g].s);
@@ -980,7 +1063,8 @@ class AudioCtl extends ChangeNotifier {
       final s = surahPlaying!;
       final r = Reciters.I.current;
       if (r.perAyah || r.timed) {
-        playRange(q.surahStart[s], q.surahEndG(s), continueAfter: true);
+        final h = _heldG;
+        playRange(h != null && q.ayahs[h].s == s ? h : q.surahStart[s], q.surahEndG(s), continueAfter: true);
       } else {
         playSurah(s);
       }
@@ -1074,6 +1158,7 @@ class AudioCtl extends ChangeNotifier {
     _timing = null;
     _open++;
     _opening = false;
+    _wanted = null;
     askWay = false;
     await player.stop();
     active = false;
@@ -1115,7 +1200,8 @@ class AudioCtl extends ChangeNotifier {
       return;
     }
     if (surahPlaying != null) {
-      if (surahPlaying! < 114) await playSurah(surahPlaying! + 1, reciter: playingReciter);
+      final n = _stepTo(1);
+      if (n != null) await playSurah(n, reciter: playingReciter);
       return;
     }
     if (player.hasNext) {
@@ -1135,7 +1221,8 @@ class AudioCtl extends ChangeNotifier {
       return;
     }
     if (surahPlaying != null) {
-      if (surahPlaying! > 1) await playSurah(surahPlaying! - 1, reciter: playingReciter);
+      final n = _stepTo(-1);
+      if (n != null) await playSurah(n, reciter: playingReciter);
       return;
     }
     if (_queue.isEmpty) return;
@@ -1161,6 +1248,8 @@ class AudioCtl extends ChangeNotifier {
   Future<void> downloadSurah(Reciter r, int s, {bool quiet = false}) async {
     final key = '${r.id}|$s';
     if (downloads.containsKey(key) || _docs.isEmpty) return;
+    // in the place of a surah he has not recorded the site gives another reciter's: it is never kept under his name
+    if (!r.hasSurah(s)) return quiet ? null : _lacks();
     // brought by the app itself, it is let go once heard; asked for by him, it stays
     if (!quiet) {
       await _mark(key, false);
@@ -1251,6 +1340,8 @@ class AudioCtl extends ChangeNotifier {
         // the times of its ayahs are kept beside it, so that without a network it follows them as it does with one
         if (r.timed) await _loadTiming(r, s);
       }
+      // and the times of its words, where they are known, so they light with no network too
+      await WordTiming.I.keep(r, s).timeout(const Duration(seconds: 40), onTimeout: () {});
     } catch (e) {
       if (!quiet) error = await _why(e, 'تعذّر تنزيل السورة');
     }
