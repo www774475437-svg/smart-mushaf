@@ -144,7 +144,8 @@ codes = [c for c in T if c != 'ar' and T[c]['ready'] and (not ONLY or c in ONLY)
 print('making pictures for', len(codes), 'languages', flush=True)
 with ThreadPoolExecutor(max_workers=int(os.environ.get('JOBS', '4'))) as ex:
     res = list(ex.map(one, codes))
-bad = [c for c, n, log in res if log or n < 29]
+# عشر للهاتف، واثنتان للوحي (فاتحة وداكنة)، وثمان لجوجل، والعريضة
+bad = [c for c, n, log in res if log or n < 21]
 nofont = [c for c, n, log in res if log and log[0][0] == 'font']
 print('made', len(res) - len(nofont), '| no font:', nofont or 'none', '| not complete:', [c for c in bad if c not in nofont] or 'none')
 real = [c for c in bad if c not in nofont]

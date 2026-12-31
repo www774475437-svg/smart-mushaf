@@ -132,18 +132,20 @@ def main():
                 if v and len(v) <= mx[f]:
                     src[f] = v
                     n += 1
-        caps = {s: src['cap_' + s] for s in SHOTS}
-        ncap = len(SHOTS) if c in ('ar', 'en') else sum(1 for s in SHOTS[:10] if (p.get('cap_' + s) or '').strip())
+        # صورة لم تُترجم كلمتها بعد إلى هذه اللغة تُترك (لا تُكتب بالإنجليزية بين صور لغة أخرى)، والباقي يكفي: عشر صور بكلام أهلها
+        caps = {s: (src['cap_' + s] if c in ('ar', 'en') or (p.get('cap_' + s) or '').strip() else '') for s in SHOTS}
+        ncap = sum(1 for s in SHOTS if caps[s])
         T[c] = {'dir': 'rtl' if c in RTL else 'ltr', 'done': n, 'total': len(FIELDS),
                 # صفحة اللغة تُفتح حين تكتمل نصوصها كلها إلا واحداً أو اثنين، وعناوين صورها العشر الأولى كلها
-                'ready': n >= len(FIELDS) - 2 and ncap >= 10,
+                # (كلام الصور يُعدّ وحده: صورة جديدة لم تُترجم كلمتها لا تغلق صفحة اللغة، تُترك صورتها حتى تُترجم)
+                'ready': (n if c in ('ar', 'en') else sum(1 for f in FIELDS if not f.startswith('cap_') and (p.get(f) or (p.get('keywords') if f == KW else '') or '').strip() and len((p.get(f) or p.get('keywords') or '').strip()) <= mx[f])) >= len([f for f in FIELDS if not f.startswith('cap_')]) - 2 and ncap >= 10,
                 'title': 'تبيان القرآن' if c == 'ar' else NAME, 'play_title': '' if c == 'ar' else play_title(c), 'subtitle': src['subtitle'], 'promo': src['promo'],
                 'keywords': src[KW], 'short': src['short'], 'full': src['full'], 'news': src[NEWS], 'play_news': src[PLAY_NEWS],
                 'banner_tag': src['banner_tag'], 'holy_quran': src['holy_quran'], 'caps': caps}
         if c not in ('ar', 'en') and T[c]['ready']:
             said = ' '.join([T[c]['subtitle'], T[c]['promo'], T[c]['short']] + list(caps.values()))
             twin = next((o for o in T if o not in ('ar', 'en', c) and T[o]['ready']
-                         and sum(1 for sh in SHOTS if T[o]['caps'][sh] == caps[sh]) >= 6), None)
+                         and sum(1 for sh in SHOTS if caps[sh] and T[o]['caps'][sh] == caps[sh]) >= 6), None)
             if foreign(c, said) > 0.005:
                 T[c]['ready'] = False
                 print('%-4s NOT its own writing: %d%% of its letters are another language\'s' % (c, round(foreign(c, said) * 100)))
