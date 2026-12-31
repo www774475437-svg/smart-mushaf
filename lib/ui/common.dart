@@ -1519,7 +1519,11 @@ class Pills<T> extends StatelessWidget {
   final T selected;
   final String Function(T) label;
   final ValueChanged<T> onChanged;
-  const Pills({super.key, required this.values, required this.selected, required this.label, required this.onChanged});
+
+  /// The one we advise, if any: written in green, with «موصى به» beside its name.
+  final T? advised;
+  const Pills({super.key, required this.values, required this.selected, required this.label, required this.onChanged, this.advised});
+  static Color green(BuildContext context) => isDark(context) ? const Color(0xFF5CCB78) : const Color(0xFF1E8A3E);
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -1542,15 +1546,20 @@ class Pills<T> extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: v == selected
                       ? (isDark(context) ? Colors.white.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.92))
-                      : (isDark(context) ? Colors.white.withValues(alpha: 0.08) : const Color(0x14787880)),
+                      : advised != null && v == advised
+                          ? green(context).withValues(alpha: 0.12)
+                          : (isDark(context) ? Colors.white.withValues(alpha: 0.08) : const Color(0x14787880)),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: v == selected ? accentOf(isDark(context)).withValues(alpha: 0.35) : Colors.transparent),
+                  border: Border.all(
+                      color: advised != null && v == advised
+                          ? green(context).withValues(alpha: 0.55)
+                          : (v == selected ? accentOf(isDark(context)).withValues(alpha: 0.35) : Colors.transparent)),
                   boxShadow: v == selected && !isDark(context) ? const [BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2))] : null,
                 ),
-                child: Text(label(v),
+                child: Text(advised != null && v == advised ? '${tr(label(v))} • ${tr('موصى به')}' : label(v),
                     style: TextStyle(
                         fontSize: 14,
-                        color: v == selected ? accentOf(isDark(context)) : cs.onSurface,
+                        color: advised != null && v == advised ? green(context) : (v == selected ? accentOf(isDark(context)) : cs.onSurface),
                         fontWeight: v == selected ? FontWeight.w700 : FontWeight.w500)),
               ),
             ),

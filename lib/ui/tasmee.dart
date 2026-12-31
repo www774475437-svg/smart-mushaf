@@ -6,6 +6,7 @@ import 'page_route.dart';
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import '../demo.dart' show Demo;
 import '../services/mic_once.dart';
 
 import '../data/layout.dart';
@@ -426,7 +427,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   }
 
   /// The tip about the two buttons at the head: over the panes at the foot, and after the first-time tips, not with them.
-  void _tip() => Hints.show(context, 'tasmee_modes', tr('زر «أوضاع الحفظ والتسميع» في الأعلى يختار طريقة التسميع، وزر الخيارات بجانبه يضبطها كما تحب.'),
+  void _tip() => _telling ? null : Hints.show(context, 'tasmee_modes', tr('زر «أوضاع الحفظ والتسميع» في الأعلى يختار طريقة التسميع، وزر الخيارات بجانبه يضبطها كما تحب.'),
       icon: Sf.tune_rounded, over: 162);
 
   /// «آية آية»: the same passage (or the ayahs of this page) one ayah at a time, in this page's place.
@@ -529,7 +530,59 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     return n;
   }
 
+  /// A small word before he begins, the first two times and no more, to the new and to whoever has recited here
+  /// before: this is the tasmee's first trial version, which model is the strongest now, and that it will grow.
+  bool _told = false, _telling = false;
+  static const _grows = 'نستمر في تطوير النماذج كلها حتى تكون أقوى وأدقّ وبلا أخطاء إن شاء الله تعالى.';
+  Future<void> _firstWord() async {
+    final seen = AppSettings.I.numOf('tasWord1', 0);
+    if (_told || seen >= 2 || widget.follow || AppSettings.shots || Demo.on) return;
+    _told = _telling = true;
+    // the tip at the foot waits, so that nothing lies over the window
+    Hints.drop('tasmee_modes');
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => PopScope(
+        canPop: false,
+        child: GlassDialog(
+          title: Text(tr('مبروك، التسميع بين يديك')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('هذه النسخة الأولى التجريبية، والتسميع يتطوّر مع الأيام. فقد لا تجد الآن كل ما تريده.'), style: const TextStyle(fontSize: 14.5, height: 1.7)),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Pills.green(c).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Pills.green(c).withValues(alpha: 0.45)),
+              ),
+              child: Row(children: [
+                Icon(Sf.check_circle_rounded, size: 20, color: Pills.green(c)),
+                const SizedBox(width: 9),
+                Expanded(child: Text(tr('«الفوري» هو الأقوى والموصى به الآن'), style: TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w800, color: Pills.green(c)))),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            Text(tr(_grows), style: const TextStyle(fontSize: 14.5, height: 1.7, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text(tr(seen == 0 ? 'يظهر هذا التنبيه مرتين فقط.' : 'هذه آخر مرة يظهر فيها هذا التنبيه.'), style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(c))),
+          ]),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('موافق')))],
+        ),
+      ),
+    );
+    AppSettings.I.setNum('tasWord1', seen + 1);
+    _telling = false;
+    if (mounted) _tip();
+  }
+
   Future<void> _toggle() async {
+    if (_telling) return;
+    if (!on) {
+      await _firstWord();
+      if (!mounted) return;
+    }
     if (on) {
       on = false;
       _anchored = false;
@@ -1540,13 +1593,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
                 child: Align(alignment: AlignmentDirectional.centerStart, child: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w700))),
               );
-          Widget chips(List<String> names, int sel, void Function(int) pick) => Padding(
+          Widget chips(List<String> names, int sel, void Function(int) pick, {int? advised}) => Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Pills<int>(
                     values: [for (var i = 0; i < names.length; i++) i],
                     selected: sel,
+                    advised: advised,
                     label: (i) => names[i],
                     onChanged: (i) => set(() => pick(i)),
                   ),
@@ -1720,7 +1774,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           Navigator.pop(c);
                           _getModel(k);
                         }
-                      });
+                      }, advised: 0);
                     }(),
                     Padding(
                       padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
@@ -1728,6 +1782,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(tr('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت في الصفحات الطويلة. الفوري برو بخفته نفسها ويدقق التشكيل، وهو جديد نجرّبه. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.'),
                             style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      ),
+                    ),
+                    // one plain line under them all, not under each
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(tr(_grows), style: TextStyle(fontSize: 13.5, height: 1.6, fontWeight: FontWeight.w800, color: Pills.green(c))),
                       ),
                     ),
                   ],

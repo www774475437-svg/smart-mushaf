@@ -34,7 +34,7 @@ class UpdateCard extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(tr('صدر تحديث جديد'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
-                        Text(tr('حدّث التطبيق لتصلك آخر الإصلاحات والإضافات'), maxLines: 2, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+                        Text(tr('إصلاح لمعظم الأخطاء، وإضافات متعددة ومفيدة'), maxLines: 2, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
                       ]),
                     ),
                     FwdIcon(color: softInk(context)),
@@ -56,7 +56,7 @@ Future<void> remindNewVer(BuildContext context) async {
     context: context,
     builder: (ctx) => GlassDialog(
       title: Text(tr('صدر تحديث جديد')),
-      content: Text(tr('حدّث «تبيان القرآن» لتصلك آخر الإصلاحات والإضافات.')),
+      content: Text(tr('حدّث «تبيان القرآن» الآن: في النسخة الجديدة إصلاح لمعظم الأخطاء، وإضافات متعددة ومفيدة.')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('لاحقًا'))),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('حدّث الآن'))),
