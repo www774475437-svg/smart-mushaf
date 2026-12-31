@@ -578,8 +578,14 @@ class Demo {
         final l = KalimaStore.I.items;
         final k = l.indexWhere((x) => x.s == 2 && x.a == 7 && x.words.replaceAll(RegExp('[\u064B-\u0652\u0670]'), '').contains('ختم'));
         if (k < 0) throw 'the word was not found';
+        // its picture is brought first (tried again where the network was slow), so the page is never caught empty
+        for (var i = 0; i < 4; i++) {
+          final f = await KalimaStore.I.file(l[k]).timeout(const Duration(seconds: 12), onTimeout: () => null);
+          if (f != null) break;
+          await wait(1500);
+        }
         await open(KalimaWordScreen(items: l, index: k));
-        await wait(9000);
+        await wait(7000);
       });
       home();
       await still('17_book', () async {
