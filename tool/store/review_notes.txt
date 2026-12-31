@@ -1,8 +1,8 @@
 A Quran reader and memorization aid. No account is needed for reading, listening or the recitation check.
 
 HOW TO USE
-1. The app opens on the Quran. Swipe to turn pages; tap once to show or hide the bars.
-2. Long-press a verse: tafsir, play, share, bookmark, note.
+1. Swipe to turn pages; tap once to show or hide the bars.
+2. Long-press a verse: tafsir, play, share, note.
 3. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: tools), "المقرأة" (teachers' circles), "الجوائز" (Prizes: the Umrah contest), "استمع" (Listen), "المكتبة" (Library). "درر" (community quotes): the card at the top of "المكتبة".
 4. Recitation check (تسميع), in "تصفح": tap the microphone and recite from memory; the app marks errors, on the device.
 
@@ -18,15 +18,15 @@ LEARNING ROAD FOR A CHILD, OPENED BY A PARENT ("وضع الأطفال")
 
 ACCOUNT AND USER CONTENT ("درر")
 - Readers publish short sourced quotes, and may write in one forum page.
-- Sign-in is optional: Sign in with Apple and Google (Settings > "الحساب والنسخ"). No demo account is needed.
-- Terms (no tolerance for objectionable content or abusive users) are accepted before the first sign-in.
+- Sign-in is optional: Apple or Google (Settings > "الحساب والنسخ"). No demo account is needed.
+- Terms (no tolerance for objectionable content or abuse) are accepted before the first sign-in.
 - Report: the "..." menu on every quote ("بلّغ عن الدرّة") and on forum messages ("بلاغ"). Block: the same menus ("احجب"). Offending content is removed and its user banned within 24 hours.
 - Account deletion in the app: Settings > "الحساب والنسخ" > "حذف الحساب". Contact: https://t.me/alhsaar4
 
 TEACHERS' CIRCLES ("المقرأة")
 - A directory of Quran teachers to follow (asks for sign-in).
 - Enrolment is closed in this version: "اشترك" only answers "الاشتراك يُفتح قريبًا" (opening soon). No content in the app is locked.
-- "معي رمز دعوة": a 6-digit code for a teacher or student we invited.
+- "معي رمز دعوة": a 6-digit code for one we invited.
 
 EXTERNAL SERVICES
 - Audio and texts: everyayah.com, mp3quran.net, islamhouse.com, api.alquran.cloud, jsDelivr/GitHub. Accounts, quotes, backup, contest: Google Firebase.
@@ -40,5 +40,5 @@ SUPPORT THE APP ("ادعم التطبيق")
 - In Settings (last group): an optional one-time tip to the developer by In-App Purchase (consumable, tibyan_support_2 to _700). It unlocks nothing: every feature is free.
 - Not a charity donation; no effect on the contest. The amount, and any name or message written, are kept in our Firestore.
 
-The app is free. Not offered in mainland China.
+Not offered in mainland China.
 PERMISSIONS: Microphone (recitation check only). Location (optional). Photos (optional: profile picture). Background audio.
