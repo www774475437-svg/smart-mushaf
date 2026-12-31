@@ -300,3 +300,8 @@ match /umrahList/{d} {
     && request.resource.data.more is bool;
   allow delete: if isDev();
 }
+
+// 2026-12-31 (14) NOT PUBLISHED YET (waits for his yes): «ادعم التطبيق»: the words a supporter writes with his support ('w', up to 500
+// letters) were added to the app on 2026-12-30 and this rule did not know them, so a support with words was refused whole (his own real
+// payment did not show in his list). This line REPLACES the support line above; nothing else changes.
+match /support/{id} { allow read, delete: if isDev(); allow create, update: if (resource == null || request.resource.data == resource.data) && id.size() > 8 && id.size() < 80 && request.resource.data.keys().hasOnly(['u', 'n', 'c', 'o', 'at', 't', 'w']) && request.resource.data.c in [2, 5, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 300, 500, 700] && request.resource.data.n is string && request.resource.data.n.size() <= 40 && (request.resource.data.u == '' || isMe(request.resource.data.u)) && request.resource.data.o in ['ios', 'android'] && request.resource.data.at is int && request.resource.data.t is bool && (!('w' in request.resource.data) || (request.resource.data.w is string && request.resource.data.w.size() <= 500)); }

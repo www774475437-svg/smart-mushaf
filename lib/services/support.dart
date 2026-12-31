@@ -551,6 +551,21 @@ class SupportPay extends ChangeNotifier {
     return true;
   }
 
+  /// The supports made on this phone that have not reached the developer's list yet.
+  static Future<int> waiting() async {
+    try {
+      return ((await SharedPreferences.getInstance()).getStringList('supWait') ?? const <String>[]).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Sends them now; the count of those still waiting after it.
+  static Future<int> sendWaiting() async {
+    await _flush();
+    return waiting();
+  }
+
   static bool _sending = false;
   static Future<void> _flush() async {
     if (_sending) return;
@@ -565,7 +580,22 @@ class SupportPay extends ChangeNotifier {
           final m = Map<String, dynamic>.from(e['m'] as Map);
           // his account may have changed since: a name is written only by its owner
           if (m['u'] != '' && m['u'] != (Cloud.I.signedIn ? Cloud.I.uid : '')) m['u'] = '';
-          await FirebaseFirestore.instance.collection('support').doc('${e['id']}').set(m).timeout(const Duration(seconds: 15));
+          final doc = FirebaseFirestore.instance.collection('support').doc('${e['id']}');
+          try {
+            await doc.set(m).timeout(const Duration(seconds: 15));
+          } on FirebaseException catch (x) {
+            // A support with words written to it was refused whole while the store's rule did not know the words
+            // (his own real one, 2026-12-31): the payment itself must never wait on its words. Refused three
+            // openings in a row, it goes without them, so that the developer sees who paid and how much.
+            final tries = (e['tries'] as num?)?.toInt() ?? 0;
+            if (x.code != 'permission-denied' || !m.containsKey('w')) rethrow;
+            if (tries < 2) {
+              final l = p.getStringList('supWait') ?? const <String>[];
+              await p.setStringList('supWait', [for (final y in l) y == s ? jsonEncode({...e, 'tries': tries + 1}) : y]);
+              continue;
+            }
+            await doc.set({...m}..remove('w')).timeout(const Duration(seconds: 15));
+          }
           await p.setStringList('supWait', [for (final x in p.getStringList('supWait') ?? const <String>[]) if (x != s) x]);
         } catch (_) {
           // one that did not go does not stop the others; it is tried again at the next opening

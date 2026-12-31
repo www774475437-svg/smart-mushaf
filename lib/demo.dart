@@ -27,7 +27,9 @@ import 'ui/common.dart';
 import 'ui/books.dart' show showRiwayaChoice;
 import 'ui/hifz_method.dart';
 import 'ui/library.dart' show BookReadScreen, TafsirBookScreen;
-import 'ui/kalima.dart' show KalimaScreen;
+import 'ui/kalima.dart' show KalimaWordScreen;
+import 'services/kalima.dart' show KalimaStore;
+import 'data/tafsir_book.dart' show TafsirBook;
 import 'ui/arena.dart' show ArenaScreen;
 import 'ui/kids.dart' show KidsMap;
 import 'services/kids.dart' show KidsStore;
@@ -570,15 +572,23 @@ class Demo {
       });
       // ---- added 2026-12-31: more places for the store pictures (he asked for more after the first one) ----
       await still('16_kalima', () async {
-        await open(const KalimaScreen());
-        await wait(8000);
+        // one word's own page, a picture with no living being in it (the seal of «خَتَمَ»): the list's first
+        // picture shows a man's hands, and nothing of a living being goes into the store's pictures
+        await KalimaStore.I.load();
+        final l = KalimaStore.I.items;
+        final k = l.indexWhere((x) => x.s == 2 && x.a == 7 && x.words.replaceAll(RegExp('[\u064B-\u0652\u0670]'), '').contains('ختم'));
+        if (k < 0) throw 'the word was not found';
+        await open(KalimaWordScreen(items: l, index: k));
+        await wait(9000);
       });
       home();
       await still('17_book', () async {
         AppSettings.I.setNum('bkLeaf_saadi', -1);
         AppSettings.I.setNum('bkAt_saadi', 1);
+        // the book is laid out into its pages before it is opened, so the picture is of the page and not of the wait
+        await TafsirBook.of(TafsirService.I.byId('saadi')).timeout(const Duration(seconds: 50));
         await open(TafsirBookScreen(t: TafsirService.I.byId('saadi')));
-        await wait(7000);
+        await wait(9000);
       });
       home();
       await still('18_arena', () async {

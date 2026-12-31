@@ -1028,11 +1028,62 @@ class _TraceState extends State<_Trace> {
   double _side = 0;
   bool _done = false, _reading = false;
 
+  /// How the letter is brought inside its frame: its size as a share of what it would be, and where it moves to
+  /// (in shares of the frame's side). Some letters hang far under their line (ح، ع، ج) and came out of the frame
+  /// (he showed it on 2026-12-31): the letter's own ink is measured once, and it is made to stand whole inside.
+  double _fs = 1, _fx = 0, _fy = 0;
+  bool _fit = false;
+
   void _draw(Canvas c, double side, Color color) {
     if (widget.text.startsWith('#')) {
       _ShapePaint.draw(c, Size.square(side), widget.text, color);
       return;
     }
+    // not drawn until its place inside the frame is known (a few thousandths of a second)
+    if (!_fit) return;
+    c.save();
+    c.translate(_fx * side, _fy * side);
+    c.scale(_fs);
+    _letter(c, side, color);
+    c.restore();
+  }
+
+  /// The ink of the letter as it would stand untouched, measured on a ground twice the frame's side, so that what
+  /// hangs out of the frame is seen too. Then: its size and place so that all of it is inside, in the middle.
+  Future<void> _measure() async {
+    const m = 120;
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    c.scale(m / (2 * _side));
+    c.translate(_side * 0.5, _side * 0.5);
+    _letter(c, _side, const Color(0xFF000000));
+    final im = await rec.endRecording().toImage(m, m);
+    final d = await im.toByteData(format: ui.ImageByteFormat.rawRgba);
+    im.dispose();
+    if (d == null) return;
+    var l = m, t = m, r = -1, b = -1;
+    for (var y = 0; y < m; y++) {
+      for (var x = 0; x < m; x++) {
+        if (d.getUint8((y * m + x) * 4 + 3) > 60) {
+          if (x < l) l = x;
+          if (x > r) r = x;
+          if (y < t) t = y;
+          if (y > b) b = y;
+        }
+      }
+    }
+    if (r < 0) return;
+    // in shares of the frame's side: 0 is its edge on one side and 1 its edge on the other
+    double at(int v) => v * 2 / m - 0.5;
+    final x0 = at(l), x1 = at(r + 1), y0 = at(t), y1 = at(b + 1);
+    const room = 0.80;
+    final s = math.min(1.0, math.min(room / (x1 - x0), room / (y1 - y0)));
+    _fs = s;
+    _fx = 0.5 - (x0 + x1) / 2 * s;
+    _fy = 0.5 - (y0 + y1) / 2 * s;
+  }
+
+  void _letter(Canvas c, double side, Color color) {
     // the letter as large as the place allows, in its middle
     var f = side * 0.86;
     TextPainter make() => TextPainter(text: TextSpan(text: widget.text, style: _quran(f, color: color, height: 1.35)), textDirection: TextDirection.rtl)..layout();
@@ -1048,6 +1099,14 @@ class _TraceState extends State<_Trace> {
   Future<void> _read() async {
     if (_reading) return;
     _reading = true;
+    if (!_fit && !widget.text.startsWith('#')) {
+      try {
+        await _measure();
+      } catch (_) {}
+      _fit = true;
+      if (!mounted) return;
+      _beat.value++;
+    }
     const n = 72;
     final rec = ui.PictureRecorder();
     final c = Canvas(rec);

@@ -736,6 +736,10 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
   List<Gift>? _l;
   bool _bad = false, _busy = false;
 
+  /// Which of them the list shows: 0 all, 1 those with money in them, 2 the trials. And how many made on this very
+  /// phone still wait to be sent.
+  int _only = 0, _waitN = 0;
+
   @override
   void initState() {
     super.initState();
@@ -782,10 +786,13 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
 
   Future<void> _load() async {
     try {
+      // what was paid on this phone and has not reached the list is sent first, so that it stands in it
+      final w = SupportPay.peek != null ? 0 : await SupportPay.sendWaiting();
       final l = await Gift.all();
       if (!mounted) return;
       setState(() {
         _l = l;
+        _waitN = w;
         _bad = false;
       });
     } catch (_) {
@@ -999,6 +1006,25 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
             ]),
           ),
         );
+    final trials = l.length - real.length;
+    final shown = _only == 1 ? real : (_only == 2 ? [for (final g in l) if (g.trial) g] : l);
+    final brown = brownOf(context);
+    Widget pick(int k, String label, int n) => Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => setState(() => _only = k),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+              decoration: BoxDecoration(
+                color: _only == k ? brown.withValues(alpha: 0.14) : Colors.transparent,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _only == k ? brown.withValues(alpha: 0.55) : soft.withValues(alpha: 0.28)),
+              ),
+              child: Text('${tr(label)} ${_k(n)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _only == k ? brown : soft)),
+            ),
+          ),
+        );
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -1012,11 +1038,36 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
-        child: Text(tr('المبالغ قبل نصيب المتجر والضريبة. والذي يصلك فعلًا تراه في حسابك عند Apple وGoogle.'), style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+        child: Text(tr('الأرقام الثلاثة للمال الحقيقي وحده، قبل نصيب المتجر والضريبة. والذي يصلك فعلًا تراه في حسابك عند أبل وجوجل.'),
+            style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
       ),
+      // a support paid on this very phone that has not reached the list
+      if (_waitN > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: SoftCard(
+            radius: 20,
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            child: Row(children: [
+              Expanded(
+                child: Text('${tr('في هذا الهاتف دعم دُفع ولم يصل إلى القائمة بعد')}: ${_k(_waitN)}', style: const TextStyle(fontSize: 13.5, height: 1.6, fontWeight: FontWeight.w600)),
+              ),
+              TextButton(onPressed: _busy ? null : _load, child: Text(tr('أرسله الآن'))),
+            ]),
+          ),
+        ),
       GroupCard(title: tr('من دعم وكم'), children: [
+        if (l.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [pick(0, 'الكل', l.length), pick(1, 'مال حقيقي', real.length), pick(2, 'تجربة بلا مال', trials)]),
+            ),
+          ),
         if (l.isEmpty) Padding(padding: const EdgeInsets.all(22), child: Text(tr('لم يدعم أحد بعد.'), textAlign: TextAlign.center, style: TextStyle(color: soft))),
-        for (final g in l) _GiftRow(g),
+        if (l.isNotEmpty && shown.isEmpty) Padding(padding: const EdgeInsets.all(22), child: Text(tr('لا شيء هنا.'), textAlign: TextAlign.center, style: TextStyle(color: soft))),
+        for (final g in shown) _GiftRow(g),
       ]),
     ];
   }
@@ -1033,9 +1084,18 @@ class _GiftRow extends StatelessWidget {
       title: Text(g.name.isEmpty ? tr('قارئ بلا اسم') : g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (g.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: SelectableText(g.note, style: TextStyle(fontSize: 14.5, height: 1.7, color: Theme.of(context).colorScheme.onSurface))),
-        Text('${t.day}/${t.month}/${t.year} • ${tr(g.os == 'ios' ? 'آيفون' : 'أندرويد')}${g.trial ? ' • ${tr('تجربة، بلا مال')}' : ''}', style: TextStyle(fontSize: 12.5, color: soft)),
+        Text('${t.day}/${t.month}/${t.year} • ${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${tr(t.hour < 12 ? 'ص' : 'م')} • ${tr(g.os == 'ios' ? 'آيفون' : 'أندرويد')}',
+            style: TextStyle(fontSize: 12.5, color: soft)),
       ]),
-      trailing: Text(_usd(g.dollars), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: g.trial ? soft : brownOf(context))),
+      // the amount in a mark of its own: green where money came, grey with its word where it was a trial
+      trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+          decoration: BoxDecoration(color: (g.trial ? soft : const Color(0xFF2E7D5B)).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(14)),
+          child: Text(_usd(g.dollars), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: g.trial ? soft : const Color(0xFF2E7D5B))),
+        ),
+        if (g.trial) Padding(padding: const EdgeInsets.only(top: 3), child: Text(tr('تجربة، بلا مال'), style: TextStyle(fontSize: 11, color: soft))),
+      ]),
     );
   }
 }
