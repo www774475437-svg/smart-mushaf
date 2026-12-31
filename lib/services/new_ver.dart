@@ -13,6 +13,9 @@ class NewVer {
   NewVer._();
 
   static final ValueNotifier<bool> has = ValueNotifier<bool>(false);
+
+  /// The store answered in this opening of the app.
+  static bool asked = false;
   static const _mine = String.fromEnvironment('VER', defaultValue: '');
 
   static Future<void> check() async {
@@ -20,6 +23,7 @@ class NewVer {
     try {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final i = await InAppUpdate.checkForUpdate().timeout(const Duration(seconds: 10));
+        asked = true;
         has.value = i.updateAvailability == UpdateAvailability.updateAvailable;
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
         final day = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
@@ -27,6 +31,7 @@ class NewVer {
         if (r.statusCode != 200) return;
         final l = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['results'];
         if (l is! List || l.isEmpty) return;
+        asked = true;
         has.value = newer('${(l.first as Map)['version'] ?? ''}', _mine);
       }
     } catch (_) {}

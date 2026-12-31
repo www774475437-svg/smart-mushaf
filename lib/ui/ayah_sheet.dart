@@ -22,6 +22,7 @@ import 'durar.dart' show publishDurra;
 import 'settings_screen.dart';
 import 'tasmee.dart';
 import 'reciter_sheet.dart';
+import 'repeat_sheet.dart';
 import 'reciters_screen.dart';
 import 'share_image.dart';
 
@@ -519,6 +520,18 @@ class _AyahSheetState extends State<AyahSheet> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16)),
                     ),
+                    const FwdIcon(color: Colors.grey),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+                // the repeating of this ayah, its page or its surah in the reciter's voice (asked 2026-12-31)
+                _Tile(
+                  onTap: () => showRepeatSheet(context, g: g),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                  child: Row(children: [
+                    Icon(Sf.repeat_rounded, color: green),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(tr('تكرار الآية أو الصفحة أو السورة'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: green, fontWeight: FontWeight.w600, fontSize: 16))),
                     const FwdIcon(color: Colors.grey),
                   ]),
                 ),
@@ -1097,7 +1110,7 @@ class _TafsirBlockState extends State<_TafsirBlock> {
                                 },
                                 textDirection: widget.t.rtl ? TextDirection.rtl : TextDirection.ltr,
                                 textAlign: widget.t.rtl ? TextAlign.right : TextAlign.left,
-                                style: TextStyle(fontFamily: AppSettings.I.tafsirFont, fontSize: AppSettings.I.bookFont * widget.scale, height: 1.9)),
+                                style: TextStyle(fontFamily: fontFor(widget.t.lang, AppSettings.I.tafsirFont), fontSize: AppSettings.I.bookFont * widget.scale, height: 1.9)),
                             if (long)
                               Align(
                                 alignment: AlignmentDirectional.centerStart,

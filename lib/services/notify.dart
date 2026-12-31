@@ -264,6 +264,11 @@ class Notify {
       final now = DateTime.now();
       var at = DateTime(now.year, now.month, now.day, st.khatmaRem ~/ 60, st.khatmaRem % 60);
       if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+      // one made for days to come (Ramadan) says nothing before its first day; from then on it is set daily
+      final s = DateTime.fromMillisecondsSinceEpoch(st.khatmaStart);
+      final first = DateTime(s.year, s.month, s.day, st.khatmaRem ~/ 60, st.khatmaRem % 60);
+      final ahead = first.isAfter(at);
+      if (ahead) at = first;
       await _plugin.zonedSchedule(
         _khatmaId,
         'حان وقت ورد الختمة',
@@ -275,7 +280,7 @@ class Notify {
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.time,
+        matchDateTimeComponents: ahead ? null : DateTimeComponents.time,
       );
     } catch (_) {}
   }

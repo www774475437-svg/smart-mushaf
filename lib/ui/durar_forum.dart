@@ -13,6 +13,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/quran.dart' show normalizeAr;
 import '../services/dev_alerts.dart';
+import '../services/dev_waits.dart';
+import '../services/store_stars.dart';
 import '../services/readers.dart' show DevGuests;
 import '../services/settings.dart';
 import '../services/use_time.dart';
@@ -25,11 +27,13 @@ import 'browse_kit.dart';
 import 'dev_link.dart';
 import 'kids_dev.dart';
 import 'majlis.dart' show DevDashboard;
+import 'majlis_pay.dart' show PaymentsScreen;
 import 'player.dart' show WatchBgDevScreen;
 import 'promo_dev.dart';
 import 'readers_dev.dart';
 import 'support_screen.dart' show SupportDevScreen;
 import 'umrah.dart' show umrahNum;
+import 'notices.dart';
 import 'common.dart';
 import 'fresh_line.dart';
 
@@ -958,6 +962,8 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
   DevNow? _n;
   List<DevWord> _words = const [];
   bool _busy = true;
+  DevWaits? _w;
+  StoreStars? _stars;
   static const _green = Color(0xFF2E7D5B), _red = Color(0xFFC0453A), _blue = Color(0xFF2F6C8A), _gold = Color(0xFFB07A2A), _brown = Color(0xFF82602E), _plum = Color(0xFF6B4FA0), _grey = Color(0xFF8E8E93);
 
   @override
@@ -981,6 +987,14 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
       if (!mounted) return;
       if (k != null && _n == null) setState(() => _n = k);
     }
+    DevWaits.read().then((v) {
+      if (mounted) setState(() => _w = v);
+    }).catchError((_) {
+      if (mounted) setState(() => _w = const DevWaits());
+    });
+    StoreStars.read(force: _stars != null).then((v) {
+      if (mounted) setState(() => _stars = v);
+    }).catchError((_) {});
     final n = await DevNow.read();
     // what was just reached is told and written before the list of words is read
     if (n.contest >= 0 && n.app >= 0 && DevNow.peek == null) await DevAlerts.take(n.contest, n.app);
@@ -1118,6 +1132,100 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
         child: Text(umrahNum(n), style: const TextStyle(fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white)),
       );
 
+  /// «المهم», right under the numbers: what waits for him, each with its number and whose it is, seen without opening
+  /// anything; then the stars of the two stores; and under it the place where he writes a notice to everyone.
+  Widget _waits() {
+    final w = _w;
+    final soft = softInk(context);
+    String names(List<WaitLine>? l) => l == null
+        ? (_w == null ? '…' : tr('تعذّر جلبها الآن'))
+        : l.isEmpty
+            ? tr('لا شيء ينتظر')
+            : {for (final x in l) x.name.trim().isEmpty ? tr('قارئ') : x.name.trim()}.take(3).join('، ');
+    Widget count(int? n, {bool hot = true}) => n == null || n < 0
+        ? Text(_w == null ? '…' : '-', style: TextStyle(fontSize: 15, color: soft))
+        : n > 0 && hot
+            ? _badge(n)
+            : Text(umrahNum(n), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: soft));
+    Widget row(IconData i, Color c, String t, String sub, Widget end, VoidCallback go) => GroupTile(icon: i, color: c, title: tr(t), subtitle: sub, trailing: end, onTap: go);
+    final msgs = w?.msgs, gifts = w?.gifts;
+    String stars(List<(String, double, int)>? l) =>
+        l == null ? '…' : (l.isEmpty ? tr('لا تقييم ظاهر بعد') : l.map((x) => '${tr(x.$1)} ${x.$2.toStringAsFixed(1)} (${ar(x.$3)})').join('، '));
+    void open(String u) => launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      GroupCard(title: tr('المهم'), children: [
+        row(Sf.mark_email_unread_outlined, _blue, 'الرسائل', msgs == null || msgs.isEmpty ? names(msgs) : tr('تنتظر ردّك'), count(msgs?.length), () => _go(const InboxScreen())),
+        // the last three talks themselves: who wrote, and what he said
+        for (final m in (msgs ?? const <WaitLine>[]).take(3))
+          InkWell(
+            onTap: () => _go(DmScreen(who: m.id, name: m.name)),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 7, 16, 9),
+              child: Row(children: [
+                DurarAvatarLite(m.name),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text(m.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.55, color: soft)),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Text(tr(_ago(m.at)), style: TextStyle(fontSize: 11.5, color: soft)),
+              ]),
+            ),
+          ),
+        row(Sf.flag_outlined, _red, 'البلاغات', names(w?.reports), count(w?.reports?.length), () => _go(const ReportsScreen())),
+        row(Sf.account_circle_outlined, _plum, 'الصور', (w?.faceN ?? 0) > 0 ? '${tr('تنتظر قبولك')}: ${names(w?.faces)}' : names(w?.faces), count(w?.faceN), () => _go(const FaceReviewScreen())),
+        row(Sf.gpp_bad_outlined, const Color(0xFF8A5E24), 'بلاغات أسماء المسابقة', tr('أسماء بلّغ عنها القرّاء'), count(w?.flags), () => _go(const UmrahFlagsScreen())),
+        row(Sf.sports_score_rounded, _blue, 'طلبات التحديات', names(w?.asks), count(w?.asks?.length), () => _go(const DevToolsScreen())),
+        row(Sf.payments_rounded, _gold, 'إيصالات الكريمي', names(w?.receipts), count(w?.receipts?.length), () => _go(const PaymentsScreen())),
+        row(
+            Sf.card_giftcard_rounded,
+            _green,
+            'دعم التطبيق هذا الأسبوع',
+            gifts == null
+                ? names(null)
+                : gifts.isEmpty
+                    ? tr('لا دعم جديد')
+                    : gifts.take(2).map((g) => '${g.name.trim().isEmpty ? tr('قارئ') : g.name.trim()} ${g.text}').join('، '),
+            count(gifts?.length, hot: false),
+            () => _go(const SupportDevScreen())),
+        row(Sf.error_outline_rounded, const Color(0xFFB3261E), 'أعطال التطبيق', tr('ما تعطّل عند القرّاء'), count(_n?.errs), () => _go(const ErrsScreen())),
+      ]),
+      GroupCard(title: tr('التقييم والتعليقات'), children: [
+        row(Sf.shop_outlined, const Color(0xFF34A853), 'نجوم جوجل', stars(_stars?.google), const SizedBox.shrink(),
+            () => open('https://play.google.com/console/u/0/developers/8984346814956444322/app/4973412212288570001/user-feedback/reviews')),
+        row(Sf.apple, const Color(0xFF1C1C1E), 'نجوم أبل', stars(_stars?.apple), const SizedBox.shrink(), () => open('https://appstoreconnect.apple.com/apps/6840276566/distribution/activity/ios/ratingsResponses')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Text(
+              '${tr('الرقم بين القوسين عدد من قيّم، ويعرضه كل متجر بحسب البلد. اضغط لترى التعليقات وتردّ عليها في صفحة المتجر.')}${(_stars?.at ?? 0) > 0 ? ' ${tr('آخر تحديث')} ${freshHour(_stars!.at)}' : ''}',
+              style: TextStyle(fontSize: 12, height: 1.7, color: soft)),
+        ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+        child: SoftCard(
+          radius: 22,
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+          onTap: () => _go(const NoticeDevScreen()),
+          child: Row(children: [
+            const IconSquare(Sf.notifications_active_rounded, _red, size: 42),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('اكتب إشعارًا للجميع'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
+                Text(tr('يصل كل القرّاء عند الجرس، وتثبّت المهم في الأعلى'), style: TextStyle(fontSize: 12.5, height: 1.5, color: soft)),
+              ]),
+            ),
+            FwdIcon(color: soft),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
   /// A group of the box as a card: its pages as marks, four in a row, and its switches as lines under them.
   Widget _board(String title, List<_Tool> l) {
     final marks = [for (final x in l) if (x.trailing == null) x], lines = [for (final x in l) if (x.trailing != null) x];
@@ -1160,7 +1268,10 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
   }
 
   List<(String, List<_Tool>)> _groups(Cloud c) => [
-        ('ينتظر ردّك', [
+        // these stand in the card over the groups; here they are for the search alone
+        ('المهم', [
+          _Tool(Sf.notifications_active_rounded, _red, 'الإشعارات', 'اكتب إشعارًا يصل كل القرّاء، وترى ما أرسلته وتحذفه', () => _go(const NoticeDevScreen())),
+          _Tool(Sf.account_circle_outlined, _plum, 'مراجعة الصور', 'صور الحسابات التي تنتظر القبول', () => _go(const FaceReviewScreen())),
           _Tool(Sf.mark_email_unread_outlined, _blue, 'الرسائل', 'رسائل القرّاء، والمسجّلون في المسابقة، والفائزون', () => _go(const InboxScreen()), wait: _n?.inbox ?? 0),
           _Tool(Sf.flag_outlined, _red, 'البلاغات', 'الرسائل والدرر المبلّغ عنها', () => _go(const ReportsScreen()), wait: _n?.reports ?? 0),
           _Tool(Sf.error_outline_rounded, const Color(0xFFB3261E), 'أعطال التطبيق', 'ما الذي تعطّل عند القرّاء، وأين، وعلى أي هاتف، وكم مرة', () => _go(const ErrsScreen()), wait: _n?.errs ?? 0),
@@ -1295,7 +1406,7 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
               for (final (t, l) in groups)
                 if (l.isNotEmpty)
                   if (q.isEmpty)
-                    _board(t, l)
+                    t == 'المهم' ? _waits() : _board(t, l)
                   else
                     GroupCard(title: tr(t), children: [
                       for (final x in l)

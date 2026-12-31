@@ -10,15 +10,17 @@ import 'common.dart';
 
 /// «التكرار»: the portion (from an ayah to an ayah), how many times it is repeated, and how many
 /// times each ayah is said. Opened from the repeat mark of the player.
-Future<void> showRepeatSheet(BuildContext context) => showModalBottomSheet<void>(
+/// With [g] (from the pane of an ayah) it opens on that ayah, its repeating turned on.
+Future<void> showRepeatSheet(BuildContext context, {int? g}) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _RepeatSheet(),
+      builder: (_) => _RepeatSheet(g: g),
     );
 
 class _RepeatSheet extends StatefulWidget {
-  const _RepeatSheet();
+  final int? g;
+  const _RepeatSheet({this.g});
   @override
   State<_RepeatSheet> createState() => _RepeatSheetState();
 }
@@ -33,7 +35,7 @@ class _RepeatSheetState extends State<_RepeatSheet> {
   void initState() {
     super.initState();
     final st = AppSettings.I;
-    final g = AudioCtl.I.currentG ?? q.pageAyahs[1].first;
+    final g = _at = widget.g ?? AudioCtl.I.currentG ?? q.pageAyahs[1].first;
     final s = q.ayahs[g].s;
     from = g;
     to = q.surahEndG(s);
@@ -41,6 +43,18 @@ class _RepeatSheetState extends State<_RepeatSheet> {
     rangeN = st.repeatRange > 1 ? st.repeatRange : 3;
     ayahOn = st.repeatAyah > 1;
     ayahN = st.repeatAyah > 1 ? st.repeatAyah : 3;
+    if (widget.g != null) {
+      to = g;
+      rangeOn = true;
+      ayahOn = false;
+    }
+  }
+
+  /// The ayah the sheet was opened on; the ready portions are its own ayah, page and surah.
+  late final int _at;
+  (int, int) _part(int k) {
+    final a = q.ayahs[_at], ids = q.pageAyahs[a.page];
+    return switch (k) { 0 => (_at, _at), 1 => ids.isEmpty ? (_at, _at) : (ids.first, ids.last), _ => (q.surahStart[a.s], q.surahEndG(a.s)) };
   }
 
   String _ref(int g) => '${surahName(q.ayahs[g].s)}: ${ar(q.ayahs[g].a)}';
@@ -196,6 +210,20 @@ class _RepeatSheetState extends State<_RepeatSheet> {
               child: InkWell(customBorder: const CircleBorder(), onTap: () => Navigator.pop(context), child: const SizedBox(width: 44, height: 44, child: Icon(Sf.close_rounded))),
             ),
           ]),
+          const SizedBox(height: 12),
+          Center(
+            child: Pills<int>(
+              values: const [0, 1, 2],
+              selected: [0, 1, 2].firstWhere((k) => _part(k) == (from, to), orElse: () => -1),
+              label: (k) => tr(const ['الآية', 'الصفحة', 'السورة'][k]),
+              onChanged: (k) => setState(() {
+                final p = _part(k);
+                from = p.$1;
+                to = p.$2;
+                if (!rangeOn && !ayahOn) rangeOn = true;
+              }),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
             child: Text(tr('السور'), style: const TextStyle(fontWeight: FontWeight.w800, color: kGoldDeep)),

@@ -9,6 +9,7 @@ import '../services/settings.dart';
 import '../services/store.dart';
 import 'browse_kit.dart';
 import 'common.dart';
+import 'notices.dart';
 import 'hajuri.dart';
 import 'mukhtasar_audio.dart';
 import 'reader.dart' show AudioBar;
@@ -127,6 +128,7 @@ class _ListenScreenState extends State<ListenScreen> {
                 padding: EdgeInsets.only(bottom: barRoom(context) + 70),
                 head: BigHead('استمع', actions: [
                   (Sf.search_rounded, 'البحث', () => _go(const SearchScreen())),
+                  bellAct(context),
                   (Sf.settings_outlined, 'الإعدادات', () => navRequest.value = kTabSettings),
                 ]),
                 search: HeadSearch(hint: 'ابحث عن قارئ', onChanged: (v) => setState(() => _rq = v)),

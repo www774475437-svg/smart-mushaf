@@ -6,11 +6,13 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/notify.dart';
 import '../services/prayer_ctl.dart';
+import '../services/ramadan.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
 import 'books.dart' show HintCard;
 import 'browse_kit.dart';
 import 'common.dart';
+import 'hifz_plan.dart' show HifzPlanScreen;
 import 'reader.dart';
 import 'tools.dart' show hijriText;
 
@@ -46,7 +48,9 @@ class KhatmaScreen extends StatelessWidget {
           final brown = brownOf(context);
           final soft = softInk(context);
           if (!st.hasKhatma) {
-            return ListView(padding: EdgeInsets.fromLTRB(18, 30, 18, barRoom(context) + 20), children: [
+            return ListView(padding: EdgeInsets.fromLTRB(18, 8, 18, barRoom(context) + 20), children: [
+              const RamadanCard(),
+              const SizedBox(height: 22),
               Center(child: ProgressRing(value: 0, size: 132, stroke: 11, child: Icon(Sf.menu_book_rounded, color: brown, size: 40))),
               const SizedBox(height: 18),
               Text(tr('لا ختمة الآن'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
@@ -59,6 +63,7 @@ class KhatmaScreen extends StatelessWidget {
           }
           final count = 1 + st.khatmaOthers.length;
           return ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, barRoom(context) + 20), children: [
+            const RamadanCard(),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
               child: Row(children: [
@@ -82,6 +87,107 @@ class KhatmaScreen extends StatelessWidget {
             ),
           ]);
         },
+      ),
+    );
+  }
+}
+
+/// «ختمة رمضان», at the head of the khatmas from some weeks before it until its end: how many days are left,
+/// every how many days he wishes to complete the Quran (three at the least), what that makes of each day, and a
+/// press that opens the sheet with all of it set. One who has made it already sees nothing here, unless Ramadan
+/// has come and his khatma still waits among the others.
+class RamadanCard extends StatefulWidget {
+  const RamadanCard({super.key});
+
+  /// For the pictures only: the day it is.
+  static DateTime? peek;
+  @override
+  State<RamadanCard> createState() => _RamadanCardState();
+}
+
+class _RamadanCardState extends State<RamadanCard> {
+  int _every = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = RamadanCard.peek ?? DateTime.now();
+    final r = ramadanNear(now, AppSettings.I.numOf('hijriShift', 0));
+    if (r == null || AppSettings.shots) return const SizedBox.shrink();
+    final st = UserStore.I;
+    final soft = softInk(context);
+    final started = r.away <= 0;
+    final ms = now.millisecondsSinceEpoch;
+    final wait = st.khatmaOthers.indexWhere((m) => ((m['ku'] as num?)?.toInt() ?? 0) > ms);
+    if ((st.hasKhatma && st.khatmaUntil > ms) || (wait >= 0 && !started)) return const SizedBox.shrink();
+    final from = started ? DateTime(now.year, now.month, now.day) : r.first;
+    final days = (r.last.difference(from).inHours / 24).round() + 1;
+    // its last two days are no time for a new one
+    if (days < 3 && wait < 0) return const SizedBox.shrink();
+    final all = [
+      for (final d in const [3, 7, 10, 15])
+        if (d < days) d,
+      days
+    ];
+    final e = all.contains(_every) ? _every : days;
+    final times = days ~/ e, pages = (604 / e).ceil();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: SoftCard(
+        radius: 26,
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const TintSquare(Sf.nights_stay_rounded, Color(0xFF4B5C9B), size: 42, full: true),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('ختمة رمضان'), style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, height: 1.5)),
+                Text(started ? tr('رمضان مبارك') : '${tr('بقي على رمضان')} ${ar(r.away)} ${tr(r.away <= 10 && r.away > 2 ? 'أيام' : 'يومًا')}', style: TextStyle(fontSize: 13, color: soft, height: 1.5)),
+              ]),
+            ),
+          ]),
+          if (wait >= 0) ...[
+            const SizedBox(height: 12),
+            Text(tr('ختمتك لرمضان جاهزة.'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            SoftButton(
+                label: tr('فعّلها الآن'),
+                icon: Sf.check_rounded,
+                height: 50,
+                onTap: () {
+                  st.activateKhatma(wait);
+                  Notify.syncKhatma();
+                }),
+          ] else ...[
+            const SizedBox(height: 14),
+            Text(tr('كل كم يوم تختم؟'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 9),
+            Pills<int>(
+                values: all,
+                selected: e,
+                label: (d) => d == days ? tr(started ? 'ختمة فيما بقي' : 'ختمة في الشهر') : '${tr('كل')} ${ar(d)} ${tr(d <= 10 ? 'أيام' : 'يومًا')}',
+                onChanged: (v) => setState(() => _every = v)),
+            const SizedBox(height: 11),
+            Text('${times > 1 ? '${tr('عدد الختمات')}: ${ar(times)}  •  ' : ''}${tr('كل يوم')}: ${ar(pages)} ${tr('صفحة تقريبًا')}', style: TextStyle(fontSize: 13, color: soft, height: 1.6)),
+            const SizedBox(height: 13),
+            SoftButton(
+                label: tr('جهّز ختمتي'),
+                icon: Sf.menu_book_rounded,
+                height: 50,
+                onTap: () => showNewKhatma(context, ramadan: (from: from, last: r.last, every: e, whole: e == days))),
+            const SizedBox(height: 9),
+            SoftButton(
+                label: tr('خطة للحفظ في رمضان'),
+                icon: Sf.edit_note_rounded,
+                soft: true,
+                height: 46,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HifzPlanScreen()))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+              child: Text(tr('قد يتقدّم أول رمضان أو يتأخر يومًا بحسب الرؤية.'), style: TextStyle(fontSize: 12, color: soft, height: 1.6)),
+            ),
+          ],
+        ]),
       ),
     );
   }
@@ -125,9 +231,10 @@ class _KhatmaTile extends StatelessWidget {
   late final int n = UserStore.I.khatmaDays, done = UserStore.I.khatmaDone.length, next = UserStore.I.khatmaNext, late_ = UserStore.I.khatmaLate;
   late final int made = UserStore.I.khatmaMade, from = next == 0 ? 0 : UserStore.I.khatmaFrom(next), to = next == 0 ? 0 : UserStore.I.khatmaTo(next);
   late final bool paused = UserStore.I.khatmaPaused, open = UserStore.I.khatmaOpen;
+  late final int start = UserStore.I.khatmaStart;
   _KhatmaTile({required this.active, required this.onTap}) {
     // read now, while the store holds this khatma
-    name; n; done; next; late_; made; from; to; paused; open;
+    name; n; done; next; late_; made; from; to; paused; open; start;
   }
 
   @override
@@ -177,7 +284,12 @@ class _KhatmaTile extends StatelessWidget {
           Text(next == 0 ? tr('أتممت الختمة، تقبّل الله منك') : 'أتممت ${ar(done)} من ${ar(n)} وردًا  •  ${ar(n == 0 ? 0 : (done * 100 / n).round())}%',
               style: TextStyle(fontSize: 13.5, color: soft, height: 1.6)),
           if (late_ > 0) Text(_lateText(late_), style: const TextStyle(color: _red, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.6)),
-          Text('${open ? tr('بلا مدة محددة') : 'في ${ar(n)} يومًا'}  •  أُنشئت ${ar(d.day)} ${_months[d.month - 1]} ${ar(d.year)}',
+          Text(
+              '${open ? tr('بلا مدة محددة') : 'في ${ar(n)} ${n >= 3 && n <= 10 ? 'أيام' : 'يومًا'}'}  •  ${start > DateTime.now().millisecondsSinceEpoch ? () {
+                  // made for days to come (Ramadan): its first day is what matters
+                  final b = DateTime.fromMillisecondsSinceEpoch(start);
+                  return 'تبدأ ${ar(b.day)} ${_months[b.month - 1]} ${ar(b.year)}';
+                }() : 'أُنشئت ${ar(d.day)} ${_months[d.month - 1]} ${ar(d.year)}'}',
               style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
           const SizedBox(height: 10),
           ClipRRect(
@@ -536,16 +648,18 @@ class _Plan {
 
 /// The sheet that starts a khatma: its name, its length, when to remind, whether it goes round
 /// again, and whether it becomes the active one.
-Future<void> showNewKhatma(BuildContext context) => showModalBottomSheet<void>(
+typedef _Ram = ({DateTime from, DateTime last, int every, bool whole});
+Future<void> showNewKhatma(BuildContext context, {_Ram? ramadan}) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      builder: (_) => const _NewKhatma(),
+      builder: (_) => _NewKhatma(ram: ramadan),
     );
 
 class _NewKhatma extends StatefulWidget {
-  const _NewKhatma();
+  final _Ram? ram;
+  const _NewKhatma({this.ram});
   @override
   State<_NewKhatma> createState() => _NewKhatmaState();
 }
@@ -560,6 +674,18 @@ class _NewKhatmaState extends State<_NewKhatma> {
   int remKind = -1;
   TimeOfDay time = const TimeOfDay(hour: 16, minute: 0);
   bool loop = false, makeActive = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.ram;
+    if (r == null) return;
+    _name.text = tr('ختمة رمضان');
+    plan = r.every == 7 ? const _Plan(2, 7) : _Plan(1, r.every);
+    loop = !r.whole;
+    // what he reads now stays the one the app follows until Ramadan comes
+    makeActive = !r.from.isAfter(RamadanCard.peek ?? DateTime.now());
+  }
 
   @override
   void dispose() {
@@ -719,7 +845,14 @@ class _NewKhatmaState extends State<_NewKhatma> {
             final rem = _rem;
             if (rem >= 0) await Notify.ask();
             UserStore.I.startKhatma(pl.count,
-                name: _name.text.trim(), loop: loop, rem: rem, plan: pl.plan, open: pl.kind == 3, activate: makeActive || !hasOld);
+                name: _name.text.trim(),
+                loop: loop,
+                rem: rem,
+                plan: pl.plan,
+                open: pl.kind == 3,
+                activate: makeActive || !hasOld,
+                start: widget.ram?.from.millisecondsSinceEpoch ?? 0,
+                until: widget.ram == null ? 0 : DateTime(widget.ram!.last.year, widget.ram!.last.month, widget.ram!.last.day + 1).millisecondsSinceEpoch);
             Notify.syncKhatma();
             if (context.mounted) {
               Navigator.pop(context);

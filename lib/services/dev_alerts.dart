@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/umrah.dart' show umrahNum;
 import 'cloud.dart';
+import 'dev_waits.dart';
 import 'kept_nums.dart';
 import 'notify.dart';
 import 'readers.dart';
@@ -68,7 +69,7 @@ class DevNow {
       c(db.collection('umrah').where('at', isGreaterThanOrEqualTo: day0)),
       f('$kDevMark-all', 'o'),
       f(kDevMark, 'j'),
-      c(db.collection('inbox').where('wait', isEqualTo: true)),
+      DevWaits.talks().then((l) => l?.length ?? -1),
       c(db.collection('reports')),
       c(db.collection('errs')),
     ]);

@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dev_waits.dart';
 import 'durar_store.dart';
 import 'store.dart';
 import 'refs.dart';
@@ -1060,7 +1061,10 @@ class Cloud extends ChangeNotifier {
       c('dDay', _db.collection('durar').where('at', isGreaterThanOrEqualTo: day0)),
       c('forum', _db.collection('forum')),
       c('fDay', _db.collection('forum').where('at', isGreaterThanOrEqualTo: day0)),
-      c('inbox', _db.collection('inbox').where('wait', isEqualTo: true)),
+      // the readers' talks, not the challenges' papers (which carry no such word, so the number was always a nought)
+      DevWaits.talks().then((l) {
+        if (l != null) out['inbox'] = l.length;
+      }),
       c('reports', _db.collection('reports')),
     ]);
     return out;
@@ -1521,6 +1525,8 @@ class Cloud extends ChangeNotifier {
         if (h.isNotEmpty && h['op'] == null) {
           h['op'] = r['p'];
           h['oa'] = r['a'];
+          // when the answer came, for the bell
+          h['oat'] = r['at'];
         }
       }
       if (done.isNotEmpty) {

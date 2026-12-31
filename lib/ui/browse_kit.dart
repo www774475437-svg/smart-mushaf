@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl, RefreshIndicatorMode;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
+import '../services/notices.dart';
 import '../services/share.dart';
 
 import '../services/settings.dart';
@@ -434,6 +435,22 @@ class BigHead extends StatelessWidget {
   }
 }
 
+/// The bell of the sections, between the search and the settings: a small red dot stands on it while there is
+/// something he has not seen.
+const IconData kBell = Sf.notifications_none_rounded;
+
+class BellMark extends StatelessWidget {
+  final Color? color;
+  const BellMark({super.key, this.color});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: Notices.I.unread,
+        builder: (_, n, __) => Center(
+          child: Badge(isLabelVisible: n > 0, backgroundColor: const Color(0xFFFF3B30), smallSize: 9, child: Icon(kBell, size: kTopIcon, color: color)),
+        ),
+      );
+}
+
 /// The buttons at the top of a main page in one pane of glass, the same size as the top buttons of every
 /// other page: 42 high, each mark 40 wide.
 class HeadPane extends StatelessWidget {
@@ -459,7 +476,7 @@ class HeadPane extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     a.$3();
                   },
-                  child: SizedBox(width: 42, height: kTopH, child: Icon(a.$1, size: kTopIcon, color: ink)),
+                  child: SizedBox(width: 42, height: kTopH, child: a.$1 == kBell ? BellMark(color: ink) : Icon(a.$1, size: kTopIcon, color: ink)),
                 ),
               ),
             const SizedBox(width: 4),

@@ -23,6 +23,7 @@ import 'account.dart';
 import 'browse_kit.dart';
 import 'durar_account.dart' show SignInMarks, SignInPane;
 import '../services/lite.dart';
+import 'notices.dart';
 import 'common.dart';
 import 'adhkar.dart';
 import 'page_route.dart';
@@ -1970,13 +1971,14 @@ class _UmrahScreenState extends State<UmrahScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false,
-        leadingWidth: 110,
+        leadingWidth: 152,
         leading: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 14),
             child: HeadPane([
               (Sf.search_rounded, tr('البحث'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
+              bellAct(context),
               (Sf.settings_outlined, tr('الإعدادات'), () {
                 Navigator.of(context).popUntil((r) => r.isFirst);
                 navRequest.value = kTabSettings;

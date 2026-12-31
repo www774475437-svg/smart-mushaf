@@ -110,11 +110,11 @@ Color accentOf(bool dark) {
   return dark ? a.$3 : a.$2;
 }
 
-final Map<(bool, int), ThemeData> _themes = {};
+final Map<(bool, int, String), ThemeData> _themes = {};
 
 /// The app's look by day or by night. Made once for each and kept: making it is heavy, and a page that made it anew
 /// with every word heard (the tasmee) redrew everything on it each time (2026-12-30).
-ThemeData buildTheme(bool dark) => _themes[(dark, AppSettings.I.accent)] ??= _makeTheme(dark);
+ThemeData buildTheme(bool dark) => _themes[(dark, AppSettings.I.accent, uiFont)] ??= _makeTheme(dark);
 
 ThemeData _makeTheme(bool dark) {
   final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7); // the grey of the phone's settings
@@ -144,10 +144,10 @@ ThemeData _makeTheme(bool dark) {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    fontFamily: 'Tajawal',
+    fontFamily: uiFont,
     // the marks of respect that the newer Unicode writes as one letter (﵀ ﵁ ﷿ …) are not in the app's
     // letters nor in the phone's, and showed as a boxed question mark in the books: these letters have them
-    fontFamilyFallback: const ['NotoNaskh', 'Scheherazade', 'Lateef'],
+    fontFamilyFallback: const ['NotoNaskh', 'Tajawal', 'Scheherazade', 'Lateef'],
     scaffoldBackgroundColor: bg,
     // one family of shapes for the whole app: clean rounded faces with a soft shadow, the word in
     // the app's green; the same in every page
@@ -192,7 +192,7 @@ ThemeData _makeTheme(bool dark) {
             elevation: 0,
             minimumSize: const Size(64, 48),
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
+            textStyle: TextStyle(fontFamily: uiFont, fontWeight: FontWeight.w800, fontSize: 14.5))),
     elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
             backgroundColor: dark ? Colors.white.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.78),
@@ -200,7 +200,7 @@ ThemeData _makeTheme(bool dark) {
             elevation: 1.5,
             shadowColor: Colors.black.withValues(alpha: 0.22),
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14.5))),
+            textStyle: TextStyle(fontFamily: uiFont, fontWeight: FontWeight.w800, fontSize: 14.5))),
     outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
             backgroundColor: dark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.72),
@@ -208,9 +208,9 @@ ThemeData _makeTheme(bool dark) {
             minimumSize: const Size(64, 46),
             side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14.5))),
+            textStyle: TextStyle(fontFamily: uiFont, fontWeight: FontWeight.w700, fontSize: 14.5))),
     textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: const StadiumBorder(), textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14))),
+        style: TextButton.styleFrom(shape: const StadiumBorder(), textStyle: TextStyle(fontFamily: uiFont, fontWeight: FontWeight.w700, fontSize: 14))),
     switchTheme: SwitchThemeData(
       // the phone's own switch: a full white knob on a green or a grey track
       thumbColor: const WidgetStatePropertyAll(Colors.white),
@@ -236,7 +236,7 @@ ThemeData _makeTheme(bool dark) {
         surfaceTintColor: Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         side: BorderSide.none,
-        labelStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 13, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF1C1810))),
+        labelStyle: TextStyle(fontFamily: uiFont, fontSize: 13, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF1C1810))),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
         elevation: 0, highlightElevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     cardTheme: CardThemeData(
@@ -269,7 +269,7 @@ ThemeData _makeTheme(bool dark) {
         elevation: 14,
         shadowColor: Colors.black38,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: Colors.white.withValues(alpha: dark ? 0.12 : 0.9))),
-        textStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 15, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF1C1810))),
+        textStyle: TextStyle(fontFamily: uiFont, fontSize: 15, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF1C1810))),
     appBarTheme: AppBarTheme(
       // the way back sits where the mushaf button sits on the main pages, on every page
       leadingWidth: 70,
@@ -280,7 +280,7 @@ ThemeData _makeTheme(bool dark) {
       centerTitle: true,
       foregroundColor: dark ? Colors.white : const Color(0xFF2A2318),
       titleTextStyle: TextStyle(
-          fontFamily: 'Tajawal', fontSize: 19, fontWeight: FontWeight.w700, color: dark ? Colors.white : const Color(0xFF2A2318)),
+          fontFamily: uiFont, fontSize: 19, fontWeight: FontWeight.w700, color: dark ? Colors.white : const Color(0xFF2A2318)),
     ),
   );
 }
@@ -327,7 +327,7 @@ void toast(BuildContext c, String m) {
                     child: Text(m,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontFamily: 'Tajawal',
+                            fontFamily: uiFont,
                             fontSize: 14.5,
                             fontWeight: FontWeight.w600,
                             height: 1.4,
@@ -1198,7 +1198,7 @@ class _GlassMenuState<T> extends State<_GlassMenu<T>> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontFamily: 'Tajawal',
+                                  fontFamily: uiFont,
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w600,
                                   decoration: TextDecoration.none,
@@ -1308,7 +1308,7 @@ class _GlassPickListState<T> extends State<_GlassPickList<T>> {
       if (e.$2.length > longest.length) longest = e.$2;
     }
     final tp = TextPainter(
-        text: TextSpan(text: longest, style: const TextStyle(fontFamily: 'Tajawal', fontSize: 15.5, fontWeight: FontWeight.w800)),
+        text: TextSpan(text: longest, style: TextStyle(fontFamily: uiFont, fontSize: 15.5, fontWeight: FontWeight.w800)),
         textDirection: TextDirection.rtl,
         maxLines: 1)
       ..layout();
@@ -1387,7 +1387,7 @@ class _GlassPickListState<T> extends State<_GlassPickList<T>> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                    fontFamily: 'Tajawal',
+                                    fontFamily: uiFont,
                                     fontSize: 15.5,
                                     fontWeight: on ? FontWeight.w800 : FontWeight.w600,
                                     decoration: TextDecoration.none,
@@ -2400,7 +2400,7 @@ void showNetNotice(BuildContext c, {IconData? icon, String? text}) {
                     Text(text ?? tr('تأكد من اتصال الشبكة'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontFamily: 'Tajawal',
+                            fontFamily: uiFont,
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             height: 1.5,

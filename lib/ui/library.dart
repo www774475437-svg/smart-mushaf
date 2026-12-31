@@ -25,6 +25,7 @@ import 'books.dart';
 import 'reciter_sheet.dart' show AudioTafsir, AudioTafsirService;
 import 'browse_kit.dart';
 import 'common.dart';
+import 'notices.dart';
 import 'covers.dart';
 import 'durar.dart' show DurarMini;
 import 'extras.dart';
@@ -852,6 +853,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               padding: EdgeInsets.only(bottom: barRoom(context)),
               head: BigHead('المكتبة', actions: [
                 (Sf.search_rounded, 'البحث في القرآن', () => _go(const SearchScreen())),
+                bellAct(context),
                 (Sf.settings_outlined, 'الإعدادات', () => navRequest.value = kTabSettings),
               ]),
               search: HeadSearch(hint: 'ابحث عن كتاب أو مؤلف', onChanged: (v) => setState(() => _q = v)),

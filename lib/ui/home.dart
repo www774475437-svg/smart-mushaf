@@ -1,6 +1,7 @@
 import 'kalima.dart';
 import 'kids.dart';
 import 'new_ver.dart';
+import 'notices.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -68,6 +69,7 @@ class HomeScreen extends StatelessWidget {
               padding: EdgeInsets.only(bottom: barRoom(context)),
               head: BigHead('تصفح', actions: [
                 (Sf.search_rounded, tr('البحث'), () => go(const SearchScreen())),
+                bellAct(context),
                 (Sf.settings_outlined, tr('الإعدادات'), () => onTab(4)),
               ]),
               children: [

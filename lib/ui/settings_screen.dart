@@ -210,6 +210,8 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: Reciters.I.current.name,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen())),
                 ),
+                // Apple's own permission is asked for; it opens by itself once they give it (asked 2026-12-31)
+                GroupTile(icon: Sf.directions_car_rounded, color: const Color(0xFF4F5B66), title: tr('شاشة السيارة'), subtitle: tr('ستتوفر قريبًا، إن شاء الله')),
                 _stepper(context, Sf.speed_rounded, const Color(0xFF1565C0), 'سرعة التلاوة', '${st.speed}×', () {
                   const s = [1.0, 1.25, 1.5];
                   final i = s.indexOf(st.speed);

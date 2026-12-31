@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import 'notices.dart';
+
 /// The developer's own card at the head of «تصفح» (an announcement, such as the Umrah offers): its
 /// title, its line, the word on its button and where the button leads. He writes it from his box and
 /// shows or hides it; every reader sees it as it changes. Kept in config/promo.
@@ -99,6 +101,21 @@ class PromoStore extends ChangeNotifier {
   List<StripAd> ads = [];
   List<String> hidden = [], order = [];
 
+  /// What the developer told everyone, the newest first: it stands behind the bell of every section.
+  List<Notice> notes = [];
+
+  Future<bool> saveNotes(List<Notice> l) async {
+    try {
+      await FirebaseFirestore.instance.collection('config').doc('promo').set({
+        ...await _words(),
+        'notes': [for (final n in l.take(30)) n.map],
+      }, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Every card of the strip in its order: the order he saved, then what he has not placed yet (a new
   /// announcement goes right after the first card, the app's own cards after the rest).
   List<String> stripIds() {
@@ -193,6 +210,7 @@ class PromoStore extends ChangeNotifier {
         ads = [for (final e in (m['cards'] as List? ?? const [])) if (e is Map) StripAd.from(e)];
         hidden = [for (final e in (m['hide'] as List? ?? const [])) '$e'];
         order = [for (final e in (m['order'] as List? ?? const [])) '$e'];
+        notes = [for (final e in (m['notes'] as List? ?? const [])) if (e is Map) Notice.from(e)];
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {}

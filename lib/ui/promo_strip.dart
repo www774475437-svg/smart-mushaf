@@ -23,6 +23,7 @@ import 'khatma.dart';
 import 'kids.dart' show openKids;
 import 'kids_banner.dart';
 import 'page_route.dart';
+import '../services/notices.dart';
 import '../services/settings.dart';
 import 'prayer_screen.dart';
 import 'promo_dev.dart' show PromoFace;
@@ -288,7 +289,7 @@ class PromoStrip extends StatefulWidget {
 
 /// What makes the cards and says where each one leads: for the strip itself, and for the page that sets them all
 /// one under another.
-mixin _Cards<T extends StatefulWidget> on State<T> {
+mixin StripCards<T extends StatefulWidget> on State<T> {
   /// To a section of the app.
   void openTab(int i);
 
@@ -301,7 +302,8 @@ mixin _Cards<T extends StatefulWidget> on State<T> {
     } catch (_) {}
   }
 
-  /// Where an announcement's button leads.
+  /// Where an announcement's button leads; the bell's notices lead by the same names.
+  void openTo(String to) => _to(to);
   void _to(String to) {
     switch (to.startsWith('https://') ? 'link' : to) {
       case 'mushaf':
@@ -421,7 +423,7 @@ mixin _Cards<T extends StatefulWidget> on State<T> {
   }
 }
 
-class _PromoStripState extends State<PromoStrip> with _Cards {
+class _PromoStripState extends State<PromoStrip> with StripCards {
   static const _base = 6000;
   late final PageController _pc = PageController(initialPage: _base + (widget.still ?? 0));
   Timer? _t;
@@ -442,6 +444,7 @@ class _PromoStripState extends State<PromoStrip> with _Cards {
       Cloud.I.init().then((_) {
         Cloud.I.arenaLoad();
         _freshQuotes();
+        Notices.I.start();
       });
     }
     if (widget.still == null) _t = Timer.periodic(const Duration(seconds: 1), (_) => _beat());
@@ -577,7 +580,7 @@ class StripAllScreen extends StatefulWidget {
   State<StripAllScreen> createState() => _StripAllScreenState();
 }
 
-class _StripAllScreenState extends State<StripAllScreen> with _Cards {
+class _StripAllScreenState extends State<StripAllScreen> with StripCards {
   PromoStore get p => PromoStore.I;
 
   /// The card whose switch is being saved.

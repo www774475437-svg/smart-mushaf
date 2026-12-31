@@ -88,6 +88,13 @@ class UserStore extends ChangeNotifier {
   int khatmaMade = 0;
   bool khatmaOpen = false;
 
+  /// A khatma that goes round within a set time (Ramadan) begins no new round after this moment; 0: no end.
+  int khatmaUntil = 0;
+  bool get hasRamadanKhatma {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return (hasKhatma && khatmaUntil > now) || khatmaOthers.any((m) => ((m['ku'] as num?)?.toInt() ?? 0) > now);
+  }
+
   /// The other khatmas he keeps beside the active one, each packed as [_packKhatma] writes it.
   List<Map<String, dynamic>> khatmaOthers = [];
   Map<int, String> notes = {};
@@ -173,6 +180,7 @@ class UserStore extends ChangeNotifier {
       khatmaPlan = List<int>.from(list('kpl'));
       khatmaMade = m['kmd'] as int? ?? khatmaStart;
       khatmaOpen = m['ko'] as bool? ?? false;
+      khatmaUntil = m['ku'] as int? ?? 0;
     });
     part('kh', () => khatmaHist = [for (final e in list('kh')) Map<String, dynamic>.from(e as Map)]);
     part('kot', () => khatmaOthers = [for (final e in list('kot')) Map<String, dynamic>.from(e as Map)]);
@@ -219,6 +227,7 @@ class UserStore extends ChangeNotifier {
           'kpl': khatmaPlan,
           'kmd': khatmaMade,
           'ko': khatmaOpen,
+          'ku': khatmaUntil,
           'kot': khatmaOthers,
           'n': notes.map((k, v) => MapEntry(k.toString(), v)),
           'fw': fawasil.map((k, v) => MapEntry(k.toString(), v)),
@@ -555,6 +564,7 @@ class UserStore extends ChangeNotifier {
         'kpl': khatmaPlan,
         'kmd': khatmaMade,
         'ko': khatmaOpen,
+        'ku': khatmaUntil,
       };
 
   void _unpackKhatma(Map<String, dynamic> m) {
@@ -569,6 +579,7 @@ class UserStore extends ChangeNotifier {
     khatmaPlan = List<int>.from((m['kpl'] as List? ?? const []).map((e) => (e as num).toInt()));
     khatmaMade = (m['kmd'] as num?)?.toInt() ?? khatmaStart;
     khatmaOpen = m['ko'] as bool? ?? false;
+    khatmaUntil = (m['ku'] as num?)?.toInt() ?? 0;
   }
 
   /// Reads something of a khatma that is not the active one, as if it were, and puts all back.
@@ -585,11 +596,11 @@ class UserStore extends ChangeNotifier {
   /// A new khatma beside what he has. [activate] makes it the one the app follows; the one
   /// in hand is then kept among the others, never lost.
   void startKhatma(int days,
-      {String name = '', bool loop = false, int rem = -1, List<int> plan = const [], bool open = false, bool activate = true}) {
+      {String name = '', bool loop = false, int rem = -1, List<int> plan = const [], bool open = false, bool activate = true, int start = 0, int until = 0}) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final fresh = <String, dynamic>{
       'kd': days,
-      'ks': now,
+      'ks': start > now ? start : now,
       'kdn': <int>[],
       'kn': name,
       'kp': false,
@@ -599,6 +610,7 @@ class UserStore extends ChangeNotifier {
       'kpl': plan,
       'kmd': now,
       'ko': open,
+      'ku': until,
     };
     final keepOld = hasKhatma && !khatmaFinished;
     if (keepOld && !activate) {
@@ -634,7 +646,7 @@ class UserStore extends ChangeNotifier {
     if (!khatmaFinished) return;
     khatmaHist.insert(0, {'n': khatmaName, 'd': khatmaDays, 'e': DateTime.now().millisecondsSinceEpoch});
     if (khatmaHist.length > 60) khatmaHist = khatmaHist.sublist(0, 60);
-    if (khatmaLoop) {
+    if (khatmaLoop && (khatmaUntil == 0 || DateTime.now().millisecondsSinceEpoch < khatmaUntil)) {
       khatmaStart = DateTime.now().millisecondsSinceEpoch;
       khatmaDone = {};
     }
@@ -691,6 +703,7 @@ class UserStore extends ChangeNotifier {
     khatmaDone = {};
     khatmaPlan = [];
     khatmaOpen = false;
+    khatmaUntil = 0;
     khatmaPaused = false;
     khatmaPauseAt = 0;
     // the next one he keeps steps forward

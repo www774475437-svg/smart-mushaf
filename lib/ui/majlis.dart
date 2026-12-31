@@ -8,7 +8,8 @@ import '../services/majlis_cloud.dart';
 import '../services/majlis_store.dart';
 import '../services/settings.dart';
 import '../services/cloud.dart';
-import 'browse_kit.dart' show brownOf, softInk, SoftCard, TintSquare;
+import 'browse_kit.dart' show BellMark, brownOf, softInk, SoftCard, TintSquare;
+import 'notices.dart';
 import 'common.dart';
 import 'durar_account.dart' show SignInPane;
 import 'majlis_intro.dart';
@@ -181,7 +182,9 @@ class _MajlisScreenState extends State<MajlisScreen> {
           );
         }
         return Scaffold(
-          appBar: GlassAppBar(title: Text(tr('مقرأة الحفاظ')), actions: [
+          // the short name of the tab itself: with the bell there are four marks beside it, and the long one was cut
+          appBar: GlassAppBar(title: Text(tr('المقرأة')), actions: [
+            BarIcon(tooltip: tr('الإشعارات'), icon: const BellMark(), onPressed: () => openNotices(context)),
             BarIcon(tooltip: tr('الدروس العامة'), icon: const Icon(Sf.play_lesson_outlined), onPressed: () => _go(const LessonsScreen())),
             BarIcon(tooltip: tr('تحقق من شهادة'), icon: const Icon(Sf.qr_code_scanner_rounded), onPressed: () => verifyCert(context)),
             BarIcon(tooltip: tr('حسابي'), icon: const Icon(Sf.person_outline_rounded), onPressed: () => _go(const MyMajlisScreen())),

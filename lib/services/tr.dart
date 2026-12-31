@@ -9,6 +9,13 @@ const _rtl = {'ar', 'ur', 'ku', 'fa', 'ps'};
 
 /// Whether the interface runs from right to left in the chosen language.
 bool get uiRtl => _rtl.contains(AppSettings.I.lang) || LangPack.rtl(AppSettings.I.lang);
+
+/// The languages written in Arabic letters that Arabic itself does not have (ڕ ڵ ۆ ێ ە، ٹ ڈ ڑ ے…). The app's own
+/// letters (Tajawal) lack most of them, so a word took some of its letters from another font and came out broken in
+/// the middle: these languages are written whole in a font that has them all.
+const kMoreLetters = {'ku', 'ckb', 'ur', 'fa', 'ps', 'ug', 'sd', 'dv'};
+String fontFor(String lang, [String font = 'Tajawal']) => font == 'Tajawal' && kMoreLetters.contains(lang) ? 'NotoNaskh' : font;
+String get uiFont => fontFor(AppSettings.I.lang);
 TextDirection get uiDir => uiRtl ? TextDirection.rtl : TextDirection.ltr;
 
 /// A text of the interface in the chosen language. The Arabic text is the key. Arabic and

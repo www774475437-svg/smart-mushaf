@@ -697,6 +697,8 @@ class _Listen extends StatelessWidget {
         if (s != null && a.customTitle == null) ...[const SizedBox(height: 10), SaveRow(s)],
         const SizedBox(height: 18),
         GroupCard(title: tr('خيارات التلاوة'), children: [
+          // Apple's own permission is asked for; it opens by itself once they give it (asked 2026-12-31)
+          GroupTile(icon: Sf.directions_car_rounded, color: const Color(0xFF4F5B66), title: tr('شاشة السيارة'), subtitle: tr('ستتوفر قريبًا، إن شاء الله')),
           if (a.customTitle == null)
             GroupTile(icon: Sf.record_voice_over_rounded, color: acc, title: tr('القارئ'), subtitle: r.name, onTap: () => showReciterSheet(context)),
           GroupTile(
