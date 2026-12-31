@@ -16,6 +16,7 @@ import 'book_saved.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar.dart' show publishDurra;
+import 'hints.dart';
 
 /// A book as the reader sees it, whichever file it comes from.
 class BookSource {
@@ -81,7 +82,10 @@ class BookReaderScreen extends StatefulWidget {
   /// What opens at once over the page, when the reader was entered for it from the book's own page:
   /// 'search' the search in the book, 'saved' what he kept of it, 'goto' the page asked by its number.
   final String open;
-  const BookReaderScreen({super.key, required this.book, required this.start, this.open = ''});
+
+  /// The way of reading it opens in: 0 like the book, 1 as one running text.
+  final int mode;
+  const BookReaderScreen({super.key, required this.book, required this.start, this.open = '', this.mode = 0});
   @override
   State<BookReaderScreen> createState() => _BookReaderScreenState();
 }
@@ -94,7 +98,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
   final _ipl = ItemPositionsListener.create();
 
   /// 0 like the book, 1 running text, 2 the printed copy.
-  int _mode = 0;
+  late int _mode = widget.mode == 1 ? 1 : 0;
   String _picked = '';
 
   /// The bars of the page: a touch on the page hides them and brings them back.
@@ -132,12 +136,19 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
           _saved();
         case 'goto':
           _goTo();
+        default:
+          // the first time a book is read: how its words are taken, and how its foot goes and comes (asked 2026-12-31)
+          Hints.show(context, 'book_press', tr('اضغط مطوّلًا على أي كلمة ثم اسحب لتحدّد ما تريد، فتظهر لك خيارات النسخ والاقتباس والمشاركة والتظليل.'), over: _footH + 22);
+          Hints.show(context, 'book_tap', tr('لمسة خفيفة على الصفحة تُخفي الشريط الذي في الأسفل، ولمسة أخرى تُظهره. ومن الشريط تنتقل في الكتاب وتختار طريقة القراءة.'),
+              icon: Sf.swipe_rounded, over: _footH + 22);
       }
     });
   }
 
   @override
   void dispose() {
+    Hints.drop('book_press');
+    Hints.drop('book_tap');
     _ipl.itemPositions.removeListener(_onScroll);
     _pc.dispose();
     super.dispose();
@@ -410,7 +421,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         final vp = b.volPage(_i);
         final ground = BookLook.I.ground(context);
         // the letters of a page are fitted into the room above the foot, and stay as they are when the foot goes down
-        final room = mq.copyWith(padding: mq.padding.copyWith(bottom: foot + _BookFoot.height));
+        final room = mq.copyWith(padding: mq.padding.copyWith(bottom: foot + BookFoot.height));
         return Scaffold(
           backgroundColor: ground,
           appBar: GlassAppBar(
@@ -446,7 +457,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                 onTap: _mode == 2 ? null : _flip,
                 child: switch (_mode) {
                   2 => Padding(
-                      padding: EdgeInsets.only(bottom: foot + _BookFoot.height),
+                      padding: EdgeInsets.only(bottom: foot + BookFoot.height),
                       child: BookPdf(id: b.id, urls: b.pdfs, volume: (vp.$1 - 1).clamp(0, b.pdfs.length - 1), page: vp.$2),
                     ),
                   1 => MediaQuery(
@@ -479,7 +490,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
-                    child: _BookFoot(
+                    child: BookFoot(
                       at: _drag ?? _i.toDouble(),
                       count: b.count,
                       label: b.refOf((_drag ?? _i.toDouble()).round().clamp(0, b.count - 1)),
@@ -513,18 +524,22 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
   }
 }
 
+const double _footH = 92;
+
 /// The foot of a book, one pane of glass: the line of its pages with the place of the page read now, and under it the
 /// index, the search, the ways of reading, sharing and the tools of reading.
-class _BookFoot extends StatelessWidget {
-  static const double height = 92;
+class BookFoot extends StatelessWidget {
+  static const double height = _footH;
   final double at;
   final int count, mode;
   final String label;
   final ValueChanged<double> onMove, onMoved;
   final List<String> modes;
   final ValueChanged<int> onMode;
-  final VoidCallback onIndex, onSearch, onShare, onTools;
-  const _BookFoot(
+
+  /// A mark with nothing to do on a page is left out, and its place kept empty so the ways of reading stay in the middle.
+  final VoidCallback? onIndex, onSearch, onShare, onTools;
+  const BookFoot(
       {required this.at,
       required this.count,
       required this.label,
@@ -533,10 +548,10 @@ class _BookFoot extends StatelessWidget {
       required this.modes,
       required this.mode,
       required this.onMode,
-      required this.onIndex,
-      required this.onSearch,
-      required this.onShare,
-      required this.onTools});
+      this.onIndex,
+      this.onSearch,
+      this.onShare,
+      this.onTools});
 
   @override
   Widget build(BuildContext context) {
@@ -544,7 +559,9 @@ class _BookFoot extends StatelessWidget {
     final brown = brownOf(context);
     final ink = dark ? Colors.white : const Color(0xFF1C1810);
     final narrow = MediaQuery.sizeOf(context).width < 360;
-    Widget mark(IconData i, String tip, VoidCallback f) => Tooltip(
+    Widget mark(IconData i, String tip, VoidCallback? f) => f == null
+        ? SizedBox(width: narrow ? 36 : 42, height: 42)
+        : Tooltip(
           message: tr(tip),
           child: InkWell(
             onTap: () {

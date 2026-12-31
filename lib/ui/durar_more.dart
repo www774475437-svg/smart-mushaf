@@ -132,7 +132,24 @@ class PinnedCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(tr(label), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
                 const Spacer(),
-                if (d != null) Text(d.by, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: softInk(context))),
+                if (d != null) Flexible(child: Text(d.by, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: softInk(context)))),
+                // the developer takes down what he pinned from the card itself (asked 2026-12-31)
+                if (pin != null && c.isDev)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async {
+                        await c.devPin();
+                        if (context.mounted) toast(context, tr('أُلغي التثبيت.'));
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(color: brown.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                        child: Text(tr('إلغاء التثبيت'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brown)),
+                      ),
+                    ),
+                  ),
               ]),
               if (note.isNotEmpty)
                 Padding(
@@ -169,7 +186,10 @@ Future<void> devDurraMenu(BuildContext context, Durra d) async {
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(leading: const Icon(Sf.edit_outlined), title: Text(tr('صحّح نص الدرّة')), onTap: () => Navigator.pop(ctx, 'edit')),
-        ListTile(leading: const Icon(Sf.push_pin_outlined), title: Text(tr('ثبّتها في أعلى «درر»')), onTap: () => Navigator.pop(ctx, 'pin')),
+        if (d.cid.isNotEmpty && '${c.pin?['id'] ?? ''}' == d.cid)
+          ListTile(leading: const Icon(Sf.push_pin_rounded), title: Text(tr('ألغِ تثبيتها من أعلى «درر»')), onTap: () => Navigator.pop(ctx, 'unpin'))
+        else
+          ListTile(leading: const Icon(Sf.push_pin_outlined), title: Text(tr('ثبّتها في أعلى «درر»')), onTap: () => Navigator.pop(ctx, 'pin')),
         ListTile(
             leading: Icon(c.isHidden(d) ? Sf.visibility_outlined : Sf.visibility_off_outlined),
             title: Text(tr(c.isHidden(d) ? 'أظهرها للناس' : 'أخفها عن الناس')),
@@ -188,6 +208,9 @@ Future<void> devDurraMenu(BuildContext context, Durra d) async {
       await c.devEdit(d, t);
       if (context.mounted) toast(context, 'حُفظ التصحيح، ويظهر تحتها «صحّحها المطوّر».');
     }
+  } else if (v == 'unpin') {
+    await c.devPin();
+    if (context.mounted) toast(context, tr('أُلغي التثبيت.'));
   } else if (v == 'pin') {
     final n = await _askText(context, 'سطر فوقها (اختياري)', hint: 'كلمة قصيرة منك فوق الدرّة', lines: 2);
     if (n != null) {

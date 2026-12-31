@@ -59,10 +59,11 @@ class DevNow {
       }
     }
 
-    final d = arenaDay();
+    final d = useDay();
     final r = await Future.wait([
       c(db.collection('use').where('l', isGreaterThan: 0)),
-      c(db.collection('use').where('l', isEqualTo: d)),
+      // whoever used it on this day of the developer's own, or on a day that has already begun further east
+      c(db.collection('use').where('l', isGreaterThanOrEqualTo: d)),
       c(db.collection('umrah')),
       c(db.collection('umrah').where('at', isGreaterThanOrEqualTo: day0)),
       f('$kDevMark-all', 'o'),
@@ -75,7 +76,7 @@ class DevNow {
     // none came: what is shown stays of its hour, and is said to be so
     if (r.every((x) => x < 0)) return _row(KeptNums(was?.at ?? 0, was?.n.length == 9 ? was!.n : r, part: true));
     final k = KeptNums.over(was, r, n.millisecondsSinceEpoch);
-    if (arenaDay() == d) await k.keep(_key);
+    if (useDay() == d) await k.keep(_key);
     return _row(k);
   }
 }

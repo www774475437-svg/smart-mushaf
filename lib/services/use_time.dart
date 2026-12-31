@@ -10,6 +10,14 @@ import 'audio.dart';
 /// The day of the arena and of the daily count: it turns at 02:00 UTC, about the dawn of Makkah.
 int arenaDay([DateTime? t]) => ((t ?? DateTime.now()).toUtc().millisecondsSinceEpoch - 2 * 3600000) ~/ 86400000;
 
+/// The day of a reader's use of the app, by his own clock: it turns at his own midnight, wherever he is, so the count
+/// of a day is each one's own day from 12 at night to 12 at night (asked 2026-12-31; until then it turned for everyone
+/// at 02:00 UTC with the arena). Its number is the calendar day's, as the arena's is, so the days kept before stand.
+int useDay([DateTime? t]) {
+  final n = (t ?? DateTime.now()).toLocal();
+  return DateTime.utc(n.year, n.month, n.day).millisecondsSinceEpoch ~/ 86400000;
+}
+
 /// The first day of «ميدان الحفظ» (5 December 2026): that day's page is page 1.
 const int kArenaStart = 20792;
 
@@ -78,7 +86,7 @@ class UseTime extends ChangeNotifier {
   }
 
   void _roll() {
-    final d = arenaDay();
+    final d = useDay();
     if (d == day) return;
     if (day > 0) {
       _past = {
@@ -88,15 +96,25 @@ class UseTime extends ChangeNotifier {
       _p?.setString('utPast', jsonEncode(_past));
     }
     // the day that ended, if it was never sent, waits for the next opening
-    if (day > sentDay && day > 0) {
+    if (day > sentDay && day > 0 && d > day) {
       pending = {'d': day, 'rd': rdDay ~/ 60, 'ls': lsDay ~/ 60, 'ts': tsDay};
       _p?.setString('utPend', jsonEncode(pending));
     }
+    // a day he was already in (the clock went back an hour or two, or the day's turn moved to his own midnight):
+    // its count goes on from where it was, and it is not a new day of his
+    final was = _past['d$d'];
     day = d;
-    rdDay = 0;
-    lsDay = 0;
-    tsDay = 0;
-    days++;
+    if (was is Map) {
+      int n(String k) => (was[k] as num?)?.toInt() ?? 0;
+      rdDay = n('r') * 60;
+      lsDay = n('l') * 60;
+      tsDay = n('t');
+    } else {
+      rdDay = 0;
+      lsDay = 0;
+      tsDay = 0;
+      days++;
+    }
     _save();
   }
 

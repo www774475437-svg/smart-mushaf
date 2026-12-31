@@ -59,7 +59,8 @@ String _mmss(Duration d) {
 
 int? _nowSurah() {
   final a = AudioCtl.I;
-  if (a.currentG != null) return QuranData.I.ayahs[a.currentG!].s;
+  final g = a.currentG;
+  if (g != null && g >= 0 && g < QuranData.I.ayahs.length) return QuranData.I.ayahs[g].s;
   return a.surahPlaying;
 }
 

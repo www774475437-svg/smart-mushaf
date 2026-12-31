@@ -1404,6 +1404,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), padding: const EdgeInsets.symmetric(vertical: 12)),
                         onPressed: () {
                           Navigator.pop(c);
+                          // the page may have gone while its summary stood open over another (seen on 2026.12.100)
+                          if (!mounted) return;
                           _newSession();
                           setState(_build);
                         },

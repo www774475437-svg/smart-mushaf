@@ -71,7 +71,7 @@ class Readers with WidgetsBindingObserver {
         return;
       }
       final p = await SharedPreferences.getInstance();
-      final first = p.getInt('useFirst') ?? arenaDay();
+      final first = p.getInt('useFirst') ?? useDay();
       await p.setInt('useFirst', first);
       const ver = String.fromEnvironment('VER', defaultValue: '');
       // came by the developer's own link and was counted for it: said before the version, so he knows his guests
@@ -98,7 +98,7 @@ class Readers with WidgetsBindingObserver {
         'm': cut(await ErrLog.phone(), 80),
         'v': cut(guest ? guestMark(from, now - (p.getInt('refFirst') ?? now), ver) : ver, 24),
         'f': first,
-        'l': arenaDay(),
+        'l': useDay(),
         'at': now,
         'dy': t['dy'],
         'rd': t['rd'],
@@ -334,7 +334,7 @@ class ReaderUse {
   /// A phone whose date runs ahead writes days that have not come: they are taken back to today, and the days before
   /// them with them, so that what is said of him agrees.
   static ReaderUse of(String id, Map<String, dynamic> m, {int? today}) {
-    final ahead = max(0, _i(m['l']) - (today ?? arenaDay()));
+    final ahead = max(0, _i(m['l']) - (today ?? useDay()));
     int day(Object? v) => _i(v) > 0 ? _i(v) - ahead : _i(v);
     return ReaderUse(
         id: id,
@@ -407,7 +407,7 @@ class ReadersSum {
   static Future<ReadersSum> read() async {
     if (peek != null) return peek!;
     final c = FirebaseFirestore.instance.collection('use');
-    final d = arenaDay();
+    final d = useDay();
     Query<Map<String, dynamic>> on(int day, String k) => c.where('h.d$day.$k', isGreaterThanOrEqualTo: 0);
     // one that could not be brought is -1, and hides none of the others
     Future<int> n(Query<Map<String, dynamic>> q) async {
@@ -439,7 +439,7 @@ class ReadersSum {
     if (r.every((x) => x < 0)) throw StateError('none of the numbers came');
     final k = KeptNums.over(await KeptNums.read(_key), r, at);
     // the row is of one day: the day may have turned while they were on their way
-    if (arenaDay() == d) await k.keep(_key);
+    if (useDay() == d) await k.keep(_key);
     return _row(k);
   }
 
@@ -589,7 +589,7 @@ class DayUse {
 
   /// All that is known of a day, brought from the server where it can still tell (six small counts).
   static Future<DayUse?> of(int day) async {
-    final today = arenaDay();
+    final today = useDay();
     if (peek != null || day < today - window) return kept[day];
     final c = FirebaseFirestore.instance.collection('use');
     Future<int> safe(Future<int> f) => f.catchError((Object _) => -1);
@@ -609,7 +609,7 @@ class DayUse {
   /// of its two weeks, for a phone tells of a day only when it is next opened.
   static Future<void> fill() async {
     if (peek != null || ReadersSum.peek != null) return;
-    final today = arenaDay();
+    final today = useDay();
     for (var d = today - window; d < today; d++) {
       final k = kept[d];
       if (k != null && k.whole && (today - d < window - 2 || k.at - d >= window - 2)) continue;

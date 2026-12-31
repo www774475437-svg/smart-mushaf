@@ -13,7 +13,7 @@ import 'cloud.dart';
 import 'durar_store.dart';
 import 'readers.dart' show DayUse;
 import 'settings.dart' show AppSettings;
-import 'use_time.dart' show arenaDay;
+import 'use_time.dart' show useDay;
 
 /// «ادعم التطبيق» (asked 2026-12-30): a reader who wishes helps the app's announcements with an amount of his
 /// choosing, once, through his phone's own store (Apple's or Google's), the only way either of them allows. It
@@ -64,7 +64,7 @@ class SupportNums {
   static Future<SupportNums?> count(String span) async {
     if (peek != null) return peek![span];
     if (!Cloud.I.isDev) return null;
-    final today = arenaDay(), now = DateTime.now().millisecondsSinceEpoch;
+    final today = useDay(), now = DateTime.now().millisecondsSinceEpoch;
     final c = FirebaseFirestore.instance.collection('use');
     try {
       if (span == 'all') {
@@ -577,4 +577,4 @@ String supportDay(int d) {
 }
 
 /// Today in the same count, for the developer's own list.
-int get supportToday => arenaDay();
+int get supportToday => useDay();

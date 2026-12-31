@@ -8,9 +8,9 @@ import 'book_pager.dart';
 import 'book_reader.dart';
 import 'browse_kit.dart';
 import 'common.dart';
-import 'covers.dart' show clothOf, ClassicCover;
+import 'covers.dart' show clothOf;
 import 'fiqh_book.dart' show FiqhBookScreen;
-import 'library.dart' show BookCover, BookTile, shortAuthor;
+import 'library.dart' show BookCover, BookTile;
 
 /// The library's books, by section, each with its download cloud.
 class KutubScreen extends StatefulWidget {
@@ -116,7 +116,9 @@ class _KutubScreenState extends State<KutubScreen> {
   }
 }
 
-/// One book: its card and its table of contents, opening at the page where he stopped.
+/// One book of the library: it opens straight in the reader, at the page where he stopped. Its index, its search, the
+/// page asked by its number and what he kept of it are in the reader's own foot and list (the page of its cover that
+/// stood before the reader was taken away, asked 2026-12-31).
 class KitabScreen extends StatefulWidget {
   final String id;
   const KitabScreen({super.key, required this.id});
@@ -127,7 +129,6 @@ class KitabScreen extends StatefulWidget {
 class _KitabScreenState extends State<KitabScreen> {
   Kitab? b;
   bool failed = false;
-  String q = '';
 
   @override
   void initState() {
@@ -141,175 +142,17 @@ class _KitabScreenState extends State<KitabScreen> {
     });
   }
 
-  void _read(int p, {String open = ''}) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: widget.id, book: b!, start: p, open: open))).then((_) {
-        if (mounted) setState(() {});
-      });
-
-  /// One of the three doors under the head: a quiet round mark in the app's colour over its name.
-  Widget _door(IconData icon, String label, VoidCallback onTap) {
-    final brown = brownOf(context);
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: SoftCard(
-          radius: 20,
-          padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
-          onTap: onTap,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(color: brown.withValues(alpha: isDark(context) ? 0.22 : 0.10), shape: BoxShape.circle),
-              child: Icon(icon, color: brown, size: 19),
-            ),
-            const SizedBox(height: 7),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
-          ]),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (b == null) {
+    final k = b;
+    if (k == null) {
       return Scaffold(
           appBar: GlassAppBar(),
           body: Center(child: failed ? Text(tr('الكتاب غير محمَّل. ارجع وحمّله من المكتبة.')) : const CircularProgressIndicator()));
     }
-    final k = b!;
-    final last = Kutub.I.lastPage(widget.id);
-    final brown = brownOf(context);
-    final heads = q.isEmpty ? k.heads : k.heads.where((h) => h.$1.contains(q)).toList();
-    final total = k.pages.length;
-    final chapters = k.heads.where((h) => h.$2 <= 1).length;
-    // the chapter he stopped in, marked in the index
-    (String, int, int)? here;
-    if (last > 0) {
-      for (final h in k.heads) {
-        if (h.$3 <= last) here = h;
-      }
-    }
-    return Scaffold(
-      appBar: GlassAppBar(title: Text(k.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: ListView(padding: barPad(context, const EdgeInsets.only(bottom: 40)), children: [
-        // the head of the book: its cover, its name and author, how far he has read, and the way in.
-        // The app's own warm dark pane with pale gold, as at the head of every page of doing
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: DarkHead(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                ClassicCover(title: k.title, author: k.author.isEmpty ? null : shortAuthor(k.author), color: clothOf(widget.id), width: 84),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(k.title, style: TextStyle(color: paneInk(context), fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
-                    if (k.author.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(k.author,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: paneTone(context), fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.7)),
-                      ),
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 6, runSpacing: 6, children: [
-                      _fact('${ar(total)} ${tr('صفحة')}'),
-                      if (chapters > 0) _fact('${ar(chapters)} ${tr('بابًا')}'),
-                    ]),
-                  ]),
-                ),
-              ]),
-              const SizedBox(height: 14),
-              if (last > 0 && total > 0) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: ((last + 1) / total).clamp(0.0, 1.0).toDouble(),
-                    minHeight: 5,
-                    color: paneTone(context),
-                    backgroundColor: paneInk(context).withValues(alpha: 0.14),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text('${tr('قرأت')} ${ar(((last + 1) * 100 / total).round().clamp(1, 100))}% • ${tr('صفحة')} ${ar(last + 1)} ${tr('من')} ${ar(total)}',
-                    style: TextStyle(color: paneInk(context).withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 12),
-              ],
-              GoldButton(
-                label: last > 0 ? '${tr('أكمل من صفحة')} ${ar(last + 1)}' : tr('ابدأ القراءة'),
-                icon: Sf.chrome_reader_mode_outlined,
-                onTap: () => _read(last),
-              ),
-              if (last > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: TextButton(
-                    style: TextButton.styleFrom(foregroundColor: paneInk(context).withValues(alpha: 0.78)),
-                    onPressed: () => _read(0),
-                    child: Text(tr('من أول الكتاب')),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-        // what the reader can do with the book, without entering it first
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-          child: Row(children: [
-            _door(Sf.search_rounded, tr('بحث في الكتاب'), () => _read(last, open: 'search')),
-            _door(Sf.bookmarks_outlined, tr('محفوظاتي'), () => _read(last, open: 'saved')),
-            _door(Sf.pin_outlined, tr('اذهب إلى صفحة'), () => _read(last, open: 'goto')),
-          ]),
-        ),
-        if (k.heads.length > 12)
-          GlassSearch(hint: tr('ابحث في أبواب الكتاب'), padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), onChanged: (v) => setState(() => q = v.trim())),
-        const SectionTitle('الفهرس'),
-        ListCard([
-          for (final h in heads.take(600))
-            InkWell(
-              onTap: () => _read(h == here ? last : h.$3),
-              child: Container(
-                // the chapter he stopped in: a soft wash of the app's colour, and a word that says so
-                color: h == here ? brown.withValues(alpha: isDark(context) ? 0.16 : 0.07) : null,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0 + (h.$2 - 1).clamp(0, 3) * 16, 11, 14, 11),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(h.$1,
-                        style: TextStyle(
-                            fontSize: h.$2 <= 1 ? 15.5 : 14.5,
-                            fontWeight: h.$2 <= 1 || h == here ? FontWeight.w800 : FontWeight.w500,
-                            color: h == here ? brown : null,
-                            height: 1.6)),
-                  ),
-                  if (h == here)
-                    Container(
-                      margin: const EdgeInsetsDirectional.only(start: 6, end: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: brown, borderRadius: BorderRadius.circular(10)),
-                      child: Text(tr('وصلتَ هنا'),
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isDark(context) ? const Color(0xFF1B1408) : Colors.white)),
-                    ),
-                  Text(ar(h.$3 + 1), style: TextStyle(fontSize: 12, color: brown, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ),
-        ]),
-      ]),
-    );
+    return KitabPageScreen(id: widget.id, book: k, start: Kutub.I.lastPage(widget.id).clamp(0, k.pages.length - 1));
   }
 }
-
-/// A fact about the book (how many pages, how many chapters), small on the dark head.
-Widget _fact(String t) => Builder(
-      builder: (context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(color: paneTone(context).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-        child: Text(t, style: TextStyle(color: paneTone(context), fontSize: 12, fontWeight: FontWeight.w700)),
-      ),
-    );
 
 /// The pages of a downloaded book, shown by the library's reader.
 class KitabPageScreen extends StatelessWidget {

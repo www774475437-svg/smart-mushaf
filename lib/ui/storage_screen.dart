@@ -53,18 +53,55 @@ class _StorageTileState extends State<StorageTile> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: StorageMap.I,
-        builder: (context, _) => GroupTile(
-          icon: Sf.pie_chart_rounded,
-          color: const Color(0xFFF09A37),
-          title: tr('استخدام التخزين'),
-          subtitle: tr('اعرف ما يأخذه التطبيق، واحذف ما تريد'),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (StorageMap.I.ready) Text(sizeText(StorageMap.I.total), style: TextStyle(fontSize: 14.5, color: softInk(context))),
-            const SizedBox(width: 4),
-            FwdIcon(color: softInk(context).withValues(alpha: 0.8), size: 22),
-          ]),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StorageScreen())),
-        ),
+        builder: (context, _) {
+          final s = StorageMap.I;
+          void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StorageScreen()));
+          final total = math.max(1, s.total);
+          // the same parts in the same order as on the page itself: what can be removed, the largest first, then what stays
+          final parts = [
+            ...[for (final k in Kept.values) if (k != Kept.app && k != Kept.mine && s.bytesOf(k) > 0) k]..sort((a, b) => s.bytesOf(b) - s.bytesOf(a)),
+            for (final k in const [Kept.app, Kept.mine]) if (s.bytesOf(k) > 0) k,
+          ];
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            GroupTile(
+              icon: Sf.pie_chart_rounded,
+              color: const Color(0xFFF09A37),
+              title: tr('استخدام التخزين'),
+              subtitle: tr('اعرف ما يأخذه التطبيق، واحذف ما تريد'),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (s.ready) Text(sizeText(s.total), style: TextStyle(fontSize: 14.5, color: softInk(context))),
+                const SizedBox(width: 4),
+                FwdIcon(color: softInk(context).withValues(alpha: 0.8), size: 22),
+              ]),
+              onTap: open,
+            ),
+            // the ring itself, large under the row, so that he sees at a glance what fills his phone and goes in to
+            // remove it (asked 2026-12-31)
+            if (s.ready && parts.isNotEmpty)
+              Semantics(
+                button: true,
+                label: tr('استخدام التخزين'),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: open,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+                    child: Center(
+                      child: AbsorbPointer(
+                        child: _Ring(
+                          parts: [for (final k in parts) (k, s.bytesOf(k) / total)],
+                          touched: null,
+                          onTap: (_) {},
+                          size: sizeText(s.total),
+                          ground: Theme.of(context).colorScheme.surface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]);
+        },
       );
 }
 
@@ -424,8 +461,10 @@ class _Tick extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: full ? color : Colors.transparent,
-          border: Border.all(color: full ? color : softInk(context).withValues(alpha: 0.45), width: 1.6),
+          // each part wears the colour of its slice of the ring, chosen or not (asked 2026-12-31): full when it is
+          // chosen, a faint wash of it inside its own ring when it is not
+          color: full ? color : color.withValues(alpha: 0.13),
+          border: Border.all(color: color, width: 1.8),
         ),
         child: full ? Icon(on == null ? Sf.remove_rounded : Sf.check_rounded, size: size * 0.66, color: Colors.white) : null,
       ),
@@ -454,7 +493,10 @@ class _Ring extends StatefulWidget {
   final ValueChanged<Kept?> onTap;
   final String size;
   final String? name;
-  const _Ring({required this.parts, required this.touched, required this.onTap, required this.size, this.name});
+
+  /// What lies under the ring, shown between its slices and in its middle; the page's own ground when not given.
+  final Color? ground;
+  const _Ring({required this.parts, required this.touched, required this.onTap, required this.size, this.name, this.ground});
   @override
   State<_Ring> createState() => _RingState();
 }
@@ -491,7 +533,7 @@ class _RingState extends State<_Ring> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final side = math.min(MediaQuery.sizeOf(context).width * 0.56, 250.0);
-    final ground = Theme.of(context).scaffoldBackgroundColor;
+    final ground = widget.ground ?? Theme.of(context).scaffoldBackgroundColor;
     final ink = Theme.of(context).colorScheme.onSurface;
     final shown = _shown;
     return Semantics(

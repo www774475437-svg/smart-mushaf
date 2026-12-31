@@ -31,6 +31,7 @@ import 'extras.dart';
 import 'fihris.dart';
 import 'fiqh_book.dart';
 import 'hajuri.dart';
+import 'hints.dart';
 import 'hifz_extras.dart';
 import 'hifz_plan.dart';
 import 'index_screen.dart';
@@ -40,7 +41,6 @@ import 'memorize.dart';
 import 'more_screen.dart';
 import 'mukhtasar_audio.dart';
 import 'quiz.dart';
-import 'reader.dart';
 import 'search.dart';
 
 /// The cover of a book in a row of a list: a small cloth cover tooled in gold, in the book's own colour.
@@ -124,8 +124,26 @@ Color _colorOf(TafsirSource t) => clothOf(t.id);
 /// itself is left as it is (its khatma, its place, and what is chosen under its ayahs), so the book is
 /// read here and the mushaf there, and going back simply returns to the library.
 void openBook(BuildContext context, TafsirSource t) {
-  // a book in Arabic opens as a book, as those of the scholars do; a translation under its ayahs, as it is read
+  // a book in Arabic opens as a book, as those of the scholars do; a translation under its ayahs, as it is read.
+  // Each can be turned to the other ways of reading from its foot
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => t.lang == 'ar' ? TafsirBookScreen(t: t) : BookReadScreen(t: t)));
+}
+
+/// The tongues written from the right among the books of the library.
+bool bookRtl(TafsirSource t) => const {'ar', 'ur', 'fa', 'ps', 'ku', 'ckb', 'ug', 'sd', 'dv', 'he'}.contains(t.lang);
+
+/// A book of the library has a place of its own, apart from the mushaf: it begins at الفاتحة and afterwards opens
+/// where it was left. Until 2026-12-31 a book opened the first time where the mushaf was being read, and kept that
+/// place as its own, so every book stood at the surah he was reading; those places are put back to the beginning,
+/// once (asked 2026-12-31).
+void booksApart() {
+  final st = AppSettings.I;
+  if (st.numOf('bkApart') == 1) return;
+  for (final t in [...kTafsirs, ...TafsirService.I.library]) {
+    if (st.numOf('bkLeaf_${t.id}', -1) != -1) st.setNum('bkLeaf_${t.id}', -1);
+    if (st.numOf('bkAt_${t.id}', 1) != 1) st.setNum('bkAt_${t.id}', 1);
+  }
+  st.setNum('bkApart', 1);
 }
 
 /// A tafsir read as a book: its pages turned or running, searched, marked, coloured and quoted, as every book of the
@@ -135,7 +153,10 @@ class TafsirBookScreen extends StatefulWidget {
 
   /// The ayah it opens at, or the page of the book ([leaf]); neither: where he left it.
   final int? g, leaf;
-  const TafsirBookScreen({super.key, required this.t, this.g, this.leaf});
+
+  /// 0 like the book, 1 as one running text.
+  final int mode;
+  const TafsirBookScreen({super.key, required this.t, this.g, this.leaf, this.mode = 0});
   @override
   State<TafsirBookScreen> createState() => _TafsirBookScreenState();
 }
@@ -148,6 +169,7 @@ class _TafsirBookScreenState extends State<TafsirBookScreen> {
   @override
   void initState() {
     super.initState();
+    booksApart();
     keepBarAway(context);
     TafsirBook.of(t).then((b) {
       if (!mounted) return;
@@ -168,8 +190,8 @@ class _TafsirBookScreenState extends State<TafsirBookScreen> {
     if (g != null) return b.leafOf(g);
     final was = AppSettings.I.numOf('bkLeaf_${t.id}', -1);
     if (was >= 0) return was.clamp(0, b.leaves.length - 1);
-    // the first time it opens where the mushaf is being read
-    final ids = QuranData.I.pageAyahs[AppSettings.I.numOf('bkAt_${t.id}', UserStore.I.lastPage).clamp(1, 604)];
+    // where it was left under its ayahs; the first time, at الفاتحة: a book is apart from the mushaf's own place
+    final ids = QuranData.I.pageAyahs[AppSettings.I.numOf('bkAt_${t.id}', 1).clamp(1, 604)];
     return b.leafOf(ids.isEmpty ? 0 : ids.first);
   }
 
@@ -214,8 +236,10 @@ class _TafsirBookScreenState extends State<TafsirBookScreen> {
       return a.s != z.s || a.a == z.a ? ar(a.a) : '${ar(a.a)}–${ar(z.a)}';
     }
 
+    final ltr = !bookRtl(t);
     return BookReaderScreen(
       start: _start(b),
+      mode: widget.mode,
       book: BookSource(
         id: _id,
         title: t.name,
@@ -227,6 +251,7 @@ class _TafsirBookScreenState extends State<TafsirBookScreen> {
           'سورة ${surahName(q.ayahs[b.from[i]].s)} • الآية ${places(i)}',
           ayahs: {for (var k = 0; k < b.leaves[i].length; k++) if (b.leaves[i][k].$2 == 2) k},
           myNote: Kutub.I.noteOf(_id, i),
+          ltr: ltr,
         ),
         chapterOf: (i) => 'سورة ${surahName(q.ayahs[b.from[i]].s)} • الآية ${places(i)}',
         textOf: (i) => [for (final p in b.leaves[i]) p.$1].join('\n'),
@@ -234,7 +259,11 @@ class _TafsirBookScreenState extends State<TafsirBookScreen> {
         citeOf: (i) => '[${t.name}، ${q.ayahs[b.from[i]].ref}]',
         heads: [for (var s = 1; s <= 114; s++) ('${ar(s)}. ${surahName(s)}', 1, b.leafOf(q.gOf(s, 1)))],
         volPage: (i) => (1, i + 1),
-        onAt: (i) => Future.microtask(() => AppSettings.I.setNum('bkLeaf_${t.id}', i)),
+        // its place is one, whichever way it is read: the page of the book, and the page of the mushaf it speaks of
+        onAt: (i) => Future.microtask(() {
+          AppSettings.I.setNum('bkLeaf_${t.id}', i);
+          AppSettings.I.setNum('bkAt_${t.id}', q.ayahs[b.from[i]].page);
+        }),
         verseAt: (i) => b.from[i],
         seek: (v) {
           final g = placeOf(v);
@@ -264,23 +293,73 @@ class _BookReadScreenState extends State<BookReadScreen> {
   late int _page;
   int? _sel;
   Widget? _body;
-
-  /// A tafsir that is also read as a book: the switch at the foot leads back to it.
-  bool get _isBook => widget.t.lang == 'ar';
   String _bodyKey = '';
+  final BookScrollCtl _ctl = BookScrollCtl();
+
+  /// Where the line at the foot stands while the finger moves it.
+  double? _drag;
 
   @override
   void initState() {
     super.initState();
-    // the book keeps a place of its own; the first time, it opens where the mushaf is being read
-    _page = (widget.page ?? AppSettings.I.numOf('bkAt_${widget.t.id}', UserStore.I.lastPage)).clamp(1, 604);
-    if (_isBook) keepBarAway(context);
+    booksApart();
+    // the book keeps a place of its own, apart from the mushaf's: the first time it opens at الفاتحة
+    _page = (widget.page ?? AppSettings.I.numOf('bkAt_${widget.t.id}', 1)).clamp(1, 604);
+    // it has a foot of its own (the line of the mushaf's pages, the ways of reading): the app's bar stands aside
+    keepBarAway(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Hints.show(context, 'book_ayahs', tr('اسحب الخط الذي في الأسفل لتنتقل بين السور، ومن الخانات تحته اختر طريقة القراءة: كالكتاب، أو نص متصل، أو مع الآيات.'),
+            icon: Sf.swipe_rounded, over: BookFoot.height + 22);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    Hints.drop('book_ayahs');
+    super.dispose();
   }
 
   Future<void> _openAyah(int g) async {
     setState(() => _sel = g);
     await showAyahSheet(context, g);
     if (mounted) setState(() => _sel = null);
+  }
+
+  void _keep(int p) {
+    final id = widget.t.id;
+    Future.microtask(() {
+      AppSettings.I.setNum('bkAt_$id', p);
+      // the book's own page follows from this one the next time it is read as a book
+      AppSettings.I.setNum('bkLeaf_$id', -1);
+    });
+  }
+
+  void _go(int p) {
+    final to = p.clamp(1, 604);
+    _ctl.toPage(to);
+    setState(() => _page = to);
+    _keep(to);
+  }
+
+  /// The first ayah of a page of the mushaf, as the foot names it («البقرة 255»).
+  String _ref(int p) {
+    final ids = QuranData.I.pageAyahs[p.clamp(1, 604)];
+    if (ids.isEmpty) return '';
+    final a = QuranData.I.ayahs[ids.first];
+    return '${surahName(a.s)} ${ar(a.a)}';
+  }
+
+  Future<void> _surahs() async {
+    final ids = QuranData.I.pageAyahs[_page];
+    final s = await pickSurah(context, ids.isEmpty ? 1 : QuranData.I.ayahs[ids.first].s);
+    if (s != null && mounted) _go(QuranData.I.ayahs[QuranData.I.gOf(s, 1)].page);
+  }
+
+  void _asBook(int mode) {
+    final ids = QuranData.I.pageAyahs[_page.clamp(1, 604)];
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => TafsirBookScreen(t: widget.t, g: ids.isEmpty ? null : ids.first, mode: mode)));
   }
 
   @override
@@ -295,6 +374,7 @@ class _BookReadScreenState extends State<BookReadScreen> {
             final ic = night ? const Color(0xFFF2F2F2) : const Color(0xFF1C1810);
             final mq = MediaQuery.of(context);
             final top = mq.padding.top;
+            final foot = math.max(10.0, mq.padding.bottom - 8);
             final key = '$_sel|${th.index}|${MushafLayout.I.rwId}';
             if (_body == null || key != _bodyKey) {
               _bodyKey = key;
@@ -306,20 +386,21 @@ class _BookReadScreenState extends State<BookReadScreen> {
                 onLongPress: _openAyah,
                 continuous: true,
                 own: true,
+                controller: _ctl,
                 onPage: (p) {
                   if (p == _page) return;
-                  _page = p;
-                  final id = widget.t.id;
-                  Future.microtask(() => AppSettings.I.setNum('bkAt_$id', p));
+                  // the line at the foot follows the page read
+                  if (mounted) setState(() => _page = p);
+                  _keep(p);
                 },
               );
             }
             return Scaffold(
               backgroundColor: col.bg,
               body: Stack(children: [
-                // the page begins under the bar, which stays: it is the way back
+                // the page begins under the bar, which stays: it is the way back; and ends above the foot
                 Positioned.fill(
-                  child: MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: top + 52)), child: _body!),
+                  child: MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: top + 52, bottom: foot + BookFoot.height - 40)), child: _body!),
                 ),
                 Positioned(
                   left: 0,
@@ -366,35 +447,40 @@ class _BookReadScreenState extends State<BookReadScreen> {
                     const SizedBox(width: 8 + kTopH),
                   ]),
                 ),
-                if (_isBook)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: math.max(12, mq.padding.bottom - 6),
-                    child: Center(
-                      child: Glass(
-                        dark: night,
-                        radius: 23,
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: SizedBox(
-                            width: 236,
-                            child: LensTabs(
-                              dark: night,
-                              items: [(null, tr('كالكتاب')), (null, tr('مع الآيات'))],
-                              selected: 1,
-                              onChanged: (i) {
-                                if (i != 0) return;
-                                final ids = QuranData.I.pageAyahs[_page.clamp(1, 604)];
-                                Navigator.of(context)
-                                    .pushReplacement(MaterialPageRoute(builder: (_) => TafsirBookScreen(t: widget.t, g: ids.isEmpty ? null : ids.first)));
-                              },
-                            ),
+                // the same foot as the book's: the line of the pages, the index of the surahs, and the three ways of
+                // reading, in the words of the reader's own tongue (asked 2026-12-31)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: foot,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: Directionality(
+                        textDirection: uiDir,
+                        child: Theme(
+                          data: buildTheme(night),
+                          child: BookFoot(
+                            at: _drag ?? (_page - 1).toDouble(),
+                            count: 604,
+                            label: _ref((_drag ?? (_page - 1).toDouble()).round() + 1),
+                            onMove: (v) => setState(() => _drag = v),
+                            onMoved: (v) {
+                              _drag = null;
+                              _go(v.round() + 1);
+                            },
+                            modes: const ['كالكتاب', 'نص متصل', 'مع الآيات'],
+                            mode: 2,
+                            onMode: (m) {
+                              if (m < 2) _asBook(m);
+                            },
+                            onIndex: _surahs,
                           ),
                         ),
                       ),
                     ),
                   ),
+                ),
               ]),
             );
           },
@@ -402,21 +488,8 @@ class _BookReadScreenState extends State<BookReadScreen> {
       );
 }
 
-/// The recorded tafsirs, opened inside the library: a surah is chosen, then a tafsir, then one of its
-/// lessons, which plays in the app's own player without leaving this place.
-class AudioTafsirScreen extends StatefulWidget {
-  const AudioTafsirScreen({super.key});
-  @override
-  State<AudioTafsirScreen> createState() => _AudioTafsirScreenState();
-}
-
-class _AudioTafsirScreenState extends State<AudioTafsirScreen> {
-  late int _surah = QuranData.I.surahOfPage(UserStore.I.lastPage.clamp(1, 604));
-  late Future<List<AudioTafsir>> _list = AudioTafsirService.list();
-  int? _busy;
-
-  Future<void> _pickSurah() async {
-    final s = await showModalBottomSheet<int>(
+/// The surahs to choose one of, in a sheet; [now] is marked.
+Future<int?> pickSurah(BuildContext context, int now) => showModalBottomSheet<int>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -427,14 +500,32 @@ class _AudioTafsirScreenState extends State<AudioTafsirScreen> {
             for (var i = 1; i <= 114; i++)
               ListTile(
                 dense: true,
-                title: Text('${ar(i)}. ${surahName(i)}', style: TextStyle(fontWeight: i == _surah ? FontWeight.w800 : FontWeight.w500)),
-                trailing: i == _surah ? const Icon(Sf.check_circle_rounded) : null,
+                title: Text('${ar(i)}. ${surahName(i)}', style: TextStyle(fontWeight: i == now ? FontWeight.w800 : FontWeight.w500)),
+                trailing: i == now ? const Icon(Sf.check_circle_rounded) : null,
                 onTap: () => Navigator.pop(ctx, i),
               ),
           ]),
         ),
       ),
     );
+
+/// The recorded tafsirs, opened inside the library: a surah is chosen, then a tafsir, then one of its
+/// lessons, which plays in the app's own player without leaving this place.
+class AudioTafsirScreen extends StatefulWidget {
+  const AudioTafsirScreen({super.key});
+  @override
+  State<AudioTafsirScreen> createState() => _AudioTafsirScreenState();
+}
+
+class _AudioTafsirScreenState extends State<AudioTafsirScreen> {
+  // its own surah, apart from the mushaf's place: الفاتحة the first time, then the one last chosen (asked 2026-12-31)
+  late int _surah = AppSettings.I.numOf('atSurah', 1).clamp(1, 114);
+  late Future<List<AudioTafsir>> _list = AudioTafsirService.list();
+  int? _busy;
+
+  Future<void> _pickSurah() async {
+    final s = await pickSurah(context, _surah);
+    if (s != null) AppSettings.I.setNum('atSurah', s);
     if (s != null && mounted) setState(() => _surah = s);
   }
 
@@ -1047,7 +1138,17 @@ Future<void> openSavedMark(BuildContext context, BookMark m) async {
 }
 
 /// How wide a cover stands on a shelf: three and a bit fit across, the next peeking at the edge.
-double shelfCoverWidth(BuildContext c) => ((MediaQuery.sizeOf(c).width.clamp(320.0, 700.0) - 16 - 3 * 14) / 3.35).clamp(84.0, 132.0);
+double shelfCoverWidth(BuildContext c) =>
+    c.dependOnInheritedWidgetOfExactType<SmallShelf>()?.width ?? ((MediaQuery.sizeOf(c).width.clamp(320.0, 700.0) - 16 - 3 * 14) / 3.35).clamp(84.0, 132.0);
+
+/// A shelf whose books stand small, each as wide as [width]: in the search the books are as small as the pages of the
+/// mushaf shown under «الوضع», so more of them are seen at once (asked 2026-12-30 and again 2026-12-31).
+class SmallShelf extends InheritedWidget {
+  final double width;
+  const SmallShelf({super.key, this.width = 56, required super.child});
+  @override
+  bool updateShouldNotify(SmallShelf old) => old.width != width;
+}
 
 /// One book standing on a shelf: its cover, with a small mark of whether it is on the phone,
 /// and its name and author under it.
@@ -1065,6 +1166,7 @@ class ShelfBook extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = shelfCoverWidth(context);
+    final small = w < 70;
     final soft = softInk(context);
     Widget? badge;
     final st = state;
@@ -1091,12 +1193,13 @@ class ShelfBook extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Stack(clipBehavior: Clip.none, children: [
               cover,
-              if (badge != null) PositionedDirectional(end: -4, bottom: -4, child: badge),
+              if (badge != null)
+                PositionedDirectional(end: -4, bottom: -4, child: small ? Transform.scale(scale: 0.72, alignment: AlignmentDirectional.bottomEnd, child: badge) : badge),
             ]),
-            const SizedBox(height: 9),
-            Text(tr(title), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, height: 1.35)),
+            SizedBox(height: small ? 7 : 9),
+            Text(tr(title), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: small ? 11.5 : 13.5, fontWeight: FontWeight.w800, height: 1.35)),
             if (sub != null && sub!.isNotEmpty)
-              Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: soft, height: 1.4)),
+              Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: small ? 10 : 11.5, color: soft, height: 1.4)),
           ]),
         ),
       ),
@@ -1158,13 +1261,13 @@ class Shelf extends StatelessWidget {
         ]),
       ),
       SizedBox(
-        height: height ?? w * 1.42 + 62,
+        height: height ?? w * 1.42 + (w < 70 ? 58 : 62),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 18),
           clipBehavior: Clip.none,
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          separatorBuilder: (_, __) => SizedBox(width: w < 70 ? 12 : 14),
           itemBuilder: (_, i) => items[i],
         ),
       ),

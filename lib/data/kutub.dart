@@ -261,12 +261,18 @@ class Kutub extends ChangeNotifier {
   }
 
   /// Where the books on this phone speak of what is searched: the book, its page, and the words about it.
-  Future<List<KitabHit>> findInside(String query, {int each = 40}) async {
+  ///
+  /// [alive] says whether the answer is still wanted: a search left behind by the next letter stops before its next
+  /// book. Every book is handed whole to a helper to be searched, and with a book of eleven thousand pages a search
+  /// for each letter typed, all running at once, froze weak phones for seconds and filled their memory (seen on
+  /// 2026.12.95 and 2026.12.100 in the search page).
+  Future<List<KitabHit>> findInside(String query, {int each = 40, bool Function()? alive}) async {
     final n = normalizeAr(query);
     if (n.length < 3) return const [];
     final out = <KitabHit>[];
     final ids = [kAsbabBook, for (final b in list) if (have.contains(b.id)) b.id];
     for (final id in ids) {
+      if (alive != null && !alive()) return out;
       try {
         final k = await open(id);
         if (k == null) continue;

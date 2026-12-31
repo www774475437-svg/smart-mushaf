@@ -60,7 +60,7 @@ class TafsirBook {
 
 /// How many letters a page takes, and what a new paragraph costs of them. Fixed: what the reader kept of a book (his
 /// colours, his marks) is kept by the number of the page, so the same book must always fall into the same pages.
-const int _room = 640, _breath = 36;
+const int _room = 640, _breath = 36, _over = 110;
 
 /// The marks over and under the letters take no width: a page is measured by its letters alone, so a book written with
 /// all its vowels is laid as full as one without them.
@@ -104,7 +104,9 @@ TafsirBook layTafsir((List<String>, List<(int, int, String)>, List<String>) job)
     var s = text;
     while (s.isNotEmpty) {
       if (cur.isEmpty) first = g;
-      if (cost(s, kind) <= left || (cur.isEmpty && s.length < 40)) {
+      // a paragraph that passes the page's room by a line or two ends on it whole: its last words are not carried
+      // alone to the next page (a page was seen cut in the middle of a sentence with half of it empty, 2026-12-31)
+      if (cost(s, kind) <= left + (cur.isEmpty ? 0 : _over) || (cur.isEmpty && s.length < 40)) {
         cur.add((s, kind));
         last = g;
         left -= cost(s, kind);
@@ -123,6 +125,16 @@ TafsirBook layTafsir((List<String>, List<(int, int, String)>, List<String>) job)
         if ((c == '.' || c == '؟' || c == '!' || c == '؛') && s[i] == ' ') {
           at = i;
           break;
+        }
+      }
+      // no full stop near: after a comma, so that the page still ends where the reader takes a breath
+      if (at < 0) {
+        for (var i = cap; i > cap * 0.78; i--) {
+          final c = s[i - 1];
+          if ((c == '،' || c == ',' || c == ':') && s[i] == ' ') {
+            at = i;
+            break;
+          }
         }
       }
       if (at < 0) at = s.lastIndexOf(' ', cap);

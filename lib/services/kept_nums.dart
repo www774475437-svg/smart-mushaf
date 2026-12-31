@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'use_time.dart' show arenaDay;
+import 'use_time.dart' show useDay;
 
 /// The developer's own numbers as they were last brought, kept on his phone with their hour: where one of them
 /// cannot be brought it stays as it was, and never turns to a nought or a dash that is not true. They are of one
@@ -36,7 +36,7 @@ class KeptNums {
   static Future<KeptNums?> read(String key) async {
     try {
       final m = jsonDecode((await SharedPreferences.getInstance()).getString(key) ?? '') as Map;
-      if (m['d'] != arenaDay()) return null;
+      if (m['d'] != useDay()) return null;
       return KeptNums((m['at'] as num).toInt(), [for (final x in m['n'] as List) (x as num).toInt()]);
     } catch (_) {
       return null;
@@ -45,7 +45,7 @@ class KeptNums {
 
   Future<void> keep(String key) async {
     try {
-      await (await SharedPreferences.getInstance()).setString(key, jsonEncode({'d': arenaDay(), 'at': at, 'n': n}));
+      await (await SharedPreferences.getInstance()).setString(key, jsonEncode({'d': useDay(), 'at': at, 'n': n}));
     } catch (_) {}
   }
 }

@@ -896,7 +896,7 @@ class Cloud extends ChangeNotifier {
   }
 
   void _actDone() {
-    UseTime.I.markSent(arenaDay());
+    UseTime.I.markSent(UseTime.I.day);
     if (_ntPend.isNotEmpty) {
       _ntPend = '';
       SharedPreferences.getInstance().then((p) => p.remove('ntPend'));
@@ -971,6 +971,26 @@ class Cloud extends ChangeNotifier {
   List<Map<String, dynamic>> get arenaTop => peekTop ??
       (_dayDocDay == arenaDay() ? [for (final e in (dayDoc[_ak('top')] as List? ?? const [])) Map<String, dynamic>.from(e as Map)] : []);
   int get arenaCount => _dayDocDay == arenaDay() ? ((dayDoc[_ak('c')] as num?)?.toInt() ?? 0) : 0;
+
+  /// A past day of the arena, as its paper keeps it: how many mastered its page, and its leaders. Null when the day
+  /// could not be read. (A day before the arena was begun anew keeps its numbers under that beginning's own names.)
+  Future<(int, List<Map<String, dynamic>>)?> arenaDayOf(int d) async {
+    try {
+      final m = (await _dayRef(d).get()).data() ?? const <String, dynamic>{};
+      var c = 0;
+      var top = const <Map<String, dynamic>>[];
+      for (final e in m.entries) {
+        final k = e.key;
+        if (RegExp(r'^c\d*$').hasMatch(k) && e.value is num && (e.value as num) > c) c = (e.value as num).toInt();
+        if (RegExp(r'^top\d*$').hasMatch(k) && e.value is List && (e.value as List).length > top.length) {
+          top = [for (final x in e.value as List) if (x is Map) Map<String, dynamic>.from(x)];
+        }
+      }
+      return (c, top);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// How many names the day's list keeps: the three on the stand and a hundred after them.
   static const int kArenaKeep = 103;

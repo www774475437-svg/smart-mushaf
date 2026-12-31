@@ -135,7 +135,8 @@ class AudioCtl extends ChangeNotifier {
       active && (_opening || (player.playing && (player.processingState == ProcessingState.loading || player.processingState == ProcessingState.buffering)));
 
   /// The surah now recited, however it is played.
-  int? get nowSurah => customTitle != null ? null : (currentG != null ? QuranData.I.ayahs[currentG!].s : surahPlaying);
+  int? get nowSurah =>
+      customTitle != null ? null : (currentG != null && currentG! >= 0 && currentG! < QuranData.I.ayahs.length ? QuranData.I.ayahs[currentG!].s : surahPlaying);
 
   /// It is brought from the network, not read from the phone.
   bool get fromNet {
@@ -292,8 +293,11 @@ class AudioCtl extends ChangeNotifier {
         }
         return;
       }
+      // a reciter's timings may name an ayah past the surah's last (a closing stretch numbered as one more): it is
+      // no ayah. At the end of الناس it named the 6237th of 6236, and the watch page broke on it (seen on 2026.12.95)
+      final count = _timedSurah >= 1 && _timedSurah <= 114 ? QuranData.I.surahCount[_timedSurah] : 0;
       for (final e in t) {
-        if (e[0] >= 1 && ms >= e[1] && ms < e[2]) {
+        if (e[0] >= 1 && e[0] <= count && ms >= e[1] && ms < e[2]) {
           final g = QuranData.I.gOf(_timedSurah, e[0]);
           if (g != currentG) {
             currentG = g;

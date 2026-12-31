@@ -1491,9 +1491,10 @@ class DevSummaryCard extends StatefulWidget {
 }
 
 class _DevSummaryCardState extends State<DevSummaryCard> {
-  Map<String, int> n = {}, day = {};
-  bool busy = true, part = false;
-  int at = 0;
+  /// The same numbers as at the head of the box itself, brought the same way: the two used to be counted apart, and
+  /// the card said «نشطون اليوم 2» while the box said 1,336 used the app today (seen 2026-12-31).
+  DevNow? n;
+  bool busy = true;
 
   @override
   void initState() {
@@ -1503,14 +1504,16 @@ class _DevSummaryCardState extends State<DevSummaryCard> {
 
   Future<void> _load() async {
     setState(() => busy = true);
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final r = await Future.wait([Cloud.I.devCounts(), Cloud.I.devDay(arenaDay())]);
+    // today's last numbers stand until the new ones come
+    if (n == null) {
+      final k = await DevNow.kept();
+      if (!mounted) return;
+      if (k != null && n == null) setState(() => n = k);
+    }
+    final r = await DevNow.read();
     if (!mounted) return;
     setState(() {
-      part = r[0].length < Cloud.devCountsLen || r[1].isEmpty;
-      if (!part || at == 0) at = r[0].isEmpty && r[1].isEmpty ? at : now;
-      n = {...n, ...r[0]};
-      if (r[1].isNotEmpty) day = r[1];
+      n = r;
       busy = false;
     });
   }
@@ -1523,19 +1526,30 @@ class _DevSummaryCardState extends State<DevSummaryCard> {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) {
           if (mounted) setState(() {});
         });
-    Widget num(String v, String label, {Color? tone}) => Expanded(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(color: brown.withValues(alpha: dark ? 0.16 : 0.08), borderRadius: BorderRadius.circular(18)),
-            child: Column(children: [
-              FittedBox(child: Text(busy ? '…' : v, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: tone))),
-              Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w700)),
-            ]),
+    final n = this.n;
+    String v(int? x) => x == null ? '…' : (x < 0 ? '-' : umrahNum(x));
+    Widget num(String v, String label, String sub, {Color? tone, Color? subTone, VoidCallback? onTap}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Material(
+              color: brown.withValues(alpha: dark ? 0.16 : 0.08),
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                  child: Column(children: [
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w700))),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: tone, height: 1.35))),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(sub, maxLines: 1, style: TextStyle(fontSize: 12, color: subTone ?? soft, fontWeight: FontWeight.w700))),
+                  ]),
+                ),
+              ),
+            ),
           ),
         );
-    final waiting = (n['inbox'] ?? 0) + (n['reports'] ?? 0);
-    String v(int? x) => x == null ? '—' : ar(x);
+    final waits = n == null ? null : (n.inbox < 0 || n.reports < 0 ? -1 : n.waits);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
@@ -1554,17 +1568,15 @@ class _DevSummaryCardState extends State<DevSummaryCard> {
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          num(v(day['act']), 'نشطون اليوم'),
-          num(v(n['uDay']), 'جدد اليوم', tone: const Color(0xFF2E7D5B)),
-          num(v(n['users']), 'المسجَّلون'),
+          num(v(n?.app), 'يستعملون التطبيق', n == null ? ' ' : '${tr('اليوم')} ${v(n.appDay)}', subTone: const Color(0xFF2F6C8A), onTap: () => go(const ReadersScreen())),
+          num(v(n?.contest), 'المسابقة', n == null ? ' ' : '${tr('اليوم')} +${v(n.contestDay)}', subTone: const Color(0xFF2E7D5B), onTap: () => go(const UmrahStatsScreen())),
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          num(v(n['dDay']), 'درر اليوم'),
-          num(v(n['fDay']), 'المنتدى اليوم'),
-          num(n.containsKey('inbox') || n.containsKey('reports') ? ar(waiting) : '—', 'ينتظرك', tone: waiting > 0 ? const Color(0xFFC0453A) : null),
+          num(v(n?.presses), 'ضغطوا رابطك', n == null ? ' ' : '${tr('انضموا')} ${v(n.joined)}', subTone: const Color(0xFFB07A2A), onTap: () => go(const DevLinkScreen())),
+          num(v(waits), 'ينتظر ردّك', n == null ? ' ' : '${tr('أعطال')} ${v(n.errs)}', tone: (waits ?? 0) > 0 ? const Color(0xFFC0453A) : null, onTap: () => go(const InboxScreen())),
         ]),
-        FreshLine(at, part: part, busy: busy, padding: const EdgeInsets.only(top: 9)),
+        FreshLine(n?.at ?? 0, part: n?.part ?? false, busy: busy, padding: const EdgeInsets.only(top: 9)),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(

@@ -28,7 +28,7 @@ import 'gharib_sheet.dart';
 import 'glass_sheet.dart';
 import 'kalima.dart';
 import 'kutub.dart';
-import 'library.dart' show BookCover, KitabBook, bookNameAndEdition, Shelf, ShelfBook, shelfCoverWidth;
+import 'library.dart' show BookCover, KitabBook, bookNameAndEdition, Shelf, ShelfBook, shelfCoverWidth, SmallShelf;
 import 'listen.dart' show ReciterMark;
 import 'page_route.dart';
 import 'reader.dart';
@@ -262,7 +262,10 @@ class _SearchScreenState extends State<SearchScreen> {
     // what takes longer comes after, each in its own time
     unawaited(Future(() => Gharib.I.findRoots(v)).then((l) => take(() => roots = l), onError: (_) => take(() {})));
     unawaited(TafsirService.I.search(TafsirService.I.byId('muyassar'), v).then((l) => take(() => tafsir = l), onError: (_) => take(() {})));
-    unawaited(Kutub.I.findInside(v).then((l) => take(() => inside = l), onError: (_) => take(() {})));
+    // inside the books last, once he has stopped typing for a moment, and only while this is still what he asks
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 600))
+        .then((_) => !mounted || run != _run ? Future.value(const <KitabHit>[]) : Kutub.I.findInside(v, alive: () => mounted && run == _run))
+        .then((l) => take(() => inside = l), onError: (_) => take(() {})));
   }
 
   void _try(String v) {
@@ -695,7 +698,9 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Wrap(spacing: 8, runSpacing: 8, children: [for (final e in past) _pill(e, () => _try(e))]),
         ),
       ],
-      Shelf(
+      SmallShelf(
+        child: Builder(
+          builder: (context) => Shelf(
         title: 'الكتب',
         count: ar(Kutub.I.list.length + 1),
         onAll: () => _go(const KutubScreen()),
@@ -709,7 +714,7 @@ class _SearchScreenState extends State<SearchScreen> {
             onTap: () => _go(const FiqhBookScreen()),
           ),
         ],
-      ),
+      ))),
       _title('الأجزاء', CupertinoIcons.square_grid_2x2),
       SizedBox(
         height: 44,

@@ -91,16 +91,19 @@ class ReciterRow extends StatelessWidget {
     final tone = brownOf(context);
     final soft = softInk(context);
     final mark = ReciterMark(r.name, on: sel);
-    Widget small(String tip, IconData icon, VoidCallback f) => IconButton(
-          tooltip: tr(tip),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 40),
-          icon: Icon(icon, size: 23, color: sel ? tone : soft),
-          onPressed: f,
+    // three marks stand in the row now, so each keeps a narrow place of its own and the name keeps its line
+    Widget mini(String tip, Widget icon, VoidCallback f) => Tooltip(
+          message: tr(tip),
+          child: InkResponse(
+            radius: 22,
+            onTap: f,
+            child: SizedBox(width: 32, height: 44, child: Center(child: icon)),
+          ),
         );
+    Widget small(String tip, IconData icon, VoidCallback f) => mini(tip, Icon(icon, size: 23, color: sel ? tone : soft), f);
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+      horizontalTitleGap: 12,
       leading: onMark == null ? mark : InkWell(customBorder: const CircleBorder(), onTap: onMark, child: mark),
       // the name, and after it, a little smaller, what kind of recitation it is: (مرتل) (مجود)…
       title: Text.rich(
@@ -114,8 +117,23 @@ class ReciterRow extends StatelessWidget {
       subtitle: Text(tr(reciterKind(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13)),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         ReciterDots(r),
-        const SizedBox(width: 4),
         small('الاستماع والتنزيل', Sf.download_for_offline_outlined, onDownload),
+        // between the two: his star. A reciter he stars goes up to the head of the list, and the star stays here,
+        // filled (asked 2026-12-31)
+        ListenableBuilder(
+          listenable: AppSettings.I,
+          builder: (context, _) {
+            final on = favReciterIds().contains(r.id);
+            return mini(
+              on ? 'إزالة من المفضّلين' : 'إضافة إلى المفضّلين',
+              Icon(on ? Sf.star_rounded : Sf.star_border_rounded, size: 24, color: on ? const Color(0xFFC9A24A) : const Color(0xFFC9A24A).withValues(alpha: 0.8)),
+              () {
+                toggleFavReciter(r.id);
+                toast(context, tr(on ? 'أُزيل من المفضّلين' : 'أُضيف إلى المفضّلين، وصعد إلى أعلى القائمة'));
+              },
+            );
+          },
+        ),
         small('صفحة القارئ', Sf.info_outline_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciterSurahsScreen(r: r)))),
         if (r.custom) small('حذف', Sf.delete_outline_rounded, () => Reciters.I.removeCustom(r.id)),
       ]),
@@ -217,7 +235,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
           bottom: GlassTabs([tr('مع تظليل الآية'), tr('جميع القرّاء')]),
         ),
         body: ListenableBuilder(
-          listenable: Reciters.I,
+          listenable: Listenable.merge([Reciters.I, AppSettings.I]),
           builder: (context, _) {
             final rs = Reciters.I;
             final front = rs.front;
@@ -259,6 +277,11 @@ class _RecitersScreenState extends State<RecitersScreen> {
                                   child: Text(tr('اضغط على القارئ لتختار: استماع بالإنترنت، أو تنزيل. واضغط على دائرته لتسمع عيّنة منه.'),
                                       style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(context))),
                                 ),
+                                // his starred reciters stand first of all, then the lists as they are
+                                if (rs.everything.any((r) => favReciterIds().contains(r.id))) ...[
+                                  _head('المفضّلون'),
+                                  ..._rows({for (final r in favFirst(rs.everything)) if (favReciterIds().contains(r.id)) r.id: r}.values),
+                                ],
                                 _head('المقدَّمون'),
                                 ..._rows(front),
                                 if (rest.isNotEmpty) ...[
@@ -359,6 +382,20 @@ class _AllTabState extends State<_AllTab> {
       },
     );
   }
+}
+
+/// [l] with the reciters he starred first, the newest star at the head, and the rest as they were.
+List<Reciter> favFirst(Iterable<Reciter> l) {
+  final ids = favReciterIds();
+  if (ids.isEmpty) return l.toList();
+  final v = l.toList();
+  return [
+    for (final id in ids)
+      for (final r in v)
+        if (r.id == id) r,
+    for (final r in v)
+      if (!ids.contains(r.id)) r,
+  ];
 }
 
 /// The reciters the listener marked as his own.

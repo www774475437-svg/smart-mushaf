@@ -26,7 +26,11 @@ class BookLeaf {
 
   /// Which of the paragraphs are ayahs, written in the mushaf's own hand (a tafsir read as a book).
   final Set<int> ayahs;
-  const BookLeaf(this.paras, this.notes, this.badge, {this.myNote, this.ayahs = const {}});
+
+  /// A book in a tongue written from the left (a translation read as a book): its words run from the left, and the
+  /// ayahs among them stay as the mushaf writes them.
+  final bool ltr;
+  const BookLeaf(this.paras, this.notes, this.badge, {this.myNote, this.ayahs = const {}, this.ltr = false});
 }
 
 /// How the books' pages are shown, chosen by the reader in «أدوات القراءة» and kept: the vowel marks and the footnotes
@@ -66,6 +70,46 @@ class BookLook extends ChangeNotifier {
   }
   return (b.toString(), at);
 }
+
+/// The number of an ayah between its flowered brackets is written from the left, alone in a line written from the
+/// right, and it cut the line into pieces: a selection that began or ended beside it had its handle at the wrong end
+/// of the line (seen 2026-12-31). Shown with its digits turned round and told to run from the right, the number looks
+/// the same and the line is one stretch. Returns what is shown, and for every letter of it where it stands in [t];
+/// null when [t] has no such number.
+final RegExp _ayahNum = RegExp('\uFD3F([0-9\u0660-\u0669]{1,3})\uFD3E');
+(String, List<int>)? rtlNums(String t) {
+  if (!t.contains('\uFD3F')) return null;
+  final b = StringBuffer();
+  final at = <int>[];
+  var from = 0;
+  for (final m in _ayahNum.allMatches(t)) {
+    for (var i = from; i <= m.start; i++) {
+      b.writeCharCode(t.codeUnitAt(i));
+      at.add(i);
+    }
+    final d = m[1]!, i0 = m.start + 1;
+    b.writeCharCode(0x202E);
+    at.add(i0);
+    for (var k = 0; k < d.length; k++) {
+      b.write(d[d.length - 1 - k]);
+      at.add(i0 + k);
+    }
+    b.writeCharCode(0x202C);
+    at.add(i0 + d.length - 1);
+    from = i0 + d.length;
+  }
+  if (from == 0) return null;
+  for (var i = from; i < t.length; i++) {
+    b.writeCharCode(t.codeUnitAt(i));
+    at.add(i);
+  }
+  return (b.toString(), at);
+}
+
+/// Words taken from what [rtlNums] shows, as the book writes them.
+String plainNums(String s) => s.contains('\u202E') || s.contains('\u202C')
+    ? s.replaceAllMapped(RegExp('\u202E([0-9\u0660-\u0669]*)\u202C?'), (m) => m[1]!.split('').reversed.join()).replaceAll('\u202C', '')
+    : s;
 
 /// A line of poetry: two halves of like length with «…» between them. Only its colour tells it, nothing of it changes.
 bool isVerse(String t) {
@@ -379,7 +423,7 @@ class _Run {
       ];
 
   /// The words of a selection, each paragraph on its own line.
-  String words(int s, int e) => [for (final p in parts(s, e)) texts[p.$1 - first].substring(p.$2, p.$3)].join('\n');
+  String words(int s, int e) => [for (final p in parts(s, e)) plainNums(texts[p.$1 - first].substring(p.$2, p.$3))].join('\n');
 }
 
 /// The choices shown over the words he selected: what is done with the words above, the colours under them.
@@ -556,6 +600,8 @@ List<Widget> _leafKids(BuildContext context,
     final spans = <InlineSpan>[];
     var at = 0;
     for (; k < leaf.paras.length && !leaf.paras[k].$2; k++) {
+      // in a book written from the left an ayah stands apart, in its own direction
+      if (leaf.ltr && k > first && leaf.ayahs.contains(k) != leaf.ayahs.contains(first)) break;
       if (k > first) {
         spans
           ..add(const TextSpan(text: '\n'))
@@ -564,7 +610,13 @@ List<Widget> _leafKids(BuildContext context,
       }
       final own = leaf.paras[k].$1;
       final ayah = leaf.ayahs.contains(k);
-      final (t, map) = bare && !ayah ? bareWords(own) : (own, null);
+      var (t, map) = bare && !ayah ? bareWords(own) : (own, null);
+      final nums = rtlNums(t);
+      if (nums != null) {
+        final was = map;
+        map = was == null ? nums.$2 : [for (final i in nums.$2) was[i]];
+        t = nums.$1;
+      }
       starts.add(at);
       texts.add(t);
       whole.add(own);
@@ -579,7 +631,7 @@ List<Widget> _leafKids(BuildContext context,
       child: SelectableText.rich(
         TextSpan(children: spans),
         textAlign: TextAlign.justify,
-        textDirection: TextDirection.rtl,
+        textDirection: leaf.ltr && !leaf.ayahs.contains(first) ? TextDirection.ltr : TextDirection.rtl,
         style: _body(f).copyWith(color: ink),
         onTap: onTap,
         // each line as tall as its own letters, and no taller: the empty line between two paragraphs is then just the

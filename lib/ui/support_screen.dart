@@ -8,7 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../services/promo.dart';
 import '../services/settings.dart';
 import '../services/support.dart';
-import '../services/use_time.dart' show arenaDay;
+import '../services/use_time.dart' show useDay;
 import 'about_screen.dart' show ShareAppScreen, SprigMark;
 import 'browse_kit.dart';
 import 'common.dart';
@@ -360,8 +360,8 @@ Widget _oneLine(String t, TextStyle s) =>
 String supportWhen(SupportNums n) {
   final t = DateTime.fromMillisecondsSinceEpoch(n.at);
   switch (n.span) {
-    case 'now' when n.day == arenaDay():
-      return '${tr('اليوم، حتى الساعة')} ${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${AppSettings.I.lang == 'ar' ? (t.hour < 12 ? 'ص' : 'م') : (t.hour < 12 ? 'AM' : 'PM')}';
+    case 'now' when n.day == useDay():
+      return '${tr('اليوم من 12 ليلًا بتوقيت كل بلد، حتى الساعة')} ${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${AppSettings.I.lang == 'ar' ? (t.hour < 12 ? 'ص' : 'م') : (t.hour < 12 ? 'AM' : 'PM')}';
     case 'w':
       return '${tr('في آخر 7 أيام، إلى')} ${supportDay(n.day)}';
     case 'm':

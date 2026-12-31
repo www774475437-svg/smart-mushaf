@@ -752,6 +752,7 @@ class _WatchStageState extends State<WatchStage> {
     final lay = MushafLayout.I;
     if (!lay.ready || !lay.qcf) return;
     final light = WatchBgs.I.current.light;
+    if (g < 0 || g >= QuranData.I.ayahs.length) return;
     final p = QuranData.I.ayahs[g].page;
     for (final pg in [p, p + 1, p - 1]) {
       if (pg > 604 || pg < 1) continue;

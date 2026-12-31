@@ -297,7 +297,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       builder: (ctx, sc) => Material(
         type: MaterialType.transparency,
         child: ListenableBuilder(
-          listenable: Reciters.I,
+          listenable: Listenable.merge([Reciters.I, AppSettings.I]),
           builder: (context, _) {
             final rs = Reciters.I;
             // the one list of reciters, shared with the page «القرّاء»
@@ -390,7 +390,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 if (rs.loadingTimed) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
                 // each row stands by itself in the list: only what is seen is built (two hundred rows built at once made
                 // the sheet come late and stop on its way out)
-                for (final (i, r) in shown.indexed) ReciterCardRow(first: i == 0, last: i == shown.length - 1, child: _reciter(r)),
+                for (final (i, r) in favFirst(shown).indexed) ReciterCardRow(first: i == 0, last: i == shown.length - 1, child: _reciter(r)),
                 const SizedBox(height: 12),
                 _group([
                   ListTile(

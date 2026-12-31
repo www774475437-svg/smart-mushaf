@@ -552,6 +552,25 @@ class _ArenaScreenState extends State<ArenaScreen> {
                 FwdIcon(color: soft),
               ]),
             ),
+            const SizedBox(height: 12),
+            // the days gone by: each day's page, how many mastered it and who led it, gone through by the date
+            // (asked 2026-12-31)
+            SoftCard(
+              radius: 24,
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ArenaLogScreen())),
+              child: Row(children: [
+                TintSquare(Sf.history_rounded, brown, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr('سجل الميدان'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text(tr('عدد المتقنين والمتصدرون في كل يوم مضى، تنتقل بينها بالتاريخ'), style: TextStyle(fontSize: 12.5, color: soft)),
+                  ]),
+                ),
+                FwdIcon(color: soft),
+              ]),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
               child: Text(tr('المتصدّرون اليوم'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -760,6 +779,172 @@ class _Podium extends StatelessWidget {
         // the first in the middle, the second and the third on his two sides
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [place(2), place(1), place(3)]),
       ),
+    );
+  }
+}
+
+
+/// «سجل الميدان»: the days of the arena that have passed. One day at a time: its date, its page, how many mastered it
+/// and its leaders; the arrows go a day back and forth, and the date itself opens the calendar.
+class ArenaLogScreen extends StatefulWidget {
+  const ArenaLogScreen({super.key});
+  @override
+  State<ArenaLogScreen> createState() => _ArenaLogScreenState();
+}
+
+class _ArenaLogScreenState extends State<ArenaLogScreen> {
+  /// Yesterday is the newest day that is over; the arena's first day the oldest.
+  late final int _last = arenaDay() - 1;
+  late int _day = _last < kArenaStart ? kArenaStart : _last;
+  final Map<int, (int, List<Map<String, dynamic>>)?> _got = {};
+  final Set<int> _asked = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load(_day);
+  }
+
+  Future<void> _load(int d) async {
+    if (_asked.contains(d)) return;
+    _asked.add(d);
+    final r = await Cloud.I.arenaDayOf(d);
+    if (!mounted) return;
+    setState(() {
+      _got[d] = r;
+      // a day that could not be read is asked again when he comes back to it
+      if (r == null) _asked.remove(d);
+    });
+  }
+
+  void _to(int d) {
+    final to = d.clamp(kArenaStart, _last < kArenaStart ? kArenaStart : _last);
+    if (to == _day) return;
+    setState(() => _day = to);
+    _load(to);
+  }
+
+  /// The date of an arena day (the day begins at 02:00 UTC).
+  DateTime _date(int d) => DateTime.fromMillisecondsSinceEpoch(d * 86400000 + 2 * 3600000, isUtc: true);
+
+  Future<void> _pick() async {
+    final now = _date(_day);
+    final v = await showDatePicker(
+      context: context,
+      initialDate: DateTime(now.year, now.month, now.day),
+      firstDate: () {
+        final a = _date(kArenaStart);
+        return DateTime(a.year, a.month, a.day);
+      }(),
+      lastDate: () {
+        final z = _date(_last < kArenaStart ? kArenaStart : _last);
+        return DateTime(z.year, z.month, z.day);
+      }(),
+    );
+    if (v != null) _to(DateTime.utc(v.year, v.month, v.day).millisecondsSinceEpoch ~/ 86400000);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final brown = brownOf(context);
+    final soft = softInk(context);
+    final dt = _date(_day);
+    const days = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+    final page = arenaPage(_day);
+    final ids = QuranData.I.pageAyahs[page];
+    final got = _got[_day];
+    final known = _got.containsKey(_day);
+    final newest = _day >= _last, oldest = _day <= kArenaStart;
+    Widget step(IconData i, String tip, bool on, VoidCallback f) => IconButton(
+          tooltip: tr(tip),
+          onPressed: on ? f : null,
+          icon: Icon(i, color: on ? brown : soft.withValues(alpha: 0.35)),
+        );
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr('سجل الميدان'))),
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 24), children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(24)),
+          child: Row(children: [
+            step(Sf.chevron_right_rounded, 'اليوم الذي قبله', !oldest, () => _to(_day - 1)),
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: _pick,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(children: [
+                    Text(tr(days[dt.weekday - 1]), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.4)),
+                    Text('${ar(dt.day)}/${ar(dt.month)}/${ar(dt.year)}', style: TextStyle(fontSize: 13, color: brown, fontWeight: FontWeight.w700, height: 1.5)),
+                  ]),
+                ),
+              ),
+            ),
+            step(Sf.chevron_left_rounded, 'اليوم الذي بعده', !newest, () => _to(_day + 1)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(24)),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${tr('صفحة')} ${ar(page)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.4)),
+                if (ids.isNotEmpty)
+                  Text('${tr('سورة')} ${surahName(QuranData.I.ayahs[ids.first].s)}', style: TextStyle(fontSize: 13, color: soft, height: 1.5)),
+              ]),
+            ),
+            Column(children: [
+              Text(!known ? '…' : (got == null ? '-' : ar(got.$1)), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: brown, height: 1.3)),
+              Text(tr('أتقنوها'), style: TextStyle(fontSize: 12.5, color: soft, fontWeight: FontWeight.w700)),
+            ]),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 20, 6, 10),
+          child: Text(tr('المتصدّرون'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        ),
+        if (!known)
+          const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+        else if (got == null)
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
+            child: Column(children: [
+              Text(tr('تعذّر جلب هذا اليوم. تأكد من الاتصال.'), textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
+              TextButton(onPressed: () => _load(_day), child: Text(tr('أعد المحاولة'))),
+            ]),
+          )
+        else if (got.$2.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
+            child: Text(tr('لم يتقنها أحد في ذلك اليوم.'), textAlign: TextAlign.center, style: TextStyle(color: soft, height: 1.7)),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(26)),
+            child: Column(children: [
+              for (var i = 0; i < got.$2.length; i++)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 16, 8),
+                  child: Row(children: [
+                    _medal(i + 1),
+                    const SizedBox(width: 10),
+                    DurarAvatar('${got.$2[i]['n'] ?? ''}', size: 34),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Text('${got.$2[i]['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+                    Text('${ar((got.$2[i]['p'] as num?)?.toInt() ?? 0)}%', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brown)),
+                  ]),
+                ),
+            ]),
+          ),
+      ]),
     );
   }
 }

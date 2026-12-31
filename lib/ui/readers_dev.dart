@@ -75,7 +75,7 @@ class ReaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final soft = softInk(context), dark = isDark(context);
-    final day = arenaDay();
+    final day = useDay();
     final mine = DevGuests.I.of(r);
     final (ago, more) = r.began(day);
     final run = r.streak(day);
@@ -144,7 +144,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
   }
 
   Future<void> _go(int day) async {
-    final today = arenaDay();
+    final today = useDay();
     day = day.clamp(DayUse.first(today), today);
     if (day == (_pick ?? today)) return;
     HapticFeedback.selectionClick();
@@ -190,7 +190,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
 
   Future<void> _calendar() async {
     DateTime d(int day) => DateTime(1970, 1, 1 + day);
-    final today = arenaDay();
+    final today = useDay();
     final v = await showDatePicker(context: context, initialDate: d(_pick ?? today), firstDate: d(DayUse.first(today)), lastDate: d(today));
     if (v != null && mounted) _go((DateTime.utc(v.year, v.month, v.day).millisecondsSinceEpoch) ~/ 86400000);
   }
@@ -298,7 +298,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
     setState(() => _busy = false);
     if (s != null) {
       // the past days are put by on this phone, quietly, before the server can no longer tell them
-      await DayUse.counts(s.days, arenaDay());
+      await DayUse.counts(s.days, useDay());
       if (mounted) setState(() {});
       DayUse.fill().ignore();
     }
@@ -478,7 +478,7 @@ class _ReadersScreenState extends State<ReadersScreen> {
   Widget build(BuildContext context) {
     final soft = softInk(context);
     final s = _s;
-    final day = arenaDay();
+    final day = useDay();
     final list = [for (final r in _l) if (_tab == 0 || (_tab == 1 ? r.last == day : (_tab == 2 ? r.uid.isNotEmpty : r.uid.isEmpty))) r];
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('القرّاء')), actions: [IconButton(tooltip: tr('تحديث'), icon: const Icon(Sf.refresh_rounded), onPressed: _busy ? null : _load)]),
@@ -563,7 +563,7 @@ Future<void> openReader(BuildContext context, ReaderUse r) => showModalBottomShe
         showDragHandle: true,
         isScrollControlled: true,
         builder: (c) {
-          final day = arenaDay();
+          final day = useDay();
           Widget line(String a, String b) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
