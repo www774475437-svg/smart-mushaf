@@ -45,16 +45,24 @@ class SupportPic {
 class SupportNums {
   final int people, read, listen, recite, day, at;
 
+  /// How many times people came to the app over the span (each phone counts its own openings and sends the count
+  /// with its day's numbers), and how many different people opened it in the last thirty days. 0: not known.
+  final int visits, month;
+
   /// Which of [kSupportSpans] they are of.
   final String span;
-  const SupportNums({this.people = 0, this.read = 0, this.listen = 0, this.recite = 0, this.day = 0, this.at = 0, this.span = 'y'});
+  const SupportNums({this.people = 0, this.read = 0, this.listen = 0, this.recite = 0, this.day = 0, this.at = 0, this.span = 'y', this.visits = 0, this.month = 0});
   factory SupportNums.from(Map m) {
     int n(String k) => (m[k] as num?)?.toInt() ?? 0;
     final s = '${m['span'] ?? ''}';
     return SupportNums(
-        people: n('u'), read: n('rd'), listen: n('ls'), recite: n('ts'), day: n('day'), at: n('at'), span: kSupportSpans.contains(s) ? s : (n('day') > 0 ? 'y' : 'all'));
+        people: n('u'), read: n('rd'), listen: n('ls'), recite: n('ts'), day: n('day'), at: n('at'), visits: n('vs'), month: n('mo'), span: kSupportSpans.contains(s) ? s : (n('day') > 0 ? 'y' : 'all'));
   }
-  Map<String, dynamic> get map => {'u': people, 'rd': read, 'ls': listen, 'ts': recite, 'day': day, 'at': at, 'span': span};
+  Map<String, dynamic> get map => {'u': people, 'rd': read, 'ls': listen, 'ts': recite, 'day': day, 'at': at, 'span': span, if (visits > 0) 'vs': visits, if (month > 0) 'mo': month};
+
+  /// The comings are shown only where they are whole: no fewer than the people themselves (the copies of the app
+  /// from before the count began send none, so a span they fill would show less than the truth).
+  bool get showVisits => visits > 0 && visits >= people;
 
   /// For the pictures of a test: what each choice would give.
   static Map<String, SupportNums>? peek;
@@ -67,30 +75,47 @@ class SupportNums {
     final today = useDay(), now = DateTime.now().millisecondsSinceEpoch;
     final c = FirebaseFirestore.instance.collection('use');
     try {
+      await DayUse.load();
+      // the different people of the last thirty days: each is counted once, however often he came
+      Future<int> monthOf() async {
+        try {
+          return (await c.where('l', isGreaterThan: today - 30).count().get()).count ?? 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      int v(DayUse? u) => u == null || u.visit < 0 ? 0 : u.visit;
       if (span == 'all') {
         Future<int> total(String k) async => (await c.aggregate(sum(k)).get()).getSum(k)?.round() ?? 0;
         final n = (await c.where('l', isGreaterThan: 0).count().get()).count ?? 0;
         final r = await Future.wait([total('rd'), total('ls'), total('ts')]);
-        return n < 1 || r[0] < 1 || r[1] < 1 ? null : SupportNums(people: n, read: r[0], listen: r[1], recite: r[2], at: now, span: span);
+        if (n < 1 || r[0] < 1 || r[1] < 1) return null;
+        // the comings of every day that was kept (the count of them began on 2026-12-31)
+        await DayUse.of(today);
+        final all = DayUse.kept.values.fold<int>(0, (a, u) => a + v(u));
+        return SupportNums(people: n, read: r[0], listen: r[1], recite: r[2], at: now, span: span, visits: all, month: await monthOf());
       }
-      await DayUse.load();
       if (span == 'now' || span == 'y') {
         final d = span == 'now' ? today : today - 1;
         final u = await DayUse.of(d);
-        return u == null || u.count < 1 || u.read < 0 || u.listen < 0 || u.recite < 0 ? null : SupportNums(people: u.count, read: u.read, listen: u.listen, recite: u.recite, day: d, at: now, span: span);
+        return u == null || u.count < 1 || u.read < 0 || u.listen < 0 || u.recite < 0
+            ? null
+            : SupportNums(people: u.count, read: u.read, listen: u.listen, recite: u.recite, day: d, at: now, span: span, visits: v(u), month: await monthOf());
       }
       final len = span == 'm' ? 30 : 7;
       if (DayUse.first(today) > today - len + 1) return null;
-      var r = 0, l = 0, t = 0;
+      var r = 0, l = 0, t = 0, vs = 0;
       for (final u in await Future.wait([for (var i = 0; i < len; i++) DayUse.of(today - i)])) {
         if (u == null || u.read < 0 || u.listen < 0 || u.recite < 0) return null;
         r += u.read;
         l += u.listen;
         t += u.recite;
+        vs += v(u);
       }
       // who opened it on any of these days: his last day is among them
       final n = (await c.where('l', isGreaterThan: today - len).count().get()).count ?? 0;
-      return n < 1 ? null : SupportNums(people: n, read: r, listen: l, recite: t, day: today, at: now, span: span);
+      return n < 1 ? null : SupportNums(people: n, read: r, listen: l, recite: t, day: today, at: now, span: span, visits: vs, month: span == 'm' ? n : await monthOf());
     } catch (_) {
       return null;
     }

@@ -32,7 +32,7 @@ int arenaStart = kArenaStart, arenaGen = 0;
 
 /// How long he reads and listens, and how often he recites: totals only, never what he read.
 /// Kept on the phone; a day's totals go to the shared count once, and his own lifetime totals to his page.
-class UseTime extends ChangeNotifier {
+class UseTime extends ChangeNotifier with WidgetsBindingObserver {
   UseTime._();
   static final UseTime I = UseTime._();
 
@@ -45,6 +45,11 @@ class UseTime extends ChangeNotifier {
   /// Today's share of them.
   int day = 0, rdDay = 0, lsDay = 0, tsDay = 0;
 
+  /// How many times he came to the app today (asked 2026-12-31): each opening, and each return to it after it was
+  /// left for more than half a minute. Counted on the phone and sent with the day's numbers, in the same one write.
+  int vsDay = 0;
+  int _awayAt = 0;
+
   /// The last day whose count was sent, and a finished day still waiting to be sent.
   int sentDay = 0;
   Map<String, dynamic>? pending;
@@ -53,7 +58,7 @@ class UseTime extends ChangeNotifier {
   Map<String, dynamic> _past = {};
   Map<String, dynamic> get lately => {
         ..._past,
-        if (day > 0) 'd$day': {'r': rdDay ~/ 60, 'l': lsDay ~/ 60, 't': tsDay},
+        if (day > 0) 'd$day': {'r': rdDay ~/ 60, 'l': lsDay ~/ 60, 't': tsDay, if (vsDay > 0) 'v': vsDay},
       };
 
   /// Started once, whoever asks and however close together they ask.
@@ -71,6 +76,7 @@ class UseTime extends ChangeNotifier {
     rdDay = p.getInt('utRdD') ?? 0;
     lsDay = p.getInt('utLsD') ?? 0;
     tsDay = p.getInt('utTsD') ?? 0;
+    vsDay = p.getInt('utVsD') ?? 0;
     sentDay = p.getInt('utSent') ?? 0;
     try {
       _past = Map<String, dynamic>.from(jsonDecode(p.getString('utPast') ?? '{}') as Map);
@@ -82,7 +88,28 @@ class UseTime extends ChangeNotifier {
       } catch (_) {}
     }
     _roll();
+    // this opening is one coming to the app
+    vsDay++;
+    _save();
+    WidgetsBinding.instance.addObserver(this);
     _t = Timer.periodic(const Duration(seconds: 30), (_) => _tick());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_awayAt == 0) _awayAt = now;
+      return;
+    }
+    if (state != AppLifecycleState.resumed) return;
+    final was = _awayAt;
+    _awayAt = 0;
+    // a glance at another app and back is the same visit; half a minute away and it is a new one
+    if (was == 0 || now - was < 30000 || _p == null) return;
+    _roll();
+    vsDay++;
+    _save();
   }
 
   void _roll() {
@@ -109,10 +136,12 @@ class UseTime extends ChangeNotifier {
       rdDay = n('r') * 60;
       lsDay = n('l') * 60;
       tsDay = n('t');
+      vsDay = n('v');
     } else {
       rdDay = 0;
       lsDay = 0;
       tsDay = 0;
+      vsDay = 0;
       days++;
     }
     _save();
@@ -129,6 +158,7 @@ class UseTime extends ChangeNotifier {
     p.setInt('utRdD', rdDay);
     p.setInt('utLsD', lsDay);
     p.setInt('utTsD', tsDay);
+    p.setInt('utVsD', vsDay);
     p.setInt('utSent', sentDay);
   }
 

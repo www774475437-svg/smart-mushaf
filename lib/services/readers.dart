@@ -532,9 +532,13 @@ class DayUse {
   /// Minutes of reading and of listening, and recitations.
   final int read, listen, recite;
 
+  /// How many times people came to the app that day (each phone counts its own openings; -1: not known, and the
+  /// copies of the app from before 2026-12-31 do not tell it).
+  final int visit;
+
   /// The day these were brought.
   final int at;
-  const DayUse({this.count = -1, this.fresh = -1, this.left = -1, this.read = -1, this.listen = -1, this.recite = -1, this.at = 0});
+  const DayUse({this.count = -1, this.fresh = -1, this.left = -1, this.read = -1, this.listen = -1, this.recite = -1, this.at = 0, this.visit = -1});
   bool get whole => read >= 0 && listen >= 0 && recite >= 0 && fresh >= 0;
 
   /// How far back the server can tell.
@@ -554,18 +558,18 @@ class DayUse {
       final m = jsonDecode((await SharedPreferences.getInstance()).getString('useDays') ?? '{}') as Map;
       kept = {
         for (final e in m.entries)
-          if (e.value is List && (e.value as List).length == 7) int.parse('${e.key}'): _of([for (final x in e.value as List) (x as num).toInt()]),
+          if (e.value is List && ((e.value as List).length == 7 || (e.value as List).length == 8)) int.parse('${e.key}'): _of([for (final x in e.value as List) (x as num).toInt()]),
       };
     } catch (_) {}
   }
 
-  static DayUse _of(List<int> v) => DayUse(count: v[0], fresh: v[1], left: v[2], read: v[3], listen: v[4], recite: v[5], at: v[6]);
+  static DayUse _of(List<int> v) => DayUse(count: v[0], fresh: v[1], left: v[2], read: v[3], listen: v[4], recite: v[5], at: v[6], visit: v.length > 7 ? v[7] : -1);
 
   static Future<void> _save() async {
     if (peek != null) return;
     try {
       await (await SharedPreferences.getInstance())
-          .setString('useDays', jsonEncode({for (final e in kept.entries) '${e.key}': [e.value.count, e.value.fresh, e.value.left, e.value.read, e.value.listen, e.value.recite, e.value.at]}));
+          .setString('useDays', jsonEncode({for (final e in kept.entries) '${e.key}': [e.value.count, e.value.fresh, e.value.left, e.value.read, e.value.listen, e.value.recite, e.value.at, e.value.visit]}));
     } catch (_) {}
   }
 
@@ -575,7 +579,7 @@ class DayUse {
     final o = kept[day] ?? const DayUse();
     kept[day] = DayUse(
         count: max(o.count, n.count), fresh: max(o.fresh, n.fresh), left: n.left >= 0 ? n.left : o.left,
-        read: max(o.read, n.read), listen: max(o.listen, n.listen), recite: max(o.recite, n.recite), at: max(o.at, n.at));
+        read: max(o.read, n.read), listen: max(o.listen, n.listen), recite: max(o.recite, n.recite), at: max(o.at, n.at), visit: max(o.visit, n.visit));
   }
 
   /// The counts of the fourteen days, as the page has just brought them.
@@ -598,9 +602,10 @@ class DayUse {
     Future<int> s(String k) async => (await on(k).aggregate(sum('h.d$day.$k')).get()).getSum('h.d$day.$k')?.round() ?? 0;
     final r = await Future.wait([
       safe(n(on('r'))), safe(n(c.where('f', isEqualTo: day))), safe(n(c.where('l', isEqualTo: day))), safe(s('r')), safe(s('l')), safe(s('t')),
+      safe(s('v')),
     ]);
     if (r.every((x) => x < 0)) return kept[day];
-    _keep(day, _of([...r, today]));
+    _keep(day, _of([...r.take(6), today, r[6]]));
     await _save();
     return kept[day];
   }

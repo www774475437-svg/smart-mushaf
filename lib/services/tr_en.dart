@@ -3233,4 +3233,8 @@ const Map<String, String> kEnMore = {
   'ضغطوا رابطك': 'Pressed your link',
   'أعطال': 'Faults',
   'م': 'PM',
+  'زيارة للتطبيق': 'visits to the app',
+  'شخصًا فتحوا التطبيق في آخر 30 يومًا': 'people opened the app in the last 30 days',
+  'زيارة': 'visits',
+  'في 30 يومًا': 'in 30 days',
 };

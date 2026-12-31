@@ -402,6 +402,15 @@ class _Head extends StatelessWidget {
             ),
           if (n.people > 0) ...[
             Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Container(height: 0.7, color: const Color(0xFFE9CF8E).withValues(alpha: 0.22))),
+            // how many times people came to the app: the largest number of the page, by itself over the three
+            if (n.showVisits) ...[
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(_k(n.visits), maxLines: 1, style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800, height: 1.15, color: kPaleGold)),
+              ),
+              Text(tr('زيارة للتطبيق'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.6, color: kCream)),
+              const SizedBox(height: 14),
+            ],
             Row(children: [
               num(n.people, n.span == 'all' ? 'يستعملون التطبيق' : 'فتحوا التطبيق'),
               rule(),
@@ -416,6 +425,18 @@ class _Head extends StatelessWidget {
                 Container(width: 7, height: 7, margin: const EdgeInsetsDirectional.only(end: 6), decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF6BBF7A))),
               Flexible(child: Text(supportWhen(n), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: kCream.withValues(alpha: 0.8)))),
             ]),
+            // the different people of the last thirty days, each counted once
+            if (n.month > 0 && n.span != 'm') ...[
+              const SizedBox(height: 10),
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: _k(n.month), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kPaleGold)),
+                  TextSpan(text: ' ${tr('شخصًا فتحوا التطبيق في آخر 30 يومًا')}'),
+                ]),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13.5, height: 1.6, fontWeight: FontWeight.w600, color: kCream),
+              ),
+            ],
           ],
         ]),
       ),
@@ -843,6 +864,7 @@ class _SupportDevScreenState extends State<SupportDevScreen> {
                 subtitle: Text(
                     _nums[k] != null
                         ? '${_k(_nums[k]!.people)} ${tr('شخص')} • ${_k(_nums[k]!.read)} ${tr('دقيقة قراءة')} • ${_k(_nums[k]!.listen)} ${tr('دقيقة استماع')}'
+                            '${_nums[k]!.visits > 0 ? ' • ${_k(_nums[k]!.visits)} ${tr('زيارة')}' : ''}${_nums[k]!.month > 0 ? ' • ${_k(_nums[k]!.month)} ${tr('في 30 يومًا')}' : ''}'
                         : tr(_counting ? 'لحظة…' : k == 'm' ? 'لم يكتمل عدّ 30 يومًا بعد' : 'تعذّر العدّ الآن'),
                     style: TextStyle(fontSize: 12.5, height: 1.6, color: soft)),
                 trailing: Icon(s.span == k ? Sf.check_circle_rounded : Sf.circle_outlined, color: s.span == k ? const Color(0xFF1E7A5A) : soft.withValues(alpha: 0.5)),
