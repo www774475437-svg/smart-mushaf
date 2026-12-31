@@ -1,23 +1,23 @@
-A Quran reader and memorization aid: the Quran, tafsir, recitations, a recitation check, adhkar, prayer times. No account is needed for these.
+A Quran reader and memorization aid. No account is needed for reading, listening or the recitation check.
 
 HOW TO USE
 1. The app opens on the Quran. Swipe to turn pages; tap once to show or hide the bars.
 2. Long-press a verse: tafsir, play, share, bookmark, note.
-3. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: prayer times, adhkar, tools, the recitation check), "المقرأة" (teachers' circles), "الجوائز" (Prizes: the Umrah contest), "استمع" (Listen), "المكتبة" (Library). "درر" (community quotes) opens from its card at the top of "المكتبة".
-4. Recitation check (تسميع), in "تصفح": tap the microphone and recite from memory; the app follows the words and marks errors, on the device.
+3. Bottom bar: "المصحف" (Quran), "تصفح" (Browse: tools), "المقرأة" (teachers' circles), "الجوائز" (Prizes: the Umrah contest), "استمع" (Listen), "المكتبة" (Library). "درر" (community quotes): the card at the top of "المكتبة".
+4. Recitation check (تسميع), in "تصفح": tap the microphone and recite from memory; the app marks errors, on the device.
 
 UMRAH CONTEST ("الجوائز" tab)
-- A free contest run and paid for by the developer alone. Apple is not a sponsor and is not involved; the rules in the app say so.
-- The official rules are in the app: "الجوائز" tab > the "الجوائز" segment > the cards "السحب" (draw) and "شروط المسابقة" (terms): who may take part, no purchase needed, the last day (27 February 2027), the three prizes (a full Umrah, an Umrah visa, 100 US dollars), the draw among those who reached the entry score, and its date (1 March 2027).
-- A reader signs in, registers a name and gets a personal link to the app's store page. He earns points when someone installs the app through it, and a few points a day for reading and listening. Nothing is paid or staked. 
+- Free, run and paid for by the developer alone. Apple is not a sponsor or involved; the rules say so.
+- Official rules: "الجوائز" tab > "الجوائز" segment > cards "السحب" (draw) and "شروط المسابقة" (terms): who may take part, no purchase needed, last day 27 February 2027, three prizes (a full Umrah, an Umrah visa, 100 US dollars), draw on 1 March 2027 among those who reached the entry score.
+- A reader signs in, registers a name and gets a personal link to the app's store page. Points: installs through it, and a few a day for reading and listening. Nothing is paid or staked.
 
 LEARNING ROAD FOR A CHILD, OPENED BY A PARENT ("وضع الأطفال")
-- New in this version. Where: "تصفح" (Browse), the card under the tools. The app itself is for a general, adult audience and is not in the Kids Category; a parent may open this section for a child: shapes, letters, short words, then memorizing.
-- The parent sets a code there ("وليّ الأمر"); then the child cannot leave to the rest of the app without it. Inside it there are no links out, no purchases, no community content and no chat.
-- Nothing about the child is sent from the device: his name, stages and voice stay on it.
+- New. In "تصفح" (Browse), the card under the tools. The app is for a general, adult audience, not the Kids Category; a parent may open this section for a child: shapes, letters, words, then memorizing.
+- The parent sets a code there ("وليّ الأمر"); without it the child cannot leave to the rest of the app. Inside: no links out, purchases, community content or chat.
+- The child's name, stages and voice stay on the device.
 
 ACCOUNT AND USER CONTENT ("درر")
-- Readers publish short sourced quotes from the Quran and the books in the app, and may write in one forum page.
+- Readers publish short sourced quotes, and may write in one forum page.
 - Sign-in is optional: Sign in with Apple and Google (Settings > "الحساب والنسخ"). No demo account is needed.
 - Terms (no tolerance for objectionable content or abusive users) are accepted before the first sign-in.
 - Report: the "..." menu on every quote ("بلّغ عن الدرّة") and on forum messages ("بلاغ"). Block: the same menus ("احجب"). Offending content is removed and its user banned within 24 hours.
@@ -29,18 +29,16 @@ TEACHERS' CIRCLES ("المقرأة")
 - "معي رمز دعوة": a 6-digit code for a teacher or student we invited.
 
 EXTERNAL SERVICES
-- Audio and texts: everyayah.com, mp3quran.net, islamhouse.com, api.alquran.cloud, jsDelivr/GitHub.
-- Accounts, quotes, backup and the contest: Google Firebase.
-- "اسأل تبيان" (Ask Tibyan, a card in "تصفح", marked experimental): the typed question goes to our own server (Cloudflare), which uses Google Gemini or Cloudflare Workers AI; the meaning of a verse is quoted from the tafsir books in the app. Conversations stay on the device.
-- On an error a short technical report (text, version, device model) goes to our Firestore. For the contest each phone is counted once by a device mark.
+- Audio and texts: everyayah.com, mp3quran.net, islamhouse.com, api.alquran.cloud, jsDelivr/GitHub. Accounts, quotes, backup, contest: Google Firebase.
+- "اسأل تبيان" (Ask Tibyan, in "تصفح", marked experimental): the typed question goes to our server (Cloudflare), which uses Google Gemini or Cloudflare Workers AI; verse meanings are quoted from the tafsir books in the app. Conversations stay on the device.
+- Error reports (text, version, device model) go to our Firestore. For the contest each phone is counted once by a device mark.
 - Location is used only on the device, for prayer times and the qibla.
-- Usage totals (days, times opened, minutes of reading and listening, recitation checks, phone model, app version) go to our own Firestore under a random number (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" turns it off and erases it.
+- Usage totals (days, times opened, minutes, recitation checks, phone model, app version) go to our Firestore under a random number (linked to the account when signed in); never what is read, location or voice. Settings > "الخصوصية" stops and erases it.
 - No third-party analytics, no advertising, no tracking.
 
 SUPPORT THE APP ("ادعم التطبيق")
-- New in this version: an optional one-time tip to the developer by In-App Purchase (consumable, tibyan_support_2 to _700). It unlocks nothing: every feature is free.
-- Where: Settings (last group), or Browse > "المزيد" (More).
-- Not a charity donation; no effect on the contest. The amount, and a name or message if he writes one, are kept in our Firestore.
+- In Settings (last group): an optional one-time tip to the developer by In-App Purchase (consumable, tibyan_support_2 to _700). It unlocks nothing: every feature is free.
+- Not a charity donation; no effect on the contest. The amount, and any name or message written, are kept in our Firestore.
 
 The app is free. Not offered in mainland China.
 PERMISSIONS: Microphone (recitation check only). Location (optional). Photos (optional: profile picture). Background audio.
