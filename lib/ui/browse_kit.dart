@@ -435,8 +435,8 @@ class BigHead extends StatelessWidget {
   }
 }
 
-/// The bell of the sections, between the search and the settings: a small red dot stands on it while there is
-/// something he has not seen.
+/// The bell of the sections, between the search and the settings: a small red number stands on it, how
+/// many he has not seen.
 const IconData kBell = Sf.notifications_none_rounded;
 
 class BellMark extends StatelessWidget {
@@ -446,7 +446,15 @@ class BellMark extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
         valueListenable: Notices.I.unread,
         builder: (_, n, __) => Center(
-          child: Badge(isLabelVisible: n > 0, backgroundColor: const Color(0xFFFF3B30), smallSize: 9, child: Icon(kBell, size: kTopIcon, color: color)),
+          child: Badge(
+              isLabelVisible: n > 0,
+              backgroundColor: const Color(0xFFFF3B30),
+              textColor: Colors.white,
+              largeSize: 15,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              textStyle: const TextStyle(fontSize: 10, height: 1, fontWeight: FontWeight.w700),
+              label: Text(n > 9 ? '9+' : '$n'),
+              child: Icon(kBell, size: kTopIcon, color: color)),
         ),
       );
 }

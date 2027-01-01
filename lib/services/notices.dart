@@ -54,6 +54,9 @@ class Notices extends ChangeNotifier {
   SharedPreferences? _p;
   Set<String> _gone = {};
   int _seen = 0, _asked = 0;
+
+  /// When this very version was first opened on this phone: everyone who has just updated finds one notice of it.
+  int _verAt = 0;
   Notice? _dm;
 
   /// When he last looked at the page; what came after it is new.
@@ -69,6 +72,16 @@ class Notices extends ChangeNotifier {
       // the first time: what is older than two days is not counted as new
       if (_seen == 0) await p.setInt('notSeen', _seen = _now - 2 * _day);
       _asked = p.getInt('notAsked') ?? 0;
+      const ver = String.fromEnvironment('VER', defaultValue: '');
+      if (ver.isNotEmpty) {
+        if (p.getString('notMine') != ver) {
+          await p.setString('notMine', ver);
+          await p.setInt('notMineAt', _now);
+          // the number on the bell is one, for this version alone: what stood there before is in the list, not counted
+          await p.setInt('notSeen', _seen = _now - 1000);
+        }
+        _verAt = p.getInt('notMineAt') ?? 0;
+      }
       final d = p.getString('notDm') ?? '';
       if (d.isNotEmpty) _dm = Notice.from(jsonDecode(d) as Map);
     } catch (_) {}
@@ -132,6 +145,10 @@ class Notices extends ChangeNotifier {
         out.add(Notice(id: 'v$t', kind: 'upd', title: tr('صدر تحديث جديد'), text: tr('إصلاح لمعظم الأخطاء، وإضافات متعددة ومفيدة'), to: 'store', at: t, pin: true));
       } else if ((_p?.getInt('notVer') ?? 0) != 0 && NewVer.asked) {
         _p?.remove('notVer');
+      }
+      // he has the new version already: told once what it is, and not while a newer one waits for him in the store
+      if (_verAt > 0 && !NewVer.has.value && _now - _verAt < 14 * _day) {
+        out.add(Notice(id: 'n$_verAt', kind: 'new', title: tr('ما أضيف في آخر تحديث'), text: tr('إصلاح لمعظم الأخطاء، وإضافات متعددة ومفيدة'), at: _verAt));
       }
       // Ramadan is near, and he has not made his khatma for it yet
       final r = ramadanNear(DateTime.now(), AppSettings.I.numOf('hijriShift', 0));
