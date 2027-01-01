@@ -253,18 +253,21 @@ class ErrLog with WidgetsBindingObserver {
     }
   }
 
-  /// The faults gone over on 2026-12-30, all told by 2026.12.90 or a version before it. Whatever such a version told
-  /// until then is taken off the list; so is what an old version still tells of a fault that is mended ([_mended]),
-  /// or of the drawing's lag, which was made lighter after it. What comes from the versions after it, or is new, stays.
-  static const _until = 1798608440000;
+  /// The faults gone over on 2027-01-01 (all 123 papers, read in the Firebase console), told by 2027.1.1 or a version
+  /// before it. Whatever such a version told until then is taken off the list; so is what an old version still tells of
+  /// a fault that is mended ([_mended]), or of the drawing's lag. What comes from the versions after it, or is new, stays.
+  /// (The going-over before it was on 2026-12-30, for 2026.12.90 and before.)
+  static const _until = 1798791789438;
   static const _mended = {
     'e18d43196', 'eebe4c9dd', 'e658b3dec', 'edb754038', 'eec356acd', 'e23f40735', 'e93e4823b', 'e5c512c79', 'ec148f042', 'eac67a7cb', 'eec903cdd', 'e6bab8169',
     'eeed550d8', 'eb69bdfec',
+    // 2027-01-01: the ayah after the last of the mushaf (طريقة الحفظ), and the phone with no speech service of its own
+    'e70a82711', 'e91f3b852', 'ed3c86c83', 'e29c0d1f5', 'ea491acf7',
   };
   static bool _over(String id, Map<String, dynamic> x) => over(id, '${x['v'] ?? ''}', (x['at'] as num?)?.toInt() ?? 0, '${x['m'] ?? ''}');
   static bool over(String id, String ver, int at, String m) {
     final p = ver.split('.').map(int.tryParse).toList();
-    final old = p.length != 3 || p.contains(null) || p[0]! * 10000 + p[1]! * 100 + p[2]! <= 2026 * 10000 + 12 * 100 + 90;
+    final old = p.length != 3 || p.contains(null) || p[0]! * 10000 + p[1]! * 100 + p[2]! <= 2027 * 10000 + 1 * 100 + 1;
     // a phone whose clock runs ahead says a later hour than it is: its lag goes with the rest
     return old && (at <= _until || _mended.contains(id) || m.startsWith('تأخر الرسم'));
   }

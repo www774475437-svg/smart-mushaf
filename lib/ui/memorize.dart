@@ -630,19 +630,29 @@ class _VoiceTestScreenState extends State<VoiceTestScreen> {
       listening = true;
       _reset();
     });
-    await _stt.listen(
-      onResult: (r) {
-        if (!mounted) return;
+    try {
+      await _stt.listen(
+        onResult: (r) {
+          if (!mounted) return;
+          setState(() {
+            heard = r.recognizedWords;
+            _compare();
+          });
+          if (r.finalResult) _finish();
+        },
+        localeId: 'ar_SA',
+        listenFor: const Duration(minutes: 2),
+        pauseFor: const Duration(seconds: 4),
+      );
+    } catch (_) {
+      // a phone with no speech service of its own (some Huawei phones): it is said, not thrown
+      if (mounted) {
         setState(() {
-          heard = r.recognizedWords;
-          _compare();
+          listening = false;
+          err = 'التعرّف على الصوت غير متاح. تأكد من السماح للتطبيق باستخدام الميكروفون، ومن وجود تطبيق Google في الجوال.';
         });
-        if (r.finalResult) _finish();
-      },
-      localeId: 'ar_SA',
-      listenFor: const Duration(minutes: 2),
-      pauseFor: const Duration(seconds: 4),
-    );
+      }
+    }
   }
 
   void _finish() {

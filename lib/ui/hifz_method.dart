@@ -716,7 +716,8 @@ class _SelfQuizState extends State<_SelfQuiz> {
     final q = QuranData.I;
     final n = widget.to - widget.from;
     if (n < 1) return const SizedBox.shrink();
-    final picks = <int>{widget.from, widget.from + n ~/ 2, widget.to - 1}.where((g) => g < widget.to).toList();
+    // the last ayah of the mushaf has none after it (asking for it used to break the page)
+    final picks = <int>{widget.from, widget.from + n ~/ 2, widget.to - 1}.where((g) => g < widget.to && g + 1 < q.ayahs.length).toList();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -1842,47 +1842,52 @@ class _KidsLessonState extends State<KidsLesson> {
       _said = '';
     });
     final s = step;
-    await _stt.listen(
-      onResult: (r) {
-        if (!mounted || step != s) return;
-        final heard = _bare(r.recognizedWords);
-        setState(() => _said = r.recognizedWords);
-        final want = s.answer;
-        var hit = false;
-        if (s.kind == 'recite') {
-          // the words of the ayah heard in their order: seven of every ten are enough for a child, and at the
-          // strong level more is asked
-          final said = normalizeAr(r.recognizedWords).split(' ').where((w) => w.isNotEmpty).toList();
-          var k = 0, got = 0;
-          for (final w in s.choices) {
-            final at = said.indexOf(w, k);
-            if (at >= 0) {
-              got++;
-              k = at + 1;
+    try {
+      await _stt.listen(
+        onResult: (r) {
+          if (!mounted || step != s) return;
+          final heard = _bare(r.recognizedWords);
+          setState(() => _said = r.recognizedWords);
+          final want = s.answer;
+          var hit = false;
+          if (s.kind == 'recite') {
+            // the words of the ayah heard in their order: seven of every ten are enough for a child, and at the
+            // strong level more is asked
+            final said = normalizeAr(r.recognizedWords).split(' ').where((w) => w.isNotEmpty).toList();
+            var k = 0, got = 0;
+            for (final w in s.choices) {
+              final at = said.indexOf(w, k);
+              if (at >= 0) {
+                got++;
+                k = at + 1;
+              }
             }
+            hit = s.choices.isNotEmpty && got >= (s.choices.length * (lv.gate ? 0.85 : 0.7)).ceil();
+          } else if (want.contains(' ')) {
+            final said = heard.split(' ').toSet(), ws = want.split(' ');
+            hit = ws.where(said.contains).length >= (ws.length * 0.7).ceil();
+          } else {
+            hit = heard.replaceAll(' ', '').contains(want) || (want.isNotEmpty && heard.split(' ').any((w) => w.isNotEmpty && w[0] == want[0] && (w.length - want.length).abs() <= 1));
           }
-          hit = s.choices.isNotEmpty && got >= (s.choices.length * (lv.gate ? 0.85 : 0.7)).ceil();
-        } else if (want.contains(' ')) {
-          final said = heard.split(' ').toSet(), ws = want.split(' ');
-          hit = ws.where(said.contains).length >= (ws.length * 0.7).ceil();
-        } else {
-          hit = heard.replaceAll(' ', '').contains(want) || (want.isNotEmpty && heard.split(' ').any((w) => w.isNotEmpty && w[0] == want[0] && (w.length - want.length).abs() <= 1));
-        }
-        if (hit && !_right) {
-          setState(() => _right = true);
-          _stt.stop();
-          HapticFeedback.lightImpact();
-          Timer(const Duration(milliseconds: 500), () {
-            if (mounted && step == s) _praise(s);
-          });
-        } else if (r.finalResult && !_right) {
-          setState(() => _tries++);
-        }
-      },
-      localeId: 'ar_SA',
-      listenFor: Duration(seconds: s.kind == 'recite' ? 8 + s.choices.length * 2 : 6 + s.answer.split(' ').length),
-      pauseFor: Duration(seconds: s.kind == 'recite' ? 4 : 3),
-    );
+          if (hit && !_right) {
+            setState(() => _right = true);
+            _stt.stop();
+            HapticFeedback.lightImpact();
+            Timer(const Duration(milliseconds: 500), () {
+              if (mounted && step == s) _praise(s);
+            });
+          } else if (r.finalResult && !_right) {
+            setState(() => _tries++);
+          }
+        },
+        localeId: 'ar_SA',
+        listenFor: Duration(seconds: s.kind == 'recite' ? 8 + s.choices.length * 2 : 6 + s.answer.split(' ').length),
+        pauseFor: Duration(seconds: s.kind == 'recite' ? 4 : 3),
+      );
+    } catch (_) {
+      // a phone with no speech service of its own: the listening ends quietly instead of a fault
+      if (mounted) setState(() => _listening = false);
+    }
   }
 
   @override
