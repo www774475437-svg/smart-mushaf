@@ -312,7 +312,7 @@ class AskKey extends ChangeNotifier {
     if (k == null) return const OwnAnswer(null, 'key');
     await _renew(k);
     final models = order;
-    var spent = 0, day = 0, busy = 0, seen = '', empty = false;
+    var spent = 0, day = 0, busy = 0, seen = '';
     for (final m in models) {
       http.Response r;
       try {
@@ -327,7 +327,6 @@ class AskKey extends ChangeNotifier {
         final t = _text(r);
         if (t != null) return OwnAnswer(t);
         // it answered with nothing (it would not say, or said nothing): the next is asked
-        empty = true;
         seen = 'empty $m';
         continue;
       }
