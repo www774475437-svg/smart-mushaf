@@ -125,22 +125,8 @@ class HomeScreen extends StatelessWidget {
                 // «أهدافي الأسبوعية» now lives in «التذكيرات» (الإعدادات), as he asked: nothing of it is lost
                 // «التسميع» and «الاختبارات» left this page (asked 2027-01-01): they are in «سمّع», which has a card of
                 // its own in the strip above
-                if (DateTime.now().weekday == DateTime.friday)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                    child: Material(
-                      color: kGold.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(18),
-                      child: ListTile(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        leading: const Icon(Sf.wb_sunny_rounded, color: kGoldDeep),
-                        title: Text(tr('يوم الجمعة'), style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(tr('اقرأ سورة الكهف')),
-                        trailing: const FwdIcon(),
-                        onTap: () => MushafScreen.open(context, q.surahPage(18)),
-                      ),
-                    ),
-                  ),
+                // the line «يوم الجمعة: اقرأ سورة الكهف» left this page (asked 2027-01-01): the weekly reminder does its work,
+                // for everyone and at the time each one likes (Notify.syncKahf)
                 const StatCards(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),

@@ -472,7 +472,9 @@ class _AlikeScreenState extends State<AlikeScreen> {
 
 /// Five places across a juz, picked by chance. At each he is given the opening and goes on from memory.
 class JuzExamScreen extends StatefulWidget {
-  const JuzExamScreen({super.key});
+  /// The juz to be examined in, when it was chosen before coming in.
+  final int? juz;
+  const JuzExamScreen({super.key, this.juz});
   @override
   State<JuzExamScreen> createState() => _JuzExamScreenState();
 }
@@ -484,7 +486,7 @@ class _JuzExamScreenState extends State<JuzExamScreen> {
     keepBarAway(context);
   }
 
-  late int juz = QuranData.I.juzOfPage(UserStore.I.lastPage.clamp(1, 604));
+  late int juz = (widget.juz ?? QuranData.I.juzOfPage(UserStore.I.lastPage.clamp(1, 604))).clamp(1, 30);
   List<int> spots = [];
   final Map<int, int> score = {};
 

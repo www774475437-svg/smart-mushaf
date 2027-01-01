@@ -10,6 +10,7 @@ import '../services/tr.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'sf.dart';
+import 'hints.dart';
 import 'voice_kit.dart' show hearAyah;
 
 /// What one recitation came to, for the page of its result.
@@ -61,6 +62,12 @@ class _TasResultPageState extends State<TasResultPage> {
   void initState() {
     super.initState();
     keepBarAway(context);
+    // a tip for what is new on this page, once (asked 2027-01-01)
+    if (widget.r.said.any((w) => w.$3 == 2 || w.$3 == 3 || w.$3 == 4 || w.$3 == 6)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Hints.show(context, 'tas_result', tr('اضغط «صوتك» عند أي آية أخطأت فيها لتسمع تلاوتك هناك، و«القارئ» لتسمعها صحيحة.'), icon: Sf.volume_up_rounded, over: 150);
+      });
+    }
     widget.r.tape.then((t) {
       if (!mounted) return;
       setState(() {
@@ -73,6 +80,7 @@ class _TasResultPageState extends State<TasResultPage> {
 
   @override
   void dispose() {
+    Hints.drop('tas_result');
     // the page goes, and his voice with it
     final a = AudioCtl.I;
     if (_path != null && a.mine.value == _path && !a.active) a.stop();

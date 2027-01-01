@@ -17,6 +17,7 @@ import 'ask.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar.dart' show DurarAvatar, DurraScreen;
+import 'features.dart';
 import 'harvest.dart';
 import 'kalima.dart';
 import 'khatma.dart';
@@ -35,6 +36,7 @@ const Map<String, String> kStripNames = {
   'main': 'بطاقة الإعلان (مسابقة العمرة)',
   'harvest': 'حصادك مع القرآن',
   'samme': 'سمّع',
+  'features': 'مميزات التطبيق',
   'durra': 'درّة اليوم',
   'arena': 'ميدان الحفظ',
   'kalima': 'كلمة في صورة',
@@ -51,6 +53,7 @@ const List<(String, String)> kStripTo = [
   ('library', 'المكتبة'),
   ('majlis', 'المقرأة'),
   ('samme', 'سمّع'),
+  ('features', 'مميزات التطبيق'),
   ('durar', 'درر'),
   ('arena', 'ميدان الحفظ'),
   ('kalima', 'كلمة في صورة'),
@@ -166,6 +169,26 @@ class StripArt extends StatelessWidget {
             const SizedBox(width: 4),
             for (final v in const [9.0, 17.0, 12.0, 20.0, 10.0])
               Container(width: 3, height: v, margin: const EdgeInsets.symmetric(horizontal: 1.3), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(2))),
+          ]),
+        ));
+      case 'features':
+        // a small card with the app's features as a list on it: a mark and a line for each
+        return _lift(Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(borderRadius: r, gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFB9853A), Color(0xFF7A4F16)]), border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 0.7)),
+          alignment: Alignment.center,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final v in const [34.0, 26.0, 30.0])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2.6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(2.2))),
+                  const SizedBox(width: 5),
+                  Container(width: v, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.82), borderRadius: BorderRadius.circular(2))),
+                  SizedBox(width: 34 - v),
+                ]),
+              ),
           ]),
         ));
       case 'cup':
@@ -332,6 +355,8 @@ mixin StripCards<T extends StatefulWidget> on State<T> {
         openTab(kTabMajlis);
       case 'samme':
         openTab(kTabHifz);
+      case 'features':
+        _go(const FeaturesScreen());
       case 'durar':
         openTab(kTabDurar);
       case 'arena':
@@ -409,6 +434,10 @@ mixin StripCards<T extends StatefulWidget> on State<T> {
         return _Card(id, tr('حصادك مع القرآن'), h.line, tr('شاهد حصادك'), '', () => _go(const HarvestScreen()), art: StripArt._lift(const HarvestMark()));
       case 'samme':
         return _Card(id, tr(kHifzName), tr('ابدأ التسميع، واكتشف حفظك وأخطاءك.'), tr('ابدأ'), tr('بلا إنترنت'), () => openTab(kTabHifz), art: const StripArt('samme'));
+      case 'features':
+        // everything the app does, on a page of its own inside the app (asked 2027-01-01: in the strip, «حتى يستطيع
+        // الناس يدخلوا المميزات»)
+        return _Card(id, tr('مميزات التطبيق'), tr('كل ما في التطبيق في صفحة واحدة: الجديد والقديم، وتفتح كل ميزة من مكانها.'), tr('تصفّحها'), tr('جديد'), () => _go(const FeaturesScreen()), art: const StripArt('features'));
       case 'durra':
         if (!kDurarOn) return null;
         final d = quoteOfDay();

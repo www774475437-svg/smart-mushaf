@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet;
+import 'package:flutter/services.dart';
 import 'glass_sheet.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -109,12 +110,34 @@ class PageNumberBadge extends StatelessWidget {
   }
 }
 
-/// A tip shown once. It leaves for good when its ✕ is pressed.
+/// A tip shown once. It leaves for good when its ✕ is pressed. A finger held on it asks whether all the tips are to
+/// stop (asked 2027-01-01), so one who needs none is not shown them one by one.
 class HintCard extends StatelessWidget {
   final String id, text;
   final IconData icon;
   final VoidCallback? onClose;
   const HintCard({super.key, required this.id, required this.text, this.icon = Sf.touch_app_rounded, this.onClose});
+
+  Future<void> _stopAll() async {
+    final c = BarRoutes.navKey.currentContext;
+    if (c == null) return;
+    HapticFeedback.mediumImpact();
+    final ok = await showDialog<bool>(
+      context: c,
+      builder: (d) => GlassDialog(
+        title: Text(tr('إيقاف كل التلميحات؟')),
+        content: Text(tr('لن تظهر لك التلميحات بعد الآن. وتعيدها متى شئت من الإعدادات: «أعد التلميحات».')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('إلغاء'))),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('أوقفها'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    AppSettings.I.hintsOff = true;
+    onClose?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final st = AppSettings.I;
@@ -122,6 +145,13 @@ class HintCard extends StatelessWidget {
     final night = st.theme == ReadTheme.night;
     final acc = accentOf(night);
     // the same crystal card and the same round glass ✕ as the sheets of the app
+    return GestureDetector(
+      onLongPress: _stopAll,
+      child: _face(col, night, acc),
+    );
+  }
+
+  Widget _face(PageColors col, bool night, Color acc) {
     return Glass(
       dark: night,
       radius: 22,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' hide MaterialPageRoute;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
 
 import '../services/day_store.dart';
@@ -18,12 +18,89 @@ String _clock(int minute) {
   return '$h12:${m.toString().padLeft(2, '0')} ${h < 12 ? 'ص' : 'م'}';
 }
 
+/// «الجمعة 9:00 ص»: the day and the hour of the weekly reminder of «الكهف».
+String kahfWhen(int v) => v < 0 ? tr('بلا تذكير') : '${tr(v ~/ 1440 == DateTime.thursday ? 'الخميس' : 'الجمعة')} ${_clock(v % 1440)}';
+
+/// The time of the weekly reminder of «الكهف», as he likes it (asked 2027-01-01: Friday morning at nine, after noon,
+/// the afternoon, the evening before, or a day and an hour of his own), or none.
+Future<void> pickKahf(BuildContext context) async {
+  const fri = DateTime.friday * 1440, thu = DateTime.thursday * 1440;
+  final now = Notify.kahfAt;
+  final ready = <(int, String)>[
+    (fri + 9 * 60, 'صباح الجمعة'),
+    (fri + 13 * 60 + 30, 'بعد ظهر الجمعة'),
+    (fri + 16 * 60, 'عصر الجمعة'),
+    (thu + 21 * 60, 'مساء الخميس'),
+  ];
+  final v = await showDialog<int>(
+    context: context,
+    builder: (c) => GlassDialog(
+      title: Text(tr('تذكير سورة الكهف')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final (at, name) in ready)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr(name), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(_clock(at % 1440)),
+            trailing: now == at ? const Icon(Sf.check_rounded, size: 20) : null,
+            onTap: () => Navigator.pop(c, at),
+          ),
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('وقت أحدده'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(now >= 0 && !ready.any((e) => e.$1 == now) ? kahfWhen(now) : tr('الخميس أو الجمعة، في الساعة التي تريد')),
+          trailing: now >= 0 && !ready.any((e) => e.$1 == now) ? const Icon(Sf.check_rounded, size: 20) : null,
+          onTap: () => Navigator.pop(c, -2),
+        ),
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('بلا تذكير'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          trailing: now < 0 ? const Icon(Sf.check_rounded, size: 20) : null,
+          onTap: () => Navigator.pop(c, -1),
+        ),
+      ]),
+    ),
+  );
+  if (v == null || !context.mounted) return;
+  var at = v;
+  if (v == -2) {
+    final day = await showDialog<int>(
+      context: context,
+      builder: (c) => GlassDialog(
+        title: Text(tr('في أي يوم؟')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, DateTime.thursday), child: Text(tr('الخميس'))),
+          TextButton(onPressed: () => Navigator.pop(c, DateTime.friday), child: Text(tr('الجمعة'))),
+        ],
+      ),
+    );
+    if (day == null || !context.mounted) return;
+    final t = await showTimePicker(context: context, initialTime: day == DateTime.friday ? const TimeOfDay(hour: 9, minute: 0) : const TimeOfDay(hour: 21, minute: 0));
+    if (t == null) return;
+    at = day * 1440 + t.hour * 60 + t.minute;
+  }
+  if (at >= 0) await Notify.ask();
+  AppSettings.I.setNum('kahfAt', at);
+  Notify.syncKahf();
+}
+
 /// The reminders of the Quran as rows: also what the search of the settings finds.
 List<Widget> notifyRows(BuildContext context) {
   final st = AppSettings.I;
   final us = UserStore.I;
   void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
   return [
+    // «الكهف» every week: on for everyone from the start, at the time each one likes
+    GroupTile(
+      icon: Sf.wb_sunny_rounded,
+      color: const Color(0xFFB08D3C),
+      title: tr('سورة الكهف كل جمعة'),
+      subtitle: Notify.kahfAt < 0 ? tr('بلا تذكير') : '${kahfWhen(Notify.kahfAt)} • ${tr('اضغط لتغيير الوقت')}',
+      onTap: () => pickKahf(context),
+    ),
     SwitchListTile(
       secondary: const IconSquare(Sf.event_repeat_rounded, Color(0xFF6B4FA0)),
       title: Text(tr('المراجعة الذكية'), style: const TextStyle(fontWeight: FontWeight.w600)),

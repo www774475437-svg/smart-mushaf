@@ -177,6 +177,16 @@ class AppSettings extends ChangeNotifier {
   int get tasNextSecs => _p.getInt('tasNextSecs') ?? 0;
   set tasNextSecs(int v) => _set('tasNextSecs', v);
 
+  /// What the tests of «سمّع» ask of, chosen on the page of the tests itself and not inside each one (asked
+  /// 2027-01-01): [quizScope] -1 as each test chooses by itself, 0 what he memorizes, 1 a juz ([quizJuz]), 2 the
+  /// whole Quran; [quizCount] how many questions before the result, 0 as long as he likes.
+  int get quizScope => _p.getInt('quizScope') ?? -1;
+  set quizScope(int v) => _set('quizScope', v);
+  int get quizJuz => (_p.getInt('quizJuz') ?? 30).clamp(1, 30);
+  set quizJuz(int v) => _set('quizJuz', v);
+  int get quizCount => _p.getInt('quizCount') ?? 0;
+  set quizCount(int v) => _set('quizCount', v);
+
   /// Open the mushaf at the last page as soon as the app starts.
   /// The bar folds into one circle while the page is scrolled down.
   bool get navShrink => _p.getBool('navShrink') ?? true;
@@ -291,9 +301,15 @@ class AppSettings extends ChangeNotifier {
   /// Tips shown once: the ones already closed.
   /// For the store pictures (--dart-define=SHOTS=1): no hints over the pages.
   static const bool shots = String.fromEnvironment('SHOTS') == '1';
-  bool hintSeen(String id) => shots || (_p.getStringList('hintsSeen') ?? const []).contains(id);
+  bool hintSeen(String id) => shots || hintsOff || (_p.getStringList('hintsSeen') ?? const []).contains(id);
+
+  /// No tips at all: he held a finger on one and chose to stop them (asked 2027-01-01). «أعد التلميحات» in the
+  /// settings brings them back.
+  bool get hintsOff => _p.getBool('hintsOff') ?? false;
+  set hintsOff(bool v) => _set('hintsOff', v);
   void resetHints() {
     _p.remove('hintsSeen');
+    _p.remove('hintsOff');
     notifyListeners();
   }
 

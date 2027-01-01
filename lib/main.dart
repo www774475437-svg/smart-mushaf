@@ -431,6 +431,10 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         _go(c.isEmpty ? const AdhkarScreen() : DhikrScreen(cat: c[0], dayKey: evening ? 'adhkarE' : 'adhkarM'));
       });
     };
+    // a touch on the weekly reminder of «الكهف» opens the surah itself
+    Notify.onKahf = () {
+      if (mounted) MushafScreen.open(context, QuranData.I.surahPage(18));
+    };
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // a phone the parent locked on the children's road opens on it

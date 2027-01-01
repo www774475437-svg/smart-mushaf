@@ -92,6 +92,16 @@ class Hints {
     kTabDurar: ('durar_add', 'لتضيف درّة: افتح كتابًا من المكتبة، وظلّل النص الذي أعجبك، ثم اضغط علامة «درر».', Sf.auto_stories_outlined),
   };
 
+  /// The tips of the pages of «سمّع», each on its own page of the section (asked 2027-01-01: tips for what was added).
+  static const Map<int, (String, String, IconData)> _hifzTips = {
+    0: ('samme_bar', 'الشريط في الأسفل ينقلك بين صفحات «سمّع»: اليوم، تسميع، اختبار، أخطائي.', Sf.touch_app_rounded),
+    1: ('samme_ring', 'الحلقة حول دائرة التسميع تمتلئ كلما سمّعت صفحة من مراجعة اليوم، وتكتمل إذا أتممتها.', Sf.mic_rounded),
+    2: ('samme_tests', 'اختر من أعلى الصفحة ما تُسأل منه وعدد الأسئلة، فيسري على الاختبارات تحته. واضغط نوعًا أو جزءًا على البطاقة لتبدأ به مباشرة.', Sf.tune_rounded),
+    3: ('samme_slips', 'اضغط نوع الخطأ لترى مواضعه وحدها، وسمّع أي موضع من هنا دون أن تدخل.', Sf.touch_app_rounded),
+  };
+
+  static (String, String, IconData)? _tipOf(int tab) => tab == kTabHifz ? _hifzTips[hifzTab.value] : _tabTips[tab];
+
   static bool _tabsOn = false;
 
   /// Follows the main sections from the app's first page on.
@@ -100,16 +110,17 @@ class Hints {
     _tabsOn = true;
     void on() {
       final t = rootTab.value;
-      for (final e in _tabTips.entries) {
-        if (e.key != t) drop(e.value.$1);
+      final tip = _tipOf(t);
+      for (final e in [..._tabTips.values, ..._hifzTips.values]) {
+        if (e.$1 != tip?.$1) drop(e.$1);
       }
-      final tip = _tabTips[t];
       if (tip != null && context.mounted && _depth <= 1) show(context, tip.$1, tr(tip.$2), icon: tip.$3);
     }
 
     _onTab = on;
 
     rootTab.addListener(on);
+    hifzTab.addListener(on);
     // «تصفح» is the first section seen, so its own tip is offered once the first windows of the app
     // (the welcome, the permissions) have gone: it floats over the page like the rest and takes the
     // place of no card
@@ -127,7 +138,7 @@ class Hints {
   static void _moved(int by) {
     _depth = (_depth + by).clamp(0, 99);
     if (_depth > 1) {
-      for (final e in _tabTips.values) {
+      for (final e in [..._tabTips.values, ..._hifzTips.values]) {
         drop(e.$1);
       }
     } else if (by < 0) {

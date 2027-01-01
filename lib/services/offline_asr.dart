@@ -68,7 +68,10 @@ class OfflineAsr {
   };
   static const Map<String, int> totalBytes = {'ctc': 19500000, 'pro': 18954380, 'fc': 173900000, 'base': 161200000, 'tiny': 104300000};
 
-  static bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  static bool get supported => testSupported ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
+
+  /// For the tests on the computer only: the pages as a phone shows them, with what needs the microphone on them.
+  static bool? testSupported;
 
   /// For the tests on the computer only: a folder to keep the files in, and leave to use it.
   @visibleForTesting
@@ -123,6 +126,8 @@ class OfflineAsr {
   /// Asks our site whether «الفوري برو» is there: at most once in twelve hours, and quietly.
   Future<void> askMax({bool now = false}) async {
     if (!supported) return;
+    // a page asks this while it is being built: what is written down tells the pages, so it waits for the build to end
+    await null;
     final t = DateTime.now().millisecondsSinceEpoch;
     if (!now && t - AppSettings.I.numOf('asrMaxAsked', 0) * 1000 < 12 * 3600 * 1000) return;
     AppSettings.I.setNum('asrMaxAsked', t ~/ 1000);

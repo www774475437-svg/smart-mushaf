@@ -8,6 +8,7 @@ import '../data/surah_names.dart';
 import '../services/hifz_store.dart';
 import '../services/majlis_cloud.dart';
 import '../services/majlis_store.dart';
+import '../services/mistake_clips.dart';
 import '../services/notify.dart';
 import '../services/offline_asr.dart';
 import '../services/prayer_ctl.dart';
@@ -59,10 +60,14 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
     _fade.forward(from: 0.35);
   }
 
+  /// «أخطائي»: which kind of mistake is shown, 0 for all of them.
+  int _slipKind = 0;
+
   @override
   void initState() {
     super.initState();
     hifzTab.addListener(_onTab);
+    MistakeClips.I.load();
   }
 
   @override
@@ -176,18 +181,19 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
   Widget _recite(BuildContext context) {
     final lp = UserStore.I.lastPage.clamp(1, 604);
     return _page(context, 'تسميع', [
+      // «من أي مكان» first, as one thin line (asked 2027-01-01: raised to the top, slimmer and smaller, and plain about
+      // what it is); «ابحث بصوتك» stays at the foot as it was
+      if (OfflineAsr.supported)
+        _Slim(
+          icon: Sf.my_location_rounded,
+          tone: _teal,
+          title: 'من أي مكان',
+          line: tr('اقرأ من أي موضع، فنعرفه ونتابعك'),
+          onTap: () => _push(context, const VoiceFindScreen(toTasmee: true)),
+        ),
       _ReciteCard(page: lp),
       const SectionTitle('طرق التسميع'),
       _grid([
-        if (OfflineAsr.supported)
-          _Tile(
-            icon: Sf.my_location_rounded,
-            tone: _teal,
-            art: 'any',
-            title: 'من أي مكان',
-            line: tr('اقرأ من أي موضع، فنعرفه ونتابعك'),
-            onTap: () => _push(context, const VoiceFindScreen(toTasmee: true)),
-          ),
         _Tile(
           icon: Sf.spatial_audio_off_rounded,
           tone: const Color(0xFFAF52DE),
@@ -226,16 +232,30 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           onTap: () => _push(context, const VoiceFindScreen()),
         ),
       ]),
-      // the week of his reciting, in the page itself as on «تصفح»: a swipe goes to the other cards and a press opens
-      // all the statistics (asked 2027-01-01: not a door to go through)
+      // the week of «سمّع» itself in the page: his reciting, his memorizing and his mistakes (asked 2027-01-01: not the
+      // reading nor the remembrances here, which stay on «تصفح»); a swipe goes from one to the next
       const SectionTitle('إحصائيات التسميع'),
-      const StatCards(first: 1),
+      const SammeCards(),
     ]);
   }
 
   // ---------------------------------------------------------------- اختبار
+  /// The tests (asked 2027-01-01: every card tells what is inside it and is steered from outside, «حتى يستطيع أن يتحكم
+  /// من دون أن يدخل»): the day's test with the results of the week on it, one card that sets what all the tests ask
+  /// of and how many questions, and under each test a word of what it is, or its own choices that begin it at once.
   Widget _tests(BuildContext context) {
-    final test = HifzStore.I.testToday;
+    final s = AppSettings.I, h = HifzStore.I;
+    final test = h.testToday;
+    final scope = s.quizScope < 0 ? (h.known().length >= 8 ? 0 : 1) : s.quizScope;
+    final juz = s.quizJuz, count = s.quizCount;
+    final of = scope == 0 ? tr('من محفوظك') : (scope == 1 ? '${tr('الجزء')} ${ar(juz)}' : tr('القرآن كله'));
+    final many = count == 0 ? tr('بلا حدّ للأسئلة') : countAr(count, 'سؤال', 'سؤالان', 'أسئلة', 'سؤالًا');
+    QuizScreen quiz(int kind, {int? type}) => QuizScreen(kind: kind, limit: count, scope: scope, juz: juz, type: type);
+    Widget facts(List<(IconData?, String)> l) => Wrap(spacing: 6, runSpacing: 6, children: [for (final f in l) _Fact(f.$2, icon: f.$1)]);
+    Widget line(List<Widget> l) => SizedBox(
+          height: 34,
+          child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: l.length, separatorBuilder: (_, __) => const SizedBox(width: 7), itemBuilder: (_, i) => l[i]),
+        );
     return _page(context, 'اختبار', [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -256,6 +276,8 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
               ),
             ]),
             const SizedBox(height: 12),
+            const _TestWeek(),
+            const SizedBox(height: 12),
             SoftButton(
               label: tr(test == null ? 'ابدأ الاختبار' : 'أعد الاختبار'),
               icon: Sf.play_arrow_rounded,
@@ -265,6 +287,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           ]),
         ),
       ),
+      _QuizSetup(scope: scope, juz: juz, count: count),
       // the look-alike ayahs, a part of their own: read side by side, then tested
       const SectionTitle('المتشابهات'),
       _grid([
@@ -275,6 +298,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           title: 'تصفّح المتشابهات',
           line: tr('آيتان متشابهتان معًا، والفرق بينهما بلون'),
           onTap: () => _push(context, const AlikeScreen()),
+          foot: facts([(Sf.menu_book_rounded, tr('للقراءة، بلا أسئلة'))]),
         ),
         _Tile(
           icon: kLookAlike.icon,
@@ -282,7 +306,8 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           art: 'alikeq',
           title: 'اختبار المتشابهات',
           line: tr('الآيات التي يشتبه بعضها ببعض، مع بيان الفرق'),
-          onTap: () => _push(context, const QuizScreen(kind: 1)),
+          onTap: () => _push(context, quiz(1)),
+          foot: facts([(null, of), (null, many), (null, tr('4 خيارات'))]),
         ),
       ]),
       const SectionTitle('اختبارات الحفظ'),
@@ -295,14 +320,17 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
             title: 'أكمل بصوتك',
             line: tr('يظهر أول الآية، وتكملها بصوتك من حفظك'),
             onTap: () => _push(context, const VoiceQuizScreen()),
+            foot: facts([(Sf.mic_rounded, tr('بصوتك')), (null, tr('بلا إنترنت'))]),
           ),
         _Tile(
           icon: kLookHifz.icon,
           tone: kLookHifz.tone,
           art: 'hifzq',
           title: 'اختبار الحفظ',
-          line: tr('ثمانية أنواع: التالية والسابقة والكلمة الناقصة والترتيب وبدايات الصفحات والأجزاء'),
-          onTap: () => _push(context, const QuizScreen(kind: 2)),
+          line: '${tr('ثمانية أنواع من الأسئلة. اختر نوعًا لتبدأ به')} • $of',
+          onTap: () => _push(context, quiz(2)),
+          // its kinds, each beginning the test in that kind at once
+          foot: line([for (var t = 0; t < kQuizTypes.length; t++) _Go(tr(kQuizTypes[t]), kLookHifz.tone, () => _push(context, quiz(2, type: t)))]),
         ),
         _Tile(
           icon: kLookComplete.icon,
@@ -310,7 +338,8 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           art: 'complete',
           title: 'أكمل الآية',
           line: tr('اختر تكملة الآية أو الآية التي بعدها'),
-          onTap: () => _push(context, const QuizScreen(kind: 0)),
+          onTap: () => _push(context, quiz(0)),
+          foot: facts([(null, of), (null, many), (null, tr('4 خيارات'))]),
         ),
         _Tile(
           icon: kLookFirst.icon,
@@ -319,25 +348,55 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           title: 'أول الآية',
           line: tr('يظهر أول الآية وتكملها في نفسك ثم تكشفها'),
           onTap: () => _push(context, const FirstWordsScreen()),
+          foot: facts([(null, tr('بلا خيارات')), (null, tr('تحكم على نفسك'))]),
         ),
         _Tile(
           icon: Sf.fact_check_rounded,
           tone: _brown,
           art: 'juz',
           title: 'اختبار الجزء',
-          line: tr('خمسة مواضع متفرقة من جزء، كأنك أمام لجنة'),
-          onTap: () => _push(context, const JuzExamScreen()),
+          line: tr('خمسة مواضع متفرقة من جزء، كأنك أمام لجنة. اختر الجزء'),
+          onTap: () => _push(context, JuzExamScreen(juz: scope == 1 ? juz : null)),
+          // the thirty, each beginning the examination in that juz at once
+          foot: line([for (var j = 30; j >= 1; j--) _Go(ar(j), _brown, () => _push(context, JuzExamScreen(juz: j)), wide: false)]),
         ),
       ]),
     ]);
   }
 
   // ---------------------------------------------------------------- أخطائي
+  /// What he missed (asked 2027-01-01: told and steered from outside, «وراجع بصوتك تكون خارج كذلك»): how many wait and
+  /// of which kinds, each kind a press that shows its places alone; the round microphone that goes over them by his
+  /// voice; and each place with its words, how near it is to leaving, his own voice at it, and what is done with it.
   Widget _mistakes(BuildContext context) {
     final st = UserStore.I, q = QuranData.I;
-    final wrong = st.mistakes.length;
-    final last = [...st.mistakes]..sort((a, b) => b.time.compareTo(a.time));
+    final all = [for (final m in st.mistakes) if (m.g >= 0 && m.g < q.ayahs.length) m];
+    final wrong = all.length;
+    if (_slipKind != 0 && !all.any((m) => m.kinds & _slipKind != 0)) _slipKind = 0;
+    final shown = [for (final m in all) if (_slipKind == 0 || m.kinds & _slipKind != 0) m]..sort((a, b) => b.time.compareTo(a.time));
     final soft = softInk(context);
+    final kinds = [for (final k in kMistakeKinds) (k, all.where((m) => m.kinds & k.$1 != 0).length)].where((e) => e.$2 > 0).toList();
+    final sum = kinds.fold<int>(0, (a, e) => a + e.$2);
+    Widget pick(int k, String name, int n, Color c) {
+      final on = _slipKind == k;
+      final ink = isDark(context) ? Color.lerp(c, Colors.white, 0.35)! : c;
+      return Material(
+        color: on ? ink : ink.withValues(alpha: isDark(context) ? 0.20 : 0.11),
+        borderRadius: BorderRadius.circular(15),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _slipKind = k);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            child: Text('${tr(name)} ${ar(n)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: on ? (isDark(context) ? Colors.black : Colors.white) : ink)),
+          ),
+        ),
+      );
+    }
+
     return _page(context, 'أخطائي', [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -357,22 +416,37 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
                 ]),
               ),
             ]),
+            if (wrong > 0 && sum > 0) ...[
+              const SizedBox(height: 12),
+              // of which kinds they are, as parts of one line
+              ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: SizedBox(
+                  height: 9,
+                  child: Row(children: [
+                    for (var i = 0; i < kinds.length; i++)
+                      Expanded(
+                        flex: kinds[i].$2,
+                        child: Container(margin: EdgeInsetsDirectional.only(end: i == kinds.length - 1 ? 0 : 2), color: Color(kinds[i].$1.$3).withValues(alpha: _slipKind == 0 || _slipKind == kinds[i].$1.$1 ? 1 : 0.28)),
+                      ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(spacing: 7, runSpacing: 7, children: [
+                pick(0, 'الكل', wrong, _brown),
+                for (final e in kinds) pick(e.$1.$1, e.$1.$2, e.$2, Color(e.$1.$3)),
+              ]),
+            ],
             const SizedBox(height: 12),
-            SoftButton(label: tr('افتح أخطائي'), icon: Sf.cancel_rounded, height: 50, soft: wrong == 0, onTap: () => _push(context, const MemorizeScreen(tab: 2))),
+            SoftButton(label: tr('افتح أخطائي'), icon: Sf.cancel_rounded, height: 50, soft: true, onTap: () => _push(context, const MemorizeScreen(tab: 2))),
           ]),
         ),
       ),
+      // going over them by his voice, begun from here: the round microphone itself, and the place it begins with
+      if (wrong > 0 && OfflineAsr.supported) _SlipVoice([for (final m in shown.take(10)) m.g]),
       if (wrong > 0)
         _grid([
-          if (OfflineAsr.supported)
-            _Tile(
-              icon: Sf.mic_rounded,
-              tone: _rose,
-              art: 'wrongv',
-              title: 'راجعها بصوتك',
-              line: tr('تُخفى الآية وتقرؤها من حفظك'),
-              onTap: () => _push(context, VoiceQuizScreen(mistakes: [for (final m in st.mistakes.take(10)) m.g])),
-            ),
           _Tile(
             icon: Sf.fact_check_rounded,
             tone: _red,
@@ -380,20 +454,19 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
             title: 'أسئلة أخطائي',
             line: tr('ما أخطأت فيه يعود أسئلةً حتى تتقنه'),
             onTap: () => _push(context, const QuizScreen(kind: 3)),
+            foot: Wrap(spacing: 6, runSpacing: 6, children: [_Fact(tr('4 خيارات')), _Fact(tr('كل جواب صحيح يقرّبه من الحذف'))]),
           ),
         ]),
       if (wrong > 0) ...[
-        const SectionTitle('آخر الأخطاء'),
-        ListCard([
-          for (final m in last.take(5))
-            if (m.g >= 0 && m.g < q.ayahs.length)
-              RowTile(
-                leading: const TintSquare(Sf.cancel_rounded, _amber),
-                title: q.ayahs[m.g].ref,
-                sub: m.missing.isEmpty ? '${tr('أصبت')} ${ar(m.right)} ${tr('من')} ${ar(Mistake.enough)}' : m.missing.take(4).join(' • '),
-                onTap: () => _push(context, const MemorizeScreen(tab: 2)),
-              ),
-        ]),
+        SectionTitle(_slipKind == 0 ? 'آخر الأخطاء' : kMistakeKinds.firstWhere((k) => k.$1 == _slipKind).$2),
+        for (final m in shown.take(5)) _SlipRow(m),
+        if (shown.length > 5)
+          Center(
+            child: TextButton(
+              onPressed: () => _push(context, const MemorizeScreen(tab: 2)),
+              child: Text('${tr('كل الأخطاء')} (${ar(shown.length)})', style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
       ],
     ]);
   }
@@ -404,7 +477,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
       body: SafeArea(
         bottom: false,
         child: ListenableBuilder(
-          listenable: Listenable.merge([HifzStore.I, UserStore.I, AppSettings.I, majlisVisible, barExtra]),
+          listenable: Listenable.merge([HifzStore.I, UserStore.I, AppSettings.I, MistakeClips.I, majlisVisible, barExtra]),
           builder: (context, _) {
             final i = hifzTab.value.clamp(0, 3);
             final pages = [_today(context), _recite(context), _tests(context), _mistakes(context)];
@@ -736,7 +809,11 @@ class _ReciteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final q = QuranData.I;
+    final q = QuranData.I, h = HifzStore.I;
+    // today's share of the review round the microphone (asked 2027-01-01): empty at the start of the day, a part
+    // more with every page of it recited, whole with a mark when it is done. The share follows the round he chose
+    // (a month: what he memorizes over thirty days), and there is no ring while he has told nothing of what he memorizes
+    final all = h.today.length, left = h.left.length, done = all - left;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
       child: SoftCard(
@@ -757,11 +834,48 @@ class _ReciteCard extends StatelessWidget {
             ]),
           ),
           // the round microphone itself, as on the pages of reciting, so the way in is known at a glance
-          Center(child: MicButton(on: false, size: 84, onTap: () => _push(context, TasmeeScreen(page: page, autoStart: true)))),
+          Center(
+            child: Stack(alignment: Alignment.center, children: [
+              if (all > 0) IgnorePointer(child: ProgressRing(value: done / all, size: 114, stroke: 5, color: left == 0 ? _green : _blue, alive: false)),
+              MicButton(on: false, size: 84, onTap: () => _push(context, TasmeeScreen(page: page, autoStart: true))),
+              if (all > 0 && left == 0)
+                PositionedDirectional(
+                  end: 8,
+                  top: 8,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: _green, border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2)),
+                      child: const Icon(Sf.check_rounded, size: 16, color: Colors.white),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
           Text('${tr('تابع التسميع')} • ${tr('صفحة')} ${ar(page)} • ${surahName(q.surahOfPage(page))}',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
           Text(tr('المس الدائرة واقرأ'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
-          const SizedBox(height: 4),
+          if (all > 0)
+            // what the ring says, in words, and the way to the pages of today's share
+            Center(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => hifzTab.value = 0,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: left == 0 ? _green : _blue)),
+                    const SizedBox(width: 6),
+                    Text(left == 0 ? tr('أتممت مراجعة اليوم') : '${tr('مراجعة اليوم')}: ${ar(done)} ${tr('من')} ${_pagesCount(all)}',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: isDark(context) ? Color.lerp(left == 0 ? _green : _blue, Colors.white, 0.3) : (left == 0 ? _green : _blue))),
+                    FwdIcon(color: softInk(context), size: 17),
+                  ]),
+                ),
+              ),
+            )
+          else
+            const SizedBox(height: 4),
         ]),
       ),
     );
@@ -780,7 +894,10 @@ class _Tile extends StatelessWidget {
 
   /// Which small picture stands at its start; with none, the mark alone in its colour.
   final String art;
-  const _Tile({required this.icon, required this.tone, required this.title, required this.line, required this.onTap, this.art = ''});
+
+  /// Under its name, inside the card: a word of what is in it, or its own choices that begin it at once.
+  final Widget? foot;
+  const _Tile({required this.icon, required this.tone, required this.title, required this.line, required this.onTap, this.art = '', this.foot});
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
@@ -797,21 +914,24 @@ class _Tile extends StatelessWidget {
             top: -40,
             child: IgnorePointer(child: Container(width: 112, height: 112, decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withValues(alpha: dark ? 0.12 : 0.07)))),
           ),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 8, 10),
-            child: Row(children: [
-              SizedBox(width: 66, child: Center(child: _Mini(art, tone, icon))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(tr(title), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5)),
-                  Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.55)),
-                ]),
-              ),
-              const SizedBox(width: 4),
-              FwdIcon(color: softInk(context)),
-            ]),
-          ),
+          Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(12, 10, 8, foot == null ? 10 : 7),
+              child: Row(children: [
+                SizedBox(width: 66, child: Center(child: _Mini(art, tone, icon))),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(tr(title), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5)),
+                    Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.55)),
+                  ]),
+                ),
+                const SizedBox(width: 4),
+                FwdIcon(color: softInk(context)),
+              ]),
+            ),
+            if (foot != null) Padding(padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 10, 11), child: foot),
+          ]),
         ]),
       ),
     );
@@ -905,6 +1025,311 @@ class _Mini extends StatelessWidget {
       // the mark stands half on the leaf, as the round of the microphone stands under the ayah on its page
       Transform.translate(offset: const Offset(0, -5), child: round(spec.$2 ? Sf.mic_rounded : icon, spec.$2 ? (dark ? const Color(0xFF3A3632) : const Color(0xFF2A2622)) : tone)),
     ]);
+  }
+}
+
+/// A door as one thin line: its mark, its name, and a word of what it does.
+class _Slim extends StatelessWidget {
+  final IconData icon;
+  final Color tone;
+  final String title, line;
+  final VoidCallback onTap;
+  const _Slim({required this.icon, required this.tone, required this.title, required this.line, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final ink = dark ? Color.lerp(tone, Colors.white, 0.35)! : tone;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      child: Semantics(
+        button: true,
+        child: SoftCard(
+          tint: tone,
+          radius: 18,
+          padding: const EdgeInsetsDirectional.fromSTEB(9, 7, 8, 7),
+          onTap: onTap,
+          child: Row(children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withValues(alpha: dark ? 0.26 : 0.13)),
+              child: Icon(icon, size: 17, color: ink),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(tr(title), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.35)),
+                Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: softInk(context), height: 1.4)),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            FwdIcon(color: softInk(context), size: 19),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A word under a door about what is inside it: grey and still.
+class _Fact extends StatelessWidget {
+  final String text;
+  final IconData? icon;
+  const _Fact(this.text, {this.icon});
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: isDark(context) ? 0.10 : 0.055), borderRadius: BorderRadius.circular(9)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 13, color: soft), const SizedBox(width: 4)],
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: soft, height: 1.4))),
+      ]),
+    );
+  }
+}
+
+/// A choice on a door that begins it at once in that choice, without going in first.
+class _Go extends StatelessWidget {
+  final String text;
+  final Color tone;
+  final VoidCallback onTap;
+  final bool wide;
+  const _Go(this.text, this.tone, this.onTap, {this.wide = true});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final ink = dark ? Color.lerp(tone, Colors.white, 0.4)! : tone;
+    return Material(
+      color: tone.withValues(alpha: dark ? 0.24 : 0.11),
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 38),
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 8),
+          child: Text(text, maxLines: 1, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: ink)),
+        ),
+      ),
+    );
+  }
+}
+
+/// The daily test over the last seven days: each day a round with how many he got right (green from eight of ten
+/// up), and an empty round for a day without it.
+class _TestWeek extends StatelessWidget {
+  const _TestWeek();
+  @override
+  Widget build(BuildContext context) {
+    final h = HifzStore.I;
+    final today = UserStore.dayNumber();
+    final soft = softInk(context);
+    final now = DateTime.now();
+    final names = AppSettings.I.lang == 'ar' ? const ['ن', 'ث', 'ر', 'خ', 'ج', 'س', 'ح'] : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    return Row(children: [
+      for (var i = 6; i >= 0; i--)
+        Expanded(
+          child: Builder(builder: (context) {
+            final t = h.tests[today - i];
+            final has = t != null && t.length > 1 && t[1] > 0;
+            final c = !has ? soft.withValues(alpha: i == 0 ? 0.9 : 0.35) : (t[0] * 10 >= t[1] * 8 ? _green : _amber);
+            return Column(children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: has ? c.withValues(alpha: isDark(context) ? 0.28 : 0.15) : Colors.transparent, border: Border.all(color: c, width: i == 0 ? 1.8 : 1.2)),
+                child: has ? Text(ar(t[0]), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: isDark(context) ? Color.lerp(c, Colors.white, 0.4) : Color.lerp(c, Colors.black, 0.2))) : null,
+              ),
+              const SizedBox(height: 4),
+              Text(names[(now.subtract(Duration(days: i)).weekday - 1) % 7], style: TextStyle(fontSize: 11.5, color: soft, fontWeight: i == 0 ? FontWeight.w800 : FontWeight.w600)),
+            ]);
+          }),
+        ),
+    ]);
+  }
+}
+
+/// What all the tests under it ask of and how many questions, set once on the page itself and not inside each test.
+class _QuizSetup extends StatelessWidget {
+  final int scope, juz, count;
+  const _QuizSetup({required this.scope, required this.juz, required this.count});
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: SoftCard(
+        radius: 22,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const TintSquare(Sf.tune_rounded, _blue, size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('إعداد الاختبارات'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.4)),
+                Text(tr('تختاره هنا مرة، فيسري على الاختبارات تحته'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: soft, height: 1.5)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 11),
+          LensTabs(
+            items: [(null, tr('محفوظي')), (null, tr('جزء')), (null, tr('القرآن كله'))],
+            selected: scope,
+            onChanged: (v) => AppSettings.I.quizScope = v,
+          ),
+          if (scope == 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: [
+                Expanded(child: Text(tr('الجزء الذي تُختبر فيه'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+                GlassPick<int>(
+                  value: juz,
+                  items: [for (var j = 1; j <= 30; j++) (j, '${tr('الجزء')} ${ar(j)}')],
+                  onChanged: (v) => AppSettings.I.quizJuz = v,
+                ),
+              ]),
+            ),
+          const SizedBox(height: 10),
+          // its name over its choices, so a long name in another tongue is never broken beside them
+          Text(tr('عدد الأسئلة'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 7),
+          Pills<int>(values: const [0, 5, 10, 20], selected: count, label: (v) => v == 0 ? tr('بلا حدّ') : ar(v), onChanged: (v) => AppSettings.I.quizCount = v),
+        ]),
+      ),
+    );
+  }
+}
+
+/// «راجعها بصوتك» on the page of «أخطائي» itself: the round microphone as on the pages of reciting, and the place it
+/// begins with; one touch and he is reading it from memory.
+class _SlipVoice extends StatelessWidget {
+  final List<int> gs;
+  const _SlipVoice(this.gs);
+  @override
+  Widget build(BuildContext context) {
+    final q = QuranData.I;
+    final soft = softInk(context);
+    void go() => _push(context, VoiceQuizScreen(mistakes: gs));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: SoftCard(
+        tint: _rose,
+        radius: 24,
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 2, 6),
+        onTap: go,
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(tr('راجعها بصوتك'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
+              Text(tr('تُخفى الآية وتقرؤها من حفظك'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+              if (gs.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  _Fact('${tr('تبدأ بـ')} ${q.ayahs[gs.first].ref}', icon: Sf.play_arrow_rounded),
+                  _Fact(countAr(gs.length, 'موضع', 'موضعان', 'مواضع', 'موضعًا')),
+                ]),
+              ],
+            ]),
+          ),
+          MicButton(on: false, size: 62, onTap: go),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One place he missed, on the page of «أخطائي» itself: where it is and of which kinds, the words, how near it is to
+/// leaving (three right in a row), his own voice at it when it was kept, and what is done with it from here.
+class _SlipRow extends StatelessWidget {
+  final Mistake m;
+  const _SlipRow(this.m);
+  @override
+  Widget build(BuildContext context) {
+    final q = QuranData.I;
+    final soft = softInk(context);
+    final dark = isDark(context);
+    Widget act(IconData i, String t, Color c, VoidCallback f) => Expanded(
+          child: TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: dark ? Color.lerp(c, Colors.white, 0.35) : c, padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+            onPressed: f,
+            icon: Icon(i, size: 18),
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(t), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: SoftCard(
+        radius: 20,
+        padding: const EdgeInsets.fromLTRB(14, 11, 14, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(q.ayahs[m.g].ref, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5))),
+            Text(countAr(m.count, 'مرة', 'مرتان', 'مرات', 'مرة', fem: true), style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w700)),
+          ]),
+          if (m.kinds != 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 6, runSpacing: 4, children: [
+                for (final k in kMistakeKinds)
+                  if (m.kinds & k.$1 != 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: Color(k.$3).withValues(alpha: dark ? 0.22 : 0.10), borderRadius: BorderRadius.circular(8)),
+                      child: Text(tr(k.$2), style: TextStyle(fontSize: 11.5, color: dark ? Color.lerp(Color(k.$3), Colors.white, 0.4) : Color(k.$3), fontWeight: FontWeight.w700)),
+                    ),
+              ]),
+            ),
+          if (m.missing.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              // the words in the mushaf's own letters; the mark between them is not of that font, so it is drawn apart
+              child: Text.rich(
+                TextSpan(children: [
+                  for (var i = 0; i < m.missing.length && i < 5; i++) ...[
+                    if (i > 0) TextSpan(text: '  •  ', style: TextStyle(fontSize: 12, color: soft)),
+                    TextSpan(text: m.missing[i], style: TextStyle(fontFamily: quranFont(), fontSize: 17, height: 1.7, color: dark ? const Color(0xFFFF8A80) : _red)),
+                  ],
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textDirection: TextDirection.rtl,
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              for (var i = 0; i < Mistake.enough; i++)
+                Container(
+                  width: 26,
+                  height: 5,
+                  margin: const EdgeInsetsDirectional.only(end: 5),
+                  decoration: BoxDecoration(color: i < m.right ? _green : soft.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(3)),
+                ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(m.right == 0 ? tr('تُحذف بعد 3 إجابات صحيحة متتالية') : '${tr('أصبت')} ${ar(m.right)} ${tr('من أصل')} ${ar(Mistake.enough)}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: soft, fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+          if (MistakeClips.I.has(m.g)) Padding(padding: const EdgeInsets.only(top: 8), child: ClipBar(m.g)),
+          const SizedBox(height: 2),
+          Row(children: [
+            act(Sf.mic_rounded, 'سمّعها', _rose, () => _push(context, OfflineAsr.supported ? VoiceQuizScreen(mistakes: [m.g]) : VoiceTestScreen(fromG: 0, toG: 0, list: [m.g]))),
+            act(Sf.volume_up_rounded, 'استمع', _blue, () => hearAyah(context, m.g)),
+            act(Sf.check_rounded, 'أتقنتها', _green, () => UserStore.I.removeMistake(m.g)),
+          ]),
+        ]),
+      ),
+    );
   }
 }
 

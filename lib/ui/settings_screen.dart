@@ -18,6 +18,7 @@ import '../services/shake.dart';
 import '../services/support.dart';
 import 'support_screen.dart';
 import 'about_screen.dart';
+import 'features.dart';
 import 'help_screen.dart';
 import 'account.dart';
 import 'browse_kit.dart' show barRoom, softInk;
@@ -366,6 +367,13 @@ class SettingsScreen extends StatelessWidget {
       );
 
   List<Widget> _helpRows(BuildContext context) => [
+        GroupTile(
+          icon: Sf.lightbulb_rounded,
+          color: const Color(0xFFE08A2E),
+          title: tr('مميزات التطبيق'),
+          subtitle: tr('كل ما في التطبيق في صفحة واحدة'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeaturesScreen())),
+        ),
         GroupTile(
           icon: Sf.help_outline_rounded,
           color: const Color(0xFF34C759),

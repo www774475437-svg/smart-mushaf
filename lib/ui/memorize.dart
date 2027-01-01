@@ -265,6 +265,9 @@ const List<(int, String, int)> _kinds = [
   (16, 'متشابه', 0xFF00796B),
 ];
 
+/// The same kinds for the page of «أخطائي» in «سمّع», which shows them from outside.
+const List<(int, String, int)> kMistakeKinds = _kinds;
+
 /// «أخطائي»: how many there are and the ways to go over them on top, a filter by the kind of mistake,
 /// then the ayahs under their surahs, each with its own three actions.
 class _MistakesTab extends StatefulWidget {

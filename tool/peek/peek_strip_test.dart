@@ -176,7 +176,7 @@ void main() {
     expect(find.text('كلمة في صورة'), findsNothing);
     final keep = PromoStore.I.ads;
     PromoStore.I.ads = [...keep, const StripAd(id: 'a3', title: 'إعلان انتهى', text: 'مضى يومه.', button: 'افتح', ends: '2026-01-01')];
-    await show(() => const StripAllScreen(dev: true), high: 2300);
+    await show(() => const StripAllScreen(dev: true), high: 2700);
     await snap('all_cards_dev');
     // the children's card is there only where their mode is
     expect(find.byType(Switch).evaluate().length, PromoStore.I.stripIds().where((x) => x != 'kids' || kKidsOn).length);

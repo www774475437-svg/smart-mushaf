@@ -56,6 +56,7 @@ class Notify {
       await syncPlan();
       await syncKhatma();
       await syncDhikr();
+      await syncKahf();
       await PrayerCtl.I.init();
       await syncPrayers();
       await syncReview();
@@ -154,6 +155,10 @@ class Notify {
     if (payload != null && payload.startsWith('dhikr:')) {
       final evening = payload.endsWith('e');
       Future.delayed(const Duration(milliseconds: 900), () => onDhikr?.call(evening));
+      return;
+    }
+    if (payload == 'kahf') {
+      Future.delayed(const Duration(milliseconds: 900), () => onKahf?.call());
       return;
     }
     if (payload == null || !payload.startsWith('adhan:')) return;
@@ -293,6 +298,41 @@ class Notify {
         );
       } catch (_) {}
     }
+  }
+
+  /// «سورة الكهف» every week, for everyone from the start and at the time he likes (asked 2027-01-01, in place of the
+  /// Friday line that stood on «تصفح»): Friday morning, after noon, the afternoon, or the evening before. What is kept
+  /// is the day of the week (4 Thursday, 5 Friday) times 1440 and the minute of the day; below zero it is off.
+  static const _kahfId = 75;
+  static const int kahfDefault = DateTime.friday * 1440 + 9 * 60;
+  static void Function()? onKahf;
+  static int get kahfAt => AppSettings.I.numOf('kahfAt', kahfDefault);
+
+  static Future<void> syncKahf() async {
+    if (!supported || !_ready) return;
+    try {
+      await _plugin.cancel(_kahfId);
+      final v = kahfAt;
+      if (v < 0) return;
+      final wd = (v ~/ 1440).clamp(1, 7), min = v % 1440;
+      final now = DateTime.now();
+      var at = DateTime(now.year, now.month, now.day + (wd - now.weekday) % 7, min ~/ 60, min % 60);
+      if (!at.isAfter(now)) at = DateTime(at.year, at.month, at.day + 7, at.hour, at.minute);
+      await _plugin.zonedSchedule(
+        _kahfId,
+        tr('سورة الكهف'),
+        tr(wd == DateTime.friday ? 'يوم الجمعة: اقرأ سورة الكهف' : 'غدًا الجمعة: لا تنسَ سورة الكهف'),
+        tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        const NotificationDetails(
+          android: AndroidNotificationDetails('kahf', 'سورة الكهف يوم الجمعة',
+              channelDescription: 'تذكير أسبوعي بقراءة سورة الكهف', importance: Importance.high, priority: Priority.high),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        payload: 'kahf',
+      );
+    } catch (_) {}
   }
 
   /// Sets or removes the daily reminder to match the saved plan.

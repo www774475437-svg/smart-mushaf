@@ -46,7 +46,11 @@ class QuizScreen extends StatefulWidget {
 
   /// «اختبار اليوم»: its result is kept with the day.
   final bool daily;
-  const QuizScreen({super.key, required this.kind, this.limit = 0, this.daily = false});
+
+  /// Chosen before coming in, from the page of the tests: what is asked of (0 what he memorizes, 1 a juz, 2 the
+  /// whole Quran), which juz, and for the full test which kind of question. With none, the test chooses as before.
+  final int? scope, juz, type;
+  const QuizScreen({super.key, required this.kind, this.limit = 0, this.daily = false, this.scope, this.juz, this.type});
   @override
   State<QuizScreen> createState() => _QuizScreenState();
 }
@@ -67,6 +71,10 @@ class _QuizScreenState extends State<QuizScreen> {
   void initState() {
     super.initState();
     if (_myPool().length >= 8) scope = 0;
+    if (widget.juz != null) juz = widget.juz!.clamp(1, 30);
+    // what he memorizes is asked of only when there is enough of it; else the juz, as the test does by itself
+    if (widget.scope != null && (widget.scope != 0 || _myPool().length >= 8)) scope = widget.scope!.clamp(0, 2);
+    if (widget.type != null && widget.kind == 2) type = widget.type!.clamp(0, kQuizTypes.length - 1);
     _rebuild();
     _started = true;
   }
