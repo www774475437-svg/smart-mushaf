@@ -62,15 +62,17 @@ String daysCount(int n) => countAr(n, 'يوم', 'يومان', 'أيام', 'يو�
 /// The cards of the week on «تصفح»: reading, reciting and the remembrances, each with its seven
 /// bars; a swipe moves between them and a press opens the full statistics of that card.
 class StatCards extends StatefulWidget {
-  const StatCards({super.key});
+  /// The card that stands first: 0 reading (as on «تصفح»), 1 reciting (as in «سمّع»), 2 the remembrances.
+  final int first;
+  const StatCards({super.key, this.first = 0});
   @override
   State<StatCards> createState() => _StatCardsState();
 }
 
 class _StatCardsState extends State<StatCards> {
   // a good part of the next card shows at the side, so it is plain there is more to swipe to
-  final _pc = PageController(viewportFraction: 0.86);
-  int _at = 0;
+  late final _pc = PageController(viewportFraction: 0.86, initialPage: widget.first);
+  late int _at = widget.first;
 
   @override
   void dispose() {

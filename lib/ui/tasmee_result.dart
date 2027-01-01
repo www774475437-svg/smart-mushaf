@@ -60,6 +60,7 @@ class _TasResultPageState extends State<TasResultPage> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     widget.r.tape.then((t) {
       if (!mounted) return;
       setState(() {

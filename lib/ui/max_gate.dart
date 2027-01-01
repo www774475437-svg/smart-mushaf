@@ -60,6 +60,7 @@ class _MaxGatePageState extends State<MaxGatePage> {
   @override
   void initState() {
     super.initState();
+    keepBarAway(context);
     final a = OfflineAsr.I;
     a.maxTick.addListener(_look);
     if (MaxGate.peek != null) return;

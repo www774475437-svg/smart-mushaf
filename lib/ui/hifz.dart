@@ -221,18 +221,15 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           art: 'find',
           title: 'ابحث بصوتك',
           line: tr('اقرأ آية، فنخبرك أين هي'),
-          // one place for searching: the search page itself, already listening
-          onTap: () => _push(context, OfflineAsr.supported ? const SearchScreen(voice: true) : const VoiceFindScreen()),
-        ),
-        _Tile(
-          icon: Sf.bar_chart_rounded,
-          tone: _brown,
-          art: 'stats',
-          title: 'إحصائيات التسميع',
-          line: tr('ما سمّعته في أيامك، ومقدار إتقانك'),
-          onTap: () => _push(context, const StatsScreen(kind: 1)),
+          // its own page here, with the round microphone: he reads and is told where the ayah is. The search page
+          // keeps its own listening for one who is there (asked 2027-01-01: not a jump from here to there)
+          onTap: () => _push(context, const VoiceFindScreen()),
         ),
       ]),
+      // the week of his reciting, in the page itself as on «تصفح»: a swipe goes to the other cards and a press opens
+      // all the statistics (asked 2027-01-01: not a door to go through)
+      const SectionTitle('إحصائيات التسميع'),
+      const StatCards(first: 1),
     ]);
   }
 

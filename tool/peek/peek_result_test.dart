@@ -255,6 +255,13 @@ void main() {
     SammeStart.peek = 0;
     await show('start_go', Builder(builder: (c) => Center(child: TextButton(onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => const Directionality(textDirection: TextDirection.rtl, child: SammeStart()))), child: const Text('go')))), const Size(393, 852));
     Future<void> tap(String s) async {
+      if (find.text(s).evaluate().isEmpty) {
+        // further down its page: brought up as a finger would bring it
+        await t.drag(find.byType(Scrollable).last, const Offset(0, -320));
+        await t.pump(const Duration(milliseconds: 300));
+      }
+      await t.ensureVisible(find.text(s).first);
+      await t.pump(const Duration(milliseconds: 100));
       await t.tap(find.text(s).first);
       for (var i = 0; i < 8; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));

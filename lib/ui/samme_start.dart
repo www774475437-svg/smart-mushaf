@@ -50,17 +50,28 @@ class _SammeStartState extends State<SammeStart> {
   late final PageController _pc = PageController(initialPage: SammeStart.peek);
   late int _step = SammeStart.peek;
   int _know = -1; // 0 not begun, 1 juz 30, 2 juz 29 and 30, 3 the last five, 4 all of it, 5 he picks himself
-  int _rem = HifzStore.I.remind, _cycle = HifzStore.I.cycle;
+  // the reminder stands after the dawn prayer unless he chose another before (asked 2027-01-01: not «بلا تذكير»)
+  int _rem = HifzStore.I.remind < 0 ? 2000 : HifzStore.I.remind, _cycle = HifzStore.I.cycle;
   late bool _prompter = AppSettings.I.tasPrompter, _next = AppSettings.I.tasAutoNext, _tk = AppSettings.I.tasTashkeel, _chime = AppSettings.I.tasChime, _buzz = AppSettings.I.tasVibrate;
 
+  // each choice has its own colour, of the family of the four pages of «سمّع» (asked 2027-01-01: not all one colour)
+  static const Color _blue = Color(0xFF007AFF), _rose = Color(0xFFFF2D55), _green = Color(0xFF2E9E5B), _amber = Color(0xFFFF9500);
+  static const Color _violet = Color(0xFF6A4BC4), _teal = Color(0xFF128C7E), _orange = Color(0xFFF0722B), _indigo = Color(0xFF5B6BD6), _grey = Color(0xFF8C8577);
   static const _knows = [
-    ('لم أبدأ الحفظ بعد', 'نبدأ معك بطريقة الحفظ خطوة خطوة', Sf.flag_rounded),
-    ('جزء عمّ', 'الجزء 30', Sf.menu_book_rounded),
-    ('جزء عمّ وتبارك', 'الجزءان 29 و30', Sf.menu_book_rounded),
-    ('الأجزاء الخمسة الأخيرة', 'من الجزء 26 إلى 30', Sf.auto_stories_rounded),
-    ('القرآن كاملًا', 'الأجزاء الثلاثون', Sf.auto_stories_rounded),
-    ('أختار بنفسي', 'أجزاء وأرباع وسور بعينها', Sf.rule_rounded),
+    ('لم أبدأ الحفظ بعد', 'نبدأ معك بطريقة الحفظ خطوة خطوة', Sf.flag_rounded, _green),
+    ('جزء عمّ', 'الجزء 30', Sf.menu_book_rounded, _blue),
+    ('جزء عمّ وتبارك', 'الجزءان 29 و30', Sf.menu_book_rounded, _teal),
+    ('الأجزاء الخمسة الأخيرة', 'من الجزء 26 إلى 30', Sf.auto_stories_rounded, _amber),
+    ('القرآن كاملًا', 'الأجزاء الثلاثون', Sf.auto_stories_rounded, _rose),
+    ('أختار بنفسي', 'أجزاء وأرباع وسور بعينها', Sf.rule_rounded, _violet),
   ];
+  static const _prayerTone = [_indigo, _amber, _orange, _rose, _violet];
+
+  @override
+  void initState() {
+    super.initState();
+    keepBarAway(context);
+  }
 
   @override
   void dispose() {
@@ -114,8 +125,8 @@ class _SammeStartState extends State<SammeStart> {
           ]),
         );
 
-    Widget pick({required bool on, required String title, String? sub, IconData? icon, required VoidCallback onTap}) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+    Widget pick({required bool on, required String title, String? sub, IconData? icon, Color tone = _grey, required VoidCallback onTap}) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: GestureDetector(
             onTap: () {
               HapticFeedback.selectionClick();
@@ -123,33 +134,45 @@ class _SammeStartState extends State<SammeStart> {
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+              padding: const EdgeInsetsDirectional.fromSTEB(11, 9, 16, 9),
               decoration: BoxDecoration(
-                color: on ? brown.withValues(alpha: dark ? 0.24 : 0.1) : Theme.of(context).colorScheme.surface,
+                color: on ? tone.withValues(alpha: dark ? 0.24 : 0.1) : Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: on ? brown : ink.withValues(alpha: 0.07), width: on ? 1.6 : 1),
+                border: Border.all(color: on ? tone : ink.withValues(alpha: 0.07), width: on ? 1.8 : 1),
               ),
               child: Row(children: [
-                if (icon != null) ...[Icon(icon, size: 24, color: on ? brown : soft), const SizedBox(width: 14)],
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: tone.withValues(alpha: dark ? 0.26 : 0.13), borderRadius: BorderRadius.circular(13)),
+                  child: Icon(icon ?? Sf.close_rounded, size: 22, color: tone),
+                ),
+                const SizedBox(width: 13),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(tr(title), style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: ink, height: 1.5)),
                     if (sub != null) Text(tr(sub), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
                   ]),
                 ),
-                Icon(on ? Sf.check_circle_rounded : Sf.chevron_left_rounded, size: on ? 24 : 20, color: on ? brown : soft.withValues(alpha: 0.5)),
+                Icon(on ? Sf.check_circle_rounded : Sf.chevron_left_rounded, size: on ? 25 : 20, color: on ? tone : soft.withValues(alpha: 0.5)),
               ]),
             ),
           ),
         );
 
-    Widget sw(String title, String sub, bool v, ValueChanged<bool> f, {bool last = false}) => Column(children: [
+    Widget sw(String title, String sub, IconData icon, Color tone, bool v, ValueChanged<bool> f, {bool last = false}) => Column(children: [
           SwitchListTile.adaptive(
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 2, 10, 2),
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 3, 10, 3),
+            secondary: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(color: tone.withValues(alpha: dark ? 0.26 : 0.13), borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, size: 22, color: tone),
+            ),
             title: Text(tr(title), style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink, height: 1.5)),
             subtitle: Text(tr(sub), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
             value: v,
-            activeTrackColor: Pills.green(context),
+            activeTrackColor: tone,
             onChanged: (x) => setState(() => f(x)),
           ),
           if (!last) Divider(height: 1, indent: 16, endIndent: 16, color: ink.withValues(alpha: 0.07)),
@@ -159,7 +182,7 @@ class _SammeStartState extends State<SammeStart> {
       // ---- what he has memorized
       ListView(padding: const EdgeInsets.only(bottom: 16), children: [
         head('ماذا تحفظ من القرآن؟', 'نرتّب لك منه مراجعة كل يوم، ونختبرك فيه، ونذكّرك بما طال عهدك به.'),
-        for (final (i, k) in _knows.indexed) pick(on: _know == i, title: k.$1, sub: k.$2, icon: k.$3, onTap: () => setState(() => _know = i)),
+        for (final (i, k) in _knows.indexed) pick(on: _know == i, title: k.$1, sub: k.$2, icon: k.$3, tone: k.$4, onTap: () => setState(() => _know = i)),
       ]),
       // ---- when he is reminded, and in how long he goes round it
       ListView(padding: const EdgeInsets.only(bottom: 16), children: [
@@ -169,10 +192,11 @@ class _SammeStartState extends State<SammeStart> {
             on: _rem == 2000 + i,
             title: '${tr('بعد صلاة')} ${tr(p)}',
             icon: i == 0 ? Sf.wb_twilight_rounded : (i < 3 ? Sf.wb_sunny_rounded : (i == 3 ? Sf.wb_twilight_rounded : Sf.nights_stay_rounded)),
+            tone: _prayerTone[i],
             onTap: () => setState(() => _rem = 2000 + i),
           ),
-        pick(on: _rem >= 0 && _rem < 2000, title: _rem >= 0 && _rem < 2000 ? remindName(_rem) : 'وقت أحدده', icon: Sf.schedule_rounded, onTap: _pickTime),
-        pick(on: _rem < 0, title: 'بلا تذكير', onTap: () => setState(() => _rem = -1)),
+        pick(on: _rem >= 0 && _rem < 2000, title: _rem >= 0 && _rem < 2000 ? remindName(_rem) : 'وقت أحدده', icon: Sf.schedule_rounded, tone: _teal, onTap: _pickTime),
+        pick(on: _rem < 0, title: 'بلا تذكير', icon: Sf.close_rounded, onTap: () => setState(() => _rem = -1)),
         if (_rem >= 2000 && !PrayerCtl.I.ready)
           Padding(
             padding: const EdgeInsets.fromLTRB(26, 0, 26, 8),
@@ -196,11 +220,11 @@ class _SammeStartState extends State<SammeStart> {
             radius: 24,
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(children: [
-              sw('حاسبني على التشكيل', 'يلوّن الكلمة إذا أخطأت في حركتها', _tk, (x) => _tk = x),
-              sw('لقّنّي إذا توقفت', 'يقرأ لك القارئ الآية حين يطول سكوتك', _prompter, (x) => _prompter = x),
-              sw('انتقل إلى الصفحة التالية وحدك', 'تسمّع صفحة بعد صفحة بلا لمس', _next, (x) => _next = x),
-              sw('صوت عند البدء والانتهاء', 'نغمة قصيرة حين يُفتح الميكروفون ويُغلق', _chime, (x) => _chime = x),
-              sw('اهتزاز عند الخطأ', 'تنبيه خفيف في يدك', _buzz, (x) => _buzz = x, last: true),
+              sw('حاسبني على التشكيل', 'يلوّن الكلمة إذا أخطأت في حركتها', Sf.text_fields_rounded, _blue, _tk, (x) => _tk = x),
+              sw('لقّنّي إذا توقفت', 'يقرأ لك القارئ الآية حين يطول سكوتك', Sf.lightbulb_outline_rounded, _amber, _prompter, (x) => _prompter = x),
+              sw('انتقل إلى الصفحة التالية وحدك', 'تسمّع صفحة بعد صفحة بلا لمس', Sf.redo_rounded, _green, _next, (x) => _next = x),
+              sw('صوت عند البدء والانتهاء', 'نغمة قصيرة حين يُفتح الميكروفون ويُغلق', Sf.notifications_active_rounded, _rose, _chime, (x) => _chime = x),
+              sw('اهتزاز عند الخطأ', 'تنبيه خفيف في يدك', Sf.flag_rounded, _violet, _buzz, (x) => _buzz = x, last: true),
             ]),
           ),
         ),
@@ -221,7 +245,7 @@ class _SammeStartState extends State<SammeStart> {
                     margin: const EdgeInsetsDirectional.only(end: 6),
                     width: i == _step ? 26 : 8,
                     height: 8,
-                    decoration: BoxDecoration(color: i <= _step ? brown : brown.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(color: i <= _step ? const [_green, _amber, _blue][i] : brown.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
                   ),
                 const Spacer(),
                 TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('تخطَّ'), style: TextStyle(color: soft, fontWeight: FontWeight.w800))),
