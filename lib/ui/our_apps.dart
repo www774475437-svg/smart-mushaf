@@ -192,25 +192,39 @@ class MakerSign extends StatelessWidget {
           ]),
         ),
         Text('عفا الله عنه', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 14, height: 1.3, color: soft)),
-        const SizedBox(height: 2),
-        // the way to him: one small line with the blue plane, as a link
+        const SizedBox(height: 6),
+        // the way to him: the same button as before (the blue plane and «اضغط هنا»), only small: not a link (he said so,
+        // 2027-01-01)
         Semantics(
-          link: true,
+          button: true,
           label: tr('قناته على تيليجرام للتواصل'),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => launchUrl(Uri.parse(kMakerChannel), mode: LaunchMode.externalApplication),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Directionality(textDirection: TextDirection.ltr, child: Icon(Sf.send_rounded, size: 12, color: Color(0xFF1E96C8))),
-                const SizedBox(width: 5),
-                Text(tr('قناته على تيليجرام'),
-                    style: const TextStyle(fontSize: 11.5, height: 1.4, fontWeight: FontWeight.w600, color: Color(0xFF1E96C8), decoration: TextDecoration.underline, decorationColor: Color(0x661E96C8))),
-              ]),
+          child: Pulse(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => launchUrl(Uri.parse(kMakerChannel), mode: LaunchMode.externalApplication),
+              child: Container(
+                padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 12, 4),
+                decoration: BoxDecoration(
+                  color: isDark(context) ? const Color(0xFF1C1C1E) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [if (!isDark(context)) BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 3))],
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF37AEE2), Color(0xFF1E96C8)])),
+                    child: const Directionality(textDirection: TextDirection.ltr, child: Padding(padding: EdgeInsets.only(right: 1, top: 1), child: Icon(Sf.send_rounded, size: 12, color: Colors.white))),
+                  ),
+                  const SizedBox(width: 7),
+                  Text(tr('اضغط هنا'), style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w800, color: ink)),
+                ]),
+              ),
             ),
           ),
         ),
+        const SizedBox(height: 4),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => versionTap(context),
