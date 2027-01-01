@@ -16,6 +16,7 @@ import 'data/layout.dart';
 import 'data/riwaya.dart';
 import 'data/tafsir.dart';
 import 'services/audio.dart';
+import 'services/hifz_store.dart';
 import 'services/prayer_ctl.dart';
 import 'services/settings.dart';
 import 'ui/adhkar.dart';
@@ -536,6 +537,21 @@ class Demo {
       TasmeeScreen.peekOn = false;
       TasmeeScreen.peekRead = null;
       home();
+      // «سمّع»: the day's page of the section with what he memorizes chosen, then its page of reciting
+      await still('21_samme', () async {
+        final h = HifzStore.I;
+        await h.load();
+        if (h.pool().isEmpty) h.choose({for (var j = 29; j <= 30; j++) ...HifzStore.quartersOfJuz(j)}, {18, 36, 67});
+        AppSettings.I.setNum('maxKeep', 1);
+        hifzTab.value = 0;
+        show(kTabHifz);
+        await wait(2600);
+      });
+      await still('22_samme_recite', () async {
+        hifzTab.value = 1;
+        await wait(1800);
+      });
+      hifzTab.value = 0;
       await still('03_browse', () async {
         show(kTabBrowse);
         await wait(2500);
