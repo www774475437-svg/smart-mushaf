@@ -14,6 +14,7 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import 'ask_guide.dart';
+import 'ask_key.dart';
 import 'cloud.dart';
 import 'err_log.dart';
 import 'kalima.dart';
@@ -182,6 +183,14 @@ class AskStore extends ChangeNotifier {
   bool off = false, hide = false;
   int cap = 30;
 
+  /// «مفتاحي» (the reader's own key from Google) is offered to everyone; until the developer says so,
+  /// he alone sees it. And the film that shows how the key is made, when there is one.
+  bool own = false;
+  String keyVideo = '';
+
+  /// Whether «مفتاحي» is offered on this phone.
+  bool get ownShown => own || Cloud.I.isDev;
+
   /// What remains of today's questions, once the server has said.
   int? _left;
 
@@ -246,13 +255,18 @@ class AskStore extends ChangeNotifier {
         off = m['off'] == true;
         hide = m['hide'] == true;
         cap = (m['cap'] as num?)?.toInt() ?? 30;
+        own = m['own'] == true;
+        keyVideo = '${m['keyVideo'] ?? ''}'.trim();
+        AskKey.remote = [for (final x in (m['ownModels'] as List? ?? const [])) '$x'.trim()]..removeWhere((x) => x.isEmpty);
         notifyListeners();
       }, onError: (_) {});
     } catch (_) {}
   }
 
-  Future<void> setConf({bool? off, bool? hide, int? cap}) =>
-      FirebaseFirestore.instance.collection('config').doc('ask').set({if (off != null) 'off': off, if (hide != null) 'hide': hide, if (cap != null) 'cap': cap}, SetOptions(merge: true));
+  Future<void> setConf({bool? off, bool? hide, int? cap, bool? own}) => FirebaseFirestore.instance
+      .collection('config')
+      .doc('ask')
+      .set({if (off != null) 'off': off, if (hide != null) 'hide': hide, if (cap != null) 'cap': cap, if (own != null) 'own': own}, SetOptions(merge: true));
 
   void _save() {
     if (msgs.isNotEmpty) _cur.at = msgs.last.at;
@@ -872,20 +886,42 @@ class AskStore extends ChangeNotifier {
       final ctx = at == null ? _surahCtx(q) : await _ctx(at, q);
       final said = [for (final m in talk.msgs) if (!m.own) m];
       final hist = said.length > 9 ? said.sublist(said.length - 9, said.length - 1) : said.sublist(0, said.length - 1);
-      final token = await Cloud.I.user?.getIdToken();
+      await AskKey.I.load();
+      // his own key from Google: the question goes from the phone to Google itself, on his own share
+      var mine = AskKey.I.on && ownShown && !(off && !Cloud.I.isDev);
+      final token = mine ? null : await Cloud.I.user?.getIdToken();
       if (gone()) return;
       _step(talk, tr('يكتب الجواب'));
       slow = Timer(const Duration(seconds: 14), () {
         if (!gone()) _step(talk, tr('ما زال يكتب الجواب'));
       });
-      if (token == null) {
+      if (mine) {
+        final r = await AskKey.I.ask(
+            q: q, name: name, hist: [for (final m in hist) (m.mine, m.text)], guide: '$kAskRules\n\n${askGuideText()}', ctx: ctx);
+        if (gone()) return;
+        if (r.text != null) {
+          answer = _clean(q, r.text!);
+        } else if (r.failed == 'key') {
+          // Google no longer takes his key: he is told, and the app's own questions are his again
+          mine = false;
+          _add(AskMsg(false, tr('مفتاحك لم يعد يعمل عند Google، فرجعتُ بك إلى أسئلة التطبيق. وتستطيع أن تضع مفتاحًا جديدًا متى شئت.'), _now, own: true));
+        } else {
+          failed = r.failed;
+          seen = r.seen;
+        }
+      }
+      final token2 = mine || answer != null || failed.isNotEmpty ? null : (token ?? await Cloud.I.user?.getIdToken());
+      if (gone()) return;
+      if (mine || answer != null || failed.isNotEmpty) {
+        // asked with his own key: nothing is asked of the app's server
+      } else if (token2 == null) {
         failed = 'auth';
       } else if (off && !Cloud.I.isDev) {
         failed = 'off';
       } else {
         Future<http.Response> put() => http
             .post(Uri.parse(_url),
-                headers: {'content-type': 'application/json', 'authorization': 'Bearer $token'},
+                headers: {'content-type': 'application/json', 'authorization': 'Bearer $token2'},
                 body: jsonEncode({
                   'q': q,
                   'name': name,
@@ -949,7 +985,7 @@ class AskStore extends ChangeNotifier {
     // why no answer came is kept for the developer's page of faults: the cause alone, nothing he wrote
     // a phone with no way to the internet is no fault of the app's (its entry could not even be renewed)
     const offline = {'FirebaseAuthException', 'SocketException', 'ClientException', 'TimeoutException', 'HandshakeException', '_ClientSocketException'};
-    if (!const {'auth', 'limit', 'off', 'soon'}.contains(failed) && (failed != 'net' || (_here && !offline.contains(seen)))) {
+    if (!const {'auth', 'limit', 'off', 'soon', 'ownlimit', 'ownwait', 'region'}.contains(failed) && (failed != 'net' || (_here && !offline.contains(seen)))) {
       ErrLog.note('اسأل تبيان لم يُجب: $failed${seen.isEmpty ? '' : ' ($seen)'}', null);
     }
     // the assistant could not be reached: a plain word why, and what the app's own guide says
@@ -957,6 +993,10 @@ class AskStore extends ChangeNotifier {
       'auth' => 'ادخل بحسابك ليجيبك المساعد الذكي.',
       'limit' => 'بلغتَ حدّ اليوم ($cap أسئلة). يتجدد غدًا إن شاء الله.',
       'off' => 'المساعد الذكي متوقف الآن.',
+      // his own key: what Google gives it is spent, and the app's own questions are not drawn on
+      'ownlimit' => 'انتهت حصة مفتاحك لهذا اليوم عند Google. تتجدد غدًا إن شاء الله.',
+      'ownwait' => 'بلغ مفتاحك حدّه عند Google الآن. أعد السؤال بعد دقيقة، فإن بقي كذلك فقد انتهت حصة اليوم وتتجدد غدًا إن شاء الله.',
+      'region' => 'Google لا تتيح حصتها المجانية في بلدك الآن، فلم يُجب مفتاحك.',
       'soon' => 'المساعد الذكي لم يُفعَّل بعد، وسيعمل قريبًا إن شاء الله. إلى ذلك الحين أدلّك من دليل التطبيق على ما فيه وأزراره.',
       // the server was reached, and the model behind it did not answer: not the reader's internet
       'empty' => 'لم أجد جوابًا لهذا. اسألني عن شيء في التطبيق، أو عن معنى آية أو كلمة.',
@@ -965,7 +1005,7 @@ class AskStore extends ChangeNotifier {
       // the server was reached, and it or the model behind it did not answer: not the reader's internet
       _ => 'المساعد الذكي لم يُجب الآن، والعطل من خادمه لا من اتصالك. أعد المحاولة بعد قليل.',
     };
-    final near = failed == 'limit' ? const <String>[] : guideFor(q);
+    final near = const {'limit', 'ownlimit', 'ownwait', 'region'}.contains(failed) ? const <String>[] : guideFor(q);
     _came(talk, AskMsg(false, near.isEmpty ? why : '$why\n\nومن دليل التطبيق:\n${near.map((e) => '- $e').join('\n')}', _now, own: true));
   }
 }

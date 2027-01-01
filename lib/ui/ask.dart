@@ -12,12 +12,14 @@ import '../services/share.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/ask.dart';
+import '../services/ask_key.dart';
 import '../services/ask_guide.dart' show kAskShotsBase;
 import '../services/cloud.dart';
 import '../services/lite.dart';
 import '../services/notify.dart';
 import '../services/settings.dart';
 import '../services/store.dart' show UserStore;
+import 'ask_key.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar_account.dart' show durarSignIn;
@@ -299,12 +301,34 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     if (mounted) setState(() {});
   }
 
+  /// «مفتاحك من Google»: what it is, and where it is put in.
+  void _ownKey() {
+    HapticFeedback.selectionClick();
+    _focus.unfocus();
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AskKeyScreen()));
+  }
+
+  /// The lines of a voice: speaking with the assistant works with his own key. With no key yet, its
+  /// page is opened, which says what the key is and how it is made.
+  void _voice() {
+    if (!AskKey.I.on) return _ownKey();
+    HapticFeedback.selectionClick();
+    showDialog<void>(
+      context: context,
+      builder: (d) => GlassDialog(
+        title: Text(tr('الاتصال الصوتي')),
+        content: Text(tr('قريبًا إن شاء الله. مفتاحك مفعّل، وسيعمل به الاتصال حين ينزل.')),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('حسنًا')))],
+      ),
+    );
+  }
+
   Future<void> _send([String? text]) async {
     final t = (text ?? _c.text).trim();
     if (t.isEmpty || a.busy) return;
     // without an account the smart assistant does not answer: the first question of this opening offers
     // the way in, in its place. Put away, the question goes on to the app's guide as before.
-    if (!Cloud.I.signedIn && !_offered) {
+    if (!Cloud.I.signedIn && !_offered && !(a.ownShown && AskKey.I.on)) {
       _offered = true;
       FocusManager.instance.primaryFocus?.unfocus();
       await _signIn();
@@ -550,13 +574,19 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     // the side the talk is drawn to: away from where the page begins
     final sign = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
     final chat = ListenableBuilder(
-      listenable: Listenable.merge([a, Cloud.I]),
+      listenable: Listenable.merge([a, Cloud.I, AskKey.I]),
       builder: (context, _) {
         final l = a.msgs;
+        // his own key from Google is in use: his questions are not counted out of the app's
+        final mine = a.ownShown && AskKey.I.on;
         final ay = _g == null ? null : QuranData.I.ayahs[_g!];
         // nothing asked yet: the greeting stands in the middle instead of a lone line at the foot
         final fresh = !a.busy && !l.any((m) => m.mine);
-        final note = a.left == null ? tr('مساعد تبيان تجريبي، وقد يخطئ. راجع أهل العلم في الأحكام.') : '${tr('بقي لك اليوم')} ${ar(a.left!)} • ${tr('مساعد تجريبي، وقد يخطئ')}';
+        final note = mine
+            ? '${tr('أسئلتك على مفتاحك')} • ${tr('مساعد تجريبي، وقد يخطئ')}'
+            : a.left == null
+                ? tr('مساعد تبيان تجريبي، وقد يخطئ. راجع أهل العلم في الأحكام.')
+                : '${tr('بقي لك اليوم')} ${ar(a.left!)} • ${tr('مساعد تجريبي، وقد يخطئ')}';
         return Scaffold(
           appBar: GlassAppBar(
             title: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -580,7 +610,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                     ? _hero(context)
                     : _talk(context, l, note),
               ),
-              if (!Cloud.I.signedIn)
+              if (!Cloud.I.signedIn && !mine)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
                   child: SoftCard(
@@ -611,6 +641,9 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                 alignment: Alignment.topCenter,
                 child: a.busy || a.writing != null ? const SizedBox(width: double.infinity) : _chips(fresh),
               ),
+              // the day's questions are spent: the way to more of them, with his own key
+              if (a.ownShown && !mine && a.left == 0 && !a.busy)
+                Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: OwnOffer(onTap: _ownKey)),
               // the place of writing: one wide pane with round ends, and the dark round button that sends
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
@@ -646,6 +679,18 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                         ),
                       ),
                     ),
+                    // speaking with the assistant: the lines of a voice. Until his key is in, it leads to the key's page
+                    if (a.ownShown) ...[
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: tr('الاتصال الصوتي'),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _voice,
+                          child: SizedBox(width: 44, height: 44, child: Center(child: VoiceLines(size: 22, color: cs.onSurface.withValues(alpha: 0.72)))),
+                        ),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     // it sends; and while an answer is on its way or being written, it is the square that stops it
                     _Round(
@@ -1806,6 +1851,13 @@ class AskDevCard extends StatelessWidget {
               subtitle: Text(tr('إخفاؤه يزيل بطاقته من «تصفح» وزرّه من البحث ومن لوح الآية، عند الجميع')),
               value: !a.hide,
               onChanged: (v) => a.setConf(hide: !v),
+            ),
+            SwitchListTile(
+              secondary: const IconSquare(Sf.speed_rounded, kAskTone),
+              title: Text(tr('مفتاح القارئ للجميع'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(tr('القارئ يضع مفتاحه من Google فتصير أسئلته على حصته. ما دام مطفأً فأنت وحدك تراه')),
+              value: a.own,
+              onChanged: (v) => a.setConf(own: v),
             ),
             GroupTile(
               icon: Sf.pin_rounded,
