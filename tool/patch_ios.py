@@ -404,6 +404,9 @@ class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate,
   var quranFont = "KFGQPC HAFS Uthmanic Script"
   var pipOn = false
   var idle = 0
+  var asleep: NSKeyValueObservation?
+  var leftAt: Double = -100
+  var stoppedAt: Double = 0
   // the stage's own picture of the ayah, drawn by the app: when there is one, it is shown as it is
   var overPath = ""
   var overImg: CGImage?
@@ -475,6 +478,16 @@ class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate,
     c.delegate = self
     c.requiresLinearPlayback = true
     ctl = c
+    // the moment the app is left, and the moment the phone puts the window to sleep (its screen was locked)
+    NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.leftAt = CACurrentMediaTime()
+    }
+    asleep = c.observe(\.isPictureInPictureSuspended, options: [.new]) { [weak self] c, _ in
+      DispatchQueue.main.async {
+        guard let me = self, c.isPictureInPictureSuspended, me.stoppedAt > 0, CACurrentMediaTime() - me.stoppedAt < 4 else { return }
+        me.goOn()
+      }
+    }
     run()
   }
 
@@ -687,8 +700,36 @@ class PipChannel: NSObject, FlutterPlugin, AVPictureInPictureControllerDelegate,
 
   // ---- the buttons of the phone's window
   func pictureInPictureController(_ c: AVPictureInPictureController, setPlaying playing: Bool) {
-    paused = !playing
-    PipChannel.ch?.invokeMethod("toggle", arguments: playing)
+    if playing {
+      stoppedAt = 0
+      paused = false
+      PipChannel.ch?.invokeMethod("toggle", arguments: true)
+      return
+    }
+    // When the screen is locked the phone itself asks the window to stop, as it does with a film. A recitation goes
+    // on behind a locked screen: only the reader's own press on the window's button stops it.
+    if !c.isPictureInPictureActive || c.isPictureInPictureSuspended || CACurrentMediaTime() - leftAt < 2.5 {
+      goOn()
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+      if c.isPictureInPictureSuspended {
+        self.goOn()
+      } else {
+        self.stoppedAt = CACurrentMediaTime()
+        self.paused = true
+        PipChannel.ch?.invokeMethod("toggle", arguments: false)
+      }
+    }
+  }
+  /// The recitation is not stopped (and if it was a moment ago, it is taken up again), and the window is told so.
+  func goOn() {
+    let was = stoppedAt > 0
+    if paused && !was { return }  // the reader himself had stopped it before
+    stoppedAt = 0
+    paused = false
+    if was { PipChannel.ch?.invokeMethod("toggle", arguments: true) }
+    if #available(iOS 15.0, *) { ctl?.invalidatePlaybackState() }
   }
   func pictureInPictureControllerTimeRangeForPlayback(_ c: AVPictureInPictureController) -> CMTimeRange {
     CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
