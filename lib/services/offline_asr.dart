@@ -122,9 +122,18 @@ class OfflineAsr {
     AppSettings.I.setNum('asrMaxAsked', t ~/ 1000);
     try {
       final r = await http.get(Uri.parse(maxAt)).timeout(const Duration(seconds: 12));
+      // taken away from our site (no such file), or the file there lists nothing: it is offered no more. One who
+      // has already brought the model keeps it. A fault of the network changes nothing.
+      if (r.statusCode == 404 || (r.statusCode == 200 && _maxOf(utf8.decode(r.bodyBytes)) == null)) {
+        if (AppSettings.I.textOf('asrMax').isNotEmpty) {
+          AppSettings.I.setText('asrMax', '');
+          maxTick.value++;
+        }
+        return;
+      }
       if (r.statusCode != 200) return;
       final raw = utf8.decode(r.bodyBytes);
-      if (_maxOf(raw) == null || raw == AppSettings.I.textOf('asrMax')) return;
+      if (raw == AppSettings.I.textOf('asrMax')) return;
       AppSettings.I.setText('asrMax', raw);
       maxTick.value++;
     } catch (_) {}
