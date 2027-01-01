@@ -1,7 +1,9 @@
+import 'services/offline_asr.dart';
 import 'services/quiet_fonts.dart';
 import 'services/new_ver.dart';
 import 'services/lite.dart';
 import 'services/kids.dart';
+import 'ui/samme_start.dart';
 import 'ui/new_ver.dart';
 import 'ui/kids.dart';
 import 'dart:async';
@@ -421,6 +423,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     HifzStore.I.load();
     wireAsk();
     // a touch on the reminder of the morning or the evening remembrances opens that chapter itself
+    OfflineAsr.I.resumeMax();
     Notify.onDhikr = (evening) {
       AdhkarData.I.load().then((_) {
         if (!mounted) return;
@@ -535,6 +538,12 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     });
     rootTab.value = i;
     _fade.forward(from: 0.3);
+    // the first time «سمّع» is opened: its few questions, then the strongest model is brought (asked 2027-01-01)
+    if (i == kTabHifz) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _i == kTabHifz) SammeStart.maybe(context);
+      });
+    }
   }
 
   Timer? _holdT, _foldT;

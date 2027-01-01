@@ -70,6 +70,12 @@ class OfflineAsr {
 
   static bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
+  /// For the tests on the computer only: a folder to keep the files in, and leave to use it.
+  @visibleForTesting
+  static String? testDir;
+  @visibleForTesting
+  void tapeFeed(Uint8List b) => _tapeAdd(b);
+
   // ---------------- «الفوري برو» ----------------
   // «max» is a stronger model of the same kind as «ctc» (letters, no vowels). It is not inside the app and not named
   // in it: where its files lie and how large they are is read from a small file on our own site. So it can be added
@@ -104,7 +110,7 @@ class OfflineAsr {
         final name = '${(f as Map)['name']}', bytes = (f['bytes'] as num).toInt();
         final parts = [for (final p in f['parts'] as List) '$p'];
         // only plain file names, and only our own secure addresses
-        if (!_plainName.hasMatch(name) || bytes <= 0 || parts.isEmpty || parts.any((p) => !p.startsWith('https://'))) return null;
+        if (!_plainName.hasMatch(name) || bytes <= 0 || parts.isEmpty || parts.any((p) => !p.startsWith('https://') && !(testDir != null && p.startsWith('http://127.0.0.1:')))) return null;
         out.add((name: name, bytes: bytes, parts: parts));
       }
       final names = {for (final f in out) f.name};
@@ -172,42 +178,81 @@ class OfflineAsr {
     final raw = AppSettings.I.textOf('asrMax');
     final files = _maxOf(raw);
     if (files == null) throw Exception('not there');
+    final v = _maxV(raw);
     final d = await _dir('max');
     final total = files.fold<int>(0, (a, f) => a + f.bytes);
     var done = 0;
     final client = http.Client();
     try {
-      // the list this copy is brought by is written last, so a half-brought model never counts
+      // Every file is brought whole beside the old one first, part after part, and what has come is kept: a break in
+      // the internet goes on from the part it stopped in, and the model he has stays his until the new one is whole.
+      for (final f in files) {
+        final tmp = File('$d/${f.name}.part'), mark = File('$d/${f.name}.at');
+        final id = '$v:${f.bytes}';
+        var from = 0, got = 0;
+        try {
+          if (await tmp.exists() && await mark.exists()) {
+            final m = (await mark.readAsString()).split(' ');
+            final len = await tmp.length();
+            if (m.length == 3 && m[2] == id && int.parse(m[0]) <= f.parts.length && int.parse(m[1]) <= len) {
+              from = int.parse(m[0]);
+              got = int.parse(m[1]);
+              if (len > got) {
+                final r = await tmp.open(mode: FileMode.append);
+                await r.truncate(got);
+                await r.close();
+              }
+            }
+          }
+        } catch (_) {
+          from = 0;
+          got = 0;
+        }
+        if (from < f.parts.length) {
+          final sink = tmp.openWrite(mode: from == 0 ? FileMode.write : FileMode.append);
+          var last = got;
+          try {
+            for (var i = from; i < f.parts.length; i++) {
+              final r = await client.send(http.Request('GET', Uri.parse(f.parts[i]))).timeout(const Duration(seconds: 20));
+              if (r.statusCode != 200) throw Exception('http ${r.statusCode}');
+              await for (final chunk in r.stream.timeout(const Duration(seconds: 25))) {
+                sink.add(chunk);
+                got += chunk.length;
+                if (got - last > 200000) {
+                  last = got;
+                  onProgress(((done + got) / total).clamp(0.0, 1.0));
+                }
+              }
+              await sink.flush();
+              await mark.writeAsString('${i + 1} $got $id', flush: true);
+            }
+          } finally {
+            try {
+              await sink.close();
+            } catch (_) {}
+          }
+        }
+        if (got != f.bytes) {
+          try {
+            await tmp.delete();
+            await mark.delete();
+          } catch (_) {}
+          throw Exception('wrong size');
+        }
+        done += got;
+        onProgress((done / total).clamp(0.0, 1.0));
+      }
+      // all of it has come: now it takes the place of the one before it. The list it was brought by is written
+      // last, so a half-changed model never counts.
       final ok = File('$d/ok');
       if (await ok.exists()) await ok.delete();
       for (final f in files) {
         final out = File('$d/${f.name}');
-        final tmp = File('${out.path}.part');
-        final sink = tmp.openWrite();
-        var got = 0, last = 0;
-        try {
-          for (final p in f.parts) {
-            final r = await client.send(http.Request('GET', Uri.parse(p)));
-            if (r.statusCode != 200) throw Exception('http ${r.statusCode}');
-            await for (final chunk in r.stream) {
-              sink.add(chunk);
-              got += chunk.length;
-              if (got - last > 400000) {
-                last = got;
-                onProgress(((done + got) / total).clamp(0.0, 1.0));
-              }
-            }
-          }
-        } finally {
-          await sink.close();
-        }
-        if (got != f.bytes) {
-          await tmp.delete();
-          throw Exception('wrong size');
-        }
         if (await out.exists()) await out.delete();
-        await tmp.rename(out.path);
-        done += got;
+        await File('$d/${f.name}.part').rename(out.path);
+        try {
+          await File('$d/${f.name}.at').delete();
+        } catch (_) {}
       }
       await ok.writeAsString(raw, flush: true);
       onProgress(1);
@@ -217,11 +262,81 @@ class OfflineAsr {
     }
   }
 
+  /// The name «max» is shown by. Our site may give it another, so that a stronger model of ours can take its place,
+  /// name and all, with no update of the app (asked 2027-01-01).
+  String get maxName {
+    try {
+      final n = (jsonDecode(AppSettings.I.textOf('asrMax')) as Map)['name'];
+      if (n is String && n.trim().isNotEmpty && n.trim().length <= 24) return n.trim();
+    } catch (_) {}
+    return 'الفوري برو';
+  }
+
+  /// Whether our site answers now, so that the model can be brought.
+  Future<bool> online() async {
+    try {
+      final r = await http.head(Uri.parse(maxAt)).timeout(const Duration(seconds: 4));
+      return r.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// How much of «max» has come while it is being brought by itself; null when it is not.
+  final ValueNotifier<double?> maxDl = ValueNotifier<double?>(null);
+
+  /// The internet is away in the middle of it: it waits, and goes on from where it stopped when the internet returns.
+  final ValueNotifier<bool> maxWaits = ValueNotifier<bool>(false);
+  bool _bringing = false;
+
+  /// Brings «max» behind whatever he is doing and makes it the model he recites with. However many times it fails
+  /// it tries again, from where it stopped, for as long as the app is open (asked 2027-01-01).
+  Future<void> bringMax() async {
+    if (_bringing || (!supported && testDir == null)) return;
+    _bringing = true;
+    AppSettings.I.setNum('maxWant', 1);
+    var wait = 3;
+    try {
+      while (true) {
+        if (!maxThere) await askMax(now: true);
+        if (maxThere && await _maxInstalled() && !await maxStale()) break;
+        if (maxThere) {
+          maxDl.value ??= 0;
+          try {
+            await _maxDownload((p) {
+              maxDl.value = p;
+              maxWaits.value = false;
+              wait = 3;
+            });
+            AppSettings.I.tasModel = 'max';
+            break;
+          } catch (_) {}
+        }
+        maxWaits.value = true;
+        await Future<void>.delayed(Duration(seconds: wait));
+        wait = min(wait * 2, 60);
+      }
+    } finally {
+      _bringing = false;
+      maxDl.value = null;
+      maxWaits.value = false;
+    }
+  }
+
+  /// At the opening of the app: one who began bringing «max» and was cut off gets it behind, with no asking.
+  Future<void> resumeMax() async {
+    if (!supported || AppSettings.I.numOf('maxWant') != 1) return;
+    try {
+      if (await _maxInstalled() && !await maxStale()) return;
+      if (await online()) unawaited(bringMax());
+    } catch (_) {}
+  }
+
   /// The model the next listening session uses.
   String kind = 'ctc';
 
   Future<String> _dir(String k) async {
-    final d = Directory('${(await getApplicationSupportDirectory()).path}/${k == 'base' ? 'asr' : 'asr_$k'}');
+    final d = Directory('${testDir ?? (await getApplicationSupportDirectory()).path}/${k == 'base' ? 'asr' : 'asr_$k'}');
     if (!await d.exists()) await d.create(recursive: true);
     return d.path;
   }
@@ -244,7 +359,7 @@ class OfflineAsr {
   }
 
   Future<bool> installed(String k) async {
-    if (!supported) return false;
+    if (!supported && testDir == null) return false;
     if (k == 'max') return _maxInstalled();
     if (k == 'ctc') await _unpack();
     try {
@@ -410,6 +525,7 @@ class OfflineAsr {
           final now = sqrt(sqrt(e / ((n + 3) ~/ 4)) * 2).clamp(0.0, 1.0);
           level.value = level.value * 0.6 + now * 0.4;
         }
+        _tapeAdd(bytes);
         _to?.send(f);
       });
     } catch (_) {
@@ -417,6 +533,137 @@ class OfflineAsr {
     }
     running = true;
     return null;
+  }
+
+  // ---------------- his whole recitation, for the page of its result ----------------
+  // The sound of the microphone is written to one file on the phone while a recitation is heard, and nowhere else:
+  // it never leaves the phone. It is kept for the page of the result only, and the next recitation takes its place.
+  IOSink? _tape;
+  File? _tapeF;
+  int _tapeN = 0, _tapeId = 0;
+  String? _tapeWav;
+  Future<void> _tapeWait = Future<void>.value();
+
+  /// The most that is kept of one recitation: half an hour, and less on a phone with little room.
+  int get _tapeMax => 32000 * 60 * (tight ? 12 : 30);
+  bool get taping => _tape != null || _tapeOpening;
+  bool _tapeOpening = false;
+  static bool _tapeSwept = false;
+
+  /// Where the recording has reached, in thousandths of a second of what he recited.
+  int get tapeMs => _tapeN ~/ 32;
+
+  void _tapeAdd(Uint8List bytes) {
+    final s = _tape;
+    if (s == null || _tapeN >= _tapeMax) return;
+    try {
+      s.add(bytes);
+      _tapeN += bytes.length;
+    } catch (_) {}
+  }
+
+  static Uint8List _wavHead(int n) {
+    final h = ByteData(44);
+    void tag(int at, String t) {
+      for (var i = 0; i < t.length; i++) {
+        h.setUint8(at + i, t.codeUnitAt(i));
+      }
+    }
+
+    tag(0, 'RIFF');
+    h.setUint32(4, 36 + n, Endian.little);
+    tag(8, 'WAVEfmt ');
+    h.setUint32(16, 16, Endian.little);
+    h.setUint16(20, 1, Endian.little);
+    h.setUint16(22, 1, Endian.little);
+    h.setUint32(24, 16000, Endian.little);
+    h.setUint32(28, 32000, Endian.little);
+    h.setUint16(32, 2, Endian.little);
+    h.setUint16(34, 16, Endian.little);
+    tag(36, 'data');
+    h.setUint32(40, n, Endian.little);
+    return h.buffer.asUint8List();
+  }
+
+  /// A new recitation begins: what the microphone hears from now on is kept.
+  void tapeBegin() {
+    tapeDrop();
+    if (!supported && testDir == null) return;
+    final id = ++_tapeId;
+    _tapeOpening = true;
+    _tapeWait = _tapeWait.then((_) async {
+      try {
+        final dir = testDir ?? (await getTemporaryDirectory()).path;
+        if (!_tapeSwept) {
+          _tapeSwept = true;
+          // what an earlier run of the app left behind
+          await for (final e in Directory(dir).list()) {
+            final n = e.uri.pathSegments.last;
+            if (e is File && (n.startsWith('tasmee_pcm_') || n.startsWith('tasmee_tape_'))) {
+              try {
+                await e.delete();
+              } catch (_) {}
+            }
+          }
+        }
+        if (id != _tapeId) return;
+        final f = File('$dir/tasmee_pcm_$id.pcm');
+        _tapeF = f;
+        _tapeN = 0;
+        _tape = f.openWrite();
+      } catch (_) {
+      } finally {
+        if (id == _tapeId) _tapeOpening = false;
+      }
+    });
+  }
+
+  /// The recording is let go of (a made file of it, on the page of a result, stays until the next one is made).
+  void tapeDrop() {
+    final s = _tape, f = _tapeF;
+    _tape = null;
+    _tapeF = null;
+    _tapeN = 0;
+    _tapeId++;
+    _tapeOpening = false;
+    if (s == null && f == null) return;
+    _tapeWait = _tapeWait.then((_) async {
+      try {
+        await s?.close();
+      } catch (_) {}
+      try {
+        if (f != null && await f.exists()) await f.delete();
+      } catch (_) {}
+    });
+  }
+
+  /// His recitation so far as a file that can be played, and its length; null when there is none. The recording
+  /// goes on after it, so a recitation he returns to is kept whole.
+  Future<(String, int)?> tapeSnap() {
+    final s = _tape, f = _tapeF, n = _tapeN - (_tapeN % 2);
+    if (s == null || f == null || n < 16000) return Future<(String, int)?>.value(null);
+    final c = Completer<(String, int)?>();
+    _tapeWait = _tapeWait.then((_) async {
+      try {
+        await s.flush();
+        final was = _tapeWav;
+        if (was != null) {
+          try {
+            await File(was).delete();
+          } catch (_) {}
+        }
+        final out = File('${f.parent.path}/tasmee_tape_${DateTime.now().millisecondsSinceEpoch}.wav');
+        final o = out.openWrite();
+        o.add(_wavHead(n));
+        await o.addStream(f.openRead(0, n));
+        await o.close();
+        _tapeWav = out.path;
+        c.complete((out.path, n ~/ 32));
+      } catch (_) {
+        if (!c.isCompleted) c.complete(null);
+      }
+    });
+    return c.future;
   }
 
   /// Closes the microphone; what was said last is still written down. The model stays loaded.

@@ -29,12 +29,14 @@ import '../services/store.dart';
 import 'browse_kit.dart' show brownOf, softInk;
 import 'common.dart';
 import 'hints.dart';
+import 'max_gate.dart';
 import 'hifz_extras.dart';
 import 'memorize.dart';
 import 'mushaf_lines.dart';
 import 'page_flick.dart';
 import 'reader.dart' show PaperEdge;
 import 'tasmee_modes.dart';
+import 'tasmee_result.dart';
 import 'voice_kit.dart';
 
 typedef _W = MWord;
@@ -339,6 +341,25 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     _slips.clear();
     _slipTo = null;
     _began = DateTime.now();
+    _sAll.clear();
+    _sAt.clear();
+    OfflineAsr.I.tapeDrop();
+  }
+
+  // every word of this session in its order (its ayah, its text, what became of it), and where each ayah begins
+  // in the recording of his voice: for the page of the result
+  final List<(int, String, int)> _sAll = [];
+  final Map<int, int> _sAt = {};
+  bool _resOpen = false;
+
+  /// Where in the recording each ayah begins, noted as he reaches it (the hearing comes a little after the voice).
+  void _markAt(int from, int wasPage) {
+    final ms = OfflineAsr.I.tapeMs;
+    if (ms <= 0 || page != wasPage) return;
+    for (var k = from; k < idx && k < words.length; k++) {
+      _sAt.putIfAbsent(words[k].g, () => math.max(0, ms - 3500));
+    }
+    if (idx < words.length) _sAt.putIfAbsent(words[idx].g, () => math.max(0, ms - 1200));
   }
 
   // recognition inside the phone, with no internet
@@ -347,8 +368,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   String get _kind => _have.contains(AppSettings.I.tasModel) ? AppSettings.I.tasModel : (_have.contains('ctc') || _have.isEmpty ? 'ctc' : _have.first);
   bool get _offline => _model && AppSettings.I.tasOffline;
   String? _dlKind;
-  String _mName(String k) => k == 'ctc' ? 'الفوري' : k == 'max' ? 'الفوري برو' : k == 'pro' ? 'العادي' : (k == 'fc' ? 'القوي' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق'));
+  String _mName(String k) => k == 'ctc' ? 'الفوري' : k == 'max' ? OfflineAsr.I.maxName : k == 'pro' ? 'العادي' : (k == 'fc' ? 'القوي' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق'));
   bool _askedModel = false;
+  bool _gate = true; // the page of the strongest model may still come before the first word
 
   /// It begins listening as it opens, with its sound, from wherever it is opened and not from the mushaf alone (asked
   /// 2026-12-30); but not where he follows the page without being heard, or is first asked for the way he wants.
@@ -391,9 +413,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       OfflineAsr.I.installed(k).then((v) {
         if (mounted && v) setState(() => _have.add(k));
         // the model that comes with the app is ready: begin, unless the first-time tips are showing
-        if (mounted && v && k == 'ctc' && hit == null && _begins && !on && _tour < 0 && _offline) _toggle();
+        if (mounted && v && k == 'ctc' && hit == null && _begins && !on && _tour < 0 && _offline && !_gate) _toggle();
       });
     }
+    // the strongest model is brought before the first recitation (asked 2027-01-01); then it begins as it would have
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final got = widget.follow || hit != null ? false : await MaxGate.pass(context);
+      if (!mounted) return;
+      _gate = false;
+      if (got) setState(() => _have.add('max'));
+      if (hit == null && _begins && !on && _tour < 0 && _offline && _have.contains('ctc')) _toggle();
+    });
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!on || widget.follow || !mounted || idx >= words.length || _prompting) return;
       // only once he has begun: before that the silence is his own
@@ -475,6 +505,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     _letterT?.cancel();
     _pc.dispose();
     _stt.cancel();
+    OfflineAsr.I.tapeDrop();
     OfflineAsr.I.close().then((_) {
       if (heardTillNow) AudioCtl.I.chime('stop');
     });
@@ -751,6 +782,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     _lastProg = DateTime.now();
     if (mounted) setState(() => listening = true);
     if (_offline) {
+      // his voice is kept on the phone for the page of the result (never where he only follows the page)
+      if (!widget.follow && !OfflineAsr.I.taping) {
+        OfflineAsr.I.tapeBegin();
+        _sAt.clear();
+      }
+      if (!widget.follow && idx < words.length) _sAt.putIfAbsent(words[idx].g, () => OfflineAsr.I.tapeMs);
       heard = '';
       _done = '';
       void hear(String t, bool fin, bool faint) {
@@ -768,7 +805,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         // what the second listener wrote of the stretch that has just ended, and its sound
         _second = fin ? OfflineAsr.I.second : null;
         _pcm = fin ? OfflineAsr.I.pcm : null;
+        final b = idx, wasPage = page;
         _consume(raw.map(normalizeAr).toList(), raw);
+        _markAt(b, wasPage);
         _second = null;
         _pcm = null;
         _quiet = false;
@@ -781,7 +820,13 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       _leadKey = idx < words.length ? words[idx].key : null;
       await OfflineAsr.I.use(_kind);
-      final e = await OfflineAsr.I.start(hear);
+      var e = await OfflineAsr.I.start(hear);
+      if (e != null && _kind == 'max' && _have.contains('ctc')) {
+        // the stronger model did not open on this phone: the one inside the app hears him, and stays his model
+        AppSettings.I.tasModel = 'ctc';
+        await OfflineAsr.I.use('ctc');
+        e = await OfflineAsr.I.start(hear);
+      }
       if (e != null && mounted) {
         on = false;
         setState(() {
@@ -1431,6 +1476,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       if (st == 4) _sTk++;
       if (st == 6) _sSkip++;
       if (st == 2 || st == 3 || st == 4 || st == 6) (_sWords[w.g] ??= []).add(w.text);
+      if (st != 5 && (widget.fromG == null || w.g >= widget.fromG!)) _sAll.add((w.g, w.text, st ?? 0));
     }
   }
 
@@ -1446,11 +1492,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     _foldKept();
     var ok = _sOk, red = _sRed, hint = _sHint, tk = _sTk, skip = _sSkip;
     final by = <int, List<String>>{for (final e in _sWords.entries) e.key: List.of(e.value)};
+    final said = List<(int, String, int)>.of(_sAll);
+    var mid = false; // he stopped in the middle of a page
     if (!done) {
       // the page he stopped in the middle of
       for (final w in words) {
         final st = state[w.key];
         if (widget.fromG != null && w.g < widget.fromG!) continue;
+        if (st != 5) said.add((w.g, w.text, st ?? 0));
+        if (st != null && st != 5) mid = true;
         if (st == 1) ok++;
         if (st == 2) red++;
         if (st == 3) hint++;
@@ -1470,8 +1520,52 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final q = QuranData.I;
     final mins = DateTime.now().difference(_began).inMinutes;
     final pages = _sPages, slips = Map<int, int>.of(_slips);
+    final at = Map<int, int>.of(_sAt);
+    // his recitation as a file to hear, taken before the session is let go of
+    final tape = onward == null && !_resOpen ? OfflineAsr.I.tapeSnap() : Future<(String, int)?>.value(null);
     // what comes next is a new session, unless he is going on: then it is the same one, and its last summary has it all
     if (done && onward == null) _newSession();
+    if (onward == null) {
+      // a page of its own, not a sheet over the mushaf (asked 2027-01-01)
+      if (_resOpen) return;
+      _resOpen = true;
+      final next = done && widget.toG == null && page < 604;
+      Navigator.of(context)
+          .push<String>(MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => TasResultPage(TasResult(
+          title: widget.rangeName ?? '${tr('صفحة')} ${ar(page)}',
+          pages: pages,
+          mins: mins,
+          done: done || !mid,
+          said: said,
+          slips: slips,
+          at: at,
+          tape: tape,
+          next: next,
+        )),
+      ))
+          .then((v) {
+        _resOpen = false;
+        if (!mounted) return;
+        if (v == 'again') {
+          _newSession();
+          setState(_build);
+        } else if (v == 'next' && next) {
+          _go(1);
+        } else if (v == 'review') {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MemorizeScreen(tab: 2)));
+        } else if (v == 'fix' && by.isNotEmpty) {
+          final gs = by.keys.toList()..sort();
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => TasmeeScreen(page: q.ayahs[gs.first].page, fromG: gs.first, toG: gs.last, rangeName: tr('مواضع الخطأ'), autoStart: true)));
+        } else if (done && pct >= 90) {
+          // a recitation finished well, once he has read its count and closed it
+          RateAsk.joy();
+        }
+      });
+      return;
+    }
     final dark = Theme.of(context).brightness == Brightness.dark;
     final ink = dark ? Colors.white : const Color(0xFF1B1B1D);
     showModalBottomSheet<void>(

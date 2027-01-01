@@ -877,7 +877,7 @@ class AudioCtl extends ChangeNotifier {
   final ValueNotifier<String?> mine = ValueNotifier<String?>(null);
 
   /// His own voice at a mistake, kept on the phone. It is not a recitation: nothing of the mushaf follows it.
-  Future<void> playMine(String path) async {
+  Future<void> playMine(String path, {Duration? from}) async {
     try {
       if (active) await stop();
       _queue = [];
@@ -885,7 +885,7 @@ class AudioCtl extends ChangeNotifier {
       _timing = null;
       await player.setLoopMode(LoopMode.off);
       await player.setSpeed(1.0);
-      await player.setAudioSource(AudioSource.uri(Uri.file(path), tag: MediaItem(id: 'mine:${_tagN++}', title: 'أخطائي', album: 'تبيان القرآن')));
+      await player.setAudioSource(AudioSource.uri(Uri.file(path), tag: MediaItem(id: 'mine:${_tagN++}', title: 'أخطائي', album: 'تبيان القرآن')), initialPosition: from);
       mine.value = path;
       await player.play();
       if (mine.value == path && player.processingState == ProcessingState.completed) {
