@@ -11,6 +11,7 @@ import '../services/majlis_store.dart';
 import '../services/notify.dart';
 import '../services/offline_asr.dart';
 import '../services/prayer_ctl.dart';
+import '../services/promo.dart' show PromoStore;
 import '../services/settings.dart';
 import '../services/store.dart';
 import 'browse_kit.dart';
@@ -1305,6 +1306,20 @@ class _BarDevScreenState extends State<BarDevScreen> {
                 onChanged: _busy ? null : (x) => _set(majlis: x),
                 title: Text(tr('المقرأة'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
                 subtitle: Text(tr('وهي مخفية من الشريط تبقى بطاقةً داخل صفحة «سمّع»، فلا يفقدها أحد.'), style: const TextStyle(fontSize: 12.5, height: 1.6)),
+              ),
+            ]),
+            GroupCard(title: tr('نماذج التسميع'), children: [
+              ListenableBuilder(
+                listenable: PromoStore.I,
+                builder: (context, _) => SwitchListTile(
+                  value: !PromoStore.I.hidden.contains('asrPlus'),
+                  onChanged: (x) async {
+                    final ok = await PromoStore.I.showCard('asrPlus', x);
+                    if (!ok && context.mounted) toast(context, tr('تعذّر الحفظ. تأكد من الإنترنت ومن دخولك بحساب المطوّر.'));
+                  },
+                  title: Text(tr('خانة «بلس»'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                  subtitle: Text(tr('تظهر بين نماذج الصوت في خيارات التسميع، مكتوبًا عليها: يتوفر قريبًا إن شاء الله.'), style: const TextStyle(fontSize: 12.5, height: 1.6)),
+                ),
               ),
             ]),
             Padding(

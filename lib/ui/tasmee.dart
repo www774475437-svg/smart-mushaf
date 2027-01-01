@@ -22,6 +22,7 @@ import '../services/hifz_store.dart';
 import '../services/mistake_clips.dart';
 import '../services/offline_asr.dart';
 import '../services/mutashabih.dart';
+import '../services/promo.dart' show PromoStore;
 import '../services/recite_matcher.dart';
 import '../services/rate_ask.dart';
 import '../services/store.dart';
@@ -1992,7 +1993,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     head('نموذج الصوت'),
                     // the two older checking models are offered only to those who already have them
                     () {
-                      final ks = ['ctc', 'max', 'pro', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
+                      // «بلس» is only announced (asked 2027-01-01): its makers have not given their leave yet, so nothing is
+                      // brought by it, and the developer hides it for everyone from his box
+                      final plus = !PromoStore.I.hidden.contains('asrPlus');
+                      final ks = ['ctc', 'max', if (plus) 'plus', 'pro', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
                       final maxMb = (OfflineAsr.I.maxBytes / 1000000).round();
                       return chips([
                         'الفوري (داخل التطبيق)',
@@ -2001,11 +2005,16 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                             : OfflineAsr.I.maxThere
                             ? 'الفوري برو (تحميل ${ar(maxMb)} م.ب)'
                             : tr('الفوري برو (يتوفر قريبًا)'),
+                        if (plus) tr('بلس • الأقوى (يتوفر قريبًا إن شاء الله)'),
                         _have.contains('pro') ? 'العادي (بالتشكيل)' : 'العادي بالتشكيل (تحميل 19 م.ب)',
                         _have.contains('fc') ? 'القوي (بالتشكيل)' : 'القوي بالتشكيل (تحميل 174 م.ب)',
-                        for (final k in ks.skip(4)) _mName(k),
+                        for (final k in ks.skip(plus ? 5 : 4)) _mName(k),
                       ], ks.indexOf(_kind), (i) {
                         final k = ks[i];
+                        if (k == 'plus') {
+                          toast(context, tr('«بلس» يتوفر قريبًا إن شاء الله. والأقوى المتاح الآن «الفوري برو»'));
+                          return;
+                        }
                         // not on our site yet: nothing to bring, and nothing changes
                         if (k == 'max' && !_have.contains('max') && !OfflineAsr.I.maxThere) {
                           toast(context, tr('«الفوري برو» يتوفر قريبًا بإذن الله، ويظهر عندك وحده بلا تحديث'));
