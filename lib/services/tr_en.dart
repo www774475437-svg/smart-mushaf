@@ -3886,4 +3886,11 @@ const Map<String, String> kEnMore = {
   'بلغ مفتاحك حدّه عند Google الآن. أعد السؤال بعد دقيقة، فإن بقي كذلك فقد انتهت حصة اليوم وتتجدد غدًا إن شاء الله.': 'Your key has reached its limit at Google for now. Ask again in a minute; if it stays so, today’s share is spent and renews tomorrow, in sha Allah.',
   'Google لا تتيح حصتها المجانية في بلدك الآن، فلم يُجب مفتاحك.': 'Google does not offer its free share in your country right now, so your key did not answer.',
   'الشريط في الأسفل ينقلك بين صفحات «سمّع»: تسميع، اختبار، أخطائي.': 'The bar at the bottom moves you between the pages of Samme: Recite, Test, My mistakes.',
+  'صفحة باقية': 'pages left',
+  'يومًا باقيًا': 'days left',
+  'تختم الخطة': 'plan ends',
+  'ورد الغد': 'Tomorrow’s portion',
+  'إلغاء الخطة؟': 'Cancel the plan?',
+  'تتوقف هذه الخطة وتذكيرها، وتبدأ خطة جديدة متى شئت.': 'This plan and its reminder stop, and you can start a new plan whenever you like.',
+  'ألغِها': 'Cancel it',
 };

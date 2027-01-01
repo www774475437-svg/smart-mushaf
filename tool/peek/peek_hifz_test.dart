@@ -19,6 +19,7 @@ import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
 import 'package:smart_mushaf/ui/hifz.dart';
+import 'package:smart_mushaf/ui/hifz_plan.dart';
 import 'package:smart_mushaf/ui/hifz_voice.dart';
 import 'package:smart_mushaf/ui/memorize.dart';
 import 'package:smart_mushaf/ui/quiz.dart';
@@ -222,7 +223,19 @@ void main() {
     await t.runAsync(() => h.bring('${saved['hifz'] ?? ''}'));
     must(h.quarters.length == was.$3 && h.cycle == was.$2, 'came back: ${h.quarters.length} of ${was.$3}');
 
-    // 6. in English too nothing overflows
+    // the page of the daily plan: its numbers, the days to come, and the amount changed in its place
+    UserStore.I.setPlan(startPage: 582, per: 2);
+    await show('plan', const HifzPlanScreen(), const Size(393, 1500));
+    for (final x in ['صفحة باقية', 'يومًا باقيًا', 'تختم الخطة', 'الأيام القادمة', 'استمع إلى الورد', 'المقدار اليومي']) {
+      must(find.text(x).evaluate().isNotEmpty, 'the plan shows «$x»');
+    }
+    must(find.text('23').evaluate().isNotEmpty, '23 pages are left from page 582');
+    must(find.textContaining('الأندرويد').evaluate().isEmpty, 'no word of Android on the plan');
+    await t.tap(find.text('صفحتان'));
+    await t.pump(const Duration(milliseconds: 400));
+    must(UserStore.I.planPer == 4 && UserStore.I.planFromPage == 582, 'the amount changes and the place stays: ${UserStore.I.planPer} ${UserStore.I.planFromPage}');
+    await show('plan_small_dark', const HifzPlanScreen(), const Size(320, 1600), dark: true);
+    UserStore.I.stopPlan();
     AppSettings.I.lang = 'en';
     await show('home_en', HifzScreen(onTab: (_) {}), const Size(360, 2400));
     for (var k = 1; k < 3; k++) {

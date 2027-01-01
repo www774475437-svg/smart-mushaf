@@ -377,6 +377,13 @@ class UserStore extends ChangeNotifier {
     _save();
   }
 
+  /// Another amount for each day of the plan, from where it stands: nothing of it is lost.
+  void setPlanPer(int per) {
+    if (!hasPlan || per <= 0 || per == planPer) return;
+    planPer = per;
+    _save();
+  }
+
   void setFasil(int color, int? g) {
     if (g == null) {
       fawasil.remove(color);

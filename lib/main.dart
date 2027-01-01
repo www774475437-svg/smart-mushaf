@@ -968,7 +968,18 @@ final _framedKey = GlobalKey();
 Widget _framed(BuildContext context, Widget? nav, bool whole) {
   // the app takes the whole screen, a tablet's too: the mushaf fills it (two pages when it lies on its
   // side), and each page of lists keeps a comfortable width of its own (Wide)
-  return nav == null ? const SizedBox.shrink() : KeyedSubtree(key: _framedKey, child: _WithBar(child: nav));
+  if (nav == null) return const SizedBox.shrink();
+  // a phone set to very large letters (seen on a Samsung, 2027-01-01: the hint filled a third of the page and the
+  // names in the bar touched one another): the app's own letters grow with the phone's, but only a little, so its
+  // bars and cards keep their shape. The books and the mushaf have their own sizes, set by the reader.
+  final mq = MediaQuery.of(context);
+  return KeyedSubtree(
+    key: _framedKey,
+    child: MediaQuery(
+      data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.12)),
+      child: _WithBar(child: nav),
+    ),
+  );
 }
 
 /// The whole app as one picture, for the store pictures (SHOTS=1 only).
