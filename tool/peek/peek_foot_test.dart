@@ -113,6 +113,18 @@ void main() {
       MajlisCloud.I.demoAll = true;
       await t.pumpWidget(RepaintBoundary(key: key, child: const SmartMushafApp()));
       await rest(12);
+      for (var i = 0; i < 40; i++) {
+        if (find.text(tr('وضع الكفيف')).hitTestable().evaluate().isNotEmpty) break;
+        await t.dragFrom(Offset(size.width / 2, size.height * 0.62), Offset(0, -size.height * 0.12));
+        await rest(2);
+      }
+      expect(find.text(tr('وضع الكفيف')), findsOneWidget);
+      await shot('blind', by: 2);
+      await t.tap(find.text(tr('وضع الكفيف')));
+      await rest(4);
+      await shot('blind_word', by: 2);
+      await t.tap(find.text(tr('حسنًا')));
+      await rest(3);
       navRequest.value = kTabSettings;
       await rest(8);
       for (var i = 0; i < 30; i++) {

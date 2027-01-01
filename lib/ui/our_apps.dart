@@ -172,63 +172,50 @@ class MakerSign extends StatelessWidget {
     final soft = softInk(context), ink = isDark(context) ? Colors.white : const Color(0xFF1F1B14);
     const ver = String.fromEnvironment('VER'), build = String.fromEnvironment('BUILD', defaultValue: '0');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 26, 20, 8),
+      // close under «تطبيقاتنا», and small (asked 2027-01-01: the name smaller in the same hand, its lines nearer to it,
+      // and the way to Telegram very small, as a link)
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
       child: Column(children: [
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(textDirection: TextDirection.rtl, mainAxisSize: MainAxisSize.min, children: [
-            Text('أبو عبد الرحمن الأثري', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 29, height: 1.45, fontWeight: FontWeight.w700, color: ink)),
+            Text('أبو عبد الرحمن الأثري', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 21, height: 1.4, fontWeight: FontWeight.w700, color: ink)),
             const SizedBox(width: 7),
             // the gold mark that stands beside his name
             Container(
-              width: 19,
-              height: 19,
-              margin: const EdgeInsets.only(top: 9),
+              width: 14,
+              height: 14,
+              margin: const EdgeInsets.only(top: 6),
               decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFDDC277), Color(0xFFA97F3B)])),
-              child: const Icon(Sf.check_rounded, size: 12, color: Colors.white),
+              child: const Icon(Sf.check_rounded, size: 9, color: Colors.white),
             ),
           ]),
         ),
-        Text('عفا الله عنه', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 18, height: 1.5, color: soft)),
-        const SizedBox(height: 12),
-        Text(tr('قناته على تيليجرام للتواصل'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.6, color: soft)),
-        const SizedBox(height: 8),
-        // a button that is seen: the blue plane, and beside it «اضغط هنا»
+        Text('عفا الله عنه', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'Ruqaa', fontSize: 14, height: 1.3, color: soft)),
+        const SizedBox(height: 2),
+        // the way to him: one small line with the blue plane, as a link
         Semantics(
-          button: true,
+          link: true,
           label: tr('قناته على تيليجرام للتواصل'),
-          child: Pulse(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => launchUrl(Uri.parse(kMakerChannel), mode: LaunchMode.externalApplication),
-              child: Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(7, 7, 22, 7),
-                decoration: BoxDecoration(
-                  color: isDark(context) ? const Color(0xFF1C1C1E) : Colors.white,
-                  borderRadius: BorderRadius.circular(30),
-                  boxShadow: [if (!isDark(context)) BoxShadow(color: Colors.black.withValues(alpha: 0.07), blurRadius: 14, offset: const Offset(0, 5))],
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF37AEE2), Color(0xFF1E96C8)])),
-                    child: const Directionality(textDirection: TextDirection.ltr, child: Padding(padding: EdgeInsets.only(right: 2, top: 1), child: Icon(Sf.send_rounded, size: 21, color: Colors.white))),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(tr('اضغط هنا'), style: TextStyle(fontSize: 16.5, height: 1.4, fontWeight: FontWeight.w800, color: ink)),
-                ]),
-              ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => launchUrl(Uri.parse(kMakerChannel), mode: LaunchMode.externalApplication),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Directionality(textDirection: TextDirection.ltr, child: Icon(Sf.send_rounded, size: 12, color: Color(0xFF1E96C8))),
+                const SizedBox(width: 5),
+                Text(tr('قناته على تيليجرام'),
+                    style: const TextStyle(fontSize: 11.5, height: 1.4, fontWeight: FontWeight.w600, color: Color(0xFF1E96C8), decoration: TextDecoration.underline, decorationColor: Color(0x661E96C8))),
+              ]),
             ),
           ),
         ),
-        const SizedBox(height: 10),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => versionTap(context),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
             child: Text('${tr('تبيان القرآن')} • ${tr('الإصدار')} ${ver == '' ? '1.0.$build' : ver}', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
           ),
         ),

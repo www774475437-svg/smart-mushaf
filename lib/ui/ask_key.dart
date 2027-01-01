@@ -50,7 +50,7 @@ class AskKeyScreen extends StatefulWidget {
 
 class _AskKeyScreenState extends State<AskKeyScreen> with WidgetsBindingObserver {
   final _c = TextEditingController();
-  bool _busy = false, _typing = false, _went = false, _back = false;
+  bool _busy = false, _typing = false, _went = false, _back = false, _more = false;
   String _err = '';
 
   @override
@@ -139,7 +139,7 @@ class _AskKeyScreenState extends State<AskKeyScreen> with WidgetsBindingObserver
             children: [
               // what it is for, in a few lines, before anything is asked of him
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, 8, 6, 18),
+                padding: const EdgeInsets.fromLTRB(6, 4, 6, 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Container(
@@ -158,7 +158,7 @@ class _AskKeyScreenState extends State<AskKeyScreen> with WidgetsBindingObserver
                   Text(
                     tr(k.on
                         ? 'أسئلتك في «اسأل تبيان» الآن على حصتك أنت عند Google: النموذج الأقوى أولًا، فإذا انتهت حصته فالذي بعده، ثم الذي بعده.'
-                        : 'في «اسأل تبيان» حصة مجانية يتقاسمها كل القرّاء، ولكل قارئ منها عدد محدود من الأسئلة في اليوم. و Google تعطي كل شخص حصة مجانية خاصة به، بمفتاح من حسابه. ضع مفتاحك هنا فتصير أسئلتك على حصتك أنت: أسئلة أكثر في اليوم، وبالنموذج الأقوى أولًا.'),
+                        : 'ضع مفتاحك المجاني من Google، فتصير أسئلتك على حصتك أنت: أسئلة أكثر في اليوم، وبالنموذج الأقوى أولًا.'),
                     style: TextStyle(fontSize: 15.5, height: 1.7, color: cs.onSurface.withValues(alpha: 0.86)),
                   ),
                 ]),
@@ -171,8 +171,8 @@ class _AskKeyScreenState extends State<AskKeyScreen> with WidgetsBindingObserver
                     n: 1,
                     tone: tone,
                     title: tr('افتح صفحة المفتاح عند Google'),
-                    line: tr('تفتح في المتصفح. ادخل فيها بحسابك في Google.'),
-                    child: SoftButton(label: tr('افتح صفحة المفتاح'), icon: Sf.language_rounded, soft: _back, height: 48, onTap: _open),
+                    line: '',
+                    child: SoftButton(label: tr('افتح صفحة المفتاح'), icon: Sf.language_rounded, soft: _back, height: 44, onTap: _open),
                   ),
                   _Step(
                     n: 2,
@@ -184,12 +184,12 @@ class _AskKeyScreenState extends State<AskKeyScreen> with WidgetsBindingObserver
                     n: 3,
                     tone: tone,
                     title: tr('ارجع إلى هنا والصقه'),
-                    line: tr('يُسأل به Google مرة للتأكد منه، ثم يُحفظ في هاتفك.'),
+                    line: '',
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       if (_busy)
                         const SizedBox(height: 48, child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))))
                       else
-                        SoftButton(label: tr('الصق المفتاح'), icon: Sf.paste_rounded, soft: !_back, height: 48, onTap: _paste),
+                        SoftButton(label: tr('الصق المفتاح'), icon: Sf.paste_rounded, soft: !_back, height: 44, onTap: _paste),
                       if (_err.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 10),
@@ -225,12 +225,24 @@ class _AskKeyScreenState extends State<AskKeyScreen> with WidgetsBindingObserver
                 ]),
               GroupCard(title: tr(k.on ? 'للعلم' : 'اعرف قبل أن تفعّله'), children: [
                 _Note(Sf.lock_rounded, tone, tr('المفتاح يبقى في هاتفك. يذهب مع سؤالك إلى Google وحدها، ولا يصل إلينا، ولا يُسأل به لغيرك.')),
-                _Note(Sf.info_outline_rounded, tone, tr('الأجوبة كما هي: معاني الآيات تُنقل من كتب التفسير، والمساعد لا يفسّر من عنده ولا يفتي.')),
                 _Note(Sf.visibility_rounded, tone, tr('في الحصة المجانية قد تستعمل Google ما تكتبه وأجوبته لتحسين خدماتها، وقد يقرؤه مراجعون عندها. فلا تكتب في سؤالك شيئًا خاصًّا.')),
                 _Note(Sf.person_rounded, tone, tr('Google تشترط أن يكون صاحب المفتاح قد بلغ 18 سنة.')),
-                _Note(Sf.speed_rounded, tone, tr('عدد الأسئلة في اليوم تحدده Google وقد تغيّره، وتراه في صفحة مفتاحك عندها.')),
-                _Note(Sf.schedule_rounded, tone, tr('إذا انتهت حصة مفتاحك في يوم، انتظرت أسئلتك إلى الغد. أسئلة التطبيق المعتادة لا ترجع ما دام مفتاحك هنا.')),
-                _Note(Sf.link_rounded, tone, tr('لإيقاف مفتاحك: احذفه من صفحته عند Google، فيرجع التطبيق بك إلى أسئلته المعتادة.')),
+                if (_more) ...[
+                  _Note(Sf.info_outline_rounded, tone, tr('الأجوبة كما هي: معاني الآيات تُنقل من كتب التفسير، والمساعد لا يفسّر من عنده ولا يفتي.')),
+                  _Note(Sf.speed_rounded, tone, tr('عدد الأسئلة في اليوم تحدده Google وقد تغيّره، وتراه في صفحة مفتاحك عندها.')),
+                  _Note(Sf.schedule_rounded, tone, tr('إذا انتهت حصة مفتاحك في يوم، انتظرت أسئلتك إلى الغد. أسئلة التطبيق المعتادة لا ترجع ما دام مفتاحك هنا.')),
+                  _Note(Sf.link_rounded, tone, tr('لإيقاف مفتاحك: احذفه من صفحته عند Google، فيرجع التطبيق بك إلى أسئلته المعتادة.')),
+                ] else
+                  InkWell(
+                    onTap: () => setState(() => _more = true),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 11, 16, 12),
+                      child: Row(children: [
+                        Expanded(child: Text(tr('المزيد عن المفتاح'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone))),
+                        Icon(Sf.keyboard_arrow_down_rounded, size: 20, color: tone),
+                      ]),
+                    ),
+                  ),
               ]),
               if (k.on)
                 Padding(
@@ -283,7 +295,7 @@ class _Step extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
           width: 28,
@@ -296,9 +308,11 @@ class _Step extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: const EdgeInsets.only(top: 2), child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.4))),
-            const SizedBox(height: 3),
-            Text(line, style: TextStyle(fontSize: 13.5, height: 1.6, color: cs.onSurface.withValues(alpha: 0.64))),
-            if (child != null) ...[const SizedBox(height: 12), child!],
+            if (line.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(line, style: TextStyle(fontSize: 13.5, height: 1.6, color: cs.onSurface.withValues(alpha: 0.64))),
+            ],
+            if (child != null) ...[const SizedBox(height: 10), child!],
           ]),
         ),
       ]),

@@ -17,6 +17,7 @@ import 'about_screen.dart' show ShareAppScreen;
 import 'adhkar.dart';
 import 'mushaf_ayah.dart';
 import 'ask.dart';
+import 'ask_key.dart' show VoiceLines;
 import 'asma.dart';
 import 'ayah_day.dart';
 import 'books.dart';
@@ -187,6 +188,9 @@ class HomeScreen extends StatelessWidget {
                 ),
                 // «وضع الأطفال»: under the tools and over the ayah of the day (asked 2026-12-30)
                 const KidsDoor(),
+                // «وضع الكفيف»: a thin line under the children's card, where the Friday line stood (asked 2027-01-01). The mode
+                // itself is not built yet, so the line says so, and what it will be
+                const _BlindLine(),
                 const _AyahOfDay(),
                 const SectionTitle('سور تُقرأ كثيرًا'),
                 SizedBox(
@@ -872,6 +876,47 @@ class _KhatmaDoor extends StatelessWidget {
         ),
       ),
       foot: foot,
+    );
+  }
+}
+
+/// The thin line of «وضع الكفيف» under the children's card. Until the mode itself is built it says «قريبًا», and a
+/// press tells in a few words what it will be.
+class _BlindLine extends StatelessWidget {
+  const _BlindLine();
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    const tone = Color(0xFF1F8FA6);
+    final ink = dark ? Color.lerp(tone, Colors.white, 0.4)! : tone;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Material(
+        color: tone.withValues(alpha: dark ? 0.22 : 0.10),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (d) => GlassDialog(
+              title: Text(tr('وضع الكفيف')),
+              content: Text(tr('قريبًا إن شاء الله: التطبيق كله بالصوت لمن لا يرى. زر واحد هو الشاشة كلها، يكلّمه التطبيق ويسمع منه، فيقرأ له ويسمّع له ويجيبه.')),
+              actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('حسنًا')))],
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 10, 10),
+            child: Row(children: [
+              VoiceLines(size: 20, color: ink),
+              const SizedBox(width: 10),
+              Expanded(child: Text(tr('وضع الكفيف'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+              Text(tr('قريبًا إن شاء الله'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ink)),
+              const SizedBox(width: 4),
+              FwdIcon(color: ink, size: 18),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

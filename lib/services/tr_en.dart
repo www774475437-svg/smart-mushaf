@@ -3893,4 +3893,9 @@ const Map<String, String> kEnMore = {
   'إلغاء الخطة؟': 'Cancel the plan?',
   'تتوقف هذه الخطة وتذكيرها، وتبدأ خطة جديدة متى شئت.': 'This plan and its reminder stop, and you can start a new plan whenever you like.',
   'ألغِها': 'Cancel it',
+  'ضع مفتاحك المجاني من Google، فتصير أسئلتك على حصتك أنت: أسئلة أكثر في اليوم، وبالنموذج الأقوى أولًا.': 'Put in your free key from Google and your questions count on your own share: more questions a day, with the strongest model first.',
+  'المزيد عن المفتاح': 'More about the key',
+  'وضع الكفيف': 'Blind mode',
+  'قريبًا إن شاء الله: التطبيق كله بالصوت لمن لا يرى. زر واحد هو الشاشة كلها، يكلّمه التطبيق ويسمع منه، فيقرأ له ويسمّع له ويجيبه.': 'Coming soon, in sha Allah: the whole app by voice for those who cannot see. One button that is the whole screen; the app speaks and listens, reads to him, hears his recitation and answers him.',
+  'قناته على تيليجرام': 'His channel on Telegram',
 };

@@ -264,16 +264,16 @@ void main() {
     await shot('page_from_lines');
 
     // the page whole, as long as it is
-    await show(const AskKeyScreen(), const Size(393, 1900));
+    await show(const AskKeyScreen(), const Size(393, 1300));
     for (final s in ['أسئلة أكثر بمفتاحك', 'الطريقة', 'افتح صفحة المفتاح', 'الصق المفتاح', 'اعرف قبل أن تفعّله', 'الاتصال الصوتي']) {
       expect(find.textContaining(s), findsWidgets, reason: s);
     }
     await shot('page');
-    await show(const AskKeyScreen(), const Size(320, 2100), dark: true);
+    await show(const AskKeyScreen(), const Size(320, 1500), dark: true);
     await shot('page_small_dark');
 
     // what was copied is not a key: he is told, and nothing is kept
-    await show(const AskKeyScreen(), const Size(393, 1900));
+    await show(const AskKeyScreen(), const Size(393, 1300));
     clip = 'كلام منسوخ';
     await t.tap(find.text('الصق المفتاح'));
     await go(400);
@@ -315,7 +315,7 @@ void main() {
     AskKey.I.reset();
     AskKey.testBox = {};
     SharedPreferences.setMockInitialValues({'askOwnSeen': true, 'lang': 'en'});
-    await show(const AskKeyScreen(), const Size(393, 1900));
+    await show(const AskKeyScreen(), const Size(393, 1300));
     await shot('page_en');
     AppSettings.I.lang = 'ar';
     AskKey.testClient = null;
