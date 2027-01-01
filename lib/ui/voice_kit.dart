@@ -39,6 +39,97 @@ class VoiceWave extends StatelessWidget {
       );
 }
 
+/// The line of his voice while he recites (asked 2027-01-01, «تطلع وتنزل الأصوات»): thin bars that rise and fall
+/// with what the microphone hears, the newest at the line's start and the older ones sliding away and fading, as in
+/// the phone's own recorder. It moves even in silence, so he sees that he is being heard.
+class VoiceLine extends StatefulWidget {
+  final double height;
+  final Color color;
+
+  /// For the pictures alone: the line as it stands in the middle of a recitation.
+  static bool peek = false;
+  const VoiceLine({super.key, required this.color, this.height = 34});
+  @override
+  State<VoiceLine> createState() => _VoiceLineState();
+}
+
+class _VoiceLineState extends State<VoiceLine> {
+  static const _n = 64;
+  final List<double> _v = List<double>.filled(_n, 0, growable: true);
+  Timer? _t;
+  double _ease = 0;
+  int _k = 0;
+
+  void _push(double x) {
+    _ease += (x - _ease) * 0.6;
+    _k++;
+    // no two bars alike, as no two sounds of a voice are
+    final j = ((_k * 7919) % 97) / 97;
+    _v
+      ..removeAt(0)
+      ..add((_ease * (0.55 + 0.45 * j)).clamp(0.0, 1.0));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (VoiceLine.peek) {
+      for (var i = 0; i < _n; i++) {
+        _push(0.25 + 0.55 * (0.5 + 0.5 * math.sin(i / 3.1)) * (i % 11 < 8 ? 1 : 0.25));
+      }
+      return;
+    }
+    _t = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      if (!mounted) return;
+      setState(() => _push(OfflineAsr.I.level.value));
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: SizedBox(
+          height: widget.height,
+          width: double.infinity,
+          child: CustomPaint(painter: _VoiceLinePainter(List<double>.of(_v), widget.color, Directionality.of(context) == TextDirection.rtl)),
+        ),
+      );
+}
+
+class _VoiceLinePainter extends CustomPainter {
+  final List<double> v;
+  final Color color;
+  final bool rtl;
+  const _VoiceLinePainter(this.v, this.color, this.rtl);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final n = v.length;
+    final step = s.width / n;
+    final bw = math.min(3.2, step * 0.5);
+    final mid = s.height / 2;
+    final p = Paint()..strokeCap = StrokeCap.round;
+    for (var i = 0; i < n; i++) {
+      // the newest stands at the start of the line (the right, in Arabic), the oldest at its end
+      final age = n - 1 - i;
+      final x = rtl ? s.width - (age + 0.5) * step : (age + 0.5) * step;
+      final h = math.max(bw, (0.06 + 0.94 * math.pow(v[i], 0.75)) * s.height);
+      final fade = (1 - age / n);
+      p
+        ..color = color.withValues(alpha: 0.18 + 0.82 * fade * fade)
+        ..strokeWidth = bw;
+      canvas.drawLine(Offset(x, mid - h / 2 + bw / 2), Offset(x, mid + h / 2 - bw / 2), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_VoiceLinePainter o) => true;
+}
+
 /// The round button that hears him: the app's own dark face, a quiet ring that grows with his voice while it listens.
 class MicButton extends StatelessWidget {
   final bool on;
@@ -64,7 +155,12 @@ class MicButton extends StatelessWidget {
               duration: const Duration(milliseconds: 110),
               width: size * (1.06 + (on ? 0.40 * v : 0)),
               height: size * (1.06 + (on ? 0.40 * v : 0)),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: face.withValues(alpha: on ? 0.16 : 0.07)),
+              // a soft glow round it (asked 2027-01-01): quiet at rest, and while it hears him it grows with his voice
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: face.withValues(alpha: on ? 0.16 : 0.07),
+                boxShadow: [BoxShadow(color: (on ? face : (dark ? Colors.white : const Color(0xFF8A5E24))).withValues(alpha: on ? 0.30 + 0.30 * v : 0.16), blurRadius: on ? 22 + 30 * v : 20, spreadRadius: on ? 1 + 7 * v : 0)],
+              ),
             ),
           ),
           Pulse(

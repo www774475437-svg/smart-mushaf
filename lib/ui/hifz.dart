@@ -29,6 +29,7 @@ import 'search.dart';
 import 'stats.dart';
 import 'tasmee.dart';
 import 'tasmee_modes.dart';
+import 'voice_kit.dart';
 
 const _rose = Color(0xFFFF2D55), _blue = Color(0xFF007AFF), _green = Color(0xFF2E9E5B), _amber = Color(0xFFFF9500);
 const _violet = Color(0xFF5856D6), _teal = Color(0xFF1F8FA6), _brown = Color(0xFF8A5E24), _red = Color(0xFFD0483F);
@@ -754,13 +755,12 @@ class _ReciteCard extends StatelessWidget {
               ),
             ]),
           ),
-          const SizedBox(height: 12),
-          SoftButton(
-            label: '${tr('تابع التسميع')} • ${tr('صفحة')} ${ar(page)} • ${surahName(q.surahOfPage(page))}',
-            icon: Sf.mic_rounded,
-            height: 52,
-            onTap: () => _push(context, TasmeeScreen(page: page, autoStart: true)),
-          ),
+          // the round microphone itself, as on the pages of reciting, so the way in is known at a glance
+          Center(child: MicButton(on: false, size: 84, onTap: () => _push(context, TasmeeScreen(page: page, autoStart: true)))),
+          Text('${tr('تابع التسميع')} • ${tr('صفحة')} ${ar(page)} • ${surahName(q.surahOfPage(page))}',
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
+          Text(tr('المس الدائرة واقرأ'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+          const SizedBox(height: 4),
         ]),
       ),
     );

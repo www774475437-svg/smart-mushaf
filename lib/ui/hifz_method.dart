@@ -13,7 +13,7 @@ import '../services/day_store.dart';
 import '../services/notify.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
-import 'browse_kit.dart' show SoftCard, softInk;
+import 'browse_kit.dart' show softInk;
 import 'common.dart';
 import 'mushaf_lines.dart';
 import 'reader.dart' show PaperEdge;
@@ -377,48 +377,49 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
     );
   }
 
-  /// What repeating is set by, in one card: how many times (where he chooses it), and whether the text is hidden.
-  Widget _repBox(int? target) {
-    final soft = softInk(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-      child: SoftCard(
-        radius: 22,
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (target != null) ...[
-            Row(children: [
-              Text(tr('عدد التكرار'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Pills<int>(values: const [15, 20, 30, 40], selected: target, label: ar, onChanged: (v) => _put('repT', v)),
-                  ),
+  /// Under the page and always at hand (asked 2027-01-01, «تكون في الأسفل»): whether the text is hidden, how many
+  /// times (where he chooses it), and the count itself.
+  Widget _repPanel() {
+    final step = _i('step');
+    final pick = step == 4 && s!['again'] != true;
+    final target = _i('repT', step == 4 ? 20 : 10);
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)))),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 2, 12, 0),
+              child: Row(children: [
+                Text(tr('أخفِ النص'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 4),
+                Switch(
+                    value: hideText,
+                    onChanged: (v) => setState(() {
+                          hideText = v;
+                          _peeked.clear();
+                        })),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: pick
+                      ? Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Pills<int>(values: const [15, 20, 30, 40], selected: target, label: ar, onChanged: (v) => _put('repT', v)),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
-              ),
-              const SizedBox(width: 6),
-            ]),
-            Divider(height: 14, color: soft.withValues(alpha: 0.18)),
-          ],
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('أخفِ النص'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.5)),
-                Text(tr('تُخفى الكلمات في أماكنها كما في التسميع، والمس كلمةً لتراها'), style: TextStyle(fontSize: 12, color: soft, height: 1.5)),
               ]),
             ),
-            Switch(
-                value: hideText,
-                onChanged: (v) => setState(() {
-                      hideText = v;
-                      _peeked.clear();
-                    })),
+            _counter('كرّرتُه', 'reps', target, onDone: step == 4 ? () => _put('step', 5) : null),
           ]),
-        ]),
+        ),
       ),
     );
   }
@@ -615,12 +616,10 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           }),
         ];
       case 4:
-        final target = _i('repT', 20);
         return [
           _stepHead(prev == null ? 3 : 5, s!['again'] == true ? 'كرِّر أكثر' : 'كرِّره من حفظك',
               s!['again'] == true ? 'نسبة حفظك ${ar(_i('pct1'))}٪، وما زالت الأخطاء كثيرة. كرِّره عشر مرات ثم سمِّع.' : 'انظر إن احتجت، ثم أخفِ النص وكرِّر حتى يثبت.'),
-          _repBox(s!['again'] != true ? target : null),
-          _counter('كرّرتُه', 'reps', target, onDone: () => _put('step', 5)),
+          if (hideText) Padding(padding: const EdgeInsets.fromLTRB(18, 2, 18, 0), child: Text(tr('الكلمات مغطّاة في أماكنها كما في التسميع. المس كلمةً لتراها.'), style: TextStyle(fontSize: 12, color: softInk(context), height: 1.6))),
           _text(from, to),
         ];
       case 5:
@@ -667,8 +666,6 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
               padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
               child: Text('${tr('تعثّرتَ في')}: ${miss.toSet().take(14).join(' ، ')}', style: TextStyle(fontFamily: quranFont(), fontSize: 18, height: 1.9, color: _red)),
             ),
-          _repBox(null),
-          _counter('كرّرتُه', 'reps', _i('repT', 10)),
           _text(from, to),
           _wide('سمِّعه غيبًا', Sf.mic_rounded, () => _exam(second: true), outline: _i('reps') < _i('repT', 10)),
         ];
@@ -755,6 +752,7 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           : active
               ? ListView(padding: const EdgeInsets.only(bottom: 40), children: _steps())
               : _choose(),
+      bottomNavigationBar: ds.loaded && active && (_i('step') == 4 || _i('step') == 7) ? _repPanel() : null,
     );
   }
 }

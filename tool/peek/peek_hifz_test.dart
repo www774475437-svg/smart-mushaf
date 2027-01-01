@@ -23,6 +23,8 @@ import 'package:smart_mushaf/ui/hifz_voice.dart';
 import 'package:smart_mushaf/ui/memorize.dart';
 import 'package:smart_mushaf/ui/quiz.dart';
 import 'package:smart_mushaf/ui/search.dart';
+import 'package:smart_mushaf/ui/voice_kit.dart';
+import 'package:smart_mushaf/ui/tasmee.dart';
 import 'package:smart_mushaf/ui/tasmee_modes.dart';
 
 void main() {
@@ -161,6 +163,15 @@ void main() {
     await shot('method_repeat_hidden');
     await show('method_repeat_small_dark', const HifzMethodScreen(), const Size(320, 1000), dark: true);
     DayStore.I.hifz = null;
+    // reciting: the line of his voice over the buttons
+    TasmeeScreen.peekOn = true;
+    VoiceLine.peek = true;
+    TasmeeScreen.peekRead = (14, {9}, <int>{});
+    await show('tasmee_wave', const TasmeeScreen(page: 526), const Size(393, 852));
+    await show('tasmee_wave_dark', const TasmeeScreen(page: 526), const Size(393, 852), dark: true);
+    TasmeeScreen.peekOn = false;
+    VoiceLine.peek = false;
+    TasmeeScreen.peekRead = null;
     // the look-alikes read side by side: the gathered ones first
     await show('alike', const AlikeScreen(), const Size(393, 1400));
     await show('alike_small_dark', const AlikeScreen(), const Size(320, 1400), dark: true);

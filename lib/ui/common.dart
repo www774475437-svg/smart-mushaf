@@ -2071,6 +2071,9 @@ class _NavPillState extends State<NavPill> {
                   if (it.$1 == kTabMushaf)
                     // our golden mushaf, a little see-through
                     Opacity(opacity: on ? 0.96 : 0.84, child: Image.asset('assets/images/book_s.png', width: 34, height: 30, fit: BoxFit.contain, filterQuality: FilterQuality.medium))
+                  else if (it.$1 == kTabHifz)
+                    // his own drawing for «سمّع» (2027-01-01): the open book in gold with the voice in green
+                    Opacity(opacity: on ? 1 : 0.88, child: Image.asset('assets/images/samme_s.png', width: 40, height: 28, fit: BoxFit.contain, filterQuality: FilterQuality.medium))
                   else if (it.$1 == kTabDurar)
                     DurarIcon(size: 28, color: on ? tone : idle)
                   else
@@ -2215,7 +2218,11 @@ class _NavPillState extends State<NavPill> {
             ),
           )
         else
-          circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone, mark: selected == kTabUmrah ? KaabaLine(size: 27, color: tone) : null),
+          circle(iconOf(selected), onExpand, 'إظهار الشريط',
+              color: tone,
+              mark: selected == kTabUmrah
+                  ? KaabaLine(size: 27, color: tone)
+                  : (selected == kTabHifz ? Image.asset('assets/images/samme_s.png', width: 36, height: 24, fit: BoxFit.contain, filterQuality: FilterQuality.medium) : null)),
         // «سمّع» has a bar of its own between the two circles, near them and not touching them
         if (widget.onSub != null && !widget.solo && selected == kTabHifz) ...[
           const SizedBox(width: 8),

@@ -2504,6 +2504,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // the line of his voice, while he is heard
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: on && (_offline || TasmeeScreen.peekOn)
+                      ? const Padding(padding: EdgeInsets.fromLTRB(12, 4, 12, 8), child: VoiceLine(color: Color(0xFF2E9E5B), height: 34))
+                      : const SizedBox(width: double.infinity),
+                ),
                 Row(
                   children: [
                     _tile(Sf.restart_alt_rounded, 'إعادة', const Color(0xFF007AFF), () => setState(() {
