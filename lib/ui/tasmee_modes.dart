@@ -413,7 +413,22 @@ class _AlikeScreenState extends State<AlikeScreen> {
   @override
   Widget build(BuildContext context) {
     final q = QuranData.I;
-    final groups = alikeGroups().values.where((v) => v.any((g) => q.ayahs[g].juz == juz)).toList();
+    // what the memorizers themselves find alike comes first (the gathered look-alikes, 2027-01-01), then what begins
+    // with the same three words
+    final groups = <List<int>>[];
+    final seen = <String>{};
+    void add(List<int> v) {
+      if (v.length > 1 && seen.add(([...v]..sort()).join(','))) groups.add(v);
+    }
+
+    final first = q.juzStartG[juz], last = juz < 30 ? q.juzStartG[juz + 1] - 1 : q.ayahs.length - 1;
+    for (var g = first; g <= last; g++) {
+      final h = q.hard[g];
+      if (h != null && h.isNotEmpty) add([g, ...h.take(3)]);
+    }
+    for (final v in alikeGroups().values) {
+      if (v.any((g) => q.ayahs[g].juz == juz)) add(v);
+    }
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('المتشابهات'))),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 20), children: [
@@ -425,11 +440,11 @@ class _AlikeScreenState extends State<AlikeScreen> {
           Text('${ar(groups.length)} ${tr('موضع')}', style: const TextStyle(fontSize: 12.5)),
         ]),
         if (groups.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا متشابهات في هذا الجزء بهذا الضابط.'), textAlign: TextAlign.center)),
-        for (final v in groups.take(40))
+        for (final v in groups.take(60))
           Container(
             margin: const EdgeInsets.only(top: 10),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final g in v) ...[
                 Row(children: [

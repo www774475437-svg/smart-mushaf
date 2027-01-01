@@ -21,6 +21,7 @@ import 'package:smart_mushaf/ui/hifz_voice.dart';
 import 'package:smart_mushaf/ui/memorize.dart';
 import 'package:smart_mushaf/ui/quiz.dart';
 import 'package:smart_mushaf/ui/search.dart';
+import 'package:smart_mushaf/ui/tasmee_modes.dart';
 
 void main() {
   testWidgets('the section of memorizing', (t) async {
@@ -146,8 +147,10 @@ void main() {
     await t.tap(find.text('أخطائي'));
     await t.pump(const Duration(milliseconds: 500));
     must(hifzTab.value == 3, 'a press on «أخطائي» opens it: ${hifzTab.value}');
-    // with no mistakes the page says so, and asks nothing of him
     hifzTab.value = 0;
+    // the look-alikes read side by side: the gathered ones first
+    await show('alike', const AlikeScreen(), const Size(393, 1400));
+    await show('alike_small_dark', const AlikeScreen(), const Size(320, 1400), dark: true);
     await show('review', const HifzReviewScreen(), const Size(393, 1500));
     await show('review_small_dark', const HifzReviewScreen(), const Size(320, 1700), dark: true);
     await show('pick_mine', const HifzPickScreen(), const Size(393, 1900));

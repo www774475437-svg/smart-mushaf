@@ -82,21 +82,11 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         children: children,
       );
 
-  /// Cards two by two, each pair of one height.
+  /// The doors of a page, one wide card under another (he asked for no square cards, 2027-01-01).
   static Widget _grid(List<Widget> tiles) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
         child: Column(children: [
-          for (var i = 0; i < tiles.length; i += 2)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(child: tiles[i]),
-                  const SizedBox(width: 12),
-                  Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
-                ]),
-              ),
-            ),
+          for (final t in tiles) Padding(padding: const EdgeInsets.only(bottom: 10), child: t),
         ]),
       );
 
@@ -114,6 +104,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: test == null ? Sf.today_rounded : Sf.check_circle_rounded,
           tone: _green,
+          art: 'daily',
           title: 'اختبار اليوم',
           line: test == null ? tr('10 أسئلة من حفظك') : '${tr('نتيجتك')} ${ar(test[0])} ${tr('من أصل')} ${ar(test[1])}',
           onTap: () => _push(context, const QuizScreen(kind: 2, limit: 10, daily: true)),
@@ -121,6 +112,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: Sf.flag_rounded,
           tone: _blue,
+          art: 'plan',
           title: 'خطة الحفظ اليومية',
           line: tr(st.hasPlan ? (st.planDoneToday ? 'أتممت ورد الحفظ اليوم' : 'ورد اليوم ينتظرك') : 'مقدار كل يوم، وتذكير في وقته'),
           onTap: () => _push(context, const HifzPlanScreen()),
@@ -135,6 +127,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: Sf.school_rounded,
           tone: _green,
+          art: 'method',
           title: 'طريقة الحفظ',
           line: tr('قراءة فاستماع فتكرار، ثم يسمّع لك التطبيق'),
           onTap: () => _push(context, const HifzMethodScreen()),
@@ -142,6 +135,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: Sf.grid_view_rounded,
           tone: _teal,
+          art: 'map',
           title: 'خريطة الحفظ',
           line: tr('صفحات المصحف بألوان حفظك'),
           onTap: () => _push(context, const HifzMapScreen()),
@@ -181,11 +175,13 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
     final lp = UserStore.I.lastPage.clamp(1, 604);
     return _page(context, 'تسميع', [
       _ReciteCard(page: lp),
+      const SectionTitle('طرق التسميع'),
       _grid([
         if (OfflineAsr.supported)
           _Tile(
             icon: Sf.my_location_rounded,
             tone: _teal,
+            art: 'any',
             title: 'من أي مكان',
             line: tr('اقرأ من أي موضع، فنعرفه ونتابعك'),
             onTap: () => _push(context, const VoiceFindScreen(toTasmee: true)),
@@ -193,6 +189,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: Sf.spatial_audio_off_rounded,
           tone: const Color(0xFFAF52DE),
+          art: 'range',
           title: 'سورة أو جزء',
           line: tr('من أول آية إلى آخر آية، صفحةً بعد صفحة'),
           onTap: () => showTasmeeRangeSheet(context),
@@ -200,13 +197,18 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: Sf.shuffle_rounded,
           tone: _amber,
+          art: 'random',
           title: 'عشوائي من حفظي',
           line: tr('آيات من محفوظك يختارها التطبيق'),
           onTap: () => _ReciteCard.random(context),
         ),
+      ]),
+      const SectionTitle('المزيد'),
+      _grid([
         _Tile(
           icon: Sf.link_rounded,
           tone: _violet,
+          art: 'link',
           title: 'ربط الصفحات',
           line: tr('آخر الصفحة مع أول التي بعدها، حيث يتعثّر الحافظ'),
           onTap: () => _push(context, const PageLinkScreen()),
@@ -214,6 +216,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: Sf.manage_search_rounded,
           tone: _blue,
+          art: 'find',
           title: 'ابحث بصوتك',
           line: tr('اقرأ آية، فنخبرك أين هي'),
           // one place for searching: the search page itself, already listening
@@ -222,6 +225,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: Sf.bar_chart_rounded,
           tone: _brown,
+          art: 'stats',
           title: 'إحصائيات التسميع',
           line: tr('ما سمّعته في أيامك، ومقدار إتقانك'),
           onTap: () => _push(context, const StatsScreen(kind: 1)),
@@ -262,11 +266,33 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           ]),
         ),
       ),
+      // the look-alike ayahs, a part of their own: read side by side, then tested
+      const SectionTitle('المتشابهات'),
+      _grid([
+        _Tile(
+          icon: Sf.compare_arrows_rounded,
+          tone: _amber,
+          art: 'alike',
+          title: 'تصفّح المتشابهات',
+          line: tr('آيتان متشابهتان معًا، والفرق بينهما بلون'),
+          onTap: () => _push(context, const AlikeScreen()),
+        ),
+        _Tile(
+          icon: kLookAlike.icon,
+          tone: kLookAlike.tone,
+          art: 'alikeq',
+          title: 'اختبار المتشابهات',
+          line: tr('الآيات التي يشتبه بعضها ببعض، مع بيان الفرق'),
+          onTap: () => _push(context, const QuizScreen(kind: 1)),
+        ),
+      ]),
+      const SectionTitle('اختبارات الحفظ'),
       _grid([
         if (OfflineAsr.supported)
           _Tile(
             icon: Sf.record_voice_over_rounded,
             tone: _rose,
+            art: 'voiceq',
             title: 'أكمل بصوتك',
             line: tr('يظهر أول الآية، وتكملها بصوتك من حفظك'),
             onTap: () => _push(context, const VoiceQuizScreen()),
@@ -274,20 +300,15 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: kLookHifz.icon,
           tone: kLookHifz.tone,
+          art: 'hifzq',
           title: 'اختبار الحفظ',
           line: tr('ثمانية أنواع: التالية والسابقة والكلمة الناقصة والترتيب وبدايات الصفحات والأجزاء'),
           onTap: () => _push(context, const QuizScreen(kind: 2)),
         ),
         _Tile(
-          icon: kLookAlike.icon,
-          tone: kLookAlike.tone,
-          title: 'المتشابهات',
-          line: tr('الآيات التي يشتبه بعضها ببعض، مع بيان الفرق'),
-          onTap: () => _push(context, const QuizScreen(kind: 1)),
-        ),
-        _Tile(
           icon: kLookComplete.icon,
           tone: kLookComplete.tone,
+          art: 'complete',
           title: 'أكمل الآية',
           line: tr('اختر تكملة الآية أو الآية التي بعدها'),
           onTap: () => _push(context, const QuizScreen(kind: 0)),
@@ -295,6 +316,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: kLookFirst.icon,
           tone: kLookFirst.tone,
+          art: 'first',
           title: 'أول الآية',
           line: tr('يظهر أول الآية وتكملها في نفسك ثم تكشفها'),
           onTap: () => _push(context, const FirstWordsScreen()),
@@ -302,6 +324,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         _Tile(
           icon: Sf.fact_check_rounded,
           tone: _brown,
+          art: 'juz',
           title: 'اختبار الجزء',
           line: tr('خمسة مواضع متفرقة من جزء، كأنك أمام لجنة'),
           onTap: () => _push(context, const JuzExamScreen()),
@@ -346,6 +369,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
             _Tile(
               icon: Sf.mic_rounded,
               tone: _rose,
+              art: 'wrongv',
               title: 'راجعها بصوتك',
               line: tr('تُخفى الآية وتقرؤها من حفظك'),
               onTap: () => _push(context, VoiceQuizScreen(mistakes: [for (final m in st.mistakes.take(10)) m.g])),
@@ -353,6 +377,7 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           _Tile(
             icon: Sf.fact_check_rounded,
             tone: _red,
+            art: 'wrongq',
             title: 'أسئلة أخطائي',
             line: tr('ما أخطأت فيه يعود أسئلةً حتى تتقنه'),
             onTap: () => _push(context, const QuizScreen(kind: 3)),
@@ -742,30 +767,144 @@ class _ReciteCard extends StatelessWidget {
   }
 }
 
-/// A half-width door, large and in its own colour: its mark full, its name, and a line or two under it.
+/// A door of «سمّع»: a slim wide card in its own colour. At its start stands a small picture of the page it leads
+/// to (a leaf with its words as short bars, what is hidden grey and what matters in the colour, and under it the
+/// round mark of what is done there: the microphone, a question…), so the door is known at a glance for what it is
+/// (asked 2027-01-01: no square cards, shapes instead, «حتى يعرف ما هي»). Then its name and a line, and the way in.
 class _Tile extends StatelessWidget {
   final IconData icon;
   final Color tone;
   final String title, line;
   final VoidCallback onTap;
-  const _Tile({required this.icon, required this.tone, required this.title, required this.line, required this.onTap});
+
+  /// Which small picture stands at its start; with none, the mark alone in its colour.
+  final String art;
+  const _Tile({required this.icon, required this.tone, required this.title, required this.line, required this.onTap, this.art = ''});
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        child: SoftCard(
-          tint: tone,
-          radius: 24,
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 13),
-          onTap: onTap,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TintSquare(icon, tone, size: 50, full: true),
-            const SizedBox(height: 11),
-            FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(tr(title), maxLines: 1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5))),
-            const SizedBox(height: 2),
-            Text(line, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    return Semantics(
+      button: true,
+      child: SoftCard(
+        tint: tone,
+        radius: 22,
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: Stack(children: [
+          PositionedDirectional(
+            end: -34,
+            top: -40,
+            child: IgnorePointer(child: Container(width: 112, height: 112, decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withValues(alpha: dark ? 0.12 : 0.07)))),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 8, 10),
+            child: Row(children: [
+              SizedBox(width: 66, child: Center(child: _Mini(art, tone, icon))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(tr(title), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5)),
+                  Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.55)),
+                ]),
+              ),
+              const SizedBox(width: 4),
+              FwdIcon(color: softInk(context)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The small picture at the start of a door. A leaf: rows of short bars, each a word (1 a word in the colour, 2 a
+/// word in red, 0 a word hidden); under the leaf, the round mark of what is done on that page.
+class _Mini extends StatelessWidget {
+  final String kind;
+  final Color tone;
+  final IconData icon;
+  const _Mini(this.kind, this.tone, this.icon);
+
+  /// For each picture: the rows of its leaf as (width, colour) of every bar, and whether the round mark under it is
+  /// the dark round of the microphone (true) or the door's own mark in its colour.
+  static const Map<String, (List<List<(double, int)>>, bool)> _leaf = {
+    'voiceq': ([[(11, 1), (15, 0), (10, 0)], [(18, 0), (13, 0)]], true),
+    'any': ([[(10, 0), (13, 1), (11, 1)], [(15, 1), (10, 0)]], true),
+    'range': ([[(8, 1), (26, 0)], [(8, 1), (20, 0)], [(8, 1), (24, 0)]], true),
+    'random': ([[(14, 0), (10, 0)], [(9, 1), (17, 1)], [(18, 0), (8, 0)]], false),
+    'link': ([[(16, 0), (10, 1)], [(11, 1), (16, 0)]], false),
+    'find': ([[(34, 1)], [(20, 0), (12, 0)]], true),
+    'alike': ([[(11, 0), (11, 0), (10, 2)], [(11, 0), (11, 0), (10, 1)]], false),
+    'alikeq': ([[(11, 0), (11, 0), (10, 2)], [(11, 0), (11, 0), (10, 1)]], false),
+    'hifzq': ([[(7, 0), (24, 0)], [(7, 1), (24, 1)], [(7, 0), (24, 0)]], false),
+    'complete': ([[(13, 1), (11, 1), (9, 1)], [(16, 0), (12, 0)]], false),
+    'first': ([[(12, 1), (14, 0), (9, 0)], [(20, 0), (11, 0)]], false),
+    'juz': ([[(6, 1), (6, 0), (6, 1), (6, 0), (6, 1)], [(36, 0)]], true),
+    'daily': ([[(7, 1), (24, 0)], [(7, 1), (20, 0)], [(7, 0), (24, 0)]], false),
+    'plan': ([[(24, 1), (8, 0)], [(16, 0), (14, 0)]], false),
+    'method': ([[(7, 1), (22, 0)], [(7, 1), (16, 0)], [(7, 1), (24, 0)]], false),
+    'wrongv': ([[(12, 0), (10, 2), (11, 0)], [(16, 0), (12, 0)]], true),
+    'wrongq': ([[(12, 0), (10, 2), (11, 0)], [(14, 2), (14, 0)]], false),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final face = dark ? const Color(0xFF26262A) : Colors.white;
+    final grey = (dark ? Colors.white : Colors.black).withValues(alpha: dark ? 0.20 : 0.12);
+    final ink = dark ? Color.lerp(tone, Colors.white, 0.25)! : tone;
+    Widget round(IconData i, Color c, [double d = 23]) => Container(
+          width: d,
+          height: d,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c, border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.25 : 0.9), width: 1.4)),
+          child: Icon(i, size: d * 0.56, color: Colors.white),
+        );
+    Widget paper(Widget child) => Container(
+          padding: const EdgeInsets.fromLTRB(5, 5, 5, 5),
+          decoration: BoxDecoration(
+            color: face,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: tone.withValues(alpha: dark ? 0.45 : 0.30)),
+            boxShadow: dark ? null : [BoxShadow(color: tone.withValues(alpha: 0.14), blurRadius: 5, offset: const Offset(0, 2))],
+          ),
+          child: child,
+        );
+    // the numbers of a reciter's days, as a small chart
+    if (kind == 'stats') {
+      return paper(Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (final h in const [10.0, 18.0, 13.0, 26.0, 20.0])
+          Container(width: 6, height: h, margin: const EdgeInsets.symmetric(horizontal: 1.6), decoration: BoxDecoration(color: h > 17 ? ink : ink.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(2))),
+      ]));
+    }
+    // the pages of the mushaf in the colours of his memorizing
+    if (kind == 'map') {
+      return paper(Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var r = 0; r < 3; r++)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var c = 0; c < 5; c++)
+              Container(width: 7, height: 7, margin: const EdgeInsets.all(1.3), decoration: BoxDecoration(color: (r * 5 + c) % 4 == 3 ? grey : ink.withValues(alpha: (r * 5 + c) % 3 == 0 ? 1 : 0.5), borderRadius: BorderRadius.circular(2))),
           ]),
-        ),
-      );
+      ]));
+    }
+    final spec = _leaf[kind];
+    if (spec == null) return TintSquare(icon, tone, size: 48, full: true);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      paper(Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final row in spec.$1)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final (w, c) in row)
+              Container(
+                width: w,
+                height: 5,
+                margin: const EdgeInsets.symmetric(horizontal: 1.5, vertical: 2),
+                decoration: BoxDecoration(color: c == 1 ? ink : (c == 2 ? _red : grey), borderRadius: BorderRadius.circular(3)),
+              ),
+          ]),
+      ])),
+      // the mark stands half on the leaf, as the round of the microphone stands under the ayah on its page
+      Transform.translate(offset: const Offset(0, -5), child: round(spec.$2 ? Sf.mic_rounded : icon, spec.$2 ? (dark ? const Color(0xFF3A3632) : const Color(0xFF2A2622)) : tone)),
+    ]);
+  }
 }
 
 /// «تقدّمي»: the last seven days, the days in a row, how much of the round is behind him, and the way to the numbers.

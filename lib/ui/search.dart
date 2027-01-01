@@ -922,34 +922,32 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   /// While he is heard: which ear listens, how loud he comes, and the way to stop.
+  /// While he is heard: one slim line (asked 2027-01-01), the wave of his voice, what is listened for, and «إيقاف».
+  /// The field over it already says what to do.
   Widget _voiceStrip() {
-    final soft = softInk(context);
     const tone = Color(0xFFC0503E);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: SoftCard(
-        radius: 22,
+        radius: 26,
         tint: tone,
-        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            if (_own) const VoiceWave(color: tone, height: 24, width: 30) else const Icon(Sf.mic_rounded, color: tone, size: 24),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr(_ear == 0 ? 'اقرأ من أي آية' : 'قل ما تبحث عنه'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
-                Text(tr(_ear == 0 ? 'تكفي ثلاث كلمات. يسمعك التطبيق على جوالك، بلا إنترنت.' : 'اسم سورة أو كتاب أو قارئ أو موضوع.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
-              ]),
-            ),
-            TextButton(onPressed: _stopVoice, child: Text(tr('إيقاف'), style: const TextStyle(fontWeight: FontWeight.w800, color: tone))),
-          ]),
-          if (OfflineAsr.supported) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Pills<int>(values: const [0, 1], selected: _ear, label: (v) => tr(v == 0 ? 'آية أقرؤها' : 'كلام آخر'), onChanged: _setEar),
-            ),
-          ],
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 4),
+        child: Row(children: [
+          if (_own) const VoiceWave(color: tone, height: 22, width: 28) else const Icon(Sf.mic_rounded, color: tone, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OfflineAsr.supported
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Pills<int>(values: const [0, 1], selected: _ear, label: (v) => tr(v == 0 ? 'آية أقرؤها' : 'كلام آخر'), onChanged: _setEar),
+                    ),
+                  )
+                : Text(tr('قل ما تبحث عنه'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+          ),
+          TextButton(onPressed: _stopVoice, child: Text(tr('إيقاف'), style: const TextStyle(fontWeight: FontWeight.w800, color: tone))),
         ]),
       ),
     );

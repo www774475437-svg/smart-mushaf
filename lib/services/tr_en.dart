@@ -3592,4 +3592,8 @@ const Map<String, String> kEnMore = {
   'أذكار المساء': 'Evening adhkar',
   'أطفئه وأشعله لتغيير الوقت': 'turn it off and on to change the time',
   'الصلاة، والأذكار، والختمة، والحفظ والمراجعة': 'Prayer, adhkar, khatma, memorization and review',
+  'تصفّح المتشابهات': 'Browse look-alike ayahs',
+  'اختبارات الحفظ': 'Memorization tests',
+  'طرق التسميع': 'Ways to recite',
+  'اختبار المتشابهات': 'Look-alikes test',
 };

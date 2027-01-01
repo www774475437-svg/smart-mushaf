@@ -88,6 +88,9 @@ class _VoiceFindScreenState extends State<VoiceFindScreen> {
     final all = '$_done $t'.trim();
     if (fin) _done = all;
     final ws = [for (final w in all.split(' ')) if (normalizeAr(w).isNotEmpty) normalizeAr(w)];
+    // a letter or two out of the room's own sound is not his voice: nothing is written for it (as in the search)
+    final letters = ws.fold<int>(0, (n, w) => n + w.length);
+    if (letters < 3 || (ws.length == 1 && letters < 4 && !fin)) return;
     setState(() => heard = all);
     if (ws.length < 3) return;
     final h = quranLocator().find(ws, minWords: 3, minLetters: 10);
