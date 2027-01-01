@@ -4,13 +4,13 @@ import 'package:in_app_review/in_app_review.dart';
 import 'settings.dart';
 
 /// The phone's own «do you enjoy the app?» card with its five marks (drawn by Apple or Google, not
-/// by the app). Never on the first day, when he has not tried the app yet. Once a day has passed it waits
-/// for the first thing he completes (a page recited well, a wird, a surah memorized, the remembrances) and
-/// comes just after it; should nothing be completed that day, it comes on the next. Then after two weeks,
-/// then after a month, and after that once a month, each in the same way. The phone itself decides at last
+/// by the app). The first asking comes once two days of use have passed, at his next opening or just after
+/// something he completes, whichever is first. Then after two weeks, then after a month, and after that once
+/// a month: each of these waits for the first thing he completes (a page recited well, a wird, a surah
+/// memorized, the remembrances), and comes a day later should nothing be completed. The phone itself decides at last
 /// whether to show it (Apple: three times a year at most), and it never shows in TestFlight.
 class RateAsk {
-  static const _steps = [1, 14, 30];
+  static const _steps = [2, 14, 30];
   static const _day = 86400000;
 
   /// Whether the children's road holds the phone: a child is never asked.
@@ -25,7 +25,8 @@ class RateAsk {
     _soon = Timer(const Duration(milliseconds: 2600), () => _ask(false));
   }
 
-  /// A while after the app has opened: he is asked if a whole day more went by with nothing completed.
+  /// A while after the app has opened: the first asking if its two days have passed, and a later one if a
+  /// whole day more went by with nothing completed.
   static Future<void> maybe() async {
     final st = AppSettings.I;
     if (st.numOf('rvFirst') == 0) {
@@ -33,7 +34,7 @@ class RateAsk {
       st.putNum('rvFirst', DateTime.now().millisecondsSinceEpoch ~/ 1000);
       return;
     }
-    // The first asking used to wait three days. From this version it comes after one, and whoever
+    // The first asking used to wait three days. It now comes after two, and whoever
     // already has the app is asked once anew, the next time he opens it.
     if (st.numOf('rvV2') == 0) {
       st.putNum('rvV2', 1);
@@ -48,7 +49,7 @@ class RateAsk {
     if (first == 0 || child()) return false;
     final step = st.numOf('rvStep');
     final days = step < _steps.length ? _steps[step] : _steps.last + 30 * (step - _steps.length + 1);
-    return now - first * 1000 >= (days + (opening ? 1 : 0)) * _day;
+    return now - first * 1000 >= (days + (opening && step > 0 ? 1 : 0)) * _day;
   }
 
   static Future<void> _ask(bool opening) async {

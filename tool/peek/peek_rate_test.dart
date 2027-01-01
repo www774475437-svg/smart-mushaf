@@ -6,8 +6,8 @@ import 'package:smart_mushaf/services/rate_ask.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 
-/// When the phone's rating card is asked for: never on the first day, after a completed thing once a day has
-/// passed, and on the day after that when nothing was completed.
+/// When the phone's rating card is asked for: never in the first two days, then at once on opening or after a
+/// completed thing, whichever is first.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   var asked = 0;
@@ -33,23 +33,21 @@ void main() {
 
   test('before the settings are read nothing breaks', () => RateAsk.joy());
 
-  test('the first day: never', () async {
+  test('the first two days: never', () async {
     await begin(-1);
     await RateAsk.maybe(); // the first opening of all
     RateAsk.joy();
     await wait();
     expect(asked, 0);
-    await begin(0.9);
+    await begin(1.9);
     await RateAsk.maybe();
     RateAsk.joy();
     await wait();
     expect(asked, 0);
   });
 
-  test('a day passed: after a completed thing, once', () async {
-    await begin(1.1);
-    await RateAsk.maybe(); // opening alone does not ask yet
-    expect(asked, 0);
+  test('two days passed: after a completed thing, once', () async {
+    await begin(2.1);
     UserStore.I.setPlan(startPage: 1, per: 2);
     UserStore.I.planDone();
     expect(asked, 0, reason: 'a moment is left for his own word');
@@ -61,7 +59,7 @@ void main() {
     expect(asked, 1);
   });
 
-  test('nothing completed: the next day, on opening', () async {
+  test('two days passed: on opening, with nothing completed', () async {
     await begin(2.1);
     await RateAsk.maybe();
     expect(asked, 1);
@@ -84,11 +82,11 @@ void main() {
   });
 
   test('a khatma day and a surah memorized are such things; taking them back is not', () async {
-    await begin(1.5);
+    await begin(2.5);
     UserStore.I.toggleMemorized(112);
     await wait();
     expect(asked, 1);
-    await begin(1.5);
+    await begin(2.5);
     UserStore.I.memorized.add(113);
     UserStore.I.toggleMemorized(113);
     await wait();
