@@ -34,8 +34,7 @@ class DayStore extends ChangeNotifier {
   /// 1 Monday … 7 Sunday; 0 none. A rest day does not break the run of days.
   int restDay = 0;
   bool evening = true;
-  // one who starts now reads the tafsir that is inside the app; one who chose another, or began before, keeps his own
-  String tafsirId = 'muyassar';
+  String tafsirId = 'saadi';
   int tafsirG = 0;
 
   /// The page being memorized now, and the pages finished before it.
@@ -51,7 +50,7 @@ class DayStore extends ChangeNotifier {
       done = {for (final e in (m['done'] as Map? ?? const {}).entries) '${e.key}': List<String>.from(e.value as List)};
       restDay = (m['rest'] as num?)?.toInt() ?? 0;
       evening = m['eve'] != false;
-      tafsirId = '${m['tid'] ?? (m.isEmpty ? 'muyassar' : 'saadi')}';
+      tafsirId = '${m['tid'] ?? 'saadi'}';
       tafsirG = (m['tg'] as num?)?.toInt() ?? 0;
       hifz = m['hifz'] == null ? null : Map<String, dynamic>.from(m['hifz'] as Map);
       hifzDone = [for (final e in (m['hd'] as List? ?? const [])) Map<String, dynamic>.from(e as Map)];

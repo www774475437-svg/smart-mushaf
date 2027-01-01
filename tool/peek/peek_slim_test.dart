@@ -28,7 +28,7 @@ Future<void> _font(String family, List<String> files) async {
 }
 
 void main() {
-  testWidgets('only al-Muyassar inside the app', (t) async {
+  testWidgets('al-Muyassar and as-Saadi inside the app', (t) async {
     SharedPreferences.setMockInitialValues({});
     final bm = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     bm.allMessagesHandler = (channel, handler, message) {
@@ -88,17 +88,18 @@ void main() {
       expect(t.takeException(), isNull, reason: name);
     }
 
-    // the app as it is built now: only «الميسر» inside, the other seven read from the net or brought whole
+    // the app as it is built (tool/slim_assets.py): «الميسر» and «السعدي» inside, the other six read from the net or brought whole
     await t.runAsync(() => TafsirService.I.init());
-    TafsirService.I.bundledIds = {'muyassar'};
+    TafsirService.I.bundledIds = {'muyassar', 'saadi'};
     expect(TafsirService.I.byId('muyassar').bundled, isTrue);
-    expect(TafsirService.I.byId('saadi').bundled, isFalse);
+    expect(TafsirService.I.byId('saadi').bundled, isTrue);
+    expect(TafsirService.I.byId('ibnkathir').bundled, isFalse);
     for (final x in kTafsirs) {
-      if (x.id != 'muyassar') expect(kTafsirMb[x.id], isNotNull, reason: 'the size of ${x.id} is said before it is brought');
+      if (!x.bundled) expect(kTafsirMb[x.id], isNotNull, reason: 'the size of ${x.id} is said before it is brought');
     }
-    // one who starts now reads the tafsir that is inside the app
+    // the day's tafsir is one that is inside the app
     await t.runAsync(() => DayStore.I.load());
-    expect(DayStore.I.tafsirId, 'muyassar');
+    expect(TafsirService.I.byId(DayStore.I.tafsirId).bundled, isTrue);
     st.face = 0;
     await shot('slim_tafsirs_wait', const TafsirsScreen(), h: 1500);
     for (var i = 0; i < 6; i++) {
@@ -106,9 +107,10 @@ void main() {
       await t.pump(const Duration(milliseconds: 200));
     }
     await shot('slim_tafsirs', const TafsirsScreen(), h: 1500);
-    expect(find.textContaining('داخل التطبيق'), findsOneWidget, reason: 'one tafsir alone is inside');
+    expect(find.textContaining('داخل التطبيق'), findsNWidgets(2), reason: 'two tafsirs are inside');
     expect(find.textContaining('تنزيله 9 ميغا'), findsNWidgets(2));
-    expect(find.textContaining('تنزيله 1.5 ميغا'), findsOneWidget);
+    expect(find.textContaining('تنزيله 1.5 ميغا'), findsNothing);
+    expect(find.textContaining('تنزيله 5 ميغا'), findsOneWidget);
     expect(find.text('أشهر التفاسير'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 2));

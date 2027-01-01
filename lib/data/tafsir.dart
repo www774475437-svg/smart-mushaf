@@ -36,8 +36,8 @@ const List<TafsirSource> kTafsirs = [
   TafsirSource('waseet', 'التفسير الوسيط', 'محمد سيد طنطاوي', cloud: 'ar.waseet', qcom: 93),
 ];
 
-/// How much of the net each of the app's own tafsirs takes when it is brought whole to the phone (MB). Only «الميسر»
-/// is inside the app (asked 2027-01-01, to make the app smaller); the others are read from the net or brought whole.
+/// How much of the net each of the app's own tafsirs takes when it is brought whole to the phone (MB). «الميسر» and
+/// «السعدي» are inside the app (tool/slim_assets.py); the others are read from the net or brought whole.
 const Map<String, double> kTafsirMb = {'saadi': 1.5, 'ibnkathir': 9, 'tabari': 9, 'baghawi': 2, 'qurtubi': 5, 'jalalayn': 0.5, 'waseet': 4.5};
 
 const String kLibraryUrl = 'https://raw.githubusercontent.com/www774475437-svg/smart-mushaf/library';

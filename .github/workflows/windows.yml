@@ -34,11 +34,6 @@ jobs:
         shell: bash
         run: python tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && cp tool/data/layout1.json.gz assets/data/layout1.json.gz && bash tool/get_adhan.sh
 
-      # only «الميسر» goes inside the app (asked 2027-01-01); the others are put back after the build, for the cache
-      - name: Keep one tafsir inside the app
-        shell: bash
-        run: python tool/slim_tafsirs.py out
-
       - name: Put the fast recitation model inside the app
         shell: bash
         run: |
@@ -86,8 +81,3 @@ jobs:
           name: نسخة ويندوز
           files: Tibyan-Quran-Windows-*.zip
           make_latest: false
-
-      - name: Put the other tafsirs back for the cache
-        if: always()
-        shell: bash
-        run: python tool/slim_tafsirs.py back

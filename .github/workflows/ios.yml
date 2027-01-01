@@ -47,10 +47,6 @@ jobs:
       - name: Download Quran data and fonts
         run: python3 tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && cp tool/data/layout1.json.gz assets/data/layout1.json.gz && bash tool/get_adhan.sh
 
-      # only «الميسر» goes inside the app (asked 2027-01-01); the others are put back after the build, for the cache
-      - name: Keep one tafsir inside the app
-        run: python3 tool/slim_tafsirs.py out
-
       - name: Clean the page fonts for Apple's font check
         run: |
           python3 -m pip install -q --user --break-system-packages fonttools || python3 -m pip install -q fonttools
@@ -195,7 +191,3 @@ jobs:
           if codesign -d --entitlements - "$RUNNER_TEMP"/chk/Payload/*.app 2>/dev/null | grep -q applesignin; then echo "SIWA OK"; else echo "SIWA MISSING"; exit 1; fi
           ls -la build/ipa
           xcrun altool --upload-app -f build/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-
-      - name: Put the other tafsirs back for the cache
-        if: always()
-        run: python3 tool/slim_tafsirs.py back

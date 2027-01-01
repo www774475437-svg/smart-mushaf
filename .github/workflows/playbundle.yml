@@ -47,10 +47,6 @@ jobs:
       - name: Download Quran data and fonts
         run: python3 tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && cp tool/data/layout1.json.gz assets/data/layout1.json.gz && bash tool/get_adhan.sh
 
-      # only «الميسر» goes inside the app (asked 2027-01-01); the others are put back after the build, for the cache
-      - name: Keep one tafsir inside the app
-        run: python3 tool/slim_tafsirs.py out
-
       - name: Put the fast recitation model inside the app
         run: |
           B=https://github.com/www774475437-svg/smart-mushaf-store/releases/download
@@ -121,7 +117,3 @@ jobs:
           name: نسخة جوجل بلاي (AAB)
           files: tibyan-quran-*.aab
           make_latest: false
-
-      - name: Put the other tafsirs back for the cache
-        if: always()
-        run: python3 tool/slim_tafsirs.py back
