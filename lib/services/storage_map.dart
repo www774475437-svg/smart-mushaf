@@ -91,6 +91,8 @@ String keyOfFile(String root, String p) {
         return 'app:asr';
       case 'asr':
         return 'model:base';
+      case 'mistakes':
+        return 'mine'; // his own voice at his mistakes: it goes from «أخطائي»
       case 'kids_voice_v1':
         return 'kids';
       case 'kalima2':

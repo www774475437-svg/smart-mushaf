@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
 import 'glass_sheet.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../demo.dart' show Demo;
@@ -17,6 +18,8 @@ import '../services/umrah_pts.dart';
 import '../services/use_time.dart';
 import '../services/audio.dart';
 import '../services/settings.dart';
+import '../services/hifz_store.dart';
+import '../services/mistake_clips.dart';
 import '../services/offline_asr.dart';
 import '../services/mutashabih.dart';
 import '../services/recite_matcher.dart';
@@ -31,6 +34,7 @@ import 'mushaf_lines.dart';
 import 'page_flick.dart';
 import 'reader.dart' show PaperEdge;
 import 'tasmee_modes.dart';
+import 'voice_kit.dart';
 
 typedef _W = MWord;
 
@@ -67,8 +71,12 @@ class TasmeeScreen extends StatefulWidget implements WholePage, TurnsPages {
 
   /// Opened from the mushaf's own page: leaving it, the mushaf stands at the page he ended at.
   final bool fromMushaf;
+
+  /// Found by his voice (VoiceFindScreen): he is already reciting, the microphone is open, and this is the run of
+  /// words that told where he is. The page opens with them read, and goes on hearing him.
+  final LocHit? found;
   const TasmeeScreen(
-      {super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false, this.verseTabs = false, this.fromMushaf = false, this.onePage = false});
+      {super.key, required this.page, this.follow = false, this.fromG, this.toG, this.rangeName, this.autoStart = false, this.verseTabs = false, this.fromMushaf = false, this.onePage = false, this.found});
 
   /// The page he ended at, told to the mushaf under this one as he leaves.
   static final ValueNotifier<int?> left = ValueNotifier<int?>(null);
@@ -314,6 +322,13 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   bool _prompting = false; // the reciter is reading the ayah he stopped at
   DateTime _began = DateTime.now();
 
+  /// The sound of the stretches in which a word went wrong, for each ayah, until the page is counted.
+  final Map<int, Uint8List> _wrongAt = {};
+
+  /// «أول حرف»: the letter the next word begins with, shown for a moment.
+  String? _letter;
+  Timer? _letterT;
+
   final Set<int> _slipsTold = {};
   void _newSession() {
     _kept.clear();
@@ -365,11 +380,13 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       }
       heard = [for (final w in words.sublist((idx - 6).clamp(0, idx), idx)) w.norm].join(' ');
     }
+    final hit = widget.found;
+    if (hit != null) _standAt(hit);
     for (final k in const ['ctc', 'pro', 'fc', 'base', 'tiny']) {
       OfflineAsr.I.installed(k).then((v) {
         if (mounted && v) setState(() => _have.add(k));
         // the model that comes with the app is ready: begin, unless the first-time tips are showing
-        if (mounted && v && k == 'ctc' && _begins && !on && _tour < 0 && _offline) _toggle();
+        if (mounted && v && k == 'ctc' && hit == null && _begins && !on && _tour < 0 && _offline) _toggle();
       });
     }
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -388,7 +405,39 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     });
   }
 
-  Future<void> _getModel(String k) async {
+  /// Stands where his voice was found, with the words that told it already read, and goes on hearing him.
+  void _standAt(LocHit hit) {
+    var e = _wordOf(hit.endG, hit.endPos);
+    if (e < 0) e = words.length;
+    var s = _wordOf(hit.g, hit.pos);
+    if (s < 0 || s > e || !words.any((w) => w.g == hit.g)) s = 0;
+    for (var k = 0; k < e; k++) {
+      state[words[k].key] = k < s ? 5 : 1;
+    }
+    idx = e;
+    _first = s;
+    if (s < words.length) _startKey = words[s].key;
+    _begun = true;
+    _rebase();
+    _have.add(OfflineAsr.I.kind);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_tour >= 0) {
+        // he is in the middle of reciting: the first tips are for another time
+        setState(() => _tour = -1);
+      }
+      UserStore.I.setLastPage(page);
+      if (idx >= words.length && words.isNotEmpty) {
+        on = true;
+        _pageDone();
+      } else {
+        _listen();
+      }
+    });
+  }
+
+  /// [join]: the model comes as the second listener, and the one he recites with stays as he chose it.
+  Future<void> _getModel(String k, {bool join = false}) async {
     if (_dl != null) return;
     setState(() {
       _dl = 0;
@@ -400,8 +449,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       });
       if (mounted) {
         setState(() => _have.add(k));
-        AppSettings.I.tasModel = k;
-        toast(context, tr('صار التسميع يعمل بلا إنترنت'));
+        if (!join) AppSettings.I.tasModel = k;
+        toast(context, tr(join ? 'صار نموذجان يسمعانك معًا' : 'صار التسميع يعمل بلا إنترنت'));
       }
     } catch (_) {
       if (mounted) toast(context, tr('تعذّر التحميل، تأكد من الإنترنت وأعد المحاولة (يكمل من حيث توقف)'));
@@ -418,6 +467,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     on = false;
     _tick?.cancel();
     _buzz?.cancel();
+    _letterT?.cancel();
     _pc.dispose();
     _stt.cancel();
     OfflineAsr.I.close().then((_) {
@@ -698,10 +748,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     if (_offline) {
       heard = '';
       _done = '';
-      if (OfflineAsr.I.running) return; // the microphone is already open: go on with the new page
-      _leadKey = idx < words.length ? words[idx].key : null;
-      await OfflineAsr.I.use(_kind);
-      final e = await OfflineAsr.I.start((t, fin, faint) {
+      void hear(String t, bool fin, bool faint) {
         if (!mounted || !on) return;
         // no voice in it: a whisper counts when its words are the very words expected; the room's own sound
         // never does, and nothing of it is shown
@@ -713,9 +760,23 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         if (fin) _done = heard;
         _quiet = !fin;
         final raw = heard.split(' ').where((w) => normalizeAr(w).isNotEmpty).toList();
+        // what the second listener wrote of the stretch that has just ended, and its sound
+        _second = fin ? OfflineAsr.I.second : null;
+        _pcm = fin ? OfflineAsr.I.pcm : null;
         _consume(raw.map(normalizeAr).toList(), raw);
+        _second = null;
+        _pcm = null;
         _quiet = false;
-      });
+      }
+
+      if (OfflineAsr.I.running) {
+        // the microphone is already open: go on with the new page
+        OfflineAsr.I.handTo(hear);
+        return;
+      }
+      _leadKey = idx < words.length ? words[idx].key : null;
+      await OfflineAsr.I.use(_kind);
+      final e = await OfflineAsr.I.start(hear);
       if (e != null && mounted) {
         on = false;
         setState(() {
@@ -775,6 +836,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     );
   }
 
+  String? _second;
+  Uint8List? _pcm;
+
   void _consume(List<String> heardWords, [List<String>? raw]) {
     if (heardWords.length < _from) {
       // the engine started a new transcript
@@ -823,7 +887,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     // the isti'adha and the basmala said before going on (a new surah in the middle of the page)
     // are not laid on the page: the ayah after them is followed at once
     final open = idx < words.length && words[idx].norm != 'بسم' && words[idx].norm != 'اعوذ' ? openerLen(heardWords, _from) : 0;
-    final out = matchRecitation(
+    var out = matchRecitation(
       words: words,
       heard: heardWords,
       raw: raw,
@@ -838,6 +902,29 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       fresh: !_begun && !widget.follow,
       lead: _leadKey,
     );
+    final two = _second;
+    if (settle && !widget.follow && two != null && two.trim().isNotEmpty) {
+      final r2 = two.split(' ').where((w) => normalizeAr(w).isNotEmpty).toList();
+      final h2 = r2.map(normalizeAr).toList();
+      out = secondOpinion(
+          out,
+          matchRecitation(
+            words: words,
+            heard: h2,
+            raw: r2,
+            from: open == 0 ? 0 : openerLen(h2, 0),
+            baseIdx: _baseIdx,
+            baseState: _baseState,
+            strict: AppSettings.I.tasStrict,
+            tashkeel: AppSettings.I.tasTashkeel,
+            junk: _peak > _junk ? _peak : _junk,
+            seen: _seen,
+            fresh: !_begun,
+            lead: _leadKey,
+          ),
+          _baseIdx,
+          words);
+    }
     final i = out.idx;
     final st = out.state;
     if (out.said.isNotEmpty) _said.addAll(out.said);
@@ -937,6 +1024,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         idx = k;
         _held = key;
         break;
+      }
+    }
+    final snd = _pcm;
+    if (settle && snd != null && !widget.follow) {
+      // the words that went wrong in this very stretch: its sound is kept with their ayah
+      for (var k = (_baseIdx - 14).clamp(0, idx); k < idx; k++) {
+        final v = state[words[k].key];
+        if ((v == 2 || v == 4) && _baseState[words[k].key] != v) _wrongAt[words[k].g] = snd;
       }
     }
     final red = state.values.where((v) => v == 2).length;
@@ -1172,6 +1267,48 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     if (idx >= words.length) _pageDone();
   }
 
+  /// «أول حرف»: the letter the next word begins with, and no more of it. It is not counted against him.
+  void _firstLetter() {
+    if (idx >= words.length) return;
+    final w = words[idx].text;
+    final m = RegExp('[\u0621-\u064A\u0671]').firstMatch(w);
+    if (m == null) return _hint();
+    _letterT?.cancel();
+    setState(() => _letter = m[0] == 'ٱ' ? 'ا' : m[0]);
+    _lastProg = DateTime.now();
+    _letterT = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _letter = null);
+    });
+  }
+
+  /// «تخطَّ الآية»: what is left of the ayah he is at is left, coloured as jumped over, and he goes on from the next.
+  void _skipAyah() {
+    if (idx >= words.length) return;
+    final g = words[idx].g;
+    HapticFeedback.selectionClick();
+    setState(() {
+      while (idx < words.length && words[idx].g == g) {
+        state[words[idx].key] = 6;
+        idx++;
+      }
+      _skipped++;
+      _held = null;
+      _jumped = false;
+    });
+    _lastProg = DateTime.now();
+    _from = _lastLen;
+    _junk = _peak = 0;
+    _rebase();
+    if (idx >= words.length) _pageDone();
+  }
+
+  /// «تخطَّها»: stopped at a word he cannot bring, he is shown it and goes on.
+  void _passHeld() {
+    final key = _held;
+    setState(() => _held = null);
+    if (key != null && idx < words.length && words[idx].key == key) _hint();
+  }
+
   void _saveMistakes() {
     if (widget.follow) return;
     final by = <int, List<String>>{};
@@ -1189,6 +1326,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       kinds[g] = (kinds[g] ?? 0) | 16;
     }
     by.forEach((g, l) => UserStore.I.addMistake(g, l, kinds: kinds[g] ?? 0));
+    for (final e in _wrongAt.entries) {
+      if (by.containsKey(e.key)) MistakeClips.I.keep(e.key, e.value);
+    }
+    _wrongAt.clear();
   }
 
   void _pageDone() {
@@ -1204,6 +1345,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final wrong = state.values.where((v) => v == 2 || v == 3 || v == 4 || v == 6).length;
     _saveMistakes();
     _bank();
+    // a page said mostly right counts in the round of review of «حفظي»
+    if (words.where((w) => state[w.key] == 1 || state[w.key] == 4).length * 2 >= words.length) HifzStore.I.reviewed(page);
     UserStore.I.setPageStatus(page, wrong == 0 ? 1 : (wrong <= 3 ? 2 : 3));
     UserStore.I.logTasmee(wrong);
     _rangeWrong += wrong;
@@ -1407,7 +1550,36 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     ),
                   ]),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
+                // three results, each by itself: what he remembers, how he says it, and how freely
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(children: [
+                    for (final t in [
+                      ('الحفظ', 100 - ((red + skip) * 100 / all).ceil(), const Color(0xFF6A4BC4)),
+                      ('التشكيل', 100 - (tk * 100 / math.max(1, ok + tk)).ceil(), Colors.blue.shade700),
+                      ('بلا تذكير', 100 - (hint * 100 / all).ceil(), Colors.orange.shade800),
+                    ])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            Row(children: [
+                              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(tr(t.$1), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.75))))),
+                              const SizedBox(width: 4),
+                              Text('${ar(t.$2.clamp(0, 100))}٪', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: t.$3)),
+                            ]),
+                            const SizedBox(height: 5),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(value: t.$2.clamp(0, 100) / 100, minHeight: 5, color: t.$3, backgroundColor: t.$3.withValues(alpha: 0.15)),
+                            ),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 14),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(children: [
@@ -1429,7 +1601,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         Container(
                           padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
                           decoration: BoxDecoration(border: n == 0 ? null : Border(top: BorderSide(color: ink.withValues(alpha: 0.08)))),
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Container(
                               margin: const EdgeInsets.only(top: 7, left: 8),
                               constraints: const BoxConstraints(minWidth: 30),
@@ -1453,6 +1626,25 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                                 decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(5)),
                                 child: Text('تكرّر ${ar(again[g]!)}', style: TextStyle(fontSize: 11, color: Colors.orange.shade900, fontWeight: FontWeight.w800)),
                               ),
+                          ]),
+                          // his own voice at it, and the ayah by the reciter to compare with (the microphone is closed then)
+                          if (onward == null)
+                            ListenableBuilder(
+                              listenable: MistakeClips.I,
+                              builder: (context, _) => !MistakeClips.I.has(g)
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Row(children: [
+                                        Expanded(child: ClipBar(g)),
+                                        IconButton(
+                                            tooltip: tr('استمع للآية'),
+                                            visualDensity: VisualDensity.compact,
+                                            onPressed: () => hearAyah(context, g),
+                                            icon: Icon(Sf.volume_up_rounded, size: 21, color: brownOf(context))),
+                                      ]),
+                                    ),
+                            ),
                           ]),
                         ),
                     ]),
@@ -1641,6 +1833,25 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           style: const TextStyle(fontSize: 12, color: Colors.grey)),
                     ),
                   ),
+                  SwitchListTile(
+                      dense: true,
+                      title: Text(tr('ألوان التجويد في الصفحة')),
+                      subtitle: Text(tr('الكلمة التي تقرؤها صحيحة تظهر بألوان أحكامها • تُجلب الصفحة الملوّنة من الشبكة أول مرة ثم تبقى'), style: const TextStyle(fontSize: 11.5)),
+                      value: a.tasTaj,
+                      onChanged: (v) {
+                        set(() => a.tasTaj = v);
+                        setState(() {});
+                      }),
+                  SwitchListTile(
+                      dense: true,
+                      title: Text(tr('احفظ صوتي عند الخطأ')),
+                      subtitle: Text(tr('مقطع قصير تسمعه في «أخطائي» • يبقى في هاتفك وحده ولا يُرسل • إيقافه يحذف المقاطع المحفوظة'), style: const TextStyle(fontSize: 11.5)),
+                      value: a.tasClips,
+                      onChanged: (v) {
+                        set(() => a.tasClips = v);
+                        // turned off: what was kept of his voice goes with it
+                        if (!v) MistakeClips.I.clear();
+                      }),
                   head('إظهار أول كلمة مكتوبة عند التوقف'),
                   chips([for (final h in hints) h == 0 ? 'بدون' : 'بعد ${ar(h)} ثوانٍ'], hints.indexOf(a.tasWordSecs).clamp(0, hints.length - 1), (i) => a.tasWordSecs = hints[i]),
                   head('الملقّن'),
@@ -1755,6 +1966,24 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       setState(() {});
                     }),
                   if (OfflineAsr.supported && a.tasOffline) ...[
+                    head('نموذجان يسمعانك معًا'),
+                    SwitchListTile(
+                        dense: true,
+                        title: Text(tr('لا تُحسب الكلمة خطأً حتى يتفق النموذجان')),
+                        subtitle: Text(
+                            tr(_have.contains('pro')
+                                ? '«الفوري» و«الفوري برو» يسمعانك معًا، فتقلّ الأخطاء التي لم تقع منك'
+                                : 'يحتاج تنزيل «الفوري برو» مرة واحدة (19 م.ب)، ثم يعمل بلا إنترنت'),
+                            style: const TextStyle(fontSize: 11.5)),
+                        value: a.tasDuo && _have.contains('pro'),
+                        onChanged: (v) {
+                          set(() => a.tasDuo = v);
+                          _stopAll();
+                          if (v && !_have.contains('pro')) {
+                            Navigator.pop(c);
+                            _getModel('pro', join: true);
+                          }
+                        }),
                     head('نموذج الصوت'),
                     // the two older checking models are offered only to those who already have them
                     () {
@@ -1961,6 +2190,26 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 const Icon(Sf.mic_rounded, size: 18, color: Color(0xFFC62828)),
                 const SizedBox(width: 8),
                 Flexible(child: Text(tr('أعد القراءة من الكلمة الحمراء'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+                const SizedBox(width: 10),
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _passHeld,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Text(tr('تخطَّ الكلمة'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFFC62828))),
+                  ),
+                ),
+              ]),
+            ),
+          if (_letter != null && on)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(color: const Color(0xFFFF9500).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(tr('الكلمة التالية تبدأ بحرف'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 10),
+                Text(_letter!, style: const TextStyle(fontFamily: 'UthmanicHafs', fontSize: 24, height: 1.5, color: Color(0xFFB26A00))),
               ]),
             ),
           if (_jumped && on && _slipTo == null)
@@ -2141,7 +2390,44 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 ]),
               );
             }),
-          if (!widget.follow)
+          // while he recites: the helps, each one press away; before that, the prompter and how it works
+          if (!widget.follow && on)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+              child: Glass(
+                radius: 22,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 3, 4, 3),
+                  child: Row(children: [
+                    for (final h in <(IconData, String, VoidCallback?)>[
+                      (Sf.text_fields_rounded, 'أول حرف', _firstLetter),
+                      (Sf.record_voice_over_rounded, 'لقّنّي الآية', _prompting ? null : () => _prompt()),
+                      (Sf.redo_rounded, 'تخطَّ الآية', _skipAyah),
+                    ])
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: h.$3,
+                          child: SizedBox(
+                            height: 38,
+                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Icon(h.$1, size: 17, color: brownOf(context)),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(tr(h.$2), maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink.withValues(alpha: h.$3 == null ? 0.4 : 1))),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+          if (!widget.follow && !on)
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
               child: Glass(
@@ -2225,6 +2511,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                               Icon(on ? Sf.stop_rounded : Sf.mic_rounded, color: on || !isDark(context) ? Colors.white : Colors.black, size: 24),
                               const SizedBox(width: 8),
+                              if (on && _offline) ...[const VoiceWave(color: Colors.white), const SizedBox(width: 8)],
                               Flexible(
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,

@@ -425,6 +425,16 @@ class MajlisCloud extends ChangeNotifier {
   Future<void> setHidePay(bool v) => _db.collection('config').doc('majlis').set({'hidePay': v}, SetOptions(merge: true));
   Future<void> setOpen(bool v) => _db.collection('config').doc('majlis').set({'open': v}, SetOptions(merge: true));
   Future<void> setShown(bool v) => _db.collection('config').doc('majlis').set({'shown': v}, SetOptions(merge: true));
+  /// The bar's two switches, for every phone (read with the rest of this record when the app opens).
+  Future<bool> setBar({bool? majlis, bool? prizes}) async {
+    try {
+      await _db.collection('config').doc('majlis').set({if (majlis != null) 'barMajlis': majlis, if (prizes != null) 'barPrizes': prizes}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> setPrice(double v) => _db.collection('config').doc('majlis').set({'price': v == v.roundToDouble() ? v.round() : v}, SetOptions(merge: true));
   Future<void> setSoloPrice(double v) => _db.collection('config').doc('majlis').set({'price1': v == v.roundToDouble() ? v.round() : v}, SetOptions(merge: true));
   Future<void> setTiers(List<double> v) => _db.collection('config').doc('majlis').set({'tiers': v}, SetOptions(merge: true));

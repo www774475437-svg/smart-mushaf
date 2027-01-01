@@ -440,6 +440,33 @@ MatchOut matchRecitation({
   return MatchOut(idx, st, idx > baseIdx ? 0 : junk, false, said);
 }
 
+/// The same stretch of recitation, written down by two listeners that were taught apart. A word is called a mistake
+/// only when both of them missed it: what one garbled the other usually heard. The vowels are the second one's to
+/// judge (it alone writes them), and only on a word that the first heard as well.
+MatchOut secondOpinion(MatchOut a, MatchOut b, int baseIdx, List<MWord> words) {
+  if (b.idx <= baseIdx) return a;
+  if (a.idx <= baseIdx) return b;
+  final st = Map<String, int>.of(a.state);
+  final said = Map<String, String>.of(a.said);
+  for (var k = baseIdx; k < a.idx || k < b.idx; k++) {
+    final key = words[k].key;
+    final x = k < a.idx ? a.state[key] : null, y = k < b.idx ? b.state[key] : null;
+    if (x == null) {
+      // the first stopped before this word: the second goes on
+      if (y != null) st[key] = y;
+      if (b.said[key] != null) said[key] = b.said[key]!;
+    } else if (x == 2 && (y == 1 || y == 4)) {
+      st[key] = y!;
+      said.remove(key);
+      if (y == 4 && b.said[key] != null) said[key] = b.said[key]!;
+    } else if (x == 1 && y == 4) {
+      st[key] = 4;
+      if (b.said[key] != null) said[key] = b.said[key]!;
+    }
+  }
+  return MatchOut(a.idx > b.idx ? a.idx : b.idx, st, 0, false, said);
+}
+
 /// Where on the page he began (or went on) when it is not the word he is expected at: the
 /// beginning of a later ayah that the heard words open with. Null when none clearly fits, or when
 /// the expected place fits as well. [need]: the share of the heard letters that must agree.

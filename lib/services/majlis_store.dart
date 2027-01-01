@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ui/common.dart' show barExtra;
+
 /// Whether the «المقرأة» tab shows in the bottom bar on this phone.
 final ValueNotifier<bool> majlisVisible = ValueNotifier(true);
 
@@ -343,6 +345,7 @@ class MajlisStore extends ChangeNotifier {
     pmLocked = p.getBool('majlisPmLock') ?? false;
     rulesOk = p.getBool('majlisRules') ?? false;
     remoteOn = p.getBool('majlisRemote') ?? true;
+    barExtra.value = (p.getBool('barMajlis') ?? false, p.getBool('barPrizes') ?? true);
     try {
       blocks = _maps(jsonDecode(p.getString('majlisBlocks') ?? '[]'));
     } catch (_) {}
@@ -402,10 +405,21 @@ class MajlisStore extends ChangeNotifier {
       final f = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['fields'] as Map? ?? const {};
       remoteOn = (f['shown'] as Map?)?['booleanValue'] != false;
       _p?.setBool('majlisRemote', remoteOn);
+      // the bar's two switches: «المقرأة» is out of the bar until he puts it there, «الجوائز» in it until he takes it out
+      _setBar((f['barMajlis'] as Map?)?['booleanValue'] == true, (f['barPrizes'] as Map?)?['booleanValue'] != false);
       _syncVisible();
       notifyListeners();
     } catch (_) {}
   }
+
+  void _setBar(bool majlis, bool prizes) {
+    barExtra.value = (majlis, prizes);
+    _p?.setBool('barMajlis', majlis);
+    _p?.setBool('barPrizes', prizes);
+  }
+
+  /// The developer puts «المقرأة» and «الجوائز» in the bar or takes them out, on this phone at once.
+  void setBar({bool? majlis, bool? prizes}) => _setBar(majlis ?? barExtra.value.$1, prizes ?? barExtra.value.$2);
 
   /// The developer shows or hides «المقرأة» for everyone (he and the subscribers always see it).
   void setShownForAll(bool v) {

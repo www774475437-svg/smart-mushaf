@@ -7,7 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../ui/common.dart' show rootTab, kTabBrowse, kTabListen, kTabMajlis, kTabLibrary, kTabSettings, kTabMushaf, kTabDurar;
+import '../ui/common.dart' show rootTab, kTabBrowse, kTabListen, kTabMajlis, kTabLibrary, kTabSettings, kTabMushaf, kTabDurar, kTabHifz;
 import 'err_log.dart';
 import 'settings.dart' show AppSettings;
 
@@ -111,7 +111,7 @@ class Lite {
   }
 
   static String _tabName() {
-    const names = {kTabBrowse: 'تصفح', kTabListen: 'استمع', kTabMajlis: 'المقرأة', kTabLibrary: 'المكتبة', kTabSettings: 'الإعدادات', kTabMushaf: 'المصحف', kTabDurar: 'درر'};
+    const names = {kTabBrowse: 'تصفح', kTabListen: 'استمع', kTabMajlis: 'المقرأة', kTabLibrary: 'المكتبة', kTabSettings: 'الإعدادات', kTabMushaf: 'المصحف', kTabDurar: 'درر', kTabHifz: 'سمّع'};
     final n = names[rootTab.value];
     return n == null ? 'الصفحات الرئيسية' : 'قسم «$n»';
   }

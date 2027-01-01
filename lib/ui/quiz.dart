@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 
 import '../data/quran.dart';
 import '../data/surah_names.dart';
+import '../services/hifz_store.dart';
 import '../services/store.dart';
+import 'glass_sheet.dart' as gs;
 import 'browse_kit.dart';
 import 'common.dart';
 import 'reader.dart';
@@ -38,7 +40,13 @@ const List<String> kQuizTypes = [
 /// test with every kind of question, 3: questions made from the user's own mistakes.
 class QuizScreen extends StatefulWidget {
   final int kind;
-  const QuizScreen({super.key, required this.kind});
+
+  /// The test ends after this many questions and shows its result (0: it goes on as long as he likes).
+  final int limit;
+
+  /// «اختبار اليوم»: its result is kept with the day.
+  final bool daily;
+  const QuizScreen({super.key, required this.kind, this.limit = 0, this.daily = false});
   @override
   State<QuizScreen> createState() => _QuizScreenState();
 }
@@ -51,7 +59,7 @@ class _QuizScreenState extends State<QuizScreen> {
   _Question? cur;
   int? chosen;
   int right = 0, total = 0;
-  bool _started = false;
+  bool _started = false, _ended = false;
   int _askedG = -1;
   int type = 0; // kind 2: which kind of question, 0 for all
 
@@ -75,6 +83,8 @@ class _QuizScreenState extends State<QuizScreen> {
     for (final p in st.pageStatus.keys) {
       if (p >= 1 && p <= 604) out.addAll(q.pageAyahs[p]);
     }
+    // and what he chose in «محفوظي», by quarter
+    out.addAll(HifzStore.I.known());
     return out.toList()..sort();
   }
 
@@ -93,6 +103,7 @@ class _QuizScreenState extends State<QuizScreen> {
     }
     right = 0;
     total = 0;
+    _ended = false;
     _next();
   }
 
@@ -300,6 +311,12 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   void _next() {
+    if (widget.limit > 0 && total >= widget.limit) {
+      _ended = true;
+      if (widget.daily) HifzStore.I.testDone(right, total);
+      if (_started && mounted) setState(() {});
+      return;
+    }
     _Question? n;
     if (pool.isNotEmpty) {
       for (var i = 0; i < 300 && n == null; i++) {
@@ -344,6 +361,72 @@ class _QuizScreenState extends State<QuizScreen> {
     }
   }
 
+  /// The ayah beside the ayahs that look like it, each with what is not in the others coloured.
+  void _explain(int g) {
+    final q = QuranData.I;
+    final me = q.norm[g];
+    final gs0 = [g, ...[for (final x in q.similar[g] ?? const <int>[]) if (q.norm[x] != me) x].take(2)];
+    gs.showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.8),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 16), children: [
+            Center(child: Text(tr('الفرق بين المتشابهات'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            const SizedBox(height: 4),
+            Center(child: Text(tr('الكلمات الحمراء هي ما تنفرد به كل آية'), style: TextStyle(fontSize: 12.5, color: softInk(c)))),
+            for (final x in gs0) ...[
+              const SizedBox(height: 12),
+              Text(q.ayahs[x].ref, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brownOf(c))),
+              Builder(builder: (_) {
+                final shown = q.ayahs[x].text.split(' ').where((w) => w.isNotEmpty).toList(), clean = q.cleanWords(x);
+                final others = {for (final o in gs0) if (o != x) ...q.cleanWords(o)};
+                final same = shown.length == clean.length;
+                return Text.rich(
+                  TextSpan(children: [
+                    for (var i = 0; i < shown.length; i++)
+                      TextSpan(text: '${shown[i]} ', style: same && !others.contains(clean[i]) ? const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w700) : null),
+                  ]),
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(fontFamily: quranFont(), fontSize: 21, height: 2.0),
+                );
+              }),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _endCard(Color good, Color tone) {
+    final pct = total == 0 ? 0 : (right * 100 / total).round();
+    return SoftCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 16),
+      child: Column(children: [
+        ProgressRing(
+          value: pct / 100,
+          size: 112,
+          stroke: 9,
+          color: pct >= 80 ? good : const Color(0xFFE08A1E),
+          alive: false,
+          child: Text('${ar(pct)}%', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800)),
+        ),
+        const SizedBox(height: 14),
+        Text('${tr('أصبت في')} ${ar(right)} ${tr('من أصل')} ${ar(total)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(tr(right == total ? 'بارك الله في حفظك.' : 'ما أخطأت فيه صار من «أسئلة أخطائي» حتى تتقنه.'),
+            textAlign: TextAlign.center, style: TextStyle(color: softInk(context), height: 1.8)),
+        const SizedBox(height: 16),
+        SoftButton(label: tr(widget.daily ? 'أعد الاختبار' : 'اختبار جديد'), icon: Sf.refresh_rounded, height: 50, onTap: () => setState(_rebuild)),
+        const SizedBox(height: 8),
+        SoftButton(soft: true, label: tr('تم'), icon: Sf.check_rounded, height: 50, onTap: () => Navigator.of(context).maybePop()),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -370,7 +453,7 @@ class _QuizScreenState extends State<QuizScreen> {
         );
     return Scaffold(
       appBar: GlassAppBar(
-        title: Text(const ['اختبار أكمل الآية', 'اختبار المتشابهات', 'اختبار الحفظ', 'أسئلة أخطائي'][widget.kind]),
+        title: Text(widget.daily ? tr('اختبار اليوم') : const ['اختبار أكمل الآية', 'اختبار المتشابهات', 'اختبار الحفظ', 'أسئلة أخطائي'][widget.kind]),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, barRoom(context) + 10),
@@ -457,7 +540,9 @@ class _QuizScreenState extends State<QuizScreen> {
               ),
             ),
           const SizedBox(height: 14),
-          if (c == null)
+          if (_ended)
+            _endCard(good, tone)
+          else if (c == null)
             SoftCard(
               padding: const EdgeInsets.all(26),
               child: Text(
@@ -475,7 +560,7 @@ class _QuizScreenState extends State<QuizScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(color: tone.withValues(alpha: dark ? 0.2 : 0.12), borderRadius: BorderRadius.circular(30)),
-                child: Text('السؤال ${ar(total + (chosen == null ? 1 : 0))}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tone)),
+                child: Text('السؤال ${ar(total + (chosen == null ? 1 : 0))}${widget.limit > 0 ? ' ${tr('من أصل')} ${ar(widget.limit)}' : ''}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tone)),
               ),
               const SizedBox(width: 10),
               Expanded(child: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, height: 1.6))),
@@ -541,8 +626,24 @@ class _QuizScreenState extends State<QuizScreen> {
                   );
                 }),
               ),
+            if (chosen == null)
+              Center(
+                child: TextButton(
+                  onPressed: () => _pick(-1),
+                  child: Text(tr('لا أعرف'), style: TextStyle(fontWeight: FontWeight.w800, color: soft)),
+                ),
+              ),
             if (chosen != null) ...[
               const SizedBox(height: 4),
+              if ([for (final x in q.similar[c.g] ?? const <int>[]) if (q.norm[x] != q.norm[c.g]) x].isNotEmpty)
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => _explain(c.g),
+                    style: TextButton.styleFrom(foregroundColor: tone),
+                    icon: const Icon(Sf.difference_rounded, size: 19),
+                    label: Text(tr('اشرح الفرق بينها وبين متشابهها'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                ),
               Text(
                 '${chosen == c.correct ? 'أحسنت' : 'الجواب الصحيح ملوّن بالأخضر'} • ${q.ayahs[c.g].ref}',
                 textAlign: TextAlign.center,
@@ -565,7 +666,7 @@ class _QuizScreenState extends State<QuizScreen> {
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                       onPressed: _next,
                       icon: const Icon(Sf.arrow_back_rounded),
-                      label: Text(tr('السؤال التالي')),
+                      label: Text(tr(widget.limit > 0 && total >= widget.limit ? 'النتيجة' : 'السؤال التالي')),
                     ),
                   ),
                 ],

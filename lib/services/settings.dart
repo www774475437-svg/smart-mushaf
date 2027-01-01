@@ -98,6 +98,22 @@ class AppSettings extends ChangeNotifier {
   bool get tasTashkeel => _p.getBool('tasTashkeel') ?? true;
   set tasTashkeel(bool v) => _set('tasTashkeel', v);
 
+  /// The page he recites keeps the colours of tajweed (asked 2027-01-01: coloured from the start).
+  bool get tasTaj => _p.getBool('tasTaj') ?? true;
+  set tasTaj(bool v) => _set('tasTaj', v);
+
+  /// Two listeners judge together, where both are on the phone.
+  bool get tasDuo => _p.getBool('tasDuo') ?? true;
+  set tasDuo(bool v) => _set('tasDuo', v);
+
+  /// A mistake is kept with his own voice at it (on this phone alone).
+  bool get tasClips => _p.getBool('tasClips') ?? true;
+  set tasClips(bool v) => _set('tasClips', v);
+
+  /// A whole surah recited goes on into the next one by itself.
+  bool get tasSard => _p.getBool('tasSard') ?? false;
+  set tasSard(bool v) => _set('tasSard', v);
+
   /// Stay at a mistaken word until it is read right (off unless he turns it on).
   bool get tasHold => _p.getBool('tasHold') ?? false;
   set tasHold(bool v) => _set('tasHold', v);

@@ -6,6 +6,10 @@ import '../services/mic_once.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
+import '../services/mistake_clips.dart';
+import '../services/offline_asr.dart';
+import 'hifz_voice.dart';
+import 'voice_kit.dart';
 import '../services/store.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -276,10 +280,12 @@ class _MistakesTabState extends State<_MistakesTab> {
   Widget build(BuildContext context) {
     final brown = brownOf(context);
     return ListenableBuilder(
-      listenable: UserStore.I,
+      listenable: Listenable.merge([UserStore.I, MistakeClips.I]),
       builder: (context, _) {
         final all = UserStore.I.mistakes;
         final q = QuranData.I;
+        // by his own voice and the app's own model where the phone has it; the older way elsewhere
+        Widget voice(List<int> gs) => OfflineAsr.supported ? VoiceQuizScreen(mistakes: gs) : VoiceTestScreen(fromG: 0, toG: 0, list: gs);
         if (all.isEmpty) {
           return Center(
             child: Padding(
@@ -376,8 +382,7 @@ class _MistakesTabState extends State<_MistakesTab> {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: sorted.map((m) => m.g).toList()))),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => voice(sorted.map((m) => m.g).toList()))),
                         icon: const Icon(Sf.mic_rounded, size: 20),
                         label: FittedBox(
                             fit: BoxFit.scaleDown, child: Text(tr('راجعها بالتسميع'), style: TextStyle(fontWeight: FontWeight.w800))),
@@ -463,13 +468,46 @@ class _MistakesTabState extends State<_MistakesTab> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 13, color: softInk(context), height: 1.6)),
                         ),
+                      // how near it is to leaving: three right answers in a row, each a filled mark
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(children: [
+                          for (var i = 0; i < Mistake.enough; i++)
+                            Container(
+                              width: 26,
+                              height: 5,
+                              margin: const EdgeInsetsDirectional.only(end: 5),
+                              decoration: BoxDecoration(color: i < m.right ? const Color(0xFF2E9E5B) : softInk(context).withValues(alpha: 0.28), borderRadius: BorderRadius.circular(3)),
+                            ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                                m.right == 0 ? tr('تُحذف بعد 3 إجابات صحيحة متتالية') : '${tr('أصبت')} ${ar(m.right)} ${tr('من أصل')} ${ar(Mistake.enough)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11.5, color: softInk(context), fontWeight: FontWeight.w600)),
+                          ),
+                        ]),
+                      ),
+                      // his own voice at it, when it was kept, and the ayah by the reciter to compare with
+                      if (MistakeClips.I.has(m.g))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Row(children: [
+                            Expanded(child: ClipBar(m.g)),
+                            IconButton(
+                                tooltip: tr('استمع للآية'),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => hearAyah(context, m.g),
+                                icon: Icon(Sf.volume_up_rounded, size: 21, color: brown)),
+                          ]),
+                        ),
                       const SizedBox(height: 2),
                       Row(children: [
                         Expanded(
                           child: TextButton.icon(
                             style: TextButton.styleFrom(foregroundColor: brown, padding: EdgeInsets.zero),
-                            onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => VoiceTestScreen(fromG: 0, toG: 0, list: [m.g]))),
+                            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => voice([m.g]))),
                             icon: const Icon(Sf.mic_rounded, size: 18),
                             label: Text(tr('سمّعها'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),

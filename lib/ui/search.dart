@@ -16,6 +16,10 @@ import '../data/tafsir.dart';
 import '../data/topics.dart';
 import '../demo.dart';
 import '../services/ask.dart';
+import '../services/audio.dart';
+import '../services/offline_asr.dart';
+import '../services/recite_ear.dart';
+import '../services/recite_matcher.dart';
 import '../services/kalima.dart';
 import '../services/settings.dart';
 import 'adhkar.dart' show DhikrScreen;
@@ -27,6 +31,8 @@ import 'fiqh_book.dart';
 import 'gharib_sheet.dart';
 import 'glass_sheet.dart';
 import 'kalima.dart';
+import 'tasmee.dart';
+import 'voice_kit.dart';
 import 'kutub.dart';
 import 'library.dart' show BookCover, KitabBook, bookNameAndEdition, Shelf, ShelfBook, shelfCoverWidth, SmallShelf;
 import 'listen.dart' show ReciterMark;
@@ -99,7 +105,12 @@ class DropRoute<T> extends MaterialPageRoute<T> {
 /// kind shows its first results in a group of its own, and what was searched is marked in them. Before anything is
 /// written: the books, the juz's and what is read most.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  /// Opened already listening («ابحث بصوتك»).
+  final bool voice;
+  const SearchScreen({super.key, this.voice = false});
+
+  /// For the picture tests alone: the page as it stands while listening (1) or after an ayah was found (2).
+  static int peek = 0;
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
@@ -128,6 +139,15 @@ class _SearchScreenState extends State<SearchScreen> {
   final SpeechToText _stt = SpeechToText();
   bool _sttReady = false, listening = false;
 
+  /// Searching by voice has two ears. The app's own (0) knows the Quran and nothing else, needs no internet, and finds
+  /// an ayah from three of its words; the phone's (1) hears any speech: the name of a book, a reciter, a subject.
+  int _ear = OfflineAsr.supported ? 0 : 1;
+  bool _own = false, _ownUsed = false;
+  String _said = '';
+
+  /// The place found by the recited words: shown first, above everything else.
+  LocHit? _hit;
+
   @override
   void initState() {
     super.initState();
@@ -140,24 +160,106 @@ class _SearchScreenState extends State<SearchScreen> {
       AdhkarData.I.load();
       if (kKalimaOn) KalimaStore.I.load();
       Reciters.I.loadTimed();
+      if (widget.voice && mounted) _voice();
     });
+    if (SearchScreen.peek == 1) {
+      listening = _own = true;
+    } else if (SearchScreen.peek == 2) {
+      final g = QuranData.I.surahStart[67] + 1;
+      _hit = LocHit(g, 0, g, 3, 4);
+      _c.text = QuranData.I.cleanWords(g).take(7).join(' ');
+      WidgetsBinding.instance.addPostFrameCallback((_) => _find());
+    }
   }
 
   @override
   void dispose() {
     _deb?.cancel();
     _stt.cancel();
+    if (_ownUsed) OfflineAsr.I.close();
     _c.dispose();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  Future<void> _stopVoice() async {
+    if (_own) {
+      _own = false;
+      await OfflineAsr.I.pause();
+      if (mounted) setState(() => listening = false);
+    } else {
+      await _stt.stop();
+    }
+  }
+
+  /// The app's own ear: he recites, the words come into the box as they are heard, and the ayah is found.
+  Future<bool> _hearAyah() async {
+    final k = await earModel();
+    if (k == null || !mounted) return false;
+    FocusScope.of(context).unfocus();
+    await AudioCtl.I.stop();
+    await OfflineAsr.I.use(k);
+    _ownUsed = true;
+    _said = '';
+    final e = await OfflineAsr.I.start(_heard);
+    if (!mounted) return true;
+    if (e != null) {
+      toast(context, e);
+      return true;
+    }
+    setState(() {
+      listening = true;
+      _own = true;
+      _hit = null;
+    });
+    return true;
+  }
+
+  void _heard(String t, bool fin, bool faint) {
+    if (!mounted || !_own || faint) return;
+    final all = '$_said $t'.trim();
+    if (fin) _said = all;
+    if (all.isEmpty) return;
+    final ws = [for (final w in all.split(' ')) if (normalizeAr(w).isNotEmpty) normalizeAr(w)];
+    final h = ws.length >= 3 ? quranLocator().find(ws, minWords: 3, minLetters: 10) : null;
+    if (h != null) {
+      // found: the ayah's own words go into the box, so everything about it comes under it
+      HapticFeedback.mediumImpact();
+      _own = false;
+      OfflineAsr.I.pause();
+      _hit = h;
+      listening = false;
+      _c.text = QuranData.I.cleanWords(h.g).take(7).join(' ');
+    } else {
+      _c.text = ws.length > 9 ? ws.sublist(ws.length - 9).join(' ') : ws.join(' ');
+    }
+    _c.selection = TextSelection.collapsed(offset: _c.text.length);
+    _deb?.cancel();
+    if (h != null) {
+      _find();
+    } else {
+      setState(() {});
+      _deb = Timer(const Duration(milliseconds: 350), _find);
+    }
+  }
+
+  Future<void> _setEar(int v) async {
+    if (v == _ear) return;
+    final was = listening;
+    if (was) await _stopVoice();
+    if (!mounted) return;
+    setState(() => _ear = v);
+    if (was) _voice();
+  }
+
   Future<void> _voice() async {
     if (listening) {
-      await _stt.stop();
+      await _stopVoice();
       return;
     }
+    if (_ear == 0 && OfflineAsr.supported && await _hearAyah()) return;
+    if (!mounted) return;
     if (!_sttReady) {
       try {
         _sttReady = await _stt.ready(
@@ -195,6 +297,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _onChanged(String v) {
     _deb?.cancel();
+    _hit = null;
     if (v.trim().isEmpty) {
       _find();
       return;
@@ -269,6 +372,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _try(String v) {
+    _hit = null;
     _c.text = v;
     _c.selection = TextSelection.collapsed(offset: v.length);
     _find();
@@ -775,7 +879,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   onSubmitted: (_) => _keep(),
                   style: const TextStyle(fontSize: 16.5, height: 1.4),
                   decoration: InputDecoration(
-                    hintText: listening ? tr('أستمع إليك…') : tr('سورة، آية، كلمة، كتاب، قارئ…'),
+                    hintText: listening ? tr(_own ? 'أسمعك… اقرأ الآية' : 'أستمع إليك…') : tr('سورة، آية، كلمة، كتاب، قارئ…'),
                     isDense: true,
                     filled: false,
                     border: InputBorder.none,
@@ -785,7 +889,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
               ),
-              if (_c.text.isNotEmpty)
+              if (_c.text.isNotEmpty && !listening)
                 IconButton(tooltip: tr('مسح'), onPressed: () => _try(''), icon: Icon(Sf.cancel_rounded, size: 20, color: soft))
               else
                 IconButton(
@@ -800,6 +904,87 @@ class _SearchScreenState extends State<SearchScreen> {
       const SizedBox(width: 10),
       GlassCircle(Sf.close_rounded, tip: tr('إغلاق'), onTap: () => Navigator.of(context).maybePop()),
     ]);
+  }
+
+  /// While he is heard: which ear listens, how loud he comes, and the way to stop.
+  Widget _voiceStrip() {
+    final soft = softInk(context);
+    const tone = Color(0xFFC0503E);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: SoftCard(
+        radius: 22,
+        tint: tone,
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            if (_own) const VoiceWave(color: tone, height: 24, width: 30) else const Icon(Sf.mic_rounded, color: tone, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr(_ear == 0 ? 'اقرأ من أي آية' : 'قل ما تبحث عنه'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
+                Text(tr(_ear == 0 ? 'تكفي ثلاث كلمات. يسمعك التطبيق على جوالك، بلا إنترنت.' : 'اسم سورة أو كتاب أو قارئ أو موضوع.'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+              ]),
+            ),
+            TextButton(onPressed: _stopVoice, child: Text(tr('إيقاف'), style: const TextStyle(fontWeight: FontWeight.w800, color: tone))),
+          ]),
+          if (OfflineAsr.supported) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Pills<int>(values: const [0, 1], selected: _ear, label: (v) => tr(v == 0 ? 'آية أقرؤها' : 'كلام آخر'), onChanged: _setEar),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  /// The ayah he recited, found by the app's own ear.
+  Widget _hitCard(LocHit h) {
+    final q = QuranData.I;
+    final a = q.ayahs[h.g];
+    const tone = Color(0xFF1F8FA6);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: SoftCard(
+        radius: 24,
+        tint: tone,
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+        onTap: () => _toAyah(h.g),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const TintSquare(Sf.my_location_rounded, tone, size: 42),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('الآية التي قرأتها'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: softInk(context))),
+                Text('سورة ${surahName(a.s)} • ${tr('الآية')} ${ar(a.a)} • ${tr('صفحة')} ${ar(a.page)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Text(a.text, textDirection: TextDirection.rtl, maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: quranFont(), fontSize: 21, height: 1.9)),
+          Row(children: [
+            Expanded(
+              child: TextButton.icon(
+                  onPressed: () => _toAyah(h.g),
+                  style: TextButton.styleFrom(foregroundColor: brownOf(context)),
+                  icon: const Icon(Sf.menu_book_rounded, size: 19),
+                  label: Text(tr('افتح في المصحف'), style: const TextStyle(fontWeight: FontWeight.w800))),
+            ),
+            if (OfflineAsr.supported)
+              Expanded(
+                child: TextButton.icon(
+                    onPressed: () => _go(TasmeeScreen(page: a.page, fromG: h.g, toG: q.surahEndG(a.s), rangeName: 'سورة ${surahName(a.s)}', autoStart: true)),
+                    style: TextButton.styleFrom(foregroundColor: brownOf(context)),
+                    icon: const Icon(Sf.mic_rounded, size: 19),
+                    label: Text(tr('سمّع من هنا'), style: const TextStyle(fontWeight: FontWeight.w800))),
+              ),
+          ]),
+        ]),
+      ),
+    );
   }
 
   /// The kinds, in one row that is drawn to the side; the chosen one is the raised pane, as everywhere in the app.
@@ -860,7 +1045,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ..add(_head(k))
           ..add(_group(k, rows, more: n > rows.length));
       }
-      if (!some && _busy == 0) list.add(_none());
+      if (!some && _busy == 0 && _hit == null) list.add(_none());
     } else {
       final n = _count(kind);
       if (n == 0 && _busy == 0) {
@@ -870,6 +1055,8 @@ class _SearchScreenState extends State<SearchScreen> {
         list.add(_head(kind));
       }
     }
+    if (_hit != null && v.isNotEmpty) list.insert(0, _hitCard(_hit!));
+    if (listening) list.insert(0, _voiceStrip());
     // one kind alone: every result of it, each drawn when it comes into sight
     final full = v.isNotEmpty && kind != Kind.all ? _count(kind) : 0;
     return Scaffold(

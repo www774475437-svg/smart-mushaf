@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'hifz_store.dart';
+import 'mistake_clips.dart';
 import 'rate_ask.dart';
 
 class Bookmark {
@@ -24,10 +26,14 @@ class Mistake {
   /// What kinds of mistake were made here, added up: 1 a word left or changed, 2 reminded,
   /// 4 tashkeel, 8 the ayah was jumped over, 16 went on with a look-alike ayah.
   final int kinds;
-  const Mistake(this.g, this.missing, this.count, this.time, [this.kinds = 0]);
-  Map<String, dynamic> toJson() => {'g': g, 'm': missing, 'n': count, 't': time, if (kinds != 0) 'k': kinds};
+
+  /// How many times in a row it was answered or recited rightly since: at [enough] it is mastered, and goes.
+  final int right;
+  static const int enough = 3;
+  const Mistake(this.g, this.missing, this.count, this.time, [this.kinds = 0, this.right = 0]);
+  Map<String, dynamic> toJson() => {'g': g, 'm': missing, 'n': count, 't': time, if (kinds != 0) 'k': kinds, if (right != 0) 'r': right};
   static Mistake fromJson(Map<String, dynamic> m) =>
-      Mistake(m['g'] as int, List<String>.from(m['m'] as List), m['n'] as int, m['t'] as int, (m['k'] as int?) ?? 0);
+      Mistake(m['g'] as int, List<String>.from(m['m'] as List), m['n'] as int, m['t'] as int, (m['k'] as int?) ?? 0, (m['r'] as int?) ?? 0);
 }
 
 class UserStore extends ChangeNotifier {
@@ -449,23 +455,24 @@ class UserStore extends ChangeNotifier {
     _save();
   }
 
-  /// A question about a past mistake was answered: a right answer wears the mistake down
-  /// until it is gone, a wrong one makes it heavier.
+  /// A question about a past mistake was answered: three right answers in a row and it is mastered and gone; a wrong
+  /// one begins the count again and makes it heavier.
   void mistakeAnswered(int g, bool right) {
     final i = mistakes.indexWhere((m) => m.g == g);
     if (i < 0) return;
     final old = mistakes[i];
-    final n = right ? old.count - 1 : old.count + 1;
-    if (n <= 0) {
+    final n = right ? old.right + 1 : 0;
+    if (n >= Mistake.enough) {
       mistakes.removeAt(i);
+      MistakeClips.I.drop(g);
     } else {
-      mistakes[i] = Mistake(g, old.missing, n.clamp(1, 5), old.time, old.kinds);
+      mistakes[i] = Mistake(g, old.missing, right ? old.count : old.count + 1, old.time, old.kinds, n);
     }
     _save();
   }
 
   /// Everything the user saved, as text, to keep a copy outside the phone.
-  String exportJson() => jsonEncode({'app': 'smart-mushaf', 'v': 1, 'lastPage': lastPage, 'store': _p.getString('userStore') ?? '{}'});
+  String exportJson() => jsonEncode({'app': 'smart-mushaf', 'v': 1, 'lastPage': lastPage, 'store': _p.getString('userStore') ?? '{}', 'hifz': HifzStore.I.loaded ? HifzStore.I.write() : (_p.getString(HifzStore.key) ?? '')});
 
   /// Puts back a copy made by [exportJson]. False when the text is not such a copy.
   Future<bool> importJson(String text) async {
@@ -477,6 +484,8 @@ class UserStore extends ChangeNotifier {
       await _p.setString('userStore', store);
       await _p.setInt('lastPage', (m['lastPage'] as int? ?? 1).clamp(1, 604));
       await init();
+      final h = m['hifz'];
+      if (h is String && h.length > 2) await HifzStore.I.bring(h);
       notifyListeners();
       return true;
     } catch (_) {
@@ -486,15 +495,29 @@ class UserStore extends ChangeNotifier {
 
   void removeMistake(int g) {
     mistakes.removeWhere((m) => m.g == g);
+    MistakeClips.I.drop(g);
     _save();
   }
 
   void clearMistakes() {
     mistakes.clear();
+    MistakeClips.I.clear();
     _save();
   }
 
   // Memorized surahs
+  /// What he chose in the picker of «حفظي»: a surah new to the list begins its smart review, one taken off leaves it.
+  void setMemorized(Set<int> s) {
+    for (final x in s.difference(memorized)) {
+      review[x] = [0, dayNumber() + reviewSteps[0]];
+    }
+    for (final x in memorized.difference(s)) {
+      review.remove(x);
+    }
+    memorized = {...s};
+    _save();
+  }
+
   void toggleMemorized(int s) {
     if (!memorized.remove(s)) {
       memorized.add(s);

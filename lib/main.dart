@@ -41,6 +41,8 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'ui/welcome.dart';
 import 'ui/permissions.dart';
 import 'ui/hints.dart';
+import 'ui/hifz.dart';
+import 'services/hifz_store.dart';
 import 'ui/home.dart';
 import 'ui/listen.dart';
 import 'ui/library.dart';
@@ -399,8 +401,10 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     navRequest.addListener(_onNav);
     AudioCtl.I.addListener(_onAudio);
     majlisVisible.addListener(_onMajlis);
+    barExtra.addListener(_onMajlis);
     Lite.ask.addListener(_onLiteAsk);
     MajlisStore.I.load();
+    HifzStore.I.load();
     wireAsk();
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -481,6 +485,11 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       if (_small) setState(() => _setSmall(false));
       return;
     }
+    // «المقرأة» is a page of «سمّع» while it is out of the bar: it opens over the sections, with its way back
+    if (i == kTabMajlis && !kMajlisInBar) {
+      if (kMajlisOn) _go(const MajlisScreen());
+      return;
+    }
     if (i == kTabSettings) _beforeSettings = _i;
     // into the mushaf: this bar stays for the flight of its lens, then gives its place to the mushaf's own,
     // which stands in the same place and shape, so the bar is never seen leaving and coming back
@@ -504,7 +513,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
 
   void _onMajlis() {
     if (!mounted) return;
-    if (!majlisVisible.value && _i == kTabMajlis) _i = _home;
+    if (!kMajlisInBar && _i == kTabMajlis) _i = _home;
     setState(() {});
   }
 
@@ -526,6 +535,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     navRequest.removeListener(_onNav);
     AudioCtl.I.removeListener(_onAudio);
     majlisVisible.removeListener(_onMajlis);
+    barExtra.removeListener(_onMajlis);
     Lite.ask.removeListener(_onLiteAsk);
     _sub?.cancel();
     _holdT?.cancel();
@@ -589,7 +599,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   }
 
   /// The sections' own pages, by their places in the bar.
-  final _at = [for (var k = 0; k < 7; k++) GlobalKey()];
+  final _at = [for (var k = 0; k < 9; k++) GlobalKey()];
   int _openedAt = 0;
 
   /// A press on the bar: another section opens; the mark of the open one takes its page back to its head (not the
@@ -640,6 +650,9 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       const Wide(child: SettingsScreen()),
       _ownBar(MushafScreen(page: UserStore.I.lastPage.clamp(1, 604), embedded: true)),
       kDurarOn ? const Wide(child: DurarScreen()) : const SizedBox.shrink(),
+      // «الجوائز» is a page opened over the sections, not one of them: its place here stays empty
+      const SizedBox.shrink(),
+      Wide(child: HifzScreen(onTab: _show)),
     ];
     return PopScope(
       canPop: _i == _home,

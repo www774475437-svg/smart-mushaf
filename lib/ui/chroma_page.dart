@@ -32,15 +32,38 @@ import '../services/tr.dart';
 /// opens the store page instead.
 const kChromaIos = 'https://apps.apple.com/app/id6840540132';
 
-/// Empty until the app is public on Google Play; while empty nothing about the store shows on Android
-/// and the guest editor keeps working there.
-const kChromaPlay = '';
+/// Its page in Google Play. The app is not public there yet, so the store itself is asked (once in half a day, as
+/// «تطبيقاتنا» does): until it says yes the download mark on Android answers «قريبًا» and the guest editor keeps
+/// working; the day it is there the mark opens its page, with no new version of this app.
+const kChromaPlay = 'https://play.google.com/store/apps/details?id=com.fawaid.quranchroma';
 const kChromaGuestDays = 30;
+
+bool get _droid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// Whether the full app is in Google Play, as last heard from the store.
+bool chromaOnPlay() => AppSettings.I.numOf('chromaPlayAt', 0) > 0;
+
+bool _askingPlay = false;
+Future<void> askChromaPlay() async {
+  if (!_droid || _askingPlay || chromaOnPlay()) return;
+  final st = AppSettings.I;
+  if (_nowSec() - st.numOf('chromaPlayAsked', 0) < 12 * 3600) return;
+  _askingPlay = true;
+  try {
+    final r = await http.get(Uri.parse(kChromaPlay)).timeout(const Duration(seconds: 12));
+    // only a plain yes or a plain no of the store changes what is known
+    if (r.statusCode == 200 || r.statusCode == 404) {
+      st.setNum('chromaPlayAsked', _nowSec());
+      if (r.statusCode == 200) st.setNum('chromaPlayAt', _nowSec());
+    }
+  } catch (_) {}
+  _askingPlay = false;
+}
 
 String? chromaStoreUrl() {
   if (kIsWeb) return null;
   if (defaultTargetPlatform == TargetPlatform.iOS) return kChromaIos;
-  if (defaultTargetPlatform == TargetPlatform.android && kChromaPlay.isNotEmpty) return kChromaPlay;
+  if (_droid && chromaOnPlay()) return kChromaPlay;
   return null;
 }
 
@@ -50,8 +73,13 @@ int _nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
 /// Whole days since the editor was first opened here (0 on the first day).
 int chromaDaysUsed() {
-  final first = AppSettings.I.numOf('chromaFirst', 0);
+  var first = AppSettings.I.numOf('chromaFirst', 0);
   if (first <= 0) return 0;
+  // on Android the guest's month begins the day the full app reached the store, not before it
+  if (_droid) {
+    final at = AppSettings.I.numOf('chromaPlayAt', 0);
+    if (at > first) first = at;
+  }
   return ((_nowSec() - first) / 86400).floor().clamp(0, 100000);
 }
 
@@ -89,7 +117,15 @@ class _StorePill extends StatelessWidget {
     final c = accentOf(false);
     return Pulse(
       child: GestureDetector(
-        onTap: openChromaStore,
+        onTap: () {
+          if (chromaStoreUrl() == null) {
+            // not in Google Play yet: the mark stands, and says so
+            toast(context, tr('سيتوفر قريبًا بإذن الله'));
+            askChromaPlay();
+            return;
+          }
+          openChromaStore();
+        },
         child: Container(
           height: 38,
           padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -232,6 +268,9 @@ window.__tbS=window.__tbS||[];(window.__tbA||[]).forEach(function(a){try{if(a.st
     final st = AppSettings.I;
     if (st.numOf('chromaFirst', 0) <= 0) st.setNum('chromaFirst', _nowSec());
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAsk());
+    askChromaPlay().then((_) {
+      if (mounted) setState(() {});
+    });
     _live = this;
     if (!_memoryOn) {
       _memoryOn = true;
@@ -548,7 +587,7 @@ window.__tbS=window.__tbS||[];(window.__tbA||[]).forEach(function(a){try{if(a.st
         leading: const _BackToApp(),
         title: const ChromaName(),
         centerTitle: true,
-        actions: [if (store) const Padding(padding: EdgeInsetsDirectional.only(end: 14), child: Center(child: _StorePill()))],
+        actions: [if (store || _droid) const Padding(padding: EdgeInsetsDirectional.only(end: 14), child: Center(child: _StorePill()))],
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(store ? 22 : 2),
           child: store
@@ -585,7 +624,9 @@ window.__tbS=window.__tbS||[];(window.__tbA||[]).forEach(function(a){try{if(a.st
               ),
             )
           : Stack(children: [
-              WebViewWidget(controller: _c),
+              // on Android the page runs to the very edge of the screen, and the editor does not know of the phone's
+              // own buttons under it: its bottom bar is kept above them
+              Padding(padding: EdgeInsets.only(bottom: _droid ? MediaQuery.viewPaddingOf(context).bottom : 0), child: WebViewWidget(controller: _c)),
               // while the editor loads: its mark rises with a ring that fills round it
               if (_progress < 100)
                 Positioned.fill(

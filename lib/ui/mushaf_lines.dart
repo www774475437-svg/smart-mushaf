@@ -294,7 +294,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     final z = (plain || reciting) && !widget.still ? st.numOf('zoom', 100).clamp(100, 240) / 100.0 : 1.0;
     final zoomed = z > 1.04;
     final tajMode = st.numOf('tajweed', 1);
-    final wantTaj = plain && glyphs && (tajMode == 2 || (tajMode == 1 && zoomed));
+    // the page he recites is coloured from the start, by a switch of its own among the tasmee's options
+    final wantTaj = glyphs && ((plain && (tajMode == 2 || (tajMode == 1 && zoomed))) || (reciting && !widget.still && st.tasTaj));
     final taj = wantTaj && lay.tajReady(page, night);
     if (wantTaj && !taj) {
       lay.ensureTaj(page, night).then((ok) {
@@ -669,7 +670,11 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             final khHere = wd.end && khG != null && wd.g == khG;
             // the coloured font has its marks painted in gold: here the mark comes from the plain font of
             // the page, which takes the colour it is given (white on the khatma's disc, grey in «فضّي»)
-            final plainMark = khHere || (wd.end && st.silver);
+            // while he recites, a word that is still hidden or carries the colour of a mistake is written in the plain
+            // font too: the coloured one would show its own colours whatever it is told
+            final sttK = taj && widget.recite != null && !wd.end ? widget.recite![key] : 1;
+            final own = taj && widget.recite != null && !wd.end && (widget.reciteOpen ? false : sttK != 1);
+            final plainMark = khHere || (wd.end && st.silver) || own;
             final VoidCallback? tapK = (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false))
                 ? () => widget.onMarkTap!(wd)
                 : widget.onWordTap == null

@@ -1678,7 +1678,15 @@ bool get kMajlisOn => majlisVisible.value;
 /// Buttons and notes of what is not built yet («قريبًا») stay out of the iPhone version as well.
 bool get kUnfinishedOn => defaultTargetPlatform != TargetPlatform.iOS;
 
-const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5, kTabDurar = 6, kTabUmrah = 7;
+const int kTabBrowse = 0, kTabListen = 1, kTabMajlis = 2, kTabLibrary = 3, kTabSettings = 4, kTabMushaf = 5, kTabDurar = 6, kTabUmrah = 7, kTabHifz = 8;
+
+/// The name of the section of memorizing in the bar and at the head of its page: one word, changed here alone.
+const String kHifzName = 'سمّع';
+
+/// The developer's two switches for the bar, obeyed by every phone: whether «المقرأة» stands in it (it lives inside
+/// «حفظي» otherwise), and whether «الجوائز» does (he takes it out once the prizes are over). Either, both or neither.
+final ValueNotifier<(bool, bool)> barExtra = ValueNotifier<(bool, bool)>((false, true));
+bool get kMajlisInBar => kMajlisOn && barExtra.value.$1;
 
 /// «الجوائز» in the bar, in the place «درر» once had: not a section of its own, a press opens the page of
 /// the Umrah contest above the sections. Shown while the developer's card is the contest and is on.
@@ -1889,6 +1897,7 @@ class _NavPillState extends State<NavPill> {
   void initState() {
     super.initState();
     PromoStore.I.addListener(_re);
+    barExtra.addListener(_re);
     navFlight.addListener(_onFlight);
     _join(first: true);
   }
@@ -1896,6 +1905,7 @@ class _NavPillState extends State<NavPill> {
   @override
   void dispose() {
     PromoStore.I.removeListener(_re);
+    barExtra.removeListener(_re);
     navFlight.removeListener(_onFlight);
     super.dispose();
   }
@@ -1918,7 +1928,7 @@ class _NavPillState extends State<NavPill> {
   }
 
   List<(int, IconData, String)> get _shown =>
-      [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisOn) && (it.$1 != kTabDurar || (kDurarOn && kDurarInBar)) && (it.$1 != kTabUmrah || kUmrahOn)) it];
+      [for (final it in _items) if ((it.$1 != kTabMajlis || kMajlisInBar) && (it.$1 != kTabDurar || (kDurarOn && kDurarInBar)) && (it.$1 != kTabUmrah || (kUmrahOn && barExtra.value.$2))) it];
 
   /// Goes on with the flight another bar began, from where it had come by now.
   void _join({bool first = false}) {
@@ -1967,6 +1977,7 @@ class _NavPillState extends State<NavPill> {
   static const _items = <(int, IconData, String)>[
     (kTabMushaf, Icons.menu_book_rounded, 'المصحف'),
     (kTabBrowse, Icons.grid_view_rounded, 'تصفح'),
+    (kTabHifz, Icons.school_rounded, kHifzName),
     (kTabMajlis, Icons.groups_rounded, 'المقرأة'),
     (kTabDurar, Icons.send_rounded, 'درر'),
     (kTabUmrah, Icons.card_giftcard_rounded, 'الجوائز'),
@@ -2049,11 +2060,15 @@ class _NavPillState extends State<NavPill> {
                   else
                     if (it.$1 == kTabUmrah) KaabaLine(size: 28, color: on ? tone : idle) else Icon(it.$2, size: 28, color: on ? tone : idle),
                   const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(tr(it.$3),
-                        maxLines: 1,
-                        style: TextStyle(fontSize: 12, fontWeight: on ? FontWeight.w800 : FontWeight.w700, color: on ? tone : idle)),
+                  // seven names in the bar: a breath between each and its neighbours
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: shown.length >= 7 ? 3 : 0),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(tr(it.$3),
+                          maxLines: 1,
+                          style: TextStyle(fontSize: 12, fontWeight: on ? FontWeight.w800 : FontWeight.w700, color: on ? tone : idle)),
+                    ),
                   ),
                 ],
               ),

@@ -873,6 +873,30 @@ class AudioCtl extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// The clip of his own voice that is in the player now (its path), for the bar that shows it.
+  final ValueNotifier<String?> mine = ValueNotifier<String?>(null);
+
+  /// His own voice at a mistake, kept on the phone. It is not a recitation: nothing of the mushaf follows it.
+  Future<void> playMine(String path) async {
+    try {
+      if (active) await stop();
+      _queue = [];
+      _continue = false;
+      _timing = null;
+      await player.setLoopMode(LoopMode.off);
+      await player.setSpeed(1.0);
+      await player.setAudioSource(AudioSource.uri(Uri.file(path), tag: MediaItem(id: 'mine:${_tagN++}', title: 'أخطائي', album: 'تبيان القرآن')));
+      mine.value = path;
+      await player.play();
+      if (mine.value == path && player.processingState == ProcessingState.completed) {
+        mine.value = null;
+        await player.stop();
+      }
+    } catch (_) {
+      mine.value = null;
+    }
+  }
+
   /// The whole adhan of a muezzin, from the library, for hearing him before choosing him.
   Future<bool> playAdhan(String id, String name) async {
     try {
@@ -927,6 +951,7 @@ class AudioCtl extends ChangeNotifier {
   }
 
   void _onCompleted() {
+    mine.value = null;
     final cont = _continue;
     final r = playingReciter;
     final q = QuranData.I;
@@ -1153,6 +1178,7 @@ class AudioCtl extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    mine.value = null;
     customTitle = null;
     _continue = false;
     _timing = null;

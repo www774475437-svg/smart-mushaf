@@ -389,8 +389,8 @@ class _MushafScreenState extends State<MushafScreen> {
     return OpenBook.down(mq);
   }
 
-  /// Where the middle of an ayah lies down the long vertical strip of pages.
-  double? _ayahY(int g) {
+  /// Where the middle of an ayah lies down its own page: 0 at the page's head, 1 at its foot.
+  double? _ayahIn(int g) {
     final lay = MushafLayout.I;
     final p = QuranData.I.ayahs[g].page;
     if (!lay.ready || p < 1 || p > lay.pages.length) return null;
@@ -404,11 +404,14 @@ class _MushafScreenState extends State<MushafScreen> {
     }
     if (a < 0 || lines.isEmpty) return null;
     final h = _itemH;
-    return (p - 1) * h + 34 + (h - 82) * ((a + b + 1) / 2 / lines.length);
+    return (34 + (h - 82) * ((a + b + 1) / 2 / lines.length)) / h;
   }
 
   /// Vertical reading with a reciter: the page moves by itself, evenly and without jumps, so the
   /// ayah being recited stays about the middle of the screen. A touch leaves the page to the reader for a moment.
+  /// The place is reckoned from the ayah's own page as it stands on the screen now, not from the head of the mushaf:
+  /// a page brought closer, or a phone whose pages are a little taller or shorter than reckoned, used to add its
+  /// difference five hundred times over, and the ayah was left at the head of the screen or not followed at all.
   void _followTick() {
     if (!mounted || !_onScreen || autoOn) return;
     final st = AppSettings.I;
@@ -418,18 +421,24 @@ class _MushafScreenState extends State<MushafScreen> {
     if (g == null || DateTime.now().millisecondsSinceEpoch - _touchMs < 3500) return;
     final pos = _ipl.itemPositions.value;
     if (pos.isEmpty) return;
-    final it = pos.first;
+    final inPage = _ayahIn(g);
+    if (inPage == null) return;
+    final idx = QuranData.I.ayahs[g].page - 1;
+    // its own page when it is in sight; otherwise the nearest page that is
+    var it = pos.first;
+    for (final x in pos) {
+      if ((x.index - idx).abs() < (it.index - idx).abs()) it = x;
+    }
     final span = it.itemTrailingEdge - it.itemLeadingEdge;
     if (span <= 0) return;
-    final h = _itemH;
-    final view = h / span;
-    final top = it.index * h - it.itemLeadingEdge * view;
-    final y = _ayahY(g);
-    if (y == null) return;
-    final delta = y - (top + view * 0.45);
+    // where the ayah stands down the screen (0 its head, 1 its foot), and how far that is from the middle
+    final at = it.itemLeadingEdge + (idx - it.index + inPage) * span;
+    final off = at - 0.45;
+    final view = _itemH / span;
+    final delta = off * view;
     // far from the recited place: he went to look at something else, so he is left there
-    if (delta.abs() > h * 1.3 || delta.abs() < 3) return;
-    final cap = h * 0.05;
+    if (off.abs() > span * 1.3 || delta.abs() < 3) return;
+    final cap = view * 0.05;
     final step = (delta * 0.25).clamp(-cap, cap).toDouble();
     try {
       _soc.animateScroll(offset: step, duration: const Duration(milliseconds: 400), curve: Curves.linear);

@@ -32,6 +32,7 @@ import 'player.dart' show WatchBgDevScreen;
 import 'promo_dev.dart';
 import 'readers_dev.dart';
 import 'support_screen.dart' show SupportDevScreen;
+import 'hifz.dart' show BarDevScreen;
 import 'umrah.dart' show umrahNum;
 import 'notices.dart';
 import 'common.dart';
@@ -1321,6 +1322,7 @@ class _DevBoxScreenState extends State<DevBoxScreen> {
           _Tool(Sf.school_rounded, _blue, 'وضع الأطفال', 'كم طفلًا بدأ، وكم مرحلة أنهوا، ومن وضع الرمز، والمتفوقون', () => _go(const KidsDevScreen())),
           _Tool(Sf.image_outlined, _green, 'خلفيات المشاهدة', 'الخلفيات التي تظهر للجميع في «المشاهدة»', () => _go(const WatchBgDevScreen())),
           _Tool(Sf.groups_rounded, _plum, 'لوحة المقرأة', 'الحلقات والمشايخ والاشتراكات', () => _go(const DevDashboard())),
+          _Tool(Sf.apps_rounded, _brown, 'أيقونات الشريط', 'إظهار «الجوائز» و«المقرأة» في الشريط السفلي وإخفاؤهما', () => _go(const BarDevScreen())),
         ]),
         ('الإشراف', [
           _Tool(Sf.admin_panel_settings_outlined, _plum, 'المشرفون', '${ar(c.mods.length)} • ${tr('أضفهم وحدّد صلاحياتهم')}', () => _go(const ModsScreen())),
