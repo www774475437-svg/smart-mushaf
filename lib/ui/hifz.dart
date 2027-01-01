@@ -1332,8 +1332,8 @@ class _BarDevScreenState extends State<BarDevScreen> {
                     final ok = await PromoStore.I.showCard('maxGate', x);
                     if (!ok && context.mounted) toast(context, tr('تعذّر الحفظ. تأكد من الإنترنت ومن دخولك بحساب المطوّر.'));
                   },
-                  title: Text(tr('تنزيل النموذج الأقوى إلزامي'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
-                  subtitle: Text(tr('عند أول دخول إلى «سمّع» أو التسميع والإنترنت موجود. أطفئه فيرجع التنزيل اختيارًا عند الجميع بلا تحديث.'), style: const TextStyle(fontSize: 12.5, height: 1.6)),
+                  title: Text(tr('صفحة عرض النموذج الأقوى'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                  subtitle: Text(tr('تظهر عند دخول «سمّع» أو التسميع والإنترنت موجود: «تنزيل الآن» أو «لاحقًا». أطفئها فيبقى العرض بطاقة في أعلى «سمّع» فقط، عند الجميع بلا تحديث.'), style: const TextStyle(fontSize: 12.5, height: 1.6)),
                 ),
               ),
             ]),

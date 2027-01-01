@@ -231,9 +231,15 @@ void main() {
     must(find.text('استمع لتلاوتك').evaluate().isEmpty && find.text('تم').evaluate().isNotEmpty && find.text('لم تُكمل الصفحة').evaluate().isNotEmpty, 'with no recording and no slip');
 
     // 4. the page of the obligation: the ring and the count in the middle, and the card when the internet goes
+    MaxGate.peek = -2;
+    await show('gate_ask', const MaxGatePage(), const Size(393, 852));
+    must(find.text('تنزيل الآن').evaluate().isNotEmpty && find.text('لاحقًا').evaluate().isNotEmpty, 'a choice: now or later');
+    must(find.textContaining('حجم التنزيل').evaluate().isNotEmpty, 'its size is shown');
+    must(find.text('37٪').evaluate().isEmpty, 'nothing comes before he chooses');
     MaxGate.peek = 0.37;
     await show('gate', const MaxGatePage(), const Size(393, 852));
-    must(find.text('37٪').evaluate().isNotEmpty && find.text('استخدم النموذج الحالي').evaluate().isEmpty, 'the count, and no way out while it comes');
+    must(find.text('37٪').evaluate().isNotEmpty && find.text('استخدم النموذج الحالي').evaluate().isEmpty, 'the count in the middle');
+    must(find.text('أكمل في الخلفية وسمِّع الآن').evaluate().isNotEmpty, 'he is not made to wait');
     MaxGate.peek = -1;
     await show('gate_away', const MaxGatePage(), const Size(393, 852));
     must(find.text('سيُنزَّل النموذج لاحقًا إن شاء الله').evaluate().isNotEmpty && find.text('استخدم النموذج الحالي').evaluate().isNotEmpty, 'the internet away');

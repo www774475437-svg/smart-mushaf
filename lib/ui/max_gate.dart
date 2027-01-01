@@ -10,13 +10,17 @@ import 'common.dart';
 import 'page_route.dart';
 import 'sf.dart';
 
-/// The strongest model is brought before the first recitation (asked 2027-01-01): with the internet there it is not
-/// a choice, and its page cannot be left until it has come; with none he recites with the model inside the app and
-/// is asked again the next time. If the internet goes in the middle he is told it will come later and goes on with
-/// the model he has, while it is still brought behind.
+/// The strongest model is offered before he recites (asked 2027-01-01, 12:00: a choice, not an obligation, for one
+/// made to wait may leave the app): every time he enters with the internet there and the model not on the phone,
+/// a page shows its size with «تنزيل الآن» first and «لاحقًا» beside it. With no internet nothing is asked and he
+/// recites with the model inside the app. While it comes he may leave the page and it goes on behind; if the
+/// internet goes in the middle he is told it will come later.
 class MaxGate {
-  /// For the picture tests: the page with this much brought (0..1), or -1 for the internet away.
+  /// For the picture tests: the page with this much brought (0..1), -1 for the internet away, -2 for the question.
   static double? peek;
+
+  /// When he last said «لاحقًا»: the two doors (the section and the page of reciting) do not ask one after another.
+  static DateTime? _later;
 
   static Future<bool> due() async {
     final a = OfflineAsr.I;
@@ -24,6 +28,10 @@ class MaxGate {
     // the obligation off for everyone with no update
     if (!OfflineAsr.supported || OfflineAsr.tight || AppSettings.shots || Demo.on) return false;
     if (PromoStore.I.hidden.contains('maxGate')) return false;
+    final l = _later;
+    if (l != null && DateTime.now().difference(l).inMinutes < 3) return false;
+    // it is already coming behind: nothing to ask
+    if (a.maxDl.value != null) return false;
     if (await a.installed('max') && !await a.maxStale()) return false;
     if (!await a.online()) return false;
     if (!a.maxThere) await a.askMax(now: true);
@@ -47,6 +55,7 @@ class MaxGatePage extends StatefulWidget {
 
 class _MaxGatePageState extends State<MaxGatePage> {
   bool _newer = false, _left = false;
+  late bool _going = MaxGate.peek != null ? MaxGate.peek != -2 : OfflineAsr.I.maxDl.value != null;
 
   @override
   void initState() {
@@ -57,7 +66,18 @@ class _MaxGatePageState extends State<MaxGatePage> {
     a.installed('max').then((v) {
       if (mounted && v) setState(() => _newer = true);
     });
-    unawaited(a.bringMax());
+  }
+
+  void _start() {
+    setState(() => _going = true);
+    unawaited(OfflineAsr.I.bringMax());
+  }
+
+  void _leave({bool later = false}) {
+    if (_left) return;
+    _left = true;
+    if (later) MaxGate._later = DateTime.now();
+    Navigator.of(context).pop(false);
   }
 
   @override
@@ -82,8 +102,62 @@ class _MaxGatePageState extends State<MaxGatePage> {
     final ink = isDark(context) ? Colors.white : const Color(0xFF1B1B1D);
     final name = tr(a.maxName);
     final mb = a.maxBytes > 0 ? (a.maxBytes / 1000000).round() : 36;
+    if (!_going) {
+      // the question: its size, «تنزيل الآن» first, and «لاحقًا»
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (did, _) {
+          if (!did) _leave(later: true);
+        },
+        child: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Column(children: [
+                const Spacer(flex: 3),
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(color: green.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Icon(Sf.mic_rounded, size: 46, color: green),
+                ),
+                const SizedBox(height: 22),
+                Text(tr(_newer ? 'نسخة أقوى من نموذج التسميع' : 'أقوى سماع لتلاوتك'),
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: ink, height: 1.5)),
+                const SizedBox(height: 10),
+                Text('${tr('نموذج')} «$name» ${tr('يسمعك أدق ويخطئ أقل. ينزل مرة واحدة، ثم يعمل بلا إنترنت.')}',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, color: soft, height: 1.8)),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(color: green.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+                  child: Text('${tr('حجم التنزيل')} ${ar(mb)} ${tr('م.ب')}', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: green)),
+                ),
+                const Spacer(flex: 3),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: Colors.white, shape: const StadiumBorder(), minimumSize: const Size.fromHeight(56)),
+                  onPressed: _start,
+                  child: Text(tr('تنزيل الآن'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => _leave(later: true),
+                  child: Text(tr('لاحقًا'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: soft)),
+                ),
+                Text(tr('تسمّع الآن بالنموذج الحالي، ونسألك في المرة القادمة.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: soft, height: 1.7)),
+                const Spacer(),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
     return PopScope(
       canPop: false,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _leave();
+      },
       child: Scaffold(
         body: SafeArea(
           child: ListenableBuilder(
@@ -127,9 +201,16 @@ class _MaxGatePageState extends State<MaxGatePage> {
                     child: LinearProgressIndicator(value: p, minHeight: 6, color: away ? soft : green, backgroundColor: green.withValues(alpha: 0.14)),
                   ),
                   const SizedBox(height: 12),
-                  Text(tr(away ? 'انقطع الإنترنت. يكمل من حيث توقف حين يعود.' : 'جارٍ التنزيل، لا تغلق التطبيق'),
+                  Text(tr(away ? 'انقطع الإنترنت. يكمل من حيث توقف حين يعود.' : 'جارٍ التنزيل'),
                       textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: away ? Colors.orange.shade800 : soft)),
                   const Spacer(flex: 2),
+                  // he is not made to wait: it goes on behind, and becomes his model when it has come
+                  if (!away)
+                    TextButton(
+                      style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      onPressed: _leave,
+                      child: Text(tr('أكمل في الخلفية وسمِّع الآن'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: brownOf(context))),
+                    ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 220),
                     child: !away
@@ -148,10 +229,7 @@ class _MaxGatePageState extends State<MaxGatePage> {
                               const SizedBox(height: 10),
                               FilledButton(
                                 style: FilledButton.styleFrom(shape: const StadiumBorder(), minimumSize: const Size.fromHeight(48)),
-                                onPressed: () {
-                                  _left = true;
-                                  Navigator.of(context).pop(false);
-                                },
+                                onPressed: _leave,
                                 child: Text(tr('استخدم النموذج الحالي'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                               ),
                             ]),
