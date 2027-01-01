@@ -251,6 +251,14 @@ void main() {
         expect(has('Documents/audio/${sid(Reciters.I.hajuri.id)}/018.mp3'), true);
         expect(has('tmp/movie.mp4'), false);
         await shot('6');
+        // what is there to be had and was never downloaded: the other readings, and the ways to the rest
+        await t.drag(find.byType(ListView), const Offset(0, -700));
+        await settle();
+        await shot('7');
+        expect(find.text('متاح ولم تنزّله'), findsOneWidget);
+        expect(find.textContaining('ورش عن نافع'), findsOneWidget);
+        expect(find.text('نزّل'), findsWidgets);
+        expect(find.text('تلاوات القرّاء'), findsOneWidget);
       }
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 12));

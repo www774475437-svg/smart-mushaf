@@ -4,12 +4,17 @@ import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/kutub.dart';
+import '../data/riwaya.dart';
+import '../services/kalima.dart' show kKalimaOn;
+import '../services/offline_asr.dart';
 import '../services/lite.dart';
 import '../services/storage_map.dart';
 import '../services/tr.dart';
 import 'browse_kit.dart' show barRoom, softInk;
 import 'common.dart';
+import 'kalima.dart' show KalimaScreen;
 import 'page_route.dart';
+import 'reciters_screen.dart' show RecitersScreen;
 
 const _blue = Color(0xFF3A86F7);
 
@@ -258,6 +263,8 @@ class _StorageScreenState extends State<StorageScreen> {
                     ]),
                     _note(context, tr('كل ما تحذفه من هنا تستطيع تنزيله مرة أخرى متى احتجت إليه.')),
                   ],
+                  // what is there to be had and is not on the phone yet (asked 2027-01-01: «لا يدري أين مكانها»)
+                  AvailableGroup(onDone: () => _s.look()),
                   GroupCard(title: 'أساسي لا يُحذف', children: [for (final k in stay) _part(context, k, total)]),
                   GroupCard(title: 'الحذف التلقائي', children: [
                     _auto(context, Sf.headphones_rounded, const Color(0xFF4274EE), tr('السور التي نزلت وحدها وأنت تستمع'), _s.autoDays,
@@ -676,5 +683,185 @@ class _RingPaint extends CustomPainter {
       if (o[i] != parts[i]) return false;
     }
     return true;
+  }
+}
+
+
+/// «متاح ولم تنزّله»: what the app can bring and the phone does not hold yet, in one place (asked 2027-01-01: the page of
+/// what is kept is tidy, but what was never downloaded has no place he knows of). The models of reciting and the
+/// other readings are brought from here, each with its size where it is known and a ring while it comes; the
+/// recitations, the books and the pictures are many, so each has the way to its own page. What is brought shows
+/// at once in the parts above, where it can be removed.
+class AvailableGroup extends StatefulWidget {
+  final VoidCallback? onDone;
+  const AvailableGroup({super.key, this.onDone});
+  @override
+  State<AvailableGroup> createState() => _AvailableGroupState();
+}
+
+class _AvailableGroupState extends State<AvailableGroup> {
+  /// The models and the readings that are not on the phone: key, name, what it is, bytes (0 unknown).
+  List<(String, String, String, int)> _left = [];
+  final Map<String, double> _dl = {};
+  final Set<String> _failed = {};
+  bool _read = false;
+
+  @override
+  void initState() {
+    super.initState();
+    OfflineAsr.I.maxDl.addListener(_onMax);
+    _look();
+  }
+
+  @override
+  void dispose() {
+    OfflineAsr.I.maxDl.removeListener(_onMax);
+    super.dispose();
+  }
+
+  void _onMax() {
+    if (!mounted) return;
+    final v = OfflineAsr.I.maxDl.value;
+    setState(() => v == null ? _dl.remove('model:max') : _dl['model:max'] = v);
+    if (v == null) _look();
+  }
+
+  Future<void> _look() async {
+    final out = <(String, String, String, int)>[];
+    try {
+      final a = OfflineAsr.I;
+      if (OfflineAsr.supported) {
+        if (!OfflineAsr.tight && a.maxThere && !await a.installed('max')) {
+          out.add(('model:max', '${tr('نموذج التسميع')} «${tr(a.maxName)}»', tr('أقوى سماع لتلاوتك، ويعمل بلا إنترنت'), a.maxBytes));
+        }
+        for (final (k, name, what) in const [('pro', 'العادي', 'يسمع التشكيل مع الحروف'), ('fc', 'القوي', 'أكبر حجمًا، للهواتف القوية')]) {
+          if (k == 'fc' && OfflineAsr.tight) continue;
+          if (!await a.installed(k)) out.add(('model:$k', '${tr('نموذج التسميع')} «${tr(name)}»', tr(what), OfflineAsr.totalBytes[k] ?? 0));
+        }
+      }
+      for (final r in kRiwayat) {
+        if (r.edition == null) continue;
+        if (!await RiwayaService.I.isDownloaded(r.id)) out.add(('riwaya:${r.id}', '${tr('رواية')} ${tr(r.name)}', tr('تُقرأ في صفحة المصحف نفسها'), 0));
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _left = out;
+      _read = true;
+    });
+  }
+
+  Future<void> _bring(String key) async {
+    if (_dl.containsKey(key)) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dl[key] = 0;
+      _failed.remove(key);
+    });
+    var ok = true;
+    try {
+      final id = key.substring(key.indexOf(':') + 1);
+      if (key == 'model:max') {
+        // it goes on by itself in the background, from where it stopped, and tells its ring through maxDl
+        OfflineAsr.I.bringMax();
+        return;
+      } else if (key.startsWith('model:')) {
+        await OfflineAsr.I.download(id, (v) {
+          if (mounted) setState(() => _dl[key] = v);
+        });
+        ok = await OfflineAsr.I.installed(id);
+      } else {
+        await RiwayaService.I.download(riwayaById(id), onProgress: (v) {
+          if (mounted) setState(() => _dl[key] = v);
+        });
+        ok = await RiwayaService.I.isDownloaded(id);
+      }
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _dl.remove(key);
+      if (!ok) _failed.add(key);
+    });
+    if (ok) {
+      widget.onDone?.call();
+      _look();
+    }
+  }
+
+  Widget _row(IconData icon, Color color, String title, String sub, Widget end, {VoidCallback? onTap}) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 11, 12, 11),
+          child: Row(children: [
+            IconSquare(icon, color),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
+                Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.5, color: softInk(context))),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            end,
+          ]),
+        ),
+      );
+
+  Widget _get(String key) {
+    final v = _dl[key];
+    if (v != null) {
+      return SizedBox(
+        width: 44,
+        height: 44,
+        child: Stack(alignment: Alignment.center, children: [
+          SizedBox(width: 34, height: 34, child: CircularProgressIndicator(value: v <= 0 ? null : v.clamp(0.0, 1.0), strokeWidth: 3, color: _blue, backgroundColor: _blue.withValues(alpha: 0.18))),
+          Text(ar((v * 100).round()), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800)),
+        ]),
+      );
+    }
+    return Material(
+      color: _blue.withValues(alpha: isDark(context) ? 0.26 : 0.12),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _bring(key),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(tr(_failed.contains(key) ? 'أعد المحاولة' : 'نزّل'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: isDark(context) ? const Color(0xFF8DB8FF) : _blue)),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_read) return const SizedBox.shrink();
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    final soft = softInk(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      GroupCard(title: 'متاح ولم تنزّله', children: [
+        for (final (key, name, what, bytes) in _left)
+          _row(
+            key.startsWith('model:') ? Sf.mic_rounded : Sf.auto_stories_rounded,
+            key.startsWith('model:') ? const Color(0xFF9B5DE0) : const Color(0xFF30B0A6),
+            name,
+            _failed.contains(key) ? tr('لم يكتمل التنزيل. تأكد من الإنترنت ثم أعد المحاولة.') : (bytes > 0 ? '${sizeText(bytes)} • $what' : what),
+            _get(key),
+          ),
+        // the many: each is downloaded from its own page
+        _row(Sf.headphones_rounded, const Color(0xFF4274EE), tr('تلاوات القرّاء'), tr('نزّل السورة أو التلاوة كلها من صفحة القارئ'), FwdIcon(color: soft), onTap: () => go(const RecitersScreen())),
+        _row(Sf.menu_book_rounded, const Color(0xFFF09A37), tr('الكتب والتفاسير'), tr('نزّل الكتاب من المكتبة لتقرأه بلا إنترنت'), FwdIcon(color: soft), onTap: () {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          navRequest.value = kTabLibrary;
+        }),
+        if (kKalimaOn) _row(Sf.image_outlined, const Color(0xFF6FBFF3), tr('كلمة في صورة'), tr('صور غريب القرآن، تنزل سورةً سورة'), FwdIcon(color: soft), onTap: () => go(const KalimaScreen())),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(30, 0, 30, 14),
+        child: Text(tr('ما تنزّله من هنا يظهر في الأقسام أعلاه، وتحذفه منها متى شئت.'), style: TextStyle(fontSize: 13.2, height: 1.65, color: soft)),
+      ),
+    ]);
   }
 }

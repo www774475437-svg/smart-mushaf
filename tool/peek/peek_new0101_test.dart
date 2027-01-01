@@ -345,6 +345,11 @@ void main() {
     must(kahfWhen(Notify.kahfAt).contains('9:00'), 'told: ${kahfWhen(Notify.kahfAt)}');
     await show('notify', const NotificationsScreen(), const Size(393, 1500));
     must(find.text('سورة الكهف كل جمعة').evaluate().isNotEmpty, 'its row among the reminders');
+    // the reminders that are on, together at the head of the page
+    must(find.text('تذكيراتك الآن').evaluate().isNotEmpty, 'the reminders together');
+    must(activeReminders().any((r) => r.$1 == 'سورة الكهف' && r.$2.contains('9:00')), 'الكهف among them: ${activeReminders()}');
+    must(activeReminders().any((r) => r.$1 == 'أذكار الصباح'), 'the morning remembrances among them');
+    final onNow = activeReminders().length;
     await t.tap(find.text('سورة الكهف كل جمعة'));
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 120));
@@ -366,6 +371,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 120));
     }
     must(Notify.kahfAt < 0, 'off: ${Notify.kahfAt}');
+    must(activeReminders().length == onNow - 1 && !activeReminders().any((r) => r.$1 == 'سورة الكهف'), 'off, it leaves the list: ${activeReminders().length} of $onNow');
     AppSettings.I.setNum('kahfAt', Notify.kahfDefault);
     must(!File('lib/ui/home.dart').readAsStringSync().contains("tr('اقرأ سورة الكهف')"), 'the Friday line left «تصفح»');
 

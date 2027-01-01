@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'page_route.dart';
 
 import '../services/day_store.dart';
+import '../services/hifz_store.dart';
 import '../services/notify.dart';
 import '../services/prayer_ctl.dart';
 import '../services/settings.dart';
@@ -11,6 +12,7 @@ import 'common.dart';
 import 'hifz_plan.dart';
 import 'khatma.dart';
 import 'prayer_screen.dart';
+import 'weekly_goals.dart' show WeekGoal;
 
 String _clock(int minute) {
   final h = minute ~/ 60, m = minute % 60;
@@ -162,6 +164,79 @@ List<Widget> notifyRows(BuildContext context) {
   ];
 }
 
+/// Every reminder that is on now, with its time: its name, when it comes, and its colour (asked 2027-01-01: the
+/// reminders seen together in one tidy place). What is off is not in it.
+List<(String, String, Color)> activeReminders() {
+  final st = AppSettings.I, us = UserStore.I, pc = PrayerCtl.I, h = HifzStore.I;
+  final out = <(String, String, Color)>[];
+  const names = ['الفجر', '', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+  if (pc.ready) {
+    final on = [for (final i in const [0, 2, 3, 4, 5]) if (pc.alert[i]) tr(names[i])];
+    if (on.isNotEmpty) out.add((tr('تنبيهات الصلاة'), on.length == 5 ? tr('الصلوات الخمس') : on.join('، '), const Color(0xFFB07A2A)));
+  }
+  if (Notify.dhikrAm >= 0) out.add((tr('أذكار الصباح'), '${tr('كل يوم')} ${_clock(Notify.dhikrAm)}', const Color(0xFFB07A2A)));
+  if (Notify.dhikrPm >= 0) out.add((tr('أذكار المساء'), '${tr('كل يوم')} ${_clock(Notify.dhikrPm)}', const Color(0xFF4A5A94)));
+  if (Notify.kahfAt >= 0) out.add((tr('سورة الكهف'), kahfWhen(Notify.kahfAt), const Color(0xFFB08D3C)));
+  if (h.asked && h.remind >= 0 && h.pool().isNotEmpty) {
+    out.add((tr('مراجعة الحفظ'), h.remind >= 2000 ? '${tr('بعد')} ${tr(HifzStore.prayers[(h.remind - 2000).clamp(0, 4)])}' : '${tr('كل يوم')} ${_clock(h.remind)}', const Color(0xFF2E9E5B)));
+  }
+  if (st.smartReview) out.add((tr('المراجعة الذكية'), '${tr('كل يوم')} ${_clock(17 * 60)}', const Color(0xFF6B4FA0)));
+  if (us.hasPlan && us.planNotify) out.add((tr('ورد الحفظ اليومي'), '${tr('كل يوم')} ${_clock(us.planHour * 60 + us.planMin)}', const Color(0xFF2F6C8A)));
+  if (us.hasKhatma && us.khatmaRem >= 0) out.add((tr('ورد الختمة'), '${tr('كل يوم')} ${_clock(us.khatmaRem)}', const Color(0xFF8A5E24)));
+  if (DayStore.I.evening) out.add((tr('كلمة المساء'), '${tr('كل يوم')} ${_clock(21 * 60)}', const Color(0xFF4A5BB5)));
+  final goals = WeekGoal.all();
+  if (goals.isNotEmpty) out.add((tr('أهدافي الأسبوعية'), countAr(goals.length, 'سورة', 'سورتان', 'سور', 'سورة', fem: true), const Color(0xFF2E7D6B)));
+  return out;
+}
+
+/// «تذكيراتك الآن»: the reminders that are on, each in one line with its time, at the head of the page.
+class RemindersNow extends StatelessWidget {
+  const RemindersNow({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final l = activeReminders();
+    final soft = softInk(context);
+    final dark = isDark(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      child: SoftCard(
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const TintSquare(Sf.notifications_active_rounded, Color(0xFFA8433A), size: 38),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('تذكيراتك الآن'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.4)),
+                Text(l.isEmpty ? tr('لا تذكير مفعّل. فعّل ما تريد من الأقسام تحت.') : '${tr('المفعّل الآن')}: ${countAr(l.length, 'تذكير', 'تذكيران', 'تذكيرات', 'تذكيرًا')}',
+                    style: TextStyle(fontSize: 12.5, color: soft, height: 1.6, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          ]),
+          if (l.isNotEmpty) const SizedBox(height: 8),
+          for (var i = 0; i < l.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: dark ? 0.10 : 0.07)),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(children: [
+                Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? Color.lerp(l[i].$3, Colors.white, 0.35) : l[i].$3)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(l[i].$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700))),
+                const SizedBox(width: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Text(l[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w700)),
+                ),
+              ]),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
 /// «الإشعارات»: every reminder of the app in one page, each kind in its own group.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -186,10 +261,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Scaffold(
       appBar: GlassAppBar(title: Text(tr('الإشعارات'))),
       body: ListenableBuilder(
-        listenable: Listenable.merge([AppSettings.I, UserStore.I, pc, DayStore.I]),
+        listenable: Listenable.merge([AppSettings.I, UserStore.I, pc, DayStore.I, HifzStore.I]),
         builder: (context, _) => ListTileTheme(
           contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
           child: ListView(padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20), children: [
+            // what is on now, together, before the groups that change each one
+            const RemindersNow(),
             GroupCard(title: tr('القرآن'), children: notifyRows(context)),
             // the morning and the evening remembrances: each at its own time, changed by turning it off and on
             GroupCard(title: tr('الأذكار'), children: [

@@ -649,7 +649,10 @@ class SettingsScreen extends StatelessWidget {
             icon: Sf.notifications_active_rounded,
             color: const Color(0xFFA8433A),
             title: tr('الإشعارات'),
-            subtitle: tr('الصلاة، والأذكار، والختمة، والحفظ والمراجعة'),
+            // how many are on now, told before he goes in
+            subtitle: activeReminders().isEmpty
+                ? tr('الصلاة، والأذكار، والختمة، والحفظ والمراجعة')
+                : '${tr('المفعّل الآن')}: ${countAr(activeReminders().length, 'تذكير', 'تذكيران', 'تذكيرات', 'تذكيرًا')} • ${tr('الصلاة، والأذكار، والكهف، والحفظ')}',
             onTap: () => go(const NotificationsScreen())),
         GroupTile(
             icon: Sf.event_available_rounded,
