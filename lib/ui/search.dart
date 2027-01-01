@@ -223,6 +223,9 @@ class _SearchScreenState extends State<SearchScreen> {
     if (all.isEmpty) return;
     final ws = [for (final w in all.split(' ')) if (normalizeAr(w).isNotEmpty) normalizeAr(w)];
     final h = ws.length >= 3 ? quranLocator().find(ws, minWords: 3, minLetters: 10) : null;
+    // a breath, or the room's own sound, comes out as a letter or two: nothing is written until it is a word
+    final letters = ws.fold<int>(0, (n, w) => n + w.length);
+    if (h == null && (letters < 3 || (ws.length == 1 && letters < 4 && !fin))) return;
     if (h != null) {
       // found: the ayah's own words go into the box, so everything about it comes under it
       HapticFeedback.mediumImpact();

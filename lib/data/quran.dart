@@ -126,6 +126,10 @@ class QuranData {
   final List<int> juzStartG = List.filled(31, -1);
   bool loaded = false;
   Map<int, List<int>> similar = {};
+
+  /// The look-alike ayahs that trouble those who memorize, gathered by hand (Waqar144/Quran_Mutashabihat_Data, CC0,
+  /// built on the work of Qari Idrees Al Asim). They also stand first in [similar].
+  Map<int, List<int>> hard = {};
   Map<int, String> asbab = {};
 
   Future<void> load() async {
@@ -152,6 +156,22 @@ class QuranData {
     try {
       final sm = (await compute(decodeJson, await rootBundle.loadString('assets/data/similar.json'))) as Map<String, dynamic>;
       similar = sm.map((k, v) => MapEntry(int.parse(k), List<int>.from(v as List)));
+    } catch (_) {}
+    try {
+      final hm = jsonDecode(await rootBundle.loadString('assets/hifz/mutashabih.json')) as Map<String, dynamic>;
+      final both = <int, Set<int>>{};
+      hm.forEach((k, v) {
+        final g = int.parse(k);
+        for (final x in (v as List).cast<int>()) {
+          if (g < 0 || x < 0 || g >= ayahs.length || x >= ayahs.length || x == g) continue;
+          (both[g] ??= {}).add(x);
+          (both[x] ??= {}).add(g);
+        }
+      });
+      hard = {for (final e in both.entries) e.key: e.value.toList()};
+      for (final e in hard.entries) {
+        similar[e.key] = [...e.value, for (final x in similar[e.key] ?? const <int>[]) if (!e.value.contains(x)) x];
+      }
     } catch (_) {}
     try {
       final ab = jsonDecode(await rootBundle.loadString('assets/data/asbab.json')) as Map<String, dynamic>;

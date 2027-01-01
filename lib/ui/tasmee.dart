@@ -346,7 +346,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   String get _kind => _have.contains(AppSettings.I.tasModel) ? AppSettings.I.tasModel : (_have.contains('ctc') || _have.isEmpty ? 'ctc' : _have.first);
   bool get _offline => _model && AppSettings.I.tasOffline;
   String? _dlKind;
-  String _mName(String k) => k == 'ctc' ? 'الفوري' : k == 'pro' ? 'الفوري برو' : (k == 'fc' ? 'القوي' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق'));
+  String _mName(String k) => k == 'ctc' ? 'الفوري' : k == 'max' ? 'الفوري برو' : k == 'pro' ? 'العادي' : (k == 'fc' ? 'القوي' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق'));
   bool _askedModel = false;
 
   /// It begins listening as it opens, with its sound, from wherever it is opened and not from the mushaf alone (asked
@@ -382,7 +382,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     }
     final hit = widget.found;
     if (hit != null) _standAt(hit);
-    for (final k in const ['ctc', 'pro', 'fc', 'base', 'tiny']) {
+    // «الفوري برو»: whether our site lists it yet is asked quietly, and the row in the options follows
+    OfflineAsr.I.askMax().then((_) {
+      if (mounted) setState(() {});
+    });
+    for (final k in const ['ctc', 'max', 'pro', 'fc', 'base', 'tiny']) {
       OfflineAsr.I.installed(k).then((v) {
         if (mounted && v) setState(() => _have.add(k));
         // the model that comes with the app is ready: begin, unless the first-time tips are showing
@@ -1459,7 +1463,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     TasmeeScreen.lastWords = words.length;
     TasmeeScreen.lastDone = done;
     if (all >= 3) UseTime.I.recited();
-    if (all < 3) return;
+    // a few words are not a recitation to be judged: no verdict and no percentage on them (asked 2027-01-01)
+    if (all < 3 || (!done && all < 8)) return;
     final pct = (100 * ok / all).round();
     final q = QuranData.I;
     final mins = DateTime.now().difference(_began).inMinutes;
@@ -1972,8 +1977,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         title: Text(tr('لا تُحسب الكلمة خطأً حتى يتفق النموذجان')),
                         subtitle: Text(
                             tr(_have.contains('pro')
-                                ? '«الفوري» و«الفوري برو» يسمعانك معًا، فتقلّ الأخطاء التي لم تقع منك'
-                                : 'يحتاج تنزيل «الفوري برو» مرة واحدة (19 م.ب)، ثم يعمل بلا إنترنت'),
+                                ? '«الفوري» و«العادي» يسمعانك معًا، فتقلّ الأخطاء التي لم تقع منك'
+                                : 'يحتاج تنزيل «العادي» مرة واحدة (19 م.ب)، ثم يعمل بلا إنترنت'),
                             style: const TextStyle(fontSize: 11.5)),
                         value: a.tasDuo && _have.contains('pro'),
                         onChanged: (v) {
@@ -1987,14 +1992,25 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     head('نموذج الصوت'),
                     // the two older checking models are offered only to those who already have them
                     () {
-                      final ks = ['ctc', 'pro', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
+                      final ks = ['ctc', 'max', 'pro', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
+                      final maxMb = (OfflineAsr.I.maxBytes / 1000000).round();
                       return chips([
                         'الفوري (داخل التطبيق)',
-                        _have.contains('pro') ? 'الفوري برو (بالتشكيل)' : 'الفوري برو بالتشكيل (تحميل 19 م.ب)',
+                        _have.contains('max')
+                            ? 'الفوري برو'
+                            : OfflineAsr.I.maxThere
+                            ? 'الفوري برو (تحميل ${ar(maxMb)} م.ب)'
+                            : tr('الفوري برو (يتوفر قريبًا)'),
+                        _have.contains('pro') ? 'العادي (بالتشكيل)' : 'العادي بالتشكيل (تحميل 19 م.ب)',
                         _have.contains('fc') ? 'القوي (بالتشكيل)' : 'القوي بالتشكيل (تحميل 174 م.ب)',
-                        for (final k in ks.skip(3)) _mName(k),
+                        for (final k in ks.skip(4)) _mName(k),
                       ], ks.indexOf(_kind), (i) {
                         final k = ks[i];
+                        // not on our site yet: nothing to bring, and nothing changes
+                        if (k == 'max' && !_have.contains('max') && !OfflineAsr.I.maxThere) {
+                          toast(context, tr('«الفوري برو» يتوفر قريبًا بإذن الله، ويظهر عندك وحده بلا تحديث'));
+                          return;
+                        }
                         _stopAll();
                         if (_have.contains(k)) {
                           a.tasModel = k;
@@ -2009,7 +2025,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text(tr('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت في الصفحات الطويلة. الفوري برو بخفته نفسها ويدقق التشكيل، وهو جديد نجرّبه. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.'),
+                        child: Text(tr('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت في الصفحات الطويلة. الفوري برو أقوى منه في السمع وأكبر حجمًا. العادي بخفة الفوري ويدقق التشكيل. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.'),
                             style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                     ),
@@ -2306,7 +2322,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   ],
                 [Sf.mic_rounded, 'ابدأ التسميع', 'اضغط الزر العريض في الأسفل واقرأ من حفظك. الآيات مخفية، وكل كلمة تقرؤها تظهر. ابدأ من أول الصفحة أو من أي آية فيها.'],
                 [Sf.lightbulb_outline_rounded, 'ذكّرني', 'إذا نسيت كلمة اضغط «ذكّرني» فتظهر لك وحدها، وتُحسب تذكيرًا باللون الأصفر.'],
-                [Sf.record_voice_over_rounded, 'الملقّن', 'إذا سكتَّ خمس ثوانٍ ظهرت لك أول كلمة. وشغّل الزر الذهبي: إذا سكتَّ عشر ثوانٍ قرأ لك القارئ الآية ثم ينتظرك. أو قل «تبيان».'],
+                [Sf.record_voice_over_rounded, 'الملقّن', 'الملقّن مغلق من الأصل، فسكوتك لا يُحسب عليك. إن أردته فشغّل الزر الذهبي: إذا سكتَّ عشر ثوانٍ قرأ لك القارئ الآية ثم ينتظرك. أو قل «تبيان».'],
                 [Sf.tune_rounded, 'الخيارات والملخص', 'من أعلى الصفحة تختار مستوى الدقة والنموذج. وعند الإيقاف يظهر ملخص بأخطائك ومواضعها.'],
               ];
               final t = tips[_tour.clamp(0, tips.length - 1)];

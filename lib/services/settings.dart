@@ -140,7 +140,7 @@ class AppSettings extends ChangeNotifier {
   int get tasAutoHint => _p.getInt('tasAutoHint') ?? 0;
 
   /// Seconds of silence before the first word is shown, written (0: never).
-  int get tasWordSecs => _p.getInt('tasWordSecs') ?? 5;
+  int get tasWordSecs => _p.getInt('tasWordSecs') ?? 0;
   set tasWordSecs(int v) => _set('tasWordSecs', v);
 
   /// Reciting from another place of the Quran moves the page there by itself.
@@ -174,7 +174,7 @@ class AppSettings extends ChangeNotifier {
   /// summary, which is what the older switch did, and so it stays for one who had turned that on.
   bool get tasAutoNext => _p.getBool('tasNext') ?? true;
   set tasAutoNext(bool v) => _set('tasNext', v);
-  int get tasNextSecs => _p.getInt('tasNextSecs') ?? (_p.getBool('tasAutoNext') == true ? 0 : 3);
+  int get tasNextSecs => _p.getInt('tasNextSecs') ?? 0;
   set tasNextSecs(int v) => _set('tasNextSecs', v);
 
   /// Open the mushaf at the last page as soon as the app starts.

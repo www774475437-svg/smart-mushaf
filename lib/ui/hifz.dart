@@ -66,6 +66,7 @@ class HifzScreen extends StatelessWidget {
                 (Sf.settings_outlined, tr('الإعدادات'), () => onTab(kTabSettings)),
               ]),
               children: [
+                const MaxOffer(),
                 if (!h.asked) const _FirstAsk(),
                 // 1. what is reviewed today
                 if (pool.isNotEmpty) const _TodayCard() else if (h.asked) const _NoPool(),
@@ -273,6 +274,110 @@ class _FirstAsk extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// «الفوري برو متوفر»: shown at the head of «سمّع» every time it is opened, from the day our site lists the stronger
+/// model until he brings it or says he keeps the one he has (asked 2027-01-01). «لاحقًا» hides it until the next time.
+/// While the model is not on our site nothing is shown at all.
+class MaxOffer extends StatefulWidget {
+  const MaxOffer({super.key});
+
+  /// For the picture tests: 1 shows the card with no asking.
+  static int peek = 0;
+  @override
+  State<MaxOffer> createState() => _MaxOfferState();
+}
+
+class _MaxOfferState extends State<MaxOffer> {
+  bool _later = false, _has = true;
+  double? _dl;
+
+  @override
+  void initState() {
+    super.initState();
+    OfflineAsr.I.maxTick.addListener(_look);
+    OfflineAsr.I.askMax();
+    _look();
+  }
+
+  @override
+  void dispose() {
+    OfflineAsr.I.maxTick.removeListener(_look);
+    super.dispose();
+  }
+
+  Future<void> _look() async {
+    final has = await OfflineAsr.I.installed('max');
+    if (mounted) setState(() => _has = has);
+  }
+
+  Future<void> _get() async {
+    if (_dl != null) return;
+    setState(() => _dl = 0);
+    try {
+      await OfflineAsr.I.download('max', (p) {
+        if (mounted) setState(() => _dl = p);
+      });
+      AppSettings.I.tasModel = 'max';
+      if (mounted) toast(context, tr('صار التسميع بنموذج «الفوري برو»'));
+    } catch (_) {
+      if (mounted) toast(context, tr('تعذّر التحميل، تأكد من الإنترنت وأعد المحاولة'));
+    }
+    if (mounted) setState(() => _dl = null);
+    _look();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final there = MaxOffer.peek == 1 || (OfflineAsr.supported && OfflineAsr.I.maxThere && !_has);
+    final show = there && !_later && AppSettings.I.numOf('maxKeep') == 0;
+    if (!show) return const SizedBox.shrink();
+    final green = Pills.green(context);
+    final mb = MaxOffer.peek == 1 ? 36 : (OfflineAsr.I.maxBytes / 1000000).round();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: SoftCard(
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            TintSquare(Sf.offline_bolt_rounded, green, size: 46),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('نموذج «الفوري برو» متوفر'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
+                Text('${tr('أقوى في سماع تلاوتك، ويعمل بلا إنترنت.')} ${ar(mb)} ${tr('م.ب')}', style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          if (_dl != null) ...[
+            ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: _dl, minHeight: 6, color: green, backgroundColor: green.withValues(alpha: 0.15))),
+            const SizedBox(height: 8),
+            Center(child: Text('${tr('جارٍ التنزيل')} ${ar((_dl! * 100).round())}٪', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: green))),
+            const SizedBox(height: 6),
+          ] else ...[
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(46), shape: const StadiumBorder()),
+              onPressed: _get,
+              child: Text(tr('تنزيل الآن'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            ),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              TextButton(onPressed: () => setState(() => _later = true), child: Text(tr('لاحقًا'), style: TextStyle(fontWeight: FontWeight.w800, color: softInk(context)))),
+              TextButton(
+                onPressed: () {
+                  AppSettings.I.setNum('maxKeep', 1);
+                  setState(() {});
+                  toast(context, tr('تجده متى شئت في خيارات التسميع'));
+                },
+                child: Text(tr('اعتمد هذا'), style: TextStyle(fontWeight: FontWeight.w800, color: softInk(context))),
+              ),
+            ]),
+          ],
+        ]),
+      ),
+    );
+  }
 }
 
 class _NoPool extends StatelessWidget {

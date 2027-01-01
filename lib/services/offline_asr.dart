@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -69,6 +70,144 @@ class OfflineAsr {
 
   static bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
+  // ---------------- «الفوري برو» ----------------
+  // «max» is a stronger model of the same kind as «ctc» (letters, no vowels). It is not inside the app and not named
+  // in it: where its files lie and how large they are is read from a small file on our own site. So it can be added
+  // later, and replaced by a better one, with no update of the app (asked 2027-01-01). Until that file is there the
+  // model is shown as «يتوفر قريبًا» and nothing offers it.
+  static const String maxAt = 'https://tibyanalquran.com/asr/max.json';
+  static final RegExp _plainName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$');
+
+  /// Tells the pages that the model has become available, or has been brought.
+  final ValueNotifier<int> maxTick = ValueNotifier<int>(0);
+
+  /// The files of «max» as our site lists them: name, bytes, and the parts it is brought in. Null: not there yet.
+  List<({String name, int bytes, List<String> parts})>? get maxFiles => _maxOf(AppSettings.I.textOf('asrMax'));
+  int get maxVersion => _maxV(AppSettings.I.textOf('asrMax'));
+  int get maxBytes => (maxFiles ?? const []).fold(0, (a, f) => a + f.bytes);
+  bool get maxThere => maxFiles != null;
+
+  static int _maxV(String raw) {
+    try {
+      return ((jsonDecode(raw) as Map)['v'] as num).toInt();
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static List<({String name, int bytes, List<String> parts})>? _maxOf(String raw) {
+    if (raw.isEmpty) return null;
+    try {
+      final m = jsonDecode(raw) as Map;
+      final out = <({String name, int bytes, List<String> parts})>[];
+      for (final f in m['files'] as List) {
+        final name = '${(f as Map)['name']}', bytes = (f['bytes'] as num).toInt();
+        final parts = [for (final p in f['parts'] as List) '$p'];
+        // only plain file names, and only our own secure addresses
+        if (!_plainName.hasMatch(name) || bytes <= 0 || parts.isEmpty || parts.any((p) => !p.startsWith('https://'))) return null;
+        out.add((name: name, bytes: bytes, parts: parts));
+      }
+      final names = {for (final f in out) f.name};
+      return names.contains('model.int8.onnx') && names.contains('tokens.txt') ? out : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Asks our site whether «الفوري برو» is there: at most once in twelve hours, and quietly.
+  Future<void> askMax({bool now = false}) async {
+    if (!supported) return;
+    final t = DateTime.now().millisecondsSinceEpoch;
+    if (!now && t - AppSettings.I.numOf('asrMaxAsked', 0) * 1000 < 12 * 3600 * 1000) return;
+    AppSettings.I.setNum('asrMaxAsked', t ~/ 1000);
+    try {
+      final r = await http.get(Uri.parse(maxAt)).timeout(const Duration(seconds: 12));
+      if (r.statusCode != 200) return;
+      final raw = utf8.decode(r.bodyBytes);
+      if (_maxOf(raw) == null || raw == AppSettings.I.textOf('asrMax')) return;
+      AppSettings.I.setText('asrMax', raw);
+      maxTick.value++;
+    } catch (_) {}
+  }
+
+  /// A newer «max» than the one on the phone is listed on our site.
+  Future<bool> maxStale() async {
+    try {
+      final f = File('${await _dir('max')}/ok');
+      if (!await f.exists()) return false;
+      return maxVersion > _maxV(await f.readAsString());
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _maxInstalled() async {
+    try {
+      final d = await _dir('max');
+      final ok = File('$d/ok');
+      if (!await ok.exists()) return false;
+      // what was brought, as it was brought: it goes on working with no internet and whatever the site lists later
+      final had = _maxOf(await ok.readAsString());
+      if (had == null) return false;
+      for (final f in had) {
+        final x = File('$d/${f.name}');
+        if (!await x.exists() || await x.length() != f.bytes) return false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _maxDownload(void Function(double) onProgress) async {
+    final raw = AppSettings.I.textOf('asrMax');
+    final files = _maxOf(raw);
+    if (files == null) throw Exception('not there');
+    final d = await _dir('max');
+    final total = files.fold<int>(0, (a, f) => a + f.bytes);
+    var done = 0;
+    final client = http.Client();
+    try {
+      // the list this copy is brought by is written last, so a half-brought model never counts
+      final ok = File('$d/ok');
+      if (await ok.exists()) await ok.delete();
+      for (final f in files) {
+        final out = File('$d/${f.name}');
+        final tmp = File('${out.path}.part');
+        final sink = tmp.openWrite();
+        var got = 0, last = 0;
+        try {
+          for (final p in f.parts) {
+            final r = await client.send(http.Request('GET', Uri.parse(p)));
+            if (r.statusCode != 200) throw Exception('http ${r.statusCode}');
+            await for (final chunk in r.stream) {
+              sink.add(chunk);
+              got += chunk.length;
+              if (got - last > 400000) {
+                last = got;
+                onProgress(((done + got) / total).clamp(0.0, 1.0));
+              }
+            }
+          }
+        } finally {
+          await sink.close();
+        }
+        if (got != f.bytes) {
+          await tmp.delete();
+          throw Exception('wrong size');
+        }
+        if (await out.exists()) await out.delete();
+        await tmp.rename(out.path);
+        done += got;
+      }
+      await ok.writeAsString(raw, flush: true);
+      onProgress(1);
+      maxTick.value++;
+    } finally {
+      client.close();
+    }
+  }
+
   /// The model the next listening session uses.
   String kind = 'ctc';
 
@@ -97,6 +236,7 @@ class OfflineAsr {
 
   Future<bool> installed(String k) async {
     if (!supported) return false;
+    if (k == 'max') return _maxInstalled();
     if (k == 'ctc') await _unpack();
     try {
       final d = await _dir(k);
@@ -111,6 +251,7 @@ class OfflineAsr {
   }
 
   Future<void> download(String k, void Function(double) onProgress) async {
+    if (k == 'max') return _maxDownload(onProgress);
     final d = await _dir(k);
     final total = totalBytes[k]!;
     var done = 0;
@@ -188,7 +329,7 @@ class OfflineAsr {
 
   Future<String?> _otherFor(String k) async {
     if (!AppSettings.I.tasDuo) return null;
-    final o = k == 'ctc' ? 'pro' : (k == 'pro' ? 'ctc' : null);
+    final o = k == 'ctc' ? 'pro' : (k == 'pro' || k == 'max' ? 'ctc' : null);
     return o != null && await installed(o) ? o : null;
   }
 
@@ -294,7 +435,7 @@ void _worker(List<dynamic> args) {
   final out = args[0] as SendPort;
   final dir = args[1] as String;
   final kind = args[2] as String;
-  final ctc = kind == 'ctc' || kind == 'pro', fc = kind == 'fc';
+  final ctc = kind == 'ctc' || kind == 'pro' || kind == 'max', fc = kind == 'fc';
   // the fast model writes what is being said three times a second
   final minStep = ctc ? 4800 : (fc ? 6400 : 9600), minLen = ctc || fc ? 6400 : 11200;
   late so.OfflineRecognizer rec;
