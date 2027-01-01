@@ -19,6 +19,64 @@ import 'books.dart';
 import 'common.dart';
 import 'surah_card.dart';
 
+/// The number written at an ayah's end (in ١٢٣ or 123), or 0 when the word is not a number alone.
+int endNumber(String t) {
+  var n = 0, seen = false;
+  for (final c in t.runes) {
+    if (c >= 0x660 && c <= 0x669) {
+      n = n * 10 + c - 0x660;
+      seen = true;
+    } else if (c >= 0x30 && c <= 0x39) {
+      n = n * 10 + c - 0x30;
+      seen = true;
+    } else if ((c >= 0x621 && c <= 0x64A) || c == 0x671) {
+      return 0;
+    }
+  }
+  return seen && n > 0 && n < 300 ? n : 0;
+}
+
+/// An ayah's number as 1 2 3 inside a ring, in the room of the printed mark: two fine circles, as the plain marks of
+/// many printed mushafs are, in the ink the mark would have had.
+class AyahRing extends StatelessWidget {
+  final int n;
+  final Color color;
+  const AyahRing(this.n, {super.key, required this.color});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final d = math.min(c.maxWidth * 0.98, c.maxHeight * 0.62);
+        return Center(
+          child: SizedBox(
+            width: d,
+            height: d,
+            child: CustomPaint(
+              painter: _RingPainter(color),
+              child: Center(
+                child: Text('$n',
+                    textDirection: TextDirection.ltr,
+                    softWrap: false,
+                    style: TextStyle(fontFamily: 'Tajawal', fontSize: d * (n > 99 ? 0.42 : (n > 9 ? 0.52 : 0.58)), height: 1.0, fontWeight: FontWeight.w700, color: color)),
+              ),
+            ),
+          ),
+        );
+      });
+}
+
+class _RingPainter extends CustomPainter {
+  final Color color;
+  const _RingPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.shortestSide / 2;
+    canvas.drawCircle(c, r * 0.94, Paint()..style = PaintingStyle.stroke..strokeWidth = r * 0.10..color = color);
+    canvas.drawCircle(c, r * 0.76, Paint()..style = PaintingStyle.stroke..strokeWidth = r * 0.035..color = color.withValues(alpha: color.a * 0.55));
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.color != color;
+}
+
 /// A mushaf page drawn line by line exactly as in the Madinah mushaf (15 lines).
 /// Set by the open mushaf: a press on the juz or the surah at the top of a page opens the index.
 void Function(BuildContext context, int page)? mushafHeadTap;
@@ -675,6 +733,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
             final sttK = taj && widget.recite != null && !wd.end ? widget.recite![key] : 1;
             final own = taj && widget.recite != null && !wd.end && (widget.reciteOpen ? false : sttK != 1);
             final plainMark = khHere || (wd.end && st.silver) || own;
+            final ringN = st.plainNums && wd.end ? endNumber(wd.t) : 0;
             final VoidCallback? tapK = (widget.onMarkTap != null && (widget.marks?.contains(key) ?? false))
                 ? () => widget.onMarkTap!(wd)
                 : widget.onWordTap == null
@@ -759,7 +818,18 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
                 child: Transform.translate(
                   // the coloured font keeps its letters a little higher in the line than the plain one
                   offset: Offset(0, taj && !plainMark ? fs * 0.095 : 0),
-                  child: Text(glyphs ? wd.c : wd.t,
+                  child: ringN > 0
+                      // «أرقام الآيات» 1 2 3: the mark keeps its own room in the line (it is there, unseen), and the
+                      // ring with the number stands in it
+                      ? Stack(alignment: Alignment.center, children: [
+                          Text(glyphs ? wd.c : wd.t,
+                              textDirection: TextDirection.rtl,
+                              softWrap: false,
+                              overflow: TextOverflow.visible,
+                              style: TextStyle(fontFamily: taj && plainMark ? lay.fam(page) : font, fontSize: fs, color: Colors.transparent, height: glyphs ? 1.3 : (rw ? 1.5 : 1.6))),
+                          Positioned.fill(child: AyahRing(ringN, color: khHere ? Colors.white : fgs[k])),
+                        ])
+                      : Text(glyphs ? wd.c : wd.t,
                       textDirection: TextDirection.rtl,
                       softWrap: false,
                       overflow: TextOverflow.visible,

@@ -68,8 +68,9 @@ class PageNumberBadge extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) => _plate(c.maxHeight.isFinite ? math.min(36.0, c.maxHeight) : 36.0));
   }
 
-  /// The digits of the plate: Arabic ones (١ ٢ ٣) while the app is in Arabic, as he asked for this plate.
-  static String _digits(String s) => AppSettings.I.lang != 'ar'
+  /// The digits of the plate: Arabic ones (١ ٢ ٣) while the app is in Arabic, as he asked for this plate; 1 2 3 for who
+  /// chose them for the ayahs' numbers.
+  static String _digits(String s) => AppSettings.I.lang != 'ar' || AppSettings.I.plainNums
       ? s
       : s.replaceAllMapped(RegExp('[0-9]'), (m) => String.fromCharCode(0x0660 + m[0]!.codeUnitAt(0) - 0x30));
 

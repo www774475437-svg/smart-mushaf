@@ -53,6 +53,10 @@ class AppSettings extends ChangeNotifier {
   /// and a round button beside the reciting one brings them back. On unless he turns it off.
   bool get zoomBare => numOf('zoomBare', 1) == 1;
 
+  /// «أرقام الآيات»: the number at an ayah's end written 1 2 3 in a ring, for who does not read ١ ٢ ٣ (asked by a reader
+  /// in the store, 2027-01-01). Off unless he turns it on: the page is then as the printed mushaf.
+  bool get plainNums => numOf('ayahNums', 0) == 1;
+
   /// The headings brought back by that button, and the automatic scrolling at work (it keeps its page as it
   /// always was). Neither is kept when the app is closed.
   bool headsOpen = false, autoRun = false;

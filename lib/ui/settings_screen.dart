@@ -157,6 +157,23 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                // «أرقام الآيات»: as the printed mushaf writes them, or 1 2 3 (asked 2027-01-01)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Row(
+                    children: [
+                      const IconSquare(Sf.tag_rounded, Color(0xFF8A5E24)),
+                      const SizedBox(width: 14),
+                      Expanded(child: Text(tr('أرقام الآيات'), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16.5))),
+                      Pills<bool>(
+                        values: const [false, true],
+                        selected: st.plainNums,
+                        label: (v) => v ? '123' : '١٢٣',
+                        onChanged: (v) => st.setNum('ayahNums', v ? 1 : 0),
+                      ),
+                    ],
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                   child: Row(
