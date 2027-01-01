@@ -55,6 +55,7 @@ class Notify {
       } catch (_) {}
       await syncPlan();
       await syncKhatma();
+      await syncDhikr();
       await PrayerCtl.I.init();
       await syncPrayers();
       await syncReview();
@@ -148,6 +149,11 @@ class Notify {
     if (payload != null && payload.startsWith('ask:')) {
       final id = payload.substring(4);
       Future.delayed(const Duration(milliseconds: 900), () => onAsk?.call(id));
+      return;
+    }
+    if (payload != null && payload.startsWith('dhikr:')) {
+      final evening = payload.endsWith('e');
+      Future.delayed(const Duration(milliseconds: 900), () => onDhikr?.call(evening));
       return;
     }
     if (payload == null || !payload.startsWith('adhan:')) return;
@@ -249,6 +255,44 @@ class Notify {
         }
       }
     } catch (_) {}
+  }
+
+  /// The two daily reminders of the morning and the evening remembrances (asked 2027-01-01, after a reader wished
+  /// for them in the store): each at its own minute, on from the start, and a touch opens that chapter itself.
+  /// A minute below zero is a reminder turned off.
+  static const _dhikrAm = 73, _dhikrPm = 74;
+  static void Function(bool evening)? onDhikr;
+  static int get dhikrAm => AppSettings.I.numOf('dhikrAm', 6 * 60);
+  static int get dhikrPm => AppSettings.I.numOf('dhikrPm', 16 * 60 + 30);
+
+  static Future<void> syncDhikr() async {
+    if (!supported || !_ready) return;
+    for (final (id, minute, title, body, pay) in [
+      (_dhikrAm, dhikrAm, 'أذكار الصباح', 'حان وقت أذكار الصباح', 'dhikr:m'),
+      (_dhikrPm, dhikrPm, 'أذكار المساء', 'حان وقت أذكار المساء', 'dhikr:e'),
+    ]) {
+      try {
+        await _plugin.cancel(id);
+        if (minute < 0) continue;
+        final now = DateTime.now();
+        var at = DateTime(now.year, now.month, now.day, minute ~/ 60, minute % 60);
+        if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+        await _plugin.zonedSchedule(
+          id,
+          title,
+          body,
+          tz.TZDateTime.from(at.toUtc(), tz.UTC),
+          const NotificationDetails(
+            android: AndroidNotificationDetails('dhikr', 'أذكار الصباح والمساء',
+                channelDescription: 'تذكير يومي بأذكار الصباح والمساء', importance: Importance.high, priority: Priority.high),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
+          payload: pay,
+        );
+      } catch (_) {}
+    }
   }
 
   /// Sets or removes the daily reminder to match the saved plan.

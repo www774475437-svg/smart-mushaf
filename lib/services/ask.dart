@@ -947,7 +947,9 @@ class AskStore extends ChangeNotifier {
     }
     _hold(false);
     // why no answer came is kept for the developer's page of faults: the cause alone, nothing he wrote
-    if (!const {'auth', 'limit', 'off', 'soon'}.contains(failed) && (failed != 'net' || _here)) {
+    // a phone with no way to the internet is no fault of the app's (its entry could not even be renewed)
+    const offline = {'FirebaseAuthException', 'SocketException', 'ClientException', 'TimeoutException', 'HandshakeException', '_ClientSocketException'};
+    if (!const {'auth', 'limit', 'off', 'soon'}.contains(failed) && (failed != 'net' || (_here && !offline.contains(seen)))) {
       ErrLog.note('اسأل تبيان لم يُجب: $failed${seen.isEmpty ? '' : ' ($seen)'}', null);
     }
     // the assistant could not be reached: a plain word why, and what the app's own guide says

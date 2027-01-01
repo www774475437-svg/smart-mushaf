@@ -336,8 +336,13 @@ class OfflineAsr {
   /// Another page goes on with the microphone that is already open: what is heard is told to it from now on.
   void handTo(void Function(String text, bool isFinal, bool faint) onText) => _onText = onText;
 
+  /// A phone of little memory (three gigabytes or less; told by [Lite] as the app opens): it listens with one model
+  /// alone. Two models at once filled such a phone's memory, and the system shut the app in the middle of a
+  /// recitation (the faults of 2027-01-01: TECNO BG6, Infinix X612B).
+  static bool tight = false;
+
   Future<String?> _otherFor(String k) async {
-    if (!AppSettings.I.tasDuo) return null;
+    if (!AppSettings.I.tasDuo || tight) return null;
     final o = k == 'ctc' ? 'pro' : (k == 'pro' || k == 'max' ? 'ctc' : null);
     return o != null && await installed(o) ? o : null;
   }

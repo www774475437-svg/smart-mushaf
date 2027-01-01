@@ -123,8 +123,8 @@ class HomeScreen extends StatelessWidget {
                 // what he set for himself today
                 const TodayCard(),
                 // «أهدافي الأسبوعية» now lives in «التذكيرات» (الإعدادات), as he asked: nothing of it is lost
-                _TasmeeCard(page: lp, mistakes: st.mistakes.length),
-                const TestsCard(),
+                // «التسميع» and «الاختبارات» left this page (asked 2027-01-01): they are in «سمّع», which has a card of
+                // its own in the strip above
                 if (DateTime.now().weekday == DateTime.friday)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),

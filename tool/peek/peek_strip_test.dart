@@ -140,16 +140,16 @@ void main() {
         ..clear()
         ..addAll(quotes());
       return Scaffold(
-        body: ListView(padding: const EdgeInsets.only(top: 60), children: [for (var k = 0; k < 7; k++) PromoStrip(onTab: (_) {}, still: k)]),
+        body: ListView(padding: const EdgeInsets.only(top: 60), children: [for (var k = 0; k < 8; k++) PromoStrip(onTab: (_) {}, still: k)]),
       );
-    }, high: 1300);
+    }, high: 1480);
     await snap('strip_cards');
     // the names over the stand: today's; and, while nobody has come today, yesterday's, said to be so
     expect(find.text('أثر'), findsOneWidget);
     final all = Cloud.peekTop;
     Cloud.peekTop = [];
     Cloud.peekLast = [for (final n in ['السيدة زينب', 'محمد عيد', 'عبد الرحمن الطويل']) {'u': n, 'n': n, 'p': 98, 'a': 1, 't': now}];
-    await show(() => Scaffold(body: ListView(padding: const EdgeInsets.only(top: 60), children: [for (var k = 0; k < 7; k++) PromoStrip(onTab: (_) {}, still: k)])), high: 1300);
+    await show(() => Scaffold(body: ListView(padding: const EdgeInsets.only(top: 60), children: [for (var k = 0; k < 8; k++) PromoStrip(onTab: (_) {}, still: k)])), high: 1480);
     await snap('strip_yesterday');
     expect(find.text('زينب'), findsOneWidget);
     expect(find.text('عبد الرحمن'), findsOneWidget);
@@ -170,13 +170,13 @@ void main() {
     expect(find.byType(StripAllScreen), findsOneWidget);
     expect(find.descendant(of: find.byType(StripAllScreen), matching: find.byType(Switch)), findsNothing);
     PromoStore.I.hidden = ['kalima'];
-    await show(() => const StripAllScreen(dev: false), high: 1500);
+    await show(() => const StripAllScreen(dev: false), high: 1700);
     await snap('all_cards');
     expect(find.byType(Switch), findsNothing);
     expect(find.text('كلمة في صورة'), findsNothing);
     final keep = PromoStore.I.ads;
     PromoStore.I.ads = [...keep, const StripAd(id: 'a3', title: 'إعلان انتهى', text: 'مضى يومه.', button: 'افتح', ends: '2026-01-01')];
-    await show(() => const StripAllScreen(dev: true), high: 1900);
+    await show(() => const StripAllScreen(dev: true), high: 2300);
     await snap('all_cards_dev');
     // the children's card is there only where their mode is
     expect(find.byType(Switch).evaluate().length, PromoStore.I.stripIds().where((x) => x != 'kids' || kKidsOn).length);

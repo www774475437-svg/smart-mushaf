@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'mushaf_ayah.dart';
 import 'page_route.dart';
@@ -6,7 +7,6 @@ import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/share.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/kutub.dart';
 import '../data/quran.dart' show normalizeAr, QuranData;
@@ -609,11 +609,13 @@ class DurraRow extends StatelessWidget {
   }
 }
 
-/// What heads the list of quotes and goes up with them: the offer of the film, then «درّة اليوم».
+/// What heads the list of quotes and goes up with them: only a word the developer himself pinned. The quotes
+/// begin at once under the top line (asked 2027-01-01): the arena's strip, the offer of the film and the quote
+/// of the day no longer stand over them; the arena and the film are in the page's menu.
 class _FeedHead extends StatelessWidget {
   const _FeedHead();
   @override
-  Widget build(BuildContext context) => const Column(mainAxisSize: MainAxisSize.min, children: [SizedBox(height: 2), DurarHowCard(), PinnedCard()]);
+  Widget build(BuildContext context) => const Column(mainAxisSize: MainAxisSize.min, children: [SizedBox(height: 2), PinnedCard()]);
 }
 
 /// The word «درر» written large and faint behind the page.
@@ -672,41 +674,51 @@ class _DurarScreenState extends State<DurarScreen> {
   final _qc = TextEditingController();
   final _sc = ScrollController();
 
-  /// The time of the newest quote he was shown. What came after it waits until he asks for it.
-  /// Zero: his first visit, when everything is shown.
+  /// The time of the newest quote he was shown. What came after it waits until he asks for it, as on the other
+  /// pages of people's words (asked 2027-01-01). Below one: he has just entered the app, and everything is shown,
+  /// the new with the old; what comes while he is here waits behind «منشورات جديدة».
   int _shownAt = -1;
-  bool _down = false;
+  bool _down = false, _bringing = false;
 
   DurarStore get s => DurarStore.I;
 
   int get _newest => s.all.fold<int>(0, (a, d) => d.at > a ? d.at : a);
   bool _waits(Durra d) => _shownAt > 0 && d.at > _shownAt && !s.owns(d) && (Cloud.I.isDev || !Cloud.I.isHidden(d));
 
-  Future<void> _keepShown(int at) async {
-    _shownAt = at;
-    (await SharedPreferences.getInstance()).setInt('durarShownAt', at);
+  /// A press on «منشورات جديدة»: back to the head of the page, what waited is shown, and the newest is asked for.
+  Future<void> _showNew() async {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _down = false;
+      _shownAt = _newest;
+    });
+    if (_sc.hasClients) _sc.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+    await _bring();
   }
 
-  void _showNew() {
-    HapticFeedback.selectionClick();
-    setState(() => _down = false);
-    _keepShown(_newest);
-    if (_sc.hasClients) _sc.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+  /// Asks for what the others published since, and shows all of it: a pull from the top, and the press above.
+  Future<void> _bring() async {
+    if (_bringing) return;
+    _bringing = true;
+    try {
+      await Cloud.I.sync().timeout(const Duration(seconds: 15));
+    } catch (_) {}
+    _bringing = false;
+    if (mounted) setState(() => _shownAt = _newest);
   }
 
   @override
   void initState() {
     super.initState();
     s.load();
-    SharedPreferences.getInstance().then((p) {
-      if (mounted) setState(() => _shownAt = p.getInt('durarShownAt') ?? 0);
-    });
     Kutub.I.load();
     rootTab.addListener(_onTab);
-    // the account, and what the others published
+    // the account, and what the others published: all of it is shown as the app is entered
     Cloud.I.init().then((_) {
-      Cloud.I.sync();
       Cloud.I.inboxLoad();
+      return _bring();
+    }).catchError((_) {
+      if (mounted) setState(() => _shownAt = _newest);
     });
   }
 
@@ -849,11 +861,22 @@ class _DurarScreenState extends State<DurarScreen> {
         }
         return false;
       },
-      child: ListView.builder(
+      // a pull from the top asks for the newest, as everywhere people's words are read
+      child: CustomScrollView(
         controller: _sc,
-        padding: const EdgeInsets.only(bottom: 120),
-        itemCount: l.length + head,
-        itemBuilder: (c, i) => i < head ? const _FeedHead() : DurraRow(l[i - head], key: ValueKey(l[i - head].id)),
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        slivers: [
+          CupertinoSliverRefreshControl(onRefresh: _bring),
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: 120),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (c, i) => i < head ? const _FeedHead() : DurraRow(l[i - head], key: ValueKey(l[i - head].id)),
+                childCount: l.length + head,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -864,8 +887,6 @@ class _DurarScreenState extends State<DurarScreen> {
       listenable: Listenable.merge([s, Kutub.I]),
       builder: (context, _) {
         final ink = _ink(context);
-        // the first visit shows everything; from then on what he saw stays as he left it
-        if (_shownAt == 0 && s.all.any((d) => !d.sample)) _keepShown(_newest);
         final fresh = (tab == 2 || q.isNotEmpty) ? 0 : s.all.where(_waits).length;
         return ColoredBox(
           color: _bg(context),
@@ -964,9 +985,12 @@ class _DurarScreenState extends State<DurarScreen> {
                               (0, 'كل الدرر', Sf.auto_stories_outlined),
                               (1, 'من تتابعهم', Sf.people_outline_rounded),
                               (2, 'الشيوخ', Sf.school_outlined),
+                              (4, 'ميدان الحفظ', Sf.emoji_events_outlined),
                               (3, 'كيف تضيف درّة', Sf.play_circle_outline_rounded),
                             ],
-                            onSelected: (v) => v == 3 ? DurarHow.open(context) : setState(() => tab = v),
+                            onSelected: (v) => v == 4
+                                ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ArenaScreen()))
+                                : (v == 3 ? DurarHow.open(context) : setState(() => tab = v)),
                           ),
                         ]),
                         const SizedBox(width: 14),
@@ -985,7 +1009,6 @@ class _DurarScreenState extends State<DurarScreen> {
                         child: Text(Cloud.I.notice, style: const TextStyle(color: Color(0xFFB3352E), fontWeight: FontWeight.w700, height: 1.6)),
                       ),
               ),
-              if (!searching) const ArenaStrip(),
               if (tab != 0 && !searching)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
@@ -1010,20 +1033,20 @@ class _DurarScreenState extends State<DurarScreen> {
                   // «أضف درّة», always at hand above the bar
                   if (!searching)
                     PositionedDirectional(end: 14, bottom: MediaQuery.paddingOf(context).bottom + 12, child: const AddDurraPill()),
-                  // new quotes came: a mark at the top once he has gone down a little; a press brings them
+                  // new quotes came while he was here: a mark at the top; a press goes back to the head and brings them
                   Positioned(
                     top: 10,
                     left: 0,
                     right: 0,
                     child: IgnorePointer(
-                      ignoring: !(fresh > 0 && _down),
+                      ignoring: fresh == 0,
                       child: AnimatedSlide(
                         duration: const Duration(milliseconds: 260),
                         curve: Curves.easeOutCubic,
-                        offset: fresh > 0 && _down ? Offset.zero : const Offset(0, -1.6),
+                        offset: fresh > 0 ? Offset.zero : const Offset(0, -1.6),
                         child: AnimatedOpacity(
                           duration: const Duration(milliseconds: 200),
-                          opacity: fresh > 0 && _down ? 1 : 0,
+                          opacity: fresh > 0 ? 1 : 0,
                           child: Center(
                             child: Pulse(
                               low: 0.94,

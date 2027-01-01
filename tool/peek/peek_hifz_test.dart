@@ -91,6 +91,11 @@ void main() {
     Widget bar() => Scaffold(
         body: Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 20), child: NavPill(selected: kTabHifz, onTap: (_) {}, onSearch: () {}))));
 
+    Widget folded() => Scaffold(
+        body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(padding: const EdgeInsets.only(bottom: 20), child: NavPill(selected: kTabHifz, collapsed: true, onSub: (i) => hifzTab.value = i, onTap: (_) {}, onSearch: () {}))));
+
     // 1. the first time: the question, and the page under it
     await show('first', HifzScreen(onTab: (_) {}), const Size(393, 2700));
     await show('first_small_dark', HifzScreen(onTab: (_) {}), const Size(320, 2900), dark: true);
@@ -115,10 +120,34 @@ void main() {
     UserStore.I.mistakeAnswered(q.surahStart[67] + 3, true);
     must(UserStore.I.mistakes.any((m) => m.g == q.surahStart[67] + 3 && m.right == 1), 'one right');
     h.testDone(8, 10);
-    await show('home', HifzScreen(onTab: (_) {}), const Size(393, 3000));
-    await show('home_dark', HifzScreen(onTab: (_) {}), const Size(393, 3000), dark: true);
-    await show('home_small', HifzScreen(onTab: (_) {}), const Size(320, 3200));
+    await show('home', HifzScreen(onTab: (_) {}), const Size(393, 2000));
+    await show('home_dark', HifzScreen(onTab: (_) {}), const Size(393, 2000), dark: true);
+    await show('home_small', HifzScreen(onTab: (_) {}), const Size(320, 2200));
     await show('home_top', HifzScreen(onTab: (_) {}), const Size(393, 852));
+    // the four pages of the section, each as a phone shows it, in light and in dark, and on a narrow phone
+    for (var k = 1; k < 4; k++) {
+      hifzTab.value = k;
+      final n = const ['today', 'recite', 'tests', 'wrong'][k];
+      await show('tab_$n', HifzScreen(onTab: (_) {}), const Size(393, 1500));
+      await show('tab_${n}_small_dark', HifzScreen(onTab: (_) {}), const Size(320, 1700), dark: true);
+    }
+    // the section's own bar between the two circles: every place open in turn
+    for (var k = 0; k < 4; k++) {
+      hifzTab.value = k;
+      await show('sub_$k', folded(), const Size(393, 160));
+      await show('sub_${k}_small_dark', folded(), const Size(320, 160), dark: true);
+    }
+    // a press on a place opens its page
+    hifzTab.value = 0;
+    await show('sub_press', folded(), const Size(393, 160));
+    await t.tap(find.text('اختبار'));
+    await t.pump(const Duration(milliseconds: 500));
+    must(hifzTab.value == 2, 'a press on «اختبار» opens it: ${hifzTab.value}');
+    await t.tap(find.text('أخطائي'));
+    await t.pump(const Duration(milliseconds: 500));
+    must(hifzTab.value == 3, 'a press on «أخطائي» opens it: ${hifzTab.value}');
+    // with no mistakes the page says so, and asks nothing of him
+    hifzTab.value = 0;
     await show('review', const HifzReviewScreen(), const Size(393, 1500));
     await show('review_small_dark', const HifzReviewScreen(), const Size(320, 1700), dark: true);
     await show('pick_mine', const HifzPickScreen(), const Size(393, 1900));
@@ -168,7 +197,13 @@ void main() {
 
     // 6. in English too nothing overflows
     AppSettings.I.lang = 'en';
-    await show('home_en', HifzScreen(onTab: (_) {}), const Size(360, 3200));
+    await show('home_en', HifzScreen(onTab: (_) {}), const Size(360, 2400));
+    for (var k = 1; k < 4; k++) {
+      hifzTab.value = k;
+      await show('tab_${k}_en', HifzScreen(onTab: (_) {}), const Size(360, 1800));
+    }
+    await show('sub_en', folded(), const Size(360, 160));
+    hifzTab.value = 0;
     await show('review_en', const HifzReviewScreen(), const Size(360, 1700));
     AppSettings.I.lang = 'ar';
 

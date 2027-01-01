@@ -1852,6 +1852,17 @@ final ValueNotifier<int> rootTab = ValueNotifier<int>(kTabBrowse);
 /// A request to show a page of the mushaf (and light an ayah) in the mushaf's own place on the bar.
 final ValueNotifier<(int, int?)?> mushafRequest = ValueNotifier<(int, int?)?>(null);
 
+/// The page of «سمّع» on screen: اليوم، تسميع، اختبار، أخطائي.
+final ValueNotifier<int> hifzTab = ValueNotifier<int>(0);
+
+/// The four pages of «سمّع», each with its mark and its own colour (asked 2027-01-01).
+const List<(IconData, String, Color)> kHifzTabs = [
+  (Sf.today_rounded, 'اليوم', Color(0xFF007AFF)),
+  (Sf.mic_rounded, 'تسميع', Color(0xFFFF2D55)),
+  (Sf.fact_check_rounded, 'اختبار', Color(0xFF2E9E5B)),
+  (Sf.cancel_rounded, 'أخطائي', Color(0xFFFF9500)),
+];
+
 /// The main bar of the app: a see-through floating pill. Every place has the same size and the same colour;
 /// only the open one is tinted. When [collapsed] it folds into one circle with the open section's icon,
 /// and a search circle at the other end.
@@ -1868,6 +1879,10 @@ class NavPill extends StatefulWidget {
   /// Folded to a single circle carrying the app's own mark, nothing else (over a page with tools of its own).
   final bool solo;
   final VoidCallback? onExpand;
+
+  /// In «سمّع», while the bar is folded: the section's own bar stands between the two circles, and a press on one
+  /// of its four places is told here.
+  final ValueChanged<int>? onSub;
   const NavPill(
       {super.key,
       required this.selected,
@@ -1877,7 +1892,8 @@ class NavPill extends StatefulWidget {
       this.showSearch = false,
       this.collapsed = false,
       this.solo = false,
-      this.onExpand});
+      this.onExpand,
+      this.onSub});
 
   static IconData iconOf(int tab) => _NavPillState.iconOf(tab);
 
@@ -2200,7 +2216,13 @@ class _NavPillState extends State<NavPill> {
           )
         else
           circle(iconOf(selected), onExpand, 'إظهار الشريط', color: tone, mark: selected == kTabUmrah ? KaabaLine(size: 27, color: tone) : null),
-        const Spacer(),
+        // «سمّع» has a bar of its own between the two circles, near them and not touching them
+        if (widget.onSub != null && !widget.solo && selected == kTabHifz) ...[
+          const SizedBox(width: 8),
+          Expanded(child: HifzBar(onTap: widget.onSub!)),
+          const SizedBox(width: 8),
+        ] else
+          const Spacer(),
         if (!widget.solo) circle(Sf.search_rounded, onSearch, tr('البحث')),
       ]),
     );
@@ -2234,6 +2256,147 @@ class _NavPillState extends State<NavPill> {
       ),
       ),
       ),
+    );
+  }
+}
+
+/// The bar of «سمّع»: four places of one measure, each mark in its own colour, on the same glass and with the same
+/// round ends as the app's bar. The open place rests on a wash of its colour, which slides to the place pressed;
+/// a finger drawn along the bar carries it, as on the app's bar.
+class HifzBar extends StatefulWidget {
+  final ValueChanged<int> onTap;
+  const HifzBar({super.key, required this.onTap});
+  @override
+  State<HifzBar> createState() => _HifzBarState();
+}
+
+class _HifzBarState extends State<HifzBar> {
+  int? _drag;
+
+  void _re() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    hifzTab.addListener(_re);
+  }
+
+  @override
+  void dispose() {
+    hifzTab.removeListener(_re);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final idle = dark ? const Color(0xFFEDE7D8) : const Color(0xFF1F1B14);
+    final at = (_drag ?? hifzTab.value).clamp(0, kHifzTabs.length - 1);
+    Color inkOf(Color c) => dark ? Color.lerp(c, Colors.white, 0.28)! : Color.lerp(c, Colors.black, 0.06)!;
+    final tone = kHifzTabs[at].$3;
+    return SizedBox(
+      height: 64,
+      child: Stack(children: [
+        Positioned.fill(child: Glass(radius: 32, tint: 0.8, child: const SizedBox.expand())),
+        // a breath of the open place's colour over the glass: the bar is told from the app's own at a glance
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              decoration: BoxDecoration(color: tone.withValues(alpha: dark ? 0.10 : 0.055), borderRadius: BorderRadius.circular(32)),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: LayoutBuilder(builder: (context, c) {
+              final n = kHifzTabs.length;
+              final w = c.maxWidth / n;
+              int place(double dx) => ((uiRtl ? c.maxWidth - dx : dx) / w).floor().clamp(0, n - 1);
+              return GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: (d) => setState(() => _drag = place(d.localPosition.dx)),
+                onHorizontalDragUpdate: (d) {
+                  final i = place(d.localPosition.dx);
+                  if (i != _drag) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _drag = i);
+                  }
+                },
+                onHorizontalDragCancel: () => setState(() => _drag = null),
+                onHorizontalDragEnd: (_) {
+                  final i = _drag;
+                  setState(() => _drag = null);
+                  if (i != null && i != hifzTab.value) widget.onTap(i);
+                },
+                child: Stack(children: [
+                  AnimatedPositionedDirectional(
+                    duration: Duration(milliseconds: _drag != null ? 110 : 340),
+                    curve: _drag != null ? Curves.easeOut : Curves.easeOutBack,
+                    start: at * w,
+                    top: 0,
+                    bottom: 0,
+                    width: w,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 260),
+                        decoration: BoxDecoration(
+                          color: tone.withValues(alpha: dark ? 0.30 : 0.16),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: tone.withValues(alpha: dark ? 0.42 : 0.24)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: Row(children: [
+                      for (var i = 0; i < n; i++)
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: i == at,
+                            label: tr(kHifzTabs[i].$2),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(28),
+                              splashColor: Colors.transparent,
+                              highlightColor: Colors.transparent,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                widget.onTap(i);
+                              },
+                              child: SizedBox.expand(
+                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  Icon(kHifzTabs[i].$1, size: 25, color: inkOf(kHifzTabs[i].$3)),
+                                  const SizedBox(height: 2),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: ExcludeSemantics(
+                                        child: Text(tr(kHifzTabs[i].$2),
+                                            maxLines: 1,
+                                            style: TextStyle(fontSize: 12, fontWeight: i == at ? FontWeight.w800 : FontWeight.w700, color: i == at ? inkOf(kHifzTabs[i].$3) : idle)),
+                                      ),
+                                    ),
+                                  ),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ]),
+              );
+            }),
+          ),
+        ),
+      ]),
     );
   }
 }

@@ -641,7 +641,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Sf.notifications_active_rounded,
             color: const Color(0xFFA8433A),
             title: tr('الإشعارات'),
-            subtitle: tr('الصلاة، والختمة، والحفظ والمراجعة'),
+            subtitle: tr('الصلاة، والأذكار، والختمة، والحفظ والمراجعة'),
             onTap: () => go(const NotificationsScreen())),
         GroupTile(
             icon: Sf.event_available_rounded,

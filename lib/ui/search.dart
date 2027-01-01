@@ -154,13 +154,25 @@ class _SearchScreenState extends State<SearchScreen> {
     // brought once the page stands: some of them tell the pages behind that they have come
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Gharib.I.easeSearch();
-      Topics.I.load();
-      Kutub.I.load();
-      AdhkarData.I.load();
-      if (kKalimaOn) KalimaStore.I.load();
-      Reciters.I.loadTimed();
       if (widget.voice && mounted) _voice();
+      // one after another, with a breath between them: all at once they held a weak phone still for seconds as
+      // the page opened (the faults of 2027-01-01)
+      () async {
+        for (final bring in <Future<void> Function()>[
+          () async => Gharib.I.easeSearch(),
+          () async => Topics.I.load(),
+          () async => Kutub.I.load(),
+          () async => AdhkarData.I.load(),
+          () async => kKalimaOn ? KalimaStore.I.load() : null,
+          () async => Reciters.I.loadTimed(),
+        ]) {
+          if (!mounted) return;
+          try {
+            await bring();
+          } catch (_) {}
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+        }
+      }();
     });
     if (SearchScreen.peek == 1) {
       listening = _own = true;

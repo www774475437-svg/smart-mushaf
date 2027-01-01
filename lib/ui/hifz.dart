@@ -37,12 +37,342 @@ String _pagesCount(int n) => countAr(n, 'صفحة', 'صفحتان', 'صفحات'
 
 void _push(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
 
-/// The section of memorizing, one of the main sections in the bar: everything a memorizer does each day stands on one
-/// page, in the order he does it. What is reviewed today first, then reciting, then testing, then his mistakes, then
-/// the new memorizing, then how far he has come. Every door that was elsewhere in the app stays where it was as well.
-class HifzScreen extends StatelessWidget {
+/// The section of memorizing, one of the main sections in the bar. It has four pages of its own, chosen from the
+/// section's bar at the bottom (asked 2027-01-01): «اليوم» what is his today, «تسميع» every way of reciting, «اختبار»
+/// the tests, «أخطائي» what he missed and how he masters it. Every door that was on the one long page is on one of
+/// the four, as a large card in its own colour; every door that was elsewhere in the app stays where it was as well.
+class HifzScreen extends StatefulWidget {
   final ValueChanged<int> onTab;
   const HifzScreen({super.key, required this.onTab});
+  @override
+  State<HifzScreen> createState() => _HifzScreenState();
+}
+
+class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 190), value: 1);
+
+  void _onTab() {
+    if (!mounted) return;
+    setState(() {});
+    _fade.forward(from: 0.35);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    hifzTab.addListener(_onTab);
+  }
+
+  @override
+  void dispose() {
+    hifzTab.removeListener(_onTab);
+    _fade.dispose();
+    super.dispose();
+  }
+
+  List<(IconData, String, VoidCallback)> _acts(BuildContext context) => [
+        (Sf.search_rounded, tr('البحث'), () => _push(context, const SearchScreen())),
+        bellAct(context),
+        (Sf.settings_outlined, tr('الإعدادات'), () => widget.onTab(kTabSettings)),
+      ];
+
+  Widget _page(BuildContext context, String title, List<Widget> children) => HeadedList(
+        padding: EdgeInsets.only(bottom: barRoom(context)),
+        head: BigHead(title, actions: _acts(context)),
+        children: children,
+      );
+
+  /// Cards two by two, each pair of one height.
+  static Widget _grid(List<Widget> tiles) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+        child: Column(children: [
+          for (var i = 0; i < tiles.length; i += 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: tiles[i]),
+                  const SizedBox(width: 12),
+                  Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
+                ]),
+              ),
+            ),
+        ]),
+      );
+
+  // ---------------------------------------------------------------- اليوم
+  Widget _today(BuildContext context) {
+    final h = HifzStore.I, st = UserStore.I;
+    final pool = h.pool();
+    final test = h.testToday;
+    return _page(context, kHifzName, [
+      const MaxOffer(),
+      if (!h.asked) const _FirstAsk(),
+      // what is reviewed today
+      if (pool.isNotEmpty) const _TodayCard() else if (h.asked) const _NoPool(),
+      _grid([
+        _Tile(
+          icon: test == null ? Sf.today_rounded : Sf.check_circle_rounded,
+          tone: _green,
+          title: 'اختبار اليوم',
+          line: test == null ? tr('10 أسئلة من حفظك') : '${tr('نتيجتك')} ${ar(test[0])} ${tr('من أصل')} ${ar(test[1])}',
+          onTap: () => _push(context, const QuizScreen(kind: 2, limit: 10, daily: true)),
+        ),
+        _Tile(
+          icon: Sf.flag_rounded,
+          tone: _blue,
+          title: 'خطة الحفظ اليومية',
+          line: tr(st.hasPlan ? (st.planDoneToday ? 'أتممت ورد الحفظ اليوم' : 'ورد اليوم ينتظرك') : 'مقدار كل يوم، وتذكير في وقته'),
+          onTap: () => _push(context, const HifzPlanScreen()),
+        ),
+      ]),
+      // how far he has come
+      const SectionTitle('تقدّمي'),
+      const _Progress(),
+      // the new memorizing
+      const SectionTitle('الحفظ الجديد'),
+      _grid([
+        _Tile(
+          icon: Sf.school_rounded,
+          tone: _green,
+          title: 'طريقة الحفظ',
+          line: tr('قراءة فاستماع فتكرار، ثم يسمّع لك التطبيق'),
+          onTap: () => _push(context, const HifzMethodScreen()),
+        ),
+        _Tile(
+          icon: Sf.grid_view_rounded,
+          tone: _teal,
+          title: 'خريطة الحفظ',
+          line: tr('صفحات المصحف بألوان حفظك'),
+          onTap: () => _push(context, const HifzMapScreen()),
+        ),
+      ]),
+      // «المقرأة» lives here while it is out of the bar
+      if (kMajlisOn && !kMajlisInBar) ...[
+        ListCard([
+          RowTile(
+            leading: const TintSquare(Sf.groups_rounded, _brown),
+            title: 'المقرأة',
+            sub: 'اقرأ على شيخ مجاز، ويصحّح لك تلاوتك وحفظك',
+            onTap: () => widget.onTab(kTabMajlis),
+          ),
+        ]),
+      ],
+      const SectionTitle('إعدادات الحفظ'),
+      ListCard([
+        RowTile(
+          leading: const TintSquare(Sf.bookmark_added_rounded, _green),
+          title: 'محفوظي',
+          sub: pool.isEmpty ? 'حدّد الأجزاء والسور التي تحفظها' : '${_pagesCount(pool.length)} ${tr('من أصل')} ${ar(604)}',
+          onTap: () => _push(context, const HifzPickScreen()),
+        ),
+        RowTile(
+          leading: const TintSquare(Sf.event_repeat_rounded, _blue),
+          title: 'دورة المراجعة والتذكير',
+          sub: '${tr('تختم مراجعة حفظك كل')} ${cycleName(h.cycle)} • ${remindName(h.remind)}',
+          onTap: () => _push(context, const HifzReviewScreen()),
+        ),
+      ]),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- تسميع
+  Widget _recite(BuildContext context) {
+    final lp = UserStore.I.lastPage.clamp(1, 604);
+    return _page(context, 'تسميع', [
+      _ReciteCard(page: lp),
+      _grid([
+        if (OfflineAsr.supported)
+          _Tile(
+            icon: Sf.my_location_rounded,
+            tone: _teal,
+            title: 'من أي مكان',
+            line: tr('اقرأ من أي موضع، فنعرفه ونتابعك'),
+            onTap: () => _push(context, const VoiceFindScreen(toTasmee: true)),
+          ),
+        _Tile(
+          icon: Sf.spatial_audio_off_rounded,
+          tone: const Color(0xFFAF52DE),
+          title: 'سورة أو جزء',
+          line: tr('من أول آية إلى آخر آية، صفحةً بعد صفحة'),
+          onTap: () => showTasmeeRangeSheet(context),
+        ),
+        _Tile(
+          icon: Sf.shuffle_rounded,
+          tone: _amber,
+          title: 'عشوائي من حفظي',
+          line: tr('آيات من محفوظك يختارها التطبيق'),
+          onTap: () => _ReciteCard.random(context),
+        ),
+        _Tile(
+          icon: Sf.link_rounded,
+          tone: _violet,
+          title: 'ربط الصفحات',
+          line: tr('آخر الصفحة مع أول التي بعدها، حيث يتعثّر الحافظ'),
+          onTap: () => _push(context, const PageLinkScreen()),
+        ),
+        _Tile(
+          icon: Sf.manage_search_rounded,
+          tone: _blue,
+          title: 'ابحث بصوتك',
+          line: tr('اقرأ آية، فنخبرك أين هي'),
+          // one place for searching: the search page itself, already listening
+          onTap: () => _push(context, OfflineAsr.supported ? const SearchScreen(voice: true) : const VoiceFindScreen()),
+        ),
+        _Tile(
+          icon: Sf.bar_chart_rounded,
+          tone: _brown,
+          title: 'إحصائيات التسميع',
+          line: tr('ما سمّعته في أيامك، ومقدار إتقانك'),
+          onTap: () => _push(context, const StatsScreen(kind: 1)),
+        ),
+      ]),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- اختبار
+  Widget _tests(BuildContext context) {
+    final test = HifzStore.I.testToday;
+    return _page(context, 'اختبار', [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: SoftCard(
+          tint: _green,
+          radius: 26,
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              TintSquare(test == null ? Sf.today_rounded : Sf.check_circle_rounded, _green, size: 50, full: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('اختبار اليوم'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                  Text(test == null ? tr('10 أسئلة من حفظك') : '${tr('نتيجتك')} ${ar(test[0])} ${tr('من أصل')} ${ar(test[1])}',
+                      style: TextStyle(fontSize: 13, color: softInk(context), height: 1.6, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            SoftButton(
+              label: tr(test == null ? 'ابدأ الاختبار' : 'أعد الاختبار'),
+              icon: Sf.play_arrow_rounded,
+              height: 50,
+              onTap: () => _push(context, const QuizScreen(kind: 2, limit: 10, daily: true)),
+            ),
+          ]),
+        ),
+      ),
+      _grid([
+        if (OfflineAsr.supported)
+          _Tile(
+            icon: Sf.record_voice_over_rounded,
+            tone: _rose,
+            title: 'أكمل بصوتك',
+            line: tr('يظهر أول الآية، وتكملها بصوتك من حفظك'),
+            onTap: () => _push(context, const VoiceQuizScreen()),
+          ),
+        _Tile(
+          icon: kLookHifz.icon,
+          tone: kLookHifz.tone,
+          title: 'اختبار الحفظ',
+          line: tr('ثمانية أنواع: التالية والسابقة والكلمة الناقصة والترتيب وبدايات الصفحات والأجزاء'),
+          onTap: () => _push(context, const QuizScreen(kind: 2)),
+        ),
+        _Tile(
+          icon: kLookAlike.icon,
+          tone: kLookAlike.tone,
+          title: 'المتشابهات',
+          line: tr('الآيات التي يشتبه بعضها ببعض، مع بيان الفرق'),
+          onTap: () => _push(context, const QuizScreen(kind: 1)),
+        ),
+        _Tile(
+          icon: kLookComplete.icon,
+          tone: kLookComplete.tone,
+          title: 'أكمل الآية',
+          line: tr('اختر تكملة الآية أو الآية التي بعدها'),
+          onTap: () => _push(context, const QuizScreen(kind: 0)),
+        ),
+        _Tile(
+          icon: kLookFirst.icon,
+          tone: kLookFirst.tone,
+          title: 'أول الآية',
+          line: tr('يظهر أول الآية وتكملها في نفسك ثم تكشفها'),
+          onTap: () => _push(context, const FirstWordsScreen()),
+        ),
+        _Tile(
+          icon: Sf.fact_check_rounded,
+          tone: _brown,
+          title: 'اختبار الجزء',
+          line: tr('خمسة مواضع متفرقة من جزء، كأنك أمام لجنة'),
+          onTap: () => _push(context, const JuzExamScreen()),
+        ),
+      ]),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- أخطائي
+  Widget _mistakes(BuildContext context) {
+    final st = UserStore.I, q = QuranData.I;
+    final wrong = st.mistakes.length;
+    final last = [...st.mistakes]..sort((a, b) => b.time.compareTo(a.time));
+    final soft = softInk(context);
+    return _page(context, 'أخطائي', [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: SoftCard(
+          tint: wrong == 0 ? _green : _amber,
+          radius: 26,
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              TintSquare(wrong == 0 ? Sf.check_circle_rounded : Sf.cancel_rounded, wrong == 0 ? _green : _amber, size: 50, full: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(wrong == 0 ? tr('لا أخطاء محفوظة') : '${countAr(wrong, 'موضع', 'موضعان', 'مواضع', 'موضعًا')} ${tr('تنتظر الإتقان')}',
+                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.5)),
+                  Text(tr('كل خطأ يبقى حتى تصيب فيه 3 مرات متتالية، ومعه صوتك'), style: TextStyle(fontSize: 12.5, color: soft, height: 1.6)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            SoftButton(label: tr('افتح أخطائي'), icon: Sf.cancel_rounded, height: 50, soft: wrong == 0, onTap: () => _push(context, const MemorizeScreen(tab: 2))),
+          ]),
+        ),
+      ),
+      if (wrong > 0)
+        _grid([
+          if (OfflineAsr.supported)
+            _Tile(
+              icon: Sf.mic_rounded,
+              tone: _rose,
+              title: 'راجعها بصوتك',
+              line: tr('تُخفى الآية وتقرؤها من حفظك'),
+              onTap: () => _push(context, VoiceQuizScreen(mistakes: [for (final m in st.mistakes.take(10)) m.g])),
+            ),
+          _Tile(
+            icon: Sf.fact_check_rounded,
+            tone: _red,
+            title: 'أسئلة أخطائي',
+            line: tr('ما أخطأت فيه يعود أسئلةً حتى تتقنه'),
+            onTap: () => _push(context, const QuizScreen(kind: 3)),
+          ),
+        ]),
+      if (wrong > 0) ...[
+        const SectionTitle('آخر الأخطاء'),
+        ListCard([
+          for (final m in last.take(5))
+            if (m.g >= 0 && m.g < q.ayahs.length)
+              RowTile(
+                leading: const TintSquare(Sf.cancel_rounded, _amber),
+                title: q.ayahs[m.g].ref,
+                sub: m.missing.isEmpty ? '${tr('أصبت')} ${ar(m.right)} ${tr('من')} ${ar(Mistake.enough)}' : m.missing.take(4).join(' • '),
+                onTap: () => _push(context, const MemorizeScreen(tab: 2)),
+              ),
+        ]),
+      ],
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,184 +382,14 @@ class HifzScreen extends StatelessWidget {
         child: ListenableBuilder(
           listenable: Listenable.merge([HifzStore.I, UserStore.I, AppSettings.I, majlisVisible, barExtra]),
           builder: (context, _) {
-            final h = HifzStore.I;
-            final st = UserStore.I;
-            final pool = h.pool();
-            final wrong = st.mistakes.length;
-            final lp = st.lastPage.clamp(1, 604);
-            final test = h.testToday;
-            return HeadedList(
-              padding: EdgeInsets.only(bottom: barRoom(context)),
-              head: BigHead(kHifzName, actions: [
-                (Sf.search_rounded, tr('البحث'), () => _push(context, const SearchScreen())),
-                bellAct(context),
-                (Sf.settings_outlined, tr('الإعدادات'), () => onTab(kTabSettings)),
+            final i = hifzTab.value.clamp(0, 3);
+            final pages = [_today(context), _recite(context), _tests(context), _mistakes(context)];
+            // only the page shown moves and takes part in the top marks' flight, as among the app's own sections
+            return FadeTransition(
+              opacity: _fade,
+              child: IndexedStack(index: i, children: [
+                for (var k = 0; k < pages.length; k++) TickerMode(enabled: k == i, child: HeroMode(enabled: k == i, child: pages[k])),
               ]),
-              children: [
-                const MaxOffer(),
-                if (!h.asked) const _FirstAsk(),
-                // 1. what is reviewed today
-                if (pool.isNotEmpty) const _TodayCard() else if (h.asked) const _NoPool(),
-                // 2. reciting
-                _ReciteCard(page: lp),
-                // 3. the test of the day, and finding an ayah by voice
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                  child: IntrinsicHeight(
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Expanded(
-                        child: _Tile(
-                          icon: test == null ? Sf.today_rounded : Sf.check_circle_rounded,
-                          tone: _green,
-                          title: 'اختبار اليوم',
-                          line: test == null ? tr('10 أسئلة من حفظك') : '${tr('نتيجتك')} ${ar(test[0])} ${tr('من أصل')} ${ar(test[1])}',
-                          onTap: () => _push(context, const QuizScreen(kind: 2, limit: 10, daily: true)),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _Tile(
-                          icon: Sf.manage_search_rounded,
-                          tone: _teal,
-                          title: 'ابحث بصوتك',
-                          line: tr('اقرأ آية، فنخبرك أين هي'),
-                          // one place for searching: the search page itself, already listening
-                          onTap: () => _push(context, OfflineAsr.supported ? const SearchScreen(voice: true) : const VoiceFindScreen()),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
-                // 4. his mistakes
-                const SectionTitle('أخطائي'),
-                ListCard([
-                  RowTile(
-                    leading: const TintSquare(Sf.rule_rounded, _amber),
-                    title: wrong == 0 ? 'لا أخطاء محفوظة' : '${countAr(wrong, 'موضع', 'موضعان', 'مواضع', 'موضعًا')} ${tr('تنتظر الإتقان')}',
-                    sub: 'كل خطأ يبقى حتى تصيب فيه 3 مرات متتالية، ومعه صوتك',
-                    onTap: () => _push(context, const MemorizeScreen(tab: 2)),
-                  ),
-                  if (wrong > 0 && OfflineAsr.supported)
-                    RowTile(
-                      leading: const TintSquare(Sf.mic_rounded, _rose),
-                      title: 'راجعها بصوتك',
-                      sub: 'تُخفى الآية وتقرؤها من حفظك',
-                      onTap: () => _push(context, VoiceQuizScreen(mistakes: [for (final m in st.mistakes.take(10)) m.g])),
-                    ),
-                  if (wrong > 0)
-                    RowTile(
-                      leading: const TintSquare(Sf.fact_check_rounded, _red),
-                      title: 'أسئلة أخطائي',
-                      sub: 'ما أخطأت فيه يعود أسئلةً حتى تتقنه',
-                      onTap: () => _push(context, const QuizScreen(kind: 3)),
-                    ),
-                ]),
-                // 5. the tests
-                const SectionTitle('الاختبارات'),
-                ListCard([
-                  if (OfflineAsr.supported)
-                    RowTile(
-                      leading: const TintSquare(Sf.record_voice_over_rounded, _rose),
-                      title: 'أكمل بصوتك',
-                      sub: 'يظهر أول الآية، وتكملها بصوتك من حفظك',
-                      onTap: () => _push(context, const VoiceQuizScreen()),
-                    ),
-                  RowTile(
-                    leading: TintSquare(kLookHifz.icon, kLookHifz.tone),
-                    title: 'اختبار الحفظ',
-                    sub: 'ثمانية أنواع: التالية والسابقة والكلمة الناقصة والترتيب وبدايات الصفحات والأجزاء',
-                    onTap: () => _push(context, const QuizScreen(kind: 2)),
-                  ),
-                  RowTile(
-                    leading: TintSquare(kLookAlike.icon, kLookAlike.tone),
-                    title: 'المتشابهات',
-                    sub: 'الآيات التي يشتبه بعضها ببعض، مع بيان الفرق',
-                    onTap: () => _push(context, const QuizScreen(kind: 1)),
-                  ),
-                  RowTile(
-                    leading: TintSquare(kLookComplete.icon, kLookComplete.tone),
-                    title: 'أكمل الآية',
-                    sub: 'اختر تكملة الآية أو الآية التي بعدها',
-                    onTap: () => _push(context, const QuizScreen(kind: 0)),
-                  ),
-                  RowTile(
-                    leading: TintSquare(kLookFirst.icon, kLookFirst.tone),
-                    title: 'أول الآية',
-                    sub: 'يظهر أول الآية وتكملها في نفسك ثم تكشفها',
-                    onTap: () => _push(context, const FirstWordsScreen()),
-                  ),
-                  RowTile(
-                    leading: const TintSquare(Sf.fact_check_rounded, _brown),
-                    title: 'اختبار الجزء',
-                    sub: 'خمسة مواضع متفرقة من جزء، كأنك أمام لجنة',
-                    onTap: () => _push(context, const JuzExamScreen()),
-                  ),
-                ]),
-                // 6. the new memorizing
-                const SectionTitle('الحفظ الجديد'),
-                ListCard([
-                  RowTile(
-                    leading: const TintSquare(Sf.school_rounded, _green),
-                    title: 'طريقة الحفظ',
-                    sub: 'قراءة فاستماع فتكرار، ثم يسمّع لك التطبيق',
-                    onTap: () => _push(context, const HifzMethodScreen()),
-                  ),
-                  RowTile(
-                    leading: const TintSquare(Sf.flag_rounded, _blue),
-                    title: 'خطة الحفظ اليومية',
-                    sub: st.hasPlan ? (st.planDoneToday ? 'أتممت ورد الحفظ اليوم' : 'ورد اليوم ينتظرك') : 'مقدار كل يوم، وتذكير في وقته',
-                    onTap: () => _push(context, const HifzPlanScreen()),
-                  ),
-                  RowTile(
-                    leading: const TintSquare(Sf.link_rounded, _violet),
-                    title: 'ربط الصفحات',
-                    sub: 'آخر الصفحة مع أول التي بعدها، حيث يتعثّر الحافظ',
-                    onTap: () => _push(context, const PageLinkScreen()),
-                  ),
-                  RowTile(
-                    leading: const TintSquare(Sf.grid_view_rounded, _teal),
-                    title: 'خريطة الحفظ',
-                    sub: 'صفحات المصحف بألوان حفظك',
-                    onTap: () => _push(context, const HifzMapScreen()),
-                  ),
-                ]),
-                // 7. how far he has come
-                const SectionTitle('تقدّمي'),
-                const _Progress(),
-                // «المقرأة» lives here while it is out of the bar
-                if (kMajlisOn && !kMajlisInBar) ...[
-                  const SizedBox(height: 12),
-                  ListCard([
-                    RowTile(
-                      leading: const TintSquare(Sf.groups_rounded, _brown),
-                      title: 'المقرأة',
-                      sub: 'اقرأ على شيخ مجاز، ويصحّح لك تلاوتك وحفظك',
-                      onTap: () => onTab(kTabMajlis),
-                    ),
-                  ]),
-                ],
-                const SectionTitle('إعدادات الحفظ'),
-                ListCard([
-                  RowTile(
-                    leading: const TintSquare(Sf.bookmark_added_rounded, _green),
-                    title: 'محفوظي',
-                    sub: pool.isEmpty ? 'حدّد الأجزاء والسور التي تحفظها' : '${_pagesCount(pool.length)} ${tr('من أصل')} ${ar(604)}',
-                    onTap: () => _push(context, const HifzPickScreen()),
-                  ),
-                  RowTile(
-                    leading: const TintSquare(Sf.event_repeat_rounded, _blue),
-                    title: 'دورة المراجعة والتذكير',
-                    sub: '${tr('تختم مراجعة حفظك كل')} ${cycleName(h.cycle)} • ${remindName(h.remind)}',
-                    onTap: () => _push(context, const HifzReviewScreen()),
-                  ),
-                  RowTile(
-                    leading: const TintSquare(Sf.tune_rounded, _brown),
-                    title: 'سمِّع سورة أو جزءًا كاملًا',
-                    sub: 'من أول آية إلى آخر آية، صفحةً بعد صفحة',
-                    onTap: () => showTasmeeRangeSheet(context),
-                  ),
-                ]),
-              ],
             );
           },
         ),
@@ -526,12 +686,13 @@ class RunRow extends StatelessWidget {
   }
 }
 
-/// «سمّع حفظك»: going on from the last page in one press, and under it the three other ways of beginning.
+/// «سمّع حفظك»: going on from the last page in one press. The other ways of beginning are large cards under it.
 class _ReciteCard extends StatelessWidget {
   final int page;
   const _ReciteCard({required this.page});
 
-  void _random(BuildContext context) {
+  /// A few ayahs of what he memorizes, chosen by the app (of the last juz while he has told nothing).
+  static void random(BuildContext context) {
     final q = QuranData.I;
     final known = HifzStore.I.known().toList();
     final r = math.Random();
@@ -549,25 +710,6 @@ class _ReciteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final q = QuranData.I;
-    Widget act(IconData icon, String text, Color tone, VoidCallback f) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: f,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
-              child: Column(children: [
-                Icon(icon, color: tone, size: 22),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(tr(text), maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark(context) ? Colors.white : const Color(0xFF1C1810))),
-                ),
-              ]),
-            ),
-          ),
-        );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
       child: SoftCard(
@@ -594,19 +736,13 @@ class _ReciteCard extends StatelessWidget {
             height: 52,
             onTap: () => _push(context, TasmeeScreen(page: page, autoStart: true)),
           ),
-          const SizedBox(height: 10),
-          Row(children: [
-            if (OfflineAsr.supported) act(Sf.my_location_rounded, 'من أي مكان', _teal, () => _push(context, const VoiceFindScreen(toTasmee: true))),
-            act(Sf.spatial_audio_off_rounded, 'سورة أو جزء', const Color(0xFFAF52DE), () => showTasmeeRangeSheet(context)),
-            act(Sf.shuffle_rounded, 'عشوائي من حفظي', _amber, () => _random(context)),
-          ]),
         ]),
       ),
     );
   }
 }
 
-/// A half-width door: its mark in its colour, its name, and a line under it.
+/// A half-width door, large and in its own colour: its mark full, its name, and a line or two under it.
 class _Tile extends StatelessWidget {
   final IconData icon;
   final Color tone;
@@ -614,18 +750,21 @@ class _Tile extends StatelessWidget {
   final VoidCallback onTap;
   const _Tile({required this.icon, required this.tone, required this.title, required this.line, required this.onTap});
   @override
-  Widget build(BuildContext context) => SoftCard(
-        tint: tone,
-        radius: 24,
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-        onTap: onTap,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          TintSquare(icon, tone, size: 44),
-          const SizedBox(height: 10),
-          FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(tr(title), maxLines: 1, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.5))),
-          const SizedBox(height: 2),
-          Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
-        ]),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: SoftCard(
+          tint: tone,
+          radius: 24,
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 13),
+          onTap: onTap,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TintSquare(icon, tone, size: 50, full: true),
+            const SizedBox(height: 11),
+            FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(tr(title), maxLines: 1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.5))),
+            const SizedBox(height: 2),
+            Text(line, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
+          ]),
+        ),
       );
 }
 

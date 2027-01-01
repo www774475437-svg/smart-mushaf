@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/common.dart' show rootTab, kTabBrowse, kTabListen, kTabMajlis, kTabLibrary, kTabSettings, kTabMushaf, kTabDurar, kTabHifz;
 import 'err_log.dart';
+import 'offline_asr.dart' show OfflineAsr;
 import 'settings.dart' show AppSettings;
 
 /// The light way for a weak phone: where drawing lags, the frosted glass (the heaviest thing a weak phone
@@ -90,6 +91,17 @@ class Lite {
         _tellOnly();
         return;
       }
+      // a phone of very little memory keeps fewer pictures ready and listens with one model: what filled its memory
+      // until the system shut the app while it was open (whatever way of drawing he chose)
+      final kb = _memKb();
+      if (kb > 0 && kb <= 3300000) {
+        OfflineAsr.tight = true;
+        try {
+          PaintingBinding.instance.imageCache
+            ..maximumSizeBytes = 40 << 20
+            ..maximumSize = 300;
+        } catch (_) {}
+      }
       // what he chose himself stands, whatever the phone is
       final hand = p.getBool('liteHand');
       if (hand != null) {
@@ -119,15 +131,18 @@ class Lite {
   /// A phone of four gigabytes of memory or less (Android says a little less than what is written on its
   /// box). It was three until the faults told of lag were mostly from phones of four (2026-12-28).
   static bool _smallMemory() {
+    final kb = _memKb();
+    return kb > 0 && kb <= 4300000;
+  }
+
+  /// The phone's whole memory in kilobytes; zero where it cannot be read.
+  static int _memKb() {
     try {
       for (final l in File('/proc/meminfo').readAsLinesSync()) {
-        if (l.startsWith('MemTotal')) {
-          final kb = int.tryParse(RegExp(r'[0-9]+').firstMatch(l)?.group(0) ?? '') ?? 0;
-          return kb > 0 && kb <= 4300000;
-        }
+        if (l.startsWith('MemTotal')) return int.tryParse(RegExp(r'[0-9]+').firstMatch(l)?.group(0) ?? '') ?? 0;
       }
     } catch (_) {}
-    return false;
+    return 0;
   }
 
   /// Every stretch of motion is weighed: where more than a third of its frames took longer than two and

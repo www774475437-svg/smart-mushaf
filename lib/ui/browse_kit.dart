@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../services/notices.dart';
 import '../services/share.dart';
 
+import '../services/lite.dart';
 import '../services/settings.dart';
 import 'common.dart';
 
@@ -54,7 +55,8 @@ class SoftCard extends StatelessWidget {
               ),
         borderRadius: BorderRadius.circular(radius),
         border: t == null ? null : Border.all(color: t.withValues(alpha: dark ? 0.26 : 0.16)),
-        boxShadow: dark ? null : const [BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, 2))],
+        // a weak phone drawn the light way is spared the soft shadow under every card
+        boxShadow: dark || Lite.on.value ? null : const [BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, 2))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(

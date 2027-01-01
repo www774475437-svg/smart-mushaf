@@ -74,19 +74,9 @@ Widget _tile(BuildContext c, IconData i, String t, String sub, VoidCallback onTa
 // =============================================================== what is pinned on top of «درر»
 
 /// On top of «درر»: what the developer pinned (a quote, or a word of his, with his line above it);
-/// when he pinned nothing, the quote the readers liked most yesterday.
+/// when he pinned nothing, nothing.
 class PinnedCard extends StatelessWidget {
   const PinnedCard({super.key});
-
-  static Durra? _best() {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    Durra? b;
-    for (final d in DurarStore.I.all) {
-      if (d.sample || d.likes < 1 || now - d.at > 48 * 3600000 || Cloud.I.isHidden(d)) continue;
-      if (b == null || d.likes > b.likes) b = d;
-    }
-    return b;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,23 +86,18 @@ class PinnedCard extends StatelessWidget {
         final c = Cloud.I;
         final pin = c.pin;
         final brown = brownOf(context);
+        // nothing pinned: nothing stands over the quotes («درّة اليوم» was taken out of this page, 2027-01-01)
+        if (pin == null) return const SizedBox.shrink();
         Durra? d;
-        var label = 'مثبّت', note = '', own = '';
-        if (pin != null) {
-          note = '${pin['note'] ?? ''}';
-          own = '${pin['text'] ?? ''}';
-          final id = '${pin['id'] ?? ''}';
-          if (id.isNotEmpty) {
-            for (final x in DurarStore.I.all) {
-              if (x.cid == id) d = x;
-            }
+        const label = 'مثبّت';
+        final note = '${pin['note'] ?? ''}', own = '${pin['text'] ?? ''}';
+        final id = '${pin['id'] ?? ''}';
+        if (id.isNotEmpty) {
+          for (final x in DurarStore.I.all) {
+            if (x.cid == id) d = x;
           }
-          if (d == null && own.isEmpty) return const SizedBox.shrink();
-        } else {
-          d = _best();
-          if (d == null) return const SizedBox.shrink();
-          label = 'درّة اليوم';
         }
+        if (d == null && own.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
           child: Container(
@@ -128,13 +113,13 @@ class PinnedCard extends StatelessWidget {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Icon(pin != null ? Sf.push_pin_rounded : Sf.workspace_premium_rounded, size: 16, color: brown),
+                Icon(Sf.push_pin_rounded, size: 16, color: brown),
                 const SizedBox(width: 6),
                 Text(tr(label), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: brown)),
                 const Spacer(),
                 if (d != null) Flexible(child: Text(d.by, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: softInk(context)))),
                 // the developer takes down what he pinned from the card itself (asked 2026-12-31)
-                if (pin != null && c.isDev)
+                if (c.isDev)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 8),
                     child: InkWell(
@@ -1204,7 +1189,7 @@ class DevToolsScreen extends StatelessWidget {
         body: !c.isDev
             ? Center(child: Text(tr('هذه الخانة لحساب المطوّر وحده.')))
             : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-                _tile(context, Sf.push_pin_outlined, 'ثبّت كلمة منك في أعلى «درر»', c.pin == null ? 'لا شيء مثبّت الآن (تظهر درّة اليوم)' : 'مثبّت الآن • اضغط لتغييره أو إزالته', () async {
+                _tile(context, Sf.push_pin_outlined, 'ثبّت كلمة منك في أعلى «درر»', c.pin == null ? 'لا شيء مثبّت الآن' : 'مثبّت الآن • اضغط لتغييره أو إزالته', () async {
                   final t = await _askText(context, 'كلمتك المثبّتة', initial: '${c.pin?['text'] ?? ''}', hint: 'اتركها فارغة لإزالة المثبّت', lines: 4);
                   if (t == null) return;
                   if (t.trim().isEmpty) {

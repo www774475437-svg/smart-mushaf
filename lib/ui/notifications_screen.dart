@@ -114,6 +114,31 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
           child: ListView(padding: EdgeInsets.only(top: 6, bottom: barRoom(context) + 20), children: [
             GroupCard(title: tr('القرآن'), children: notifyRows(context)),
+            // the morning and the evening remembrances: each at its own time, changed by turning it off and on
+            GroupCard(title: tr('الأذكار'), children: [
+              for (final (key, name, icon, tone, at) in [
+                ('dhikrAm', 'أذكار الصباح', Sf.wb_sunny_rounded, const Color(0xFFB07A2A), Notify.dhikrAm),
+                ('dhikrPm', 'أذكار المساء', Sf.nightlight_round, const Color(0xFF4A5A94), Notify.dhikrPm),
+              ])
+                SwitchListTile(
+                  secondary: IconSquare(icon, tone),
+                  title: Text(tr(name), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(at >= 0 ? '${tr('كل يوم في')} ${_clock(at)} • ${tr('أطفئه وأشعله لتغيير الوقت')}' : tr('بلا تذكير')),
+                  value: at >= 0,
+                  onChanged: (v) async {
+                    if (!v) {
+                      AppSettings.I.setNum(key, -1);
+                      Notify.syncDhikr();
+                      return;
+                    }
+                    final t = await showTimePicker(context: context, initialTime: key == 'dhikrAm' ? const TimeOfDay(hour: 6, minute: 0) : const TimeOfDay(hour: 16, minute: 30));
+                    if (t == null) return;
+                    await Notify.ask();
+                    AppSettings.I.setNum(key, t.hour * 60 + t.minute);
+                    Notify.syncDhikr();
+                  },
+                ),
+            ]),
             GroupCard(title: tr('اليوم'), children: [
               SwitchListTile(
                 secondary: const IconSquare(Sf.nights_stay_rounded, Color(0xFF4A5BB5)),

@@ -34,6 +34,7 @@ import 'umrah.dart';
 const Map<String, String> kStripNames = {
   'main': 'بطاقة الإعلان (مسابقة العمرة)',
   'harvest': 'حصادك مع القرآن',
+  'samme': 'سمّع',
   'durra': 'درّة اليوم',
   'arena': 'ميدان الحفظ',
   'kalima': 'كلمة في صورة',
@@ -49,6 +50,7 @@ const List<(String, String)> kStripTo = [
   ('listen', 'استمع'),
   ('library', 'المكتبة'),
   ('majlis', 'المقرأة'),
+  ('samme', 'سمّع'),
   ('durar', 'درر'),
   ('arena', 'ميدان الحفظ'),
   ('kalima', 'كلمة في صورة'),
@@ -150,6 +152,20 @@ class StripArt extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Image.asset('assets/kalima/title_b.png', height: 13, color: const Color(0xFFF6F3EC), filterQuality: FilterQuality.medium),
+          ]),
+        ));
+      case 'samme':
+        // a small card in the colour of reciting, the microphone on it and the voice beside it
+        return _lift(Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(borderRadius: r, gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFF5C7A), Color(0xFFE0264C)]), border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 0.7)),
+          alignment: Alignment.center,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Sf.mic_rounded, size: 26, color: Colors.white),
+            const SizedBox(width: 4),
+            for (final v in const [9.0, 17.0, 12.0, 20.0, 10.0])
+              Container(width: 3, height: v, margin: const EdgeInsets.symmetric(horizontal: 1.3), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(2))),
           ]),
         ));
       case 'cup':
@@ -314,6 +330,8 @@ mixin StripCards<T extends StatefulWidget> on State<T> {
         openTab(kTabLibrary);
       case 'majlis':
         openTab(kTabMajlis);
+      case 'samme':
+        openTab(kTabHifz);
       case 'durar':
         openTab(kTabDurar);
       case 'arena':
@@ -389,6 +407,8 @@ mixin StripCards<T extends StatefulWidget> on State<T> {
         final h = Harvest.now();
         if (!h.worth) return null;
         return _Card(id, tr('حصادك مع القرآن'), h.line, tr('شاهد حصادك'), '', () => _go(const HarvestScreen()), art: StripArt._lift(const HarvestMark()));
+      case 'samme':
+        return _Card(id, tr(kHifzName), tr('ابدأ التسميع، واكتشف حفظك وأخطاءك.'), tr('ابدأ'), tr('بلا إنترنت'), () => openTab(kTabHifz), art: const StripArt('samme'));
       case 'durra':
         if (!kDurarOn) return null;
         final d = quoteOfDay();

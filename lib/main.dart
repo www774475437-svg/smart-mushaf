@@ -8,6 +8,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide MaterialPageRoute;
 import 'ui/ask.dart' show wireAsk;
+import 'data/browse_data.dart' show AdhkarData;
+import 'ui/adhkar.dart' show AdhkarScreen, DhikrScreen;
 import 'ui/page_route.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -358,6 +360,18 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   void _onBarSmall() {
     final v = BarRoutes.I.rootSmall.value;
     if (!mounted || v == _small || _i == kTabMushaf) return;
+    // «سمّع» keeps its own bar between the two circles: whatever shape the bar had over an opened page, it is
+    // that bar again on the way back
+    if (_i == kTabHifz) {
+      if (!v) BarRoutes.I.rootSmall.value = true;
+      if (!_small) {
+        setState(() {
+          _small = true;
+          _barGen++;
+        });
+      }
+      return;
+    }
     // taken as it stands, with no folding or opening seen: the bar here is built anew in that shape
     setState(() {
       _small = v;
@@ -406,6 +420,14 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     MajlisStore.I.load();
     HifzStore.I.load();
     wireAsk();
+    // a touch on the reminder of the morning or the evening remembrances opens that chapter itself
+    Notify.onDhikr = (evening) {
+      AdhkarData.I.load().then((_) {
+        if (!mounted) return;
+        final c = AdhkarData.I.cats;
+        _go(c.isEmpty ? const AdhkarScreen() : DhikrScreen(cat: c[0], dayKey: evening ? 'adhkarE' : 'adhkarM'));
+      });
+    };
     Notify.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // a phone the parent locked on the children's road opens on it
@@ -482,7 +504,11 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   void _show(int i) {
     if (!mounted) return;
     if (i == _i) {
-      if (_small) setState(() => _setSmall(false));
+      if (i == kTabHifz) {
+        if (!_small) setState(() => _setSmall(true));
+      } else if (_small) {
+        setState(() => _setSmall(false));
+      }
       return;
     }
     // «المقرأة» is a page of «سمّع» while it is out of the bar: it opens over the sections, with its way back
@@ -501,15 +527,26 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
         if (mounted) setState(() {});
       });
     }
+    _foldT?.cancel();
     setState(() {
       _i = i;
-      _setSmall(false);
+      // «سمّع» opens with the app's bar folded to its circle, and its own bar beside it (asked 2027-01-01)
+      _setSmall(i == kTabHifz);
     });
     rootTab.value = i;
     _fade.forward(from: 0.3);
   }
 
-  Timer? _holdT;
+  Timer? _holdT, _foldT;
+
+  /// A press on one of the four places of the bar of «سمّع»: that page; the open one goes back to its head.
+  void _hifzPage(int i) {
+    if (i == hifzTab.value) {
+      pageToTop(_at[kTabHifz].currentContext);
+    } else {
+      hifzTab.value = i;
+    }
+  }
 
   void _onMajlis() {
     if (!mounted) return;
@@ -539,6 +576,7 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     Lite.ask.removeListener(_onLiteAsk);
     _sub?.cancel();
     _holdT?.cancel();
+    _foldT?.cancel();
     _fade.dispose();
     super.dispose();
   }
@@ -608,7 +646,13 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   void _press(int i) {
     final twice = DateTime.now().millisecondsSinceEpoch - _openedAt < 500;
     if (_i != kTabMushaf && (i == _i || twice)) {
-      if (_small) setState(() => _setSmall(false));
+      if (_i == kTabHifz) {
+        // the mark of «سمّع» pressed while the app's bar is open over it: its own bar comes back
+        _foldT?.cancel();
+        if (!_small) setState(() => _setSmall(true));
+      } else if (_small) {
+        setState(() => _setSmall(false));
+      }
       pageToTop(_at[_i].currentContext);
       return;
     }
@@ -616,7 +660,16 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   }
 
   bool _onScroll(UserScrollNotification n) {
-    if (_i == kTabMushaf || n.metrics.axis != Axis.vertical || !AppSettings.I.navShrink) return false;
+    if (_i == kTabMushaf || n.metrics.axis != Axis.vertical) return false;
+    // in «سمّع» the app's bar is only a visitor: the page moves, and the section's own bar is back
+    if (_i == kTabHifz) {
+      if (!_small && n.direction != ScrollDirection.idle) {
+        _foldT?.cancel();
+        setState(() => _setSmall(true));
+      }
+      return false;
+    }
+    if (!AppSettings.I.navShrink) return false;
     if (n.direction == ScrollDirection.reverse && !_small && n.metrics.pixels > 30) {
       setState(() => _setSmall(true));
     } else if (n.direction == ScrollDirection.forward && _small) {
@@ -697,7 +750,15 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
                     onExpand: () {
                       _openedAt = DateTime.now().millisecondsSinceEpoch;
                       setState(() => _setSmall(false));
+                      // over «سمّع» the app's bar opens for a while, then gives the place back to the section's own
+                      _foldT?.cancel();
+                      if (_i == kTabHifz) {
+                        _foldT = Timer(const Duration(seconds: 6), () {
+                          if (mounted && _i == kTabHifz && !_small) setState(() => _setSmall(true));
+                        });
+                      }
                     },
+                    onSub: _i == kTabHifz ? _hifzPage : null,
                     onTap: _press,
                     onSearch: () => _go(const SearchScreen()),
                     onMic: () => _go(TasmeeScreen(page: UserStore.I.lastPage.clamp(1, 604), autoStart: true, fromMushaf: true)),
