@@ -130,14 +130,14 @@ void main() {
     await show('home_small', HifzScreen(onTab: (_) {}), const Size(320, 2200));
     await show('home_top', HifzScreen(onTab: (_) {}), const Size(393, 852));
     // the four pages of the section, each as a phone shows it, in light and in dark, and on a narrow phone
-    for (var k = 1; k < 4; k++) {
+    for (var k = 1; k < 3; k++) {
       hifzTab.value = k;
-      final n = const ['today', 'recite', 'tests', 'wrong'][k];
+      final n = const ['recite', 'tests', 'wrong'][k];
       await show('tab_$n', HifzScreen(onTab: (_) {}), const Size(393, 1500));
       await show('tab_${n}_small_dark', HifzScreen(onTab: (_) {}), const Size(320, 1700), dark: true);
     }
     // the section's own bar between the two circles: every place open in turn
-    for (var k = 0; k < 4; k++) {
+    for (var k = 0; k < 3; k++) {
       hifzTab.value = k;
       await show('sub_$k', folded(), const Size(393, 160));
       await show('sub_${k}_small_dark', folded(), const Size(320, 160), dark: true);
@@ -147,10 +147,10 @@ void main() {
     await show('sub_press', folded(), const Size(393, 160));
     await t.tap(find.text('اختبار'));
     await t.pump(const Duration(milliseconds: 500));
-    must(hifzTab.value == 2, 'a press on «اختبار» opens it: ${hifzTab.value}');
+    must(hifzTab.value == 1, 'a press on «اختبار» opens it: ${hifzTab.value}');
     await t.tap(find.text('أخطائي'));
     await t.pump(const Duration(milliseconds: 500));
-    must(hifzTab.value == 3, 'a press on «أخطائي» opens it: ${hifzTab.value}');
+    must(hifzTab.value == 2, 'a press on «أخطائي» opens it: ${hifzTab.value}');
     hifzTab.value = 0;
     // «كرّره من حفظك»: the page of reciting itself; with the text hidden its words are covered in their places
     final g526 = q.pageAyahs[526].first, e526 = q.pageAyahs[526].last;
@@ -225,7 +225,7 @@ void main() {
     // 6. in English too nothing overflows
     AppSettings.I.lang = 'en';
     await show('home_en', HifzScreen(onTab: (_) {}), const Size(360, 2400));
-    for (var k = 1; k < 4; k++) {
+    for (var k = 1; k < 3; k++) {
       hifzTab.value = k;
       await show('tab_${k}_en', HifzScreen(onTab: (_) {}), const Size(360, 1800));
     }

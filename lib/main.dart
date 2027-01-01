@@ -554,6 +554,8 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
 
   /// A press on one of the four places of the bar of «سمّع»: that page; the open one goes back to its head.
   void _hifzPage(int i) {
+    // the last place of the section's bar is the way to «المقرأة»
+    if (i >= kHifzPages) return _show(kTabMajlis);
     if (i == hifzTab.value) {
       pageToTop(_at[kTabHifz].currentContext);
     } else {
@@ -795,6 +797,11 @@ class _WithBar extends StatelessWidget {
   bool _onScroll(UserScrollNotification n) {
     final b = BarRoutes.I;
     if (!b.show.value || n.metrics.axis != Axis.vertical || !AppSettings.I.navShrink) return false;
+    // over the pages of «سمّع» the section's own places stay in the bar: scrolling does not open the app's bar there
+    if (rootTab.value == kTabHifz && !b.topSolo) {
+      if (!b.small.value && n.direction == ScrollDirection.reverse) b.small.value = true;
+      return false;
+    }
     if (n.direction == ScrollDirection.reverse && !b.small.value && n.metrics.pixels > 30) {
       b.small.value = true;
     } else if (n.direction == ScrollDirection.forward && b.small.value && !b.pinnedSmall) {
@@ -876,8 +883,22 @@ class _WithBar extends StatelessWidget {
                                         Future.delayed(const Duration(seconds: 5), () {
                                           if (b.topSolo) b.small.value = true;
                                         });
+                                      } else if (tab == kTabHifz) {
+                                        // over a page of «سمّع» the app's bar opens for a while, then the section's own comes back
+                                        Future.delayed(const Duration(seconds: 6), () {
+                                          if (b.show.value && rootTab.value == kTabHifz) b.small.value = true;
+                                        });
                                       }
                                     },
+                                    // the places of «سمّع» stay under its opened pages (asked 2027-01-01: «الأزرار لا تختفي»):
+                                    // a press goes back to the section, on that page of it
+                                    onSub: tab == kTabHifz && !solo
+                                        ? (i) {
+                                            if (i >= kHifzPages) return b.toTab(kTabMajlis);
+                                            hifzTab.value = i;
+                                            BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
+                                          }
+                                        : null,
                                     onTap: (i) {
                                       // two quick presses on the small circle over the prizes' page: back to its head
                                       if (prizes && DateTime.now().millisecondsSinceEpoch - _overOpenedAt < 500) {

@@ -94,10 +94,9 @@ class Hints {
 
   /// The tips of the pages of «سمّع», each on its own page of the section (asked 2027-01-01: tips for what was added).
   static const Map<int, (String, String, IconData)> _hifzTips = {
-    0: ('samme_bar', 'الشريط في الأسفل ينقلك بين صفحات «سمّع»: اليوم، تسميع، اختبار، أخطائي.', Sf.touch_app_rounded),
-    1: ('samme_ring', 'الحلقة حول دائرة التسميع تمتلئ كلما سمّعت صفحة من مراجعة اليوم، وتكتمل إذا أتممتها.', Sf.mic_rounded),
-    2: ('samme_tests', 'اختر من أعلى الصفحة ما تُسأل منه وعدد الأسئلة، فيسري على الاختبارات تحته. واضغط نوعًا أو جزءًا على البطاقة لتبدأ به مباشرة.', Sf.tune_rounded),
-    3: ('samme_slips', 'اضغط نوع الخطأ لترى مواضعه وحدها، وسمّع أي موضع من هنا دون أن تدخل.', Sf.touch_app_rounded),
+    0: ('samme_bar', 'الشريط في الأسفل ينقلك بين صفحات «سمّع»: تسميع، اختبار، أخطائي.', Sf.touch_app_rounded),
+    1: ('samme_tests', 'اختر من أعلى الصفحة ما تُسأل منه وعدد الأسئلة، فيسري على الاختبارات تحته. واضغط نوعًا أو جزءًا على البطاقة لتبدأ به مباشرة.', Sf.tune_rounded),
+    2: ('samme_slips', 'اضغط نوع الخطأ لترى مواضعه وحدها، وسمّع أي موضع من هنا دون أن تدخل.', Sf.touch_app_rounded),
   };
 
   static (String, String, IconData)? _tipOf(int tab) => tab == kTabHifz ? _hifzTips[hifzTab.value] : _tabTips[tab];

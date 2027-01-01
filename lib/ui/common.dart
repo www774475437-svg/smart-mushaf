@@ -1852,16 +1852,24 @@ final ValueNotifier<int> rootTab = ValueNotifier<int>(kTabBrowse);
 /// A request to show a page of the mushaf (and light an ayah) in the mushaf's own place on the bar.
 final ValueNotifier<(int, int?)?> mushafRequest = ValueNotifier<(int, int?)?>(null);
 
-/// The page of «سمّع» on screen: اليوم، تسميع، اختبار، أخطائي.
+/// The page of «سمّع» on screen: 0 تسميع (the day's share is part of it), 1 اختبار, 2 أخطائي.
 final ValueNotifier<int> hifzTab = ValueNotifier<int>(0);
 
-/// The four pages of «سمّع», each with its mark and its own colour (asked 2027-01-01).
+/// The places of the bar of «سمّع», each with its mark and its own colour: its three pages (asked 2027-01-01: «اليوم»
+/// is one with «تسميع», which is the first seen), and last, at the far side, «المقرأة», which is a way to it and no
+/// page of the section.
 const List<(IconData, String, Color)> kHifzTabs = [
-  (Sf.today_rounded, 'اليوم', Color(0xFF007AFF)),
   (Sf.mic_rounded, 'تسميع', Color(0xFFFF2D55)),
   (Sf.fact_check_rounded, 'اختبار', Color(0xFF2E9E5B)),
   (Sf.cancel_rounded, 'أخطائي', Color(0xFFFF9500)),
+  (Sf.groups_rounded, 'المقرأة', Color(0xFF8A5E24)),
 ];
+
+/// The place of «المقرأة» in that bar, and how many of the section's pages stand before it.
+const int kHifzMajlis = 3, kHifzPages = 3;
+
+/// How many places the bar of «سمّع» has now: «المقرأة» stands in it while it is not in the app's own bar.
+int get hifzPlaces => kMajlisOn && !kMajlisInBar ? kHifzPages + 1 : kHifzPages;
 
 /// The main bar of the app: a see-through floating pill. Every place has the same size and the same colour;
 /// only the open one is tinted. When [collapsed] it folds into one circle with the open section's icon,
@@ -2288,10 +2296,14 @@ class _HifzBarState extends State<HifzBar> {
   void initState() {
     super.initState();
     hifzTab.addListener(_re);
+    majlisVisible.addListener(_re);
+    barExtra.addListener(_re);
   }
 
   @override
   void dispose() {
+    majlisVisible.removeListener(_re);
+    barExtra.removeListener(_re);
     hifzTab.removeListener(_re);
     super.dispose();
   }
@@ -2300,7 +2312,7 @@ class _HifzBarState extends State<HifzBar> {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     final idle = dark ? const Color(0xFFEDE7D8) : const Color(0xFF1F1B14);
-    final at = (_drag ?? hifzTab.value).clamp(0, kHifzTabs.length - 1);
+    final at = (_drag ?? hifzTab.value).clamp(0, hifzPlaces - 1);
     Color inkOf(Color c) => dark ? Color.lerp(c, Colors.white, 0.28)! : Color.lerp(c, Colors.black, 0.06)!;
     final tone = kHifzTabs[at].$3;
     return SizedBox(
@@ -2320,7 +2332,7 @@ class _HifzBarState extends State<HifzBar> {
           child: Padding(
             padding: const EdgeInsets.all(4),
             child: LayoutBuilder(builder: (context, c) {
-              final n = kHifzTabs.length;
+              final n = hifzPlaces;
               final w = c.maxWidth / n;
               int place(double dx) => ((uiRtl ? c.maxWidth - dx : dx) / w).floor().clamp(0, n - 1);
               return GestureDetector(
@@ -2750,13 +2762,14 @@ class BarRoutes extends NavigatorObserver {
       gen++;
       if (v) {
         // set before the bar shows, so it is never seen in another shape first
-        small.value = _smallFor.contains(top) || (_stack.length == 2 && rootSmall.value);
+        small.value = _smallFor.contains(top) || (_stack.length == 2 && rootSmall.value) || rootTab.value == kTabHifz;
       } else if (_stack.length <= 1 && !_leftPinned) {
         rootSmall.value = small.value;
       }
       show.value = v;
     } else if (v && moved) {
-      small.value = _smallFor.contains(top);
+      // over the pages of «سمّع» the section's own places stay in the bar, however deep the page
+      small.value = _smallFor.contains(top) || rootTab.value == kTabHifz;
     }
   }
 

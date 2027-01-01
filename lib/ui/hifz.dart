@@ -97,25 +97,31 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         ]),
       );
 
-  // ---------------------------------------------------------------- اليوم
-  Widget _today(BuildContext context) {
+  // ---------------------------------------------------------------- تسميع
+  /// The first page of the section (asked 2027-01-01: «اليوم» made one with «تسميع», which is the first seen, and
+  /// nothing said twice): reciting and the day's share first, the ways of reciting and of memorizing as small marks
+  /// side by side, his progress, and «المزيد» for what is opened seldom. «اختبار اليوم» is on «اختبار» alone.
+  Widget _recite(BuildContext context) {
     final h = HifzStore.I, st = UserStore.I;
     final pool = h.pool();
-    final test = h.testToday;
+    final lp = st.lastPage.clamp(1, 604);
     return _page(context, kHifzName, [
       const MaxOffer(),
       if (!h.asked) const _FirstAsk(),
-      // what is reviewed today
+      // «من أي مكان» first, as one thin line (asked 2027-01-01: raised to the top, slimmer and smaller, and plain about
+      // what it is)
+      if (OfflineAsr.supported)
+        _Slim(
+          icon: Sf.my_location_rounded,
+          tone: _teal,
+          title: 'من أي مكان',
+          line: tr('اقرأ من أي موضع، فنعرفه ونتابعك'),
+          onTap: () => _push(context, const VoiceFindScreen(toTasmee: true)),
+        ),
+      _ReciteCard(page: lp),
+      // what is reviewed today, under the circle whose ring counts it
       if (pool.isNotEmpty) const _TodayCard() else if (h.asked) const _NoPool(),
       _grid([
-        _Tile(
-          icon: test == null ? Sf.today_rounded : Sf.check_circle_rounded,
-          tone: _green,
-          art: 'daily',
-          title: 'اختبار اليوم',
-          line: test == null ? tr('10 أسئلة من حفظك') : '${tr('نتيجتك')} ${ar(test[0])} ${tr('من أصل')} ${ar(test[1])}',
-          onTap: () => _push(context, const QuizScreen(kind: 2, limit: 10, daily: true)),
-        ),
         _Tile(
           icon: Sf.flag_rounded,
           tone: _blue,
@@ -125,41 +131,21 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           onTap: () => _push(context, const HifzPlanScreen()),
         ),
       ]),
-      // how far he has come
+      // the other ways, small marks side by side
+      _Marks([
+        (Sf.spatial_audio_off_rounded, const Color(0xFFAF52DE), 'سورة أو جزء', () => showTasmeeRangeSheet(context)),
+        (Sf.shuffle_rounded, _amber, 'عشوائي من حفظي', () => _ReciteCard.random(context)),
+        (Sf.link_rounded, _violet, 'ربط الصفحات', () => _push(context, const PageLinkScreen())),
+        (Sf.manage_search_rounded, _blue, 'ابحث بصوتك', () => _push(context, const VoiceFindScreen())),
+        (Sf.school_rounded, _green, 'طريقة الحفظ', () => _push(context, const HifzMethodScreen())),
+        (Sf.grid_view_rounded, _teal, 'خريطة الحفظ', () => _push(context, const HifzMapScreen())),
+      ]),
+      // how far he has come: the week and its numbers, then his reciting, memorizing and mistakes card by card
       const SectionTitle('تقدّمي'),
       const _Progress(),
-      // the new memorizing
-      const SectionTitle('الحفظ الجديد'),
-      _grid([
-        _Tile(
-          icon: Sf.school_rounded,
-          tone: _green,
-          art: 'method',
-          title: 'طريقة الحفظ',
-          line: tr('قراءة فاستماع فتكرار، ثم يسمّع لك التطبيق'),
-          onTap: () => _push(context, const HifzMethodScreen()),
-        ),
-        _Tile(
-          icon: Sf.grid_view_rounded,
-          tone: _teal,
-          art: 'map',
-          title: 'خريطة الحفظ',
-          line: tr('صفحات المصحف بألوان حفظك'),
-          onTap: () => _push(context, const HifzMapScreen()),
-        ),
-      ]),
-      // «المقرأة» lives here while it is out of the bar
-      if (kMajlisOn && !kMajlisInBar) ...[
-        ListCard([
-          RowTile(
-            leading: const TintSquare(Sf.groups_rounded, _brown),
-            title: 'المقرأة',
-            sub: 'اقرأ على شيخ مجاز، ويصحّح لك تلاوتك وحفظك',
-            onTap: () => widget.onTab(kTabMajlis),
-          ),
-        ]),
-      ],
-      const SectionTitle('إعدادات الحفظ'),
+      const SammeCards(),
+      // what is opened seldom
+      const SectionTitle('المزيد'),
       ListCard([
         RowTile(
           leading: const TintSquare(Sf.bookmark_added_rounded, _green),
@@ -174,68 +160,6 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
           onTap: () => _push(context, const HifzReviewScreen()),
         ),
       ]),
-    ]);
-  }
-
-  // ---------------------------------------------------------------- تسميع
-  Widget _recite(BuildContext context) {
-    final lp = UserStore.I.lastPage.clamp(1, 604);
-    return _page(context, 'تسميع', [
-      // «من أي مكان» first, as one thin line (asked 2027-01-01: raised to the top, slimmer and smaller, and plain about
-      // what it is); «ابحث بصوتك» stays at the foot as it was
-      if (OfflineAsr.supported)
-        _Slim(
-          icon: Sf.my_location_rounded,
-          tone: _teal,
-          title: 'من أي مكان',
-          line: tr('اقرأ من أي موضع، فنعرفه ونتابعك'),
-          onTap: () => _push(context, const VoiceFindScreen(toTasmee: true)),
-        ),
-      _ReciteCard(page: lp),
-      const SectionTitle('طرق التسميع'),
-      _grid([
-        _Tile(
-          icon: Sf.spatial_audio_off_rounded,
-          tone: const Color(0xFFAF52DE),
-          art: 'range',
-          title: 'سورة أو جزء',
-          line: tr('من أول آية إلى آخر آية، صفحةً بعد صفحة'),
-          onTap: () => showTasmeeRangeSheet(context),
-        ),
-        _Tile(
-          icon: Sf.shuffle_rounded,
-          tone: _amber,
-          art: 'random',
-          title: 'عشوائي من حفظي',
-          line: tr('آيات من محفوظك يختارها التطبيق'),
-          onTap: () => _ReciteCard.random(context),
-        ),
-      ]),
-      const SectionTitle('المزيد'),
-      _grid([
-        _Tile(
-          icon: Sf.link_rounded,
-          tone: _violet,
-          art: 'link',
-          title: 'ربط الصفحات',
-          line: tr('آخر الصفحة مع أول التي بعدها، حيث يتعثّر الحافظ'),
-          onTap: () => _push(context, const PageLinkScreen()),
-        ),
-        _Tile(
-          icon: Sf.manage_search_rounded,
-          tone: _blue,
-          art: 'find',
-          title: 'ابحث بصوتك',
-          line: tr('اقرأ آية، فنخبرك أين هي'),
-          // its own page here, with the round microphone: he reads and is told where the ayah is. The search page
-          // keeps its own listening for one who is there (asked 2027-01-01: not a jump from here to there)
-          onTap: () => _push(context, const VoiceFindScreen()),
-        ),
-      ]),
-      // the week of «سمّع» itself in the page: his reciting, his memorizing and his mistakes (asked 2027-01-01: not the
-      // reading nor the remembrances here, which stay on «تصفح»); a swipe goes from one to the next
-      const SectionTitle('إحصائيات التسميع'),
-      const SammeCards(),
     ]);
   }
 
@@ -479,8 +403,8 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
         child: ListenableBuilder(
           listenable: Listenable.merge([HifzStore.I, UserStore.I, AppSettings.I, MistakeClips.I, majlisVisible, barExtra]),
           builder: (context, _) {
-            final i = hifzTab.value.clamp(0, 3);
-            final pages = [_today(context), _recite(context), _tests(context), _mistakes(context)];
+            final i = hifzTab.value.clamp(0, kHifzPages - 1);
+            final pages = [_recite(context), _tests(context), _mistakes(context)];
             // only the page shown moves and takes part in the top marks' flight, as among the app's own sections
             return FadeTransition(
               opacity: _fade,
@@ -856,26 +780,8 @@ class _ReciteCard extends StatelessWidget {
           Text('${tr('تابع التسميع')} • ${tr('صفحة')} ${ar(page)} • ${surahName(q.surahOfPage(page))}',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5)),
           Text(tr('المس الدائرة واقرأ'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: softInk(context), height: 1.6)),
-          if (all > 0)
-            // what the ring says, in words, and the way to the pages of today's share
-            Center(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => hifzTab.value = 0,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: left == 0 ? _green : _blue)),
-                    const SizedBox(width: 6),
-                    Text(left == 0 ? tr('أتممت مراجعة اليوم') : '${tr('مراجعة اليوم')}: ${ar(done)} ${tr('من')} ${_pagesCount(all)}',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: isDark(context) ? Color.lerp(left == 0 ? _green : _blue, Colors.white, 0.3) : (left == 0 ? _green : _blue))),
-                    FwdIcon(color: softInk(context), size: 17),
-                  ]),
-                ),
-              ),
-            )
-          else
-            const SizedBox(height: 4),
+          // what the ring counts is named in the card of today's share right under this one
+          const SizedBox(height: 4),
         ]),
       ),
     );
@@ -886,6 +792,60 @@ class _ReciteCard extends StatelessWidget {
 /// to (a leaf with its words as short bars, what is hidden grey and what matters in the colour, and under it the
 /// round mark of what is done there: the microphone, a question…), so the door is known at a glance for what it is
 /// (asked 2027-01-01: no square cards, shapes instead, «حتى يعرف ما هي»). Then its name and a line, and the way in.
+/// Small marks side by side, three in a row, each with its name under it: the ways that need no card of their own.
+class _Marks extends StatelessWidget {
+  final List<(IconData, Color, String, VoidCallback)> items;
+  const _Marks(this.items);
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    Widget one((IconData, Color, String, VoidCallback) m) {
+      final tone = dark ? Color.lerp(m.$2, Colors.white, 0.35)! : m.$2;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          label: tr(m.$3),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              m.$4();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: m.$2.withValues(alpha: dark ? 0.24 : 0.12),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: m.$2.withValues(alpha: dark ? 0.34 : 0.18)),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(m.$1, size: 26, color: tone),
+                ),
+                const SizedBox(height: 7),
+                Text(tr(m.$3), maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.35)),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: Column(children: [
+        for (var i = 0; i < items.length; i += 3)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var k = i; k < i + 3; k++) k < items.length ? one(items[k]) : const Expanded(child: SizedBox()),
+          ]),
+      ]),
+    );
+  }
+}
+
 class _Tile extends StatelessWidget {
   final IconData icon;
   final Color tone;

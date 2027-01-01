@@ -339,7 +339,7 @@ class _SlipCard extends StatelessWidget {
     final big = alone || cut < 0 ? whole : whole.substring(0, cut), small = alone || cut < 0 ? '' : whole.substring(cut + 1);
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 14, 12),
-      onTap: () => hifzTab.value = 3,
+      onTap: () => hifzTab.value = 2,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _cardHead(context, Sf.error_outline_rounded, _slipTone, 'الأخطاء', 'أخطائي'),
         const SizedBox(height: 8),

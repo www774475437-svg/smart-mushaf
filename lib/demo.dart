@@ -548,7 +548,7 @@ class Demo {
         await wait(2600);
       });
       await still('22_samme_recite', () async {
-        hifzTab.value = 1;
+        hifzTab.value = 0;
         await wait(1800);
       });
       hifzTab.value = 0;

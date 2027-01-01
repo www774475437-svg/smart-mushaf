@@ -386,11 +386,7 @@ class AlikeScreen extends StatefulWidget {
 }
 
 class _AlikeScreenState extends State<AlikeScreen> {
-  @override
-  void initState() {
-    super.initState();
-    keepBarAway(context);
-  }
+  // the bar stays under this page (asked 2027-01-01: «وهنا كل الأزرار» had gone)
 
   late int juz = QuranData.I.juzOfPage(UserStore.I.lastPage.clamp(1, 604));
 

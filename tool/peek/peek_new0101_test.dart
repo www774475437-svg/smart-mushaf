@@ -143,7 +143,7 @@ void main() {
 
     step('1');
     // 1. «تسميع»: the thin line first, the ring of today's share, the three cards of «سمّع» itself
-    hifzTab.value = 1;
+    hifzTab.value = 0;
     await show('recite', HifzScreen(onTab: (_) {}), const Size(393, 1560));
     must(find.text('من أي مكان').evaluate().length == 1, '«من أي مكان» once: ${find.text('من أي مكان').evaluate().length}');
     must(t.getTopLeft(find.text('من أي مكان')).dy < t.getTopLeft(find.text('سمّع حفظك بصوتك')).dy, '«من أي مكان» stands above the card of reciting');
@@ -172,21 +172,22 @@ void main() {
     }
     await t.tap(find.text('الأخطاء'), warnIfMissed: false);
     await t.pump(const Duration(milliseconds: 400));
-    must(hifzTab.value == 3, 'the card of mistakes leads to «أخطائي»: ${hifzTab.value}');
+    must(hifzTab.value == 2, 'the card of mistakes leads to «أخطائي»: ${hifzTab.value}');
     await show('cards_dark', cards(), const Size(320, 320), dark: true);
     // the share done: the ring whole, with its mark and its word
     for (final p in [...h.today]) {
       h.reviewed(p);
     }
     must(h.left.isEmpty, 'all of today done');
-    hifzTab.value = 1;
+    hifzTab.value = 0;
     await show('recite_done', HifzScreen(onTab: (_) {}), const Size(393, 620));
-    must(find.text('أتممت مراجعة اليوم').evaluate().isNotEmpty, 'the word of a share done');
+    // the word of a share done is said by the card of today's share under the circle now, not twice
+    must(find.text('أتممت مراجعة اليوم').evaluate().isEmpty, 'the share done is not said twice');
     must(per == h.today.length, 'the share is as it was');
 
     step('2');
     // 2. «اختبار»: the week on the day's test, what is asked of and how many set once, and each test begun from outside
-    hifzTab.value = 2;
+    hifzTab.value = 1;
     await show('tests', HifzScreen(onTab: (_) {}), const Size(393, 1900));
     must(find.text('إعداد الاختبارات').evaluate().isNotEmpty, 'the setting of the tests');
     await t.ensureVisible(find.text('القرآن كله'));
@@ -218,7 +219,7 @@ void main() {
 
     step('3');
     // 3. «أخطائي»: the kinds as parts of one line, each a press; the round microphone; each place and what is done with it
-    hifzTab.value = 3;
+    hifzTab.value = 2;
     await show('wrong', HifzScreen(onTab: (_) {}), const Size(393, 2300));
     must(find.text('راجعها بصوتك').evaluate().isNotEmpty && find.byType(MicButton).evaluate().isNotEmpty, 'going over them by voice stands outside');
     must(find.textContaining('تشكيل').evaluate().isNotEmpty, 'the kinds');
@@ -288,11 +289,11 @@ void main() {
     await show('features_small_dark', const FeaturesScreen(), const Size(320, 3000), dark: true);
     AppSettings.I.lang = 'en';
     await show('features_en', const FeaturesScreen(), const Size(360, 3000));
-    hifzTab.value = 1;
+    hifzTab.value = 0;
     await show('recite_en', HifzScreen(onTab: (_) {}), const Size(360, 1700));
-    hifzTab.value = 2;
+    hifzTab.value = 1;
     await show('tests_en', HifzScreen(onTab: (_) {}), const Size(360, 2300));
-    hifzTab.value = 3;
+    hifzTab.value = 2;
     await show('wrong_en', HifzScreen(onTab: (_) {}), const Size(360, 2500));
     await show('stats_en', const StatsScreen(kind: 1), const Size(360, 1500));
     AppSettings.I.lang = 'ar';
