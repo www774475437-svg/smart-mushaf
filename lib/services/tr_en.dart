@@ -3596,4 +3596,6 @@ const Map<String, String> kEnMore = {
   'اختبارات الحفظ': 'Memorization tests',
   'طرق التسميع': 'Ways to recite',
   'اختبار المتشابهات': 'Look-alikes test',
+  'عدد التكرار': 'Repetitions',
+  'تُخفى الكلمات في أماكنها كما في التسميع، والمس كلمةً لتراها': 'The words are covered in their places as in reciting; touch a word to see it',
 };

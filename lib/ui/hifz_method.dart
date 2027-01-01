@@ -13,8 +13,10 @@ import '../services/day_store.dart';
 import '../services/notify.dart';
 import '../services/settings.dart';
 import '../services/store.dart';
+import 'browse_kit.dart' show SoftCard, softInk;
 import 'common.dart';
 import 'mushaf_lines.dart';
+import 'reader.dart' show PaperEdge;
 import 'tasmee.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -72,6 +74,9 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
   QuranData get q => QuranData.I;
   Timer? _tick;
   bool hideText = false;
+
+  /// While the text is hidden: the words he touched to look at, by their page (told to the page as hints).
+  final Map<int, Map<String, int>> _peeked = {};
 
   // listening: one of the five recitations, the page following the reciter
   String _rec = kHifzReciters.first.id;
@@ -270,17 +275,17 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
   /// The portion as it is in the mushaf: the very page, edge to edge, the ayah being recited lit.
   Widget _text(int from, int to) {
     final cs = Theme.of(context).colorScheme;
-    if (hideText) {
-      return Container(
-        margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        padding: const EdgeInsets.symmetric(vertical: 46, horizontal: 16),
-        decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(12)),
-        child: Text(tr('النص مخفيّ • كرّر من حفظك'), textAlign: TextAlign.center),
-      );
-    }
     final p1 = q.ayahs[from].page, p2 = q.ayahs[to].page;
     final lay = MushafLayout.I;
     if (lay.pages.length < p2) {
+      if (hideText) {
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.symmetric(vertical: 46, horizontal: 16),
+          decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(12)),
+          child: Text(tr('النص مخفيّ • كرّر من حفظك'), textAlign: TextAlign.center),
+        );
+      }
       final sb = StringBuffer();
       for (var g = from; g <= to; g++) {
         sb.write('${q.ayahs[g].text} ﴿${ar(q.ayahs[g].a)}﴾ ');
@@ -293,9 +298,21 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
     final w = MediaQuery.sizeOf(context).width;
     return Column(children: [
       for (var p = p1; p <= p2; p++)
+        // the very page of reciting (asked 2027-01-01): with the text hidden its words are covered in their own
+        // places, as in the test, and a touch on a word shows it to him
         SizedBox(
           height: w * 1.46,
-          child: MushafLinesPage(key: ValueKey('h$p'), page: p, showInfo: false, onLongPress: (_) {}),
+          child: PaperEdge(
+            page: p,
+            child: MushafLinesPage(
+              key: ValueKey('h$p'),
+              page: p,
+              showInfo: false,
+              onLongPress: (_) {},
+              recite: hideText ? {...?_peeked[p]} : null,
+              onWordTap: hideText ? (key, _) => setState(() => (_peeked[p] ??= {})[key] = 3) : null,
+            ),
+          ),
         ),
     ]);
   }
@@ -357,6 +374,52 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
           if (v >= target) onDone?.call();
         }, tall: true),
       ]),
+    );
+  }
+
+  /// What repeating is set by, in one card: how many times (where he chooses it), and whether the text is hidden.
+  Widget _repBox(int? target) {
+    final soft = softInk(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      child: SoftCard(
+        radius: 22,
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (target != null) ...[
+            Row(children: [
+              Text(tr('عدد التكرار'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Pills<int>(values: const [15, 20, 30, 40], selected: target, label: ar, onChanged: (v) => _put('repT', v)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ]),
+            Divider(height: 14, color: soft.withValues(alpha: 0.18)),
+          ],
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('أخفِ النص'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.5)),
+                Text(tr('تُخفى الكلمات في أماكنها كما في التسميع، والمس كلمةً لتراها'), style: TextStyle(fontSize: 12, color: soft, height: 1.5)),
+              ]),
+            ),
+            Switch(
+                value: hideText,
+                onChanged: (v) => setState(() {
+                      hideText = v;
+                      _peeked.clear();
+                    })),
+          ]),
+        ]),
+      ),
     );
   }
 
@@ -556,14 +619,9 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
         return [
           _stepHead(prev == null ? 3 : 5, s!['again'] == true ? 'كرِّر أكثر' : 'كرِّره من حفظك',
               s!['again'] == true ? 'نسبة حفظك ${ar(_i('pct1'))}٪، وما زالت الأخطاء كثيرة. كرِّره عشر مرات ثم سمِّع.' : 'انظر إن احتجت، ثم أخفِ النص وكرِّر حتى يثبت.'),
-          if (s!['again'] != true)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Pills<int>(values: const [15, 20, 30, 40], selected: target, label: (v) => '${ar(v)} ${tr('مرة')}', onChanged: (v) => _put('repT', v)),
-            ),
-          SwitchListTile(dense: true, value: hideText, title: Text(tr('أخفِ النص')), onChanged: (v) => setState(() => hideText = v)),
-          _text(from, to),
+          _repBox(s!['again'] != true ? target : null),
           _counter('كرّرتُه', 'reps', target, onDone: () => _put('step', 5)),
+          _text(from, to),
         ];
       case 5:
         return [
@@ -609,9 +667,9 @@ class _HifzMethodScreenState extends State<HifzMethodScreen> {
               padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
               child: Text('${tr('تعثّرتَ في')}: ${miss.toSet().take(14).join(' ، ')}', style: TextStyle(fontFamily: quranFont(), fontSize: 18, height: 1.9, color: _red)),
             ),
-          SwitchListTile(dense: true, value: hideText, title: Text(tr('أخفِ النص')), onChanged: (v) => setState(() => hideText = v)),
-          _text(from, to),
+          _repBox(null),
           _counter('كرّرتُه', 'reps', _i('repT', 10)),
+          _text(from, to),
           _wide('سمِّعه غيبًا', Sf.mic_rounded, () => _exam(second: true), outline: _i('reps') < _i('repT', 10)),
         ];
       default:

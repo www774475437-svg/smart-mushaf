@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_mushaf/data/layout.dart';
 import 'package:smart_mushaf/data/quran.dart';
 import 'package:smart_mushaf/services/hifz_store.dart';
+import 'package:smart_mushaf/ui/hifz_method.dart';
+import 'package:smart_mushaf/services/day_store.dart';
 import 'package:smart_mushaf/services/settings.dart';
 import 'package:smart_mushaf/services/store.dart';
 import 'package:smart_mushaf/ui/common.dart';
@@ -148,6 +150,17 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     must(hifzTab.value == 3, 'a press on «أخطائي» opens it: ${hifzTab.value}');
     hifzTab.value = 0;
+    // «كرّره من حفظك»: the page of reciting itself; with the text hidden its words are covered in their places
+    final g526 = q.pageAyahs[526].first, e526 = q.pageAyahs[526].last;
+    DayStore.I.hifz = {'page': 526, 'from': g526, 'to': e526, 'step': 4, 'reps': 6, 'repT': 20, 'listens': 2, 'reads': 1};
+    await show('method_repeat', const HifzMethodScreen(), const Size(393, 1100));
+    await t.tap(find.byType(Switch).first);
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 80));
+    }
+    await shot('method_repeat_hidden');
+    await show('method_repeat_small_dark', const HifzMethodScreen(), const Size(320, 1000), dark: true);
+    DayStore.I.hifz = null;
     // the look-alikes read side by side: the gathered ones first
     await show('alike', const AlikeScreen(), const Size(393, 1400));
     await show('alike_small_dark', const AlikeScreen(), const Size(320, 1400), dark: true);
