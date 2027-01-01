@@ -3899,4 +3899,7 @@ const Map<String, String> kEnMore = {
   'قريبًا إن شاء الله: التطبيق كله بالصوت لمن لا يرى. زر واحد هو الشاشة كلها، يكلّمه التطبيق ويسمع منه، فيقرأ له ويسمّع له ويجيبه.': 'Coming soon, in sha Allah: the whole app by voice for those who cannot see. One button that is the whole screen; the app speaks and listens, reads to him, hears his recitation and answers him.',
   'قناته على تيليجرام': 'His channel on Telegram',
   'أرقام الآيات': 'Ayah numbers',
+  'أشهر التفاسير': 'Best-known tafsirs',
+  'تنزيله': 'download',
+  'ميغا': 'MB',
 };

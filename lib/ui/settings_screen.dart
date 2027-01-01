@@ -938,7 +938,9 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
           color: ok || !t.remote ? kEmerald : Colors.grey),
       title: Text(title ?? t.name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(
-          '${t.author} • ${t.bundled ? 'داخل التطبيق' : have[t.id] == true ? 'محمّل' : t.remote ? 'اضغط للتحميل' : 'يعمل بالإنترنت'}',
+          '${t.author} • ${t.bundled ? 'داخل التطبيق' : have[t.id] == true ? 'محمّل' : t.remote ? 'اضغط للتحميل' : kTafsirMb[t.id] != null ? 'بالإنترنت' : 'يعمل بالإنترنت'}'
+          // what bringing it whole takes of the net, said before he presses
+          '${!t.bundled && have[t.id] != true && kTafsirMb[t.id] != null ? ' • ${tr('تنزيله')} ${kTafsirMb[t.id]! % 1 == 0 ? kTafsirMb[t.id]!.toInt() : kTafsirMb[t.id]} ${tr('ميغا')}' : ''}',
           style: const TextStyle(fontSize: 12.5)),
       onTap: () {
         if (t.remote && !ok) {
@@ -992,7 +994,7 @@ class _TafsirsScreenState extends State<TafsirsScreen> {
             child: Text(tr('اختر التفسير الأول، وحمّل ما تريد من الكتب فيظهر تحت كل آية ويعمل بلا إنترنت.'),
                 style: TextStyle(height: 1.7)),
           ),
-          GroupCard(title: tr('داخل التطبيق'), children: [for (final t in kTafsirs) _row(t)]),
+          GroupCard(title: tr('أشهر التفاسير'), children: [for (final t in kTafsirs) _row(t)]),
           GroupCard(title: tr('تفاسير للتحميل'), children: [for (final t in lib.where((t) => t.group == 'tafsir')) _row(t)]),
           GroupCard(title: tr('غريب القرآن والإعراب'), children: [for (final t in lib.where((t) => t.group == 'lugha')) _row(t)]),
           Padding(
