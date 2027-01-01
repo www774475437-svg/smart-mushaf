@@ -3576,4 +3576,5 @@ const Map<String, String> kEnMore = {
   'الملقّن مغلق من الأصل، فسكوتك لا يُحسب عليك. إن أردته فشغّل الزر الذهبي: إذا سكتَّ عشر ثوانٍ قرأ لك القارئ الآية ثم ينتظرك. أو قل «تبيان».': 'The prompter is off to begin with, so your silence is not counted against you. To use it, turn on the golden button: after ten seconds of silence the reciter reads the ayah and waits for you. Or say “Tibyan”.',
   'العادي (بالتشكيل)': 'Standard (with vowels)',
   'العادي بالتشكيل (تحميل 19 م.ب)': 'Standard with vowels (19 MB download)',
+  '«الفوري برو» هو الأقوى والموصى به الآن': '“Instant Pro” is the strongest and the one advised now',
 };

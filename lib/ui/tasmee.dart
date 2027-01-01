@@ -614,7 +614,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               child: Row(children: [
                 Icon(Sf.check_circle_rounded, size: 20, color: Pills.green(c)),
                 const SizedBox(width: 9),
-                Expanded(child: Text(tr('«الفوري» هو الأقوى والموصى به الآن'), style: TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w800, color: Pills.green(c)))),
+                Expanded(child: Text(tr(_have.contains('max') || OfflineAsr.I.maxThere ? '«الفوري برو» هو الأقوى والموصى به الآن' : '«الفوري» هو الأقوى والموصى به الآن'), style: TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w800, color: Pills.green(c)))),
               ]),
             ),
             const SizedBox(height: 12),
@@ -2019,7 +2019,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           Navigator.pop(c);
                           _getModel(k);
                         }
-                      }, advised: 0);
+                        // «الفوري برو» is the one advised from the day it is there (asked 2027-01-01); until then «الفوري»
+                      }, advised: _have.contains('max') || OfflineAsr.I.maxThere ? 1 : 0);
                     }(),
                     Padding(
                       padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
