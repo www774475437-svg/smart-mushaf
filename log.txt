@@ -1,0 +1,48 @@
+phone_ ended at: end
+DEMO 01_mushaf
+DEMO 02_tasmee
+DEMO 21_samme
+DEMO 22_samme_recite
+DEMO 03_browse
+DEMO 04_ayah
+DEMO 05_listen
+DEMO 06_library
+DEMO 07_prayer
+DEMO 08_adhkar
+DEMO 09_durar
+DEMO 16_kalima
+DEMO 17_book
+DEMO 18_arena
+DEMO 20_kids
+DEMO 13_tafsir
+DEMO 14_riwaya
+DEMO 15_riwaya_page
+DEMO 12_watch
+DEMO 10_night
+DEMO 11_night_browse
+DEMO end
+DEMO"' '--style' 'compact'
+ipad_ ended at: end
+DEMO 01_mushaf
+DEMO 02_tasmee
+DEMO 21_samme
+DEMO 22_samme_recite
+DEMO 03_browse
+DEMO 04_ayah
+DEMO 05_listen
+DEMO 06_library
+DEMO 07_prayer
+DEMO 08_adhkar
+DEMO 09_durar
+DEMO 16_kalima
+DEMO 17_book
+DEMO 18_arena
+DEMO 20_kids
+DEMO 13_tafsir
+DEMO 14_riwaya
+DEMO 15_riwaya_page
+DEMO 12_watch
+DEMO 10_night
+DEMO 11_night_browse
+DEMO end
+DEMO"' '--style' 'compact'
