@@ -75,7 +75,7 @@ class OfflineAsr {
   // in it: where its files lie and how large they are is read from a small file on our own site. So it can be added
   // later, and replaced by a better one, with no update of the app (asked 2027-01-01). Until that file is there the
   // model is shown as «يتوفر قريبًا» and nothing offers it.
-  static const String maxAt = 'https://tibyanalquran.com/asr/max.json';
+  static const String maxAt = 'https://kalima.tibyanalquran.com/asr/max.json';
   static final RegExp _plainName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$');
 
   /// Tells the pages that the model has become available, or has been brought.

@@ -113,18 +113,18 @@ void main() {
           'v': 2,
           'files': [
             {'name': name, 'bytes': 36081762, 'parts': [url, '${url}1']},
-            if (tokens) {'name': 'tokens.txt', 'bytes': 180, 'parts': ['https://tibyanalquran.com/asr/max/tokens.txt']},
+            if (tokens) {'name': 'tokens.txt', 'bytes': 180, 'parts': ['https://kalima.tibyanalquran.com/asr/max/tokens.txt']},
           ]
         });
     a.setText('asrMax', list('model.int8.onnx', 'http://x.example/m'));
     must(!o.maxThere, 'an insecure address is refused');
-    a.setText('asrMax', list('../model.int8.onnx', 'https://tibyanalquran.com/asr/max/m'));
+    a.setText('asrMax', list('../model.int8.onnx', 'https://kalima.tibyanalquran.com/asr/max/m'));
     must(!o.maxThere, 'a name with a path is refused');
-    a.setText('asrMax', list('model.int8.onnx', 'https://tibyanalquran.com/asr/max/m', tokens: false));
+    a.setText('asrMax', list('model.int8.onnx', 'https://kalima.tibyanalquran.com/asr/max/m', tokens: false));
     must(!o.maxThere, 'a list with no tokens is refused');
     a.setText('asrMax', '{broken');
     must(!o.maxThere, 'a broken list is refused');
-    a.setText('asrMax', list('model.int8.onnx', 'https://tibyanalquran.com/asr/max/m'));
+    a.setText('asrMax', list('model.int8.onnx', 'https://kalima.tibyanalquran.com/asr/max/m'));
     must(o.maxThere && o.maxFiles!.length == 2 && o.maxFiles!.first.parts.length == 2, 'a whole list is read');
     must(o.maxBytes == 36081762 + 180 && o.maxVersion == 2, 'its size and version');
     a.setText('asrMax', '');
