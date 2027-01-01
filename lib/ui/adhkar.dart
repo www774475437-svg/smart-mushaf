@@ -717,7 +717,7 @@ class QuranDuaScreen extends StatelessWidget {
                                   child: Row(children: [
                                     Icon(Sf.menu_book_rounded, size: 17, color: brownOf(context)),
                                     const SizedBox(width: 6),
-                                    Text(ref, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: brownOf(context))),
+                                    Flexible(child: Text(ref, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: brownOf(context)))),
                                   ]),
                                 ),
                               ),

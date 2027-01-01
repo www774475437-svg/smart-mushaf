@@ -419,7 +419,7 @@ class _KalimaScreenState extends State<KalimaScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             KalimaPicture(it, thumb: true),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+              padding: const EdgeInsets.fromLTRB(10, 5, 10, 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(it.words, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: quranFont(), fontSize: 19, height: 1.7)),
                 Text('${surahName(it.s)} • ${tr('الآية')} ${ar(it.a)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: softInk(context))),
