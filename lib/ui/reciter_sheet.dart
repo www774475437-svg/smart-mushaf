@@ -115,6 +115,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
   /// stand near the top of the sheet.
   bool _moreTafsir = false, _moreLangs = false;
 
+  /// Which of the three places of the reciters is open; it opens where the one he hears now stands.
+  int _tab = 0;
+
   /// The line that opens what is folded under it, and folds it again.
   Widget _moreRow(bool open, String sub, VoidCallback onTap) {
     final soft = softInk(context);
@@ -133,7 +136,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     super.initState();
     tafasir = AudioTafsirService.list();
     _moreLangs = Reciters.I.spoken.skip(1).any((x) => x.id == Reciters.I.currentId);
+    if (!Reciters.isHafs(Reciters.I.current) && !Reciters.I.currentId.startsWith('tr:')) _tab = 2;
     Reciters.I.loadTimed();
+    WidgetsBinding.instance.addPostFrameCallback((_) => Reciters.I.loadAll());
   }
 
   bool _m(String name) => q.isEmpty || normalizeAr(name).contains(normalizeAr(q));
@@ -237,8 +242,9 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     );
   }
 
-  Widget _reciter(Reciter r) {
+  Widget _reciter(Reciter r, {bool strong = false, int? kbps}) {
     void pick() {
+      if (strong) Reciters.I.setStrong(r.id, true);
       Reciters.I.select(r.id);
       Navigator.pop(context);
     }
@@ -247,6 +253,8 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     if (r.id != kMukhtasarId) {
       return ReciterRow(
           r: r,
+          strong: strong,
+          kbps: kbps,
           onTap: pick,
           onDownload: () => reciterWays(context, r, onNet: () {
                 AudioCtl.I.wayAsked(r);
@@ -325,7 +333,12 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
                   ),
                 ),
+                // the three places of the reciters, here at the top: nothing waits behind a button at the end of the list
                 if (q.isEmpty) ...[
+                  const SizedBox(height: 10),
+                  LensTabs(items: [for (final t in kReciterTabs) (null, tr(t))], selected: _tab, onChanged: (i) => setState(() => _tab = i)),
+                ],
+                if (q.isEmpty && _tab == 0) ...[
                   _section('التفسير'),
                   FutureBuilder<List<AudioTafsir>>(
                     future: tafasir,
@@ -354,7 +367,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                     ]),
                   ),
                 ],
-                if (q.isEmpty) ...[
+                if (q.isEmpty && _tab == 0) ...[
                   _section('التفسير بلغات أخرى'),
                   _group([
                     // English stands alone; the other languages and the written tafsirs wait under «المزيد»,
@@ -385,21 +398,17 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                         () => setState(() => _moreLangs = !_moreLangs)),
                   ]),
                 ],
-                _section('التلاوات'),
-                const ReciterDotsKey(),
-                if (rs.loadingTimed) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
-                // each row stands by itself in the list: only what is seen is built (two hundred rows built at once made
-                // the sheet come late and stop on its way out)
-                for (final (i, r) in favFirst(shown).indexed) ReciterCardRow(first: i == 0, last: i == shown.length - 1, child: _reciter(r)),
-                const SizedBox(height: 12),
-                _group([
-                  ListTile(
-                    leading: _mark(false, Sf.record_voice_over_rounded),
-                    title: Text(tr('جميع القرّاء (أكثر من مئتي تلاوة)'), style: TextStyle(color: green, fontWeight: FontWeight.w700)),
-                    trailing: FwdIcon(color: soft),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecitersScreen(pick: true))),
-                  ),
-                ]),
+                if (q.isEmpty) ...[
+                  if (_tab == 0) _section('التلاوات'),
+                  ...reciterTabRows(context, _tab, (r, strong) => _reciter(r, strong: strong, kbps: _tab == 1 ? (strong ? r.strongCopy!.$2 : r.kbps) : null)),
+                ] else ...[
+                  _section('التلاوات'),
+                  const ReciterDotsKey(),
+                  if (rs.loadingAll) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
+                  // each row stands by itself in the list: only what is seen is built (two hundred rows built at once
+                  // made the sheet come late and stop on its way out)
+                  for (final (i, r) in favFirst(shown).indexed) ReciterCardRow(first: i == 0, last: i == shown.length - 1, child: _reciter(r)),
+                ],
               ],
             );
           },

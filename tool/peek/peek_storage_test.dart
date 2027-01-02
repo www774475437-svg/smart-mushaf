@@ -52,7 +52,7 @@ void fill() {
   put('Documents/watchbg/c_1.jpg', 400);
   put('Documents/mj_1.m4a', 700);
   put('Documents/timing_x_2.json', 20);
-  put('Library/Application Support/asr_ctc/model.int8.onnx', 19000);
+  put('Library/Application Support/asr_max/model.int8.onnx', 19000);
   put('Library/Application Support/asr_fc/model.int8.onnx', 174000);
   put('Library/Application Support/kids_voice_v1/a.mp3', 62000);
   put('Library/Application Support/kalima2/7.jpg', 17000);
@@ -99,7 +99,8 @@ void main() {
     expect(keyOfFile('docs', 'pdf/sahih_muslim_3.pdf'), 'pdf:sahih_muslim');
     expect(keyOfFile('docs', 'watchbg/m_9.jpg'), 'mine');
     expect(keyOfFile('docs', 'something/new.bin'), 'other');
-    expect(keyOfFile('support', 'asr_ctc/tokens.txt'), 'app:asr');
+    expect(keyOfFile('support', 'asr_max/tokens.txt'), 'app:asr');
+    expect(keyOfFile('support', 'asr_ctc/tokens.txt'), 'model:ctc');
     expect(keyOfFile('support', 'asr/tokens.txt'), 'model:base');
     expect(keyOfFile('support', 'firestore/x'), 'other');
     expect(keyOfFile('cache', 'fm_cache/sizeMonitor.bin'), 'other');
@@ -135,7 +136,7 @@ void main() {
       expect({for (final e in s.items) if (e.locked) e.key}, {'riwaya:warsh', 'app:asr', 'mine', 'other'});
       await s.remove({for (final e in s.items) e.key});
       for (final p in ['Documents/riwaya_v1/warsh.ttf', 'Documents/watchbg/m_77.jpg', 'Documents/watchbg/c_1.jpg', 'Documents/mj_1.m4a', 'Documents/timing_x_2.json',
-          'Library/Application Support/asr_ctc/model.int8.onnx', 'Library/Application Support/firestore/main.sqlite', 'Library/Caches/app/Cache.db', 'Library/Caches/WebKit/a', 'app/App.framework/App']) {
+          'Library/Application Support/asr_max/model.int8.onnx', 'Library/Application Support/firestore/main.sqlite', 'Library/Caches/app/Cache.db', 'Library/Caches/WebKit/a', 'app/App.framework/App']) {
         expect(has(p), true, reason: '$p stays');
       }
       for (final p in ['Documents/audio/${sid(Reciters.I.maher.id)}/002.mp3', 'Documents/tafsir_tabari.json.gz', 'Documents/tafsir_tabari_part.json', 'Documents/riwaya_hand_v1/qaloon/t/004.webp',

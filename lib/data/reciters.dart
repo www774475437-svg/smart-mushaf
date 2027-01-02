@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/lang_pack.dart';
+import 'reciter_quality.dart';
 import 'reciter_surahs.dart';
 
 String pad3(int n) => n.toString().padLeft(3, '0');
@@ -31,7 +32,24 @@ class Reciter {
   bool get timed => kind == RecKind.timed;
 
   String ayahUrl(int s, int a) => '$base${pad3(s)}${pad3(a)}.mp3';
-  String surahUrl(int s) => id == kMukhtasarId ? '${base}ar-${pad3(s)}-mokhtasar-fe-tafceer.mp3' : '$base${pad3(s)}.mp3';
+  String surahUrl(int s) => id == kMukhtasarId
+      ? '${base}ar-${pad3(s)}-mokhtasar-fe-tafceer.mp3'
+      : '${Reciters.I.strongIds.contains(id) ? strongCopy?.$1 ?? base : base}${pad3(s)}.mp3';
+
+  /// Its number in MP3Quran's lists (tm: the timed ones, mq: the whole list; the same numbers in both).
+  int? get readNo => id.startsWith('tm:') || id.startsWith('mq:') ? int.tryParse(id.substring(3)) : null;
+
+  /// The same recording in a cleaner copy, and its quality; null for nearly all.
+  (String, int)? get strongCopy => kStrongCopies[readNo];
+
+  /// The quality of its own files (thousands of bits for a second), where it was measured or is written in their name.
+  int? get kbps {
+    final k = kReadKbps[readNo];
+    if (k != null) return k;
+    final m = RegExp(r'_(\d{2,3})kbps').firstMatch(base);
+    return m == null ? null : int.parse(m[1]!);
+  }
+
   /// Some reciters have not recorded the whole Quran. What MP3Quran's own list says now comes first
   /// ([Reciters.all]); before it has come, what the app holds.
   bool hasSurah(int s) {
@@ -196,6 +214,34 @@ class Reciters extends ChangeNotifier {
 
   List<Reciter> custom = [];
 
+  /// Those he chose to hear in their stronger copy (only who has one; the light copy is the rule).
+  Set<String> strongIds = {};
+
+  void setStrong(String id, bool on) {
+    if (on == strongIds.contains(id)) return;
+    strongIds = {...strongIds}..remove(id);
+    if (on) strongIds.add(id);
+    _p.setStringList('recStrong', strongIds.toList());
+    notifyListeners();
+  }
+
+  /// What MP3Quran calls this recitation after its riwaya (مرتل، المصحف المجود، المصحف المعلم، بالتوسط…); the list of
+  /// the timed ones does not say it. Null before the whole list has come.
+  String? kindOf(Reciter r) {
+    final n = r.readNo;
+    if (n == null) return null;
+    if (!identical(_kindsOf, all)) {
+      _kindsOf = all;
+      _kinds = {for (final e in all) if (e.readNo != null) e.readNo!: e.sub};
+    }
+    final s = _kinds[n];
+    final i = s == null ? -1 : s.indexOf(' - ');
+    return i < 0 ? null : s!.substring(i + 3).replaceAll(RegExp(r'^-\s*|\s+'), ' ').trim();
+  }
+
+  List<Reciter>? _kindsOf;
+  Map<int, String> _kinds = const {};
+
   /// Whole-surah recitations with ayah timings: continuous sound + ayah highlight.
   List<Reciter> timed = [];
   bool loadingTimed = false;
@@ -206,6 +252,7 @@ class Reciters extends ChangeNotifier {
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
     _currentId = _p.getString('reciter') ?? _currentId;
+    strongIds = {...?_p.getStringList('recStrong')};
     // once: whoever still has the first default moves to the recitation he chose as the app's own
     if (_p.getBool('recDef2') != true) {
       if (_currentId == 'ea:Maher_AlMuaiqly_64kbps') {

@@ -33,8 +33,9 @@ class OfflineAsr {
   /// file name -> [release, smallest size that counts as a complete download]
   static const Map<String, Map<String, List<Object>>> models = {
     // «ctc» is Abdou/quran-asr-tiny (MIT), taught a little further on phone recordings of ordinary
-    // people (RetaSy/quranic_audio_dataset): small and many times faster than real time. It comes
-    // inside the app, so reciting works with no download and no internet from the first minute.
+    // people (RetaSy/quranic_audio_dataset): small and many times faster than real time. It was the one inside the
+    // app until 2027-01-01; now «max» is («يدخل داخل التطبيق»), and this lighter one is brought by who wants it. One
+    // who had it keeps it.
     'ctc': {
       'model.int8.onnx': ['asr-quran-ctc2-a75', 18000000],
       'tokens.txt': ['asr-quran-ctc2-a75', 100],
@@ -80,10 +81,10 @@ class OfflineAsr {
   void tapeFeed(Uint8List b) => _tapeAdd(b);
 
   // ---------------- «الفوري برو» ----------------
-  // «max» is a stronger model of the same kind as «ctc» (letters, no vowels). It is not inside the app and not named
-  // in it: where its files lie and how large they are is read from a small file on our own site. So it can be added
-  // later, and replaced by a better one, with no update of the app (asked 2027-01-01). Until that file is there the
-  // model is shown as «يتوفر قريبًا» and nothing offers it.
+  // «max» is a stronger model of the same kind as «ctc» (letters, no vowels). Since the evening of 2027-01-01 it comes
+  // inside the app (assets/asr, put there by tool/get_asr.sh), so nobody is asked to bring anything. A small file on
+  // our own site still lists it: when a better one of ours is listed there (a greater «v»), it can take its place with
+  // no update of the app.
   static const String maxAt = 'https://kalima.tibyanalquran.com/asr/max.json';
   static final RegExp _plainName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$');
 
@@ -272,7 +273,8 @@ class OfflineAsr {
   String get maxName {
     try {
       final n = (jsonDecode(AppSettings.I.textOf('asrMax')) as Map)['name'];
-      if (n is String && n.trim().isNotEmpty && n.trim().length <= 24) return n.trim();
+      // a name for readers, not the file's own (quran-asr-small)
+      if (n is String && n.trim().length <= 24 && RegExp('[\u0621-\u064A]').hasMatch(n)) return n.trim();
     } catch (_) {}
     return 'الفوري برو';
   }
@@ -300,6 +302,8 @@ class OfflineAsr {
     if (_bringing || (!supported && testDir == null)) return;
     _bringing = true;
     AppSettings.I.setNum('maxWant', 1);
+    // what is inside the app is laid out first, so that a whole model is there whatever becomes of the download
+    await installed('max');
     var wait = 3;
     try {
       while (true) {
@@ -332,13 +336,23 @@ class OfflineAsr {
   Future<void> resumeMax() async {
     if (!supported || AppSettings.I.numOf('maxWant') != 1) return;
     try {
-      if (await _maxInstalled() && !await maxStale()) return;
+      if (await installed('max') && !await maxStale()) return;
       if (await online()) unawaited(bringMax());
     } catch (_) {}
   }
 
   /// The model the next listening session uses.
-  String kind = 'ctc';
+  String kind = 'max';
+
+  /// Of the models on the phone ([have]) the one he recites with: the one he chose; else the one inside the app; and on
+  /// a phone of little memory the lighter one first, where it is there from before.
+  static String best(Set<String> have) {
+    final want = AppSettings.I.tasChosen;
+    if (want != null && have.contains(want)) return want;
+    if (tight && have.contains('ctc')) return 'ctc';
+    if (have.isEmpty || have.contains('max')) return 'max';
+    return have.contains('ctc') ? 'ctc' : have.first;
+  }
 
   Future<String> _dir(String k) async {
     final d = Directory('${testDir ?? (await getApplicationSupportDirectory()).path}/${k == 'base' ? 'asr' : 'asr_$k'}');
@@ -346,27 +360,52 @@ class OfflineAsr {
     return d.path;
   }
 
-  /// Copies the model that ships inside the app to where the engine can read it (once).
-  Future<void> _unpack() async {
+  Future<void>? _unpacking;
+
+  /// Copies the model that ships inside the app to where the engine can read it (once). The list it is known by is
+  /// written last, so a half-copied model never counts; one brought from our site, the same or newer, is left as it is.
+  Future<void> _unpack() => _unpacking ??= _unpackMax().whenComplete(() => _unpacking = null);
+
+  Future<void> _unpackMax() async {
+    if (testDir != null && !testInside) return;
     try {
-      final d = await _dir('ctc');
-      // the model was taught further on ordinary people's voices: an older copy is replaced
-      final mark = File('$d/lesson3');
-      final fresh = await mark.exists();
-      for (final e in models['ctc']!.entries) {
-        final f = File('$d/${e.key}');
-        if ((fresh || e.key == 'silero_vad.onnx') && await f.exists() && await f.length() >= (e.value[1] as int)) continue;
-        final b = await rootBundle.load('assets/asr/${e.key}');
-        await f.writeAsBytes(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes), flush: true);
+      if (await _maxInstalled()) return;
+      final d = await _dir('max');
+      final ok = File('$d/ok');
+      if (await ok.exists()) await ok.delete();
+      final files = <Map<String, Object>>[];
+      for (final n in const ['tokens.txt', 'model.int8.onnx']) {
+        final b = await rootBundle.load('assets/asr/$n');
+        final tmp = File('$d/$n.new');
+        await tmp.writeAsBytes(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes), flush: true);
+        await tmp.rename('$d/$n');
+        files.add({
+          'name': n,
+          'bytes': b.lengthInBytes,
+          'parts': ['https://kalima.tibyanalquran.com/asr/max/$n']
+        });
+        // what had come of an unfinished download of the same model is not needed any more
+        for (final x in ['$d/$n.part', '$d/$n.at']) {
+          try {
+            if (await File(x).exists()) await File(x).delete();
+          } catch (_) {}
+        }
       }
-      if (!fresh) await mark.writeAsString('3');
+      await ok.writeAsString(jsonEncode({'v': 1, 'files': files}), flush: true);
     } catch (_) {}
   }
 
+  /// For the tests on the computer only: the model inside the app is laid out in [testDir] as on a phone.
+  @visibleForTesting
+  static bool testInside = false;
+
   Future<bool> installed(String k) async {
     if (!supported && testDir == null) return false;
-    if (k == 'max') return _maxInstalled();
-    if (k == 'ctc') await _unpack();
+    if (k == 'max') {
+      // while a newer one is being put in its place nothing is laid over it
+      if (!_bringing || !await File('${await _dir('max')}/ok').exists()) await _unpack();
+      return _maxInstalled();
+    }
     try {
       final d = await _dir(k);
       for (final e in models[k]!.entries) {

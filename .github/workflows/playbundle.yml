@@ -48,12 +48,7 @@ jobs:
         run: python3 tool/build_data.py && cp tool/data/layout2.json.gz assets/data/layout2.json.gz && cp tool/data/layout1.json.gz assets/data/layout1.json.gz && bash tool/get_adhan.sh
 
       - name: Put the fast recitation model inside the app
-        run: |
-          B=https://github.com/www774475437-svg/smart-mushaf-store/releases/download
-          curl -fsSL -o assets/asr/model.int8.onnx $B/asr-quran-ctc2-a75/model.int8.onnx
-          curl -fsSL -o assets/asr/tokens.txt $B/asr-quran-ctc2-a75/tokens.txt
-          curl -fsSL -o assets/asr/silero_vad.onnx $B/asr-quran-base/silero_vad.onnx
-          ls -la assets/asr
+        run: bash tool/get_asr.sh
 
       - name: Signing key (kept in the private build cache)
         id: keycache

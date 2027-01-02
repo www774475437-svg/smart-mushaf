@@ -10,11 +10,10 @@ import 'common.dart';
 import 'page_route.dart';
 import 'sf.dart';
 
-/// The strongest model is offered before he recites (asked 2027-01-01, 12:00: a choice, not an obligation, for one
-/// made to wait may leave the app): every time he enters with the internet there and the model not on the phone,
-/// a page shows its size with «تنزيل الآن» first and «لاحقًا» beside it. With no internet nothing is asked and he
-/// recites with the model inside the app. While it comes he may leave the page and it goes on behind; if the
-/// internet goes in the middle he is told it will come later.
+/// The strongest model is inside the app (his word, 2027-01-01, 19:27: «أول ما يدخل لا يطلب منه أي تنزيل»), so nothing is
+/// asked of one who enters. This page comes only when a better one of ours than the one on the phone is listed on our
+/// site: its size, «تنزيل الآن» first and «لاحقًا» beside it. While it comes he may leave the page and it goes on behind;
+/// if the internet goes in the middle he is told it will come later.
 class MaxGate {
   /// For the picture tests: the page with this much brought (0..1), -1 for the internet away, -2 for the question.
   static double? peek;
@@ -32,7 +31,7 @@ class MaxGate {
     if (l != null && DateTime.now().difference(l).inMinutes < 3) return false;
     // it is already coming behind: nothing to ask
     if (a.maxDl.value != null) return false;
-    if (await a.installed('max') && !await a.maxStale()) return false;
+    if (!await a.installed('max') || !await a.maxStale()) return false;
     if (!await a.online()) return false;
     if (!a.maxThere) await a.askMax(now: true);
     return a.maxThere;

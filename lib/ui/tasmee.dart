@@ -365,7 +365,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   // recognition inside the phone, with no internet
   final Set<String> _have = {}; // the models that are on the phone
   bool get _model => _have.isNotEmpty;
-  String get _kind => _have.contains(AppSettings.I.tasModel) ? AppSettings.I.tasModel : (_have.contains('ctc') || _have.isEmpty ? 'ctc' : _have.first);
+  String get _kind => OfflineAsr.best(_have);
   bool get _offline => _model && AppSettings.I.tasOffline;
   String? _dlKind;
   String _mName(String k) => k == 'ctc' ? 'الفوري' : k == 'max' ? OfflineAsr.I.maxName : k == 'pro' ? 'العادي' : (k == 'fc' ? 'القوي' : (k == 'tiny' ? 'المدقِّق السريع' : 'المدقِّق الدقيق'));
@@ -409,20 +409,23 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     OfflineAsr.I.askMax().then((_) {
       if (mounted) setState(() {});
     });
-    for (final k in const ['ctc', 'max', 'pro', 'fc', 'base', 'tiny']) {
+    for (final k in const ['max', 'ctc', 'pro', 'fc', 'base', 'tiny']) {
       OfflineAsr.I.installed(k).then((v) {
         if (mounted && v) setState(() => _have.add(k));
         // the model that comes with the app is ready: begin, unless the first-time tips are showing
-        if (mounted && v && k == 'ctc' && hit == null && _begins && !on && _tour < 0 && _offline && !_gate) _toggle();
+        if (mounted && v && k == 'max' && hit == null && _begins && !on && _tour < 0 && _offline && !_gate) _toggle();
       });
     }
-    // the strongest model is brought before the first recitation (asked 2027-01-01); then it begins as it would have
+    // nothing is asked before the first recitation: the strongest model is inside the app. Only a newer one of ours is offered
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final got = widget.follow || hit != null ? false : await MaxGate.pass(context);
       if (!mounted) return;
       _gate = false;
+      // a phone of little memory that has the lighter one from before begins with it
+      if (OfflineAsr.tight && await OfflineAsr.I.installed('ctc')) _have.add('ctc');
+      if (!mounted) return;
       if (got) setState(() => _have.add('max'));
-      if (hit == null && _begins && !on && _tour < 0 && _offline && _have.contains('ctc')) _toggle();
+      if (hit == null && _begins && !on && _tour < 0 && _offline) _toggle();
     });
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!on || widget.follow || !mounted || idx >= words.length || _prompting) return;
@@ -646,7 +649,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               child: Row(children: [
                 Icon(Sf.check_circle_rounded, size: 20, color: Pills.green(c)),
                 const SizedBox(width: 9),
-                Expanded(child: Text(tr(_have.contains('max') || OfflineAsr.I.maxThere ? '«الفوري برو» هو الأقوى والموصى به الآن' : '«الفوري» هو الأقوى والموصى به الآن'), style: TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w800, color: Pills.green(c)))),
+                Expanded(child: Text(tr(_kind != 'ctc' ? '«الفوري برو» هو الأقوى والموصى به الآن' : '«الفوري» هو الأقوى والموصى به الآن'), style: TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w800, color: Pills.green(c)))),
               ]),
             ),
             const SizedBox(height: 12),
@@ -2067,51 +2070,45 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     }),
                   if (OfflineAsr.supported && a.tasOffline) ...[
                     head('نموذجان يسمعانك معًا'),
-                    SwitchListTile(
+                    () {
+                      // the one that hears him beside the model he chose (the same as OfflineAsr gives it)
+                      final mate = _kind == 'ctc' ? 'pro' : 'ctc';
+                      return SwitchListTile(
                         dense: true,
                         title: Text(tr('لا تُحسب الكلمة خطأً حتى يتفق النموذجان')),
                         subtitle: Text(
-                            tr(_have.contains('pro')
-                                ? '«الفوري» و«العادي» يسمعانك معًا، فتقلّ الأخطاء التي لم تقع منك'
-                                : 'يحتاج تنزيل «العادي» مرة واحدة (19 م.ب)، ثم يعمل بلا إنترنت'),
+                            tr(_have.contains(mate)
+                                ? 'يسمعك النموذج الذي اخترته ومعه آخر، فتقلّ الأخطاء التي لم تقع منك'
+                                : (mate == 'ctc' ? 'يحتاج تنزيل «الفوري» الأخف مرة واحدة (19 م.ب)، ثم يعمل بلا إنترنت' : 'يحتاج تنزيل «العادي» مرة واحدة (19 م.ب)، ثم يعمل بلا إنترنت')),
                             style: const TextStyle(fontSize: 11.5)),
-                        value: a.tasDuo && _have.contains('pro'),
+                        value: a.tasDuo && _have.contains(mate),
                         onChanged: (v) {
                           set(() => a.tasDuo = v);
                           _stopAll();
-                          if (v && !_have.contains('pro')) {
+                          if (v && !_have.contains(mate)) {
                             Navigator.pop(c);
-                            _getModel('pro', join: true);
+                            _getModel(mate, join: true);
                           }
-                        }),
+                        });
+                    }(),
                     head('نموذج الصوت'),
                     // the two older checking models are offered only to those who already have them
                     () {
                       // «بلس» is only announced (asked 2027-01-01): its makers have not given their leave yet, so nothing is
                       // brought by it, and the developer hides it for everyone from his box
                       final plus = !PromoStore.I.hidden.contains('asrPlus');
-                      final ks = ['ctc', 'max', if (plus) 'plus', 'pro', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
-                      final maxMb = (OfflineAsr.I.maxBytes / 1000000).round();
+                      final ks = ['max', 'ctc', if (plus) 'plus', 'pro', 'fc', for (final k in const ['tiny', 'base']) if (_have.contains(k)) k];
                       return chips([
-                        'الفوري (داخل التطبيق)',
-                        _have.contains('max')
-                            ? 'الفوري برو'
-                            : OfflineAsr.I.maxThere
-                            ? 'الفوري برو (تحميل ${ar(maxMb)} م.ب)'
-                            : tr('الفوري برو (يتوفر قريبًا)'),
-                        if (plus) tr('بلس • الأقوى (يتوفر قريبًا إن شاء الله)'),
+                        tr('الفوري برو (داخل التطبيق)'),
+                        tr(_have.contains('ctc') ? 'الفوري • الأخف' : 'الفوري • الأخف (تحميل 19 م.ب)'),
+                        if (plus) tr('برو ماكس (قريبًا إن شاء الله)'),
                         _have.contains('pro') ? 'العادي (بالتشكيل)' : 'العادي بالتشكيل (تحميل 19 م.ب)',
                         _have.contains('fc') ? 'القوي (بالتشكيل)' : 'القوي بالتشكيل (تحميل 174 م.ب)',
                         for (final k in ks.skip(plus ? 5 : 4)) _mName(k),
                       ], ks.indexOf(_kind), (i) {
                         final k = ks[i];
                         if (k == 'plus') {
-                          toast(context, tr('«بلس» يتوفر قريبًا إن شاء الله. والأقوى المتاح الآن «الفوري برو»'));
-                          return;
-                        }
-                        // not on our site yet: nothing to bring, and nothing changes
-                        if (k == 'max' && !_have.contains('max') && !OfflineAsr.I.maxThere) {
-                          toast(context, tr('«الفوري برو» يتوفر قريبًا بإذن الله، ويظهر عندك وحده بلا تحديث'));
+                          toast(context, tr('«برو ماكس» قريبًا إن شاء الله. والأقوى الآن «الفوري برو»، وهو داخل التطبيق'));
                           return;
                         }
                         _stopAll();
@@ -2122,14 +2119,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           Navigator.pop(c);
                           _getModel(k);
                         }
-                        // «الفوري برو» is the one advised from the day it is there (asked 2027-01-01); until then «الفوري»
-                      }, advised: _have.contains('max') || OfflineAsr.I.maxThere ? 1 : 0);
+                        // «الفوري برو», inside the app, is the one advised
+                      }, advised: 0);
                     }(),
                     Padding(
                       padding: EdgeInsets.fromLTRB(18, 2, 18, 0),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text(tr('الفوري خفيف وسريع ولا يرى التشكيل، وهو الأثبت في الصفحات الطويلة. الفوري برو أقوى منه في السمع وأكبر حجمًا. العادي بخفة الفوري ويدقق التشكيل. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.'),
+                        child: Text(tr('الفوري برو هو الأقوى في السمع، ويأتي مع التطبيق بلا تنزيل. الفوري أخف منه وأسرع، للهواتف الضعيفة. وكلاهما لا يرى التشكيل. العادي بخفة الفوري ويدقق التشكيل. القوي يدقق التشكيل ويناسب القراءة الواضحة المتقنة، وقد يتوقف أكثر مع الصوت غير الواضح.'),
                             style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                     ),
@@ -2142,7 +2139,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       ),
                     ),
                   ],
-                  for (final k in _have.where((k) => k != 'ctc').toList())
+                  for (final k in _have.where((k) => k != 'max').toList())
                     ListTile(
                       dense: true,
                       leading: const Icon(Sf.delete_outline_rounded),
@@ -2414,14 +2411,14 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                 : Column(mainAxisSize: MainAxisSize.min, children: [
           if (_tour >= 0 && !widget.follow)
             Builder(builder: (_) {
-              final ours = _have.contains('ctc');
+              final ours = _have.isNotEmpty;
               final tips = [
                 if (OfflineAsr.supported)
                   [
                     Sf.offline_bolt_rounded,
                     'النموذج الأقوى للتسميع',
                     ours
-                        ? 'نموذج «الفوري» المدرَّب على تلاوة القرآن جاهز في جوالك: يسمعك بلا إنترنت، ويُظهر الكلمات وأنت تقرأ.'
+                        ? 'نموذج «الفوري برو» المدرَّب على تلاوة القرآن جاهز في جوالك: يسمعك بلا إنترنت، ويُظهر الكلمات وأنت تقرأ.'
                         : 'نزّل نموذج «الفوري» المدرَّب على تلاوة القرآن: هو الأقوى، يسمعك بلا إنترنت ويُظهر الكلمات وأنت تقرأ (19 م.ب).'
                   ],
                 [Sf.mic_rounded, 'ابدأ التسميع', 'اضغط الزر العريض في الأسفل واقرأ من حفظك. الآيات مخفية، وكل كلمة تقرؤها تظهر. ابدأ من أول الصفحة أو من أي آية فيها.'],

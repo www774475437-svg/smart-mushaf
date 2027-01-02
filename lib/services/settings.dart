@@ -95,8 +95,11 @@ class AppSettings extends ChangeNotifier {
   bool get tasOffline => _p.getBool('tasOffline2') ?? true;
   set tasOffline(bool v) => _set('tasOffline2', v);
 
-  /// 'ctc' follows at once (inside the app); 'tiny' and 'base' also check the tashkeel
-  String get tasModel => _p.getString('tasModel2') ?? 'ctc';
+  /// 'max' is inside the app and is the rule; the others are brought by who wants them
+  String get tasModel => _p.getString('tasModel2') ?? 'max';
+
+  /// The one he chose himself; null while he has chosen none.
+  String? get tasChosen => _p.getString('tasModel2');
   set tasModel(String v) => _set('tasModel2', v);
 
   bool get tasTashkeel => _p.getBool('tasTashkeel') ?? true;

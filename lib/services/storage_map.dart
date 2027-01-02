@@ -87,7 +87,8 @@ String keyOfFile(String root, String p) {
   }
   if (root == 'support') {
     switch (s.first) {
-      case 'asr_ctc':
+      // the model that comes with the app is a part of it; any other was brought by him
+      case 'asr_max':
         return 'app:asr';
       case 'asr':
         return 'model:base';
@@ -281,13 +282,13 @@ class StorageMap extends ChangeNotifier {
       case 'kids':
         return KeptItem(key, 'أصوات وضع الأطفال', Kept.kids, n);
       case 'model':
-        return KeptItem(key, const {'pro': 'الفوري برو', 'fc': 'القوي', 'tiny': 'المدقِّق السريع', 'base': 'المدقِّق الدقيق'}[id] ?? 'نموذج التسميع', Kept.model, n);
+        return KeptItem(key, const {'ctc': 'الفوري (الأخف)', 'pro': 'العادي', 'fc': 'القوي', 'tiny': 'المدقِّق السريع', 'base': 'المدقِّق الدقيق'}[id] ?? 'نموذج التسميع', Kept.model, n);
       case 'pics':
         return KeptItem(key, id == 'kalima' ? 'كلمة في صورة' : 'خلفيات المشاهدة', Kept.pics, n);
       case 'temp':
         return KeptItem(key, 'الملفات المؤقتة', Kept.temp, n);
       case 'app':
-        return KeptItem(key, id == 'asr' ? 'التسميع الفوري' : 'المصحف الأصلي والتطبيق', Kept.app, n);
+        return KeptItem(key, id == 'asr' ? 'نموذج التسميع «الفوري برو»' : 'المصحف الأصلي والتطبيق', Kept.app, n);
       case 'mine':
         return KeptItem(key, 'خلفياتك وتسجيلاتك', Kept.mine, n);
     }
@@ -330,7 +331,7 @@ class StorageMap extends ChangeNotifier {
             RiwayaService.I.forget(id);
             RiwayaHand.I.forget(id);
           case 'model':
-            if (OfflineAsr.I.kind == id) await OfflineAsr.I.use('ctc');
+            if (OfflineAsr.I.kind == id) await OfflineAsr.I.use('max');
           case 'kids':
             await KidsVoice.I.forget();
           case 'temp':

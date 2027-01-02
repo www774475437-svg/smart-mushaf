@@ -731,10 +731,11 @@ class _AvailableGroupState extends State<AvailableGroup> {
     try {
       final a = OfflineAsr.I;
       if (OfflineAsr.supported) {
-        if (!OfflineAsr.tight && a.maxThere && !await a.installed('max')) {
+        // a better one of ours than the one on the phone
+        if (a.maxThere && await a.installed('max') && await a.maxStale()) {
           out.add(('model:max', '${tr('نموذج التسميع')} «${tr(a.maxName)}»', tr('أقوى سماع لتلاوتك، ويعمل بلا إنترنت'), a.maxBytes));
         }
-        for (final (k, name, what) in const [('pro', 'العادي', 'يسمع التشكيل مع الحروف'), ('fc', 'القوي', 'أكبر حجمًا، للهواتف القوية')]) {
+        for (final (k, name, what) in const [('ctc', 'الفوري', 'الأخف والأسرع، للهواتف الضعيفة'), ('pro', 'العادي', 'يسمع التشكيل مع الحروف'), ('fc', 'القوي', 'أكبر حجمًا، للهواتف القوية')]) {
           if (k == 'fc' && OfflineAsr.tight) continue;
           if (!await a.installed(k)) out.add(('model:$k', '${tr('نموذج التسميع')} «${tr(name)}»', tr(what), OfflineAsr.totalBytes[k] ?? 0));
         }

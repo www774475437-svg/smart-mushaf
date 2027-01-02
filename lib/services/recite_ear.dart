@@ -12,9 +12,12 @@ QuranLocator? _loc;
 
 /// Which of the models on the phone listens: the one he chose, if it is there.
 Future<String?> earModel() async {
-  final want = AppSettings.I.tasModel;
-  if (await OfflineAsr.I.installed(want)) return want;
-  return await OfflineAsr.I.installed('ctc') ? 'ctc' : null;
+  final want = AppSettings.I.tasChosen;
+  final have = <String>{
+    for (final k in {if (want != null) want, 'max', 'ctc'})
+      if (await OfflineAsr.I.installed(k)) k
+  };
+  return have.isEmpty ? null : OfflineAsr.best(have);
 }
 
 /// The words of the ayahs [from] to [to], as the matcher follows them.

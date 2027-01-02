@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'page_route.dart';
 import 'glass_sheet.dart';
 
 import '../data/quran.dart';
+import '../data/reciter_quality.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
 import '../services/audio.dart';
@@ -21,8 +23,211 @@ Color reciterCard(BuildContext c) => Theme.of(c).colorScheme.surface.withValues(
 /// The kind in brackets after a reciter's name: مرتل, مجود, معلم, آية بآية, or his riwaya when not حفص.
 String reciterStyle(Reciter r) {
   if (r.perAyah && !r.id.startsWith('tr:')) return 'آية بآية';
-  final st = Reciters.styleOf(r);
+  final k = Reciters.I.kindOf(r);
+  final st = k == null || k.isEmpty ? Reciters.styleOf(r) : k.replaceFirst('المصحف المجود', 'مجود').replaceFirst('المصحف المعلم', 'معلم').replaceAll(' - ', '، ');
   return Reciters.isHafs(r) ? st : '$st، ${Reciters.riwayaOf(r).split(' ').first}';
+}
+
+/// The three places of the reciters, side by side wherever they are chosen (asked 2027-01-01): all of them, those whose
+/// recording is strong, and the other riwayat.
+const List<String> kReciterTabs = ['القرّاء', 'الجودة', 'الروايات'];
+
+/// The same riwaya under one name, however the source writes it (by which way, with two spaces…).
+String riwayaGroup(Reciter r) => Reciters.riwayaOf(r).replaceAll(RegExp(r'\s+'), ' ').replaceFirst('برواية ', '').split(' من طريق').first.split(' -').first.trim();
+
+/// A reciter in his stronger copy, as he stands in «الجودة».
+class StrongCopy {
+  final Reciter r;
+  const StrongCopy(this.r);
+}
+
+/// What each of the three places holds: a word is a heading, the rest are rows. No recitation stands twice in a part.
+List<Object> reciterTab(int tab) {
+  final rs = Reciters.I;
+  final whole = [for (final r in rs.all) if (!rs.isTwin(r) && !rs.timed.any((t) => t.readNo == r.readNo)) r];
+  if (tab == 1) {
+    final l = <(int, Object, Reciter)>[
+      for (final r in [...rs.timed, ...whole])
+        if ((r.kbps ?? 0) >= kStrongKbps && !kDullReads.contains(r.readNo)) (r.kbps!, r, r),
+      for (final r in rs.timed)
+        if (r.strongCopy != null && r.strongCopy!.$2 >= kStrongKbps) (r.strongCopy!.$2, StrongCopy(r), r),
+    ];
+    l.sort((a, b) {
+      final q = b.$1.compareTo(a.$1);
+      return q != 0 ? q : normalizeAr(a.$3.name).compareTo(normalizeAr(b.$3.name));
+    });
+    final hafs = [for (final x in l) if (Reciters.isHafs(x.$3)) x.$2], other = [for (final x in l) if (!Reciters.isHafs(x.$3)) x.$2];
+    return [
+      if (hafs.isNotEmpty) ...['حفص عن عاصم', ...hafs],
+      if (other.isNotEmpty) ...['روايات أخرى', ...other],
+    ];
+  }
+  if (tab == 2) {
+    final groups = <String, List<Reciter>>{};
+    for (final r in [...rs.timed, ...whole]) {
+      if (!Reciters.isHafs(r)) groups.putIfAbsent(riwayaGroup(r), () => []).add(r);
+    }
+    // the two most read first, then whichever has more
+    int rank(String n) => n.startsWith('ورش') ? 0 : (n.startsWith('قالون') ? 1 : 2);
+    final names = groups.keys.toList()
+      ..sort((a, b) {
+        final k = rank(a).compareTo(rank(b));
+        return k != 0 ? k : groups[b]!.length.compareTo(groups[a]!.length);
+      });
+    return [
+      for (final n in names) ...['رواية $n', ...groups[n]!..sort((a, b) => normalizeAr(a.name).compareTo(normalizeAr(b.name)))],
+    ];
+  }
+  final front = rs.front;
+  final seen = {for (final r in front) r.id};
+  final said = <String>{for (final r in front) '${normKept(r.name)}|${reciterStyle(r)}'};
+  // two recordings of one reciter under one name and one kind: the lighter stands here, the stronger in «الجودة»
+  List<Reciter> once(Iterable<Reciter> l) {
+    final v = l.toList()..sort((a, b) => (a.kbps ?? 0).compareTo(b.kbps ?? 0));
+    final keep = {for (final r in v) if (seen.add(r.id) && (r.custom || said.add('${normKept(r.name)}|${reciterStyle(r)}'))) r.id};
+    return [for (final r in l) if (keep.contains(r.id)) r];
+  }
+
+  final stars = {for (final r in favFirst(rs.everything)) if (favReciterIds().contains(r.id) && r.id != kMukhtasarId) r.id: r}.values;
+  final flow = once([if (!rs.timed.any((t) => t.id == rs.hajuri.id)) rs.hajuri, ...rs.timed.where(Reciters.isHafs)]);
+  final plain = once(whole.where(Reciters.isHafs));
+  return [
+    if (stars.isNotEmpty) ...['المفضّلون', ...stars],
+    'المقدَّمون', ...front,
+    if (flow.isNotEmpty) ...['تلاوة متصلة بلا توقف (مع تظليل الآية)', ...flow],
+    if (plain.isNotEmpty) ...['سورة كاملة', ...plain],
+    'آية بآية (تصلح لتكرار الآية للحفظ)', ...rs.perAyah,
+    if (rs.custom.isNotEmpty) ...['أضفتها أنت', ...rs.custom],
+  ];
+}
+
+/// The widgets of one of the three places, the same on the sheet and on the page. [row] makes the row of a reciter;
+/// its second word is true for his stronger copy.
+List<Widget> reciterTabRows(BuildContext context, int tab, Widget Function(Reciter r, bool strong) row) {
+  final rs = Reciters.I, items = reciterTab(tab), soft = softInk(context);
+  Widget note(String t) => Padding(padding: const EdgeInsets.fromLTRB(10, 4, 10, 0), child: Text(tr(t), style: TextStyle(fontSize: 12.5, height: 1.6, color: soft)));
+  return [
+    if (tab == 0) note('اضغط مطوّلًا على القارئ لترى جودة تسجيله.'),
+    if (tab == 1) note('من تسجيله قوي. الرقم هو الجودة: كلما زاد كان الصوت أنقى، والحجم أكبر.'),
+    if (tab != 1) const ReciterDotsKey(),
+    if (rs.loadingTimed || rs.loadingAll) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
+    for (final (i, it) in items.indexed)
+      if (it is String)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 20, 10, 8),
+          child: Text(tr(it), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: soft)),
+        )
+      else
+        ReciterCardRow(
+          first: i == 0 || items[i - 1] is String,
+          last: i == items.length - 1 || items[i + 1] is String,
+          child: it is StrongCopy ? row(it.r, true) : row(it as Reciter, false),
+        ),
+    // the whole list did not come: a word, and the way to ask for it again
+    if (rs.all.isEmpty && !rs.loadingAll && rs.allError != null)
+      Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(children: [
+          Text(tr(rs.allError!), textAlign: TextAlign.center, style: TextStyle(height: 1.7, color: soft)),
+          const SizedBox(height: 10),
+          SoftButton(soft: true, label: tr('أعد المحاولة'), onTap: () => rs.loadAll(force: true)),
+        ]),
+      ),
+  ];
+}
+
+/// خفيفة, جيدة or قوية.
+String qualityWord(Reciter r, int k) => k >= kStrongKbps && !kDullReads.contains(r.readNo) ? 'قوية' : (k >= 112 ? 'جيدة' : 'خفيفة');
+
+/// The number of a recitation's quality, as it stands in a row.
+class KbpsMark extends StatelessWidget {
+  final int k;
+  const KbpsMark(this.k, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        margin: const EdgeInsetsDirectional.only(end: 2),
+        decoration: BoxDecoration(color: brownOf(context).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+        child: Text('$k', style: TextStyle(fontSize: 13, height: 1.5, fontWeight: FontWeight.w800, color: brownOf(context))),
+      );
+}
+
+/// A long press on a reciter: the quality of his recording in a number, what an hour of it takes, and, for who has the
+/// same recording in a cleaner copy, which of the two he hears (the light one unless he chooses).
+Future<void> showReciterQuality(BuildContext context, Reciter r) {
+  HapticFeedback.mediumImpact();
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+    builder: (ctx) => ListenableBuilder(
+      listenable: Reciters.I,
+      builder: (ctx, _) {
+        final soft = softInk(ctx), brown = brownOf(ctx), rs = Reciters.I;
+        final k = r.kbps, hq = r.strongCopy, strong = hq != null && rs.strongIds.contains(r.id);
+        String hour(int k) => '${tr('الساعة نحو')} ${(k * 0.45).round()} ${tr('ميغا')}';
+        Widget way(String name, int k, bool on) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  rs.setStrong(r.id, on);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(width: 2, color: strong == on ? brown : soft.withValues(alpha: 0.25))),
+                  child: Row(children: [
+                    Icon(strong == on ? Sf.check_circle_rounded : Sf.radio_button_off_rounded, size: 24, color: strong == on ? brown : soft),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr(name), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                        Text(hour(k), style: TextStyle(fontSize: 12.5, color: soft)),
+                      ]),
+                    ),
+                    KbpsMark(k),
+                  ]),
+                ),
+              ),
+            );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(r.name.split('(').first.trim(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Text('${tr(reciterStyle(r))} • ${Reciters.riwayaOf(r)}', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.6, color: soft)),
+              const SizedBox(height: 14),
+              if (hq != null && k != null) ...[
+                way('الأخف', k, false),
+                way('الأقوى', hq.$2, true),
+                Text(tr('التسجيل نفسه. والسورة التي نزّلتها من قبل تبقى على جودتها حتى تحذفها وتنزّلها من جديد.'),
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+              ] else if (k != null) ...[
+                Text('$k', textAlign: TextAlign.center, style: TextStyle(fontSize: 44, height: 1.2, fontWeight: FontWeight.w800, color: brown)),
+                Text('${tr('جودة')} ${tr(qualityWord(r, k))} • ${hour(k)}', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.7, color: soft)),
+              ] else
+                Text(tr('لم تُعرف جودة هذا التسجيل بعد.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.7, color: soft)),
+              const SizedBox(height: 14),
+              SoftButton(
+                height: 50,
+                icon: Sf.play_arrow_rounded,
+                label: tr('استمع'),
+                onTap: () {
+                  final a = AudioCtl.I;
+                  // the surah he is in, if this reciter has it; else his first
+                  final s = a.active && a.surahPlaying != null && r.hasSurah(a.surahPlaying!) ? a.surahPlaying! : [for (var i = 1; i <= 114; i++) i].firstWhere(r.hasSurah, orElse: () => 1);
+                  Navigator.pop(ctx);
+                  a.noAsk = true;
+                  a.playSurah(s, reciter: r);
+                },
+              ),
+            ]),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 String reciterKind(Reciter r) => r.sub.isNotEmpty ? r.sub : (r.perAyah ? 'آية بآية' : 'سورة كاملة');
@@ -83,11 +288,15 @@ class ReciterRow extends StatelessWidget {
 
   /// A press on his round mark (a short hearing of him), where the page offers one.
   final VoidCallback? onMark;
-  const ReciterRow({super.key, required this.r, required this.onTap, required this.onDownload, this.onMark});
+
+  /// The number of its quality written in the row; [strong]: the row is his stronger copy.
+  final int? kbps;
+  final bool strong;
+  const ReciterRow({super.key, required this.r, required this.onTap, required this.onDownload, this.onMark, this.kbps, this.strong = false});
 
   @override
   Widget build(BuildContext context) {
-    final sel = Reciters.I.currentId == r.id;
+    final sel = Reciters.I.currentId == r.id && (!strong || Reciters.I.strongIds.contains(r.id));
     final tone = brownOf(context);
     final soft = softInk(context);
     final mark = ReciterMark(r.name, on: sel);
@@ -114,9 +323,10 @@ class ReciterRow extends StatelessWidget {
         ]),
         style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, fontSize: 16.5, color: sel ? tone : null),
       ),
-      subtitle: Text(tr(reciterKind(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13)),
+      // in «الجودة» the number takes room of the line: the riwaya alone is said there
+      subtitle: Text(tr(kbps != null ? Reciters.riwayaOf(r) : reciterKind(r)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: soft, fontSize: 13)),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        ReciterDots(r),
+        if (kbps != null) KbpsMark(kbps!) else ReciterDots(r),
         small('الاستماع والتنزيل', Sf.download_for_offline_outlined, onDownload),
         // between the two: his star. A reciter he stars goes up to the head of the list, and the star stays here,
         // filled (asked 2026-12-31)
@@ -125,6 +335,7 @@ class ReciterRow extends StatelessWidget {
         if (r.custom) small('حذف', Sf.delete_outline_rounded, () => Reciters.I.removeCustom(r.id)),
       ]),
       onTap: onTap,
+      onLongPress: () => showReciterQuality(context, r),
     );
   }
 }
@@ -179,8 +390,6 @@ class _RecitersScreenState extends State<RecitersScreen> {
         _choose(r);
       });
 
-  bool _match(Reciter r) => q.isEmpty || normalizeAr(r.name).contains(normalizeAr(q));
-
   /// What a search found: the very rows «اختيار التلاوة» shows for the same words.
   List<Widget> _found() => [
         const ReciterDotsKey(),
@@ -196,38 +405,43 @@ class _RecitersScreenState extends State<RecitersScreen> {
     return [for (var i = 0; i < v.length; i++) ReciterCardRow(first: i == 0, last: i == v.length - 1, child: _tile(v[i]))];
   }
 
-  Widget _head(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(10, 20, 10, 8),
-        child: Text(tr(t), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: softInk(context))),
-      );
-
-  /// The other riwayat stand last, each under its name.
-  List<Widget> _riwayat(Iterable<Reciter> others) {
-    final groups = <String, List<Reciter>>{};
-    for (final r in others) {
-      groups.putIfAbsent(Reciters.riwayaOf(r), () => []).add(r);
+  /// A row of one of the three places; the stronger copy is chosen with its reciter.
+  Widget _row(int tab, Reciter r, bool strong) {
+    void go(VoidCallback f) {
+      if (strong) Reciters.I.setStrong(r.id, true);
+      f();
     }
-    return [
-      for (final e in groups.entries) ...[_head('رواية ${e.key}'), ..._rows(e.value)],
-    ];
+
+    return ReciterRow(
+      r: r,
+      strong: strong,
+      kbps: tab == 1 ? (strong ? r.strongCopy!.$2 : r.kbps) : null,
+      onTap: () => go(() => _open(r)),
+      onDownload: () => go(() => _open(r)),
+      onMark: () => go(() => _sample(r)),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // all the reciters, from the start: the whole list is asked for when the page opens
+    WidgetsBinding.instance.addPostFrameCallback((_) => Reciters.I.loadAll());
   }
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: GlassAppBar(
           title: Text(tr('القرّاء')),
-          bottom: GlassTabs([tr('مع تظليل الآية'), tr('جميع القرّاء')]),
+          bottom: GlassTabs([for (final t in kReciterTabs) tr(t)]),
         ),
         body: ListenableBuilder(
           listenable: Listenable.merge([Reciters.I, AppSettings.I]),
           builder: (context, _) {
             final rs = Reciters.I;
-            final front = rs.front;
-            final frontIds = {for (final r in front) r.id};
-            final rest = rs.timed.where((r) => !frontIds.contains(r.id)).toList();
             const pad = EdgeInsets.fromLTRB(16, 0, 16, 30);
             return Column(
               children: [
@@ -254,35 +468,9 @@ class _RecitersScreenState extends State<RecitersScreen> {
                 Expanded(
                   child: TabBarView(
                     children: [
-                      ListView(
-                        padding: pad,
-                        children: q.isNotEmpty
-                            ? _found()
-                            : [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
-                                  child: Text(tr('اضغط على القارئ لتختار: استماع بالإنترنت، أو تنزيل. واضغط على دائرته لتسمع عيّنة منه.'),
-                                      style: TextStyle(fontSize: 12.5, height: 1.6, color: softInk(context))),
-                                ),
-                                // his starred reciters stand first of all, then the lists as they are
-                                if (rs.everything.any((r) => favReciterIds().contains(r.id))) ...[
-                                  _head('المفضّلون'),
-                                  ..._rows({for (final r in favFirst(rs.everything)) if (favReciterIds().contains(r.id)) r.id: r}.values),
-                                ],
-                                _head('المقدَّمون'),
-                                ..._rows(front),
-                                if (rest.isNotEmpty) ...[
-                                  _head('تلاوة متصلة بلا توقف (مع تظليل الآية)'),
-                                  ..._rows(rest.where(Reciters.isHafs)),
-                                ] else if (rs.loadingTimed)
-                                  const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
-                                _head('آية بآية (تصلح لتكرار الآية للحفظ)'),
-                                ..._rows(rs.perAyah),
-                                ..._riwayat(rest.where((r) => !Reciters.isHafs(r))),
-                              ],
-                      ),
-                      // while searching, both pages show the same: every reciter that matches
-                      if (q.isNotEmpty) ListView(padding: pad, children: _found()) else _AllTab(match: _match, tile: _tile, head: _head),
+                      // while searching, the three show the same: every reciter that matches
+                      for (var t = 0; t < kReciterTabs.length; t++)
+                        ListView(key: PageStorageKey('reciters$t'), padding: pad, children: q.isNotEmpty ? _found() : reciterTabRows(context, t, (r, strong) => _row(t, r, strong))),
                     ],
                   ),
                 ),
@@ -291,82 +479,6 @@ class _RecitersScreenState extends State<RecitersScreen> {
           },
         ),
       ),
-    );
-  }
-}
-
-class _AllTab extends StatefulWidget {
-  final bool Function(Reciter) match;
-  final Widget Function(Reciter) tile;
-  final Widget Function(String) head;
-  const _AllTab({required this.match, required this.tile, required this.head});
-  @override
-  State<_AllTab> createState() => _AllTabState();
-}
-
-class _AllTabState extends State<_AllTab> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Hints.show(context, 'reciter_dots', tr('النقطة الخضراء بجانب القارئ تعني أن كلماته موزونة فتضيء الكلمة مع صوته، والذهبية أن التفسير والترجمة موزونان معه.'),
-          icon: Sf.graphic_eq_rounded);
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => Reciters.I.loadAll());
-  }
-
-  @override
-  void dispose() {
-    Hints.drop('reciter_dots');
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final rs = Reciters.I;
-    if (rs.all.isEmpty) {
-      if (rs.loadingAll) return const Center(child: CircularProgressIndicator());
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(rs.allError ?? tr('جارٍ التحميل…'), textAlign: TextAlign.center),
-              const SizedBox(height: 10),
-              FilledButton(onPressed: () => rs.loadAll(force: true), child: Text(tr('أعد المحاولة'))),
-            ],
-          ),
-        ),
-      );
-    }
-    // حفص first; the other riwayat last, each under its name
-    final hafs = rs.all.where((r) => Reciters.isHafs(r) && widget.match(r)).toList();
-    final groups = <String, List<Reciter>>{};
-    for (final r in rs.all) {
-      if (!Reciters.isHafs(r) && widget.match(r)) groups.putIfAbsent(Reciters.riwayaOf(r), () => []).add(r);
-    }
-    final rows = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-        child: Text('${ar(rs.all.length)} تلاوة (سورة كاملة). اكتب اسم القارئ في البحث.', style: TextStyle(fontSize: 12.5, color: softInk(context))),
-      ),
-    ];
-    final items = <Object>[
-      ...hafs,
-      for (final e in groups.entries) ...['رواية ${e.key}', ...e.value],
-    ];
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
-      itemCount: items.length + 1,
-      itemBuilder: (_, i) {
-        if (i == 0) return rows.first;
-        final it = items[i - 1];
-        if (it is! Reciter) return widget.head(it as String);
-        // a run of reciters is one card: round at its first row and at its last
-        return ReciterCardRow(first: i == 1 || items[i - 2] is! Reciter, last: i == items.length || items[i] is! Reciter, child: widget.tile(it));
-      },
     );
   }
 }
