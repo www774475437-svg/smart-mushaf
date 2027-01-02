@@ -14,7 +14,10 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import 'ask_guide.dart';
+import 'ask_do.dart';
+import 'ask_kept.dart';
 import 'ask_key.dart';
+import 'ask_teach.dart';
 import 'cloud.dart';
 import 'err_log.dart';
 import 'kalima.dart';
@@ -41,10 +44,13 @@ class AskMsg {
 
   /// The picture of the word asked of, from «كلمة في صورة», shown under this line; 0: none.
   final int k;
-  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0, this.pic = '', this.g = -1, this.k = 0});
-  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote, if (pic.isNotEmpty) 'p': pic, if (g >= 0) 'g': g, if (k > 0) 'k': k};
+
+  /// What the app can do from this line: the ids of the buttons under it (lib/ui/ask_acts.dart), by commas.
+  final String act;
+  const AskMsg(this.mine, this.text, this.at, {this.own = false, this.vote = 0, this.pic = '', this.g = -1, this.k = 0, this.act = ''});
+  Map<String, dynamic> toJson() => {'m': mine, 'x': text, 'at': at, if (own) 'o': true, if (vote != 0) 'v': vote, if (pic.isNotEmpty) 'p': pic, if (g >= 0) 'g': g, if (k > 0) 'k': k, if (act.isNotEmpty) 'd': act};
   static AskMsg of(Map m) => AskMsg(m['m'] == true, '${m['x'] ?? ''}', (m['at'] as num? ?? 0).toInt(),
-      own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1), pic: '${m['p'] ?? ''}', g: (m['g'] as num? ?? -1).toInt(), k: (m['k'] as num? ?? 0).toInt());
+      own: m['o'] == true, vote: (m['v'] as num? ?? 0).toInt().clamp(-1, 1), pic: '${m['p'] ?? ''}', g: (m['g'] as num? ?? -1).toInt(), k: (m['k'] as num? ?? 0).toInt(), act: '${m['d'] ?? ''}');
 }
 
 /// One talk with the assistant, kept on the phone with the others: «محادثاتي».
@@ -150,8 +156,14 @@ class AskStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Out of the place of teaching.
+  void teachOut() {
+    AskTeach.I.leave();
+    notifyListeners();
+  }
+
   /// A word of the app's own, after the short moment in which one sees that he was heard.
-  Future<void> _say(AskTalk t, String text) async {
+  Future<void> _say(AskTalk t, String text, {bool own = true, String act = ''}) async {
     final turn = ++t.turn;
     t.busy = true;
     t.step = '';
@@ -160,7 +172,7 @@ class AskStore extends ChangeNotifier {
     await Future<void>.delayed(const Duration(milliseconds: 520));
     if (t.turn != turn) return;
     t.busy = false;
-    _came(t, AskMsg(false, text, _now, own: true));
+    _came(t, AskMsg(false, text, _now, own: own, act: act));
   }
 
   /// Some other talk holds an answer he has not seen: a small yellow mark on the three lines.
@@ -257,6 +269,7 @@ class AskStore extends ChangeNotifier {
         cap = (m['cap'] as num?)?.toInt() ?? 30;
         own = m['own'] == true;
         keyVideo = '${m['keyVideo'] ?? ''}'.trim();
+        AskTeach.I.take(m['teach']);
         AskKey.remote = [for (final x in (m['ownModels'] as List? ?? const [])) '$x'.trim()]..removeWhere((x) => x.isEmpty);
         notifyListeners();
       }, onError: (_) {});
@@ -393,7 +406,15 @@ class AskStore extends ChangeNotifier {
   void vote(AskMsg m, int v) {
     final i = msgs.indexOf(m);
     if (i < 0) return;
-    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v, pic: m.pic, g: m.g, k: m.k);
+    msgs[i] = AskMsg(m.mine, m.text, m.at, own: m.own, vote: m.vote == v ? 0 : v, pic: m.pic, g: m.g, k: m.k, act: m.act);
+    // an answer he found no good is not given again from what is kept
+    if (v < 0 && m.vote >= 0) {
+      final ask = msgs.sublist(0, i).lastWhere((x) => x.mine, orElse: () => m);
+      for (final at in {ask.g < 0 ? null : ask.g, ayahIn(ask.text)}) {
+        final key = AskKept.keyOf(ask.text, at);
+        if (key != null) AskKept.I.drop(key);
+      }
+    }
     _save();
     notifyListeners();
   }
@@ -423,7 +444,8 @@ class AskStore extends ChangeNotifier {
     if (i < 0) return;
     final q = msgs[i].text, g = msgs[i].g;
     msgs.removeRange(i, msgs.length);
-    await send(q, g: g < 0 ? null : g);
+    // asked again because he wants another answer: not the one that was kept
+    await send(q, g: g < 0 ? null : g, anew: true);
   }
 
   /// The question the app answered from its own guide: the assistant may still be asked it, for more.
@@ -810,19 +832,55 @@ class AskStore extends ChangeNotifier {
   }
 
   /// Sends a question. [g]: the ayah it was asked from («اسأل عن هذه الآية»).
-  Future<void> send(String question, {int? g, bool again = false, bool deep = false}) async {
+  Future<void> send(String question, {int? g, bool again = false, bool deep = false, bool anew = false}) async {
     final q = question.trim();
     if (q.isEmpty || busy) return;
     await load();
     // the talk it was asked in: the answer comes to it even if he has gone to another by then
     final talk = _cur;
-    _add(AskMsg(true, q, _now, g: g ?? -1));
+    // the developer teaching it: heard first, and by the app itself. His number is not written in the talk
+    final teach = AskTeach.I, secret = teach.hidesNext;
+    final before = [for (final m in talk.msgs) if (m.mine && m.g != -9) m.text];
+    _add(AskMsg(true, secret ? '••••' : q, _now, g: g ?? -1));
+    if (g == null && !deep) {
+      if (teach.on) {
+        talk.busy = true;
+        talk.since = _now;
+        notifyListeners();
+      }
+      final heard = await teach.hear(q, last: before.isEmpty ? '' : before.last);
+      talk.busy = false;
+      if (heard != null) {
+        // a line of teaching is no question: «قل كذا» after it is still about the question before it
+        if (talk.msgs.isNotEmpty && talk.msgs.last.mine) {
+          final l = talk.msgs.last;
+          talk.msgs[talk.msgs.length - 1] = AskMsg(true, l.text, l.at, g: -9);
+          _save();
+        }
+        await _say(talk, heard);
+        return;
+      }
+      // a question he taught the answer of: in his own words, at once, with no server and out of no count
+      final known = teach.answer(q);
+      if (known != null) {
+        await _say(talk, known, own: false);
+        return;
+      }
+    }
     // a greeting, thanks, who the assistant is, a plain fact of the mushaf, or where a thing is in the app:
     // answered by the app itself at once, with no server and out of no count
     if (g == null && !deep) {
+      // a thing to do in the app, or to show of his own (his mistakes, what to go over, a setting, the support)
+      wide = null;
+      final done = AskDo.hear(q);
+      if (done != null) {
+        await _say(talk, done.$1, act: done.$2);
+        return;
+      }
       final hi = _greet(q) ?? _quick(q);
       if (hi != null) {
-        await _say(talk, hi);
+        // where a thing is in the app: the button under the answer goes there
+        await _say(talk, hi, act: asksWay(q) ? AskDo.placeFor(q) : '');
         return;
       }
     }
@@ -878,13 +936,25 @@ class AskStore extends ChangeNotifier {
         return;
       }
     }
+    // asked before on this phone: the answer that was kept, at once
+    await AskKept.I.load();
+    final kept = deep || again || anew ? null : AskKept.keyOf(q, at);
+    final had = kept == null ? null : AskKept.I.get(kept);
+    if (had != null) {
+      await Future<void>.delayed(const Duration(milliseconds: 260));
+      if (gone()) return;
+      talk.busy = false;
+      _came(talk, AskMsg(false, had, _now, act: asksWay(q) ? AskDo.placeFor(q) : ''));
+      _hold(false);
+      return;
+    }
     String? answer;
     var failed = '', seen = '';
     Timer? slow;
     try {
       _step(talk, tr(at == null ? 'يبحث في كتب التطبيق' : 'يقرأ الآية وتفسيرها'));
-      final ctx = at == null ? _surahCtx(q) : await _ctx(at, q);
-      final said = [for (final m in talk.msgs) if (!m.own) m];
+      final ctx = [teach.about(q), at == null ? _surahCtx(q) : await _ctx(at, q)].where((x) => x.isNotEmpty).join('\n\n');
+      final said = [for (final m in talk.msgs) if (!m.own && m.g != -9) m];
       final hist = said.length > 9 ? said.sublist(said.length - 9, said.length - 1) : said.sublist(0, said.length - 1);
       await AskKey.I.load();
       // his own key from Google: the question goes from the phone to Google itself, on his own share
@@ -977,7 +1047,9 @@ class AskStore extends ChangeNotifier {
     }
     talk.busy = false;
     if (answer != null) {
-      _came(talk, AskMsg(false, answer, _now));
+      final key = deep ? null : AskKept.keyOf(q, at);
+      if (key != null) AskKept.I.put(key, answer);
+      _came(talk, AskMsg(false, answer, _now, act: asksWay(q) ? AskDo.placeFor(q) : ''));
       _hold(false);
       return;
     }

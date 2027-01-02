@@ -58,6 +58,7 @@ dependencies:
   gal: ^2.3.0
   sensors_plus: ^6.1.1
   flutter_secure_storage: ^10.3.4
+  crypto: ^3.0.0
 
 flutter:
   uses-material-design: true

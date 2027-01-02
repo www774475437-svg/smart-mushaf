@@ -35,7 +35,11 @@ class StageExport extends ChangeNotifier {
   static const _ch = MethodChannel('tibyan/stage');
 
   /// Only the iPhone makes the video for now (and has AirPlay).
-  static bool get supported => !kIsWeb && Platform.isIOS;
+  static bool get supported => testSupported ?? (!kIsWeb && Platform.isIOS);
+
+  /// For the pictures of a test on the computer only.
+  @visibleForTesting
+  static bool? testSupported;
 
   /// The quality of the video kept: 480, 720 or 1080 lines.
   static int get quality => AppSettings.I.numOf('wQuality', 1080);
@@ -104,8 +108,9 @@ class StageExport extends ChangeNotifier {
 
   /// Makes the video of surah [s] with [r]'s voice and keeps it in the photos. Gives null when done, else
   /// what stopped it, in words for the reader. With [keep] false it is not kept in the photos but left in [made],
-  /// to be shared.
-  Future<String?> run(int s, Reciter r, {bool keep = true}) async {
+  /// to be shared. [from]..[to]: only these ayahs of it (asked 2027-01-01, from «اسأل تبيان»); that is made of the
+  /// reciter's ayah-by-ayah files, so it needs a reciter who has them.
+  Future<String?> run(int s, Reciter r, {bool keep = true, int from = 1, int? to}) async {
     if (!supported) return 'حفظ الفيديو متاح على الآيفون الآن، ويأتي على أندرويد قريبًا.';
     if (busy) return 'يُصنع فيديو الآن؛ انتظر حتى يتم.';
     _stop = false;
@@ -120,14 +125,18 @@ class StageExport extends ChangeNotifier {
       final audio = <String>[];
       final overs = <Map<String, Object>>[];
       final shots = <(int, int)>[];
+      final last = (to ?? q.surahCount[s]).clamp(1, q.surahCount[s]);
+      final first = from.clamp(1, last);
+      final whole = first == 1 && last == q.surahCount[s];
+      if (!whole && !r.perAyah) return 'مقطع من آيات يُصنع بقارئ مرتَّب آيةً بآية. اختر قارئًا آخر، أو اصنع السورة كاملة.';
       final timed = r.timed ? r : Reciters.I.timedFor(r);
       List<List<int>>? timing;
       Reciter? who;
-      if (timed != null) {
+      if (whole && timed != null) {
         timing = await AudioCtl.I.timingFor(timed, s);
         if (timing != null) who = timed;
       }
-      if (who == null && !r.perAyah) {
+      if (whole && who == null && !r.perAyah) {
         timing = await AudioCtl.I.timingFor(r, s);
         if (timing != null) who = r;
       }
@@ -150,7 +159,7 @@ class StageExport extends ChangeNotifier {
           }
         }
       } else if (r.perAyah) {
-        final ayahs = q.surahCount[s];
+        final ayahs = last - first + 1;
         var n = 0;
         Future<String> piece(int ss, int a) async {
           final local = AudioCtl.I.localAyah(r, ss, a);
@@ -159,13 +168,13 @@ class StageExport extends ChangeNotifier {
           return f.path;
         }
 
-        if (s != 1 && s != 9) {
+        if (s != 1 && s != 9 && first == 1) {
           audio.add(await piece(1, 1));
           final g = q.gOf(s, 1);
           overs.add({'g': g, 'c': 0, 'piece': 0, 'part': 0, 'parts': 1});
           shots.add((g, 0));
         }
-        for (var a = 1; a <= ayahs; a++) {
+        for (var a = first; a <= last; a++) {
           if (_stop) return 'أُوقف.';
           audio.add(await piece(s, a));
           n++;

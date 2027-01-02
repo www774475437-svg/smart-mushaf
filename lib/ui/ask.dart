@@ -12,13 +12,15 @@ import '../services/share.dart';
 import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../services/ask.dart';
+import '../services/ask_ideas.dart';
+import '../services/ask_teach.dart';
 import '../services/ask_key.dart';
 import '../services/ask_guide.dart' show kAskShotsBase;
 import '../services/cloud.dart';
 import '../services/lite.dart';
 import '../services/notify.dart';
 import '../services/settings.dart';
-import '../services/store.dart' show UserStore;
+import 'ask_acts.dart';
 import 'ask_key.dart';
 import 'browse_kit.dart';
 import 'common.dart';
@@ -262,6 +264,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     super.initState();
     a.looking.add(_inSight);
     WidgetsBinding.instance.addObserver(this);
+    AskIdeas.load().then((_) => mounted ? setState(() => _startsAt = -1) : null);
     a.load().then((_) {
       if (!mounted) return;
       final f = widget.first;
@@ -344,30 +347,19 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     a.send(t, g: g);
   }
 
-  /// Ready questions, others each time the page opens: of the surah he stopped at, of the ayahs and their
-  /// causes and words, and of the app itself.
-  late final List<String> _starts = () {
-    final r = math.Random();
-    final data = QuranData.I;
-    final here = <String>[];
-    if (data.loaded) {
-      final p = UserStore.I.lastPage.clamp(1, 604);
-      final s = data.surahOfPage(p);
-      final n = surahName(s);
-      here.addAll(['عمّ تتحدث سورة $n؟', 'اشرح لي غريب سورة $n']);
-      if ([for (final g in data.asbab.keys) if (data.ayahs[g].s == s) g].isNotEmpty) here.add('ما أسباب النزول في سورة $n؟');
-      final ids = data.pageAyahs[p];
-      if (ids.isNotEmpty) here.add('ما تفسير الآية ${data.ayahs[ids[r.nextInt(ids.length)]].a} من سورة $n؟');
+  /// Ready questions, others each time the page opens and after each answer that names no ayah.
+  List<String> _starts = const [];
+  int _startsAt = -1;
+  List<String> _ideas(int at) {
+    if (_startsAt != at || _starts.isEmpty) {
+      _startsAt = at;
+      _starts = AskIdeas.fresh();
     }
-    here.shuffle(r);
-    final ayat = [
-      'ما معنى آية الكرسي؟', 'ما معنى «الصمد»؟', 'ما تفسير الفاتحة 6؟', 'ما معنى «غاسق إذا وقب»؟', 'ما تفسير البقرة 286؟', 'ما معنى «ويل للمطففين»؟',
-    ]..shuffle(r);
-    final app = [
-      'كيف أبدأ ختمة؟', 'أين أجد معنى كلمة في المصحف؟', 'كيف أسمّع حفظي؟', 'كيف أغيّر القارئ؟', 'كيف أحمّل سورة بلا إنترنت؟', 'كيف أغيّر الرواية؟',
-    ]..shuffle(r);
-    return [...here.take(2), ayat[0], app[0], ...here.skip(2), app[1], ayat[1]];
-  }();
+    return _starts;
+  }
+
+  List<(String, int?)> _after = const [];
+  int _afterAt = -1;
 
   static final _refs = RegExp(r'\[\[(\d{1,3}):(\d{1,3})\]\]');
 
@@ -383,13 +375,11 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     final s = int.parse(m.group(1)!), n = int.parse(m.group(2)!);
     if (s < 1 || s > 114 || n < 1 || n > data.surahCount[s]) return const [];
     final g = data.gOf(s, n);
-    return [
-      if (data.asbab[g] != null) ('ما سبب نزول هذه الآية؟', g),
-      ('ما معاني كلماتها؟', g),
-      ('وما تفسيرها عند ابن كثير؟', g),
-      ('وما تفسيرها عند الطبري؟', g),
-      if (n < data.surahCount[s]) ('وما تفسير الآية التي بعدها؟', data.gOf(s, n + 1)),
-    ];
+    if (_afterAt != l.last.at) {
+      _afterAt = l.last.at;
+      _after = AskIdeas.after(g, said: [for (final m in l) if (m.mine) m.text], last: l.last.text);
+    }
+    return _after;
   }
 
   /// The ayah a line has over it already: a question on the same ayah as the one before does not show it
@@ -410,11 +400,13 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
   }
 
   Widget _chips(bool fresh) {
-    final starts = [for (final s in _starts) (s, null as int?)];
-    var list = fresh ? starts : _next();
+    // while he teaches it nothing is offered: what he says next is his own
+    if (AskTeach.I.on || AskTeach.I.hidesNext) return const SizedBox.shrink();
+    List<(String, int?)> starts() => [for (final s in _ideas(a.msgs.isEmpty ? 0 : a.msgs.last.at)) (s, null as int?)];
+    var list = fresh ? starts() : _next();
     // an answer that names no ayah leaves nothing to go on from: the questions to begin with are shown
     // again, so there is always something ready to press over the place of writing
-    if (list.isEmpty) list = starts;
+    if (list.isEmpty) list = starts();
     if (list.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       height: 46,
@@ -633,6 +625,21 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                     const SizedBox(width: 6),
                     Expanded(child: Text('${tr('سؤالك عن')} ${surahName(ay.s)}: ${ar(ay.a)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft))),
                   ]),
+                ),
+              // he is teaching it: said plainly, with the way out of it
+              if (AskTeach.I.on)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+                  child: SoftCard(
+                    radius: 18,
+                    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                    child: Row(children: [
+                      Icon(Sf.edit_note_rounded, color: kAskTone, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(tr('وضع التعليم مفتوح. قل: «قل كذا» بعد الجواب.'), style: const TextStyle(fontSize: 13, height: 1.5, fontWeight: FontWeight.w700))),
+                      TextButton(onPressed: a.teachOut, child: Text(tr('خروج'), style: const TextStyle(fontWeight: FontWeight.w800))),
+                    ]),
+                  ),
                 ),
               // ready questions over the place of writing: to begin with, or to go on from the last answer
               AnimatedSize(
@@ -1379,6 +1386,7 @@ class _Bubble extends StatelessWidget {
       child: _Written(m.text, on: writing, done: AskStore.I.wrote, after: [
         if (m.pic.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _Shot(m.pic)),
         if (m.k > 0 && kKalimaOn) KalimaInTalk(m.k),
+        if (m.act.isNotEmpty) AskActs(m.act),
         for (final g in gs.where((g) => g != over).take(3))
           Padding(
             padding: const EdgeInsets.only(top: 10),
