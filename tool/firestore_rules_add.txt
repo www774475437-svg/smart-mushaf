@@ -305,3 +305,17 @@ match /umrahList/{d} {
 // letters) were added to the app on 2026-12-30 and this rule did not know them, so a support with words was refused whole (his own real
 // payment did not show in his list). This line REPLACES the support line above; nothing else changes.
 match /support/{id} { allow read, delete: if isDev(); allow create, update: if (resource == null || request.resource.data == resource.data) && id.size() > 8 && id.size() < 80 && request.resource.data.keys().hasOnly(['u', 'n', 'c', 'o', 'at', 't', 'w']) && request.resource.data.c in [2, 5, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 300, 500, 700] && request.resource.data.n is string && request.resource.data.n.size() <= 40 && (request.resource.data.u == '' || isMe(request.resource.data.u)) && request.resource.data.o in ['ios', 'android'] && request.resource.data.at is int && request.resource.data.t is bool && (!('w' in request.resource.data) || (request.resource.data.w is string && request.resource.data.w.size() <= 500)); }
+
+// 2027-01-02 (15) NOT PUBLISHED YET (he said at 09:55 «نعم انشر قواعد فاير بيس» for what this morning's list needs):
+// the address of a reader's phones for the alerts that come while the app is closed. Each reader reads and writes his
+// own paper alone: up to five addresses ('t'), the kind of phone ('p'), its tongue ('l') and when ('at'). Nobody else
+// reads it; the site sends with its own key.
+match /push/{u} {
+  allow read, delete: if request.auth != null && request.auth.uid == u;
+  allow create, update: if request.auth != null && request.auth.uid == u
+    && request.resource.data.keys().hasOnly(['t', 'p', 'l', 'at'])
+    && request.resource.data.t is list && request.resource.data.t.size() <= 5
+    && request.resource.data.p is string && request.resource.data.p.size() < 12
+    && request.resource.data.l is string && request.resource.data.l.size() < 8
+    && request.resource.data.at is int;
+}

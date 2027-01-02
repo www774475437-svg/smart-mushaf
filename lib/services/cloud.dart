@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'push.dart';
 import 'dev_waits.dart';
 import 'durar_store.dart';
 import 'store.dart';
@@ -578,6 +579,8 @@ class Cloud extends ChangeNotifier {
 
   Future<void> signOut() async {
     try {
+      // this phone no longer hears what is sent to the account he leaves
+      await Push.forget();
       await FirebaseAuth.instance.signOut();
       if (!kIsWeb) await GoogleSignIn().signOut();
     } catch (_) {}

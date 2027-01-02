@@ -404,5 +404,11 @@ if os.environ.get('CAR') == '1' and 'gms.car.application' not in m:
 # (each mushaf page has a font of its own, some six hundred of them). The iPhone is not touched.
 if 'io.flutter.embedding.android.EnableImpeller' not in m:
     m = m.replace('</application>', '        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>\n    </application>', 1)
+# The alerts that come while the app is closed (Firebase Messaging): the channel Android draws them in. The app's marks
+# at Firebase are NOT written here as resources (no firebase.xml): Firebase is made ready from the app's own code as it
+# always was (lib/services/cloud.dart), and nothing of that is changed (2027-01-02). If an alert is found not to show
+# while the app is closed, the resources are the next thing to add, with the very values of cloud.dart.
+if 'default_notification_channel_id' not in m:
+    m = m.replace('</application>', '        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="tibyan_push"/>\n    </application>', 1)
 man.write_text(m)
 print('voice and car ready')

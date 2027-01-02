@@ -25,7 +25,6 @@ import 'browse_kit.dart';
 import '../services/lite.dart';
 import 'common.dart';
 import 'hifz_extras.dart';
-import 'hifz_plan.dart';
 import 'khatma.dart';
 import 'car_mode.dart';
 import 'today.dart';
@@ -133,31 +132,16 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
                   child: Row(
                     children: [
-                      _Stat(Sf.menu_book_rounded, ar(st.pagesToday), 'صفحة اليوم'),
-                      const SizedBox(width: 8),
+                      // the word after the number in its right form: «3 صفحات اليوم», «12 صفحة اليوم»
+                      _Stat(Sf.menu_book_rounded, ar(st.pagesToday), st.pagesToday >= 3 && st.pagesToday <= 10 ? 'صفحات اليوم' : 'صفحة اليوم'),
+                      const SizedBox(width: 7),
                       _Stat(Sf.local_fire_department_rounded, ar(st.streak), 'أيام متتالية', tone: const Color(0xFFFF9500)),
-                      const SizedBox(width: 8),
-                      _Stat(Sf.verified_rounded, ar(st.memorized.length), 'سورة محفوظة', tone: const Color(0xFF34C759)),
+                      const SizedBox(width: 7),
+                      _Stat(Sf.verified_rounded, ar(st.memorized.length), st.memorized.length >= 3 && st.memorized.length <= 10 ? 'سور محفوظة' : 'سورة محفوظة', tone: const Color(0xFF34C759)),
                     ],
                   ),
                 ),
-                if (st.hasPlan)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                    child: Material(
-                      color: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      child: ListTile(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        leading: IconSquare(st.planDoneToday ? Sf.check_rounded : Sf.flag_rounded, brownOf(context)),
-                        title: Text(st.planDoneToday ? tr('أتممت ورد الحفظ اليوم') : 'ورد الحفظ اليوم',
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(st.planDoneToday ? 'ورد الغد: ${planText()}' : planText()),
-                        trailing: const FwdIcon(),
-                        onTap: () => go(const HifzPlanScreen()),
-                      ),
-                    ),
-                  ),
+                // the row of «ورد الحفظ اليوم» left this page (asked 2027-01-02): it is in «سمّع», under «خطة الحفظ اليومية»
                 const SectionTitle('استكشف'),
                 const ChromaBanner(),
                 // «كلمة في صورة»: the words of the Quran explained by pictures; under «القرآن كروما» (asked 2026-12-28)
@@ -615,21 +599,23 @@ class _Stat extends StatelessWidget {
   const _Stat(this.icon, this.value, this.label, {this.tone});
   @override
   Widget build(BuildContext context) {
-    // small and quiet, the same build as the three of «ميدان الحفظ»: a wash of its own colour from one
-    // corner, a small mark in that colour, the number strong and its name soft under it
+    // slim and small (asked 2027-01-02: «صغّر تلك المربعات الثلاث واجعلهن أرفع»): one line, the small mark in its
+    // colour, the number strong and its name soft beside it, on a wash of that colour
     final t = tone ?? brownOf(context);
     return Expanded(
       child: SoftCard(
         tint: t,
-        radius: 20,
-        padding: const EdgeInsets.fromLTRB(8, 11, 8, 9),
-        child: Column(
-          children: [
-            Icon(icon, size: 15, color: isDark(context) ? Color.lerp(t, Colors.white, 0.35) : t),
-            const SizedBox(height: 5),
-            Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.3)),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 11.5, color: softInk(context), fontWeight: FontWeight.w600))),
-          ],
+        radius: 15,
+        padding: const EdgeInsets.fromLTRB(7, 8, 7, 8),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 13, color: isDark(context) ? Color.lerp(t, Colors.white, 0.35) : t),
+            const SizedBox(width: 4),
+            Text(value, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.25)),
+            const SizedBox(width: 4),
+            Text(tr(label), maxLines: 1, style: TextStyle(fontSize: 11, height: 1.25, color: softInk(context), fontWeight: FontWeight.w600)),
+          ]),
         ),
       ),
     );

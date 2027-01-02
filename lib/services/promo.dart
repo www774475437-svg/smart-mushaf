@@ -101,6 +101,19 @@ class PromoStore extends ChangeNotifier {
   List<StripAd> ads = [];
   List<String> hidden = [], order = [];
 
+  /// The words the developer gave a card of the app's own in the strip, in place of its own (asked 2027-01-02: «أستطيع
+  /// تغيير كلام أي أيقونة بالشريط المتحرك»): by the card's name, its title («t»), its line («x»), its button («b») and
+  /// its small mark («n»). What he left empty keeps the app's own word. They are Arabic words: the other tongues keep
+  /// the app's own.
+  Map<String, Map<String, String>> words = {};
+
+  Future<bool> saveWords(String id, Map<String, String> w) {
+    final all = {...words};
+    final clean = {for (final e in w.entries) if (e.value.trim().isNotEmpty) e.key: e.value.trim()};
+    clean.isEmpty ? all.remove(id) : all[id] = clean;
+    return saveStrip(words: all).timeout(const Duration(seconds: 12), onTimeout: () => false);
+  }
+
   /// What the developer told everyone, the newest first: it stands behind the bell of every section.
   List<Notice> notes = [];
 
@@ -176,7 +189,7 @@ class PromoStore extends ChangeNotifier {
     return d.exists ? const {} : {'on': on, 'title': title, 'text': text, 'button': button, 'link': link, 'umrah': umrah, 'gate': gate};
   }
 
-  Future<bool> saveStrip({List<StripAd>? ads, List<String>? hidden, List<String>? order, bool? main}) async {
+  Future<bool> saveStrip({List<StripAd>? ads, List<String>? hidden, List<String>? order, bool? main, Map<String, Map<String, String>>? words}) async {
     try {
       await FirebaseFirestore.instance.collection('config').doc('promo').set({
         ...await _words(),
@@ -185,6 +198,8 @@ class PromoStore extends ChangeNotifier {
         if (hidden != null) 'hide': hidden,
         if (order != null) 'order': order,
       }, SetOptions(merge: true));
+      // the whole of the words goes as one thing, so a card given back its own words leaves nothing behind
+      if (words != null) await FirebaseFirestore.instance.collection('config').doc('promo').update({'sw': words});
       return true;
     } catch (_) {
       return false;
@@ -222,6 +237,10 @@ class PromoStore extends ChangeNotifier {
         ads = [for (final e in (m['cards'] as List? ?? const [])) if (e is Map) StripAd.from(e)];
         hidden = [for (final e in (m['hide'] as List? ?? const [])) '$e'];
         order = [for (final e in (m['order'] as List? ?? const [])) '$e'];
+        words = {
+          for (final e in (m['sw'] as Map? ?? const {}).entries)
+            if (e.value is Map) '${e.key}': {for (final x in (e.value as Map).entries) '${x.key}': '${x.value}'}
+        };
         notes = [for (final e in (m['notes'] as List? ?? const [])) if (e is Map) Notice.from(e)];
         notifyListeners();
       }, onError: (_) {});

@@ -112,7 +112,7 @@ Future<void> pickFace(BuildContext context) async {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text(tr('تُراجَع الصورة قبل أن يراها الناس. اختر صورة لائقة بلا وجوه نساء ولا ما يخالف.'),
+          child: Text(tr('تُراجَع الصورة قبل أن يراها الناس. لا تضع صورة لذوات الأرواح (إنسان أو حيوان)، ولا صورة مخلّة أو مخالفة؛ اختر منظرًا أو زخرفة أو كتابة.'),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.7, color: softInk(ctx))),
         ),
         ListTile(leading: const Icon(Sf.photo_library_outlined), title: Text(tr('اختر صورة من الهاتف')), onTap: () => Navigator.pop(ctx, 'pick')),

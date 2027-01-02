@@ -176,12 +176,39 @@ void main() {
     expect(find.text('كلمة في صورة'), findsNothing);
     final keep = PromoStore.I.ads;
     PromoStore.I.ads = [...keep, const StripAd(id: 'a3', title: 'إعلان انتهى', text: 'مضى يومه.', button: 'افتح', ends: '2026-01-01')];
-    await show(() => const StripAllScreen(dev: true), high: 2700);
+    await show(() => const StripAllScreen(dev: true), high: 3200);
     await snap('all_cards_dev');
     // the children's card is there only where their mode is
     expect(find.byType(Switch).evaluate().length, PromoStore.I.stripIds().where((x) => x != 'kids' || kKidsOn).length);
     expect(find.text('مخفية عن الناس'), findsOneWidget);
     expect(find.text('انتهى يومه'), findsOneWidget);
+    // the words of a card of the app's own are the developer's to change (asked 2027-01-02): «عدّل الكلام» under every
+    // card of the app's own; his words stand in place of the app's, in the strip and in the list, and what he left
+    // empty keeps the app's own
+    expect(find.text('عدّل الكلام'), findsWidgets);
+    PromoStore.I.words = {
+      'samme': {'t': 'سمّع حفظك الآن', 'b': 'هيّا'}
+    };
+    await show(() => const StripAllScreen(dev: true), high: 3200);
+    await snap('all_cards_words');
+    expect(find.text('سمّع حفظك الآن'), findsOneWidget);
+    expect(find.text('هيّا'), findsOneWidget);
+    expect(find.text('ابدأ التسميع، واكتشف حفظك وأخطاءك.'), findsOneWidget, reason: 'the line he left empty keeps the app own word');
+    expect(find.text('كلامك'), findsOneWidget);
+    await show(() => const StripAllScreen(dev: false), high: 1700);
+    expect(find.text('سمّع حفظك الآن'), findsOneWidget, reason: 'the readers see his words');
+    expect(find.text('عدّل الكلام'), findsNothing);
+    expect(find.text('كلامك'), findsNothing);
+    await show(() => const StripWordsScreen(id: 'samme', title: 'سمّع', text: 'ابدأ التسميع، واكتشف حفظك وأخطاءك.', button: 'ابدأ', note: 'بلا إنترنت', art: StripArt('samme')), high: 1100);
+    await snap('card_words');
+    expect(find.text('سمّع حفظك الآن'), findsNWidgets(2), reason: 'in its field and on the card under it');
+    expect(find.text('أعد كلام التطبيق'), findsOneWidget);
+    // another tongue keeps the app's own words
+    AppSettings.I.lang = 'en';
+    await show(() => const StripAllScreen(dev: false), high: 1700);
+    expect(find.text('سمّع حفظك الآن'), findsNothing);
+    AppSettings.I.lang = 'ar';
+    PromoStore.I.words = {};
     PromoStore.I.ads = keep;
     PromoStore.I.hidden = [];
 

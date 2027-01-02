@@ -60,6 +60,9 @@ import 'services/say.dart';
 import 'services/storage_map.dart';
 import 'services/shake.dart';
 import 'services/err_log.dart';
+import 'services/push.dart';
+import 'services/notices.dart';
+import 'ui/notices.dart' show NoticesScreen;
 import 'data/kutub.dart' show Kutub;
 import 'ui/site_gate.dart';
 import 'ui/umrah.dart';
@@ -444,6 +447,23 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
       // a phone the parent locked on the children's road opens on it
       RateAsk.child = () => KidsStore.I.locked;
       ErrLog.section = Lite.tabName;
+      // the alerts on the phone's own screen: a while after the app opens, and at once when he allows alerts
+      Push.held = () => KidsStore.I.locked;
+      PushLang.of = () => AppSettings.I.lang;
+      Push.onHere = (t, b) => Notify.now(9100 + (t.hashCode % 400).abs(), t, b);
+      Push.onOpen = (to) {
+        if (!mounted) return;
+        if (to == 'store') {
+          NewVer.open();
+        } else if (to == 'rate') {
+          NewVer.open(rate: true);
+        } else {
+          Notices.I.refresh(force: true);
+          BarRoutes.navKey.currentState?.push(MaterialPageRoute<void>(builder: (_) => const NoticesScreen()));
+        }
+      };
+      Notify.afterAllowed = Push.start;
+      Future<void>.delayed(const Duration(seconds: 9), Push.start);
       if (!ErrLog.onTight.contains(Kutub.I.letGo)) ErrLog.onTight.add(Kutub.I.letGo);
       KidsStore.I.load().then((_) {
         if (mounted) openKidsIfLocked(context);

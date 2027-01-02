@@ -83,11 +83,18 @@ jobs:
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "version $VER"
 
+      - name: The right to alert while the app is closed (on the app's identifier, once)
+        run: |
+          if [ -z "$ASC_KEY_P8" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then echo "no key; alerts left out"; exit 0; fi
+          python3 -m pip install pyjwt cryptography --break-system-packages -q 2>/dev/null || python3 -m pip install pyjwt cryptography -q || true
+          if python3 tool/enable_push.py; then echo "PUSH=1" >> "$GITHUB_ENV"; else echo "::warning::the identifier has no push right; this build goes without phone alerts"; fi
+
       - name: Add the widgets and the Apple Watch app
         env:
           BUILD_NAME: ${{ env.VER }}
           BUILD_NUM: ${{ github.run_number }}
           WITH_WATCH: '1'
+          PUSH: ${{ env.PUSH }}
         run: |
           gem list xcodeproj | grep -q xcodeproj || sudo gem install xcodeproj
           ruby tool/add_targets.rb
@@ -184,5 +191,6 @@ jobs:
             if codesign -d --entitlements - "$B" 2>/dev/null | grep -q group.com.abualathari.smartMushaf; then echo "GROUP OK $(basename "$B")"; else echo "GROUP MISSING $(basename "$B")"; exit 1; fi
           done
           if codesign -d --entitlements - "$RUNNER_TEMP"/chk/Payload/*.app 2>/dev/null | grep -q applesignin; then echo "SIWA OK"; else echo "SIWA MISSING"; exit 1; fi
+          if codesign -d --entitlements - "$RUNNER_TEMP"/chk/Payload/*.app 2>/dev/null | grep -q aps-environment; then echo "PUSH OK"; else echo "::warning::PUSH MISSING: the app went up without the right to alert while closed"; fi
           ls -la build/ipa
           xcrun altool --upload-app -f build/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"

@@ -41,6 +41,14 @@ class Notify {
         if (l?.didNotificationLaunchApp == true) _tapped(l?.notificationResponse?.payload);
       } catch (_) {}
       _ready = true;
+      // the channel of what is sent to the phone while the app is closed (Android draws those alerts in it)
+      if (_android) {
+        try {
+          await _plugin
+              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+              ?.createNotificationChannel(const AndroidNotificationChannel('tibyan_push', 'رسائل التطبيق', description: 'تحديث جديد، والردّ على رسالتك', importance: Importance.high));
+        } catch (_) {}
+      }
       // the permission is asked once, a little after the first opening, so the alerts that are on by
       // default (the prayers, the review, the evening word) reach him while the app is closed
       try {
@@ -170,6 +178,16 @@ class Notify {
 
   /// Asks for the notification permission (needed on Android 13 and later).
   static Future<bool> ask() async {
+    final ok = await _ask();
+    // once he allows alerts, the phone also hears what the developer sends while the app is closed
+    if (ok) afterAllowed?.call();
+    return ok;
+  }
+
+  /// Called when he has allowed alerts.
+  static void Function()? afterAllowed;
+
+  static Future<bool> _ask() async {
     if (!supported) return false;
     try {
       if (_android) {

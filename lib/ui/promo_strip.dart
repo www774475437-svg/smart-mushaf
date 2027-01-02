@@ -434,7 +434,16 @@ mixin StripCards<T extends StatefulWidget> on State<T> {
   }
 
   /// The card named [id], or null when it has nothing to show now. With [all], one the developer hid is made too.
-  _Card? _card(String id, {bool all = false}) {
+  /// The card with the words the developer gave it, where he gave any (Arabic alone; a card with a face of its own,
+  /// his announcements and the first card keep theirs, which have their own pages).
+  _Card? _card(String id, {bool all = false, bool own = false}) {
+    final c = _cardOwn(id, all: all);
+    final w = PromoStore.I.words[id];
+    if (c == null || own || w == null || w.isEmpty || c.face != null || AppSettings.I.lang != 'ar' || id == 'main' || PromoStore.I.adOf(id) != null) return c;
+    return _Card(c.id, w['t'] ?? c.title, w['x'] ?? c.text, w['b'] ?? c.button, w['n'] ?? c.note, c.onTap, art: c.art, artWidth: c.artWidth, kaaba: c.kaaba);
+  }
+
+  _Card? _cardOwn(String id, {bool all = false}) {
     final ad = PromoStore.I;
     if (!all && id != 'main' && ad.hidden.contains(id)) return null;
     switch (id) {
@@ -721,10 +730,106 @@ class _StripAllScreenState extends State<StripAllScreen> with StripCards {
             child: Text(tr(past ? 'انتهى يومه' : (on ? 'ظاهرة للناس' : 'مخفية عن الناس')),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: past ? const Color(0xFFB3463F) : soft)),
           ),
+          // the words of a card of the app's own are his to change (his announcements have their own page)
+          if (it.face == null && it.id != 'main' && p.adOf(it.id) == null)
+            TextButton.icon(
+              onPressed: () {
+                final own = _card(it.id, all: true, own: true);
+                if (own != null) _go(StripWordsScreen(id: it.id, title: own.title, text: own.text, button: own.button, note: own.note, art: own.art, artWidth: own.artWidth));
+              },
+              icon: const Icon(Sf.edit_outlined, size: 18),
+              label: Text(tr(p.words[it.id]?.isNotEmpty == true ? 'كلامك' : 'عدّل الكلام'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            )
+          else if (p.adOf(it.id) != null)
+            TextButton.icon(
+              onPressed: () => _go(StripAdScreen(ad: p.adOf(it.id))),
+              icon: const Icon(Sf.edit_outlined, size: 18),
+              label: Text(tr('عدّل الكلام'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            ),
           Switch(value: on, onChanged: _busy.isEmpty ? (v) => _set(it.id, v) : null),
         ]),
       ),
     ]);
+  }
+}
+
+/// The words of one of the app's own cards in the strip, as the developer wants them: what he leaves empty keeps the
+/// app's own word, shown faint in its place; under them the card as everyone will see it.
+class StripWordsScreen extends StatefulWidget {
+  final String id, title, text, button, note;
+  final Widget? art;
+  final double artWidth;
+  const StripWordsScreen({super.key, required this.id, required this.title, required this.text, required this.button, required this.note, this.art, this.artWidth = 84});
+  @override
+  State<StripWordsScreen> createState() => _StripWordsScreenState();
+}
+
+class _StripWordsScreenState extends State<StripWordsScreen> {
+  late final Map<String, String> _was = PromoStore.I.words[widget.id] ?? const {};
+  late final _t = TextEditingController(text: _was['t'] ?? ''), _x = TextEditingController(text: _was['x'] ?? '');
+  late final _b = TextEditingController(text: _was['b'] ?? ''), _n = TextEditingController(text: _was['n'] ?? '');
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_t, _x, _b, _n]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String _or(TextEditingController c, String own) => c.text.trim().isEmpty ? own : c.text.trim();
+
+  Future<void> _save(Map<String, String> w) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ok = await PromoStore.I.saveWords(widget.id, w);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) return toast(context, tr('تعذّر الحفظ، تأكد من الإنترنت'));
+    toast(context, tr(w.values.every((v) => v.trim().isEmpty) ? 'رجع كلام التطبيق' : 'حُفظ، ويراه الناس الآن'));
+    Navigator.of(context).pop();
+  }
+
+  Widget _field(TextEditingController c, String label, String own, {int lines = 1, int max = 60}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: c,
+          minLines: 1,
+          maxLines: lines,
+          maxLength: max,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: tr(label), hintText: own, floatingLabelBehavior: FloatingLabelBehavior.always, counterText: ''),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = softInk(context);
+    return Scaffold(
+      appBar: GlassAppBar(title: Text(tr(kStripNames[widget.id] ?? 'كلام البطاقة'))),
+      body: ListView(padding: barPad(context, const EdgeInsets.fromLTRB(16, 10, 16, 30)), children: [
+        Text(tr('اكتب ما تريد أن يظهر على هذه البطاقة. ما تتركه فارغًا يبقى على كلام التطبيق الظاهر باهتًا في مكانه. كلامك يظهر بالعربية، واللغات الأخرى تبقى على ترجمتها.'),
+            style: TextStyle(fontSize: 12.5, height: 1.8, color: soft)),
+        const SizedBox(height: 14),
+        _field(_t, 'العنوان', widget.title, max: 40),
+        _field(_x, 'السطر تحته', widget.text, lines: 3, max: 120),
+        _field(_b, 'الزر', widget.button, max: 18),
+        _field(_n, 'الكلمة الصغيرة بجانب الزر', widget.note.isEmpty ? tr('لا شيء') : widget.note, max: 18),
+        Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 8), child: Text(tr('كما ستظهر'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft))),
+        IgnorePointer(
+          child: PromoFace(
+              title: _or(_t, widget.title), text: _or(_x, widget.text), button: _or(_b, widget.button), note: _or(_n, widget.note), onTap: () {}, art: widget.art, artWidth: widget.artWidth),
+        ),
+        const SizedBox(height: 18),
+        SoftButton(
+            label: tr(_busy ? 'جارٍ الحفظ…' : 'احفظ'),
+            icon: Sf.check_rounded,
+            onTap: _busy ? null : () => _save({'t': _t.text, 'x': _x.text, 'b': _b.text, 'n': _n.text})),
+        if (_was.isNotEmpty)
+          TextButton(onPressed: _busy ? null : () => _save(const {}), child: Text(tr('أعد كلام التطبيق'), style: TextStyle(color: soft, fontWeight: FontWeight.w700))),
+      ]),
+    );
   }
 }
 

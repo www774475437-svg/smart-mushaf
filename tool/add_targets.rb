@@ -20,7 +20,9 @@ copy_dir('tool/ios_ext/Watch', 'ios/TibyanWatch') if ENV['WITH_WATCH'] == '1'
 
 # the app itself shares the group with the widgets
 # the app itself: the shared group, and entry with the Apple account
-File.write('ios/Runner/Runner.entitlements', File.read('tool/ios_ext/Widgets/Widgets.entitlements').sub('</dict>', "\t<key>com.apple.developer.applesignin</key>\n\t<array><string>Default</string></array>\n</dict>"))
+# and, where the app's identifier has the right (tool/enable_push.py said so), the alerts that come while it is closed
+push = ENV['PUSH'] == '1' ? "\t<key>aps-environment</key>\n\t<string>production</string>\n" : ''
+File.write('ios/Runner/Runner.entitlements', File.read('tool/ios_ext/Widgets/Widgets.entitlements').sub('</dict>', "\t<key>com.apple.developer.applesignin</key>\n\t<array><string>Default</string></array>\n#{push}</dict>"))
 app.build_configurations.each do |c|
   c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'Runner/Runner.entitlements'
 end

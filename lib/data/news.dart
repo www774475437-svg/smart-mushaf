@@ -13,7 +13,7 @@ class NewsItem {
 ///
 /// WITH EVERY UPLOAD TO THE STORES THAT ADDS SOMETHING: raise [kNewsLevel] by one and add its lines here with that
 /// level. An upload of fixes alone adds nothing here, and its notice says so.
-const int kNewsLevel = 4;
+const int kNewsLevel = 5;
 const List<NewsItem> kNews = [
   NewsItem(1, 'ayahnums', 'أرقام الآيات كما تحب', 'اختر ١٢٣ كما في المصحف أو 123، من الإعدادات ثم القراءة.', 'go:set:read'),
   NewsItem(1, 'saadi', 'تفسير السعدي بلا إنترنت', 'صار داخل التطبيق مع «الميسّر».', 'go:set:tafsir'),
@@ -24,6 +24,8 @@ const List<NewsItem> kNews = [
   NewsItem(3, 'askbooks', '«اسأل تبيان» ينقل من الكتب', 'ماذا قال ابن القيم عن الصبر؟ حديث عن بر الوالدين. بلفظ الكتاب وصفحته.', 'ask'),
   NewsItem(3, 'qayyim', 'كتب ابن القيم و«مختار الصحاح»', 'ثمانية كتب لابن القيم ومعجم، تجدها في المكتبة.', 'library'),
   NewsItem(4, 'vernotes', 'لكل تحديث إشعاره', 'برقم الإصدار وما أضيف فيه، وتبقى إشعارات التحديثات السابقة.'),
+  NewsItem(5, 'majlisin', '«المقرأة» صفحة في «سمّع»', 'تنتقل إليها من شريط «سمّع» كأخواتها، وأزرارها داخل الصفحة.', 'majlis'),
+  NewsItem(5, 'fixes0102', 'إصلاح أعطال', 'الميدان، وطريق الأطفال، وصوت التلاوة على بعض الهواتف، وفتح الكتب الطويلة.'),
 ];
 
 NewsItem? newsOf(String key) {
