@@ -575,7 +575,8 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     // the first time «سمّع» is opened: its few questions, then the strongest model is brought (asked 2027-01-01)
     if (i == kTabHifz) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _i == kTabHifz) SammeStart.maybe(context);
+        // not over «المقرأة»: one who came for it is not met by the questions of «سمّع» (they wait for its other pages)
+        if (mounted && _i == kTabHifz && hifzTab.value != kHifzMajlis) SammeStart.maybe(context);
       });
     }
   }

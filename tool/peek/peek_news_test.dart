@@ -107,7 +107,7 @@ void main() {
     vers = [for (final n in s.list) if (n.kind == 'ver') n];
     expect(vers.single.title, 'الجديد في الإصدار 2027.1.20');
     expect(vers.single.text, isNot(contains('إصلاح لمعظم الأخطاء')));
-    expect(vers.single.text, contains('«اسأل تبيان» ينقل من الكتب'));
+    expect(vers.single.text, contains('«المقرأة» صفحة في «سمّع»'), reason: 'the newest three by name');
     expect(vers.single.to, 'ver:2027.1.20');
     var feats = [for (final n in s.list) if (n.id.startsWith('f:')) n];
     expect(feats.length, 6, reason: 'the newest six, each with its own notice');
@@ -160,6 +160,9 @@ void main() {
     expect(find.text('كتب ابن القيم و«مختار الصحاح»'), findsWidgets);
     await shot('version_sheet');
     // a press on a thing goes to its place
+    // the sheet is longer with every update: the line is brought into sight first
+    await t.ensureVisible(find.text('القرّاء في ثلاثة تبويبات').last);
+    await go(400);
     await t.tap(find.text('القرّاء في ثلاثة تبويبات').last);
     await go(1200);
     expect(find.byType(RecitersScreen), findsOneWidget);
