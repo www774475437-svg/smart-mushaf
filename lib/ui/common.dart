@@ -1868,6 +1868,26 @@ const List<(IconData, String, Color)> kHifzTabs = [
 /// The place of «المقرأة» in that bar, and how many of the section's pages stand before it.
 const int kHifzMajlis = 3, kHifzPages = 3;
 
+/// «المقرأة» is open over «سمّع» (its page, or a page opened from it): the section's bar marks its place, and a press
+/// on that place does not close it and open it again (seen 2027-01-01 in a film: every press made the page under
+/// it show through, and the mark stayed on the page he came from).
+final ValueNotifier<bool> majlisOpen = ValueNotifier<bool>(false);
+
+/// The route of that open page, to come back to it from a page opened over it.
+Route<dynamic>? majlisRoute;
+
+/// A press on the place of «المقرأة» in the bar of «سمّع». Already open: it stays as it is, and a page opened over it
+/// gives way to it. Else it comes in over whatever page is open, which goes when it is whole, so nothing under the
+/// two shows through on the way; its way back is to the section.
+void toMajlisPage(NavigatorState nav, Route<void> Function() make) {
+  final open = majlisRoute;
+  if (open != null && open.isActive) {
+    nav.popUntil((r) => identical(r, open) || r.isFirst);
+    return;
+  }
+  nav.pushAndRemoveUntil(make(), (r) => r.isFirst);
+}
+
 /// How many places the bar of «سمّع» has now: «المقرأة» stands in it while it is not in the app's own bar.
 int get hifzPlaces => kMajlisOn && !kMajlisInBar ? kHifzPages + 1 : kHifzPages;
 
@@ -2296,6 +2316,7 @@ class _HifzBarState extends State<HifzBar> {
   void initState() {
     super.initState();
     hifzTab.addListener(_re);
+    majlisOpen.addListener(_re);
     majlisVisible.addListener(_re);
     barExtra.addListener(_re);
   }
@@ -2304,6 +2325,7 @@ class _HifzBarState extends State<HifzBar> {
   void dispose() {
     majlisVisible.removeListener(_re);
     barExtra.removeListener(_re);
+    majlisOpen.removeListener(_re);
     hifzTab.removeListener(_re);
     super.dispose();
   }
@@ -2312,7 +2334,9 @@ class _HifzBarState extends State<HifzBar> {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     final idle = dark ? const Color(0xFFEDE7D8) : const Color(0xFF1F1B14);
-    final at = (_drag ?? hifzTab.value).clamp(0, hifzPlaces - 1);
+    // while «المقرأة» is the open page its place is the marked one
+    final here = majlisOpen.value && hifzPlaces > kHifzPages ? kHifzMajlis : hifzTab.value;
+    final at = (_drag ?? here).clamp(0, hifzPlaces - 1);
     Color inkOf(Color c) => dark ? Color.lerp(c, Colors.white, 0.28)! : Color.lerp(c, Colors.black, 0.06)!;
     final tone = kHifzTabs[at].$3;
     return SizedBox(
@@ -2349,7 +2373,7 @@ class _HifzBarState extends State<HifzBar> {
                 onHorizontalDragEnd: (_) {
                   final i = _drag;
                   setState(() => _drag = null);
-                  if (i != null && i != hifzTab.value) widget.onTap(i);
+                  if (i != null && i != here) widget.onTap(i);
                 },
                 child: Stack(children: [
                   AnimatedPositionedDirectional(
@@ -2752,6 +2776,13 @@ class BarRoutes extends NavigatorObserver {
 
   bool get pinnedSmall => _stack.isNotEmpty && _smallFor.contains(_stack.last);
 
+  /// Pages that are a place of the app's own bar («الجوائز»): the bar stands whole as they open, whatever shape it had
+  /// where he came from (seen 2027-01-01 in a film: entered from «سمّع», whose bar is folded beside its own, the prizes
+  /// opened with the bar folded to its two circles). It still folds as he reads down, like on any page.
+  final Set<Route<dynamic>> _wholeFor = {};
+  void wholeFor(Route<dynamic> r) => _wholeFor.add(r);
+  bool get topWhole => _stack.isNotEmpty && _wholeFor.contains(_stack.last);
+
   void _update() {
     final top = _stack.isEmpty ? null : _stack.last;
     final v = _stack.length > 1 && top is PageRoute && !_away.contains(top);
@@ -2762,14 +2793,14 @@ class BarRoutes extends NavigatorObserver {
       gen++;
       if (v) {
         // set before the bar shows, so it is never seen in another shape first
-        small.value = _smallFor.contains(top) || (_stack.length == 2 && rootSmall.value) || rootTab.value == kTabHifz;
+        small.value = !_wholeFor.contains(top) && (_smallFor.contains(top) || (_stack.length == 2 && rootSmall.value) || rootTab.value == kTabHifz);
       } else if (_stack.length <= 1 && !_leftPinned) {
         rootSmall.value = small.value;
       }
       show.value = v;
     } else if (v && moved) {
       // over the pages of «سمّع» the section's own places stay in the bar, however deep the page
-      small.value = _smallFor.contains(top) || rootTab.value == kTabHifz;
+      small.value = !_wholeFor.contains(top) && (_smallFor.contains(top) || rootTab.value == kTabHifz);
     }
   }
 
@@ -2824,6 +2855,7 @@ class BarRoutes extends NavigatorObserver {
     _stack.remove(route);
     _away.remove(route);
     _smallFor.remove(route);
+    _wholeFor.remove(route);
     // back at the main sections: the bar stays as it is, in its place, until the page has gone; only
     // then does it give way to the sections' own bar, which stands in the same place in the same shape
     // and a sheet that goes down over an opened page: the bar comes back when the sheet has gone, not over it on its way
@@ -2855,6 +2887,7 @@ class BarRoutes extends NavigatorObserver {
     _stack.remove(route);
     _away.remove(route);
     _smallFor.remove(route);
+    _wholeFor.remove(route);
     _later();
   }
 

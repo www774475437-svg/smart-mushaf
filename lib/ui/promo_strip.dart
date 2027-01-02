@@ -364,7 +364,8 @@ mixin StripCards<T extends StatefulWidget> on State<T> {
       case 'kalima':
         _go(const KalimaScreen());
       case 'umrah':
-        _go(const UmrahScreen());
+        // as the bar opens it: one page of it, with the bar whole
+        onUmrahTab != null ? onUmrahTab!() : _go(const UmrahScreen());
       case 'prayer':
         _go(const PrayerScreen());
       case 'khatma':
@@ -425,7 +426,7 @@ mixin StripCards<T extends StatefulWidget> on State<T> {
       case 'main':
         if (all ? ad.title.trim().isEmpty : !ad.shown) return null;
         final note = !ad.umrah || ad.daysLeft == null ? '' : (ad.daysLeft! > 0 ? '${tr('بقي')} ${ar(ad.daysLeft!)} ${tr('يومًا')}' : tr('انتهت المسابقة'));
-        return _Card(id, ad.title, ad.text, ad.button.isEmpty ? tr('التفاصيل') : ad.button, note, () => ad.umrah ? _go(const UmrahScreen()) : _link(ad.link.trim()),
+        return _Card(id, ad.title, ad.text, ad.button.isEmpty ? tr('التفاصيل') : ad.button, note, () => ad.umrah ? (onUmrahTab != null ? onUmrahTab!() : _go(const UmrahScreen())) : _link(ad.link.trim()),
             kaaba: ad.umrah, art: ad.umrah ? null : const StripArt('bell'));
       case 'harvest':
         if (!Harvest.season) return null;

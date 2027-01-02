@@ -14,6 +14,9 @@ class NewVer {
 
   static final ValueNotifier<bool> has = ValueNotifier<bool>(false);
 
+  /// The number of the version the store holds, where the store tells it (the App Store does); else empty.
+  static String store = '';
+
   /// The store answered in this opening of the app.
   static bool asked = false;
   static const _mine = String.fromEnvironment('VER', defaultValue: '');
@@ -32,7 +35,9 @@ class NewVer {
         final l = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['results'];
         if (l is! List || l.isEmpty) return;
         asked = true;
-        has.value = newer('${(l.first as Map)['version'] ?? ''}', _mine);
+        final v = '${(l.first as Map)['version'] ?? ''}'.trim();
+        if (newer(v, _mine)) store = v;
+        has.value = newer(v, _mine);
       }
     } catch (_) {}
   }

@@ -1,15 +1,18 @@
-import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
+import 'package:flutter/material.dart' hide Icon, MaterialPageRoute, showModalBottomSheet;
 import 'package:flutter/services.dart';
 
+import '../data/news.dart';
 import '../services/cloud.dart';
 import '../services/new_ver.dart';
 import '../services/notices.dart';
 import '../services/promo.dart';
 import '../services/settings.dart';
+import 'ask_acts.dart';
 import 'browse_kit.dart';
 import 'common.dart';
 import 'durar_forum.dart' show DmScreen;
 import 'durar_more.dart' show NotifScreen;
+import 'glass_sheet.dart';
 import 'page_route.dart';
 import 'promo_strip.dart' show StripCards, kStripTo;
 
@@ -31,6 +34,7 @@ const List<(String, String)> kNoticeKinds = [('ann', 'إعلان'), ('fix', 'إ�
       'reciter' => (Sf.record_voice_over_rounded, const Color(0xFF8A5E24)),
       'live' => (Sf.groups_rounded, const Color(0xFF7A4B9A)),
       'new' => (Sf.lightbulb_outline_rounded, const Color(0xFFE08A1E)),
+      'ver' => (Sf.verified_rounded, const Color(0xFF8A5E24)),
       _ => (Sf.campaign_rounded, const Color(0xFFD2554B)),
     };
 
@@ -105,7 +109,61 @@ class _NoticesScreenState extends State<NoticesScreen> with StripCards {
     s.start().then((_) => s.refresh(force: true)).then((_) => mounted ? s.look() : null);
   }
 
+  /// Where a thing that was added is: one of the places «اسأل تبيان» opens, or what the strip's cards open.
+  void _goTo(String to) => to.startsWith('go:') ? AskActs.open(context, to.substring(3)) : openTo(to);
+
+  /// What a version added, each thing with the way to its place.
+  void _version(String v) {
+    final items = s.newsIn(v).reversed.toList();
+    if (items.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+              child: Text('${tr('الجديد في الإصدار')} $v', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            ),
+            for (final n in items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: SoftCard(
+                  radius: 20,
+                  padding: const EdgeInsets.fromLTRB(13, 12, 12, 12),
+                  onTap: n.to.isEmpty
+                      ? null
+                      : () {
+                          Navigator.of(ctx).pop();
+                          _goTo(n.to);
+                        },
+                  child: Row(children: [
+                    const TintSquare(Sf.lightbulb_outline_rounded, Color(0xFFE08A1E), size: 40, full: true),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr(n.title), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.5)),
+                        Text(tr(n.text), style: TextStyle(fontSize: 13.5, height: 1.65, color: softInk(ctx))),
+                      ]),
+                    ),
+                    if (n.to.isNotEmpty) ...[const SizedBox(width: 6), FwdIcon(size: 18, color: softInk(ctx))],
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   void _open(Notice n) {
+    if (n.to.startsWith('ver:')) return _version(n.to.substring(4));
+    if (n.to.startsWith('go:')) return _goTo(n.to);
     switch (n.to) {
       case '':
         break;

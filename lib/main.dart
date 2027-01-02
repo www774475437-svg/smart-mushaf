@@ -88,7 +88,10 @@ void bindUmrahTab() {
       if (r is ModalRoute && r.isCurrent) pageToTop(r.subtreeContext);
       return;
     }
-    BarRoutes.navKey.currentState?.push(_SectionRoute(builder: (_) => const _SectionFade(child: UmrahScreen(section: true)))..pageName = 'UmrahScreen');
+    final r = _SectionRoute<void>(builder: (_) => const _SectionFade(child: UmrahScreen(section: true)))..pageName = 'UmrahScreen';
+    // the bar stands whole as it opens
+    BarRoutes.I.wholeFor(r);
+    BarRoutes.navKey.currentState?.push(r);
   };
 }
 
@@ -520,7 +523,8 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     }
     // «المقرأة» is a page of «سمّع» while it is out of the bar: it opens over the sections, with its way back
     if (i == kTabMajlis && !kMajlisInBar) {
-      if (kMajlisOn) _go(const MajlisScreen());
+      // one of it alone: a second press while it is opening adds no second page
+      if (kMajlisOn) toMajlisPage(Navigator.of(context), () => MaterialPageRoute<void>(builder: (_) => const MajlisScreen()));
       return;
     }
     if (i == kTabSettings) _beforeSettings = _i;
@@ -798,7 +802,7 @@ class _WithBar extends StatelessWidget {
     final b = BarRoutes.I;
     if (!b.show.value || n.metrics.axis != Axis.vertical || !AppSettings.I.navShrink) return false;
     // over the pages of «سمّع» the section's own places stay in the bar: scrolling does not open the app's bar there
-    if (rootTab.value == kTabHifz && !b.topSolo) {
+    if (rootTab.value == kTabHifz && !b.topSolo && !b.topWhole) {
       if (!b.small.value && n.direction == ScrollDirection.reverse) b.small.value = true;
       return false;
     }
@@ -886,7 +890,7 @@ class _WithBar extends StatelessWidget {
                                       } else if (tab == kTabHifz) {
                                         // over a page of «سمّع» the app's bar opens for a while, then the section's own comes back
                                         Future.delayed(const Duration(seconds: 6), () {
-                                          if (b.show.value && rootTab.value == kTabHifz) b.small.value = true;
+                                          if (b.show.value && rootTab.value == kTabHifz && !b.topWhole) b.small.value = true;
                                         });
                                       }
                                     },
@@ -894,7 +898,11 @@ class _WithBar extends StatelessWidget {
                                     // a press goes back to the section, on that page of it
                                     onSub: tab == kTabHifz && !solo
                                         ? (i) {
-                                            if (i >= kHifzPages) return b.toTab(kTabMajlis);
+                                            if (i >= kHifzPages) {
+                                              final nav = BarRoutes.navKey.currentState;
+                                              if (nav != null) toMajlisPage(nav, () => MaterialPageRoute<void>(builder: (_) => const MajlisScreen()));
+                                              return;
+                                            }
                                             hifzTab.value = i;
                                             BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
                                           }

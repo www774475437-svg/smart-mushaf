@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
@@ -114,10 +115,37 @@ class _MajlisScreenState extends State<MajlisScreen> {
   int branch = 0;
   MajlisStore get st => MajlisStore.I;
 
+  // how many of these are open as a page over the sections (the one that stands among the sections themselves, kept
+  // there out of sight, is not counted: it is no opened page)
+  static int _shown = 0;
+  Route<dynamic>? _route;
+
   @override
   void initState() {
     super.initState();
     st.load().then((_) => syncMajlisReminders());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_route != null) return;
+    final r = ModalRoute.of(context);
+    if (r == null || r.isFirst) return;
+    _route = r;
+    majlisRoute = r;
+    _shown++;
+    scheduleMicrotask(() => majlisOpen.value = _shown > 0);
+  }
+
+  @override
+  void dispose() {
+    if (_route != null) {
+      _shown--;
+      if (identical(majlisRoute, _route)) majlisRoute = null;
+      scheduleMicrotask(() => majlisOpen.value = _shown > 0);
+    }
+    super.dispose();
   }
 
   void _go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
