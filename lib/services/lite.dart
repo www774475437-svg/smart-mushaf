@@ -122,6 +122,9 @@ class Lite {
     } catch (_) {}
   }
 
+  /// The section in sight, by its name.
+  static String tabName() => _tabName();
+
   static String _tabName() {
     const names = {kTabBrowse: 'تصفح', kTabListen: 'استمع', kTabMajlis: 'المقرأة', kTabLibrary: 'المكتبة', kTabSettings: 'الإعدادات', kTabMushaf: 'المصحف', kTabDurar: 'درر', kTabHifz: 'سمّع'};
     final n = names[rootTab.value];

@@ -9,6 +9,8 @@ import '../services/durar_store.dart';
 import '../services/kalima.dart';
 import '../services/kids.dart' show kKidsOn;
 import '../services/promo.dart';
+import '../services/rate_ask.dart';
+import '../services/new_ver.dart';
 import '../services/support.dart';
 import '../services/use_time.dart';
 import 'adhkar.dart';
@@ -157,6 +159,19 @@ class StripArt extends StatelessWidget {
             Image.asset('assets/kalima/title_b.png', height: 13, color: const Color(0xFFF6F3EC), filterQuality: FilterQuality.medium),
           ]),
         ));
+      case 'stars':
+        // five stars in the gold of the settings' own card, the middle one the largest
+        const sizes = [15.0, 19.0, 24.0, 19.0, 15.0];
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (final z in sizes)
+              Padding(
+                padding: EdgeInsets.only(bottom: (24 - z) * 0.1),
+                child: Icon(Sf.star_rounded, size: z, color: const Color(0xFFF2B01E), shadows: const [Shadow(color: Color(0x553A2C14), blurRadius: 3, offset: Offset(0, 1.5))]),
+              ),
+          ]),
+        );
       case 'samme':
         // a small card in the colour of reciting, the microphone on it and the voice beside it
         return _lift(Container(
@@ -439,6 +454,11 @@ mixin StripCards<T extends StatefulWidget> on State<T> {
         // everything the app does, on a page of its own inside the app (asked 2027-01-01: in the strip, «حتى يستطيع
         // الناس يدخلوا المميزات»)
         return _Card(id, tr('مميزات التطبيق'), tr('كل ما في التطبيق في صفحة واحدة: الجديد والقديم، وتفتح كل ميزة من مكانها.'), tr('تصفّحها'), tr('جديد'), () => _go(const FeaturesScreen()), art: const StripArt('features'));
+      case 'rate':
+        // «قيّم التطبيق» (asked 2027-01-02): five stars, and a press goes straight to the app's page in the store, where
+        // he chooses his own stars. Not for one who has only just come, nor in the children's road.
+        if (!all && !RateAsk.settled) return null;
+        return _Card(id, tr('قيّم التطبيق لانتشاره'), tr('تقييمك يوصل المصحف إلى غيرك. جزاك الله خيرًا.'), tr('قيّم الآن'), '', () => NewVer.open(rate: true), art: const StripArt('stars'), artWidth: 96);
       case 'durra':
         if (!kDurarOn) return null;
         final d = quoteOfDay();

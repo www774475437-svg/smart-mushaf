@@ -99,7 +99,14 @@ List<(int, String)> _findPages((List<String>, String, int) a) {
   return out;
 }
 
-Map<String, dynamic> _decode(Uint8List b) => jsonDecode(utf8.decode(GZipDecoder().decodeBytes(b))) as Map<String, dynamic>;
+/// Opened away from the page (in compute): unpacked, read, and its pages cleaned of their source's marks there too.
+/// The cleaning of a long book's thousands of pages used to run on the page itself after the reading, and held a weak
+/// phone still for seconds as the book opened (told among the faults as «تجمّد» in KitabScreen, 2027-01-02).
+Map<String, dynamic> _decode(Uint8List b) {
+  final m = jsonDecode(utf8.decode(GZipDecoder().decodeBytes(b))) as Map<String, dynamic>;
+  m['p'] = [for (final x in m['p'] as List) bookPlain('$x')];
+  return m;
+}
 
 final _bookImg = RegExp(r"\|?<img\b[^>]*>\|?");
 final _bookTag = RegExp(r"</?(?:span|a|p|hadeeth)\b[^>]*>|<hadeeth-\d+>");
@@ -127,6 +134,11 @@ class Kutub extends ChangeNotifier {
   Set<String> have = {};
   final Map<String, double> busy = {};
   final Map<String, Kitab> _open = {};
+  String _last = '';
+
+  /// The phone's memory is short: the books opened before the last one are let go (a long book is many megabytes
+  /// once read), and are read again from their files when opened.
+  void letGo() => _open.removeWhere((k, _) => k != _last);
   final Map<String, Uint8List> _web = {};
   bool loading = false;
   String? error;
@@ -294,6 +306,7 @@ class Kutub extends ChangeNotifier {
     }
     final moved = kKitabMoved[id];
     if (moved != null && !have.contains(id)) return open(moved);
+    _last = id;
     final hit = _open[id];
     if (hit != null) return hit;
     Uint8List? b;
@@ -313,7 +326,7 @@ class Kutub extends ChangeNotifier {
       '${m['t']}',
       '${m['a']}',
       '${m['info'] ?? ''}',
-      [for (final x in m['p'] as List) bookPlain('$x')],
+      List<String>.from(m['p'] as List),
       List<String>.from(m['v'] as List? ?? const []),
       [for (final h in (m['h'] as List)) ('${(h as List)[0]}', (h[1] as num).toInt(), (h[2] as num).toInt())],
     );

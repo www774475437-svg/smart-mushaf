@@ -60,6 +60,7 @@ import 'services/say.dart';
 import 'services/storage_map.dart';
 import 'services/shake.dart';
 import 'services/err_log.dart';
+import 'data/kutub.dart' show Kutub;
 import 'ui/site_gate.dart';
 import 'ui/umrah.dart';
 import 'services/umrah_pts.dart';
@@ -442,6 +443,8 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // a phone the parent locked on the children's road opens on it
       RateAsk.child = () => KidsStore.I.locked;
+      ErrLog.section = Lite.tabName;
+      if (!ErrLog.onTight.contains(Kutub.I.letGo)) ErrLog.onTight.add(Kutub.I.letGo);
       KidsStore.I.load().then((_) {
         if (mounted) openKidsIfLocked(context);
       });

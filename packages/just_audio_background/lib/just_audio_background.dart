@@ -132,9 +132,72 @@ class _JustAudioBackgroundPlugin extends JustAudioPlatform {
     bool preloadArtwork = false,
     Map<String, dynamic>? androidBrowsableRootExtras,
   }) async {
-    _platform = JustAudioPlatform.instance;
-    JustAudioPlatform.instance = _JustAudioBackgroundPlugin();
-    _audioHandler = await AudioService.init(
+    // Added for «تبيان القرآن»: on a phone where the service does not rise the first time (an IKU T5 with
+    // Android 12 told it so), it is raised again when the player is first needed, and where it still does not
+    // rise the sound plays by the plain player, without the controls of the locked screen, instead of not at all.
+    if (JustAudioPlatform.instance is! _JustAudioBackgroundPlugin) {
+      _platform = JustAudioPlatform.instance;
+      JustAudioPlatform.instance = _JustAudioBackgroundPlugin();
+    }
+    _raise = () async {
+      _audioHandler = await _serve(
+        androidResumeOnClick: androidResumeOnClick,
+        androidNotificationChannelId: androidNotificationChannelId,
+        androidNotificationChannelName: androidNotificationChannelName,
+        androidNotificationChannelDescription: androidNotificationChannelDescription,
+        notificationColor: notificationColor,
+        androidNotificationIcon: androidNotificationIcon,
+        androidShowNotificationBadge: androidShowNotificationBadge,
+        androidNotificationClickStartsActivity: androidNotificationClickStartsActivity,
+        androidNotificationOngoing: androidNotificationOngoing,
+        androidStopForegroundOnPause: androidStopForegroundOnPause,
+        artDownscaleWidth: artDownscaleWidth,
+        artDownscaleHeight: artDownscaleHeight,
+        fastForwardInterval: fastForwardInterval,
+        rewindInterval: rewindInterval,
+        preloadArtwork: preloadArtwork,
+        androidBrowsableRootExtras: androidBrowsableRootExtras,
+      );
+      _ready = true;
+    };
+    await (_raising ??= _raise!().whenComplete(() => _raising = null));
+  }
+
+  static bool _ready = false;
+  static Future<void> Function()? _raise;
+  static Future<void>? _raising;
+
+  /// Raises the service where it has not risen yet; true when it stands.
+  static Future<bool> ensure() async {
+    if (_ready) return true;
+    final r = _raise;
+    if (r == null) return false;
+    try {
+      // the raising at the app's opening may still be on its way: it is waited for, not begun a second time
+      await (_raising ??= r().whenComplete(() => _raising = null)).timeout(const Duration(seconds: 8));
+    } catch (_) {}
+    return _ready;
+  }
+
+  static Future<SwitchAudioHandler> _serve({
+    bool androidResumeOnClick = true,
+    String? androidNotificationChannelId,
+    String androidNotificationChannelName = 'Notifications',
+    String? androidNotificationChannelDescription,
+    Color? notificationColor,
+    String androidNotificationIcon = 'mipmap/ic_launcher',
+    bool androidShowNotificationBadge = false,
+    bool androidNotificationClickStartsActivity = true,
+    bool androidNotificationOngoing = false,
+    bool androidStopForegroundOnPause = true,
+    int? artDownscaleWidth,
+    int? artDownscaleHeight,
+    Duration fastForwardInterval = const Duration(seconds: 10),
+    Duration rewindInterval = const Duration(seconds: 10),
+    bool preloadArtwork = false,
+    Map<String, dynamic>? androidBrowsableRootExtras,
+  }) async {
+    return await AudioService.init(
       builder: () => _AppHandler(),
       config: AudioServiceConfig(
         androidResumeOnClick: androidResumeOnClick,
@@ -166,20 +229,30 @@ class _JustAudioBackgroundPlugin extends JustAudioPlatform {
 
   @override
   Future<AudioPlayerPlatform> init(InitRequest request) async {
+    // the service did not rise, and does not rise now: the plain player, so that the sound is still heard
+    if (!_ready && !await ensure()) {
+      _plain.add(request.id);
+      return _platform.init(request);
+    }
     if (_playerId != null) {
       throw PlatformException(
         code: "error",
         message: "just_audio_background supports only a single player instance",
       );
     }
+    // made first, and named only once it stands: a making that fails must not leave the name taken
+    final made = _player ??= _JustAudioPlayer(initRequest: request);
     _playerId = request.id;
-    _player ??= _JustAudioPlayer(initRequest: request);
-    return _player!;
+    return made;
   }
+
+  /// The players handed to the plain platform, by their names.
+  final Set<String> _plain = {};
 
   @override
   Future<DisposePlayerResponse> disposePlayer(
       DisposePlayerRequest request) async {
+    if (_plain.remove(request.id)) return _platform.disposePlayer(request);
     if (request.id == _playerId) {
       _playerId = null;
       final player = _player;

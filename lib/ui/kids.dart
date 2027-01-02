@@ -2214,7 +2214,14 @@ class _KidsLessonState extends State<KidsLesson> {
                 ? null
                 : Text(tr(_right ? 'أحسنت' : (_exam ? 'الصواب بالأخضر' : 'حاول مرة أخرى')), style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.4, color: _right ? _kGreen : _kRed)),
           ),
-          _nextBar(label: 'تأكيد', on: _chosen != null, onTap: () => _pick(_chosen!)),
+          _nextBar(
+              label: 'تأكيد',
+              on: _chosen != null,
+              // a second press as the first is being taken finds nothing chosen any more
+              onTap: () {
+                final c = _chosen;
+                if (c != null) _pick(c);
+              }),
         ]);
       case 'say':
         final long = s.show.length == 1 && s.show.first.length > 9;

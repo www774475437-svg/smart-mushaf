@@ -50,7 +50,7 @@ class AskKeyScreen extends StatefulWidget {
 
 class _AskKeyScreenState extends State<AskKeyScreen> with WidgetsBindingObserver {
   final _c = TextEditingController();
-  bool _busy = false, _typing = false, _went = false, _back = false, _more = false;
+  bool _busy = false, _went = false, _back = false, _more = false;
   String _err = '';
 
   @override
@@ -195,16 +195,12 @@ class _AskKeyScreenState extends State<AskKeyScreen> with WidgetsBindingObserver
                           padding: const EdgeInsets.only(top: 10),
                           child: Text(_why(_err), style: const TextStyle(fontSize: 13.5, height: 1.6, fontWeight: FontWeight.w600, color: Color(0xFFD8452F))),
                         ),
-                      if (!_typing)
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton(
-                            onPressed: _busy ? null : () => setState(() => _typing = true),
-                            child: Text(tr('أو اكتبه بيدك'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: tone)),
-                          ),
-                        )
-                      else ...[
-                        const SizedBox(height: 10),
+                      // the place of writing it by hand stands open from the start, so he sees where to write (asked 2027-01-02)
+                      ...[
+                        Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 6),
+                          child: Text(tr('أو اكتبه بيدك'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: tone)),
+                        ),
                         TextField(
                           controller: _c,
                           obscureText: true,

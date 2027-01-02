@@ -17,6 +17,7 @@ import '../data/topics.dart';
 import '../demo.dart';
 import '../services/ask.dart';
 import '../services/audio.dart';
+import '../services/err_log.dart';
 import '../services/offline_asr.dart';
 import '../services/recite_ear.dart';
 import '../services/recite_matcher.dart';
@@ -158,19 +159,24 @@ class _SearchScreenState extends State<SearchScreen> {
       // one after another, with a breath between them: all at once they held a weak phone still for seconds as
       // the page opened (the faults of 2027-01-01)
       () async {
-        for (final bring in <Future<void> Function()>[
-          () async => Gharib.I.easeSearch(),
-          () async => Topics.I.load(),
-          () async => Kutub.I.load(),
-          () async => AdhkarData.I.load(),
-          () async => kKalimaOn ? KalimaStore.I.load() : null,
-          () async => Reciters.I.loadTimed(),
+        // the first of them waits until the page has opened and settled: on a weak phone they held it still as it
+        // came in (told again from 2027.1.20). Each is named while it runs, so a hang says which one held the page
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+        for (final (name, bring) in <(String, Future<void> Function())>[
+          ('gharib', () async => Gharib.I.easeSearch()),
+          ('topics', () async => Topics.I.load()),
+          ('kutub', () async => Kutub.I.load()),
+          ('adhkar', () async => AdhkarData.I.load()),
+          ('kalima', () async => kKalimaOn ? KalimaStore.I.load() : null),
+          ('timed', () async => Reciters.I.loadTimed()),
         ]) {
           if (!mounted) return;
+          ErrLog.busy = 'بحث:$name';
           try {
             await bring();
           } catch (_) {}
-          await Future<void>.delayed(const Duration(milliseconds: 60));
+          ErrLog.busy = '';
+          await Future<void>.delayed(const Duration(milliseconds: 120));
         }
       }();
     });

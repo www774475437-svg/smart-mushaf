@@ -104,7 +104,11 @@ String _triesText(int a) => a <= 1 ? 'من المحاولة الأولى' : (a =
 Future<void> startArena(BuildContext context) async {
   final page = arenaPage();
   final before = DateTime.now().millisecondsSinceEpoch;
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true, onePage: true)));
+  // «أعد المحاولة» is pressed on a sheet that may outlive what opened it (a card of the strip that has turned
+  // away; a fault told of it on 2027-01-02): then the way is the app's own, so the press still begins
+  final nav = context.mounted ? Navigator.of(context) : BarRoutes.navKey.currentState;
+  if (nav == null) return;
+  await nav.push(MaterialPageRoute(builder: (_) => TasmeeScreen(page: page, autoStart: true, onePage: true)));
   final r = TasmeeScreen.lastResult;
   if (r == null || r.$3 < before || r.$1 + r.$2 == 0) return;
   final all = TasmeeScreen.lastWords > r.$1 + r.$2 ? TasmeeScreen.lastWords : r.$1 + r.$2;
@@ -125,7 +129,10 @@ Future<void> startArena(BuildContext context) async {
       }
     }
   }
-  if (!context.mounted) return;
+  if (!context.mounted) {
+    if (!nav.mounted) return;
+    context = nav.context;
+  }
   final pass = pct >= kArenaPass;
   final top = Cloud.I.arenaTop;
   final rank = top.indexWhere((e) => e['u'] == Cloud.I.uid) + 1;

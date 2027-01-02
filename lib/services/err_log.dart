@@ -104,12 +104,26 @@ class ErrLog with WidgetsBindingObserver {
   @override
   void didHaveMemoryPressure() {
     _p?.setInt('errMem', DateTime.now().millisecondsSinceEpoch);
+    // what the app keeps ready and can bring again is let go, before the phone shuts the app for its memory
+    for (final f in [...onTight]) {
+      try {
+        f();
+      } catch (_) {}
+    }
   }
+
+  /// Called when the phone says its memory is short: each lets go of what it can bring again.
+  static final List<VoidCallback> onTight = [];
 
   /// The app's own clock, looked at once a second: where a second took more than five while the app was in
   /// sight, the app had hung, and no reader could touch anything. Told with the page it was on (twice in an
   /// opening at most), and kept, so an ending that follows it is known for what it was.
   static int _beatAt = 0, _hangs = 0;
+  static final int _born = DateTime.now().millisecondsSinceEpoch;
+
+  /// What the app is busy bringing now (a name in the code), said beside a hang; and the section in sight.
+  static String busy = '';
+  static String Function()? section;
   static bool _wasUp = false;
   static void _watchHangs() {
     Timer.periodic(const Duration(seconds: 1), (_) {
@@ -120,7 +134,9 @@ class ErrLog with WidgetsBindingObserver {
       if (_beatAt > 0 && up && _wasUp && gap > 5000 && gap < 120000 && _hangs < 2) {
         _hangs++;
         _p?.setInt('errHang', now);
-        note('تجمّد التطبيق لحظات', null, more: '${gap ~/ 1000} ث');
+        // with what the app was busy with, where that is known, and how long after it opened: so the one who mends
+        // knows what held it
+        note('تجمّد التطبيق لحظات', null, more: ['${gap ~/ 1000} ث', if (busy.isNotEmpty) busy, if (section != null && where.isEmpty) section!(), 'بعد ${((now - _born) ~/ 1000).clamp(0, 99999)} ث من الفتح'].join(' • '));
       }
       _beatAt = now;
       _wasUp = up;
@@ -258,7 +274,11 @@ class ErrLog with WidgetsBindingObserver {
   /// version still tells of a fault that is mended ([_mended]), or of the drawing's lag. What comes from the versions
   /// after it, or is new, stays. (The going-over before it was the same morning, for 2027.1.1 and before; and on
   /// 2026-12-30, for 2026.12.90 and before.)
-  static const _until = 1798815574485;
+  ///
+  /// Gone over a third time on 2027-01-02 (the 93 papers, read in the Firebase console), told by 2027.1.20 or a version
+  /// before it: the thirteen grave ones were read to their lines with the builds' own tables and mended (see
+  /// [_mended]); the hangs now say what held the app; and the lag of the drawing begins anew with the version after.
+  static const _until = 1798903600000;
   static const _mended = {
     'e18d43196', 'eebe4c9dd', 'e658b3dec', 'edb754038', 'eec356acd', 'e23f40735', 'e93e4823b', 'e5c512c79', 'ec148f042', 'eac67a7cb', 'eec903cdd', 'e6bab8169',
     'eeed550d8', 'eb69bdfec',
@@ -268,11 +288,16 @@ class ErrLog with WidgetsBindingObserver {
     // listens with one model and keeps fewer pictures), the search page that held a weak phone still as it opened,
     // and «اسأل تبيان» on a phone with no internet
     'ead6ffb37', 'eb7dc1b2c', 'e77d513e2', 'eb5ff8d14',
+    // 2027-01-02: «أعد المحاولة» in the arena from a card that had turned away (e33917e17); «تأكيد» pressed twice in
+    // the children's road (e54e10b3d); the player on a phone where the service of the background did not rise, which
+    // then could not sound at all (e0b89c767, ec92a657d, eeab9b84d); the ayah after the last, from 2026.12.95
+    // (e5ab571c4, eca18dd6f); and a long book that held the page still as it opened (e04c3fb25)
+    'e33917e17', 'e54e10b3d', 'e0b89c767', 'ec92a657d', 'eeab9b84d', 'e5ab571c4', 'eca18dd6f', 'e04c3fb25',
   };
   static bool _over(String id, Map<String, dynamic> x) => over(id, '${x['v'] ?? ''}', (x['at'] as num?)?.toInt() ?? 0, '${x['m'] ?? ''}');
   static bool over(String id, String ver, int at, String m) {
     final p = ver.split('.').map(int.tryParse).toList();
-    final old = p.length != 3 || p.contains(null) || p[0]! * 10000 + p[1]! * 100 + p[2]! <= 2027 * 10000 + 1 * 100 + 5;
+    final old = p.length != 3 || p.contains(null) || p[0]! * 10000 + p[1]! * 100 + p[2]! <= 2027 * 10000 + 1 * 100 + 20;
     // a phone whose clock runs ahead says a later hour than it is: its lag goes with the rest
     return old && (at <= _until || _mended.contains(id) || m.startsWith('تأخر الرسم'));
   }
