@@ -435,6 +435,16 @@ class MajlisCloud extends ChangeNotifier {
     }
   }
 
+  /// The order of the bar of «سمّع» for every phone («0,1,3»: the pages shown, in their order).
+  Future<bool> setSamme(String order) async {
+    try {
+      await _db.collection('config').doc('majlis').set({'samme': order}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> setPrice(double v) => _db.collection('config').doc('majlis').set({'price': v == v.roundToDouble() ? v.round() : v}, SetOptions(merge: true));
   Future<void> setSoloPrice(double v) => _db.collection('config').doc('majlis').set({'price1': v == v.roundToDouble() ? v.round() : v}, SetOptions(merge: true));
   Future<void> setTiers(List<double> v) => _db.collection('config').doc('majlis').set({'tiers': v}, SetOptions(merge: true));

@@ -8,6 +8,7 @@ import '../data/surah_names.dart';
 import '../services/hifz_store.dart';
 import '../services/majlis_cloud.dart';
 import '../services/majlis_store.dart';
+import 'majlis.dart' show MajlisScreen;
 import '../services/mistake_clips.dart';
 import '../services/notify.dart';
 import '../services/offline_asr.dart';
@@ -62,6 +63,8 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
 
   /// «أخطائي»: which kind of mistake is shown, 0 for all of them.
   int _slipKind = 0;
+
+  bool _majlisSeen = false;
 
   @override
   void initState() {
@@ -401,10 +404,21 @@ class _HifzScreenState extends State<HifzScreen> with SingleTickerProviderStateM
       body: SafeArea(
         bottom: false,
         child: ListenableBuilder(
-          listenable: Listenable.merge([HifzStore.I, UserStore.I, AppSettings.I, MistakeClips.I, majlisVisible, barExtra]),
+          listenable: Listenable.merge([HifzStore.I, UserStore.I, AppSettings.I, MistakeClips.I, majlisVisible, barExtra, hifzOrder]),
           builder: (context, _) {
-            final i = hifzTab.value.clamp(0, kHifzPages - 1);
-            final pages = [_recite(context), _tests(context), _mistakes(context)];
+            // «المقرأة» is the fourth page while it has a place in this bar; a page the developer took out of the bar
+            // is not opened from a place kept from before
+            final on = hifzShown;
+            final i = on.contains(hifzTab.value) ? hifzTab.value : on.first;
+            final withMajlis = on.contains(kHifzMajlis);
+            // it is made the first time it is opened, and kept after
+            if (i == kHifzMajlis) _majlisSeen = true;
+            final pages = [
+              _recite(context),
+              _tests(context),
+              _mistakes(context),
+              if (withMajlis) _majlisSeen ? MajlisScreen(inSamme: true, acts: _acts(context)) : const SizedBox.shrink(),
+            ];
             // only the page shown moves and takes part in the top marks' flight, as among the app's own sections
             return FadeTransition(
               opacity: _fade,
@@ -1646,6 +1660,21 @@ class _BarDevScreenState extends State<BarDevScreen> {
     setState(() => _busy = false);
   }
 
+  /// A new order of the bar of «سمّع»: here at once, then for everyone; not written, it goes back.
+  Future<void> _order(List<int> l) async {
+    if (_busy) return;
+    final was = hifzOrder.value;
+    setState(() => _busy = true);
+    MajlisStore.I.setSamme(l);
+    final ok = await MajlisCloud.I.setSamme(hifzOrderText(l));
+    if (!mounted) return;
+    if (!ok) {
+      MajlisStore.I.setSamme(was);
+      toast(context, tr('تعذّر الحفظ. تأكد من الإنترنت ومن دخولك بحساب المطوّر.'));
+    }
+    setState(() => _busy = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final soft = softInk(context);
@@ -1690,9 +1719,45 @@ class _BarDevScreenState extends State<BarDevScreen> {
                 value: v.$1,
                 onChanged: _busy ? null : (x) => _set(majlis: x),
                 title: Text(tr('المقرأة'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
-                subtitle: Text(tr('وهي مخفية من الشريط تبقى بطاقةً داخل صفحة «سمّع»، فلا يفقدها أحد.'), style: const TextStyle(fontSize: 12.5, height: 1.6)),
+                subtitle: Text(tr('وهي خارج شريط التطبيق تبقى صفحةً في شريط «سمّع»، فلا يفقدها أحد.'), style: const TextStyle(fontSize: 12.5, height: 1.6)),
               ),
             ]),
+            // the bar of «سمّع»: its places in his order, and what he takes out of it (asked 2027-01-02)
+            ValueListenableBuilder<List<int>>(
+              valueListenable: hifzOrder,
+              builder: (context, order, _) {
+                final out = [for (var i = 1; i < kHifzTabs.length; i++) if (!order.contains(i)) i];
+                Widget arrow(IconData icon, String tip, VoidCallback? go) => IconButton(
+                    tooltip: tip, visualDensity: VisualDensity.compact, onPressed: _busy ? null : go, icon: Icon(icon, size: 22, color: go == null ? soft.withValues(alpha: 0.35) : brownOf(context)));
+                return GroupCard(title: tr('شريط «سمّع»'), children: [
+                  for (var k = 0; k < order.length; k++)
+                    ListTile(
+                      leading: Icon(kHifzTabs[order[k]].$1, color: kHifzTabs[order[k]].$3),
+                      title: Text(tr(kHifzTabs[order[k]].$2), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                      subtitle: order[k] == kHifzMajlis && (v.$1 || !kMajlisOn)
+                          ? Text(tr(v.$1 ? 'هي الآن في شريط التطبيق، فلا تظهر هنا حتى تخرجها منه.' : 'مخفية الآن عن الجميع من خانة المقرأة.'), style: const TextStyle(fontSize: 12.5, height: 1.6))
+                          : null,
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        arrow(Sf.keyboard_arrow_up_rounded, tr('قدّمها'), k == 0 ? null : () => _order([...order]..insert(k - 1, order[k])..removeAt(k + 1))),
+                        arrow(Sf.keyboard_arrow_down_rounded, tr('أخّرها'), k == order.length - 1 ? null : () => _order([...order]..insert(k + 2, order[k])..removeAt(k))),
+                        if (order[k] != 0) arrow(Sf.visibility_off_outlined, tr('أخفِها من الشريط'), () => _order([...order]..removeAt(k))),
+                      ]),
+                    ),
+                  for (final i in out)
+                    ListTile(
+                      leading: Icon(kHifzTabs[i].$1, color: soft),
+                      title: Text(tr(kHifzTabs[i].$2), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5, color: soft)),
+                      subtitle: Text(tr('مخفية من الشريط. لم يُحذف منها شيء.'), style: const TextStyle(fontSize: 12.5, height: 1.6)),
+                      trailing: TextButton(onPressed: _busy ? null : () => _order([...order, i]), child: Text(tr('أظهرها'), style: const TextStyle(fontWeight: FontWeight.w800))),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: Text(tr('الترتيب والإخفاء يسريان عند الجميع حين يفتحون التطبيق. «تسميع» لا تُخفى، والمخفية تبقى كما هي وتعود متى أظهرتها.'),
+                        style: TextStyle(fontSize: 12.5, height: 1.7, color: soft)),
+                  ),
+                ]);
+              },
+            ),
             GroupCard(title: tr('نماذج التسميع'), children: [
               ListenableBuilder(
                 listenable: PromoStore.I,

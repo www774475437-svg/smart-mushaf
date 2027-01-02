@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../ui/common.dart' show barExtra;
+import '../ui/common.dart' show barExtra, hifzOrder, hifzOrderOf, hifzOrderText;
 
 /// Whether the «المقرأة» tab shows in the bottom bar on this phone.
 final ValueNotifier<bool> majlisVisible = ValueNotifier(true);
@@ -346,6 +346,7 @@ class MajlisStore extends ChangeNotifier {
     rulesOk = p.getBool('majlisRules') ?? false;
     remoteOn = p.getBool('majlisRemote') ?? true;
     barExtra.value = (p.getBool('barMajlis') ?? false, p.getBool('barPrizes') ?? true);
+    hifzOrder.value = hifzOrderOf(p.getString('sammeBar'));
     try {
       blocks = _maps(jsonDecode(p.getString('majlisBlocks') ?? '[]'));
     } catch (_) {}
@@ -407,6 +408,8 @@ class MajlisStore extends ChangeNotifier {
       _p?.setBool('majlisRemote', remoteOn);
       // the bar's two switches: «المقرأة» is out of the bar until he puts it there, «الجوائز» in it until he takes it out
       _setBar((f['barMajlis'] as Map?)?['booleanValue'] == true, (f['barPrizes'] as Map?)?['booleanValue'] != false);
+      // the places of the bar of «سمّع», in his order and without what he hid
+      setSamme(hifzOrderOf('${(f['samme'] as Map?)?['stringValue'] ?? ''}'));
       _syncVisible();
       notifyListeners();
     } catch (_) {}
@@ -416,6 +419,14 @@ class MajlisStore extends ChangeNotifier {
     barExtra.value = (majlis, prizes);
     _p?.setBool('barMajlis', majlis);
     _p?.setBool('barPrizes', prizes);
+  }
+
+  /// The order of the bar of «سمّع», on this phone at once.
+  void setSamme(List<int> l) {
+    final t = hifzOrderText(l);
+    if (t == hifzOrderText(hifzOrder.value)) return;
+    hifzOrder.value = List<int>.unmodifiable(l);
+    _p?.setString('sammeBar', t);
   }
 
   /// The developer puts «المقرأة» and «الجوائز» in the bar or takes them out, on this phone at once.

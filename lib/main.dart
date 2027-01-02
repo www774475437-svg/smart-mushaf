@@ -516,18 +516,21 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
   /// Shows a section in its place: the bar stays where it is and the page fades in.
   void _show(int i) {
     if (!mounted) return;
+    // «المقرأة» is one of the pages of «سمّع» while it is out of the app's bar, a sister of the other three (asked
+    // 2027-01-02: no way out at its top, its top buttons where theirs are, and the section's bar sliding to it as
+    // to them). Asked for from anywhere, it is «سمّع» on that page.
+    if (i == kTabMajlis && !kMajlisInBar) {
+      if (!kMajlisOn) return;
+      if (hifzShown.contains(kHifzMajlis)) hifzTab.value = kHifzMajlis;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      i = kTabHifz;
+    }
     if (i == _i) {
       if (i == kTabHifz) {
         if (!_small) setState(() => _setSmall(true));
       } else if (_small) {
         setState(() => _setSmall(false));
       }
-      return;
-    }
-    // «المقرأة» is a page of «سمّع» while it is out of the bar: it opens over the sections, with its way back
-    if (i == kTabMajlis && !kMajlisInBar) {
-      // one of it alone: a second press while it is opening adds no second page
-      if (kMajlisOn) toMajlisPage(Navigator.of(context), () => MaterialPageRoute<void>(builder: (_) => const MajlisScreen()));
       return;
     }
     if (i == kTabSettings) _beforeSettings = _i;
@@ -561,8 +564,6 @@ class _RootNavState extends State<RootNav> with SingleTickerProviderStateMixin {
 
   /// A press on one of the four places of the bar of «سمّع»: that page; the open one goes back to its head.
   void _hifzPage(int i) {
-    // the last place of the section's bar is the way to «المقرأة»
-    if (i >= kHifzPages) return _show(kTabMajlis);
     if (i == hifzTab.value) {
       pageToTop(_at[kTabHifz].currentContext);
     } else {
@@ -901,11 +902,6 @@ class _WithBar extends StatelessWidget {
                                     // a press goes back to the section, on that page of it
                                     onSub: tab == kTabHifz && !solo
                                         ? (i) {
-                                            if (i >= kHifzPages) {
-                                              final nav = BarRoutes.navKey.currentState;
-                                              if (nav != null) toMajlisPage(nav, () => MaterialPageRoute<void>(builder: (_) => const MajlisScreen()));
-                                              return;
-                                            }
                                             hifzTab.value = i;
                                             BarRoutes.navKey.currentState?.popUntil((r) => r.isFirst);
                                           }

@@ -1889,7 +1889,36 @@ void toMajlisPage(NavigatorState nav, Route<void> Function() make) {
 }
 
 /// How many places the bar of «سمّع» has now: «المقرأة» stands in it while it is not in the app's own bar.
-int get hifzPlaces => kMajlisOn && !kMajlisInBar ? kHifzPages + 1 : kHifzPages;
+int get hifzPlaces => hifzShown.length;
+
+/// The pages of «سمّع» in the order the developer gave its bar, without those he hid («تسميع» is never hidden).
+/// It is kept in config/majlis («samme») and read with the rest of that record when the app opens (asked 2027-01-02:
+/// «استطيع ترتيب الأيقونات الأربع وأحذف ما أردتُ من عند المطوّر»). A hidden page is only out of the bar: nothing
+/// of it is removed.
+final ValueNotifier<List<int>> hifzOrder = ValueNotifier<List<int>>(const [0, 1, 2, 3]);
+
+/// The places of the bar now: that order, without «المقرأة» while it is in the app's own bar or not shown at all.
+List<int> get hifzShown {
+  final l = [
+    for (final i in hifzOrder.value)
+      if (i >= 0 && i < kHifzTabs.length && (i != kHifzMajlis || (kMajlisOn && !kMajlisInBar))) i
+  ];
+  return l.isEmpty ? const [0] : l;
+}
+
+/// The order as it is written («0,1,3»), and read: only known pages, each once, and «تسميع» put back first where it
+/// is missing.
+String hifzOrderText(List<int> l) => l.join(',');
+List<int> hifzOrderOf(String? t) {
+  if (t == null || t.trim().isEmpty) return const [0, 1, 2, 3];
+  final l = <int>[];
+  for (final x in t.split(',')) {
+    final i = int.tryParse(x.trim());
+    if (i != null && i >= 0 && i < kHifzTabs.length && !l.contains(i)) l.add(i);
+  }
+  if (!l.contains(0)) l.insert(0, 0);
+  return l;
+}
 
 /// The main bar of the app: a see-through floating pill. Every place has the same size and the same colour;
 /// only the open one is tinted. When [collapsed] it folds into one circle with the open section's icon,
@@ -2319,10 +2348,12 @@ class _HifzBarState extends State<HifzBar> {
     majlisOpen.addListener(_re);
     majlisVisible.addListener(_re);
     barExtra.addListener(_re);
+    hifzOrder.addListener(_re);
   }
 
   @override
   void dispose() {
+    hifzOrder.removeListener(_re);
     majlisVisible.removeListener(_re);
     barExtra.removeListener(_re);
     majlisOpen.removeListener(_re);
@@ -2335,10 +2366,13 @@ class _HifzBarState extends State<HifzBar> {
     final dark = isDark(context);
     final idle = dark ? const Color(0xFFEDE7D8) : const Color(0xFF1F1B14);
     // while «المقرأة» is the open page its place is the marked one
-    final here = majlisOpen.value && hifzPlaces > kHifzPages ? kHifzMajlis : hifzTab.value;
-    final at = (_drag ?? here).clamp(0, hifzPlaces - 1);
+    // the places in the developer's order; the page that is open is marked in the place it has among them
+    final ids = hifzShown;
+    final open = majlisOpen.value && ids.contains(kHifzMajlis) ? kHifzMajlis : hifzTab.value;
+    final here = ids.indexOf(open) < 0 ? 0 : ids.indexOf(open);
+    final at = (_drag ?? here).clamp(0, ids.length - 1);
     Color inkOf(Color c) => dark ? Color.lerp(c, Colors.white, 0.28)! : Color.lerp(c, Colors.black, 0.06)!;
-    final tone = kHifzTabs[at].$3;
+    final tone = kHifzTabs[ids[at]].$3;
     return SizedBox(
       height: 64,
       child: Stack(children: [
@@ -2356,7 +2390,7 @@ class _HifzBarState extends State<HifzBar> {
           child: Padding(
             padding: const EdgeInsets.all(4),
             child: LayoutBuilder(builder: (context, c) {
-              final n = hifzPlaces;
+              final n = ids.length;
               final w = c.maxWidth / n;
               int place(double dx) => ((uiRtl ? c.maxWidth - dx : dx) / w).floor().clamp(0, n - 1);
               return GestureDetector(
@@ -2373,7 +2407,7 @@ class _HifzBarState extends State<HifzBar> {
                 onHorizontalDragEnd: (_) {
                   final i = _drag;
                   setState(() => _drag = null);
-                  if (i != null && i != here) widget.onTap(i);
+                  if (i != null && i != here) widget.onTap(ids[i]);
                 },
                 child: Stack(children: [
                   AnimatedPositionedDirectional(
@@ -2403,27 +2437,27 @@ class _HifzBarState extends State<HifzBar> {
                           child: Semantics(
                             button: true,
                             selected: i == at,
-                            label: tr(kHifzTabs[i].$2),
+                            label: tr(kHifzTabs[ids[i]].$2),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(28),
                               splashColor: Colors.transparent,
                               highlightColor: Colors.transparent,
                               onTap: () {
                                 HapticFeedback.selectionClick();
-                                widget.onTap(i);
+                                widget.onTap(ids[i]);
                               },
                               child: SizedBox.expand(
                                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Icon(kHifzTabs[i].$1, size: 25, color: inkOf(kHifzTabs[i].$3)),
+                                  Icon(kHifzTabs[ids[i]].$1, size: 25, color: inkOf(kHifzTabs[ids[i]].$3)),
                                   const SizedBox(height: 2),
                                   Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 3),
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: ExcludeSemantics(
-                                        child: Text(tr(kHifzTabs[i].$2),
+                                        child: Text(tr(kHifzTabs[ids[i]].$2),
                                             maxLines: 1,
-                                            style: TextStyle(fontSize: 12, fontWeight: i == at ? FontWeight.w800 : FontWeight.w700, color: i == at ? inkOf(kHifzTabs[i].$3) : idle)),
+                                            style: TextStyle(fontSize: 12, fontWeight: i == at ? FontWeight.w800 : FontWeight.w700, color: i == at ? inkOf(kHifzTabs[ids[i]].$3) : idle)),
                                       ),
                                     ),
                                   ),

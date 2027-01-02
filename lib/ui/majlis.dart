@@ -9,7 +9,7 @@ import '../services/majlis_cloud.dart';
 import '../services/majlis_store.dart';
 import '../services/settings.dart';
 import '../services/cloud.dart';
-import 'browse_kit.dart' show BellMark, brownOf, softInk, SoftCard, TintSquare;
+import 'browse_kit.dart' show BellMark, BigHead, HeadedList, barRoom, brownOf, softInk, SoftCard, TintSquare;
 import 'notices.dart';
 import 'common.dart';
 import 'durar_account.dart' show SignInPane;
@@ -106,7 +106,13 @@ String dateText(int t) {
 }
 
 class MajlisScreen extends StatefulWidget {
-  const MajlisScreen({super.key});
+  /// One of the pages of «سمّع», beside its three sisters (asked 2027-01-02): the big name and the same top buttons
+  /// in the same place ([acts]: the section's own), no way out at the top, and the small bar with the way back to the
+  /// mushaf once the page is drawn down, as on «أخطائي». Its own three ways (the public lessons, checking a
+  /// certificate, his account) stand inside the page, under its head.
+  final bool inSamme;
+  final List<(IconData, String, VoidCallback)>? acts;
+  const MajlisScreen({super.key, this.inSamme = false, this.acts});
   @override
   State<MajlisScreen> createState() => _MajlisScreenState();
 }
@@ -203,6 +209,7 @@ class _MajlisScreenState extends State<MajlisScreen> {
         // of reach, and the pane of signing in stands over it. Only the bar under it takes him elsewhere
         // (asked only once the accounts have started, so one who is signed in never sees it flash by)
         final gate = Cloud.I.ready && !Cloud.I.signedIn && !st.dev;
+        if (widget.inSamme) return _inSamme(context, items, gate);
         if (!AppSettings.I.majIntro) {
           return Scaffold(
             appBar: GlassAppBar(title: Text(tr('مقرأة الحفاظ'))),
@@ -282,6 +289,121 @@ class _MajlisScreenState extends State<MajlisScreen> {
         );
       },
     );
+  }
+
+  /// The ways that stand at the top of the page where it is opened alone, here inside it: three of one measure.
+  Widget _ways() {
+    final dark = isDark(context);
+    Widget one(IconData icon, Color c, String t, VoidCallback go) => Expanded(
+          child: Semantics(
+            button: true,
+            label: tr(t),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: go,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: c.withValues(alpha: dark ? 0.24 : 0.12),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: c.withValues(alpha: dark ? 0.34 : 0.18)),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(icon, size: 26, color: dark ? Color.lerp(c, Colors.white, 0.35)! : c),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(tr(t), maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.35)),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        one(Sf.play_lesson_outlined, const Color(0xFF3478F6), 'الدروس العامة', () => _go(const LessonsScreen())),
+        one(Sf.qr_code_scanner_rounded, const Color(0xFF2E9E5B), 'تحقق من شهادة', () => verifyCert(context)),
+        one(Sf.person_outline_rounded, const Color(0xFF8A5E24), 'حسابي', () => _go(const MyMajlisScreen())),
+      ]),
+    );
+  }
+
+  /// The page among the pages of «سمّع».
+  Widget _inSamme(BuildContext context, List<Halaqa> items, bool gate) {
+    final acts = widget.acts ?? const <(IconData, String, VoidCallback)>[];
+    if (!AppSettings.I.majIntro) {
+      return Column(children: [
+        SizedBox(height: 66, child: BigHead('المقرأة', actions: acts)),
+        Expanded(child: MajlisIntro(onDone: () => setState(() => AppSettings.I.majIntro = true))),
+      ]);
+    }
+    final make = st.dev && st.viewAs == Role.dev;
+    return Stack(children: [
+      HeadedList(
+        padding: EdgeInsets.only(bottom: barRoom(context) + (make ? 70 : 0)),
+        head: BigHead('المقرأة', actions: acts),
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: _head()),
+          _ways(),
+          if (st.dev) _devBox(),
+          const SizedBox(height: 14),
+          Center(
+            child: Pills<int>(
+                values: const [0, 1],
+                selected: branch,
+                label: (v) => v == 0 ? tr('فرع الرجال') : tr('فرع النساء'),
+                onChanged: (v) => setState(() => branch = v)),
+          ),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: SheikhsSection(branch: branch)),
+          if (st.dev || st.member) ...[
+            const SizedBox(height: 12),
+            if (items.isEmpty)
+              Padding(padding: const EdgeInsets.all(30), child: Text(tr('لا توجد محافظ في هذا الفرع بعد.'), textAlign: TextAlign.center)),
+            for (final m in items) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: _card(m)),
+          ],
+        ],
+      ),
+      if (make && !gate)
+        PositionedDirectional(
+          end: 16,
+          bottom: MediaQuery.paddingOf(context).bottom + 14,
+          child: FloatingActionButton.extended(
+              heroTag: 'majlisMakeInSamme',
+              onPressed: _create,
+              backgroundColor: kEmerald,
+              foregroundColor: Colors.white,
+              icon: const Icon(Sf.add_rounded),
+              label: Text(tr('إنشاء محفظة'))),
+        ),
+      if (gate) ...[
+        Positioned.fill(
+          child: AbsorbPointer(
+            child: ClipRect(
+              child: Frost(
+                sigma: 3,
+                veil: true,
+                child: ColoredBox(color: Colors.black.withValues(alpha: isDark(context) ? 0.45 : 0.26)),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: MediaQuery.paddingOf(context).bottom + 6,
+          child: GlassSheet(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+              child: SignInPane(line: tr('سجّل دخولك لتدخل المقرأة: تتابع الشيوخ، وتحجز مقعدك، وتصلك ملاحظاتهم.')),
+            ),
+          ),
+        ),
+      ],
+    ]);
   }
 
   /// The head of the page, light and in the app's own colour: what «المقرأة» is in a line, his number,
