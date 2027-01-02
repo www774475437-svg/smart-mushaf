@@ -265,6 +265,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     a.looking.add(_inSight);
     WidgetsBinding.instance.addObserver(this);
     AskIdeas.load().then((_) => mounted ? setState(() => _startsAt = -1) : null);
+    _c.addListener(_onTyped);
     a.load().then((_) {
       if (!mounted) return;
       final f = widget.first;
@@ -328,7 +329,19 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
 
   Future<void> _send([String? text]) async {
     final t = (text ?? _c.text).trim();
-    if (t.isEmpty || a.busy) return;
+    if (t.isEmpty) return;
+    // an answer is on its way: what he sends now waits its turn (his number for the teaching is never kept waiting)
+    if (a.busy || a.writing != null) {
+      if (AskTeach.I.hidesNext) return;
+      if (a.waiting.length >= 5) {
+        toast(context, tr('خمس رسائل تنتظر. انتظر حتى يُجاب بعضها.'));
+        return;
+      }
+      _c.clear();
+      HapticFeedback.selectionClick();
+      a.queue(t);
+      return;
+    }
     // without an account the smart assistant does not answer: the first question of this opening offers
     // the way in, in its place. Put away, the question goes on to the app's guide as before.
     if (!Cloud.I.signedIn && !_offered && !(a.ownShown && AskKey.I.on)) {
@@ -441,6 +454,85 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
     );
   }
 
+  /// Something is written in the place of writing: while an answer is on its way the round button sends it to wait,
+  /// and with nothing written it is the square that stops.
+  bool _typed = false;
+  void _onTyped() {
+    final t = _c.text.trim().isNotEmpty;
+    if (t != _typed && mounted) setState(() => _typed = t);
+  }
+
+  Widget _waiting(BuildContext context) {
+    final soft = softInk(context);
+    final dark = isDark(context);
+    final cs = Theme.of(context).colorScheme;
+    final l = a.waiting;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        for (final q in l)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Builder(
+              builder: (ctx) => Material(
+                color: cs.onSurface.withValues(alpha: dark ? 0.10 : 0.05),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () async {
+                    final box = ctx.findRenderObject() as RenderBox;
+                    final at = box.localToGlobal(Offset(box.size.width / 2, 0));
+                    final long = q.length > 44 || q.contains('\n');
+                    final pick = await showGlassMenu<int>(context, at, [
+                      if (long) (0, tr('عرض الرسالة كاملة'), Sf.article_outlined),
+                      (1, tr('أرسل الآن'), Sf.arrow_upward_rounded),
+                      (2, tr('تعديل'), Sf.edit_outlined),
+                      (3, tr('تراجع عن الإرسال'), Sf.close_rounded),
+                    ]);
+                    if (!mounted || pick == null) return;
+                    final k = a.waiting.indexOf(q);
+                    if (k < 0) return;
+                    if (pick == 0) {
+                      showDialog<void>(
+                        context: this.context,
+                        builder: (d) => GlassDialog(
+                          content: SingleChildScrollView(child: SelectableText(q, style: const TextStyle(fontSize: 16, height: 1.8))),
+                          actions: [FilledButton(onPressed: () => Navigator.pop(d), child: Text(tr('حسنًا')))],
+                        ),
+                      );
+                    } else if (pick == 1) {
+                      a.sendNow(k);
+                    } else if (pick == 2) {
+                      final back = a.unqueue(k);
+                      if (back != null) {
+                        _c.text = back;
+                        _c.selection = TextSelection.collapsed(offset: back.length);
+                      }
+                    } else {
+                      a.unqueue(k);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    child: Text(q.replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, height: 1.5, color: cs.onSurface.withValues(alpha: 0.62))),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 6, bottom: 2),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(l.length == 1 ? tr('تنتظر دورها') : (l.length == 2 ? tr('رسالتان تنتظران') : '${ar(l.length)} ${tr('رسائل تنتظر')}'), style: TextStyle(fontSize: 12, color: soft)),
+            Text('  •  ', style: TextStyle(fontSize: 12, color: soft)),
+            InkWell(onTap: () => a.sendNow(0), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(tr('أرسل الآن'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: dark ? Color.lerp(kAskTone, Colors.white, 0.45) : kAskTone)))),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   void _new() {
     HapticFeedback.selectionClick();
     a.newTalk();
@@ -529,7 +621,7 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                       else
                         line(k),
                   ]),
-                  if (a.busy) _Working(key: ValueKey('work${a.since}'), step: a.step, since: a.since),
+                  if (a.busy) _Working(key: ValueKey('work${a.since}'), step: a.step, since: a.since, done: a.stepsDone),
                   // the word about the assistant comes last, when the answer is whole
                   AnimatedOpacity(
                     duration: Duration(milliseconds: quiet ? 320 : 0),
@@ -648,6 +740,8 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                 alignment: Alignment.topCenter,
                 child: a.busy || a.writing != null ? const SizedBox(width: double.infinity) : _chips(fresh),
               ),
+              // what he sent while an answer is on its way: it waits here, and a press on it gives its choices
+              if (a.waiting.isNotEmpty) _waiting(context),
               // the day's questions are spent: the way to more of them, with his own key
               if (a.ownShown && !mine && a.left == 0 && !a.busy)
                 Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: OwnOffer(onTap: _ownKey)),
@@ -701,11 +795,11 @@ class _AskScreenState extends State<AskScreen> with SingleTickerProviderStateMix
                     const SizedBox(width: 8),
                     // it sends; and while an answer is on its way or being written, it is the square that stops it
                     _Round(
-                      icon: a.busy || a.writing != null ? Sf.stop_rounded : Sf.arrow_upward_rounded,
-                      tip: tr(a.busy || a.writing != null ? 'أوقف' : 'أرسل'),
+                      icon: (a.busy || a.writing != null) && !_typed ? Sf.stop_rounded : Sf.arrow_upward_rounded,
+                      tip: tr((a.busy || a.writing != null) && !_typed ? 'أوقف' : 'أرسل'),
                       face: sendFace,
                       ink: dark ? const Color(0xFF1F1B14) : Colors.white,
-                      onTap: a.busy || a.writing != null
+                      onTap: (a.busy || a.writing != null) && !_typed
                           ? () {
                               HapticFeedback.selectionClick();
                               a.stop();
@@ -1757,21 +1851,23 @@ class _KeepFoot extends ScrollPhysics {
   }
 }
 
-/// While the answer is on its way: three quiet dots, what is being done for it, and, when it takes long, for how
-/// many seconds.
+/// What is being done for the answer on its way, as the great assistants show it (asked 2027-01-01, by a film of
+/// one): three small dots that move about and fall into line, the step's words with a light passing over them, and
+/// how long it has been. A press opens the steps already done over it, each in its own small line.
 class _Working extends StatefulWidget {
   final String step;
   final int since;
-  const _Working({super.key, required this.step, required this.since});
+  final List<String> done;
+  const _Working({super.key, required this.step, required this.since, this.done = const []});
   @override
   State<_Working> createState() => _WorkingState();
 }
 
 class _WorkingState extends State<_Working> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
   Timer? _t;
   int _secs = 0;
-  bool _in = false;
+  bool _in = false, _open = false;
 
   @override
   void initState() {
@@ -1794,46 +1890,120 @@ class _WorkingState extends State<_Working> with SingleTickerProviderStateMixin 
     super.dispose();
   }
 
+  String get _time => _secs < 60 ? '${ar(_secs)} ${tr('ث')}' : '${ar(_secs ~/ 60)} ${tr('د')} ${ar(_secs % 60)} ${tr('ث')}';
+
   @override
   Widget build(BuildContext context) {
     final soft = softInk(context);
-    final st = TextStyle(fontSize: 15.5, height: 1.6, fontWeight: FontWeight.w600, color: soft);
+    final dark = isDark(context);
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final tone = dark ? Color.lerp(kAskTone, Colors.white, 0.35)! : kAskTone;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final st = TextStyle(fontSize: 15, height: 1.6, fontWeight: FontWeight.w600, color: ink.withValues(alpha: 0.74));
+    final done = [for (final d in widget.done) if (d.isNotEmpty && d != widget.step) d];
+    final line = Row(children: [
+      RepaintBoundary(child: SizedBox(width: 26, height: 20, child: CustomPaint(painter: _Dots(_a, tone)))),
+      const SizedBox(width: 8),
+      Flexible(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          layoutBuilder: (cur, prev) => Stack(alignment: AlignmentDirectional.centerStart, children: [...prev, if (cur != null) cur]),
+          // a light passes over the words, from where the line begins to where it ends
+          child: RepaintBoundary(
+            key: ValueKey(widget.step),
+            child: AnimatedBuilder(
+              animation: _a,
+              builder: (_, child) {
+                final p = (_a.value * 2) % 1.0, x = rtl ? 1.6 - p * 3.2 : -1.6 + p * 3.2;
+                return ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (r) => LinearGradient(
+                    begin: Alignment(x - 0.7, 0),
+                    end: Alignment(x + 0.7, 0),
+                    colors: [ink.withValues(alpha: 0.74), ink.withValues(alpha: 0.26), ink.withValues(alpha: 0.74)],
+                  ).createShader(r),
+                  child: child,
+                );
+              },
+              child: Text(widget.step, maxLines: 1, overflow: TextOverflow.ellipsis, style: st),
+            ),
+          ),
+        ),
+      ),
+      if (_secs >= 3) Text('  $_time', style: st.copyWith(fontWeight: FontWeight.w500, color: soft)),
+      if (done.isNotEmpty) ...[
+        const SizedBox(width: 4),
+        AnimatedRotation(turns: _open ? (rtl ? -0.25 : 0.25) : 0, duration: const Duration(milliseconds: 200), child: FwdIcon(size: 17, color: soft)),
+      ],
+    ]);
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 260),
       opacity: _in ? 1 : 0,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-        child: Row(children: [
-          RepaintBoundary(
-            child: AnimatedBuilder(
-              animation: _a,
-              builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
-                for (var i = 0; i < 3; i++)
-                  Transform.translate(
-                    offset: Offset(0, -3 * math.max(0, math.sin((_a.value * 2 * math.pi) - i * 0.9))),
-                    child: Container(
-                      width: 6,
-                      height: 6,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: kAskTone.withValues(alpha: 0.45 + 0.55 * math.max(0, math.sin((_a.value * 2 * math.pi) - i * 0.9)))),
-                    ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !_open || done.isEmpty
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 10, bottom: 4),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      for (final d in done)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Row(children: [
+                            Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withValues(alpha: 0.55))),
+                            const SizedBox(width: 13),
+                            Flexible(child: Text(d, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.6, color: soft))),
+                          ]),
+                        ),
+                    ]),
                   ),
-              ]),
-            ),
           ),
-          const SizedBox(width: 9),
-          Flexible(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
-              layoutBuilder: (cur, prev) => Stack(alignment: AlignmentDirectional.centerStart, children: [...prev, if (cur != null) cur]),
-              child: Text(widget.step, key: ValueKey(widget.step), maxLines: 1, overflow: TextOverflow.ellipsis, style: st),
-            ),
-          ),
-          if (_secs >= 3) Text('  ${ar(_secs)} ${tr('ث')}', style: st.copyWith(fontWeight: FontWeight.w500)),
+          done.isEmpty ? line : InkWell(borderRadius: BorderRadius.circular(10), onTap: () => setState(() => _open = !_open), child: line),
         ]),
       ),
     );
   }
+}
+
+/// The same working line for what is made elsewhere in the talk (the video asked for in words).
+class AskWorkingLine extends StatelessWidget {
+  final String step;
+  final int since;
+  const AskWorkingLine({super.key, required this.step, required this.since});
+  @override
+  Widget build(BuildContext context) => _Working(step: step, since: since);
+}
+
+/// The three dots of the working line: they stand in a row, then go round one another and gather, and fall back into
+/// their row, each growing and shrinking a little as it goes.
+class _Dots extends CustomPainter {
+  final Animation<double> a;
+  final Color tone;
+  _Dots(this.a, this.tone) : super(repaint: a);
+  @override
+  void paint(Canvas c, Size s) {
+    final t = a.value * 2 * math.pi;
+    final mid = Offset(s.width / 2, s.height / 2);
+    // how far they are from a plain row: nothing at the head of the round, most in its middle
+    final lift = math.pow(math.sin(t / 2), 2).toDouble();
+    final p = Paint()..color = tone;
+    for (var i = 0; i < 3; i++) {
+      final row = Offset((i - 1) * 8.0, 0);
+      final ang = t + i * 2 * math.pi / 3;
+      final ring = Offset(math.cos(ang) * 7, math.sin(ang) * 5.5);
+      final at = Offset.lerp(row, ring, lift)!;
+      final r = 2.1 + 1.1 * (0.5 + 0.5 * math.sin(t * 2 + i * 2.1));
+      c.drawCircle(mid + at, r, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dots old) => old.tone != tone;
 }
 
 /// The developer's word on the assistant, in his box: stopped or running, shown or hidden on «تصفح»,

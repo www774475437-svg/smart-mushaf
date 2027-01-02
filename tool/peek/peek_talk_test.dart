@@ -109,6 +109,9 @@ void main() {
     // stopped while it is on its way: nothing comes after it but the app's own word
     await go(9000);
     await shot('word_whole');
+    // nothing is written in the place of writing: the round button is the square that stops (with words in it, it sends them to wait)
+    await t.enterText(find.byType(TextField), '');
+    await go(60);
     a.send('ما معنى «ويل للمطففين»؟');
     await go(240);
     expect(a.busy, isTrue);

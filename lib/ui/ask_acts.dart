@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart' hide Icon, MaterialPageRoute;
 import 'package:flutter/services.dart';
 
+import '../data/kutub.dart';
 import '../data/quran.dart';
 import '../data/reciters.dart';
 import '../data/surah_names.dart';
+import '../services/ask_books.dart';
 import '../services/ask_do.dart';
 import '../services/stage_export.dart';
 import '../services/kalima.dart' show kKalimaOn;
@@ -11,7 +13,7 @@ import '../services/kids.dart' show kKidsOn;
 import '../services/support.dart';
 import '../services/tr.dart';
 import 'account.dart';
-import 'ask.dart' show kAskTone;
+import 'ask.dart' show kAskTone, AskWorkingLine;
 import 'adhkar.dart';
 import 'asma.dart';
 import 'browse_kit.dart';
@@ -28,6 +30,7 @@ import 'hifz_plan.dart';
 import 'kalima.dart';
 import 'khatma.dart';
 import 'kids.dart';
+import 'kutub.dart';
 import 'more_screen.dart' show HifzMapScreen;
 import 'notifications_screen.dart';
 import 'page_route.dart';
@@ -122,7 +125,7 @@ class AskActs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ids = [for (final id in act.split(',')) if (id.startsWith('video|') || (id == 'support' ? SupportStore.I.shown : (_ways.containsKey(id) && (id != 'kalima' || kKalimaOn)))) id];
+    final ids = [for (final id in act.split(',')) if (id.startsWith('video|') || id.startsWith('book|') || (id == 'support' ? SupportStore.I.shown : (_ways.containsKey(id) && (id != 'kalima' || kKalimaOn)))) id];
     if (ids.isEmpty) return const SizedBox.shrink();
     if (ids.first == 'support') return const _Give();
     if (ids.first.startsWith('video|')) return _Film(ids.first, key: ValueKey(ids.first));
@@ -132,6 +135,9 @@ class AskActs extends StatelessWidget {
       padding: const EdgeInsets.only(top: 10),
       child: Wrap(spacing: 8, runSpacing: 8, children: [
         for (final id in ids)
+          if (id.startsWith('book|'))
+            _BookChip(id)
+          else
           Material(
             color: kAskTone.withValues(alpha: dark ? 0.24 : 0.10),
             borderRadius: BorderRadius.circular(18),
@@ -268,6 +274,7 @@ class _FilmState extends State<_Film> {
   bool _mine = false;
   String? _end;
   bool _ok = false;
+  int _began = 0;
 
   bool get _whole => a == 1 && b == QuranData.I.surahCount[s];
 
@@ -297,6 +304,7 @@ class _FilmState extends State<_Film> {
     setState(() {
       _mine = true;
       _end = null;
+      _began = DateTime.now().millisecondsSinceEpoch;
     });
     String? err;
     try {
@@ -376,7 +384,8 @@ class _FilmState extends State<_Film> {
             ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: ex.progress, minHeight: 6, color: kAskTone, backgroundColor: kAskTone.withValues(alpha: 0.16))),
             const SizedBox(height: 8),
             Row(children: [
-              Expanded(child: Text(tr(ex.what.isEmpty ? 'يبدأ' : ex.what), style: TextStyle(fontSize: 13, color: soft))),
+              // what is being done now, in the same moving line as an answer on its way
+              Expanded(child: AskWorkingLine(step: tr(ex.what.isEmpty ? 'يبدأ' : ex.what), since: _began)),
               TextButton(onPressed: ex.cancel, child: Text(tr('إيقاف'), style: const TextStyle(fontWeight: FontWeight.w800))),
             ]),
           ] else
@@ -399,6 +408,86 @@ class _FilmState extends State<_Film> {
               ]),
             ),
         ]),
+      ),
+    );
+  }
+}
+
+/// The source under an answer taken from a book: a press opens the book at that very page (asked 2027-01-01). A book
+/// that is not on the phone yet is brought first, as the library brings it.
+class _BookChip extends StatefulWidget {
+  final String act;
+  const _BookChip(this.act);
+  @override
+  State<_BookChip> createState() => _BookChipState();
+}
+
+class _BookChipState extends State<_BookChip> {
+  late final List<String> _p = widget.act.split('|');
+  String get _id => _p.length > 1 ? _p[1] : '';
+  int get _page => int.tryParse(_p.length > 2 ? _p[2] : '') ?? 0;
+  String get _printed => _p.length > 3 ? _p[3] : '';
+  bool _busy = false;
+
+  String get _title {
+    for (final b in AskBooks.I.books) {
+      if (b['id'] == _id) return '${b['t']}';
+    }
+    return Kutub.I.info(_id)?.title ?? tr('الكتاب');
+  }
+
+  Future<void> _open() async {
+    if (_busy) return;
+    HapticFeedback.selectionClick();
+    setState(() => _busy = true);
+    final k = Kutub.I;
+    try {
+      var b = await k.open(_id);
+      if (b == null) {
+        if (k.list.isEmpty) await k.load();
+        final info = k.info(_id);
+        if (!mounted) return;
+        if (info == null) {
+          toast(context, tr('تعذّر فتح الكتاب. تأكد من الاتصال.'));
+          return;
+        }
+        toast(context, tr('يُحمَّل الكتاب…'));
+        final ok = await k.download(info);
+        if (!mounted) return;
+        if (!ok) {
+          toast(context, tr('تعذّر التحميل. تأكد من الاتصال ثم أعد المحاولة'));
+          return;
+        }
+        b = await k.open(_id);
+      }
+      if (b == null || !mounted) return;
+      final book = b;
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => KitabPageScreen(id: _id, book: book, start: _page.clamp(0, book.pages.length - 1))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final ink = dark ? Color.lerp(kAskTone, Colors.white, 0.45)! : kAskTone;
+    return Material(
+      color: kAskTone.withValues(alpha: dark ? 0.24 : 0.10),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: _open,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 10, 9),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _busy ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: ink)) : Icon(Sf.menu_book_rounded, size: 18, color: ink),
+            const SizedBox(width: 8),
+            Flexible(child: Text('$_title${_printed.isEmpty ? '' : '، ${tr('ص')} $_printed'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink))),
+            const SizedBox(width: 4),
+            FwdIcon(size: 16, color: ink),
+          ]),
+        ),
       ),
     );
   }

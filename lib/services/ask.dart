@@ -14,6 +14,7 @@ import '../data/quran.dart';
 import '../data/surah_names.dart';
 import '../data/tafsir.dart';
 import 'ask_guide.dart';
+import 'ask_books.dart';
 import 'ask_do.dart';
 import 'ask_kept.dart';
 import 'ask_key.dart';
@@ -70,6 +71,12 @@ class AskTalk {
   /// Not kept: what is being done now for the answer on its way («يفتح «التفسير الميسر»»), and since when; the
   /// answer being written word after word; and which asking this is, so that one he stopped answers no more.
   String step = '';
+
+  /// The steps already done for it, in their order: they stay in sight over the one being done.
+  final List<String> done = [];
+
+  /// What he sent while an answer was on its way: sent in its turn when that answer is whole. Not kept.
+  final List<String> waiting = [];
   int since = 0, turn = 0;
   AskMsg? writing;
   AskTalk(this.id, this.at, [List<AskMsg>? m, this.pin = false, this.name = '', this.fresh = false]) : msgs = m ?? [];
@@ -120,12 +127,14 @@ class AskStore extends ChangeNotifier {
   String name = '';
   bool get busy => _cur.busy;
   String get step => _cur.step;
+  List<String> get stepsDone => _cur.done;
   int get since => _cur.since;
   AskMsg? get writing => _cur.writing;
 
   /// Says what is being done for the answer, while it is on its way.
   void _step(AskTalk t, String s) {
     if (!t.busy || t.step == s) return;
+    if (t.step.isNotEmpty && !t.done.contains(t.step)) t.done.add(t.step);
     t.step = s;
     if (identical(t, _cur)) notifyListeners();
   }
@@ -135,6 +144,53 @@ class AskStore extends ChangeNotifier {
     if (_cur.writing == null) return;
     _cur.writing = null;
     notifyListeners();
+    _drain(_cur);
+  }
+
+  /// What waits to be sent in the open talk (asked 2027-01-01, as the great assistants do: a message sent while an
+  /// answer is on its way waits, and may be sent at once, mended, or taken back).
+  List<String> get waiting => _cur.waiting;
+
+  void queue(String q) {
+    final t = q.trim();
+    if (t.isEmpty || _cur.waiting.length >= 5) return;
+    _cur.waiting.add(t);
+    notifyListeners();
+    _drain(_cur);
+  }
+
+  /// Takes one back out of the waiting; its words are given, to be mended in the place of writing.
+  String? unqueue(int i) {
+    if (i < 0 || i >= _cur.waiting.length) return null;
+    final q = _cur.waiting.removeAt(i);
+    notifyListeners();
+    return q;
+  }
+
+  /// «أرسل الآن»: the answer on its way is waited for no more, and this one goes.
+  void sendNow(int i) {
+    final t = _cur;
+    if (i < 0 || i >= t.waiting.length) return;
+    final q = t.waiting.removeAt(i);
+    t.waiting.insert(0, q);
+    if (t.busy || t.writing != null) {
+      stop();
+    } else {
+      _drain(t);
+    }
+  }
+
+  void _drain(AskTalk t) {
+    if (t.waiting.isEmpty || t.busy || t.writing != null || !identical(t, _cur)) return;
+    final q = t.waiting.removeAt(0);
+    notifyListeners();
+    scheduleMicrotask(() {
+      if (identical(t, _cur) && !t.busy) {
+        send(q);
+      } else {
+        t.waiting.insert(0, q);
+      }
+    });
   }
 
   /// The square button: an answer being written comes whole at once; one still on its way is waited for no more.
@@ -146,6 +202,7 @@ class AskStore extends ChangeNotifier {
     t.step = '';
     _hold(false);
     _add(AskMsg(false, tr('أوقفتَ الجواب.'), _now, own: true));
+    _drain(t);
   }
 
   /// For the pictures of a test: an answer as if it had just come before his eyes.
@@ -167,6 +224,7 @@ class AskStore extends ChangeNotifier {
     final turn = ++t.turn;
     t.busy = true;
     t.step = '';
+    t.done.clear();
     t.since = _now;
     notifyListeners();
     await Future<void>.delayed(const Duration(milliseconds: 520));
@@ -687,6 +745,7 @@ class AskStore extends ChangeNotifier {
     t.writing = sees ? m : null;
     _save();
     notifyListeners();
+    if (!sees) _drain(t);
     if (sees || !talks.contains(t)) return;
     if (_here) {
       onAway?.call(t, m.text);
@@ -823,12 +882,57 @@ class AskStore extends ChangeNotifier {
     return (out.toString(), shown);
   }
 
+  /// What the books themselves answer, when the question asks it of them: the answer, the buttons under it, and whether
+  /// it is the app's own word (nothing found) and not theirs. Null: the question is not asked of the books.
+  Future<(String, String, bool)?> _ofBooks(AskTalk t, String q, int? at) async {
+    final none = AskBooks.notHere(q);
+    if (none != null) return ('كتب $none ليست في التطبيق، فلا أنقل عنه ما ليس بين يديّ.\nعندي من كتب أهل العلم ما كتبه ابن القيم، وكتب الحديث والتفسير.', 'library', true);
+    final word = AskBooks.askedWord(q) ?? (at == null ? _loneWord(q) : null);
+    if (word != null) {
+      _step(t, tr('يفتح «مختار الصحاح»'));
+      try {
+        final e = await AskBooks.I.word(word).timeout(const Duration(seconds: 9));
+        if (e != null) return ('«$word» في «مختار الصحاح» للرازي، مادة (${e.$1}):\n\n${_cutAt(e.$2, 1400, more: false)}', '', false);
+        if (AskBooks.askedWord(q) != null) return ('لم أجد «$word» في «مختار الصحاح». جرّب الكلمة مفردة، أو أصلها.', '', true);
+      } catch (_) {
+        if (AskBooks.askedWord(q) != null) return ('المعجم يحتاج إلى الإنترنت. تأكد من الاتصال ثم أعد السؤال.', '', true);
+      }
+      return null;
+    }
+    final of = at == null ? AskBooks.askedOf(q) : null;
+    if (of == null) return null;
+    final (kind, what) = of;
+    final name = kind == 'q' ? 'كتب ابن القيم' : 'كتب الحديث';
+    if (AskBooks.termsOf(what).isEmpty) {
+      return (kind == 'q' ? 'عن أي شيء تريد كلام ابن القيم؟ اكتب مثلًا: ماذا قال ابن القيم عن الصبر؟' : 'عن أي شيء تريد الحديث؟ اكتب مثلًا: حديث عن بر الوالدين.', '', true);
+    }
+    _step(t, tr(kind == 'q' ? 'يبحث في كتب ابن القيم' : 'يبحث في كتب الحديث'));
+    try {
+      final l = await AskBooks.I.find(what, kinds: kind).timeout(const Duration(seconds: 12));
+      if (l.isEmpty) return ('لم أجد في $name التي في التطبيق كلامًا عن «$what» بهذا اللفظ. جرّب كلمة أخرى.', '', true);
+      _step(t, tr('يرتّب ما وجده في الكتب'));
+      return (
+        'هذا مما في $name عن «$what»، بلفظه:\n\n${[for (final h in l) '${h.words}\n${kind == 'q' ? 'ابن القيم، ' : ''}${h.source}'].join('\n\n')}',
+        [for (final h in l) h.act].join(','),
+        false
+      );
+    } catch (_) {
+      return ('البحث في $name يحتاج إلى الإنترنت. تأكد من الاتصال ثم أعد السؤال.', '', true);
+    }
+  }
+
+  /// A word whose meaning is asked plainly and that the book of the Quran's words did not have: one word alone.
+  static String? _loneWord(String q) {
+    final l = KalimaStore.wordsAsked(q, plainly: true);
+    return l != null && l.length == 1 && l.first.length > 2 ? l.first : null;
+  }
+
   /// A long passage ends at the end of a sentence, and says there is more in the book.
-  static String _cutAt(String t, int n) {
+  static String _cutAt(String t, int n, {bool more = true}) {
     if (t.length <= n) return t;
     var i = t.lastIndexOf(RegExp(r'[.؟!\n]'), n);
     if (i < n ~/ 2) i = t.lastIndexOf(' ', n);
-    return '${t.substring(0, i + 1).trim()} …\n(تتمّته في بطاقة الآية)';
+    return '${t.substring(0, i + 1).trim()} …${more ? '\n(تتمّته في بطاقة الآية)' : ''}';
   }
 
   /// Sends a question. [g]: the ayah it was asked from («اسأل عن هذه الآية»).
@@ -907,6 +1011,7 @@ class AskStore extends ChangeNotifier {
     talk.writing = null;
     talk.busy = true;
     talk.since = t0;
+    talk.done.clear();
     talk.step = tr(deep ? 'يبحث عن جواب أوسع' : 'ينظر في السؤال');
     notifyListeners();
     _hold(true);
@@ -936,6 +1041,20 @@ class AskStore extends ChangeNotifier {
         return;
       }
     }
+    // asked of the books by name («ماذا قال ابن القيم عن الصبر؟»، «حديث عن بر الوالدين»، «معنى كلمة في اللغة»): their
+    // own words, with the book and the page, and no assistant
+    if (!deep) {
+      final x = await _ofBooks(talk, q, at);
+      if (gone()) return;
+      if (x != null) {
+        await moment();
+        if (gone()) return;
+        talk.busy = false;
+        _came(talk, AskMsg(false, x.$1, _now, act: x.$2, own: x.$3));
+        _hold(false);
+        return;
+      }
+    }
     // asked before on this phone: the answer that was kept, at once
     await AskKept.I.load();
     final kept = deep || again || anew ? null : AskKept.keyOf(q, at);
@@ -953,7 +1072,21 @@ class AskStore extends ChangeNotifier {
     Timer? slow;
     try {
       _step(talk, tr(at == null ? 'يبحث في كتب التطبيق' : 'يقرأ الآية وتفسيرها'));
-      final ctx = [teach.about(q), at == null ? _surahCtx(q) : await _ctx(at, q)].where((x) => x.isNotEmpty).join('\n\n');
+      var from = const <BookHit>[];
+      if (at == null && !asksWay(q) && AskBooks.termsOf(q).length >= 2) {
+        // what the library's books say of it goes with the question, so the answer is taken from them
+        _step(talk, tr('يبحث في كتب المكتبة'));
+        try {
+          from = await AskBooks.I.find(q).timeout(const Duration(seconds: 4));
+        } catch (_) {}
+        if (gone()) return;
+        if (from.isNotEmpty) _step(talk, tr('يرتّب ما وجده في الكتب'));
+      }
+      final ctx = [
+        teach.about(q),
+        at == null ? _surahCtx(q) : await _ctx(at, q),
+        if (from.isNotEmpty) 'من كتب المكتبة (إن كان فيها الجواب فانقله بلفظه واذكر الكتاب والصفحة، وإن لم يكن فلا تذكرها):\n${[for (final h in from) '- ${h.who}، ${h.source}:\n${h.words}'].join('\n')}',
+      ].where((x) => x.isNotEmpty).join('\n\n');
       final said = [for (final m in talk.msgs) if (!m.own && m.g != -9) m];
       final hist = said.length > 9 ? said.sublist(said.length - 9, said.length - 1) : said.sublist(0, said.length - 1);
       await AskKey.I.load();
@@ -962,8 +1095,12 @@ class AskStore extends ChangeNotifier {
       final token = mine ? null : await Cloud.I.user?.getIdToken();
       if (gone()) return;
       _step(talk, tr('يكتب الجواب'));
-      slow = Timer(const Duration(seconds: 14), () {
-        if (!gone()) _step(talk, tr('ما زال يكتب الجواب'));
+      slow = Timer(const Duration(seconds: 7), () {
+        if (gone()) return;
+        _step(talk, tr('ما زال يكتب الجواب'));
+        slow = Timer(const Duration(seconds: 9), () {
+          if (!gone()) _step(talk, tr('الجواب يتأخر قليلًا، والعمل جارٍ'));
+        });
       });
       if (mine) {
         final r = await AskKey.I.ask(

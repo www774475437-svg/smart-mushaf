@@ -19,6 +19,8 @@ const kKutubSections = <String, String>{
   'tajweed': 'التجويد',
   'asbab': 'أسباب النزول',
   'lugha': 'غريب القرآن',
+  'qayyim': 'كتب ابن القيم',
+  'mujam': 'المعاجم',
 };
 
 /// Books moved to an edition that belongs to no one today (صحيح مسلم to the old Istanbul print,
