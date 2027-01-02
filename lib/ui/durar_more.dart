@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Icon, showModalBottomSheet, MaterialPageRoute;
 import 'page_route.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'glass_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -1113,17 +1114,126 @@ class _FaceReviewScreenState extends State<FaceReviewScreen> {
     Cloud.I.faceReqs().then((v) {
       if (mounted) setState(() => _l = v);
     });
+    _loadReady();
   }
 
-  Future<void> _judge(Map<String, dynamic> r, bool ok) async {
-    final done = await Cloud.I.faceJudge(r, ok);
+  /// The ready words of refusing, his to change (kept on this phone); what he has not changed is the app's own.
+  static const _ready0 = [
+    'الصورة فيها ذوات أرواح (إنسان أو حيوان). اختر منظرًا أو زخرفة أو كتابة.',
+    'الصورة غير لائقة بحساب في تطبيق للقرآن.',
+    'الصورة غير واضحة. اختر صورة أوضح.',
+    'الصورة فيها إعلان أو شعار جهة.',
+  ];
+  List<String> _ready = [..._ready0];
+
+  Future<void> _loadReady() async {
+    try {
+      final l = (await SharedPreferences.getInstance()).getStringList('faceWhy');
+      if (l != null && mounted) setState(() => _ready = l);
+    } catch (_) {}
+  }
+
+  Future<void> _saveReady() async {
+    try {
+      await (await SharedPreferences.getInstance()).setStringList('faceWhy', _ready);
+    } catch (_) {}
+  }
+
+  /// One ready word written anew or changed.
+  Future<String?> _write(String was) async {
+    final c = TextEditingController(text: was);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (x) => GlassDialog(
+        title: Text(tr(was.isEmpty ? 'تعليق جاهز جديد' : 'عدّل التعليق')),
+        content: TextField(controller: c, autofocus: true, minLines: 2, maxLines: 4, maxLength: 200, decoration: const InputDecoration(counterText: '')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(x, c.text.trim()), child: Text(tr('احفظ'))),
+        ],
+      ),
+    );
+    return v;
+  }
+
+  /// «رفض»: with a word for its owner (one of the ready ones, or his own), or with none.
+  Future<void> _refuse(Map<String, dynamic> r) async {
+    final c = TextEditingController();
+    final why = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (x) => StatefulBuilder(
+        builder: (x, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(x).bottom + 16),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(tr('لماذا تُرفض الصورة؟'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(tr('يصل تعليقك إلى صاحبها في الإشعارات. اضغط تعليقًا جاهزًا لترسله، واضغط مطوّلًا لتعدّله أو تحذفه.'), style: TextStyle(fontSize: 12.5, height: 1.7, color: softInk(x))),
+              const SizedBox(height: 8),
+              for (final q in _ready)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: const Icon(Sf.forum_outlined, size: 20),
+                  title: Text(q, style: const TextStyle(fontSize: 14.5, height: 1.6)),
+                  onTap: () => Navigator.pop(x, q),
+                  onLongPress: () async {
+                    final v = await _write(q);
+                    if (v == null) return;
+                    setS(() => v.isEmpty ? _ready.remove(q) : _ready[_ready.indexOf(q)] = v);
+                    _saveReady();
+                  },
+                ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                    onPressed: () async {
+                      final v = await _write('');
+                      if (v == null || v.isEmpty) return;
+                      setS(() => _ready.add(v));
+                      _saveReady();
+                    },
+                    icon: const Icon(Sf.add_rounded, size: 18),
+                    label: Text(tr('أضف تعليقًا جاهزًا'), style: const TextStyle(fontWeight: FontWeight.w800))),
+              ),
+              TextField(controller: c, minLines: 1, maxLines: 4, maxLength: 200, decoration: InputDecoration(hintText: tr('أو اكتب تعليقك'), counterText: '')),
+              const SizedBox(height: 10),
+              SoftButton(label: tr('ارفض وأرسل التعليق'), icon: Sf.send_rounded, height: 46, onTap: () => Navigator.pop(x, c.text.trim().isEmpty ? '-' : c.text.trim())),
+              TextButton(onPressed: () => Navigator.pop(x, '-'), child: Text(tr('ارفض بلا تعليق'), style: TextStyle(color: softInk(x), fontWeight: FontWeight.w700))),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (why == null || !mounted) return;
+    await _judge(r, false, why: why == '-' ? '' : why);
+  }
+
+  /// The picture large, to see what is in it before judging.
+  void _large(Map<String, dynamic> r) {
+    try {
+      final b = base64Decode('${r['p']}');
+      showDialog<void>(
+        context: context,
+        builder: (x) => GestureDetector(
+          onTap: () => Navigator.pop(x),
+          child: Center(child: Padding(padding: const EdgeInsets.all(20), child: ClipRRect(borderRadius: BorderRadius.circular(24), child: Image.memory(b, fit: BoxFit.contain)))),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _judge(Map<String, dynamic> r, bool ok, {String why = ''}) async {
+    final done = await Cloud.I.faceJudge(r, ok, why: why);
     if (!mounted) return;
     if (!done) {
       toast(context, 'تعذّر الحفظ. تأكد من الاتصال.');
       return;
     }
     setState(() => _l!.remove(r));
-    toast(context, ok ? 'قُبلت الصورة، وتظهر للناس' : 'رُفضت الصورة');
+    toast(context, ok ? 'قُبلت الصورة، وتظهر للناس' : (why.isEmpty ? 'رُفضت الصورة' : 'رُفضت الصورة، ووصل تعليقك إلى صاحبها'));
   }
 
   @override
@@ -1147,7 +1257,7 @@ class _FaceReviewScreenState extends State<FaceReviewScreen> {
                               ClipOval(
                                 child: Builder(builder: (_) {
                                   try {
-                                    return Image.memory(base64Decode('${r['p']}'), width: 76, height: 76, fit: BoxFit.cover);
+                                    return GestureDetector(onTap: () => _large(r), child: Image.memory(base64Decode('${r['p']}'), width: 76, height: 76, fit: BoxFit.cover));
                                   } catch (_) {
                                     return const SizedBox(width: 76, height: 76);
                                   }
@@ -1164,7 +1274,7 @@ class _FaceReviewScreenState extends State<FaceReviewScreen> {
                                   Row(children: [
                                     Expanded(child: SoftButton(label: tr('قبول'), icon: Sf.check_rounded, height: 42, onTap: () => _judge(r, true))),
                                     const SizedBox(width: 8),
-                                    Expanded(child: SoftButton(label: tr('رفض'), icon: Sf.close_rounded, height: 42, soft: true, onTap: () => _judge(r, false))),
+                                    Expanded(child: SoftButton(label: tr('رفض'), icon: Sf.close_rounded, height: 42, soft: true, onTap: () => _refuse(r))),
                                   ]),
                                 ]),
                               ),

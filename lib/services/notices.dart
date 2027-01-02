@@ -30,7 +30,7 @@ class Notice {
   Map<String, dynamic> get map => {'id': id, 'kind': kind, 'title': title.trim(), 'text': text.trim(), 'to': to.trim(), 'at': at, if (pin) 'pin': true};
 
   /// Which of the page's three parts it belongs to: 1 the challenges, 2 the messages, 3 what is told to all.
-  int get part => kind == 'ch' || kind == 'res' ? 1 : (kind == 'dm' ? 2 : 3);
+  int get part => kind == 'ch' || kind == 'res' ? 1 : (kind == 'dm' || kind == 'note' ? 2 : 3);
 }
 
 /// Everything that reaches the reader, in one list: the challenges and their results, the developer's
@@ -171,6 +171,8 @@ class Notices extends ChangeNotifier {
       }
       if (c.signedIn) {
         for (final e in c.inbox) {
+          // a word for him alone (a picture of his that was not accepted, and why)
+          if (e['k'] == 'note' && '${e['t'] ?? ''}'.trim().isNotEmpty) out.add(Notice(id: 'i${e['id']}', kind: 'note', title: '${e['t']}', text: '${e['x'] ?? ''}', at: (e['at'] as num?)?.toInt() ?? 0));
           if (e['k'] == 'ch') out.add(Notice(id: 'c${e['id']}', kind: 'ch', title: '${tr('تحدّاك')} ${e['fn']}', text: '${(e['r'] as Map?)?['t'] ?? ''}', to: 'ch', at: (e['at'] as num?)?.toInt() ?? 0));
         }
         for (final h in c.chHist) {

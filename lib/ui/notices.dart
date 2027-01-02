@@ -6,6 +6,7 @@ import '../services/cloud.dart';
 import '../services/new_ver.dart';
 import '../services/notices.dart';
 import '../services/promo.dart';
+import '../services/push.dart';
 import '../services/settings.dart';
 import 'ask_acts.dart';
 import 'browse_kit.dart';
@@ -22,11 +23,12 @@ void openNotices(BuildContext context) => Navigator.of(context).push(MaterialPag
 (IconData, String, VoidCallback) bellAct(BuildContext context) => (kBell, tr('الإشعارات'), () => openNotices(context));
 
 /// The kinds of notices the developer may send, each with its mark.
-const List<(String, String)> kNoticeKinds = [('ann', 'إعلان'), ('fix', 'إصلاح خطأ'), ('new', 'ميزة جديدة'), ('reciter', 'قارئ جديد'), ('umrah', 'المسابقة'), ('live', 'بث مباشر')];
+const List<(String, String)> kNoticeKinds = [('ann', 'إعلان'), ('upd', 'تحديث جديد'), ('fix', 'إصلاح خطأ'), ('new', 'ميزة جديدة'), ('reciter', 'قارئ جديد'), ('umrah', 'المسابقة'), ('live', 'بث مباشر')];
 
 (IconData, Color) _markOf(String kind) => switch (kind) {
       'ch' || 'res' => (Sf.sports_score_rounded, const Color(0xFF3478F6)),
       'dm' => (Sf.mark_email_unread_outlined, const Color(0xFF34A853)),
+      'note' => (Sf.info_outline_rounded, const Color(0xFF3478F6)),
       'upd' => (Sf.arrow_downward_rounded, const Color(0xFF34C759)),
       'fix' => (Sf.verified_rounded, const Color(0xFF1E8A6E)),
       'khatma' => (Sf.menu_book_rounded, const Color(0xFF4B5C9B)),
@@ -269,11 +271,29 @@ class _NoticeDevScreenState extends State<NoticeDevScreen> {
   bool _busy = false, _pin = false;
   PromoStore get p => PromoStore.I;
 
+  /// To the phone's own screen too (asked 2027-01-02: he sends the word of an update by his hand, when he wants), and
+  /// to which phones. [_site]: whether the app's site can send now (null: not asked yet).
+  bool _phone = true;
+  String _who = 'all';
+  bool? _site;
+
   @override
   void initState() {
     super.initState();
     p.watch();
+    Push.ready().then((v) {
+      if (mounted) setState(() => _site = v == true);
+    });
   }
+
+  /// The word of a new update, ready: he changes what he likes of it, then sends.
+  void _update() => setState(() {
+        _kind = 'upd';
+        _to = 'store';
+        _pin = false;
+        _title.text = 'تحديث جديد لتبيان القرآن';
+        _text.text = 'في المتجر إصدار أحدث. حدّث التطبيق لتصلك آخر الإضافات والإصلاحات.';
+      });
 
   @override
   void dispose() {
@@ -303,9 +323,21 @@ class _NoticeDevScreenState extends State<NoticeDevScreen> {
   Future<void> _send() async {
     if (_title.text.trim().isEmpty) return toast(context, tr('اكتب عنوان الإشعار أولًا'));
     if (_to == 'link' && !_link.text.trim().startsWith('https://')) return toast(context, tr('الرابط يبدأ بـ https://'));
-    if (!await _sure('إرسال الإشعار للجميع؟', 'يظهر لكل القرّاء عند الجرس. تستطيع حذفه بعد ذلك.', 'أرسل') || !mounted) return;
+    final phone = _phone && _site == true;
+    final whom = _who == 'ios' ? 'هواتف الآيفون' : (_who == 'android' ? 'هواتف أندرويد' : 'كل الهواتف');
+    if (!await _sure(
+            'إرسال الإشعار للجميع؟',
+            phone ? '${tr('يظهر لكل القرّاء عند الجرس، ويصل إلى شاشة')} ${tr(whom)} ${tr('والتطبيق مغلق. ما وصل إلى الشاشة لا يُسترجع.')}' : 'يظهر لكل القرّاء عند الجرس. تستطيع حذفه بعد ذلك.',
+            'أرسل') ||
+        !mounted) {
+      return;
+    }
     setState(() => _busy = true);
-    final ok = await p.saveNotes([_now, ...p.notes]);
+    final n = _now;
+    final ok = await p.saveNotes([n, ...p.notes]);
+    // to the phones' screens after the bell has it, so one who presses the alert finds it there
+    String? err;
+    if (ok && phone) err = await Push.toAll(title: n.title, body: n.text, to: n.to, who: _who);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -316,7 +348,11 @@ class _NoticeDevScreenState extends State<NoticeDevScreen> {
         _to = '';
       }
     });
-    toast(context, tr(ok ? 'أُرسل، ويراه الجميع الآن' : 'تعذّر الإرسال، تأكد من الإنترنت'));
+    toast(
+        context,
+        !ok
+            ? tr('تعذّر الإرسال، تأكد من الإنترنت')
+            : (!phone ? tr('أُرسل، ويراه الجميع الآن') : (err == null ? tr('أُرسل إلى الجرس وإلى شاشات الهواتف') : '${tr('وصل الجرس، ولم يصل شاشات الهواتف')} ($err)')));
   }
 
   Future<void> _remove(Notice n) async {
@@ -351,10 +387,15 @@ class _NoticeDevScreenState extends State<NoticeDevScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _line(true, 'داخل التطبيق، عند الجرس', 'يعمل الآن، ويصل كل من يفتح التطبيق'),
                   const SizedBox(height: 10),
-                  _line(false, 'على شاشة الهاتف والتطبيق مغلق', 'ينتظر مفتاحي أبل وجوجل، ترفعهما أنت'),
+                  _line(_site == true, 'على شاشة الهاتف والتطبيق مغلق', _site == true ? 'يعمل: يصل من سمح بالتنبيهات وعنده الإصدار 2027.1.21 فما بعده' : (_site == null ? 'جارٍ السؤال…' : 'ينتظر نشر كود الإرسال في موقع التطبيق')),
                 ]),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              // the word of a new update, ready to send
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(onPressed: _update, icon: const Icon(Sf.arrow_downward_rounded, size: 18), label: Text(tr('اكتب لي إشعار «تحديث جديد»'), style: const TextStyle(fontWeight: FontWeight.w800))),
+              ),
               head('نوعه'),
               Pills<String>(values: [for (final k in kNoticeKinds) k.$1], selected: _kind, label: (v) => tr(kNoticeKinds.firstWhere((k) => k.$1 == v).$2), onChanged: (v) => setState(() {
                     _kind = v;
@@ -365,7 +406,7 @@ class _NoticeDevScreenState extends State<NoticeDevScreen> {
               _field(_title, 'العنوان', hint: 'مثل: قارئ جديد في «استمع»', max: 60),
               _field(_text, 'السطر تحته', hint: 'سطر أو سطران', lines: 3, max: 180),
               head('عند الضغط يفتح'),
-              Pills<String>(values: [for (final k in kStripTo) k.$1], selected: _to, label: (v) => tr(kStripTo.firstWhere((k) => k.$1 == v).$2), onChanged: (v) => setState(() => _to = v)),
+              Pills<String>(values: [for (final k in _tos) k.$1], selected: _to, label: (v) => tr(_tos.firstWhere((k) => k.$1 == v).$2), onChanged: (v) => setState(() => _to = v)),
               if (_to == 'link') Padding(padding: const EdgeInsets.only(top: 14), child: _field(_link, 'الرابط', hint: 'https://', max: 300)),
               const SizedBox(height: 12),
               SoftCard(
@@ -373,6 +414,27 @@ class _NoticeDevScreenState extends State<NoticeDevScreen> {
                 child: SwitchListTile(
                     title: Text(tr('ثبّته في الأعلى'), style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(tr('يبقى فوق غيره أسبوعين')), value: _pin, onChanged: (v) => setState(() => _pin = v)),
               ),
+              if (_site == true) ...[
+                const SizedBox(height: 10),
+                SoftCard(
+                  padding: const EdgeInsets.fromLTRB(6, 2, 6, 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    SwitchListTile(
+                        title: Text(tr('وأرسله إلى شاشة الهاتف'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(tr('يصل والتطبيق مغلق')),
+                        value: _phone,
+                        onChanged: (v) => setState(() => _phone = v)),
+                    if (_phone)
+                      Center(
+                        child: Pills<String>(
+                            values: const ['all', 'ios', 'android'],
+                            selected: _who,
+                            label: (v) => tr(v == 'ios' ? 'الآيفون' : (v == 'android' ? 'أندرويد' : 'الكل')),
+                            onChanged: (v) => setState(() => _who = v)),
+                      ),
+                  ]),
+                ),
+              ],
               const SizedBox(height: 10),
               head('كما سيظهر'),
               NoticeCard(Notice(id: '', kind: _kind, title: _title.text.trim().isEmpty ? tr('العنوان') : _title.text.trim(), text: _text.text.trim(), at: DateTime.now().millisecondsSinceEpoch), fresh: true),
@@ -393,6 +455,9 @@ class _NoticeDevScreenState extends State<NoticeDevScreen> {
           );
         },
       );
+
+  /// Where a press leads: the places of the strip's cards, and the app's page in the store (for an update).
+  static const List<(String, String)> _tos = [...kStripTo, ('store', 'صفحة التطبيق في المتجر')];
 
   Widget _line(bool on, String t, String s) => Row(children: [
         Icon(on ? Sf.check_circle_rounded : Sf.schedule_rounded, size: 21, color: on ? Pills.green(context) : softInk(context)),

@@ -339,6 +339,21 @@ class UmrahPeople {
   static UmrahStats? _stats;
   static int _statsAt = 0;
 
+  /// Each one's points as they were at the last count of the numbers, by his paper's name: for the developer alone,
+  /// shown beside the names (asked 2027-01-02: «بجانب كل شخص أرى كم درجته… بنفس القراءات»). They come from the very
+  /// reads of that count and cost none of their own; kept on the phone with it. One who joined after the count has
+  /// none until the next.
+  static Map<String, int> scores = {};
+
+  /// Brings the points kept on the phone, once (nothing is read from the server).
+  static Future<void> scoresKept() async {
+    if (scores.isNotEmpty) return;
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString('umrahScores');
+      if (raw != null) scores = {for (final e in (jsonDecode(raw) as Map).entries) '${e.key}': (e.value as num).toInt()};
+    } catch (_) {}
+  }
+
   /// When the numbers in hand were counted (0: never).
   static int get statsAt => _statsAt;
   static const _statsKeep = 6 * 3600000;
@@ -395,6 +410,7 @@ class UmrahPeople {
       final steps = [0, 0, 0, 0, 0];
       final lands = <String, int>{};
       final scores = <int>[];
+      final each = <String, int>{};
       for (var i = 0; i < docs.length; i += 20) {
         final part = docs.skip(i).take(20).toList();
         final seen = await Future.wait([for (final d in part) seenOf('${d.data()['r'] ?? ''}')]);
@@ -410,6 +426,7 @@ class UmrahPeople {
           if (j > 0) sharers++;
           if (o == 0 && j == 0) unopened++;
           final score = j * UmrahPts.invite + (pts[part[k].id] ?? 0);
+          each[part[k].id] = score;
           scores.add(score);
           if (score == 0) zero++;
           final f = per <= 0 ? 0.0 : score / per;
@@ -441,9 +458,11 @@ class UmrahPeople {
         lands: [for (final e in top.take(10)) (e.key, e.value)],
       );
       _statsAt = now.millisecondsSinceEpoch;
+      UmrahPeople.scores = each;
       try {
         final sp = await SharedPreferences.getInstance();
         await sp.setString('umrahStats', jsonEncode(_stats!.toJson()));
+        await sp.setString('umrahScores', jsonEncode(each));
         await sp.setInt('umrahStatsAt', _statsAt);
       } catch (_) {}
       return _stats;
@@ -2702,6 +2721,16 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
   int _i = 0;
   double _last = 0;
 
+  // the finger on the box of names: how far it has pulled since the last step, and the wait before the box moves again
+  double _pull = 0;
+  Timer? _resume;
+  void _later() {
+    _resume?.cancel();
+    _resume = Timer(const Duration(seconds: 6), () {
+      if (mounted && !widget.all && _l.length > 3 && !_beat.isAnimating) _beat.repeat();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -2727,6 +2756,12 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     if (widget.all) {
       UmrahPeople.countAll().then((_) {
         if (mounted) setState(() {});
+      });
+    }
+    // the developer's phone: the points kept from the last count stand beside the names
+    if (UmrahPeople._dev) {
+      UmrahPeople.scoresKept().then((_) {
+        if (mounted && UmrahPeople.scores.isNotEmpty) setState(() {});
       });
     }
     _beat.addListener(() {
@@ -2817,6 +2852,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     MyGuests.I.removeListener(_guests);
     DevGuests.I.removeListener(_guests);
     _pos?.removeListener(_near);
+    _resume?.cancel();
     _sub?.cancel();
     _beat.dispose();
     super.dispose();
@@ -2829,7 +2865,35 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     if (box == null || !box.attached) return;
     final v = await showGlassPick<String>(context, box.localToGlobal(Offset.zero) & box.size, [('flag', tr('بلّغ عن اسم غير لائق'))], '');
     if (v != 'flag' || !mounted) return;
+    // he is asked first, and may say why (asked 2027-01-02: «يكون هناك تأكيد… ويستطيع يكتب تحته تعليق»)
+    final why = TextEditingController();
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (x) => GlassDialog(
+        title: Text(tr('هل تريد التبليغ عن هذا الاسم؟')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('«${e.$1}»', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.6)),
+            const SizedBox(height: 6),
+            Text(tr('يصل بلاغك إلى المطوّر لينظر فيه. البلاغ للأسماء غير اللائقة فقط.'), style: TextStyle(fontSize: 13, height: 1.7, color: softInk(x))),
+            const SizedBox(height: 10),
+            TextField(controller: why, minLines: 1, maxLines: 3, maxLength: 200, decoration: InputDecoration(hintText: tr('اكتب السبب إن شئت'), counterText: '')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(tr('بلّغ'))),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
     final r = await UmrahPeople.flag(e.$3);
+    // his words go to the developer with his messages (the paper of the reports keeps a count alone)
+    final t = why.text.trim();
+    if (r == 1 && t.isNotEmpty) {
+      final c = Cloud.I, who = c.signedIn ? c.uid : c.part;
+      if (who.isNotEmpty) unawaited(c.dmSend(who, '«بلاغ» ${tr('اسم في المسابقة')} «${e.$1}»: $t'));
+    }
     if (!mounted) return;
     toast(context, r == 1 ? tr('وصل بلاغك، شكرًا لك') : r == 0 ? tr('سبق أن بلّغت عن هذا الاسم') : r == -1 ? tr('ادخل بحسابك أولًا') : tr('تعذّر الإرسال، تأكد من الإنترنت'));
   }
@@ -2875,6 +2939,16 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
             if (joined.isNotEmpty) Text(joined, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w600, color: softInk(context))),
           ]),
         ),
+        // for the developer: his points at the last count, between the name and the land
+        if (UmrahPeople._dev && UmrahPeople.scores[e.$3] != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: brown.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(10)),
+              child: Text(umrahNum(UmrahPeople.scores[e.$3]!), maxLines: 1, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brown, height: 1.5)),
+            ),
+          ),
         if (e.$2.isNotEmpty) Text(e.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: softInk(context))),
       ]),
     );
@@ -2931,7 +3005,38 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
             child: Text(tr('كن أول المشاركين.'), style: TextStyle(fontSize: 13, height: 1.7, color: soft)),
           )
         else
-          ClipRect(
+          // a finger moves the names up and down (asked 2027-01-02: «أستطيع تحريكه وأرى الذين فوق أو تحت»); the box
+          // waits while it is held and for a while after, then goes on by itself
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragStart: n > 3
+                ? (_) {
+                    _resume?.cancel();
+                    _beat.stop();
+                    _pull = 0;
+                  }
+                : null,
+            onVerticalDragUpdate: n > 3
+                ? (d) {
+                    _pull += d.delta.dy;
+                    var by = 0;
+                    while (_pull <= -38) {
+                      _pull += 38;
+                      by++;
+                    }
+                    while (_pull >= 38) {
+                      _pull -= 38;
+                      by--;
+                    }
+                    if (by == 0) return;
+                    HapticFeedback.selectionClick();
+                    setState(() => _i = ((_i + by) % n + n) % n);
+                    if (widget.inDraw && _i > _l.length - 12) unawaited(_moreIn());
+                  }
+                : null,
+            onVerticalDragEnd: n > 3 ? (_) => _later() : null,
+            onVerticalDragCancel: n > 3 ? _later : null,
+            child: ClipRect(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 520),
               switchInCurve: Curves.easeOutCubic,
@@ -2947,6 +3052,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
               },
               child: Column(key: ValueKey(_i), mainAxisSize: MainAxisSize.min, children: [for (final e in shown) _row(e)]),
             ),
+          ),
           ),
       ]);
     // inside his own card it has no card of its own

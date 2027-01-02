@@ -1420,7 +1420,7 @@ class Cloud extends ChangeNotifier {
   }
 
   /// Accepts a waiting picture (it shows to everyone at their next visit) or refuses it.
-  Future<bool> faceJudge(Map<String, dynamic> r, bool ok) async {
+  Future<bool> faceJudge(Map<String, dynamic> r, bool ok, {String why = ''}) async {
     if (!can('face')) return false;
     try {
       if (ok) {
@@ -1431,6 +1431,27 @@ class Cloud extends ChangeNotifier {
       }
       await _db.collection('faceReq').doc('${r['uid']}').delete();
       _logAdd('${ok ? 'قبل' : 'رفض'} صورة ${r['n']}');
+      // refused with a word: its owner is told why, behind his bell and on his phone's screen (asked 2027-01-02)
+      if (!ok && why.trim().isNotEmpty) await tell('${r['uid']}', 'لم تُقبل صورة حسابك', why.trim());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// A word for one reader alone, from the developer or one he allowed: it stands behind his bell (his inbox, the
+  /// paper the challenges reach him by, so no rule is added), and goes to his phone's screen where the site can send.
+  Future<bool> tell(String who, String title, String text) async {
+    if (!isMod || who.isEmpty || title.trim().isEmpty) return false;
+    try {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await _inboxOf(who).set({
+        'items': FieldValue.arrayUnion([
+          {'k': 'note', 'id': 'n$now', 't': title.trim(), 'x': text.trim().length > 300 ? text.trim().substring(0, 300) : text.trim(), 'at': now}
+        ])
+      }, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+      // the phone's screen is the developer's alone to reach; a failure there leaves the bell's word in place
+      if (isDev) unawaited(Push.toUser(who, title: title.trim(), body: text.trim(), to: 'bell'));
       return true;
     } catch (_) {
       return false;
